@@ -26,7 +26,8 @@ import { BADGE_MIN_ZOOM, ensureMapIcons, planeBadgeFilter, planeBadgeLayout, wat
 import { journeyLines, journeyText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
-import { LANDUSE_LAYER, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
+import { MAP_LAYERS } from "@/lib/workspace";
+import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
@@ -1469,6 +1470,12 @@ export default function WorldMap({
             <span key={id} className="step">
               <i className={LAYER_STYLE[id].dot ? "dot" : id === "power_sites" ? "outline" : "line"} style={hydrated ? { background: LAYER_STYLE[id].swatch(), borderColor: LAYER_STYLE[id].swatch() } : undefined} />
               {LAYER_STYLE[id].legend}
+            </span>
+          ))}
+          {layers.filter((id) => MAP_SITES[id]).map((id) => (
+            <span key={id} className="step" title="Outlines read from the map detail; zoom in to about a region to see them">
+              <i className="outline" style={{ borderColor: MAP_SITES[id].color }} />
+              {MAP_LAYERS.find((x) => x.id === id)?.label.replace(" (from the map)", "")}
             </span>
           ))}
           {(layers.includes("power_plants") || layers.includes("power_sites")) && (

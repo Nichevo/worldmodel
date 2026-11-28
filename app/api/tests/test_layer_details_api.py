@@ -37,6 +37,8 @@ def client(tmp_path, monkeypatch):
     con.execute("""INSERT INTO geo_features VALUES ('cables', 'scn', 'Southern Cross NEXT', 1, ?, 'AUS,NZL,USA',
                    151.2, -33.9, 178.4, -18.1, '{"type":"LineString","coordinates":[[151.2,-33.9],[178.4,-18.1]]}', 'x', 'v1')""",
                 [json.dumps({"length": "15,840 km", "owners": ["Spark", "Telstra"], "rfs": 2022})])
+    con.execute("""INSERT INTO geo_features VALUES ('power_sites', 'w11', 'Huntly', 2, '{"fuel": "Coal", "mw": 953}', 'NZL',
+                   175.1, -37.6, 175.2, -37.5, '{"type":"Polygon","coordinates":[]}', 'osm_power_sites', 'v1')""")
     con.close()
     layer_details._cache.clear()
     core.warehouse = Warehouse(str(db))
@@ -174,3 +176,22 @@ def test_items_in_a_map_view_by_fuel(client):
     assert "Taveuni" in [r["name"] for r in over["rows"]]
     coal = client.get(url, params={"box": "165,-48,180,-34", "category": "Coal,Hydro"}).json()
     assert [r["name"] for r in coal["rows"]] == ["Huntly", "Manapouri"] and len(coal["categories"]) == 3
+
+
+def test_power_sites_status(client, tmp_path):
+    """The power plant grounds status: nothing read, then part read, then a busy refresh."""
+    got = client.get("/api/v1/power-sites/status").json()
+    assert got["state"] == "not_started" and got["outlines"] == 1 and got["switched_on"]
+    raw = tmp_path / "raw" / "osm_power_sites" / "2026-11-29" / "20261129T0900Z"
+    raw.mkdir(parents=True)
+    (raw / "progress.json").write_text(json.dumps({"square_deg": 10, "squares": 504, "read": 51, "last_read": "2026-11-29",
+                                                    "areas": {"New Zealand": {"read": 4, "of": 4}}}))
+    got = client.get("/api/v1/power-sites/status").json()
+    assert got["state"] == "working" and got["progress"]["read"] == 51 and got["outlines"] == 1
+    assert got["by_fuel"] == [{"fuel": "Coal", "n": 1}]
+    from worldmodel_contract import local
+    local.refresh_log_path(tmp_path).parent.mkdir(parents=True, exist_ok=True)
+    local.refresh_log_path(tmp_path).write_text(json.dumps({"started_at": "2026-11-29T08:00:00+00:00", "status": "ok", "sources": [
+        {"source_id": "osm_power_sites", "status": "error", "error": "osm_power_sites: nothing read this time (the Overpass servers were all busy)"}]}) + "\n")
+    got = client.get("/api/v1/power-sites/status").json()
+    assert got["state"] == "stuck" and "busy" in got["say"] and got["tries"][0]["status"] == "error"

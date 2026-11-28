@@ -203,8 +203,9 @@ RUN_MINUTES = 20        # ...and no more than this long; the rest the next time,
 ASK_TIMEOUT = 240       # seconds to wait for one answer (the query itself may run 180)
 SITE_TOL = 0.00003      # degrees (about 3 m) when simplifying an outline
 SITE_MIN_M2 = 1000      # smaller grounds (a plant that is one building) are left out
-# The squares read first: New Zealand, Australia, the United Kingdom, the United States
-FIRST = [(174, -41), (172, -44), (170, -46), (176, -38), (145, -37), (151, -33), (115, -32), (-1, 52), (-100, 40), (-80, 35)]
+# The squares read first: the key countries (west, south, east, north), each listed in the status
+KEY_AREAS = {"New Zealand": (166, -48, 179, -34), "Australia": (112, -44, 154, -10), "United Kingdom": (-9, 49, 2, 61),
+             "United States": (-125, 24, -66, 50)}
 # OpenStreetMap's plant:source values as the power plant layer's fuels
 OSM_FUEL = {
     "coal": "Coal", "lignite": "Coal", "gas": "Gas", "natural_gas": "Gas", "lng": "Gas", "biogas": "Biomass", "oil": "Oil",
@@ -214,14 +215,18 @@ OSM_FUEL = {
 }
 
 
+def area_boxes(w: float, s: float, e: float, n: float) -> list[tuple[int, int]]:
+    """The squares (south-west corners) that cover a box."""
+    lo = lambda v, base: int((v - base) // BOX_DEG) * BOX_DEG + base  # noqa: E731
+    return [(x, y) for x in range(lo(w, -180), int(e), BOX_DEG) for y in range(lo(s, -60), int(n), BOX_DEG)]
+
+
 def site_boxes() -> list[tuple[int, int]]:
     """The squares' south-west corners, the key countries' squares first."""
     boxes = [(w, s) for s in range(-60, 80, BOX_DEG) for w in range(-180, 180, BOX_DEG)]
     first = []
-    for lon, lat in FIRST:
-        b = (int((lon + 180) // BOX_DEG) * BOX_DEG - 180, int((lat + 60) // BOX_DEG) * BOX_DEG - 60)
-        if b not in first:
-            first.append(b)
+    for box in KEY_AREAS.values():
+        first += [b for b in area_boxes(*box) if b not in first]
     return first + [b for b in boxes if b not in first]
 
 
@@ -384,17 +389,21 @@ def site_rows(body: dict) -> list[tuple]:
 class OSMPowerSites(Connector):
     """The grounds of power plants as mapped in OpenStreetMap (power=plant areas), each with its
     kind of plant (plant:source), for the map's power plant grounds. Read through Overpass, one
-    20° square at a time, ten seconds apart, 40 squares a refresh (the world in about four
-    monthly refreshes, then each square again after a year), stopping at the first refusal."""
+    10° square at a time, ten seconds apart, for at most 20 minutes a refresh (the key countries
+    first, the world over a few refreshes, then each square again after a year), stopping when the
+    servers stay busy. Run at every refresh until every square is read, then monthly (squares
+    read in the last 330 days are not asked again). progress.json says how far it has got, for
+    the status in the app."""
 
     source_id = "osm_power_sites"
     switch = "power_sites_fetch"
-    fetch_every_days = 30
+    fetch_every_days = 30  # and at every refresh while squares are still to read (more_due)
     keeps_files = True
     gap = 10.0  # Overpass is shared by everyone: one query at a time, well apart
     stage_version = 2  # 2: site relations' areas
-    fetch_version = 3  # 2: busy servers asked again, then the other public Overpass servers; relations with their members
+    fetch_version = 4  # 2: busy servers asked again, then the other public Overpass servers; relations with their members
     # 3: 10° squares with lighter queries, 20 minutes a refresh at most, progress kept after each square
+    # 4: checked every refresh (not monthly) until every square is read; key countries whole first; progress.json
     _server = 0  # the Overpass server that answered last
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -421,8 +430,10 @@ class OSMPowerSites(Connector):
             due.append((w, s))
         got = 0
         self._until = time.monotonic() + RUN_MINUTES * 60
+        self._why = "done" if not due else "limit"
         for w, s in due[:BOXES_A_RUN]:
             if time.monotonic() > self._until:
+                self._why = "time"
                 log.info("osm_power_sites: %s minutes used; the rest waits for the next refresh", RUN_MINUTES)
                 break
             ok = self._read_box(raw_dir, w, s, BOX_DEG)
@@ -431,13 +442,40 @@ class OSMPowerSites(Connector):
             done[f"{BOX_DEG}:{w}_{s}"] = today.isoformat()
             got += 1
             # kept after each square, so a refresh that is stopped part way resumes where it was
-            (raw_dir / "fetched.json").write_text(json.dumps(done, sort_keys=True), encoding="utf-8")
-        (raw_dir / "fetched.json").write_text(json.dumps(done, sort_keys=True), encoding="utf-8")
+            self._save(raw_dir, done, got, len(due))
+        else:
+            if got == len(due):
+                self._why = "done"
+        self._save(raw_dir, done, got, len(due))
         log.info("osm_power_sites: %s of %s squares due read this time", got, len(due))
-        if not got and not any(raw_dir.glob("osm_power_*.json")) and not (prev and any(prev.glob("osm_power_*.json"))):
-            raise ConnectorError("osm_power_sites: the Overpass servers were all busy or refused; nothing read yet, "
-                                 "the next refresh tries again")
+        if due and not got:
+            why = {"busy": "the Overpass servers were all busy", "time": "it ran out of time"}.get(self._why, f"Overpass {self._why}")
+            raise ConnectorError(f"osm_power_sites: nothing read this time ({why}); {len(due)} of {len(site_boxes())} squares "
+                                 "still to read. The outlines already stored are kept; the next refresh tries again")
         return OVERPASS_URL
+
+    def more_due(self, raw_dir: Path) -> bool:
+        """Squares still to read after the stored vintage in raw_dir: refresh runs it again."""
+        try:
+            p = json.loads((raw_dir / "progress.json").read_text(encoding="utf-8"))
+            return p.get("square_deg") != BOX_DEG or p["read"] < p["squares"]
+        except (OSError, ValueError, KeyError):
+            return True
+
+    def _save(self, raw_dir: Path, done: dict, got: int, due: int) -> None:
+        """fetched.json (each square's last reading) and progress.json (how far it has got)."""
+        (raw_dir / "fetched.json").write_text(json.dumps(done, sort_keys=True), encoding="utf-8")
+        today = date.today()
+        fresh = {k for k, v in done.items() if k.startswith(f"{BOX_DEG}:")
+                 and (today - datetime.strptime(v, "%Y-%m-%d").date()).days < 330}
+        areas = {}
+        for name, box in KEY_AREAS.items():
+            sq = area_boxes(*box)
+            areas[name] = {"read": sum(f"{BOX_DEG}:{w}_{s}" in fresh for w, s in sq), "of": len(sq)}
+        (raw_dir / "progress.json").write_text(json.dumps({
+            "last_read": max(done.values(), default=None), "square_deg": BOX_DEG,
+            "squares": len(site_boxes()), "read": len(fresh), "this_run": got, "due_at_start": due,
+            "stopped": getattr(self, "_why", ""), "minutes": RUN_MINUTES, "areas": areas}, indent=1), encoding="utf-8")
 
     def _ask(self, query: str):
         """An Overpass answer to a query: the server that answered last first, a busy one asked
@@ -446,6 +484,7 @@ class OSMPowerSites(Connector):
         for url in order:
             for wait in (0, *BUSY_WAITS):
                 if time.monotonic() + wait > getattr(self, "_until", float("inf")):
+                    self._why = "time"
                     return None  # out of time for this refresh
                 if wait:
                     time.sleep(wait)
@@ -460,6 +499,7 @@ class OSMPowerSites(Connector):
                     return r
                 log.info("osm_power_sites: %s is busy (%s)%s", url.split("/")[2], r.status_code,
                          "; asking again shortly" if wait != BUSY_WAITS[-1] else "")
+        self._why = "busy"
         return None
 
     def _read_box(self, raw_dir: Path, w: float, s: float, size: float, depth: int = 0) -> bool | None:
@@ -482,6 +522,7 @@ class OSMPowerSites(Connector):
         if r.status_code != 200 or too_big or not r.content.lstrip().startswith(b"{"):
             log.warning("osm_power_sites: Overpass answered %s for the square at %s,%s; stopping until the next refresh",
                         r.status_code, w, s)
+            self._why = f"refused ({r.status_code})"
             return None
         (raw_dir / f"osm_power_{w:g}_{s:g}_{size:g}.json").write_bytes(r.content)
         return True

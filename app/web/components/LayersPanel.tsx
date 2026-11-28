@@ -296,7 +296,7 @@ const MADE_SWATCH: Record<string, () => string> = {
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
   wx_pressure: () => "#283040", wx_radar: () => "#1fa34a", wx_satellite: () => "#d0d8e0",
-  map_landuse: () => "#f2c14e", road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
+  map_landuse: () => "#f2c14e", map_schools: () => "#ae3ec9", map_fun: () => "#f76707", road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
 };
 
 // A layer's colour, as its dot and swatch show it.
@@ -422,7 +422,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: false, why: "Switched off in Settings > Transport", source: "" };
     if (m.id === "airport_busy") return s.airport_hours_fetch ? { ok: true, why: "", source: "Flights counted daily from OpenSky; limits from airports' published rules" }
       : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "map_landuse") return s.base_map !== "plain" ? { ok: true, why: "", source: "The map detail (OpenStreetMap, via OpenFreeMap or your local map files)" }
+    if (m.id === "map_landuse" || m.id === "map_schools" || m.id === "map_fun") return s.base_map !== "plain" ? { ok: true, why: "", source: "The map detail (OpenStreetMap, via OpenFreeMap or your local map files)" }
       : { ok: false, why: "Needs map detail: pick online or local map files in Settings > Map (Countries only has none)", source: "" };
     if (m.id === "night") return { ok: true, why: "", source: "Worked out here from the time and the Sun's position, every minute" };
     if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };

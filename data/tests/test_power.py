@@ -1,6 +1,7 @@
 """Power plants (WRI) and power lines (gridfinder GeoPackage) on small fixtures made in the test."""
 
 import json
+from datetime import date
 import sqlite3
 import struct
 
@@ -117,7 +118,7 @@ def test_site_rows():
 
     assert osm_mw({"plant:output:electricity": "1.2 GW"}) == 1200 and osm_mw({"plant:output:electricity": "500 kW"}) == 0.5
     assert osm_mw({"plant:output:electricity": "yes"}) is None
-    assert site_boxes()[0] == (170, -50) and len(set(site_boxes())) == 504  # New Zealand first, each square once
+    assert site_boxes()[:4] == [(160, -50), (160, -40), (170, -50), (170, -40)] and len(set(site_boxes())) == 504  # NZ first, each once
     rows = {r[1]: r for r in site_rows(OVERPASS)}
     assert set(rows) == {"w11", "r22", "r55", "r66"}
     assert rows["r66"][4]["fuel"] == "Wind" and rows["r66"][3] == 1 and len(rows["r66"][6]["coordinates"][0]) == 5  # 4 corners
@@ -166,9 +167,13 @@ def test_sites_download(tmp_path, monkeypatch):
     c.download(tmp_path, "2026-11-28")
     files = sorted(p.name for p in tmp_path.glob("osm_power_*.json"))
     assert len(asked) == 8 and len(files) == 6  # 1 whole square, 4 quarters, 1 more square, then refused
-    assert "osm_power_170_-50_10.json" in files and any(f.endswith("_5.json") for f in files)
+    assert "osm_power_160_-50_10.json" in files and any(f.endswith("_5.json") for f in files)
     done = json.loads((tmp_path / "fetched.json").read_text())
     assert len(done) == 3
+    progress = json.loads((tmp_path / "progress.json").read_text())
+    assert progress["read"] == 3 and progress["squares"] == 504 and progress["stopped"].startswith("refused")
+    assert progress["areas"]["New Zealand"] == {"read": 3, "of": 4} and progress["last_read"] == date.today().isoformat()
+    assert c.more_due(tmp_path)  # squares still to read: the next refresh runs it again
 
 
 def test_sites_busy_server(tmp_path, monkeypatch):
@@ -199,7 +204,7 @@ def test_sites_busy_server(tmp_path, monkeypatch):
     c3._client = c._client
     hosts.clear()
     (tmp_path / "y").mkdir()
-    with pytest.raises(power.ConnectorError, match="nothing read yet"):
+    with pytest.raises(power.ConnectorError, match="ran out of time"):
         c3.download(tmp_path / "y", "2026-11-28")
     assert hosts == []
     monkeypatch.setattr(power, "RUN_MINUTES", 20)
@@ -208,3 +213,22 @@ def test_sites_busy_server(tmp_path, monkeypatch):
     c2._client = type("C", (), {"post": staticmethod(lambda url, data, timeout: type("R", (), {"status_code": 429, "content": busy})())})()
     with pytest.raises(power.ConnectorError, match="busy"):
         c2.download(tmp_path / "x", "2026-11-28") if (tmp_path / "x").mkdir() is None else None
+
+
+def test_sites_run_again_until_whole(tmp_path, monkeypatch):
+    """A refresh skips a monthly source fetched last week, but not one read only in part."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from worldmodel_data import cli
+
+    raw = tmp_path / "raw" / "osm_power_sites" / "r" / "f"
+    raw.mkdir(parents=True)
+    monkeypatch.setattr(cli, "paths", lambda: SimpleNamespace(home=tmp_path))
+    last = SimpleNamespace(fetch_version=CONNECTORS["osm_power_sites"].fetch_version, raw_dir="raw/osm_power_sites/r/f",
+                           retrieved_at=datetime.now(timezone.utc).isoformat())
+    cls = CONNECTORS["osm_power_sites"]
+    (raw / "progress.json").write_text(json.dumps({"square_deg": 10, "read": 40, "squares": 504}))
+    assert cli._not_due(cls, last) is None
+    (raw / "progress.json").write_text(json.dumps({"square_deg": 10, "read": 504, "squares": 504}))
+    assert "fetched every 30 days" in cli._not_due(cls, last)

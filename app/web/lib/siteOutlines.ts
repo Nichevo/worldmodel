@@ -21,6 +21,12 @@ export const SITE_KINDS: Record<string, { kinds: string[]; layers: string[] }> =
   universities: { kinds: ["university", "college"], layers: ["landuse"] },
   military_bases: { kinds: ["military", "naval_base"], layers: ["landuse"] },
 };
+// Map layers that are nothing but grounds from the map detail (no dots of their own): drawn
+// whenever they are on, with or without the Site outlines tick box.
+export const MAP_SITES: Record<string, { kinds: string[]; layers: string[]; color: string }> = {
+  map_schools: { kinds: ["school", "kindergarten"], layers: ["landuse"], color: "#ae3ec9" },
+  map_fun: { kinds: ["theme_park", "zoo", "water_park"], layers: ["landuse"], color: "#f76707" },
+};
 export const PORT_LAYERS = ["ports", "port_pressure", "ports_all"];
 // Layers drawn along with another while site outlines are on: power plants bring their grounds
 // (OpenStreetMap's plant outlines, a layer of their own, coloured by kind of plant).
@@ -44,7 +50,7 @@ function detailSources(m: MlMap) {
 
 // The specs for one place layer's grounds in one map detail source (also for the Self check).
 export function siteSpecs(id: string, src: string, color: string): LayerSpecification[] {
-  const k = SITE_KINDS[id];
+  const k = SITE_KINDS[id] ?? MAP_SITES[id];
   return k.layers.flatMap((sl) => [
     { id: `${PREFIX}${id}-${src}-${sl}-fill`, type: "fill", source: src, "source-layer": sl, minzoom: SITE_FROM, filter: kindIs(k.kinds),
       paint: { "fill-color": color, "fill-opacity": ["interpolate", ["linear"], ["zoom"], SITE_FROM, 0, SITE_FROM + 1, 0.22] } },
@@ -79,13 +85,11 @@ export function syncSiteOutlines(m: MlMap, on: string[], enabled: boolean) {
   if (!m.getStyle()) return;
   const want = new Set<string>();
   const srcs = detailSources(m);
-  if (enabled) {
-    for (const id of on) {
-      if (!SITE_KINDS[id]) continue;
-      for (const src of srcs) for (const spec of siteSpecs(id, src, colour(id))) {
-        want.add(spec.id);
-        if (!m.getLayer(spec.id)) m.addLayer(spec, before(m));
-      }
+  for (const id of on) {
+    if (!(enabled && SITE_KINDS[id]) && !MAP_SITES[id]) continue;
+    for (const src of srcs) for (const spec of siteSpecs(id, src, MAP_SITES[id]?.color ?? colour(id))) {
+      want.add(spec.id);
+      if (!m.getLayer(spec.id)) m.addLayer(spec, before(m));
     }
   }
   const ports = enabled && srcs.length > 0 && on.some((id) => PORT_LAYERS.includes(id));

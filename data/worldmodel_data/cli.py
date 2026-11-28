@@ -538,6 +538,8 @@ def _not_due(cls, last) -> str | None:
     if cls.fetch_every_days:
         age = now_utc() - datetime.fromisoformat(last.retrieved_at)
         if age.days < cls.fetch_every_days:
+            if last.raw_dir and cls().more_due(paths().home / last.raw_dir):
+                return None  # read in pieces, and not finished yet
             return f"fetched {age.days} days ago; fetched every {cls.fetch_every_days} days"
     return None
 
