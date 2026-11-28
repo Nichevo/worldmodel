@@ -59,6 +59,7 @@ from worldmodel_data.connectors.places import WikidataPlaces
 from worldmodel_data.connectors.outlook import FREDCycle, OECDCLI
 from worldmodel_data.connectors.energy import EurostatPowerTrade, UNSDEnergy
 from worldmodel_data.connectors.power import Gridfinder, OSMPowerSites, WRIPowerPlants
+from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
 from worldmodel_data.connectors.sectors import BACI, FAOSTAT, IEAEV, ANZCommodityPrices, FAOFoodPrices, PinkSheet, USGSMinerals, WorldMiningData
 from worldmodel_data.connectors.wellbeing import ILOHours, NatixisGRI, RemoteLifeWork, WalkFreeGSI, WIDGender
 from worldmodel_data.connectors.world_bank_wdi import WorldBankWDI
@@ -79,7 +80,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     OWIDCO2, OWIDClimate, NOAAGML, GISTEMP, NOAAEnso, IBTrACS, GDACS, CCKP, CCKPNormals, NetZeroTracker, CarbonPricing, NIWA7Station, MfEGHG, OoklaSpeedtest,
     ECBRates, FedH10, GIEStorage, EIAStocks, JODI, StatsNZ,
     CLDRLanguages, Glottolog, COWReligion, PewReligion, CrisisHistory, IEAData,
-    Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards,
+    Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards, WikidataHeritage, OSMHistoricSites,
     KoppenBeck, BerkeleyEarth, PSMSL, UNSDG, NDGAIN, GRIIS, IUCNRedList, EPPOPests, WAHISOutbreaks, WDPA, NatureCurated,
     PortWatch, NYFedGSCPI, UNCTADPortCalls, StatsNZPortTrade, EurostatPortGoods, DfTPortFreight, CensusPortTrade,
     BITRESeaFreight, WorldPortIndex, ShippingLanes, OurAirports, AirportTraffic, EurostatWaterways,

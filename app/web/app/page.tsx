@@ -20,7 +20,7 @@ import { useSettings } from "@/lib/settings";
 import { colIndicators } from "@/lib/tablecols";
 import { isSector } from "@/lib/sectorMap";
 import {
-  LAYOUTS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, STARTERS, fromQuery, reducer, selectionOf, toQuery,
+  LAYOUTS, MAP_LAYERS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, STARTERS, fromQuery, reducer, selectionOf, toQuery,
   type Action, type Group, type Layout, type Panel as PanelState, type Pin, type Workspace,
 } from "@/lib/workspace";
 
@@ -209,6 +209,28 @@ function ExploreWorkspace() {
     dispatch({ type: "panel", id: ws.panels[0].id, patch: { layers: settings.map_open_layers } });
   }, [settings.map_open_layers]); // eslint-disable-line react-hooks/exhaustive-deps
   useStartPage(!params.get("p"));
+
+  // A link from a tour or another page: at=lng,lat,zoom opens the first map there, and show=<layer id>
+  // turns that layer on (on a plain map), e.g. /?at=35.35,31.32,14&show=historic_places.
+  const atParam = params.get("at");
+  const showParam = params.get("show");
+  useEffect(() => {
+    if (!atParam && !showParam) return;
+    const p0 = ws.panels[0];
+    if (!p0) return;
+    const [lng, lat, zoom] = (atParam ?? "").split(",").map(Number);
+    if (Number.isFinite(lng) && Number.isFinite(lat)) {
+      const c = { center: [lng, lat] as [number, number], zoom: Number.isFinite(zoom) ? zoom : 10 };
+      cameraBus.own.set(p0.id, c);
+      cameraBus.last.set(p0.group, c);
+    }
+    const letter = MAP_LAYERS.find((m) => m.id === showParam)?.letter;
+    if (letter) {
+      fresh.current = false; // the link's layer, not the opening layers from Settings
+      dispatch({ type: "panel", id: p0.id, patch: { view: "map", indicator: NO_INDICATOR, layers: letter } });
+    }
+    setResetKey((k) => k + 1); // a new map, which opens where the link points
+  }, [atParam, showParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the URL in step without a navigation, so the view can be bookmarked, and remember it
   // for the next time the Map link is used.

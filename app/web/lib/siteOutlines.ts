@@ -39,8 +39,9 @@ const pointIs = (kinds: string[]): ExpressionSpecification => ["all", ["==", ["g
 const POINTS_FROM = 9;
 export const PORT_LAYERS = ["ports", "port_pressure", "ports_all"];
 // Layers drawn along with another while site outlines are on: power plants bring their grounds
-// (OpenStreetMap's plant outlines, a layer of their own, coloured by kind of plant).
-export const COMPANIONS: Record<string, string> = { power_plants: "power_sites" };
+// (OpenStreetMap's plant outlines, a layer of their own, coloured by kind of plant); castles and
+// historic places bring their building and site outlines.
+export const COMPANIONS: Record<string, string> = { power_plants: "power_sites", historic_places: "historic_outlines" };
 export function withCompanions(layers: string[], outlines: boolean): string[] {
   if (!outlines) return layers;
   const extra = layers.map((id) => COMPANIONS[id]).filter((c): c is string => !!c && !layers.includes(c));

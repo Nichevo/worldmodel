@@ -6,6 +6,7 @@
 // Settings: map_place_icons (default on) and map_real_size (default off).
 import type { ExpressionSpecification, LayerSpecification, Map as MlMap, SymbolLayerSpecification } from "maplibre-gl";
 import { fuelColourExpr } from "@/lib/fuels";
+import { historicColour } from "@/lib/layers";
 import { cssVar } from "@/lib/colors";
 
 type Expr = ExpressionSpecification;
@@ -34,6 +35,8 @@ const GLYPHS: Record<string, Glyph> = {
   "wm-p-star": { fill: ["M24 2 L29.8 17.2 L46 17.8 L33.3 27.9 L37.8 43.5 L24 34.5 L10.2 43.5 L14.7 27.9 L2 17.8 L18.2 17.2 Z"] },
   // a lightning bolt
   "wm-p-bolt": { fill: ["M29 2 L9 27 L22 27 L17 46 L39 19 L26 19 Z"] },
+  // a castle tower: battlements, walls, an arched door
+  "wm-p-tower": { fill: ["M8 45 L8 14 L14 14 L14 7 L20 7 L20 14 L28 14 L28 7 L34 7 L34 14 L40 14 L40 45 L29 45 L29 35 C29 29 19 29 19 35 L19 45 Z"] },
 };
 const SIZE = 48; // canvas pixels; added at pixelRatio 2, so 24 screen pixels at icon-size 1
 const ICON_PX = 24;
@@ -118,6 +121,11 @@ export const PLACE_LOOK: Record<string, PlaceLook> = {
     icon: "wm-p-star", from: 4, label: "Military bases",
     busy: (z) => lerp(z, 0, 2, 5, 5),
     color: () => cssVar("--series-7"),
+  },
+  historic_places: {
+    icon: "wm-p-tower", from: 6, label: "Castles and historic places",
+    busy: () => ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "links"], 0]], 0, 2.2, 8, 6],
+    color: () => historicColour(),
   },
   power_plants: {
     icon: "wm-p-bolt", from: 6, label: "Power plants",

@@ -256,7 +256,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     if (wx?.waves.run && hasWaves(letters)) all.wx_waves = all.wx_swell = wx.waves.steps.length < wx.waves.all_steps.length
       ? `${wx.waves.steps.length} of ${wx.waves.all_steps.length} wave steps in` : `next ${wx.days} days, every 6 hours`;
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: world, rasters,
-      watch: on("n") ? ev?.watch ?? [] : [] };
+      watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
   }, [cw, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -427,6 +427,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: false, why: "Needs map detail: pick online or local map files in Settings > Map (Countries only has none)", source: "" };
     if (m.id === "night") return { ok: true, why: "", source: "Worked out here from the time and the Sun's position, every minute" };
     if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
+    if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
+    if (m.id === "historic_outlines") return { ok: true, why: "", source: "OpenStreetMap outlines from about a town's zoom (a refresh reads them, NZ first)" };
     if (LAYER_STYLE[m.id]?.fetch === "window") return { ok: true, why: "", source: "Read for the area in view (a refresh loads them)" };
     const info = have?.get(m.id);
     if (!have) return { ok: true, why: "", source: "" };

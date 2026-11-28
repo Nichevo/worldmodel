@@ -1844,6 +1844,36 @@
   standing: 2
   definition: exploratory
 
+- id: historic_places
+  name: Castles, forts, palaces, pā and the New Zealand Heritage List (Wikidata)
+  short_name: Wikidata historic places
+  publisher: Wikimedia Foundation and Wikidata contributors
+  url: https://www.wikidata.org/
+  licence: CC0 1.0 (data); photos on Wikimedia Commons carry their own licences
+  licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: true
+  cadence: Live; fetched once every four weeks in five queries (castles, forts, palaces and houses, cathedrals, the NZ Heritage List)
+  attribution: "Wikidata (CC0); photos from Wikimedia Commons, credited on each."
+  status: active
+  default_rank: 6
+  standing: 2
+  definition: exploratory
+
+- id: osm_historic_sites
+  name: Castle, fort and heritage outlines (OpenStreetMap)
+  short_name: OSM historic outlines
+  publisher: OpenStreetMap contributors
+  url: https://wiki.openstreetmap.org/wiki/Key:historic
+  licence: ODbL 1.0
+  licence_url: https://www.openstreetmap.org/copyright
+  commercial_use: true
+  cadence: Read through Overpass in 10-degree squares, ten seconds apart, up to 20 minutes a refresh (NZ, Australia, UK and US first), at every refresh until the world is read, then monthly; each square again after a year
+  attribution: "© OpenStreetMap contributors (ODbL)."
+  status: active
+  default_rank: 5
+  standing: 3
+  definition: exploratory
+
 - id: noaa_hazel
   name: NOAA NCEI Natural Hazards (significant earthquakes, volcanic eruptions and tsunamis since antiquity)
   short_name: NOAA hazards

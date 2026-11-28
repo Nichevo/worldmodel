@@ -342,41 +342,51 @@ def _simple_ring(ring: list[list[float]]) -> list[list[float]]:
     return pts if len(pts) >= 4 else []
 
 
+def element_polygons(el: dict, hull_nodes: bool = True) -> tuple[dict | None, float]:
+    """An Overpass way or relation (answered with 'out body geom') as a Polygon or MultiPolygon
+    and its area in square metres; (None, 0) when it holds no area."""
+    t = el.get("tags") or {}
+    pt = lambda g: [[round(p["lon"], 6), round(p["lat"], 6)] for p in g if "lon" in p]  # noqa: E731
+    if el.get("type") == "way":
+        outers, inners = _join_rings([pt(el.get("geometry") or [])]), []
+    elif el.get("type") == "relation":
+        mem = [m for m in el.get("members") or [] if m.get("type") == "way" and m.get("geometry")]
+        if t.get("type") == "multipolygon":  # outer and inner rings, each perhaps drawn as several ways
+            outers = _join_rings([pt(m["geometry"]) for m in mem if m.get("role") in ("outer", "")])
+            inners = _join_rings([pt(m["geometry"]) for m in mem if m.get("role") == "inner"])
+        else:  # a site (a hydro scheme: powerhouse, dam, switchyard...): each closed area it holds
+            outers = _join_rings([g for g in (pt(m["geometry"]) for m in mem) if len(g) >= 4 and g[0] == g[-1]])
+            inners = []
+            dots = [[round(m["lon"], 6), round(m["lat"], 6)] for m in el.get("members") or []
+                    if m.get("type") == "node" and "lon" in m]
+            if hull_nodes and not outers and len(dots) >= 3:  # a wind farm drawn as its turbines: the ground they stand on
+                hull = _hull(dots)
+                outers = [hull] if len(hull) >= 4 else []
+    else:
+        return None, 0.0
+    polys = []
+    for o in outers:
+        so = _simple_ring(o)
+        if not so:
+            continue
+        holes = [h for h in (_simple_ring(i) for i in inners if _inside(i[0], o)) if h]
+        polys.append([so, *holes])
+    if not polys:
+        return None, 0.0
+    area = sum(ring_m2(p[0]) - sum(ring_m2(h) for h in p[1:]) for p in polys)
+    geom = {"type": "Polygon", "coordinates": polys[0]} if len(polys) == 1 else {"type": "MultiPolygon", "coordinates": polys}
+    return geom, area
+
+
 def site_rows(body: dict) -> list[tuple]:
     """geo_features rows (layer power_sites) from an Overpass answer: each plant's grounds with its
     fuel, capacity and operator; rank 1 for a square kilometre and more, 2 for 5 ha, else 3."""
     rows = []
     for el in body.get("elements") or []:
         t = el.get("tags") or {}
-        pt = lambda g: [[round(p["lon"], 6), round(p["lat"], 6)] for p in g if "lon" in p]  # noqa: E731
-        if el.get("type") == "way":
-            outers, inners = _join_rings([pt(el.get("geometry") or [])]), []
-        elif el.get("type") == "relation":
-            mem = [m for m in el.get("members") or [] if m.get("type") == "way" and m.get("geometry")]
-            if t.get("type") == "multipolygon":  # outer and inner rings, each perhaps drawn as several ways
-                outers = _join_rings([pt(m["geometry"]) for m in mem if m.get("role") in ("outer", "")])
-                inners = _join_rings([pt(m["geometry"]) for m in mem if m.get("role") == "inner"])
-            else:  # a site (a hydro scheme: powerhouse, dam, switchyard...): each closed area it holds
-                outers = _join_rings([g for g in (pt(m["geometry"]) for m in mem) if len(g) >= 4 and g[0] == g[-1]])
-                inners = []
-                dots = [[round(m["lon"], 6), round(m["lat"], 6)] for m in el.get("members") or []
-                        if m.get("type") == "node" and "lon" in m]
-                if not outers and len(dots) >= 3:  # a wind farm drawn as its turbines: the ground they stand on
-                    hull = _hull(dots)
-                    outers = [hull] if len(hull) >= 4 else []
-        else:
+        geom, area = element_polygons(el)
+        if not geom or area < SITE_MIN_M2:
             continue
-        polys = []
-        for o in outers:
-            so = _simple_ring(o)
-            if not so:
-                continue
-            holes = [h for h in (_simple_ring(i) for i in inners if _inside(i[0], o)) if h]
-            polys.append([so, *holes])
-        area = sum(ring_m2(p[0]) - sum(ring_m2(h) for h in p[1:]) for p in polys)
-        if not polys or area < SITE_MIN_M2:
-            continue
-        geom = {"type": "Polygon", "coordinates": polys[0]} if len(polys) == 1 else {"type": "MultiPolygon", "coordinates": polys}
         name = t.get("name:en") or t.get("name")
         fuel = osm_fuel(t)
         rank = 1 if area >= 1e6 else 2 if area >= 5e4 else 3
@@ -397,6 +407,7 @@ class OSMPowerSites(Connector):
 
     source_id = "osm_power_sites"
     switch = "power_sites_fetch"
+    file_prefix = "osm_power"  # each square's answer: <file_prefix>_<w>_<s>_<size>.json
     fetch_every_days = 30  # and at every refresh while squares are still to read (more_due)
     keeps_files = True
     gap = 10.0  # Overpass is shared by everyone: one query at a time, well apart
@@ -405,6 +416,14 @@ class OSMPowerSites(Connector):
     # 3: 10° squares with lighter queries, 20 minutes a refresh at most, progress kept after each square
     # 4: checked every refresh (not monthly) until every square is read; key countries whole first; progress.json
     _server = 0  # the Overpass server that answered last
+
+    # What is asked of each square and what is kept from the answer (other OpenStreetMap
+    # outlines read the same way override these).
+    def query(self, w: float, s: float, size: float) -> str:
+        return site_query(w, s, size)
+
+    def rows(self, body: dict) -> list[tuple]:
+        return site_rows(body)
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -434,7 +453,7 @@ class OSMPowerSites(Connector):
         for w, s in due[:BOXES_A_RUN]:
             if time.monotonic() > self._until:
                 self._why = "time"
-                log.info("osm_power_sites: %s minutes used; the rest waits for the next refresh", RUN_MINUTES)
+                log.info("%s: %s minutes used; the rest waits for the next refresh", self.source_id, RUN_MINUTES)
                 break
             ok = self._read_box(raw_dir, w, s, BOX_DEG)
             if ok is None:
@@ -447,10 +466,10 @@ class OSMPowerSites(Connector):
             if got == len(due):
                 self._why = "done"
         self._save(raw_dir, done, got, len(due))
-        log.info("osm_power_sites: %s of %s squares due read this time", got, len(due))
+        log.info("%s: %s of %s squares due read this time", self.source_id, got, len(due))
         if due and not got:
             why = {"busy": "the Overpass servers were all busy", "time": "it ran out of time"}.get(self._why, f"Overpass {self._why}")
-            raise ConnectorError(f"osm_power_sites: nothing read this time ({why}); {len(due)} of {len(site_boxes())} squares "
+            raise ConnectorError(f"{self.source_id}: nothing read this time ({why}); {len(due)} of {len(site_boxes())} squares "
                                  "still to read. The outlines already stored are kept; the next refresh tries again")
         return OVERPASS_URL
 
@@ -492,13 +511,13 @@ class OSMPowerSites(Connector):
                 try:
                     r = self.client.post(url, data={"data": query}, timeout=ASK_TIMEOUT)
                 except Exception as exc:  # noqa: BLE001
-                    log.warning("osm_power_sites: %s did not answer (%s)", url.split("/")[2], exc)
+                    log.warning("%s: %s did not answer (%s)", self.source_id, url.split("/")[2], exc)
                     break  # unreachable: try the next server
                 busy = r.status_code in (429, 502, 503, 504) or b"at capacity" in r.content[:600]
                 if not busy:
                     self._server = OVERPASS_URLS.index(url)
                     return r
-                log.info("osm_power_sites: %s is busy (%s)%s", url.split("/")[2], r.status_code,
+                log.info("%s: %s is busy (%s)%s", self.source_id, url.split("/")[2], r.status_code,
                          "; asking again shortly" if wait != BUSY_WAITS[-1] else "")
         self._why = "busy"
         return None
@@ -506,10 +525,10 @@ class OSMPowerSites(Connector):
     def _read_box(self, raw_dir: Path, w: float, s: float, size: float, depth: int = 0) -> bool | None:
         """One square into osm_power_<w>_<s>_<size>.json; a square too big to answer in time is
         read as four smaller ones. None: no Overpass server would answer, stop."""
-        r = self._ask(site_query(w, s, size))
+        r = self._ask(self.query(w, s, size))
         if r is None:
-            log.warning("osm_power_sites: no Overpass server would answer for the square at %s,%s; "
-                        "the rest waits for the next refresh", w, s)
+            log.warning("%s: no Overpass server would answer for the square at %s,%s; "
+                        "the rest waits for the next refresh", self.source_id, w, s)
             return None
         time.sleep(self.gap)
         tail = r.content[-2000:]
@@ -521,28 +540,28 @@ class OSMPowerSites(Connector):
                     return None
             return True
         if r.status_code != 200 or too_big or not r.content.lstrip().startswith(b"{"):
-            log.warning("osm_power_sites: Overpass answered %s for the square at %s,%s; stopping until the next refresh",
-                        r.status_code, w, s)
+            log.warning("%s: Overpass answered %s for the square at %s,%s; stopping until the next refresh",
+                        self.source_id, r.status_code, w, s)
             self._why = f"refused ({r.status_code})"
             return None
-        (raw_dir / f"osm_power_{w:g}_{s:g}_{size:g}.json").write_bytes(r.content)
+        (raw_dir / f"{self.file_prefix}_{w:g}_{s:g}_{size:g}.json").write_bytes(r.content)
         return True
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         rows, seen = [], set()
-        files = sorted(raw_dir.glob("osm_power_*.json"))
+        files = sorted(raw_dir.glob(f"{self.file_prefix}_*.json"))
         for f in files:
             try:
                 body = json.loads(f.read_text(encoding="utf-8"))
             except ValueError:
-                log.warning("osm_power_sites: %s is not a whole answer; skipped", f.name)
+                log.warning("%s: %s is not a whole answer; skipped", self.source_id, f.name)
                 continue
-            for row in site_rows(body):
+            for row in self.rows(body):
                 if row[1] not in seen:  # a plant across two squares comes twice
                     seen.add(row[1])
                     rows.append(row)
         if not files:
-            raise ConnectorError(f"osm_power_sites: no Overpass answers (osm_power_*.json) in {raw_dir}")
+            raise ConnectorError(f"{self.source_id}: no Overpass answers ({self.file_prefix}_*.json) in {raw_dir}")
         self.history_queries = {"geo_features": stage_geo(con, rows)}
-        log.info("osm_power_sites: %s plant grounds from %s squares", len(rows), len(files))
+        log.info("%s: %s outlines from %s squares", self.source_id, len(rows), len(files))
         return EMPTY_OBSERVATIONS

@@ -1938,6 +1938,25 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .plane-colour-key .ramp span b:last-child { transform: translateX(-100%); }
 .plane-colour-key .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: -1px; }
 
+/* Historic place card (components/HistoricCard.tsx) */
+.historic-card .pill-tone { font-size: 12px; font-weight: 600; border: 1px solid; border-radius: 999px; padding: 0 8px; }
+.historic-photo { margin: 4px 0; }
+.historic-photo img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 6px; background: var(--surface-2); }
+.historic-photo figcaption { margin-top: 2px; }
+.historic-strip { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.historic-thumb { position: relative; flex: 0 0 64px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.historic-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.historic-thumb span { position: absolute; right: 2px; bottom: 1px; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; }
+.historic-life { margin: 6px 0 4px; }
+.historic-life .bar { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.historic-life .bar div { position: absolute; top: 0; bottom: 0; }
+.historic-life .bar i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+.historic-life .ends { display: flex; justify-content: space-between; }
+.historic-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 4px 0; }
+.historic-facts dt { color: var(--muted); }
+.historic-facts dd { margin: 0; }
+.map-info:has(.historic-card) { max-height: 85%; }
+
 /* Query page (/query): question box, chip rows, editors, result table with bars, saved queries beside. */
 .query-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
 .query-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

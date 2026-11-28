@@ -329,6 +329,17 @@ export default function SettingsPage() {
           on={s.history_map_rulers} set={(v) => save({ history_map_rulers: v })} />
         <NumberField label="Rulers strip: states" unit="states" value={s.history_map_rulers_most} min={1} max={30} step={1}
           note="The biggest states that year with a known ruler." save={(v) => save({ history_map_rulers_most: v })} />
+        <Toggle label="World in year maps: castles, forts, palaces, pā and historic places standing that year" hint="Coloured by kind, grey once a ruin, gone once demolished; places with no known building year show only on today's map (Map > Layers > Castles). Off: no castles on World in year maps; the Castles layer still works."
+          on={s.history_map_places} set={(v) => save({ history_map_places: v })} />
+        <Toggle label="Castles, forts, palaces, pā and the NZ Heritage List (Wikidata)" hint="Five Wikidata queries a month, one after another, about 30 MB in all (about 21,000 castles, forts, palaces and cathedrals in 3+ Wikipedias and every place on the New Zealand Heritage List). Off: the Castles layer and World in year keep the last ones."
+          on={s.historic_places_fetch} set={(v) => save({ historic_places_fetch: v })} />
+        <Toggle label="Their outlines and visiting details (OpenStreetMap)" hint="Read through Overpass like the power plant grounds: 10-degree squares, ten seconds apart, at most 20 minutes a refresh, New Zealand first, until the world is read; then each square once a year. It stops at the first refusal and carries on next time. Off: no new outlines or opening hours; a clicked place may still read its own outline from OpenStreetMap."
+          on={s.historic_sites_fetch} set={(v) => save({ historic_sites_fetch: v })} />
+        <NumberField label="Castles shown outside New Zealand: articles in at least" unit="Wikipedias" value={s.historic_min_links} min={3} max={100} step={1}
+          note="Higher shows only the better-known castles and palaces. Every place on the New Zealand Heritage List always shows. Takes effect at once."
+          save={(v) => save({ historic_min_links: v })} />
+        <Toggle label="Photos of historic places from Wikimedia Commons" hint="When you open a castle's card, the photos in its Commons category are listed with the dates they were taken (one request, kept 30 days); the pictures load from Commons as you look. Off: only photos listed before show."
+          on={s.historic_photos} set={(v) => save({ historic_photos: v })} />
         <NumberField label="Wikipedia pages for empires, dynasties, voyages and map events per day" unit="pages" value={s.wikipedia_empires_daily} min={0} max={500} step={5}
           note="A page is read when its card is first opened (or an event on a World in year map is clicked) and kept for a month. 0 stops new reads (stored pages still show)."
           save={(v) => save({ wikipedia_empires_daily: v })} />

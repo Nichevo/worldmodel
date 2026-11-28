@@ -42,12 +42,13 @@ type Style = {
   every?: number; // seconds between asks while on (live layers; a window layer too when set: night, time zones)
   // what a click on one shows: its card (geo features), the countries on a chokepoint's shores, or a card made
   // from the feature itself with "Look closer" links (located events, military planes)
-  click?: "feature" | "chokepoint" | "here" | "camera" | "journey"; // camera: the picture or video, in the card; journey: where a ship or plane came from and is going
+  click?: "feature" | "chokepoint" | "here" | "camera" | "journey" | "historic"; // historic: the place's own card (photos, visiting) // camera: the picture or video, in the card; journey: where a ship or plane came from and is going
   timed?: boolean; // asked again when the map's time window changes (the fighting layer)
   once?: boolean; // a "window" layer read once, whatever the view (the front line: one shape)
   // drawn as small shapes (lib/mapIcons.ts) turned to the heading, not dots: the symbol layer's layout
   symbol?: () => SymbolLayerSpecification["layout"];
   sortKey?: unknown[]; // dots: drawn in this order, highest on top (earthquakes: the biggest)
+  filter?: () => unknown[]; // what is drawn (historic places: those standing in the map's year, from the map's global state)
 };
 // A ship shape's size by zoom, and (by default) by the ship's length: never smaller than before
 // (boats up to about 60 m as they always were), then growing with the square root of the length to
@@ -64,6 +65,11 @@ function shipSize(byLength: boolean): ExpressionSpecification {
 // and the Self check validates it against MapLibre's style rules, so both use exactly this.
 export function layerSpec(id: string, lid: string): LayerSpecification {
   const style = LAYER_STYLE[id];
+  const spec = specOf(style, lid);
+  return style.filter ? { ...spec, filter: style.filter() } as LayerSpecification : spec;
+}
+
+function specOf(style: Style, lid: string): LayerSpecification {
   if (style.symbol) return { id: lid, type: "symbol", source: lid, layout: style.symbol(), paint: style.paint() as SymbolLayerSpecification["paint"] };
   if (style.fill) return { id: lid, type: "fill", source: lid, paint: style.paint() as FillLayerSpecification["paint"] };
   if (style.dot) return { id: lid, type: "circle", source: lid, paint: style.paint() as CircleLayerSpecification["paint"],
@@ -249,6 +255,22 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-opacity": 0.9, "circle-stroke-color": "#495057", "circle-stroke-width": 0.8,
       "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "population"], 1000]], 0, 3, 300, 6, 1200, 14],
     }),
+  },
+  historic_places: {
+    legend: "Castle, fort, palace, pā or historic place, coloured by kind (grey: a ruin); click for photos and visiting",
+    swatch: () => HISTORIC_COLOURS.castle, dot: true, fetch: "window", click: "historic", filter: historicFilter,
+    sortKey: ["coalesce", ["get", "links"], 0],
+    paint: () => ({
+      "circle-color": historicColour(), "circle-opacity": 0.9, "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.8,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "links"], 0]], 0, 2.2, 8, 5],
+        10, ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "links"], 0]], 0, 4, 8, 8]],
+    }),
+  },
+  historic_outlines: {
+    legend: "Castle, fort or historic building's outline (OpenStreetMap; from about a town's zoom), coloured by kind",
+    swatch: () => HISTORIC_COLOURS.castle, fill: true, fetch: "window", click: "historic", filter: historicFilter,
+    paint: () => ({ "fill-color": historicColour(), "fill-outline-color": historicColour(),
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 16, 0.35] }),
   },
   power_plants: {
     legend: "Power plant, sized by capacity, coloured by fuel", swatch: () => "#2b8a3e", dot: true,
@@ -577,6 +599,14 @@ const OCCUPANCY_SHORT: Record<string, string> = { empty: "empty", many_seats: "s
 export function layerLabel(layer: string, p: Record<string, unknown>): string {
   const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const more = "<br/><span class=\"muted\">Click for what depends on it</span>";
+  if (layer === "historic_places" || layer === "historic_outlines") {
+    const yr = (y: unknown) => (typeof y === "number" ? (y < 0 ? `${-y} BC` : y < 1000 ? `AD ${y}` : String(y)) : "");
+    const when = typeof p.built === "number" ? `built ${yr(p.built)}${p.built_from === "osm" ? " (OpenStreetMap)" : ""}` : "year built not known";
+    const state = p.state === "gone" ? `gone${typeof p.gone_y === "number" ? ` ${yr(p.gone_y)}` : ""}`
+      : p.state === "ruin" ? `a ruin${typeof p.ruin_y === "number" && p.ruin_y < 9000 ? ` from ${yr(p.ruin_y)}` : " today"}` : "";
+    return `<b>${esc(p.name)}</b><br/>${esc(HISTORIC_WORDS[String(p.kind)] ?? "Historic place")} · ${when}${state ? ` · ${state}` : ""}`
+      + "<br/><span class=\"muted\">Click for photos then and now, and visiting</span>";
+  }
   if (layer === "rivers") return `${p.name ? `<b>${esc(p.name)}</b> (river)` : "<b>River</b>"}${typeof p.flow === "number" ? `<br/>${num(p.flow, p.flow < 10 ? 1 : 0)} m³/s at the end of this stretch` : ""}${typeof p.length === "number" ? ` · ${num(p.length)} km` : ""}`;
   if (layer === "basins") return `<b>${esc(p.name ?? "River basin")}</b><br/>${num(p.area)} km²${typeof p.flow === "number" ? ` · ${num(p.flow)} m³/s` : ""}`
     + `${p.transboundary ? "<br/>Shared by several countries" : ""}<br/><span class="muted">Click for its countries and people</span>`;
@@ -770,4 +800,27 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
     ].filter(Boolean),
     links: lookCloser(at.lat, at.lng, String(p.day ?? "")),
   };
+}
+
+// Castles, forts, palaces, pā and historic places: a colour per kind, grey once a ruin (in the
+// map's year when a World-in-year map sets one: the map's global state "year"; today otherwise).
+export const HISTORIC_COLOURS: Record<string, string> = {
+  castle: "#7b3fa0", fort: "#c0392b", pa: "#2f7d55", palace: "#c08a12", house: "#8d5b3e", church: "#3466a8", building: "#5f7380",
+};
+export const HISTORIC_WORDS: Record<string, string> = {
+  castle: "Castle", fort: "Fort or fortress", pa: "Pā", palace: "Palace", house: "Manor or country house", church: "Cathedral or church",
+  building: "Historic place",
+};
+export const HISTORIC_RUIN = "#9aa0a6";
+const YEAR = ["global-state", "year"];
+export function historicColour(): ExpressionSpecification {
+  return ["case",
+    ["all", ["has", "ruin_y"], ["<=", ["get", "ruin_y"], ["coalesce", YEAR, 9999]]], HISTORIC_RUIN,
+    ["match", ["get", "kind"], ...Object.entries(HISTORIC_COLOURS).flat(), HISTORIC_COLOURS.building]] as unknown as ExpressionSpecification;
+}
+// Today: all but the demolished. In a year: those built by then (a year known) and not yet gone.
+export function historicFilter(): unknown[] {
+  return ["case", ["==", ["typeof", YEAR], "number"],
+    ["all", ["has", "built"], ["<=", ["get", "built"], YEAR], ["any", ["!", ["has", "gone_y"]], [">=", ["get", "gone_y"], YEAR]]],
+    ["!=", ["get", "state"], "gone"]];
 }

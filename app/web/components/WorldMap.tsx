@@ -25,6 +25,7 @@ import { askHere } from "@/lib/spotting";
 import { BADGE_MIN_ZOOM, CLIMB_COLOURS, ensureMapIcons, HEIGHT_STOPS, heightColour, planeBadgeFilter, planeBadgeLayout, SPEED_STOPS, watchPlaneBadges } from "@/lib/mapIcons";
 import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
 import { PlanePhotos } from "./PlanePhotos";
+import HistoricCard from "./HistoricCard";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
@@ -114,6 +115,7 @@ type Props = {
   // Markers at places (events, news), solid or hollow, with hover text; a click opens href
   // (or, with onMark, hands the mark's key to the page instead; onMark returning false lets href open as usual).
   marks?: MapMark[];
+  historyYear?: number | null; // the World-in-year map's year: historic places standing then (none: today)
   onMark?: (key: string) => boolean | void;
   // Extra legend entries for outlines and markers.
   legend?: { label: string; color: string; shape: "dot" | "ring" | "outline" }[];
@@ -242,7 +244,7 @@ const LIVE_NAME: Record<string, string> = { live_ships: "Ships", live_planes: "P
 
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
-  doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter,
+  doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
   pictures = true, onPoint = null, borders = true, mapKey = null, cartogram = null,
 }: Props) {
@@ -323,6 +325,11 @@ export default function WorldMap({
       })) as CameraProps;
       if (ctrl) { toggleWall({ ...cam, lng: at.lng, lat: at.lat }); return; }  // ctrl-click: straight onto the camera wall
       setInfo({ layer, title: String(p.name ?? "Camera"), camera: { ...cam, lng: at.lng, lat: at.lat } as CameraProps });
+      return;
+    }
+    if (st?.click === "historic") {
+      drawJourney.current(null);
+      setInfo({ layer, title: String(p.name ?? "Historic place"), historic: String(p.id ?? "") });
       return;
     }
     if (st?.click === "chokepoint") {
@@ -922,6 +929,15 @@ export default function WorldMap({
     }
   }, [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The year historic places are shown for (World in year), as the map style's global state.
+  const yearState = useRef(historyYear);
+  yearState.current = historyYear;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !m.getStyle()) return;
+    m.setGlobalStateProperty("year", historyYear ?? null);
+  }, [historyYear]);
+
   // Overlays: add the ones asked for (fetched once per page), remove the rest. Window layers
   // are asked for again when the view stops moving; live ones also every so often.
   const layersKey = layers.join(",");
@@ -943,6 +959,7 @@ export default function WorldMap({
         if (f) setLayerFilter(m, lid, f);
         return;
       }
+      if (style.filter) m.setGlobalStateProperty("year", yearState.current ?? null);
       m.addLayer(layerSpec(id, lid), before);
       const f = filters.current[id];
       if (f) m.setFilter(lid, f as maplibregl.FilterSpecification);
@@ -1461,6 +1478,7 @@ export default function WorldMap({
               <>
                 {info.camera && <CameraView key={String(info.camera.id)} cam={info.camera} wallButton />}
                 {info.photo && <PlanePhotos id={info.photo.id} reg={info.photo.reg} max={1} height={120} />}
+                {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
                 {info.split?.length ? (
@@ -1723,6 +1741,7 @@ type FeatureInfo = {
   history?: { p: Record<string, unknown>; at: { lng: number; lat: number } };
   detail?: { kind: "ship" | "plane"; id: string; plane?: Plane }; // the Details button opens the full card
   photo?: { id: string; reg?: string | null }; // a clicked plane's photos
+  historic?: string; // a clicked castle or historic place: its own card
 };
 const pct = (v: number | null | undefined) => (typeof v === "number" ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : "…");
 const n0 = (v: unknown) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : null);
@@ -1755,4 +1774,11 @@ function cardOf(layer: string, d: GeoCard): FeatureInfo {
   }
   const title = layer === "rivers" ? (d.name ? `${d.name} (river)` : "River") : d.name ?? (layer === "basins" ? "River basin" : "Feature");
   return { layer, title, lines, countries: d.countries, split: d.split };
+}
+
+// A place's outline read straight from OpenStreetMap, drawn like a journey's path (its rings as lines).
+function outlinePath(g: GeoJSON.Geometry): GeoJSON.FeatureCollection {
+  const rings = g.type === "Polygon" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat() : [];
+  return { type: "FeatureCollection", features: rings.map((r) => ({ type: "Feature", properties: { part: "path" },
+    geometry: { type: "LineString", coordinates: r } })) };
 }
