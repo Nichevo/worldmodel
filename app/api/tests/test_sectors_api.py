@@ -222,9 +222,16 @@ def test_sector_figures_on_the_map(client):
     assert pop["rank"] == 1 and pop["value"] == pytest.approx(60.0)
 
 
-def test_sector_indicator_rows(client):
+@pytest.fixture
+def fresh_indicator_rows():
+    """Indicator rows are cached per build id, which the sample copies share: start and end empty."""
     from worldmodel_api.routes import indicators
-    indicators._ind_cache.update(key=None)  # rows are cached per build id, which the sample copies share
+    indicators._ind_cache.update(key=None)
+    yield
+    indicators._ind_cache.update(key=None)
+
+
+def test_sector_indicator_rows(client, fresh_indicator_rows):
     menu = [i for i in client.get("/api/v1/indicators").json() if i["indicator_id"].startswith("sec__")]
     alu = next(i for i in menu if i["indicator_id"] == "sec__s_aluminium__x__world")
     assert alu["available"] and alu["enabled"] and alu["domain"] == "Sectors: metals" and alu["unit"] == "% of world"

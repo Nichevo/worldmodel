@@ -688,10 +688,16 @@ def measure_routes(q: Q, indicator_id: str, year: int | None, entity: str | None
                         "value": r["v"]} for r in got]}
 
 
-def _annual_price(q: Q, pid: str) -> list[list]:
-    got = q("""SELECT year(period_start) AS y, avg(value) AS v, count(*) AS n FROM series
-               WHERE indicator_id = ? AND entity_id = 'world' AND breakdown = '' AND variant = 'central' GROUP BY 1 ORDER BY 1""", [pid])
-    return [[r["y"], r["v"]] for r in got if r["n"] >= 6 or r["y"] == got[-1]["y"]]
+def _annual_price(q: Q, pid: str) -> tuple[str | None, list[list]]:
+    """A monthly price as yearly averages (years with at least six months, and the latest), for the
+    world, else the one place it is for (ANZ's are New Zealand's)."""
+    got = q("""SELECT entity_id AS e, year(period_start) AS y, avg(value) AS v, count(*) AS n FROM series
+               WHERE indicator_id = ? AND breakdown = '' AND variant = 'central' GROUP BY 1, 2 ORDER BY 1, 2""", [pid])
+    places = sorted({r["e"] for r in got}, key=lambda e: e != "world")
+    if not places:
+        return None, []
+    rs = [r for r in got if r["e"] == places[0]]
+    return places[0], [[r["y"], r["v"]] for r in rs if r["n"] >= 6 or r["y"] == rs[-1]["y"]]
 
 
 def measure_popup(q: Q, indicator_id: str, entity: str) -> dict | None:
@@ -706,12 +712,14 @@ def measure_popup(q: Q, indicator_id: str, entity: str) -> dict | None:
     price = None
     if p["sector"]:
         s = sec.sector(p["sector"])
-        pid = next(iter(sec.price_ids(s)), None)
-        if pid:
+        # the first of the sector's prices with figures, world prices before one country's (ANZ's are New Zealand's)
+        found = [(pid, *_annual_price(q, pid)) for pid in sec.price_ids(s)]
+        found = sorted((f for f in found if f[2]), key=lambda f: f[1] != "world")
+        if found:
+            pid, place, pts = found[0]
             meta = q("SELECT name, unit FROM indicators WHERE indicator_id = ?", [pid])
-            pts = _annual_price(q, pid)
-            if meta and pts:
-                price = {"id": pid, "name": meta[0]["name"], "unit": meta[0]["unit"], "points": pts}
+            price = {"id": pid, "name": meta[0]["name"] if meta else pid, "unit": meta[0]["unit"] if meta else "",
+                     "place": place, "points": pts}
     if p["kind"] == "h":
         stage_id, label = None, p["label"]
         x_inds, m_inds, xq, mq = [f"tgx_{p['key']}"], [f"tgm_{p['key']}"], [], []
