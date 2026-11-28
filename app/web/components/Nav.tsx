@@ -71,6 +71,7 @@ export const GROUPS: { label: string; hint: string; links: { href: string; label
   ] },
   { label: "Data", hint: "Sources, what is loaded, and settings", links: [
     { href: "/todo", label: "To do", hint: "Files to save, sources failing, keys and forms: what the data needs from you" },
+    { href: "/query", label: "Query", hint: "Ask across the data in plain words: power plants in three countries above 500 MW, countries over a GDP, things inside a drawn area" },
     { href: "/find", label: "Find data", hint: "Search open data portals worldwide (Dateno) for topics the app does not hold yet" },
     { href: "/sources", label: "Sources" },
     { href: "/glossary", label: "Glossary", hint: "The terms the charts use" },
@@ -159,6 +160,7 @@ export default function Nav() {
         <Search
           placeholder="Find a country, region or bloc"
           kinds={["entity"]}
+          queries
           onPick={(hit) => router.push(`/entity/${hit.id}`)}
         />
       </div>

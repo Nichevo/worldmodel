@@ -11,8 +11,9 @@ export type Place = { id: string; name: string; group: boolean };
 const GROUP_TYPES: Record<string, string> = {
   world: "World", continent: "Continents", subregion: "Regions", intermediate_region: "Regions",
   bloc: "Blocs and alliances", alliance: "Blocs and alliances", group: "Blocs and alliances", income_group: "Income groups",
+  my_group: "Your groups",
 };
-const SECTIONS = ["World", "Continents", "Regions", "Blocs and alliances", "Income groups", "Countries"];
+const SECTIONS = ["Your groups", "World", "Continents", "Regions", "Blocs and alliances", "Income groups", "Countries"];
 
 let cache: Promise<Entity[]> | null = null;
 const allEntities = () => (cache ??= api.entities().catch(() => { cache = null; return []; }));

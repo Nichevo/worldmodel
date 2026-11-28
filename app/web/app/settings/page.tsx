@@ -236,6 +236,17 @@ export default function SettingsPage() {
           on={s.find_data} set={(v) => save({ find_data: v })} />
       </section>
 
+      <section className="card" id="query">
+        <h2>Query</h2>
+        <p className="small ink-2" style={{ marginTop: 0 }}>
+          The Query page reads plain words (&ldquo;power plants in NZ above 500 MW&rdquo;) into chips you can change. Its own word list
+          comes from the data; for words it doesn&apos;t know it can ask the local AI, which may only pick real figures.
+        </p>
+        <Toggle label="Let the local AI read unknown words"
+          hint="On: when words are left over and Ollama is running, the local AI is asked which figures they mean; its picks are marked (AI). Off: such words are only listed as not used, and reading is quicker."
+          on={s.query_ai} set={(v) => save({ query_ai: v })} />
+      </section>
+
       <section className="card" id="console">
         <h2>Data console</h2>
         <p className="small ink-2" style={{ marginTop: 0 }}>

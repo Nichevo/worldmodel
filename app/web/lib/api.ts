@@ -465,6 +465,7 @@ export type Settings = {
   web_dev_mode: boolean; // start.bat runs the development server instead of the built app
   find_data: boolean; // the Find data page and its links (Dateno search, needs DATENO_API_KEY)
   data_console: boolean; // read-only SQL questions to the warehouse, from this PC only
+  query_ai: boolean; // Query page: the local AI may place words its rules don't know
   api_public_on: boolean; // the public API for scripts, Python, Excel and AI assistants
   api_daily_limit: number; // calls a day per key
   digest_on: boolean; // the weekly digest on the Briefing

@@ -81,6 +81,12 @@ def _get(url: str, params: dict | None = None, timeout: float = 60) -> str:
     return r.text
 
 
+def country_shapes() -> tuple[list, list]:
+    """The map's own country shapes (shapely) and their iso3 codes, both empty if they are missing."""
+    country_of(0.0, 0.0)
+    return (_shapes.get("polys") or [], _shapes.get("ids") or []) if _shapes["tree"] else ([], [])
+
+
 def country_of(lon: float, lat: float) -> str | None:
     """The country a point is in, from the map's own country shapes (None at sea or if they are missing)."""
     if _shapes["tree"] is None:
