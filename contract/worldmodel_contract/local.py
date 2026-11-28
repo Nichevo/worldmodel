@@ -182,7 +182,7 @@ SETTINGS: dict[str, object] = {
     "carrier_schedules": True,           # ... ask the lines' schedules (Maersk, Hapag-Lloyd, CMA CGM) when their free keys are set
     "schedules_keep_days": 90,           # days of ETA history, port calls and bookings kept
     "planes_collect": True,              # save every plane OpenSky sends the map (var/live/planes) for the time slider, tracks and table
-    "planes_world": True,                # also ask OpenSky for the whole world in the background (every 30 min, 5 with an API client) and save it
+    "planes_world": True,                # also ask OpenSky for the whole world in the background (every 60 min, 5 with an API client; skipped when credits run low) and save it
     "planes_types": True,                # download the free aircraft database (~9 MB a month) for each plane's type, registration and flag
     "planes_logos": True,                # airline logos beside airliners (fetched once per airline from GitHub, kept in var/live/planes/logos)
     "planes_badges": True,               # flags (and airline logos on airliners) beside planes on the map when zoomed in

@@ -246,6 +246,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .map-live span { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 2px 9px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); width: fit-content; }
 .map-live .bad { border-color: #c92a2a; color: #c92a2a; }
 .map-live span.can-open { pointer-events: auto; cursor: pointer; }
+.map-live .live-retry { pointer-events: auto; margin-left: 8px; font-size: 12px; padding: 0; }
 .map-live span.can-open:hover { border-color: var(--accent); }
 .map-live .spin { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid var(--border); border-top-color: #1c7ed6; border-radius: 50%; animation: map-live-spin .8s linear infinite; vertical-align: -1px; }
 .map-live .ok { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #2f9e44; }
