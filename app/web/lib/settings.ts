@@ -237,6 +237,7 @@ export const DEFAULT_SETTINGS: Settings = {
   web_dev_mode: false,
   find_data: true,
   data_console: false,
+  query_ai: true,
   api_public_on: false,
   api_daily_limit: 2000,
   digest_on: true,

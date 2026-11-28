@@ -1,6 +1,7 @@
 "use client";
 
 import FindDataLink from "@/components/FindDataLink";
+import Link from "next/link";
 import type { ECharts, EChartsOption } from "echarts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CountryBands from "@/components/CountryBands";
@@ -9,6 +10,7 @@ import ShareCircle from "@/components/ShareCircle";
 import Flag from "@/components/Flag";
 import Help from "@/components/Help";
 import IndicatorSelect from "@/components/IndicatorSelect";
+import SectorBar from "@/components/SectorBar";
 import MultiTable, { cellText, useTableModel } from "@/components/MultiTable";
 import LayersPanel, { LayersRail, layerSwatch, useMapMarks } from "@/components/LayersPanel";
 import { DETAIL_LAYERS, detailsHref } from "@/lib/layerDetails";
@@ -19,7 +21,7 @@ import type * as maplibregl from "maplibre-gl";
 import WorldMap, { makeScale, type Overlay, type Scale, type Spark } from "@/components/WorldMap";
 import { CartoKey, useCartogram } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
-import { api, type Entity, type Indicator, type MapRange, type Pyramid as PyramidData, type Ranking, type SeriesRow } from "@/lib/api";
+import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow } from "@/lib/api";
 import type { CameraBus } from "@/lib/camera";
 import { eventMarks, linkBands, useChartEvents, withEventTooltip } from "@/lib/events";
 import { flagUrl, useFlagCodes } from "@/lib/flags";
@@ -28,6 +30,8 @@ import MixOverlay, { type MixShade } from "@/components/MixOverlay";
 import { useGovernments, withParties } from "@/lib/parties";
 import { useDensity, useLayersPinned } from "@/lib/density";
 import { useSettings } from "@/lib/settings";
+import { ROUTES_LETTER, escHtml, hasRoutes, isSector } from "@/lib/sectorMap";
+import { money } from "@/lib/sectors";
 import { EXACT_FLAG, FILL_BACK, MAX_COLS, SHADE_FLAG, SORT_TOKEN, colSpecs, parseSort, sortToken, colToken, useTableColumns, type ColSpec, type TableColumn } from "@/lib/tablecols";
 import { isStarred, passes, useStars } from "@/lib/quality";
 import { forecastCaption, useForecastsFor, withForecast } from "@/lib/forecast";
@@ -197,7 +201,10 @@ export default function Panel({
           </div>
         )}
         {panel.view !== "pyramid" && !tableOnly && (
-          <IndicatorSelect indicators={indicators} value={panel.indicator} onChange={(id) => set({ indicator: id })}
+          <IndicatorSelect indicators={indicators} value={panel.indicator}
+            // A sector picked on a map brings its trade routes along the first time (the Routes tick box turns them off).
+            onChange={(id) => set(panel.view === "map" && hasRoutes(id) && !isSector(panel.indicator) && !panel.layers.includes(ROUTES_LETTER)
+              ? { indicator: id, layers: panel.layers + ROUTES_LETTER } : { indicator: id })}
             none={panel.view === "map" ? "None (plain map)" : undefined} />
         )}
         {indicator && panel.view !== "pyramid" && !tableOnly && <Help indicator={indicator} />}
@@ -261,6 +268,10 @@ export default function Panel({
           </>
         )}
       </header>
+      {isSector(panel.indicator) && !tableOnly && panel.view !== "pyramid" && (
+        <SectorBar id={panel.indicator} onChange={(id) => set({ indicator: id })} map={panel.view === "map"}
+          layers={panel.layers} onLayers={(l) => set({ layers: l })} />
+      )}
       {/* Shown only with the controls hidden (F): what the panel shows and for whom. */}
       <div className="panel-caption">
         <b>{panel.view === "pyramid" ? "Population by age and sex" : plain ? "Map" : indicator?.name ?? panel.indicator}</b>
@@ -618,6 +629,11 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
   const historicOn = panelSettings.history_map_places !== false; // World in year brings castles and historic places
   const timed = MAP_LAYERS.some((m) => m.timed && letters.includes(m.letter));
   const { values, error } = useMapValues(indicator?.indicator_id ?? null, year);
+  // A sector's trade routes (the "?" layer): the biggest ones, or only those of the country whose popup is open
+  // (else the one selected country).
+  const routesOn = letters.includes(ROUTES_LETTER) && hasRoutes(indicator?.indicator_id);
+  const focusOn = popups.find((p) => !p.pinned)?.entity ?? (selection.length === 1 ? selection[0] : null);
+  const routes = useSectorRoutes(routesOn ? indicator!.indicator_id : null, year, focusOn);
   useEffect(() => { onValues(panel.id, values); }, [panel.id, values, onValues]);
   useEffect(() => () => onValues(panel.id, null), [panel.id, onValues]);
   const range = useRange(sparkline && indicator ? indicator.indicator_id : null);
@@ -664,7 +680,7 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
   };
   const caption = (hint: string) => (
     <>
-      {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{shaded ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}
+      {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{!shaded && indicator && isSector(indicator.indicator_id) ? <SectorCaption indicator={indicator} values={values} routes={routes} /> : null}{shaded ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}
       {timed ? ` Events and timed layers: ${marks.start} to ${marks.end}.` : ""} {hint}
     </>
   );
@@ -697,6 +713,8 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
         historyYear={marks.historyYear}
         outlines={marks.outlines}
         marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? marks.marks : []}
+        lines={routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
+          text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? undefined}
         legend={marks.legend}
         areas={marks.areas}
         raster={marks.rasters}
@@ -719,6 +737,33 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
       {layersPanel?.(marks.counts)}
       {!keyOpts && cartoKey}
       {!keyOpts && <p className="caption">{caption(hint)}</p>}
+    </>
+  );
+}
+
+// The biggest trade routes behind a sector map figure, for the routes layer.
+function useSectorRoutes(indicator: string | null, year: number | null, entity: string | null): SectorMapRoutes | null {
+  const [got, setGot] = useState<SectorMapRoutes | null>(null);
+  useEffect(() => {
+    if (!indicator) { setGot(null); return; }
+    let live = true;
+    api.sectorRoutes(indicator, year, entity).then((r) => live && setGot(r)).catch(() => live && setGot(null));
+    return () => { live = false; };
+  }, [indicator, year, entity]);
+  return indicator ? got : null;
+}
+
+// What the key says about a sector figure: the top three, the routes drawn, and the sector's page.
+function SectorCaption({ indicator, values, routes }: { indicator: Indicator; values: Value[]; routes: SectorMapRoutes | null }) {
+  const top = [...values].filter((v) => v.value !== null).sort((a, b) => b.value - a.value).slice(0, 3);
+  const sector = indicator.sector?.sector;
+  return (
+    <>
+      {top.length ? <>Top: {top.map((v) => `${v.entity_id} ${formatValue(v.value, indicator.unit, indicator.decimals)}`).join(" · ")}. </> : null}
+      {routes ? (routes.routes.length
+        ? `Lines: the ${routes.routes.length} biggest routes${routes.entity ? ` to and from ${routes.entity}` : ""}${routes.year ? `, ${routes.year}` : ""}, wider for more. `
+        : "No routes stored for this one. ") : null}
+      {sector ? <><Link href={`/sectors/${sector}`}>Open the sector page</Link>. </> : null}
     </>
   );
 }
@@ -1457,7 +1502,7 @@ let groupListCache: Promise<Entity[]> | null = null;
 function useGroupList(): Entity[] {
   const [list, setList] = useState<Entity[]>([]);
   useEffect(() => {
-    groupListCache ??= api.entities("bloc,group,alliance,income_group");
+    groupListCache ??= api.entities("bloc,group,alliance,income_group,my_group");
     let live = true;
     groupListCache.then((l) => live && setList(l)).catch(() => { groupListCache = null; });
     return () => { live = false; };

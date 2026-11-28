@@ -6,7 +6,7 @@ import json
 
 from fastapi import Body, HTTPException
 
-from worldmodel_contract import families, local
+from worldmodel_contract import families, local, sector_measures
 from worldmodel_contract import quality as qual
 from worldmodel_api import core, userdata
 from worldmodel_api.core import _build_id, api, cursor, rows, split
@@ -66,6 +66,47 @@ def _indicator_rows() -> list[dict]:
     return _ind_cache["rows"]
 
 
+def sector_rows(ids: list[str]) -> list[dict]:
+    """Indicator rows for sector figures worked out when asked for (sector_measures.py): name,
+    unit and words from the id, years, countries and sources from the stored indicators they read."""
+    by_id = {f["indicator_id"]: f for f in _indicator_rows()}
+    stars = qual.stars()
+    grades = _quality()
+    out = []
+    for iid in ids:
+        d = sector_measures.describe(iid)
+        if not d:
+            continue
+        base = [by_id[b] for b in sector_measures.base_indicators(d["parsed"]) if b in by_id]
+        have = [b for b in base if b["first_year"] is not None]
+        first = min((b["first_year"] for b in have), default=None)
+        if first is not None and d["parsed"]["show"] == "chg":
+            first += 10
+        last = max((b["last_year"] for b in have), default=None)
+        available = first is not None and last is not None and first <= last
+        sources = [dict(src) for src in (base[0]["sources"][:1] if base else [])]
+        if d["parsed"]["show"] == "pp" and "pop_total" in by_id:
+            sources += by_id["pop_total"]["sources"][:1]
+        out.append({"indicator_id": iid, "name": d["name"], "description": d["description"], "synonyms": d["synonyms"],
+                    "domain": d["domain"], "unit": d["unit"], "decimals": d["decimals"], "breakdowns": "", "agg_method": "none",
+                    "first_year": first if available else None, "last_year": last if available else None,
+                    "last_estimate_year": last if available else None, "main_year": last if available else None,
+                    "available": available, "countries": max((b["countries"] or 0 for b in have), default=0),
+                    "default_on": True, "enabled": available, "sources": sources, "type": d["type"],
+                    # the grade of the stored figures it reads (the first one), C when there are none yet
+                    "grade": next((grades.get(b["indicator_id"], {}).get("grade") for b in base
+                                   if grades.get(b["indicator_id"], {}).get("grade")), "C"),
+                    "starred": iid in stars, "part_of": None, "notes": d["notes"], "sector": d["parsed"]})
+    return out
+
+
+@api.get("/indicators/sector")
+def sector_indicators(ids: str):
+    """Rows like /indicators for sector figures worked out when asked for (ids sec__item__measure__show,
+    see sector_measures.py), with `sector`: the item, measure and show-as the id stands for."""
+    return sector_rows(split(ids)[:40])
+
+
 @api.get("/indicators")
 def indicators(domain: str | None = None):
     """Every indicator, with `enabled`: whether it is switched on (Indicators page)
@@ -81,6 +122,8 @@ def indicators(domain: str | None = None):
         out.append({**f, "enabled": over.get(f["indicator_id"], f["default_on"]), "grade": g.get("grade"),
                     "type": g.get("type") or qual.measure_type(f["indicator_id"], f["name"], f["unit"]),
                     "starred": bool(g.get("starred"))})
+    # One entry per sector and per kind of goods; the sector bar on the map switches to the rest.
+    out += [r for r in sector_rows(sector_measures.menu_ids()) if domain is None or r["domain"] == domain]
     return out
 
 
@@ -218,6 +261,8 @@ def indicator(indicator_id: str):
     for i in indicators():
         if i["indicator_id"] == indicator_id:
             return i
+    for i in sector_rows([indicator_id]):
+        return i
     raise HTTPException(404, f"no indicator {indicator_id}")
 
 

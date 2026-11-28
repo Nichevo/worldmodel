@@ -367,6 +367,7 @@ SETTINGS: dict[str, object] = {
     "web_dev_mode": False,           # off: start.bat serves a built (faster) web app, built by update.bat; on: the development server
     "find_data": True,               # Find data page: search Dateno's index of open datasets (needs DATENO_API_KEY); off hides the page and its links
     "data_console": False,           # off: no Data console page; on: read-only questions in SQL to the warehouse, from this PC only
+    "query_ai": True,                # Query page: let the local AI place words its rules don't know (off: such words are only flagged)
     "api_public_on": False,          # off: nothing outside the app itself can read the data through the public API
     "api_daily_limit": 2000,         # calls a day for each key (calls from this PC need no key and are not limited)
     # The weekly digest (Briefing > Week)
@@ -468,7 +469,7 @@ def _idlist(v) -> str:
     return ",".join(dict.fromkeys(w for w in ids if re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", w)))[:8000]
 
 
-LAYER_MARKS = "_*-!$();@:^=[]{}|+,<>'`/"  # layer "letters" past the 62 letters and digits (never "." or "~")
+LAYER_MARKS = "_*-!$();@:^=[]{}|+,<>'`/&#%?"  # layer "letters" past the 62 letters and digits (never "." or "~")
 
 
 def _letters(v) -> str:

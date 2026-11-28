@@ -4,6 +4,7 @@ import Flag from "@/components/Flag";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import EChart from "@/components/EChart";
+import SectorPopup from "@/components/SectorPopup";
 import { api, type Indicator, type Popup } from "@/lib/api";
 import { miniOption } from "@/lib/charts";
 import { seriesVar } from "@/lib/colors";
@@ -119,6 +120,7 @@ export default function PopupCard({
           )}
         </>
       )}
+      {ind.sector && <SectorPopup indicator={ind} entity={entity} small={variant === "board"} />}
       <div className="popup-actions">
         {onPin && <button className="small" onClick={() => onPin(ind.indicator_id)}>{pinned ? "Unpin" : "Pin"}</button>}
         {onSelect && <button className="small" onClick={onSelect}>{selected ? "Deselect" : "Select"}</button>}

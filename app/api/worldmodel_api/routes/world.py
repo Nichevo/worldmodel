@@ -13,6 +13,7 @@ from fastapi.responses import Response
 
 from worldmodel_contract import catalogue, local
 from worldmodel_contract import relations as relterms
+from worldmodel_contract import sectors as sector_defs
 from worldmodel_api import climate, crises, heritage, look, markets, nature, osint, people, port_goods, ports, relationships, sectors, transport, userdata
 from worldmodel_api import regions as region_tools
 from worldmodel_api.core import _build_id, _has_cities, _has_table, api, rows, split
@@ -1093,6 +1094,37 @@ def sectors_price_trade(price_id: str):
     out = sectors.price_trade(rows, price_id)
     if out is None:
         raise HTTPException(404, f"no traded stage for {price_id}")
+    return out
+
+
+@api.get("/sectors/measure/choices")
+def sector_measure_choices():
+    """What the map's sector bar offers: sector groups, each sector with its stages (and whether
+    a stage has production figures), and the HS chapters (kinds of goods)."""
+    sec = sector_defs
+    return {"groups": sec.groups(), "chapters": sec.chapters(),
+            "sectors": [{"id": s["id"], "name": s["name"], "group": s["group"],
+                         "stages": [{"id": st["id"], "name": st["name"], "production": bool(sec.production_indicator(st))}
+                                    for st in s["stages"]]} for s in sec.sectors()]}
+
+
+@api.get("/sectors/measure/routes")
+def sector_measure_routes(indicator: str, year: int | None = None, entity: str | None = None):
+    """The biggest trade routes behind a sector map figure (ids sec__item__measure__show): up to
+    30 exporter-to-importer lines in US dollars, every stage added up; with `entity`, only its own."""
+    out = sectors.measure_routes(rows, indicator, year, entity)
+    if out is None:
+        raise HTTPException(404, f"no sector figure {indicator}")
+    return out
+
+
+@api.get("/sectors/measure/popup")
+def sector_measure_popup(indicator: str, entity: str):
+    """A country's sector figures for its map popup: the sector's world price by year, its
+    exports and imports (US dollars and tonnes), production, and biggest buyers and sellers."""
+    out = sectors.measure_popup(rows, indicator, entity)
+    if out is None:
+        raise HTTPException(404, f"no sector figure {indicator}")
     return out
 
 

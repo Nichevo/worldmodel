@@ -413,6 +413,14 @@ button.link { border: 0; background: none; padding: 2px 0; color: var(--accent);
 .popup-value { font-size: 1.25rem; display: flex; align-items: center; gap: 6px; }
 .popup-facts { display: flex; gap: 10px; flex-wrap: wrap; color: var(--ink-2); }
 .popup-chart { margin-top: 4px; }
+/* A sector figure on a panel: the slim bar under the toolbar, and the popup's price and volume part. */
+.sector-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 8px; padding: 4px 6px; border-radius: 6px;
+  background: var(--surface-2); }
+.sector-bar select { padding: 3px 6px; max-width: 190px; }
+.sector-bar .seg button { padding: 2px 8px; }
+.sector-bar label { display: inline-flex; align-items: center; gap: 3px; }
+.sector-popup { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.sector-popup-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .popup-legend { display: flex; flex-wrap: wrap; gap: 8px; }
 .popup-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .popup-actions { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
@@ -1948,3 +1956,39 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .historic-facts dt { color: var(--muted); }
 .historic-facts dd { margin: 0; }
 .map-info:has(.historic-card) { max-height: 85%; }
+
+/* Query page (/query): question box, chip rows, editors, result table with bars, saved queries beside. */
+.query-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+.query-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 1000px) { .query-layout { grid-template-columns: minmax(0, 1fr); } }
+.query-box { display: flex; gap: 6px; flex-wrap: wrap; }
+.query-box input[type="search"] { flex: 1 1 320px; font-size: 1.05rem; padding: 8px 10px; }
+.query-reading { margin-top: 8px; }
+.query-read b { font-weight: 600; }
+.query-inline { display: inline-flex; gap: 4px; align-items: center; }
+.query-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--grid); }
+.query-row:last-child { border-bottom: 0; }
+.query-row-label { color: var(--muted); font-size: 0.82rem; }
+.query-row .chips-row { margin: 0; }
+.query-places { min-width: 280px; flex: 1; }
+.query-cond.on { border-color: var(--accent); }
+.query-year { font-size: 0.78rem; padding: 0 2px; margin-left: 4px; border: 0; background: transparent; color: var(--muted); }
+.query-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; margin: 4px 0 4px 98px; background: var(--surface-2); border-radius: 8px; }
+.query-editor select[multiple] { min-width: 140px; }
+.query-num-input { width: 110px; }
+.query-actions a.button, a.button { display: inline-block; color: var(--ink); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; text-decoration: none; }
+.query-table-wrap { overflow: auto; max-height: 70vh; }
+.query-table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.query-table th button.link { color: var(--ink-2); font-weight: 600; text-align: inherit; }
+.query-bar-cell { position: relative; white-space: nowrap; }
+.query-bar { position: absolute; right: 8px; top: 25%; height: 50%; background: var(--series-1); opacity: 0.16; border-radius: 2px; max-width: calc(100% - 16px); }
+.query-bar.neg { background: var(--div-neg-3); }
+.query-num { position: relative; }
+.query-filter { width: 100%; min-width: 60px; font-size: 0.8rem; padding: 2px 4px; }
+.query-help .query-examples { margin: 6px 0; padding-left: 18px; }
+.query-help .query-examples li { margin: 3px 0; }
+.query-list { list-style: none; margin: 0; padding: 0; }
+.query-list li { padding: 4px 0; border-bottom: 1px solid var(--grid); display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.query-list li:last-child { border-bottom: 0; }
+.query-list button.link { text-align: left; }
+.ok-text { color: var(--series-3); }

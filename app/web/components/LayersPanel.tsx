@@ -296,7 +296,7 @@ const MADE_SWATCH: Record<string, () => string> = {
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
   wx_pressure: () => "#283040", wx_radar: () => "#1fa34a", wx_satellite: () => "#d0d8e0",
-  map_landuse: () => "#f2c14e", map_schools: () => "#ae3ec9", map_fun: () => "#f76707", map_rail: () => "#1971c2", road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
+  map_landuse: () => "#f2c14e", map_schools: () => "#ae3ec9", map_fun: () => "#f76707", map_rail: () => "#1971c2", sector_routes: () => cssVar("--accent") || cssVar("--series-1"), road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
 };
 
 // A layer's colour, as its dot and swatch show it.
@@ -393,6 +393,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
       if (m.id === "road_traffic") return !s.road_traffic_live ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
         : { ok: true, why: "", source: "TomTom traffic flow, read from the internet while on, not saved (needs TOMTOM_API_KEY)" };
+      if (m.id === "sector_routes") return { ok: true, why: "", source: "CEPII BACI trade by partner, for the sector the map shows (pick one under Sectors in the drop-down)" };
       if (m.id === "ai_spotted") return { ok: true, why: "", source: "Your area scans with a local model (Spotting page)" };
       return { ok: true, why: "", source: "Your watch words in the news (Settings > Briefing)" };
     }

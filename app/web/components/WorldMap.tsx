@@ -29,6 +29,7 @@ import HistoricCard from "./HistoricCard";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
+import { EMPTY as EMPTY_QUERY, queryHref } from "@/lib/query";
 import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 
@@ -545,6 +546,24 @@ export default function WorldMap({
       then.href = `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${Math.max(12, Math.min(17, Math.round(m.getZoom() + 2)))}`;
       then.textContent = "Then and now: older pictures of this place";
       box.appendChild(then);
+      // The Query page, limited to 50 km around this point or to what the map shows now.
+      const around = document.createElement("a");
+      around.className = "small";
+      around.href = queryHref({ ...EMPTY_QUERY, area: { kind: "circle", lon: +at.lng.toFixed(4), lat: +at.lat.toFixed(4), km: 50 } });
+      around.textContent = "Query around here (50 km)";
+      box.appendChild(document.createElement("br"));
+      box.appendChild(around);
+      const b = m.getBounds();
+      if (b.getEast() - b.getWest() < 360) {
+        const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+        const view = document.createElement("a");
+        view.className = "small";
+        view.href = queryHref({ ...EMPTY_QUERY, area: { kind: "box", w: +wrap(b.getWest()).toFixed(3), e: +wrap(b.getEast()).toFixed(3),
+          s: +Math.max(-90, b.getSouth()).toFixed(3), n: +Math.min(90, b.getNorth()).toFixed(3) } });
+        view.textContent = "Query this map view";
+        box.appendChild(document.createElement("br"));
+        box.appendChild(view);
+      }
       askPop = new maplibregl.Popup({ closeButton: true, offset: 6 }).setLngLat(e.lngLat).setDOMContent(box).addTo(m);
     });
     m.on("click", (e) => {
