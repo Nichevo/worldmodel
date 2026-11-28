@@ -60,7 +60,7 @@ def test_planes_saved_table_routes_and_journey(tmp_path, monkeypatch):
     planes.store.add_many([_plane("c81d90", 174.9, -37.0)], now=time.time() - 600)
     planes.store.add_many([_plane("c81d90", 175.0, -37.2)], now=time.time() - 60)
     monkeypatch.setattr(journeys, "_track", lambda q, auth, icao: {"track": None, "route": None, "from_airport": None, "note": "OpenSky has no path"})
-    monkeypatch.setattr(journeys, "_aircraft", lambda icao: None)
+    monkeypatch.setattr(journeys, "_adsb", lambda icao: None)
     monkeypatch.setattr(journeys, "_route", lambda *a: (_ for _ in ()).throw(AssertionError("asked again")))
     j = journeys.plane_journey(lambda s, p: [], lambda c: {}, "c81d90", "ANZ123", None, None, store=planes.store)
     assert j["route"]["codes"] == "NZAA-NZWN" and j["track"]["points"] == 2 and "saved here" in j["note"]

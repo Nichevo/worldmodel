@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import { PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIcons";
-import { journeyLines, journeyText, planeJourney, shipJourney, shipSize, useShipStatus, type Journey, type ShipSize } from "@/lib/ships";
+import { journeyLines, journeyText, nowRows, planeJourney, shipJourney, shipSize, useShipStatus, type Journey, type ShipSize } from "@/lib/ships";
+import { PlanePhotos } from "@/components/PlanePhotos";
 import SpotMap from "@/components/SpotMap";
 import FlightInfo from "@/components/FlightInfo";
 import { mapLayersHref } from "@/lib/workspace";
@@ -674,7 +675,12 @@ export function PlaneCard({ id, plane, onClose }: { id: string; plane?: Plane; o
         <div className="row"><h2 style={{ margin: 0 }}>{plane?.callsign ?? id}</h2><span className="spacer" /><button className="link" onClick={onClose} aria-label="Close">×</button></div>
         {plane && <SpotMap lon={plane.lon} lat={plane.lat} label={plane.callsign ?? id}
           lines={j ? journeyLines(j, { lng: plane.lon, lat: plane.lat }, true) : null} />}
+        {j && <PlanePhotos id={id} reg={a?.registration ?? plane?.reg ?? null} max={3} height={120} />}
         <table className="small"><tbody>{rows.filter(([, v]) => v !== "" && v != null).map(([k, v]) => <tr key={k}><th style={{ textAlign: "left", paddingRight: 12 }}>{k}</th><td>{v}</td></tr>)}</tbody></table>
+        {!!nowRows(j?.now).length && (<>
+          <h3 className="small" style={{ marginBottom: 2 }}>What it reports now <span className="muted" style={{ fontWeight: 400 }}>(adsb.lol&apos;s receivers, when you opened this)</span></h3>
+          <table className="small"><tbody>{nowRows(j?.now).map(([k, v]) => <tr key={k}><th style={{ textAlign: "left", paddingRight: 12 }}>{k}</th><td>{v}</td></tr>)}</tbody></table>
+        </>)}
         <FlightsPart icao={id} callsign={plane?.callsign ?? null} />
         <h3 className="small" style={{ marginBottom: 2 }}>Where from and to</h3>
         {j ? journeyText(j, true).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>) : <p className="small muted">Asking OpenSky and adsb.lol…</p>}

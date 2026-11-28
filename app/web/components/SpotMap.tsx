@@ -9,6 +9,7 @@ import type { GeoJSONSource } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { addDetail, ONLINE_FONTS, quietMapErrors } from "@/lib/basemap";
 import { cssVar } from "@/lib/colors";
+import { heightColour } from "@/lib/mapIcons";
 import { countryShapes } from "@/lib/geo";
 import { useSettings } from "@/lib/settings";
 
@@ -87,7 +88,7 @@ export default function SpotMap({ lon, lat, lines, label, height = 240 }: {
       }
       m.addSource("spot", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "spot-path", type: "line", source: "spot", filter: ["==", ["get", "part"], "path"],
-        paint: { "line-color": ORANGE, "line-width": 2.5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
+        paint: { "line-color": ["case", ["has", "height_m"], heightColour, ORANGE] as unknown as maplibregl.ExpressionSpecification, "line-width": 2.5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "spot-ahead", type: "line", source: "spot", filter: ["==", ["get", "part"], "ahead"],
         paint: { "line-color": ORANGE, "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } });
       m.addLayer({ id: "spot-ends", type: "circle", source: "spot", filter: ["==", ["get", "part"], "end"],

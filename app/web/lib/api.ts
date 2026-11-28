@@ -395,6 +395,9 @@ export type Settings = {
   schedules_keep_days: number; // days of schedules kept
   planes_collect: boolean; // save the planes OpenSky sends the map (var/live/planes)
   planes_world: boolean; // background whole-world plane requests
+  plane_colour_by: "kind" | "height" | "speed" | "climb"; // map: what the planes' colour shows
+  plane_path_by_height: boolean; // map: a clicked plane's path coloured by height
+  plane_photos: boolean; // a clicked plane's photos (planespotters.net, Commons)
   planes_types: boolean; // aircraft database: type, registration, flag
   planes_logos: boolean; // airline logos beside airliners
   planes_badges: boolean; // flags and logos beside planes on the map when zoomed in
