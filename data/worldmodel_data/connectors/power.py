@@ -454,7 +454,8 @@ class OSMPowerSites(Connector):
                                  "still to read. The outlines already stored are kept; the next refresh tries again")
         return OVERPASS_URL
 
-    def more_due(self, raw_dir: Path) -> bool:
+    @classmethod
+    def more_due(cls, raw_dir: Path) -> bool:
         """Squares still to read after the stored vintage in raw_dir: refresh runs it again."""
         try:
             p = json.loads((raw_dir / "progress.json").read_text(encoding="utf-8"))
