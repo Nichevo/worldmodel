@@ -413,6 +413,14 @@ button.link { border: 0; background: none; padding: 2px 0; color: var(--accent);
 .popup-value { font-size: 1.25rem; display: flex; align-items: center; gap: 6px; }
 .popup-facts { display: flex; gap: 10px; flex-wrap: wrap; color: var(--ink-2); }
 .popup-chart { margin-top: 4px; }
+/* A sector figure on a panel: the slim bar under the toolbar, and the popup's price and volume part. */
+.sector-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 8px; padding: 4px 6px; border-radius: 6px;
+  background: var(--surface-2); }
+.sector-bar select { padding: 3px 6px; max-width: 190px; }
+.sector-bar .seg button { padding: 2px 8px; }
+.sector-bar label { display: inline-flex; align-items: center; gap: 3px; }
+.sector-popup { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.sector-popup-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .popup-legend { display: flex; flex-wrap: wrap; gap: 8px; }
 .popup-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .popup-actions { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }

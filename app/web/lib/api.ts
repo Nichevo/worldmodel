@@ -53,7 +53,12 @@ export type Indicator = {
   starred?: boolean; // kept in every drop-down whatever its grade
   // sits under another indicator in the drop-downs: part (adds up to it), sex (women's or men's figure), share (% of it)
   part_of?: { parent: string; kind: "part" | "sex" | "share" } | null;
+  // sector figures worked out when asked for (ids sec__item__measure__show): what the id stands for
+  sector?: { item: string; kind: "s" | "t" | "h"; key: string; label: string; sector: string | null; stages: string[];
+    measure: SectorMeasureKey; show: SectorShow } | null;
 };
+export type SectorMeasureKey = "x" | "m" | "net" | "p";
+export type SectorShow = "world" | "own" | "usd" | "t" | "unit" | "pp" | "chg" | "ppt";
 
 export type Grade = "A" | "B" | "C" | "D";
 export type QualityShow = "A" | "B" | "C" | "all" | "starred";
@@ -1169,6 +1174,16 @@ export type SectorCard = {
   id: string; name: string; group: string; kind: string; feeds: string; hidden: boolean; nz: boolean;
   stages: { id: string; name: string; unit: string; exports: SectorLead; production: SectorLead }[];
 };
+// Sector figures on the map (ids sec__item__measure__show, worked out by the API when asked for).
+export type SectorChoices = { groups: Record<string, string>; chapters: Record<string, string>;
+  sectors: { id: string; name: string; group: string; stages: { id: string; name: string; production: boolean }[] }[] };
+export type SectorMapRoutes = { indicator: string; year: number | null; entity: string | null;
+  routes: { from: string; from_name: string; to: string; to_name: string; value: number }[] };
+export type SectorMapPopup = { indicator: string; entity: string; name: string; sector: string | null; label: string;
+  tonnes_of: string; production_of: string | null; production_unit: string | null;
+  price: { id: string; name: string; unit: string; points: [number, number][] } | null;
+  series: Record<"x" | "m" | "xq" | "mq" | "p", [number, number][]>;
+  partners: { buyers?: { entity_id: string; name: string; value: number; year: number }[]; sellers?: { entity_id: string; name: string; value: number; year: number }[] } };
 export type SectorList = { groups: Record<string, string>; sectors: SectorCard[]; has_trade: boolean };
 // The Sectors overview and the Commodity prices tab.
 export type PriceStats = { date: string; value: number; m1: number | null; y1: number | null; y5: number | null; y10: number | null;
@@ -1623,6 +1638,11 @@ export const api = {
     get<GeoJSON.FeatureCollection>("/nature/protected", b),
   sectors: () => get<SectorList>("/sectors"),
   sectorsOverview: () => get<SectorOverview>("/sectors/overview"),
+  sectorIndicators: (ids: string[]) => get<Indicator[]>("/indicators/sector", { ids: ids.join(",") }),
+  sectorChoices: () => get<SectorChoices>("/sectors/measure/choices"),
+  sectorRoutes: (indicator: string, year: number | null, entity?: string | null) =>
+    get<SectorMapRoutes>("/sectors/measure/routes", { indicator, ...(year ? { year } : {}), ...(entity ? { entity } : {}) }),
+  sectorPopup: (indicator: string, entity: string) => get<SectorMapPopup>("/sectors/measure/popup", { indicator, entity }),
   sectorPrices: () => get<PricesTable>("/sectors/prices"),
   sectorPriceSeries: (ids: string[]) => get<PriceSeries>("/sectors/prices/series", { ids: ids.join(",") }),
   sectorPriceTrade: (id: string) => get<PriceTrade>(`/sectors/prices/${encodeURIComponent(id)}/trade`),

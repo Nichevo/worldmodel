@@ -190,3 +190,74 @@ def test_prices_table_series_and_trade(client):
     tr = client.get("/api/v1/sectors/prices/price_aluminium/trade").json()
     assert tr["stage"] == "bauxite" and tr["sellers"][0]["entity_id"] == "GIN"
     assert client.get("/api/v1/sectors/prices/price_nothing/trade").status_code == 404
+
+
+def test_sector_figures_on_the_map(client):
+    # share of world: bauxite exports, Guinea 900 of 1,500 (2021)
+    rows = {r["entity_id"]: r["value"] for r in client.get("/api/v1/map?indicator=sec__t_bauxite__x__world&year=2021").json()["rows"]}
+    assert rows["GIN"] == pytest.approx(60.0) and rows["AUS"] == pytest.approx(40.0)
+    # US dollars, every aluminium stage added up; price per tonne for one stage
+    usd = {r["entity_id"]: r["value"] for r in client.get("/api/v1/map?indicator=sec__s_aluminium__x__usd&year=2021").json()["rows"]}
+    assert usd["AUS"] == pytest.approx(600e6)
+    ppt = {r["entity_id"]: r["value"] for r in client.get("/api/v1/map?indicator=sec__t_bauxite__x__ppt&year=2021").json()["rows"]}
+    assert ppt["AUS"] == pytest.approx(50.0)  # 600 m US$ / 12 Mt
+    # net trade: China only buys bauxite
+    net = {r["entity_id"]: r["value"] for r in client.get("/api/v1/map?indicator=sec__t_bauxite__net__usd&year=2021").json()["rows"]}
+    assert net["CHN"] == pytest.approx(-1400e6) and net["GIN"] == pytest.approx(900e6)
+    # share of its own goods exports: dairy (HS 04) is 12 of 15.2 bn of New Zealand's chapters
+    own = {r["entity_id"]: r["value"] for r in client.get("/api/v1/map?indicator=sec__h_04__x__own&year=2021").json()["rows"]}
+    assert own["NZL"] == pytest.approx(100 * 12 / 15.2)
+    # production takes each country's best-ranked source (USGS, then World Mining Data)
+    prod = {r["entity_id"]: r["value"] for r in client.get("/api/v1/map?indicator=sec__s_aluminium__p__unit&year=2022").json()["rows"]}
+    assert prod["CHN"] == 90e6 and prod["GIN"] == 97e6
+    # bad ids are refused
+    assert client.get("/api/v1/map?indicator=sec__s_nothing__x__world&year=2021").status_code == 404
+    assert client.get("/api/v1/map?indicator=sec__s_aluminium__net__world&year=2021").status_code == 404
+    # series and series-many work as for stored indicators
+    s = client.get("/api/v1/series?indicator=sec__t_bauxite__x__usd&entities=AUS").json()["rows"]
+    assert [r["period"] for r in s] == ["2021", "2022", "2023"]
+    many = client.get("/api/v1/series-many?indicators=sec__t_bauxite__x__usd,tfr&entities=AUS").json()
+    assert len(many["sec__t_bauxite__x__usd"]) == 3
+    pop = client.get("/api/v1/popup?entity=GIN&indicator=sec__t_bauxite__x__world&year=2022").json()
+    assert pop["rank"] == 1 and pop["value"] == pytest.approx(60.0)
+
+
+@pytest.fixture
+def fresh_indicator_rows():
+    """Indicator rows are cached per build id, which the sample copies share: start and end empty."""
+    from worldmodel_api.routes import indicators
+    indicators._ind_cache.update(key=None)
+    yield
+    indicators._ind_cache.update(key=None)
+
+
+def test_sector_indicator_rows(client, fresh_indicator_rows):
+    menu = [i for i in client.get("/api/v1/indicators").json() if i["indicator_id"].startswith("sec__")]
+    alu = next(i for i in menu if i["indicator_id"] == "sec__s_aluminium__x__world")
+    assert alu["available"] and alu["enabled"] and alu["domain"] == "Sectors: metals" and alu["unit"] == "% of world"
+    assert alu["first_year"] == 2021 and alu["last_year"] == 2023
+    assert any(i["indicator_id"] == "sec__h_04__x__world" and i["domain"].startswith("Kinds of goods") for i in menu)
+    got = client.get("/api/v1/indicators/sector?ids=sec__t_bauxite__x__chg,sec__t_bauxite__p__pp,bad").json()
+    assert [g["indicator_id"] for g in got] == ["sec__t_bauxite__x__chg", "sec__t_bauxite__p__pp"]
+    assert got[0]["first_year"] is None and not got[0]["available"] and not got[0]["enabled"]  # ten years of change need ten years
+    assert got[1]["unit"] == "tonnes per person" and got[1]["sector"]["measure"] == "p"
+
+
+def test_sector_routes_and_popup(client):
+    r = client.get("/api/v1/sectors/measure/routes?indicator=sec__s_aluminium__x__world&year=2022").json()
+    assert r["year"] == 2022 and r["routes"][0]["from"] == "GIN" and r["routes"][0]["to"] == "CHN"
+    assert r["routes"][0]["value"] == pytest.approx(935e6)
+    only = client.get("/api/v1/sectors/measure/routes?indicator=sec__s_aluminium__x__world&entity=AUS").json()
+    assert {x["from"] for x in only["routes"]} == {"AUS"} and only["year"] == 2023
+    p = client.get("/api/v1/sectors/measure/popup?indicator=sec__s_aluminium__x__world&entity=AUS").json()
+    assert p["price"]["id"] == "price_aluminium" and p["price"]["points"][0][0] == 2014
+    assert p["tonnes_of"].startswith("Bauxite") and p["series"]["xq"][-1] == [2023, 12e6]
+    assert p["series"]["p"][-1] == [2023, 100e6] and p["partners"]["buyers"][0]["entity_id"] == "CHN"
+    assert client.get("/api/v1/sectors/measure/popup?indicator=nope&entity=AUS").status_code == 404
+
+
+def test_sector_bar_choices(client):
+    c = client.get("/api/v1/sectors/measure/choices").json()
+    alu = next(s for s in c["sectors"] if s["id"] == "aluminium")
+    assert alu["stages"][0] == {"id": "bauxite", "name": alu["stages"][0]["name"], "production": True}
+    assert c["chapters"]["04"] and "metals" in c["groups"]

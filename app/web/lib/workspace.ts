@@ -267,7 +267,7 @@ export const selectionOf = (ws: Workspace, p: Panel) => (p.links.select ? ws.sel
 // table (id = layer_id); three are made by the app: CrisisWatch outlines (this month's
 // ratings), event markers and news that names a watch word. Timed layers follow the
 // map's time window. Letters are the URL form (all 62 letters and digits are taken, so newer ones use "_" and
-// punctuation; never "." or "~", which split the URL; "&", "#" and "%" are fine, as toQuery escapes them);
+// punctuation; never "." or "~", which split the URL; "&", "#", "%" and "?" are fine, as toQuery escapes them);
 // the group and order are the Layers panel's.
 export type LayerGroup = "sized" | "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "spotted";
 export type LayerDef = { letter: string; id: string; label: string; group: LayerGroup; timed?: boolean; made?: boolean; hint?: string };
@@ -352,6 +352,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "h", id: "hospitals", label: "Hospitals", group: "cities", hint: "Hospitals from Wikidata, OpenStreetMap, Overture and official lists; pick lists and kinds once it is on" },
   { letter: "m", id: "military_bases", label: "Military bases", group: "conflict", hint: "Military, air and naval bases (Wikidata; the well-known ones)" },
   { letter: "o", id: "companies", label: "Big company head offices", group: "cities" },
+  { letter: "?", id: "sector_routes", label: "Trade routes (sector on the map)", group: "ports", made: true, hint: "Curved lines for the 30 biggest trade routes of the sector the map shows, exporter to importer, wider for more (CEPII BACI); click a country for only its own routes. Pick a sector in the indicator drop-down" },
   { letter: "H", id: "heritage_sites", label: "World Heritage sites", group: "sights", hint: "UNESCO World Heritage sites; red rings are sites in danger" },
   { letter: "V", id: "visited_sites", label: "Most visited places", group: "sights", hint: "Places with a million or more visitors a year (Wikidata)" },
   { letter: "#", id: "map_fun", label: "Theme parks and zoos (from the map)", group: "sights", hint: "The grounds of theme parks, zoos and water parks the map detail holds (OpenStreetMap), outlined in orange from about a region's zoom inward. Needs map detail (online or local files), not Countries only" },

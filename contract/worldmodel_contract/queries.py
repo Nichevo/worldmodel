@@ -10,6 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
+from worldmodel_contract import sector_measures
+
+
 def period_label(alias: str = "") -> str:
     """SQL for the period label: 2024, 2024-Q1, 2024-03 or 2024-03-31."""
     p, f = f"{alias}period_start", f"{alias}freq"
@@ -38,8 +41,12 @@ def series_sql(q: SeriesQuery) -> tuple[str, list]:
     params: list = []
     where = ["s.indicator_id = ?"]
     params.append(q.indicator_id)
+    # Sector figures worked out when asked for (sector_measures.py) stand in for the series table.
+    derived = sector_measures.is_measure(q.indicator_id)
 
-    if q.source_id:
+    if derived:
+        pass
+    elif q.source_id:
         where.append("s.source_id = ?")
         params.append(q.source_id)
     else:
@@ -73,7 +80,12 @@ def series_sql(q: SeriesQuery) -> tuple[str, list]:
     if not q.projections:
         where.append("s.status = 'E'")
 
-    if q.as_of is None:
+    if derived:
+        sub, sub_params = sector_measures.measure_sql(q.indicator_id)
+        table = f"({sub}) s"
+        params = sub_params + params
+        extra = "s.is_aggregate, s.coverage"
+    elif q.as_of is None:
         table = "series s"
         extra = "s.is_aggregate, s.coverage"
     else:

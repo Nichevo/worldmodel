@@ -78,6 +78,14 @@ def rows(sql: str, params: list | None = None) -> list[dict]:
     return [dict(zip(cols, r)) for r in rel.fetchall()]
 
 
+def indicator_known(indicator_id: str) -> bool:
+    """A stored indicator, or sector figures worked out when asked for (sector_measures.py)."""
+    from worldmodel_contract import sector_measures
+    if sector_measures.is_measure(indicator_id):
+        return sector_measures.parse(indicator_id) is not None
+    return bool(rows("SELECT 1 FROM indicators WHERE indicator_id = ?", [indicator_id]))
+
+
 def split(s: str | None) -> list[str]:
     return [x.strip() for x in s.split(",") if x.strip()] if s else []
 
