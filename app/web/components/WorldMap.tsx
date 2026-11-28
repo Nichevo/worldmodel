@@ -9,7 +9,7 @@ import { cssVar, divergingRamp, sequentialRamp } from "@/lib/colors";
 import { compact, formatValue } from "@/lib/format";
 import type { CameraBus } from "@/lib/camera";
 import { arc, countryCentres, countryShapes, countryShapesFine } from "@/lib/geo";
-import { get } from "@/lib/api";
+import { get, type Settings } from "@/lib/api";
 import { DETAIL_LAYERS, detailsHref, layerName } from "@/lib/layerDetails";
 import CameraView, { type CameraProps } from "@/components/CameraView";
 import CameraWall from "@/components/CameraWall";
@@ -22,11 +22,13 @@ import { addGlobeButton, applyGlobe, noDataColour } from "@/lib/globe";
 import { MeasureTool, greatCircle } from "@/lib/measure";
 import { readSettings, saveSettings, useSettings } from "@/lib/settings";
 import { askHere } from "@/lib/spotting";
-import { BADGE_MIN_ZOOM, ensureMapIcons, planeBadgeFilter, planeBadgeLayout, watchPlaneBadges } from "@/lib/mapIcons";
-import { journeyLines, journeyText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
+import { BADGE_MIN_ZOOM, CLIMB_COLOURS, ensureMapIcons, HEIGHT_STOPS, heightColour, planeBadgeFilter, planeBadgeLayout, SPEED_STOPS, watchPlaneBadges } from "@/lib/mapIcons";
+import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
+import { PlanePhotos } from "./PlanePhotos";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
-import { LANDUSE_LAYER, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
+import { MAP_LAYERS } from "@/lib/workspace";
+import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
@@ -131,7 +133,12 @@ type Props = {
   // The map page's key: a card over the map's corner that folds to a chip, whose parts can be clicked
   // (left out: the key is drawn under the map as before).
   mapKey?: MapKey | null;
+  // The cartogram layer: a circle or square per country sized by a figure (lib/cartogram), with the
+  // countries underneath kept in colour, faded or plain. A click on one picks its country.
+  cartogram?: MapCartogram | null;
 };
+
+export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
 
 // A layer on the map as the key lists it (key: the layer's letter on the map page).
 export type MapKeyLayer = { key: string; label: string; color: string; hidden: boolean; details?: string | null };
@@ -146,6 +153,7 @@ export type MapKey = {
   unitHelp?: React.ReactNode; // the indicator's help card, beside the unit
   onSelect?: (isos: string[]) => void; // "Select these" for the countries in the picked bands
   onCounts?: (layer: string) => void; // a live layer's count clicked (open its table)
+  extra?: React.ReactNode; // more under the layers (the cartogram's sizes)
 };
 
 export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number };
@@ -235,7 +243,7 @@ export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, onPoint = null, borders = true, mapKey = null,
+  pictures = true, onPoint = null, borders = true, mapKey = null, cartogram = null,
 }: Props) {
   const pointPick = useRef(onPoint);
   pointPick.current = onPoint;
@@ -251,7 +259,8 @@ export default function WorldMap({
   const [full, setFull] = useState<FeatureInfo["detail"] | null>(null); // a clicked ship's or plane's full card
   const [notes, setNotes] = useState<Record<string, string>>({});
   // Live layers' status for the badge on the map: asking now, how many came back and when, or the error.
-  const [liveState, setLiveState] = useState<Record<string, { loading: boolean; at?: number; count?: number; error?: string; every: number }>>({});
+  const [liveState, setLiveState] = useState<Record<string, { loading: boolean; since?: number; at?: number; count?: number; error?: string; every: number }>>({});
+  const askNow = useRef<Record<string, () => void>>({}); // id -> ask a live layer again now (the chip's 'Try again')
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!Object.keys(liveState).length) return;
@@ -299,7 +308,8 @@ export default function WorldMap({
       const ask = plane ? planeJourney(String(p.id), p.callsign ? String(p.callsign) : null, at.lng, at.lat) : shipJourney(String(p.id));
       ask.then((j) => {
         drawJourney.current(journeyLines(j, at, plane));
-        setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, ...journeyText(j, plane)] } : cur));
+        setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, ...journeyText(j, plane), ...(plane ? nowText(j.now) : [])],
+          ...(plane ? { photo: { id: String(p.id), reg: j.aircraft?.registration ?? (p.reg ? String(p.reg) : null) } } : {}) } : cur));
         if (!plane) shipSize(String(p.id)).then((sz) => setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...cur.lines ?? [], ...sizeText(sz)] } : cur))).catch(() => {});
       }).catch(() => setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, "Could not find where from and to."] } : cur)));
       return;
@@ -345,6 +355,14 @@ export default function WorldMap({
     const m = map.current;
     if (m?.getLayer("ov-live_planes")) planeBadges(m);
   }, [settings.planes_badges, settings.planes_logos]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !m.getStyle()) return;
+    for (const id of ["live_planes", "live_military"]) {
+      const paint = LAYER_STYLE[id].paint() as Record<string, unknown>;
+      if (m.getLayer(`ov-${id}`)) m.setPaintProperty(`ov-${id}`, "icon-color", paint["icon-color"] as never);
+    }
+  }, [settings.plane_colour_by]);
   useEffect(() => {
     const m = map.current;
     if (!m || !m.getStyle()) return;
@@ -468,11 +486,11 @@ export default function WorldMap({
 
     // The overlay feature under the pointer, if any (a few pixels' slack for thin lines and small dots).
     const overlayAt = (pt: maplibregl.Point) => {
-      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "marks", "paths", "pathstops", "areas"].filter((k) => k !== "night") // the shade says nothing
+      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "marks", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
-      if (f && ["ov-lines", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
+      if (f && ["ov-lines", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
     // The city dot under the pointer, if any: its city id.
@@ -483,6 +501,13 @@ export default function WorldMap({
       const id = f?.properties?.city;
       return typeof id === "string" ? id : null;
     };
+    // The cartogram circle under the pointer, if any: its country.
+    const cartoAt = (pt: maplibregl.Point): string | null => {
+      if (!m.getLayer("ov-carto")) return null;
+      const iso = m.queryRenderedFeatures(pt, { layers: ["ov-carto"] })[0]?.properties?.iso3;
+      return typeof iso === "string" ? iso : null;
+    };
+    let pending: ReturnType<typeof setTimeout> | undefined;
     // Measure distance (the ruler button): while it is on, clicks lay out the route instead.
     const measure = new MeasureTool(m, (pt) => {
       const ids = ["ov-points", "ov-major_cities", "ov-city_stress"].filter((id) => m.getLayer(id));
@@ -517,6 +542,15 @@ export default function WorldMap({
     });
     m.on("click", (e) => {
       if (measure.on) return;
+      // A cartogram circle stands for its country, wherever it was nudged to (shift-click adds it to the selection).
+      const cartoIso = cityAt(e.point) ? null : cartoAt(e.point);
+      if (cartoIso) {
+        const ev: PickEvent = { shift: e.originalEvent.shiftKey, double: false, lngLat: [e.lngLat.lng, e.lngLat.lat] };
+        if (!dbl.current || ev.shift) { pick.current(cartoIso, ev); return; }
+        clearTimeout(pending);
+        pending = setTimeout(() => pick.current(cartoIso, ev), 250);
+        return;
+      }
       const clickable = Object.entries(LAYER_STYLE).filter(([, st]) => st.click).map(([k]) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (clickable.length) {
         const f = m.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable })[0];
@@ -601,19 +635,26 @@ export default function WorldMap({
       m.getCanvas().style.cursor = "";
       popup.remove();
     });
-    let pending: ReturnType<typeof setTimeout> | undefined;
     m.on("click", "fill", (e) => {
       if (measure.on) return;
       const iso = e.features?.[0]?.properties?.iso3;
-      if (!iso || cityAt(e.point)) return;
+      if (!iso || cityAt(e.point) || cartoAt(e.point)) return;
       if (pointPick.current && !e.originalEvent.shiftKey) return; // the place's weather instead (click handler above)
       const ev: PickEvent = { shift: e.originalEvent.shiftKey, double: false, lngLat: [e.lngLat.lng, e.lngLat.lat] };
       if (!dbl.current || ev.shift) return pick.current(iso, ev);
       clearTimeout(pending);
       pending = setTimeout(() => pick.current(iso, ev), 250);
     });
+    m.on("dblclick", (e) => {
+      if (measure.on || !dbl.current) return;
+      const iso = cityAt(e.point) ? null : cartoAt(e.point);
+      if (!iso) return;
+      clearTimeout(pending);
+      e.preventDefault();
+      pick.current(iso, { shift: false, double: true, lngLat: [e.lngLat.lng, e.lngLat.lat] });
+    });
     m.on("dblclick", "fill", (e) => {
-      if (measure.on) return;
+      if (measure.on || cartoAt(e.point)) return;
       const iso = e.features?.[0]?.properties?.iso3;
       if (!iso || !dbl.current) return;
       clearTimeout(pending);
@@ -904,18 +945,35 @@ export default function WorldMap({
       // said on the badge and asked again at the next turn, instead of 'updating…' for ever.
       let ctl: AbortController | null = null;
       const isLive = style.fetch === "live";
-      const WAIT_S = Math.max(30, style.every ?? 60); // live layers only: big map layers can take longer the first time
+      // Live layers only. Shorter than the time between asks, and the timed ask skips while one is
+      // still within it: before, the next timed ask dropped the hung one before its give-up ran, so
+      // a slow server left the chip on 'updating…' for ever with no error.
+      const WAIT_S = Math.min(45, Math.max(20, style.every ?? 60));
+      let startedAt = 0; // when the question in flight was asked (0: none)
+      let lastOk = 0;
+      let fails = 0; // failures in a row: asked again after 10, 20, 40 s ... (never later than the usual turn)
+      let again: ReturnType<typeof setTimeout> | null = null;
+      const retryLater = () => {
+        if (!isLive || !live) return;
+        fails += 1;
+        if (again) clearTimeout(again);
+        const wait = Math.min(style.every ?? 60, 10 * 2 ** (fails - 1));
+        again = setTimeout(() => { again = null; if (!document.hidden) load(); }, wait * 1000);
+      };
       const load = () => {
         const b = m.getBounds();
         const n = ++asked;
         ctl?.abort();
+        if (again) { clearTimeout(again); again = null; }
         const c = new AbortController();
         ctl = c;
+        startedAt = Date.now();
         let late = false;
         const giveUp = isLive ? setTimeout(() => { late = true; c.abort(); }, WAIT_S * 1000) : undefined;
-        if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: true, every: style.every ?? 60 } }));
+        if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: true, since: Date.now(), every: style.every ?? 60 } }));
         windowData(id, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, m.getZoom(), c.signal).then((fc) => {
           if (!live || n !== asked) return;
+          startedAt = 0; lastOk = Date.now(); fails = 0;
           if (style.timed && fc.loaded === false && id === "conflict_events") fc.note = "none loaded yet: a refresh fetches UCDP and ACLED";
           const asOf = id === "port_pressure" ? (fc.features[0]?.properties as { from?: string; as_of?: string } | undefined) : undefined;
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData(PLACE_LOOK[id] ? withLatScale(fc) : fc);
@@ -933,7 +991,10 @@ export default function WorldMap({
           setNotes((cur) => ({ ...cur, [id]: note }));
         }).catch((e) => {
           if (n !== asked || !live) return;
-          const why = late ? `no answer from the server in ${WAIT_S} s; asking again in ${style.every ?? 60} s or when the map moves`
+          startedAt = 0;
+          retryLater();
+          const next = isLive ? Math.min(style.every ?? 60, 10 * 2 ** Math.max(0, fails - 1)) : style.every ?? 60;
+          const why = late ? `no answer from the server in ${WAIT_S} s; asking again in ${next} s (or click to try now)`
             : String(e?.message ?? e);
           setNotes((cur) => ({ ...cur, [id]: `${LAYER_STYLE[id].legend}: ${why}` }));
           if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: false, every: style.every ?? 60, error: late ? why : `could not ask the server (${why})` } }));
@@ -944,13 +1005,21 @@ export default function WorldMap({
       if (style.timed || id === "live_ships" || id === "live_planes") window.addEventListener("wm-layer-window", soon);
       // Live layers ask again every so often, but not while the page is in a hidden tab (OpenSky
       // allows anonymous users only a few hundred requests a day).
-      const every = style.fetch === "live" ? setInterval(() => { if (!document.hidden) load(); }, (style.every ?? 60) * 1000)
+      const busy = () => startedAt > 0 && Date.now() - startedAt < WAIT_S * 1000; // an ask still waiting for its answer
+      const every = style.fetch === "live" ? setInterval(() => { if (!document.hidden && !busy()) load(); }, (style.every ?? 60) * 1000)
         : style.every ? setInterval(() => { if (!document.hidden) load(); }, style.every * 1000) : null; // night moves, clocks change
+      // Back to a tab that was hidden (the timed asks wait meanwhile): ask at once if what shows is old.
+      const onShow = () => { if (isLive && !document.hidden && !busy() && Date.now() - lastOk > (style.every ?? 60) * 1000) load(); };
+      document.addEventListener("visibilitychange", onShow);
+      if (isLive) askNow.current[id] = () => { fails = 0; load(); };
       load();
       dynamic.current[id] = () => {
         m.off("moveend", soon);
         window.removeEventListener("wm-layer-window", soon);
+        document.removeEventListener("visibilitychange", onShow);
+        delete askNow.current[id];
         ctl?.abort();
+        if (again) clearTimeout(again);
         if (timer) clearTimeout(timer);
         if (every) clearInterval(every);
         setNotes((cur) => { const { [id]: _gone, ...rest } = cur; return rest; });
@@ -1004,7 +1073,8 @@ export default function WorldMap({
     m.addSource("journey", { type: "geojson", data: fc });
     const before = m.getLayer("hover") ? "hover" : undefined;
     m.addLayer({ id: "journey-path", type: "line", source: "journey", filter: ["==", ["get", "part"], "path"],
-      paint: { "line-color": "#f08c00", "line-width": 2.5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } }, before);
+      paint: { "line-color": ["case", ["has", "height_m"], heightColour, "#f08c00"] as unknown as maplibregl.ExpressionSpecification, "line-width": 2.5, "line-opacity": 0.9 },
+      layout: { "line-cap": "round", "line-join": "round" } }, before);
     m.addLayer({ id: "journey-ahead", type: "line", source: "journey", filter: ["==", ["get", "part"], "ahead"],
       paint: { "line-color": "#f08c00", "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } }, before);
     m.addLayer({ id: "journey-ends", type: "circle", source: "journey", filter: ["==", ["get", "part"], "end"],
@@ -1176,6 +1246,64 @@ export default function WorldMap({
     else onLoad.current.push(apply);
   }, [areasKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The cartogram: circles just over the country borders (under the dots and lines of other layers),
+  // a veil over the country colours when they are faded or plain, and labels sized for the zoom.
+  const cartoShapes = cartogram?.shapes ?? null;
+  const cartoUnder = cartogram?.under ?? null;
+  const cartoRef = useRef(cartogram);
+  cartoRef.current = cartogram;
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const ids = ["ov-carto-label", "ov-carto-line", "ov-carto", "ov-carto-veil"];
+    const apply = () => {
+      const c = cartoRef.current;
+      if (!c) {
+        for (const id of ids) if (m.getLayer(id)) m.removeLayer(id);
+        for (const id of ["ov-carto", "ov-carto-label"]) if (m.getSource(id)) m.removeSource(id);
+        return;
+      }
+      const veil = c.under === "c" ? 0 : c.under === "f" ? 0.62 : 0.88;
+      const order = m.getStyle().layers.map((l) => l.id);
+      const after = (id: string) => order[order.indexOf(id) + 1];
+      if (!m.getLayer("ov-carto-veil")) {
+        m.addLayer({ id: "ov-carto-veil", type: "fill", source: "countries",
+          paint: { "fill-color": cssVar("--surface") || "#fff", "fill-opacity": veil } }, after("fill"));
+      } else m.setPaintProperty("ov-carto-veil", "fill-opacity", veil);
+      const src = m.getSource("ov-carto") as GeoJSONSource | undefined;
+      if (src) {
+        src.setData(c.shapes);
+        (m.getSource("ov-carto-label") as GeoJSONSource | undefined)?.setData(c.labels);
+      } else {
+        m.addSource("ov-carto", { type: "geojson", data: c.shapes });
+        m.addSource("ov-carto-label", { type: "geojson", data: c.labels });
+        const before = after("line");
+        m.addLayer({ id: "ov-carto", type: "fill", source: "ov-carto",
+          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.5 } }, before);
+        m.addLayer({ id: "ov-carto-line", type: "line", source: "ov-carto",
+          paint: { "line-color": ["get", "color"], "line-width": 1.1 } }, before);
+        m.addLayer({ id: "ov-carto-label", type: "symbol", source: "ov-carto-label",
+          layout: { "text-field": "", "text-font": LABEL_FONT, "text-size": 11, "text-allow-overlap": true, "text-ignore-placement": true,
+            "text-line-height": 1.15, "text-max-width": 8 },
+          paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1 } }, before);
+      }
+      sizeLabels();
+    };
+    // Names on circles big enough at this zoom, codes on middling ones, nothing on small ones.
+    const sizeLabels = () => {
+      if (!m.getLayer("ov-carto-label")) return;
+      const f = (512 * 2 ** m.getZoom()) / 1000; // sheet px (lib/cartogram) to screen px
+      m.setLayoutProperty("ov-carto-label", "text-field", ["case",
+        [">=", ["get", "r"], 30 / f], ["concat", ["get", "name"], "\n", ["get", "short"]],
+        [">=", ["get", "r"], 11 / f], ["get", "iso3"], ""]);
+      m.setLayoutProperty("ov-carto-label", "text-size", ["min", 15, ["max", 8, ["*", ["get", "r"], f / 3.4]]]);
+    };
+    if (m.getLayer("hover")) apply();
+    else onLoad.current.push(apply);
+    m.on("zoomend", sizeLabels);
+    return () => { m.off("zoomend", sizeLabels); };
+  }, [cartoShapes, cartoUnder]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pathsKey = paths ? paths.map((p) => `${p.key}:${p.stops.length}:${p.color}`).join(",") : null;
   useEffect(() => {
     const m = map.current;
@@ -1280,6 +1408,7 @@ export default function WorldMap({
               const ago = s.at ? Math.round((Date.now() - s.at) / 1000) : null;
               const when = ago == null ? "" : ago < 10 ? "just now" : ago < 90 ? `${ago} s ago` : `${Math.round(ago / 60)} min ago`;
               const stale = ago != null && ago > s.every * 3;
+              const waited = s.loading && s.since ? Math.round((Date.now() - s.since) / 1000) : 0;
               return (
                 <span key={id} className={`${s.error || stale ? "bad" : ""}${mapKey?.onCounts ? " can-open" : ""}`}
                   title={(s.error ?? `Asked again every ${s.every} s while this tab is open`) + (mapKey?.onCounts ? ". Click for the table in a new panel." : "")}
@@ -1288,9 +1417,15 @@ export default function WorldMap({
                   {s.loading ? <i className="spin" /> : !s.error && !stale ? <i className="ok" /> : null}
                   {s.loading && s.at == null ? `${name}: loading…`
                     : s.error ? `${name}: ${s.error.length > 90 ? `${s.error.slice(0, 90)}…` : s.error}`
-                    : `${name}: ${(s.count ?? 0).toLocaleString()} in view, ${s.loading ? "updating…" : `updated ${when}`}${stale ? " (no answer since)" : ""}`}
+                    : `${name}: ${(s.count ?? 0).toLocaleString()} in view, ${s.loading ? `updating…${waited >= 10 ? ` (${waited} s)` : ""}` : `updated ${when}`}${stale ? ` (last answer ${when})` : ""}`}
+                  {(s.error || stale) && askNow.current[id] && (
+                    <button type="button" className="link small live-retry" title="Ask the server again now"
+                      onClick={(e) => { e.stopPropagation(); askNow.current[id]?.(); }}>Try again</button>)}
                 </span>);
             })}
+            {(layers.includes("live_planes") || layers.includes("live_military")) && hydrated && (
+              <PlaneColourKey by={settings.plane_colour_by ?? "kind"} set={(v) => saveSettings({ plane_colour_by: v })} />
+            )}
           </div>
         )}
         {layers.includes("live_cameras") && (
@@ -1306,6 +1441,7 @@ export default function WorldMap({
             {info.loading ? <p className="small muted">Loading…</p> : (
               <>
                 {info.camera && <CameraView key={String(info.camera.id)} cam={info.camera} wallButton />}
+                {info.photo && <PlanePhotos id={info.photo.id} reg={info.photo.reg} max={1} height={120} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
                 {info.split?.length ? (
@@ -1349,6 +1485,12 @@ export default function WorldMap({
             <span key={id} className="step">
               <i className={LAYER_STYLE[id].dot ? "dot" : id === "power_sites" ? "outline" : "line"} style={hydrated ? { background: LAYER_STYLE[id].swatch(), borderColor: LAYER_STYLE[id].swatch() } : undefined} />
               {LAYER_STYLE[id].legend}
+            </span>
+          ))}
+          {layers.filter((id) => MAP_SITES[id]).map((id) => (
+            <span key={id} className="step" title="Outlines read from the map detail; zoom in to about a region to see them">
+              <i className="outline" style={{ borderColor: MAP_SITES[id].color }} />
+              {MAP_LAYERS.find((x) => x.id === id)?.label.replace(" (from the map)", "")}
             </span>
           ))}
           {(layers.includes("power_plants") || layers.includes("power_sites")) && (
@@ -1468,6 +1610,7 @@ function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, 
             </span>); })()}
         </div>
       )}
+      {k.extra}
       {legend.length > 0 && (
         <div className="key-extra legend overlays">
           {legend.map((l) => (
@@ -1535,11 +1678,32 @@ function detailLinks(layer: string, p: Record<string, unknown>): { label: string
   ];
 }
 
+// Under the live layers' status: what the planes' colour shows, with its scale, and a switch.
+function PlaneColourKey({ by, set }: { by: Settings["plane_colour_by"]; set: (v: Settings["plane_colour_by"]) => void }) {
+  const stops = by === "height" ? HEIGHT_STOPS : by === "speed" ? SPEED_STOPS : null;
+  const max = stops ? stops[stops.length - 1][0] : 1;
+  return (
+    <div className="plane-colour-key">
+      <label className="small">Planes coloured by{" "}
+        <select value={by} onChange={(e) => set(e.target.value as Settings["plane_colour_by"])} aria-label="Colour planes by">
+          <option value="kind">kind</option><option value="height">height (m)</option><option value="speed">speed (km/h)</option><option value="climb">climb</option>
+        </select></label>
+      {stops && (
+        <div className="ramp" aria-hidden="true">
+          <i style={{ background: `linear-gradient(to right, ${stops.map(([v, c]) => `${c} ${(v / max) * 100}%`).join(", ")})` }} />
+          <span>{[0, 0.25, 0.5, 0.75, 1].map((f) => f * max).map((v) => <b key={v} style={{ left: `${(v / max) * 100}%` }}>{v >= 1000 ? `${v / 1000}k` : v}</b>)}</span>
+        </div>)}
+      {by === "climb" && <span className="small"><i className="sw" style={{ background: CLIMB_COLOURS.up }} />climbing <i className="sw" style={{ background: CLIMB_COLOURS.level }} />level <i className="sw" style={{ background: CLIMB_COLOURS.down }} />descending</span>}
+    </div>
+  );
+}
+
 type FeatureInfo = {
   layer: string; title: string; loading?: boolean; lines?: string[]; countries?: { id: string; name: string }[];
   split?: GeoCard["split"]; links?: { label: string; href: string; hint: string }[]; camera?: CameraProps;
   history?: { p: Record<string, unknown>; at: { lng: number; lat: number } };
   detail?: { kind: "ship" | "plane"; id: string; plane?: Plane }; // the Details button opens the full card
+  photo?: { id: string; reg?: string | null }; // a clicked plane's photos
 };
 const pct = (v: number | null | undefined) => (typeof v === "number" ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : "…");
 const n0 = (v: unknown) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : null);

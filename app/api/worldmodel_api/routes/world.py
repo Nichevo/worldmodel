@@ -784,6 +784,20 @@ def live_plane_journey(icao24: str, callsign: str | None = None, lat: float | No
     return journeys.plane_journey(rows, live.PLANES._auth, icao24, callsign, lat, lon, store=live.PLANES.store)
 
 
+@api.get("/live/planes/photos/{icao24}")
+def live_plane_photos(icao24: str, reg: str | None = None):
+    """Photos of a plane (planespotters.net by hex or registration, else Wikimedia Commons), with credits; kept 30 days."""
+    from worldmodel_api import journeys, live
+
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", icao24):
+        raise HTTPException(400, "icao24 is six hex digits")
+    if reg is not None and not re.fullmatch(r"[A-Za-z0-9-]{1,10}", reg):
+        raise HTTPException(400, "reg is a registration like ZK-OKP")
+    if not local.load_settings().get("plane_photos", True):
+        return {"photos": [], "note": "Plane photos are switched off in Settings > Transport."}
+    return journeys.plane_photos(icao24, reg, store=live.PLANES.store)
+
+
 @api.get("/live/planes/schedule/{icao24}")
 def live_plane_schedule(icao24: str, callsign: str | None = None):
     """The published schedule of the flight a plane is flying (AeroDataBox, free key): scheduled,

@@ -2499,7 +2499,7 @@
   licence: ODbL 1.0
   licence_url: https://www.openstreetmap.org/copyright
   commercial_use: true
-  cadence: Read through Overpass, 40 squares of 20 degrees a month, ten seconds apart; each square again after a year
+  cadence: Read through Overpass in 10-degree squares, ten seconds apart, up to 20 minutes a refresh (NZ, Australia, UK and US first), at every refresh until the world is read, then monthly; each square again after a year
   attribution: "© OpenStreetMap contributors (ODbL)."
   status: active
   default_rank: 5

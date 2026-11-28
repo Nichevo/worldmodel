@@ -527,7 +527,18 @@ export default function SettingsPage() {
           save={(v) => save({ schedules_keep_days: v })} />
         <Toggle label="Save planes" hint="Every plane OpenSky sends the map is saved (a position every 4 minutes each, in var\live\planes), so the time slider, plane paths and the Planes table keep planes that have landed or left the view; what was looked up about a plane (route, aircraft, path) is kept too and not asked again. Planes are only fetched while the Planes layer is open, so it grows only then: a whole-world view open all day is roughly 150 MB that day, about 30 MB once compacted overnight. Off: only the last answer is shown."
           on={s.planes_collect} set={(v) => save({ planes_collect: v })} />
-        <Toggle label="Planes from the whole world" hint="While the app runs, ask OpenSky for every plane in the world every 30 minutes (every 5 with a free OpenSky API client in Settings > Keys) and save them, so planes build up from everywhere even with the map closed. Each whole-world request uses 4 of OpenSky's daily credits (about 400 anonymous, 4,000 with a client). Off: only the map's view is fetched, while the Planes layer is on."
+        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Colour planes on the map by{" "}
+          <select value={s.plane_colour_by ?? "kind"} onChange={(e) => save({ plane_colour_by: e.target.value as typeof s.plane_colour_by })} aria-label="Colour planes on the map by">
+            <option value="kind">Kind (airliner, light plane, helicopter…)</option>
+            <option value="height">Height (orange low, green, blue, purple high)</option>
+            <option value="speed">Speed over the ground</option>
+            <option value="climb">Climbing, level or descending</option>
+          </select> <span className="muted">Also on the map, under the live layers&apos; status. Military planes follow it too.</span></label>
+        <Toggle label="Colour a clicked plane's path by height" hint="The path drawn behind a clicked plane goes from orange (low) through green and blue to purple (high), using the height OpenSky saved at each point. Off: the path is one orange line. Paths drawn from the positions saved here (when OpenSky has none) are always one colour."
+          on={s.plane_path_by_height} set={(v) => save({ plane_path_by_height: v })} />
+        <Toggle label="Photos of a clicked plane" hint="Shows photos of the plane you click, from planespotters.net (by its hex code or registration, with the photographer named and linked, as they ask), else from Wikimedia Commons. Asked once per plane and kept 30 days. Off: no photos, and nothing is asked of either site."
+          on={s.plane_photos} set={(v) => save({ plane_photos: v })} />
+        <Toggle label="Planes from the whole world" hint="While the app runs, ask OpenSky for every plane in the world every 60 minutes (every 5 with a free OpenSky API client in Settings > Keys) and save them, so planes build up from everywhere even with the map closed. Each whole-world request uses 4 of OpenSky's daily credits (about 400 anonymous, 4,000 with a client); it is skipped when fewer than half the credits for the rest of the day are left, so the map comes first. Off: only the map's view is fetched, while the Planes layer is on."
           on={s.planes_world} set={(v) => save({ planes_world: v })} />
         <Toggle label="Plane types and flags" hint="Download the free aircraft database tar1090 uses (about 600,000 aircraft, 9 MB, again once a month, into var\live\planes) so each plane gets its type (Boeing 737-800, Robinson R-44), registration and a map shape by type, even when it sends no category; the flag comes from the country that issued its transponder address. Off: shapes only from what the plane sends (most say nothing), no registration."
           on={s.planes_types} set={(v) => save({ planes_types: v })} />

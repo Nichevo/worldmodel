@@ -146,7 +146,7 @@ def test_counts_filters_and_route_misses_asked_again(tmp_path, monkeypatch):
     data = st._lookups_load()
     data["route"]["ANZ1"][0] -= journeys.ROUTE_MISS + 60
     monkeypatch.setattr(journeys, "_track", lambda q, auth, icao: {"track": None})
-    monkeypatch.setattr(journeys, "_aircraft", lambda icao: None)
+    monkeypatch.setattr(journeys, "_adsb", lambda icao: None)
     monkeypatch.setattr(journeys, "routes", lambda b: {"ANZ1": {"codes": "KJFK-NZAA", "airports": []}})
     j = journeys.plane_journey(None, None, "c81d90", "ANZ1", 0, 0, store=st)
     assert j["route"]["codes"] == "KJFK-NZAA"

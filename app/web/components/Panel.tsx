@@ -18,7 +18,9 @@ import WeatherOverlay from "@/components/WeatherOverlay";
 import NewsPanel from "@/components/NewsPanel";
 import { hasWeather } from "@/lib/weather";
 import type * as maplibregl from "maplibre-gl";
-import WorldMap, { type Overlay, type Scale, type Spark } from "@/components/WorldMap";
+import WorldMap, { makeScale, type Overlay, type Scale, type Spark } from "@/components/WorldMap";
+import { CartoKey, useCartogram } from "@/components/CartogramLayer";
+import { CARTO_LETTER } from "@/lib/cartogram";
 import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow } from "@/lib/api";
 import type { CameraBus } from "@/lib/camera";
 import { eventMarks, linkBands, useChartEvents, withEventTooltip } from "@/lib/events";
@@ -287,7 +289,7 @@ export default function Panel({
           selection={selection} names={names} />}
         {!indicator && !plain && !tableOnly && <p className="muted">{panel.indicator === NO_INDICATOR ? "Choose an indicator above." : "Loading…"}</p>}
         {((indicator && year !== null) || plain) && panel.view === "map" && (
-          <MapView panel={panel} indicator={plain ? null : indicator!} year={plain ? null : year} selection={selection}
+          <MapView panel={panel} indicator={plain ? null : indicator!} year={plain ? null : year} selection={selection} indicators={indicators}
             hovered={hovered} onHover={onHover} scale={scale} onValues={onValues} cameraBus={cameraBus}
             clicks={clicks} popups={popups} sparkline={sparkline} exporter={exporter} win={effWin}
             keyOpts={keyCard ? {
@@ -304,7 +306,7 @@ export default function Panel({
                 patch: layer === "places" ? { view: "places" } : { view: "live", lv: layer === "live_ships" ? "ships" : "planes" } }),
             } : null}
             layersPanel={layersOpen ? (counts) => (
-              <LayersPanel panel={panel} dispatch={dispatch} win={win} onWin={onWin} counts={counts} year={year}
+              <LayersPanel panel={panel} dispatch={dispatch} win={win} onWin={onWin} counts={counts} year={year} indicators={indicators}
                 onClose={() => { setLayersOpen(false); setLayersFind(""); }} selection={selection} names={names} find={layersFind} />
             ) : null} />
         )}
@@ -610,8 +612,8 @@ type KeyOpts = {
   unitHelp: React.ReactNode; onSelect: (isos: string[]) => void; onCounts: (layer: string) => void;
 };
 
-function MapView({ panel, indicator, year, selection, hovered, onHover, scale, onValues, cameraBus, clicks, popups, sparkline, exporter, win, layersPanel, keyOpts = null }: {
-  panel: PanelState; indicator: Indicator | null; year: number | null; selection: string[];
+function MapView({ panel, indicator, year, selection, indicators, hovered, onHover, scale, onValues, cameraBus, clicks, popups, sparkline, exporter, win, layersPanel, keyOpts = null }: {
+  panel: PanelState; indicator: Indicator | null; year: number | null; selection: string[]; indicators: Indicator[];
   hovered: string | null; onHover: (e: string | null) => void; scale?: Scale;
   onValues: (id: string, v: Value[] | null) => void; cameraBus: CameraBus;
   clicks: Clicks; popups: PanelPopup[]; sparkline: boolean; exporter: React.RefObject<Exporter>;
@@ -625,7 +627,7 @@ function MapView({ panel, indicator, year, selection, hovered, onHover, scale, o
   const plainBorders = useSettings().plain_map_borders;
   const timed = MAP_LAYERS.some((m) => m.timed && letters.includes(m.letter));
   const { values, error } = useMapValues(indicator?.indicator_id ?? null, year);
-  // A sector's trade routes (the "&" layer): the biggest ones, or only those of the country whose popup is open
+  // A sector's trade routes (the "?" layer): the biggest ones, or only those of the country whose popup is open
   // (else the one selected country).
   const routesOn = letters.includes(ROUTES_LETTER) && hasRoutes(indicator?.indicator_id);
   const focusOn = popups.find((p) => !p.pinned)?.entity ?? (selection.length === 1 ? selection[0] : null);
@@ -639,6 +641,11 @@ function MapView({ panel, indicator, year, selection, hovered, onHover, scale, o
   const [mapObj, setMapObj] = useState<maplibregl.Map | null>(null);
   const onMap = useCallback((m: maplibregl.Map | null) => { map.current = m; setMapObj(m); }, []);
   const mixOn = letters.includes("M");
+  // The cartogram layer: circles sized by its own figure; "Map's colours" colours them as the countries are.
+  const diverging = !!indicator && DIVERGING.has(indicator.indicator_id);
+  const ownScale = useMemo(() => scale ?? (values.length ? makeScale(values.map((v) => v.value), diverging) : null), [scale, values, diverging]);
+  const carto = useCartogram(letters.includes(CARTO_LETTER), panel.cg, year, indicators, indicator ? values : [], indicator ? ownScale : null);
+  const cartoKey = carto.info ? <CartoKey info={carto.info} onChange={keyOpts ? () => keyOpts.onLayer(CARTO_LETTER, "settings") : undefined} /> : null;
   const wxOn = hasWeather(letters);
   const [wxPoint, setWxPoint] = useState<[number, number] | null>(null);
   useEffect(() => { if (!wxOn) setWxPoint(null); }, [wxOn]);
@@ -709,6 +716,7 @@ function MapView({ panel, indicator, year, selection, hovered, onHover, scale, o
         raster={marks.rasters}
         onPoint={wxOn ? setWxPoint : null}
         onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
+        cartogram={carto.layer}
         mapKey={keyOpts ? {
           open: keyOpts.open, onOpen: keyOpts.onOpen,
           title: shaded ? shade.label : indicator ? `${indicator.name}, ${year}` : "Layers",
@@ -716,13 +724,14 @@ function MapView({ panel, indicator, year, selection, hovered, onHover, scale, o
             key: m.letter, label: m.label, color: layerSwatch(m), hidden: hidden.includes(m.letter),
             details: DETAIL_LAYERS.has(m.id) ? detailsHref(m.id) : null })),
           onLayer: keyOpts.onLayer, info: caption(hint), unitHelp: indicator && !shaded ? keyOpts.unitHelp : null,
-          onSelect: keyOpts.onSelect, onCounts: keyOpts.onCounts,
+          onSelect: keyOpts.onSelect, onCounts: keyOpts.onCounts, extra: cartoKey,
         } : null}
       />
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}
       {layersPanel?.(marks.counts)}
+      {!keyOpts && cartoKey}
       {!keyOpts && <p className="caption">{caption(hint)}</p>}
     </>
   );

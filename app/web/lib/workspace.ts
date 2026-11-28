@@ -1,3 +1,4 @@
+import { CARTO_RE } from "@/lib/cartogram";
 // The map page's workspace: a layout of up to six panels, each a map, chart,
 // table, pyramid or scatter of one indicator, plus the countries selected across all of them.
 // Panels in the same link group (A or B) can share their map position, hover,
@@ -35,6 +36,7 @@ export type Panel = {
   rk: string; // ranks options: "years,who,among+order,top" (see rankOptions)
   lv: string; // live panel: which table (LIVE_TABS), "" = ships; places panel: which map layer, "" = power plants
   kf: string; // a map's key: "1" folded to its chip, "" open (or as Settings > Map key starts it)
+  cg: string; // the map's cartogram layer: "indicator,shape,colour,under,fixed" (see lib/cartogram), "" = population, circles, by continent
 };
 
 // A popup pinned open: on a map it sits at lng/lat and moves with the map; elsewhere in its panel's corner.
@@ -100,7 +102,7 @@ let nextId = 0;
 const newId = () => `p${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 const panel = (id: string, p: Partial<Panel> = {}): Panel => ({
-  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", ...p,
+  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", ...p,
 });
 
 export const DEFAULT: Workspace = {
@@ -117,7 +119,7 @@ export const DEFAULT: Workspace = {
 
 export type Action =
   | { type: "layout"; layout: Layout }
-  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf">> }
+  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg">> }
   | { type: "load"; ws: Workspace }
   | { type: "link"; id: string; key: LinkKey; on: boolean }
   | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv">> } // a copy, changed by patch
@@ -265,10 +267,12 @@ export const selectionOf = (ws: Workspace, p: Panel) => (p.links.select ? ws.sel
 // table (id = layer_id); three are made by the app: CrisisWatch outlines (this month's
 // ratings), event markers and news that names a watch word. Timed layers follow the
 // map's time window. Letters are the URL form (all 62 letters and digits are taken, so newer ones use "_" and
-// punctuation; never "." or "~", which split the URL); the group and order are the Layers panel's.
-export type LayerGroup = "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "spotted";
+// punctuation; never "." or "~", which split the URL; "&", "#", "%" and "?" are fine, as toQuery escapes them);
+// the group and order are the Layers panel's.
+export type LayerGroup = "sized" | "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "spotted";
 export type LayerDef = { letter: string; id: string; label: string; group: LayerGroup; timed?: boolean; made?: boolean; hint?: string };
 export const MAP_LAYERS: readonly LayerDef[] = [
+  { letter: "/", id: "cartogram", label: "Cartogram (countries sized by a figure)", group: "sized", made: true, hint: "A circle or square for each country, its area in proportion to a figure you pick (people by default), placed near the country and nudged apart so none overlap; follows the map's year. Colour by continent, by the map's own colours, or one colour" },
   { letter: "w", id: "crisiswatch", label: "CrisisWatch this month", group: "conflict", made: true, hint: "Countries Crisis Group rated worse, better or on alert this month, outlined" },
   { letter: "e", id: "events", label: "Events", group: "conflict", timed: true, made: true, hint: "Coups, conflicts, disasters, elections and other dated events in the time window" },
   { letter: "n", id: "news", label: "Reported in the news", group: "conflict", timed: true, made: true, hint: "News naming one of your watch words, placed on a city it names or its country; hollow until a dataset confirms it" },
@@ -340,15 +344,18 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "Z", id: "city_stress", label: "City stress", group: "cities", hint: "Our City stress score: traffic, cost of living, health care, crime and air, 0 (calm) to 10 (most stressful); see Cities > City stress" },
   { letter: "U", id: "urban_centres", label: "City outlines", group: "cities", hint: "The built-up outline of about 11,000 cities (GHSL), darker for those that grew more since 1975; smaller ones as you zoom in" },
   { letter: "u", id: "universities", label: "Universities", group: "cities" },
+  { letter: "&", id: "map_schools", label: "School grounds (from the map)", group: "cities", hint: "Every school and kindergarten's grounds the map detail holds (OpenStreetMap), outlined in purple from about a region's zoom inward. Needs map detail (online or local files), not Countries only. University grounds come with the Universities layer while Site outlines is ticked" },
   { letter: "t", id: "transit_stations", label: "Metro and rail stations", group: "cities" },
+  { letter: "%", id: "map_rail", label: "Railway stations and rail land (from the map)", group: "airrail", hint: "Every railway station and halt the map detail holds (OpenStreetMap), as blue dots from about a region's zoom, with railway land and platforms outlined as you zoom in. Covers small stations too, New Zealand included. Needs map detail (online or local files), not Countries only" },
   { letter: "l", id: "transit_lines", label: "Metro and rail lines", group: "cities", hint: "Straight lines between neighbouring stations, coloured by line (Wikidata)" },
   { letter: "_", id: "nz_wastewater", label: "COVID in wastewater (NZ)", group: "cities", hint: "New Zealand's wastewater test sites, sized by people served, coloured by how the latest week compares with the month before (PHF Science); all countries on the Disease page" },
   { letter: "h", id: "hospitals", label: "Hospitals", group: "cities", hint: "Hospitals from Wikidata, OpenStreetMap, Overture and official lists; pick lists and kinds once it is on" },
   { letter: "m", id: "military_bases", label: "Military bases", group: "conflict", hint: "Military, air and naval bases (Wikidata; the well-known ones)" },
   { letter: "o", id: "companies", label: "Big company head offices", group: "cities" },
-  { letter: "&", id: "sector_routes", label: "Trade routes (sector on the map)", group: "ports", made: true, hint: "Curved lines for the 30 biggest trade routes of the sector the map shows, exporter to importer, wider for more (CEPII BACI); click a country for only its own routes. Pick a sector in the indicator drop-down" },
+  { letter: "?", id: "sector_routes", label: "Trade routes (sector on the map)", group: "ports", made: true, hint: "Curved lines for the 30 biggest trade routes of the sector the map shows, exporter to importer, wider for more (CEPII BACI); click a country for only its own routes. Pick a sector in the indicator drop-down" },
   { letter: "H", id: "heritage_sites", label: "World Heritage sites", group: "sights", hint: "UNESCO World Heritage sites; red rings are sites in danger" },
   { letter: "V", id: "visited_sites", label: "Most visited places", group: "sights", hint: "Places with a million or more visitors a year (Wikidata)" },
+  { letter: "#", id: "map_fun", label: "Theme parks and zoos (from the map)", group: "sights", hint: "The grounds of theme parks, zoos and water parks the map detail holds (OpenStreetMap), outlined in orange from about a region's zoom inward. Needs map detail (online or local files), not Countries only" },
   { letter: "y", id: "history_world", label: "World in year …", group: "borders", made: true, hint: "States and empires as they were in a year of your choice, with its own year slider (Cliopatria borders, 3400 BC to 2024), events and beginnings from the years around it as dots, and rulers on hover" },
   { letter: "a", id: "antarctic_claims", label: "Antarctic claims", group: "borders" },
   { letter: "b", id: "antarctic_stations", label: "Antarctic research stations", group: "borders" },
@@ -357,6 +364,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "0", id: "ai_spotted", label: "Spotted by AI", group: "spotted", made: true, hint: "What your local model reported in area scans (mines, solar farms, airports …) and map places a check said don't look right; start a scan on the Spotting page" },
 ];
 export const LAYER_GROUPS: { id: LayerGroup; label: string }[] = [
+  { id: "sized", label: "Countries sized by a figure" },
   { id: "now", label: "Happening now" }, { id: "weather", label: "Weather now and forecasts" }, { id: "conflict", label: "Conflict and security" },
   { id: "quakes", label: "Earthquakes, volcanoes, storms" }, { id: "cities", label: "Cities, health and education" },
   { id: "ports", label: "Ports and shipping" }, { id: "airrail", label: "Air, rail and cables" },
@@ -407,7 +415,7 @@ const DEFAULT_LETTERS = LINKS.filter((l) => DEFAULT_LINKS[l.key]).map((l) => l.l
 function panelToken(p: Panel): string {
   const letters = LINKS.filter((l) => p.links[l.key]).map((l) => l.letter).join("") || "-";
   const parts = [p.view, p.indicator, p.year ?? "", letters === DEFAULT_LETTERS ? "" : letters, p.group === "A" ? "" : p.group,
-    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf];
+    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg];
   while (parts.length > 2 && parts[parts.length - 1] === "") parts.pop();
   return parts.join(".");
 }
@@ -440,7 +448,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
     .filter(Boolean)
     .slice(0, MAX_PANELS)
     .map((s, i) => {
-      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf] = s.split(".");
+      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg] = s.split(".");
       const l = letters === undefined || letters === "" ? DEFAULT_LETTERS : letters;
       return panel(`p${i}`, {
         view: VIEWS.includes(view as View) ? (view as View) : "map",
@@ -459,6 +467,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         rk: rk && RANK_RE.test(rk) ? rk : "",
         lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? "")) ? lv! : "",
         kf: kf === "1" || kf === "0" ? kf : "",
+        cg: cg && CARTO_RE.test(cg) ? cg : "",
       });
     });
   const win = WIN_RE.test(q.get("w") || "") ? q.get("w")! : "";

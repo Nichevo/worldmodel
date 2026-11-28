@@ -88,19 +88,24 @@ def test_plane_journey_is_kept(monkeypatch):
         asked["track"] += 1
         return {"track": {"type": "FeatureCollection", "features": [], "from": 1, "points": 2}, "route": None, "from_airport": None, "note": None}
 
-    def fake_aircraft(icao24):
+    def fake_adsb(icao24):
         asked["aircraft"] += 1
-        return {"registration": "ZK-NZE"}
+        return {"r": "ZK-NZE", "t": "B789", "alt_baro": 38000, "gs": 480, "tas": 500, "mach": 0.84, "wd": 270, "ws": 60, "oat": -52,
+                "nav_altitude_mcp": 39000, "type": "adsb_icao", "squawk": "1234"}
 
     monkeypatch.setattr(journeys, "_track", fake_track)
-    monkeypatch.setattr(journeys, "_aircraft", fake_aircraft)
+    monkeypatch.setattr(journeys, "_adsb", fake_adsb)
     monkeypatch.setattr(journeys, "_route", lambda cs, lat, lon: (None, True))
     journeys._tracks.clear()
     journeys._aircraft_kept.clear()
     first = journeys.plane_journey(lambda s, p: [], lambda c: {}, "C81D90", "ANZ1", None, None)
     again = journeys.plane_journey(lambda s, p: [], lambda c: {}, "c81d90", "ANZ1", None, None)
-    assert asked == {"track": 1, "aircraft": 1} and "kept_at" in again and "kept_at" not in first
+    # the path is kept; adsb.lol is asked each click for what the plane reports now
+    assert asked == {"track": 1, "aircraft": 2} and "kept_at" in again and "kept_at" not in first
     assert again["airline"]["name"] == "Air New Zealand" and again["aircraft"]["registration"] == "ZK-NZE"
+    now = again["now"]
+    assert now["altitude_m"] == 11582 and now["air_kmh"] == 926 and now["wind_from"] == 270 and now["wind_kmh"] == 111
+    assert now["target_altitude_m"] == 11887 and now["source"] == "ADS-B" and again["aircraft"]["squawk"] == "1234"
 
 
 def test_parse_commons_photos():
@@ -114,3 +119,42 @@ def test_parse_commons_photos():
     got = shipowners.parse_commons(body)
     assert [p["title"] for p in got] == ["A.jpg", "B.jpg"]
     assert got[1]["author"] == "Jo Bloggs" and got[1]["licence"] == "CC BY-SA 4.0" and got[1]["date"] == "2019-03-04"
+
+
+def test_plane_photos_planespotters_then_commons(monkeypatch):
+    from worldmodel_api import journeys
+
+    asked = []
+
+    class Resp:
+        def __init__(self, code, body):
+            self.status_code, self._body = code, body
+
+        def json(self):
+            return self._body
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, params=None):
+            asked.append(url)
+            if "planespotters" in url and "/hex/" in url:
+                return Resp(200, {"photos": []})
+            if "planespotters" in url:
+                return Resp(200, {"photos": [{"thumbnail_large": {"src": "https://t/l.jpg"}, "link": "https://ps/photo/1", "photographer": "MH_Spotter"}]})
+            return Resp(500, {})
+
+    monkeypatch.setattr(journeys.httpx, "Client", Client)
+    journeys._photos_kept.clear()
+    got = journeys.plane_photos("C81E05", "zk-okp")
+    assert got["photos"] == [{"thumb": "https://t/l.jpg", "page": "https://ps/photo/1", "author": "MH_Spotter", "source": "planespotters.net", "licence": None}]
+    assert asked[-1].endswith("/reg/ZK-OKP")
+    n = len(asked)
+    assert journeys.plane_photos("c81e05", "ZK-OKP")["photos"] and len(asked) == n  # kept

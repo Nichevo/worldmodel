@@ -5,7 +5,7 @@ import type { SectorChoices, SectorMeasureKey, SectorShow } from "@/lib/api";
 // stage added up), t_<stage> or h_<HS chapter>.
 
 export const SECTOR_PREFIX = "sec__";
-export const ROUTES_LETTER = "&"; // the "Trade routes" map layer (MAP_LAYERS)
+export const ROUTES_LETTER = "?"; // the "Trade routes" map layer (MAP_LAYERS)
 
 export type SectorId = { item: string; kind: "s" | "t" | "h"; key: string; measure: SectorMeasureKey; show: SectorShow };
 

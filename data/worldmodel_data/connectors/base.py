@@ -245,6 +245,12 @@ class Connector(ABC):
         log.info("%s: %s missing from this vintage; using the copy from %s", self.source_id, name, best.parent.name)
         return best
 
+    @classmethod
+    def more_due(cls, raw_dir: Path) -> bool:
+        """True when the stored vintage in raw_dir is a part read (a source read in pieces over
+        several refreshes): a refresh then fetches it even though fetch_every_days has not passed."""
+        return False
+
     def last_vintage_dir(self, raw_dir: Path) -> Path | None:
         """The raw folder of this source's newest other stored vintage, so a download can skip
         what keeps_files will carry over from it (years already complete, details already read)."""
