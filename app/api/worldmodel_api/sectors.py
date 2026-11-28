@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Callable
 
+from worldmodel_contract import sector_measures as sm
 from worldmodel_contract import sectors as sec
 
 Q = Callable[[str, list], list[dict]]
@@ -650,3 +651,102 @@ def _economy(q: Q, country: str) -> list[dict]:
         if pts:
             out.append({"id": i, "name": label, "points": pts})
     return out
+
+
+# ----------------------------------------------------------------------------- sector figures on the map
+MAP_ROUTES = 30  # routes drawn on the map
+
+
+def measure_routes(q: Q, indicator_id: str, year: int | None, entity: str | None = None) -> dict | None:
+    """The biggest trade routes behind a sector map figure (sector_measures.py) in a year (the
+    latest with routes at or before it): every stage added up, exporter -> importer, US dollars.
+    With `entity`, only that country's routes, both ways. HS chapters keep each country's top
+    five partners only, so their routes are those."""
+    p = sm.parse(indicator_id)
+    if not p:
+        return None
+    inds = [f"tgx_{p['key']}"] if p["kind"] == "h" else [f"sx_{s}" for s in p["stages"]]
+    ph = ", ".join("?" for _ in inds)
+    years = [r["y"] for r in q(f"""SELECT DISTINCT year(period_start) AS y FROM series WHERE indicator_id IN ({ph})
+                                   AND breakdown LIKE 'partner=%' ORDER BY 1""", inds)]
+    if not years:
+        return {"indicator": indicator_id, "year": None, "routes": []}
+    y = max((x for x in years if year is None or x <= year), default=years[0])
+    who = ""
+    params: list = [*inds, y]
+    if entity:
+        who = " AND (s.entity_id = ? OR substr(s.breakdown, 9) = ?)"
+        params += [entity, entity]
+    got = q(f"""SELECT s.entity_id AS f, substr(s.breakdown, 9) AS t, sum(s.value) AS v FROM series s
+                JOIN entities a ON a.entity_id = s.entity_id JOIN entities b ON b.entity_id = substr(s.breakdown, 9)
+                WHERE s.indicator_id IN ({ph}) AND year(s.period_start) = ? AND s.breakdown LIKE 'partner=%' AND s.variant = 'central'
+                  AND a.type IN ('country', 'historical_country') AND b.type IN ('country', 'historical_country'){who}
+                GROUP BY 1, 2 ORDER BY v DESC LIMIT {MAP_ROUTES}""", params)
+    names = _names(q)
+    return {"indicator": indicator_id, "year": y, "entity": entity,
+            "routes": [{"from": r["f"], "from_name": names.get(r["f"], r["f"]), "to": r["t"], "to_name": names.get(r["t"], r["t"]),
+                        "value": r["v"]} for r in got]}
+
+
+def _annual_price(q: Q, pid: str) -> list[list]:
+    got = q("""SELECT year(period_start) AS y, avg(value) AS v, count(*) AS n FROM series
+               WHERE indicator_id = ? AND entity_id = 'world' AND breakdown = '' AND variant = 'central' GROUP BY 1 ORDER BY 1""", [pid])
+    return [[r["y"], r["v"]] for r in got if r["n"] >= 6 or r["y"] == got[-1]["y"]]
+
+
+def measure_popup(q: Q, indicator_id: str, entity: str) -> dict | None:
+    """What a country's popup adds for a sector map figure: the sector's world price (yearly
+    average of the months), the country's exports and imports in US dollars and tonnes (the
+    stage it trades most when a sector has several), its production, and its biggest buyers
+    and sellers in the latest year."""
+    p = sm.parse(indicator_id)
+    if not p:
+        return None
+    names = _names(q)
+    price = None
+    if p["sector"]:
+        s = sec.sector(p["sector"])
+        pid = next(iter(sec.price_ids(s)), None)
+        if pid:
+            meta = q("SELECT name, unit FROM indicators WHERE indicator_id = ?", [pid])
+            pts = _annual_price(q, pid)
+            if meta and pts:
+                price = {"id": pid, "name": meta[0]["name"], "unit": meta[0]["unit"], "points": pts}
+    if p["kind"] == "h":
+        stage_id, label = None, p["label"]
+        x_inds, m_inds, xq, mq = [f"tgx_{p['key']}"], [f"tgm_{p['key']}"], [], []
+    else:
+        # the stage this country trades most (US dollars, both ways, latest year), for tonnes
+        two = [f"sx_{x}" for x in p["stages"]] + [f"sm_{x}" for x in p["stages"]]
+        ph2 = ", ".join("?" for _ in two)
+        vals = q(f"""SELECT substr(indicator_id, 4) AS st, sum(value) AS v FROM series WHERE entity_id = ? AND breakdown = ''
+                     AND indicator_id IN ({ph2})
+                     AND period_start = (SELECT max(period_start) FROM series WHERE entity_id = ? AND indicator_id IN ({ph2}))
+                     GROUP BY 1 ORDER BY v DESC""",
+                 [entity, *two, entity, *two])
+        stage_id = vals[0]["st"] if vals else p["stages"][0]
+        label = sec.stage(stage_id)[1]["name"] if sec.stage(stage_id) else stage_id
+        x_inds, m_inds = [f"sx_{x}" for x in p["stages"]], [f"sm_{x}" for x in p["stages"]]
+        xq, mq = [f"sxq_{stage_id}"], [f"smq_{stage_id}"]
+    st = sm.production_stage(p) if p["kind"] != "h" else None
+    pind = sec.production_indicator(st) if st else None
+    data = _yearly(q, x_inds + m_inds + xq + mq + ([pind] if pind else []), entity)
+    by: dict = defaultdict(lambda: defaultdict(float))
+    for r in data:
+        key = ("x" if r["ind"] in x_inds else "m" if r["ind"] in m_inds else "xq" if r["ind"] in xq
+               else "mq" if r["ind"] in mq else "p")
+        by[key][r["y"]] += r["v"]
+    series = {k: [[y, v] for y, v in sorted(by[k].items())] for k in ("x", "m", "xq", "mq", "p")}
+    partners = {}
+    if p["kind"] != "h":
+        phx = ", ".join("?" for _ in x_inds)
+        for side, col_own, col_other in (("buyers", "s.entity_id", "substr(s.breakdown, 9)"), ("sellers", "substr(s.breakdown, 9)", "s.entity_id")):
+            got = q(f"""SELECT {col_other} AS o, sum(s.value) AS v, year(s.period_start) AS y FROM series s
+                        WHERE s.indicator_id IN ({phx}) AND s.breakdown LIKE 'partner=%' AND {col_own} = ?
+                          AND year(s.period_start) = (SELECT max(year(period_start)) FROM series WHERE indicator_id IN ({phx})
+                                                      AND breakdown LIKE 'partner=%')
+                        GROUP BY 1, 3 ORDER BY v DESC LIMIT 3""", [*x_inds, entity, *x_inds])
+            partners[side] = [{"entity_id": r["o"], "name": names.get(r["o"], r["o"]), "value": r["v"], "year": r["y"]} for r in got]
+    return {"indicator": indicator_id, "entity": entity, "name": names.get(entity, entity), "sector": p["sector"],
+            "label": p["label"], "tonnes_of": label, "production_of": st["name"] if st else None,
+            "production_unit": sec.stage_unit(st) if st else None, "price": price, "series": series, "partners": partners}

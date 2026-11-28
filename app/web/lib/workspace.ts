@@ -346,6 +346,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "h", id: "hospitals", label: "Hospitals", group: "cities", hint: "Hospitals from Wikidata, OpenStreetMap, Overture and official lists; pick lists and kinds once it is on" },
   { letter: "m", id: "military_bases", label: "Military bases", group: "conflict", hint: "Military, air and naval bases (Wikidata; the well-known ones)" },
   { letter: "o", id: "companies", label: "Big company head offices", group: "cities" },
+  { letter: "&", id: "sector_routes", label: "Trade routes (sector on the map)", group: "ports", made: true, hint: "Curved lines for the 30 biggest trade routes of the sector the map shows, exporter to importer, wider for more (CEPII BACI); click a country for only its own routes. Pick a sector in the indicator drop-down" },
   { letter: "H", id: "heritage_sites", label: "World Heritage sites", group: "sights", hint: "UNESCO World Heritage sites; red rings are sites in danger" },
   { letter: "V", id: "visited_sites", label: "Most visited places", group: "sights", hint: "Places with a million or more visitors a year (Wikidata)" },
   { letter: "y", id: "history_world", label: "World in year …", group: "borders", made: true, hint: "States and empires as they were in a year of your choice, with its own year slider (Cliopatria borders, 3400 BC to 2024), events and beginnings from the years around it as dots, and rulers on hover" },

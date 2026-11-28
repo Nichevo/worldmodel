@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 from fastapi import Body, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from worldmodel_contract import catalogue, cohort, energy_flow
+from worldmodel_contract import catalogue, cohort, energy_flow, sector_measures
 from worldmodel_contract import forecast as statforecast
 from worldmodel_contract.queries import SeriesQuery, divergence_sql, forecast_pairs_sql, series_sql
 from worldmodel_api import core, grid, learn, userdata
@@ -73,7 +73,7 @@ def series(
     as_of: date | None = Query(None, description="Values as known on this date, from stored vintages"),
     format: Literal["json", "csv", "parquet"] = "json",
 ):
-    if not rows("SELECT 1 FROM indicators WHERE indicator_id = ?", [indicator]):
+    if not core.indicator_known(indicator):
         raise HTTPException(404, f"no indicator {indicator}")
     data = _series(indicator, entities, members_of, start, end, source, breakdown, variant, projections, as_of)
     return _respond(data, format, f"{indicator}", {"indicator": indicator, "as_of": as_of})
@@ -87,6 +87,7 @@ def series_many(indicators: str = Query(..., description="Comma-separated indica
     charts makes one request instead of dozens. Unknown indicators come back empty."""
     ids = split(indicators)[:60]
     known = {r["indicator_id"] for r in rows("SELECT indicator_id FROM indicators WHERE indicator_id IN (SELECT unnest(?))", [ids])}
+    known |= {i for i in ids if core.indicator_known(i) and i not in known and i.startswith("sec__")}
     return {i: (_series(i, entities, None, start, end, None, "", "central", True, None) if i in known else []) for i in ids}
 
 
@@ -95,6 +96,8 @@ def map_values(indicator: str, year: int, source: str | None = None,
                back: Annotated[int, Query(ge=0, le=50, description="Fill a missing year with the country's latest figure up to this many years before")] = 0):
     """One value per country for a year, to colour the map. With `back`, a country with no figure
     that year gets its latest one from the years before, and each row says which year it is from."""
+    if indicator.startswith("sec__") and not core.indicator_known(indicator):
+        raise HTTPException(404, f"no indicator {indicator}")
     data = _series(indicator, None, None, year - back, year, source, "", "central", True, None)
     countries = {r["entity_id"] for r in rows("SELECT entity_id FROM entities WHERE type = 'country'")}
     if not back:
@@ -131,7 +134,7 @@ def size_in_countries(indicator: str, entity: str = "world", step: int = Query(2
                       unit: str = "NZL", start: int | None = None):
     """A total (GDP, people, emissions...) told in countries: each step's change (or level) of the
     entity, next to the country whose own level that year is closest, and how many of the unit country it is."""
-    if not rows("SELECT 1 FROM indicators WHERE indicator_id = ?", [indicator]):
+    if not core.indicator_known(indicator):
         raise HTTPException(404, f"no indicator {indicator}")
     data = _series(indicator, None, None, start, None, None, "", "central", False, None)
     names = {r["entity_id"]: r["short_name"] or r["name"] for r in rows("SELECT entity_id, name, short_name FROM entities WHERE type = 'country'")}
@@ -166,7 +169,7 @@ def popup(entity: str, indicator: str, year: int):
     found = rows("SELECT entity_id, short_name, type FROM entities WHERE entity_id = ?", [entity])
     if not found:
         raise HTTPException(404, f"no entity {entity}")
-    if not rows("SELECT 1 FROM indicators WHERE indicator_id = ?", [indicator]):
+    if not core.indicator_known(indicator):
         raise HTTPException(404, f"no indicator {indicator}")
     groups = rows("""SELECT g.entity_id, g.short_name, g.type FROM memberships m JOIN entities g ON g.entity_id = m.group_id
         WHERE m.member_id = ? AND g.type IN ('subregion', 'continent') AND m.valid_to IS NULL
@@ -448,6 +451,8 @@ _fc_cache: dict[tuple, dict] = {}
 
 def _indicator_meta(indicator: str) -> dict:
     found = rows("SELECT name, unit, decimals, bound_min, bound_max FROM indicators WHERE indicator_id = ?", [indicator])
+    if not found and (d := sector_measures.describe(indicator)):
+        found = [{"name": d["name"], "unit": d["unit"], "decimals": d["decimals"], "bound_min": None, "bound_max": None}]
     if not found:
         raise HTTPException(404, f"no indicator {indicator}")
     return found[0]
@@ -679,7 +684,7 @@ def compared_indicators():
 def compare_sources(indicator: str, entity: str):
     """One country's values for an indicator from every source that has them, default source
     first, with the years the sources differ (as on the source comparison page)."""
-    if not rows("SELECT 1 FROM indicators WHERE indicator_id = ?", [indicator]):
+    if not core.indicator_known(indicator):
         raise HTTPException(404, f"no indicator {indicator}")
     found = rows("SELECT short_name FROM entities WHERE entity_id = ?", [entity])
     if not found:

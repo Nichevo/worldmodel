@@ -18,6 +18,7 @@ import { rememberCameras, rememberQuery, rememberedCameras, rememberedQuery, set
 import { DENSITIES, leaveFocus, nextDensity, setDensity, useDensity, type Density } from "@/lib/density";
 import { useSettings } from "@/lib/settings";
 import { colIndicators } from "@/lib/tablecols";
+import { isSector } from "@/lib/sectorMap";
 import {
   LAYOUTS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, STARTERS, fromQuery, reducer, selectionOf, toQuery,
   type Action, type Group, type Layout, type Panel as PanelState, type Pin, type Workspace,
@@ -102,6 +103,19 @@ function ExploreWorkspace() {
   const inUse = new Set(ws.panels.flatMap((p) => [p.indicator, ...colIndicators(p.cols)]));
   const menu = useMemo(() => indicators.filter((i) => i.enabled || inUse.has(i.indicator_id)), [indicators, [...inUse].join(",")]);
   const byId = useMemo(() => new Map(indicators.map((i) => [i.indicator_id, i])), [indicators]);
+  // Sector figures beyond the one per sector the list carries (another stage, measure or way of
+  // showing it, chosen on the sector bar) are described by the API when a panel, column or pin uses them.
+  const askedSector = useRef(new Set<string>());
+  const sectorIds = [...inUse, ...ws.pins.map((x) => x.indicator ?? ""), ...ws.board.map((b) => b.indicator)]
+    .filter((id) => isSector(id) && !byId.has(id) && !askedSector.current.has(id));
+  useEffect(() => {
+    if (!indicators.length || !sectorIds.length) return;
+    sectorIds.forEach((id) => askedSector.current.add(id));
+    api.sectorIndicators(sectorIds).then((got) => setIndicators((prev) => {
+      const have = new Set(prev.map((i) => i.indicator_id));
+      return [...prev, ...got.filter((i) => !have.has(i.indicator_id))];
+    })).catch(() => sectorIds.forEach((id) => askedSector.current.delete(id)));
+  }, [indicators.length, sectorIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Click a country: a popup or a selection, as set in Settings.
   const activate = (panel: PanelState): Activate => (entity, how, at) => {

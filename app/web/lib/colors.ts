@@ -2,6 +2,7 @@
 // mode each use their own validated steps. Read them at draw time.
 
 import { useCallback, useSyncExternalStore } from "react";
+import { sectorDiverging } from "@/lib/sectorMap";
 
 export function cssVar(name: string): string {
   if (typeof window === "undefined") return "";
@@ -53,8 +54,10 @@ export function divergingRamp(): string[] {
   return ["--div-neg-3", "--div-neg-2", "--div-neg-1", "--div-mid", "--div-pos-1", "--div-pos-2", "--div-pos-3"].map(cssVar);
 }
 
-// Indicators whose sign matters get a diverging scale centred on zero.
-export const DIVERGING = new Set(["gdp_growth", "pop_growth_rate", "net_migration", "net_migration_rate"]);
+// Indicators whose sign matters get a diverging scale centred on zero (and sector net trade
+// and ten-year change, see lib/sectorMap.ts).
+const DIVERGING_IDS = new Set(["gdp_growth", "pop_growth_rate", "net_migration", "net_migration_rate"]);
+export const DIVERGING = { has: (id: string): boolean => DIVERGING_IDS.has(id) || sectorDiverging(id) };
 
 // The same colour as a CSS reference, for markup rendered on the server too.
 export function seriesVar(i: number): string {
