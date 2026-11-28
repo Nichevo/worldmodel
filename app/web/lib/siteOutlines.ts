@@ -23,10 +23,20 @@ export const SITE_KINDS: Record<string, { kinds: string[]; layers: string[] }> =
 };
 // Map layers that are nothing but grounds from the map detail (no dots of their own): drawn
 // whenever they are on, with or without the Site outlines tick box.
-export const MAP_SITES: Record<string, { kinds: string[]; layers: string[]; color: string }> = {
+// points: the map detail's points of interest of these kinds, drawn as dots (railway stations).
+export const MAP_SITES: Record<string, { kinds: string[]; layers: string[]; color: string; points?: string[] }> = {
   map_schools: { kinds: ["school", "kindergarten"], layers: ["landuse"], color: "#ae3ec9" },
   map_fun: { kinds: ["theme_park", "zoo", "water_park"], layers: ["landuse"], color: "#f76707" },
+  // OpenMapTiles: railway land (class railway) and poi class railway (subclass station or halt);
+  // Protomaps: landuse kind railway, pois kind train_station or station.
+  map_rail: { kinds: ["railway", "platform"], layers: ["landuse", "transportation"], color: "#1971c2",
+    points: ["train_station", "station", "halt"] },
 };
+// A station point: kind (Protomaps), or class railway with subclass station/halt (OpenMapTiles).
+const pointIs = (kinds: string[]): ExpressionSpecification => ["all", ["==", ["geometry-type"], "Point"],
+  ["any", ["in", ["coalesce", ["get", "kind"], ""], ["literal", kinds]],
+    ["all", ["==", ["coalesce", ["get", "class"], ""], "railway"], ["in", ["coalesce", ["get", "subclass"], ""], ["literal", kinds]]]]];
+const POINTS_FROM = 9;
 export const PORT_LAYERS = ["ports", "port_pressure", "ports_all"];
 // Layers drawn along with another while site outlines are on: power plants bring their grounds
 // (OpenStreetMap's plant outlines, a layer of their own, coloured by kind of plant).
@@ -50,14 +60,18 @@ function detailSources(m: MlMap) {
 
 // The specs for one place layer's grounds in one map detail source (also for the Self check).
 export function siteSpecs(id: string, src: string, color: string): LayerSpecification[] {
-  const k = SITE_KINDS[id] ?? MAP_SITES[id];
-  return k.layers.flatMap((sl) => [
+  const k: { kinds: string[]; layers: string[]; points?: string[] } = SITE_KINDS[id] ?? MAP_SITES[id];
+  const dots = (k.points ?? []).length ? ["poi", "pois"].map((sl) => (
+    { id: `${PREFIX}${id}-${src}-${sl}-dot`, type: "circle", source: src, "source-layer": sl, minzoom: POINTS_FROM, filter: pointIs(k.points!),
+      paint: { "circle-color": color, "circle-radius": ["interpolate", ["linear"], ["zoom"], POINTS_FROM, 2.5, 14, 6],
+        "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 } })) : [];
+  return [...k.layers.flatMap((sl) => [
     { id: `${PREFIX}${id}-${src}-${sl}-fill`, type: "fill", source: src, "source-layer": sl, minzoom: SITE_FROM, filter: kindIs(k.kinds),
       paint: { "fill-color": color, "fill-opacity": ["interpolate", ["linear"], ["zoom"], SITE_FROM, 0, SITE_FROM + 1, 0.22] } },
     { id: `${PREFIX}${id}-${src}-${sl}-line`, type: "line", source: src, "source-layer": sl, minzoom: SITE_FROM, filter: kindIs(k.kinds),
       paint: { "line-color": color, "line-width": ["interpolate", ["linear"], ["zoom"], SITE_FROM, 0.6, 15, 2.2],
         "line-opacity": ["interpolate", ["linear"], ["zoom"], SITE_FROM, 0, SITE_FROM + 1, 0.9] } },
-  ] as LayerSpecification[]);
+  ]), ...dots] as LayerSpecification[];
 }
 // Solid, in a pale mix of the colour, under the roads and buildings: the pieces cut from the
 // tiles overlap a little at tile edges, and a see-through tint would show the overlaps darker.

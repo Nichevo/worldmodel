@@ -267,7 +267,7 @@ export const selectionOf = (ws: Workspace, p: Panel) => (p.links.select ? ws.sel
 // table (id = layer_id); three are made by the app: CrisisWatch outlines (this month's
 // ratings), event markers and news that names a watch word. Timed layers follow the
 // map's time window. Letters are the URL form (all 62 letters and digits are taken, so newer ones use "_" and
-// punctuation; never "." or "~", which split the URL; "&" and "#" are fine, as toQuery escapes them);
+// punctuation; never "." or "~", which split the URL; "&", "#" and "%" are fine, as toQuery escapes them);
 // the group and order are the Layers panel's.
 export type LayerGroup = "sized" | "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "spotted";
 export type LayerDef = { letter: string; id: string; label: string; group: LayerGroup; timed?: boolean; made?: boolean; hint?: string };
@@ -346,6 +346,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "u", id: "universities", label: "Universities", group: "cities" },
   { letter: "&", id: "map_schools", label: "School grounds (from the map)", group: "cities", hint: "Every school and kindergarten's grounds the map detail holds (OpenStreetMap), outlined in purple from about a region's zoom inward. Needs map detail (online or local files), not Countries only. University grounds come with the Universities layer while Site outlines is ticked" },
   { letter: "t", id: "transit_stations", label: "Metro and rail stations", group: "cities" },
+  { letter: "%", id: "map_rail", label: "Railway stations and rail land (from the map)", group: "airrail", hint: "Every railway station and halt the map detail holds (OpenStreetMap), as blue dots from about a region's zoom, with railway land and platforms outlined as you zoom in. Covers small stations too, New Zealand included. Needs map detail (online or local files), not Countries only" },
   { letter: "l", id: "transit_lines", label: "Metro and rail lines", group: "cities", hint: "Straight lines between neighbouring stations, coloured by line (Wikidata)" },
   { letter: "_", id: "nz_wastewater", label: "COVID in wastewater (NZ)", group: "cities", hint: "New Zealand's wastewater test sites, sized by people served, coloured by how the latest week compares with the month before (PHF Science); all countries on the Disease page" },
   { letter: "h", id: "hospitals", label: "Hospitals", group: "cities", hint: "Hospitals from Wikidata, OpenStreetMap, Overture and official lists; pick lists and kinds once it is on" },
