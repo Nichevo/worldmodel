@@ -13,7 +13,7 @@ from fastapi.responses import Response
 
 from worldmodel_contract import catalogue, local
 from worldmodel_contract import relations as relterms
-from worldmodel_api import climate, crises, look, markets, nature, osint, people, port_goods, ports, relationships, sectors, transport, userdata
+from worldmodel_api import climate, crises, heritage, look, markets, nature, osint, people, port_goods, ports, relationships, sectors, transport, userdata
 from worldmodel_api import regions as region_tools
 from worldmodel_api.core import _build_id, _has_cities, _has_table, api, rows, split
 from worldmodel_api.routes.indicators import _indicator_rows
@@ -439,10 +439,40 @@ def geo_layer(layer: str, west: float = -180, south: float = -90, east: float = 
               zoom: float = 2, status: str | None = None):
     """Rivers, river_names, basins, waterways, cables, gas_pipelines or oil_pipelines in a map
     window as GeoJSON, with the detail that suits the zoom."""
+    if layer == heritage.PLACES:
+        min_links = int(local.load_settings().get("historic_min_links", 3) or 0)
+        data = heritage.places(rows, west, south, east, north, zoom, min_links)
+        return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
+    if layer == heritage.OUTLINES:
+        data = heritage.outlines(rows, west, south, east, north, zoom)
+        return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
     if layer not in transport.GEO_LAYERS:
         raise HTTPException(404, f"no geo layer {layer}; one of {', '.join(transport.GEO_LAYERS)}")
     data = transport.geo(rows, layer, west, south, east, north, zoom, status)
     return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
+
+
+@api.get("/heritage/place/{ident}")
+def heritage_place(ident: str):
+    """A castle, fort, palace, pā or other historic place: when built (Wikidata and
+    OpenStreetMap), its state, heritage listing, whether it can be visited, and links."""
+    found = heritage.place(rows, ident)
+    if not found:
+        raise HTTPException(404, f"no historic place {ident}")
+    return found
+
+
+@api.get("/heritage/photos/{ident}")
+def heritage_photos(ident: str):
+    """A historic place's photos from Wikimedia Commons by the date taken (then and now),
+    read when first asked for and kept 30 days."""
+    return heritage.photos(rows, ident)
+
+
+@api.get("/heritage/outline/{ident}")
+def heritage_outline(ident: str):
+    """A historic place's outline from the OpenStreetMap API when the refresh has not read it yet."""
+    return {"geometry": heritage.osm_outline(rows, ident)}
 
 
 @api.get("/geo/{layer}/{feature_id}")

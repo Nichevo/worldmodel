@@ -110,6 +110,11 @@ SETTINGS: dict[str, object] = {
     "history_map_labels": 10,        # ... with names written on the best-known this many (the rest on hover)
     "history_map_rulers": True,      # ... with the rulers of the biggest states that year under the map
     "history_map_rulers_most": 6,    # ... this many states
+    "history_map_places": True,      # ... with castles, forts, palaces, pā and historic places standing that year
+    "historic_places_fetch": True,   # refresh fetches castles, forts, palaces, pā and the NZ Heritage List from Wikidata (monthly, about 30 MB)
+    "historic_sites_fetch": True,    # refresh reads their outlines and visiting details from OpenStreetMap (Overpass, 10-degree squares, NZ first)
+    "historic_min_links": 3,         # castles and palaces shown outside New Zealand: those with articles in at least this many Wikipedias
+    "historic_photos": True,         # a historic place's card fetches its dated photos from Wikimedia Commons when opened (kept 30 days)
     "pack_nz": True,                 # refresh fetches the New Zealand pack (RBNZ, MBIE energy, elections, justice)
     "holidays_fetch": True,          # refresh reads public holidays from Nager.Date (about 240 small requests every 90 days)
     "crisiswatch_fetch": True,       # refresh reads CrisisWatch (one month's page at a time, a few seconds apart)
@@ -397,7 +402,7 @@ PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at
 RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 400), "ships_quiet_days": (0, 60), "schedules_keep_days": (7, 800), "planes_keep_days": (1, 400), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 400), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
-          "history_event_min_links": (5, 200), "map_history_year": (-3400, 2024),
+          "history_event_min_links": (5, 200), "historic_min_links": (1, 200), "map_history_year": (-3400, 2024),
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),

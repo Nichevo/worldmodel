@@ -97,3 +97,23 @@ tours:
       - {path: "/entity/UKR", target: "#card-fighting", text: "A country's fighting, unrest and internet outages, month by month."}
       - {path: "/military", text: "Military strength side by side: troops, aircraft, ships and budgets, with ranks."}
       - {path: "/sanctions", text: "Who sanctions whom today, by target country and by list."}
+  - id: strongholds
+    name: Strongholds on cliffs and mountains
+    stops:
+      - {path: "/?at=35.3536,31.3156,14&show=historic_places", text: "Masada, Judaean Desert: Herod's palace-fortress on a rock plateau above the Dead Sea, besieged by Rome in AD 73-74. Click the dot for photos then and now and whether you can visit."}
+      - {path: "/?at=80.7600,7.9570,15&show=historic_places", text: "Sigiriya, Sri Lanka: a 5th-century royal citadel on top of a 200 m rock column."}
+      - {path: "/?at=36.2940,34.7570,15&show=historic_places", text: "Krak des Chevaliers, Syria: the Crusaders' great castle on a ridge commanding the gap between the coast and inland Syria."}
+      - {path: "/?at=37.1625,36.1993,15&show=historic_places", text: "The Citadel of Aleppo: a fortified hill in the middle of the city, held and rebuilt by one power after another."}
+      - {path: "/?at=58.3694,29.1206,15&show=historic_places", text: "Arg-e Bam, Iran: a mud-brick citadel town, largely destroyed by the 2003 earthquake and being rebuilt."}
+      - {path: "/?at=73.0190,26.2980,15&show=historic_places", text: "Mehrangarh, Jodhpur: a fort on a sheer-sided hill about 120 m above the city."}
+      - {path: "/?at=73.5800,25.1480,14&show=historic_places", text: "Kumbhalgarh, Rajasthan: a hill fort whose walls run for some 36 km over the ridges."}
+      - {path: "/?at=20.7683,48.9997,15&show=historic_places", text: "Spiš Castle, Slovakia: one of the largest castle sites in Central Europe, on a travertine hill; mostly ruins since a fire in 1780."}
+      - {path: "/?at=14.1269,45.8156,16&show=historic_places", text: "Predjama Castle, Slovenia: built into the mouth of a cave halfway up a cliff."}
+      - {path: "/?at=13.0478,47.7950,15&show=historic_places", text: "Hohensalzburg, Austria: the prince-archbishops' fortress on a crag above Salzburg, begun in 1077."}
+      - {path: "/?at=8.9677,48.3236,15&show=historic_places", text: "Hohenzollern Castle, Germany: rebuilt in the 1800s on a lone hilltop where castles have stood since the 1000s."}
+      - {path: "/?at=2.5580,42.8710,15&show=historic_places", text: "Peyrepertuse, France: a Cathar-era castle stretched along a knife-edge limestone ridge."}
+      - {path: "/?at=-4.1325,40.9524,16&show=historic_places", text: "The Alcázar of Segovia, Spain: a castle-palace on a rock spur where two rivers meet."}
+      - {path: "/?at=-1.7100,55.6090,15&show=historic_places", text: "Bamburgh Castle, England: on a basalt outcrop above the North Sea, a royal seat since the 500s."}
+      - {path: "/?at=-3.1999,55.9486,16&show=historic_places", text: "Edinburgh Castle: on Castle Rock, an old volcanic plug, fought over many times through the Middle Ages."}
+      - {path: "/?at=174.7834,-36.9003,15&show=historic_places", text: "Maungakiekie (One Tree Hill), Auckland: one of the largest terraced pā, its volcanic cone shaped into defensive terraces and pits."}
+      - {path: "/?at=170.6272,-45.8617,16&show=historic_places", text: "Larnach Castle, Dunedin: New Zealand's best-known castle, a stately home from the 1870s, open to visit. Turn on Site outlines to see the building's shape."}

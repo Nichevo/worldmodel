@@ -613,7 +613,9 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
   const hidden = keyOpts?.hidden ?? "";
   const letters = hidden ? [...panel.layers].filter((l) => !hidden.includes(l)).join("") : panel.layers;
   const marks = useMapMarks(letters, win, year);
-  const plainBorders = useSettings().plain_map_borders;
+  const panelSettings = useSettings();
+  const plainBorders = panelSettings.plain_map_borders;
+  const historicOn = panelSettings.history_map_places !== false; // World in year brings castles and historic places
   const timed = MAP_LAYERS.some((m) => m.timed && letters.includes(m.letter));
   const { values, error } = useMapValues(indicator?.indicator_id ?? null, year);
   useEffect(() => { onValues(panel.id, values); }, [panel.id, values, onValues]);
@@ -689,8 +691,10 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
         overlays={overlays}
         spark={spark}
         onMap={onMap}
-        layers={MAP_LAYERS.filter((m) => !m.made && letters.includes(m.letter)).map((m) => m.id)}
+        layers={withHistoric(MAP_LAYERS.filter((m) => !m.made && letters.includes(m.letter)).map((m) => m.id),
+          letters.includes("y") && historicOn)}
         layerFilter={marks.filters}
+        historyYear={marks.historyYear}
         outlines={marks.outlines}
         marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? marks.marks : []}
         legend={marks.legend}
@@ -1838,4 +1842,9 @@ function PyramidView({ panel, year, names, selection, dispatch, exporter }: {
       </p>
     </>
   );
+}
+
+// The World-in-year layer brings the castles and historic places standing that year (Settings > Long history).
+function withHistoric(ids: string[], on: boolean): string[] {
+  return on && !ids.includes("historic_places") ? [...ids, "historic_places"] : ids;
 }

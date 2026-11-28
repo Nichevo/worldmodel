@@ -507,6 +507,11 @@ export type Settings = {
   history_map_labels: number; // ... names written on the best-known this many
   history_map_rulers: boolean; // rulers of the biggest states under the map
   history_map_rulers_most: number;
+  history_map_places: boolean; // World-in-year maps show castles, forts, palaces, pā and historic places standing that year
+  historic_places_fetch: boolean; // refresh fetches castles, forts, palaces, pā and the NZ Heritage List (Wikidata, monthly)
+  historic_sites_fetch: boolean; // refresh reads their outlines and visiting details from OpenStreetMap (Overpass)
+  historic_min_links: number; // castles and palaces outside NZ shown: those with articles in this many Wikipedias
+  historic_photos: boolean; // a historic place's card fetches its dated photos from Wikimedia Commons
   pack_nz: boolean; // refresh fetches the New Zealand pack
   ai_enabled: boolean; // Ask AI buttons, AI notes page, highlight menu's Ask AI
   ollama_url: string;
@@ -1420,6 +1425,20 @@ export type ScoresState = {
   baselines: Record<string, string>;
 };
 
+// Castles, forts, palaces, pā and historic places (lib/layers.ts historic_places): one place's card and its photos.
+export type HistoricPlace = {
+  id: string; name: string; kind: string; kind_word: string; cls: string | null;
+  built: { year: number; source: string; how: string | null; text?: string | null }[];
+  state: "standing" | "ruin" | "gone"; gone_y: number | null; ruin_y: number | null; desig: string[] | null; nz: string | null;
+  links_count: number | null; img: string | null; cat: string | null; wiki: string | null; lng: number | null; lat: number | null;
+  countries: string[]; visit: { label: string; tone: "ok" | "partly" | "no" | "unknown"; details: [string, string][] };
+  osm: string | null; outline: string | null; has_outline: boolean; links: { label: string; href: string }[]; source: string | null;
+};
+export type HistoricPhoto = { file: string; thumb: string; page: string | null; year: number | null; date: string | null; by: string | null;
+  licence: string | null; uploaded: string | null };
+export type HistoricPhotos = { photos: HistoricPhoto[]; main?: HistoricPhoto | null; then?: HistoricPhoto | null; now?: HistoricPhoto | null;
+  count?: number; note?: string | null };
+
 export const api = {
   briefing: (days?: number) => get<Briefing>("/briefing", { days }),
   entityLatest: (id: string, days = 30) => get<EntityLatest>(`/entities/${encodeURIComponent(id)}/latest`, { days }),
@@ -1692,6 +1711,9 @@ export const api = {
   longEvents: (q: { start?: number; end?: number; kind?: string; region?: string; entity?: string; bbox?: string; limit?: number; min_links?: number } = {}) =>
     get<LongEvent[]>("/long/events", q),
   longEventWikipedia: (url: string) => get<Wikipedia>("/long/event-wikipedia", { url }),
+  historicPlace: (id: string) => get<HistoricPlace>(`/heritage/place/${encodeURIComponent(id)}`),
+  historicPhotos: (id: string) => get<HistoricPhotos>(`/heritage/photos/${encodeURIComponent(id)}`),
+  historicOutline: (id: string) => get<{ geometry: GeoJSON.Geometry | null }>(`/heritage/outline/${encodeURIComponent(id)}`),
   longRulers: (year: number, most = 6, states?: string[]) => get<LongStateRulers[]>("/long/rulers", { year, most, states: states?.join(",") }),
   longVoyages: (power?: string) => get<LongVoyage[]>("/long/voyages", { power }),
   longFactors: (start = 1500, step = 10) => get<LongFactors>("/long/factors", { start, step }),

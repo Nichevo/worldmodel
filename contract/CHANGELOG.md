@@ -3,6 +3,13 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## Unreleased (no schema change)
+
+- New geo layers `historic_places` (castles, forts, palaces, pā and cathedrals from
+  Wikidata, with built / ruin / gone years and the Heritage New Zealand List number) and
+  `historic_outlines` (their outlines from OpenStreetMap), from new sources historic_places
+  and osm_historic_sites. Rows go in the existing `geo_features` table.
+
 ## 1.17.0 (2026-11-25)
 
 - New table `port_goods`: what goes through each port by kind of goods and by partner

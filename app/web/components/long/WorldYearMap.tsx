@@ -10,7 +10,8 @@ import type { LongEvent, LongOverview } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
 import { setMapYear, useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
-import { useSettings } from "@/lib/settings";
+import { HISTORIC_COLOURS, HISTORIC_RUIN, HISTORIC_WORDS } from "@/lib/layers";
+import { saveSettings, useSettings } from "@/lib/settings";
 
 const PICKS = [-3000, -1000, -500, 1, 500, 1000, 1250, 1500, 1700, 1800, 1900, 1914, 1939, 1960, 2024];
 const MIN = -3400, MAX = 2024;
@@ -27,7 +28,9 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
   const [playing, setPlaying] = useState(0); // years a second, 0 when stopped
   const areas = useWorldIn(true, year);
   const { events, window: win } = useYearEvents(true, year);
-  const labels = useSettings().history_map_labels ?? 10;
+  const st = useSettings();
+  const labels = st.history_map_labels ?? 10;
+  const placesOn = st.history_map_places !== false;
   const [picked, setPicked] = useState<LongEvent | null>(null);
   const marks = useMemo(() => yearMarks(events, year, win, playing ? Math.min(labels, 5) : labels), [events, year, win, labels, playing]);
   const onMark = (key: string) => setPicked(events.find((e) => e.event_id === key) ?? null);
@@ -76,9 +79,14 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
         ))}
       </div>
       <YearEventTools />
+      <label className="small" title="Castles, forts, palaces, manors, cathedrals and pā standing in the year shown, and every NZ Heritage List place with a known year; click one for photos then and now and whether you can visit">
+        <input type="checkbox" checked={placesOn} onChange={(e) => saveSettings({ history_map_places: e.target.checked }).catch(() => {})} />{" "}
+        Castles, forts, palaces and pā standing then</label>
       <WorldMap values={[]} unit="" decimals={0} diverging={false} hideScale onPick={() => {}} areas={areas} onArea={onArea}
-        marks={marks} onMark={onMark}
-        legend={groups.map((g) => ({ label: GROUP_LABEL[g], color: kindColor(Object.keys(KIND_GROUP).find((k) => KIND_GROUP[k] === g)!), shape: "dot" as const }))} />
+        marks={marks} onMark={onMark} layers={placesOn ? ["historic_places"] : []} historyYear={year}
+        legend={[...groups.map((g) => ({ label: GROUP_LABEL[g], color: kindColor(Object.keys(KIND_GROUP).find((k) => KIND_GROUP[k] === g)!), shape: "dot" as const })),
+          ...(placesOn ? [...Object.entries(HISTORIC_WORDS).map(([k, w]) => ({ label: w, color: HISTORIC_COLOURS[k], shape: "dot" as const })),
+            { label: "Ruin by then", color: HISTORIC_RUIN, shape: "dot" as const }] : [])]} />
       <div className="long-slider">
         <button onClick={() => setPlaying(playing ? 0 : 25)} aria-pressed={!!playing}>{playing ? "Pause" : "Play"}</button>
         <select value={playing || 25} onChange={(e) => playing && setPlaying(+e.target.value)} aria-label="Speed">
@@ -100,7 +108,9 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
         years and ruler; click for the empire&apos;s card where it has one. Thin before 500 BC, and the Pacific only from the 1870s. Dots are
         events and beginnings from {win} years either side, fainter the further from {yl(year)}, bigger for the better known: battles, wars and
         treaties, famous buildings and great works, cities founded (Wikidata, by articles in enough Wikipedias), religions, writing and
-        languages (Wikidata and a typed-in list, many dates rough), and disasters and disease (NOAA, Wikidata) when ticked. Rulers are
+        languages (Wikidata and a typed-in list, many dates rough), and disasters and disease (NOAA, Wikidata) when ticked. Castles, forts, palaces, manors, cathedrals and pā
+        (Wikidata, and every NZ Heritage List place) show while they stood, from the year built (Wikidata, else OpenStreetMap) to the year
+        demolished, grey once a ruin; zoom in for their outlines and click one for photos then and now and whether you can visit. Rulers are
         Wikidata&apos;s kings, queens, emperors and others with articles in 25+ Wikipedias. The same year shows on the
         main <Link href="/">Map</Link> under Layers &gt; World in year.</p>
     </div>

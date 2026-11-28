@@ -267,7 +267,8 @@ export const selectionOf = (ws: Workspace, p: Panel) => (p.links.select ? ws.sel
 // table (id = layer_id); three are made by the app: CrisisWatch outlines (this month's
 // ratings), event markers and news that names a watch word. Timed layers follow the
 // map's time window. Letters are the URL form (all 62 letters and digits are taken, so newer ones use "_" and
-// punctuation; never "." or "~", which split the URL; "&", "#" and "%" are fine, as toQuery escapes them);
+// punctuation, then accented letters such as "Ç"; never "." or "~", which split the URL; "&", "#", "%" and
+// accented letters are fine, as toQuery escapes them);
 // the group and order are the Layers panel's.
 export type LayerGroup = "sized" | "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "spotted";
 export type LayerDef = { letter: string; id: string; label: string; group: LayerGroup; timed?: boolean; made?: boolean; hint?: string };
@@ -354,6 +355,8 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "o", id: "companies", label: "Big company head offices", group: "cities" },
   { letter: "H", id: "heritage_sites", label: "World Heritage sites", group: "sights", hint: "UNESCO World Heritage sites; red rings are sites in danger" },
   { letter: "V", id: "visited_sites", label: "Most visited places", group: "sights", hint: "Places with a million or more visitors a year (Wikidata)" },
+  { letter: "Ç", id: "historic_places", label: "Castles, forts, palaces and historic places", group: "sights", hint: "Castles, forts, palaces, manors, cathedrals and pā (Wikidata, the better known first) and every place on the New Zealand Heritage List, coloured by kind, grey for ruins; with World in year on, only those standing in that year. Click one for its photos then and now, whether you can visit, and links. With Site outlines ticked, their building outlines come too as you zoom in" },
+  { letter: "ç", id: "historic_outlines", label: "Castle and historic building outlines", group: "sights", hint: "The outline of each castle, fort, pā, palace and heritage building OpenStreetMap maps, from about a town's zoom inward, coloured by kind; also shown with Castles when Site outlines is ticked" },
   { letter: "#", id: "map_fun", label: "Theme parks and zoos (from the map)", group: "sights", hint: "The grounds of theme parks, zoos and water parks the map detail holds (OpenStreetMap), outlined in orange from about a region's zoom inward. Needs map detail (online or local files), not Countries only" },
   { letter: "y", id: "history_world", label: "World in year …", group: "borders", made: true, hint: "States and empires as they were in a year of your choice, with its own year slider (Cliopatria borders, 3400 BC to 2024), events and beginnings from the years around it as dots, and rulers on hover" },
   { letter: "a", id: "antarctic_claims", label: "Antarctic claims", group: "borders" },
