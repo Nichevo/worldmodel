@@ -28,6 +28,8 @@
   --series-6: #008300;
   --series-7: #6250d6;
   --series-8: #e34948;
+  /* Airports on the map: a sky cyan no other place layer uses (hospitals are salmon, universities pink, ports blue). */
+  --place-airport: #1098ad;
 
   --seq-1: #edf3c0;
   --seq-2: #c2e3b0;
@@ -112,6 +114,7 @@
     --series-6: #008300;
     --series-7: #9085e9;
     --series-8: #e66767;
+    --place-airport: #3bc9db;
 
     --seq-1: #1b2a5c;
     --seq-2: #204b8e;
