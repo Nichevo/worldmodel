@@ -1,0 +1,106 @@
+// The cartogram as a layer on the main map: one circle (or square) per country, its area in
+// proportion to a figure, starting at the country's centre and nudged apart so none overlap
+// (Dorling style, the same as Map shapes > Cartogram). The circles are worked out on a flat
+// Web Mercator sheet and handed to MapLibre as shapes, so they grow and shrink with the zoom.
+
+import { dorling } from "@/lib/shapes";
+
+export type CartoShape = "c" | "s";
+export type CartoColour = "k" | "m" | "o"; // continent, the map's own colours, one colour
+export type CartoUnder = "c" | "f" | "p"; // countries underneath: their colours, faded, plain
+export type CartoOptions = { indicator: string; shape: CartoShape; colour: CartoColour; under: CartoUnder; fixed: boolean };
+
+export const CARTO_LETTER = "/";
+export const CARTO_DEFAULT: CartoOptions = { indicator: "pop_total", shape: "c", colour: "k", under: "f", fixed: true };
+export const CARTO_RE = /^[a-z0-9_]*(,[cs]?(,[kmo]?(,[cfp]?(,[01]?)?)?)?)?$/;
+
+// Panel token form: "gdp_usd,s,m,f,0", trailing defaults dropped ("" = all defaults).
+export function cartoOptions(token: string): CartoOptions {
+  const [indicator, shape, colour, under, fixed] = (CARTO_RE.test(token) ? token : "").split(",");
+  return {
+    indicator: indicator || CARTO_DEFAULT.indicator,
+    shape: shape === "s" ? "s" : "c",
+    colour: colour === "m" || colour === "o" ? colour : "k",
+    under: under === "c" || under === "p" ? under : "f",
+    fixed: fixed !== "0",
+  };
+}
+
+export function cartoToken(o: CartoOptions): string {
+  const parts = [o.indicator === CARTO_DEFAULT.indicator ? "" : o.indicator, o.shape === "c" ? "" : o.shape,
+    o.colour === "k" ? "" : o.colour, o.under === "f" ? "" : o.under, o.fixed ? "" : "0"];
+  while (parts.length && parts[parts.length - 1] === "") parts.pop();
+  return parts.join(",");
+}
+
+// The flat sheet: 1000 px wide, cut in the Atlantic (30°W) so the Pacific stays whole, as the map opens.
+export const SHEET = 1000;
+const CUT = -30;
+const RAD = Math.PI / 180;
+const MAX_LAT = 82;
+const toX = (lng: number) => ((((lng - CUT) % 360) + 360) % 360) / 360 * SHEET;
+const toY = (lat: number) => {
+  const p = Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)) * RAD;
+  return (0.5 - Math.log(Math.tan(Math.PI / 4 + p / 2)) / (2 * Math.PI)) * SHEET;
+};
+const toLng = (x: number) => (x / SHEET) * 360 + CUT;
+const toLat = (y: number) => (2 * Math.atan(Math.exp((0.5 - y / SHEET) * 2 * Math.PI)) - Math.PI / 2) / RAD;
+
+// radius (sheet px) = k * sqrt(value). All the circles together cover about a tenth of the sheet
+// (the lived-in part of the world between about 56°S and 75°N is about 60% of it), and the biggest is
+// held to 6% of its width so one giant can't fill the map.
+const COVER = 0.1;
+const MAX_R = 0.06 * SHEET;
+export type CartoScale = { k: number };
+export function cartoScale(values: number[]): CartoScale | null {
+  const vals = values.filter((v) => v > 0);
+  const tot = vals.reduce((s, v) => s + v, 0), big = Math.max(0, ...vals);
+  if (tot <= 0 || big <= 0) return null;
+  return { k: Math.min(Math.sqrt((COVER * SHEET * SHEET) / (Math.PI * tot)), MAX_R / Math.sqrt(big)) };
+}
+// One scale for every year: the year needing the smallest circles (usually the biggest total).
+export function fixedScale(rows: Record<string, (number | null)[]>, years: number, keep: (id: string) => boolean): CartoScale | null {
+  let best: CartoScale | null = null;
+  for (let i = 0; i < years; i++) {
+    const s = cartoScale(Object.entries(rows).filter(([id]) => keep(id)).map(([, vs]) => vs[i] ?? 0));
+    if (s && (!best || s.k < best.k)) best = s;
+  }
+  return best;
+}
+
+export type CartoItem = { id: string; name: string; value: number; year: number; color: string; label: string; short: string };
+export type CartoShapes = { shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
+
+// Circles (or squares of the same area) as shapes on the map, and a point at each one's middle for
+// its label; r is the radius in sheet px (the label layer turns it into screen px for the zoom).
+export function cartoShapes(items: CartoItem[], centres: Record<string, [number, number]>, scale: CartoScale, shape: CartoShape): CartoShapes {
+  const start = items.filter((i) => centres[i.id] && i.value > 0)
+    .map((i) => ({ id: i.id, x: toX(centres[i.id][0]), y: toY(centres[i.id][1]), value: i.value }));
+  const top = Math.max(1e-12, ...start.map((s) => s.value));
+  const bubbles = dorling(start, scale.k * Math.sqrt(top), 400, undefined, top, 0.012);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const shapes: GeoJSON.Feature[] = [];
+  const labels: GeoJSON.Feature[] = [];
+  // Biggest first, so smaller ones are drawn over them.
+  for (const b of [...bubbles].sort((a, c) => c.r - a.r)) {
+    const it = byId.get(b.id)!;
+    let ring: number[][];
+    if (shape === "s") {
+      const h = (b.r * 1.772) / 2; // a square with the circle's area
+      ring = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]].map(([dx, dy]) => [toLng(b.x + dx), toLat(b.y + dy)]);
+    } else {
+      const n = b.r > 20 ? 64 : 32;
+      ring = Array.from({ length: n + 1 }, (_, j) => {
+        const a = (j / n) * 2 * Math.PI;
+        return [toLng(b.x + b.r * Math.cos(a)), toLat(b.y + b.r * Math.sin(a))];
+      });
+    }
+    const props = { iso3: b.id, name: it.name, color: it.color, r: b.r, label: it.label, short: it.short, value: it.value };
+    shapes.push({ type: "Feature", properties: props, geometry: { type: "Polygon", coordinates: [ring] } });
+    labels.push({ type: "Feature", properties: props, geometry: { type: "Point", coordinates: [toLng(b.x), toLat(b.y)] } });
+  }
+  return { shapes: { type: "FeatureCollection", features: shapes }, labels: { type: "FeatureCollection", features: labels } };
+}
+
+// Sheet px to screen px at a zoom (MapLibre draws the world 512 px wide at zoom 0).
+export const sheetToScreen = (zoom: number) => (512 * 2 ** zoom) / SHEET;

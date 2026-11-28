@@ -131,7 +131,12 @@ type Props = {
   // The map page's key: a card over the map's corner that folds to a chip, whose parts can be clicked
   // (left out: the key is drawn under the map as before).
   mapKey?: MapKey | null;
+  // The cartogram layer: a circle or square per country sized by a figure (lib/cartogram), with the
+  // countries underneath kept in colour, faded or plain. A click on one picks its country.
+  cartogram?: MapCartogram | null;
 };
+
+export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
 
 // A layer on the map as the key lists it (key: the layer's letter on the map page).
 export type MapKeyLayer = { key: string; label: string; color: string; hidden: boolean; details?: string | null };
@@ -146,6 +151,7 @@ export type MapKey = {
   unitHelp?: React.ReactNode; // the indicator's help card, beside the unit
   onSelect?: (isos: string[]) => void; // "Select these" for the countries in the picked bands
   onCounts?: (layer: string) => void; // a live layer's count clicked (open its table)
+  extra?: React.ReactNode; // more under the layers (the cartogram's sizes)
 };
 
 export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number };
@@ -235,7 +241,7 @@ export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, onPoint = null, borders = true, mapKey = null,
+  pictures = true, onPoint = null, borders = true, mapKey = null, cartogram = null,
 }: Props) {
   const pointPick = useRef(onPoint);
   pointPick.current = onPoint;
@@ -468,11 +474,11 @@ export default function WorldMap({
 
     // The overlay feature under the pointer, if any (a few pixels' slack for thin lines and small dots).
     const overlayAt = (pt: maplibregl.Point) => {
-      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "marks", "paths", "pathstops", "areas"].filter((k) => k !== "night") // the shade says nothing
+      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "marks", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
-      if (f && ["ov-lines", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
+      if (f && ["ov-lines", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
     // The city dot under the pointer, if any: its city id.
@@ -483,6 +489,13 @@ export default function WorldMap({
       const id = f?.properties?.city;
       return typeof id === "string" ? id : null;
     };
+    // The cartogram circle under the pointer, if any: its country.
+    const cartoAt = (pt: maplibregl.Point): string | null => {
+      if (!m.getLayer("ov-carto")) return null;
+      const iso = m.queryRenderedFeatures(pt, { layers: ["ov-carto"] })[0]?.properties?.iso3;
+      return typeof iso === "string" ? iso : null;
+    };
+    let pending: ReturnType<typeof setTimeout> | undefined;
     // Measure distance (the ruler button): while it is on, clicks lay out the route instead.
     const measure = new MeasureTool(m, (pt) => {
       const ids = ["ov-points", "ov-major_cities", "ov-city_stress"].filter((id) => m.getLayer(id));
@@ -517,6 +530,15 @@ export default function WorldMap({
     });
     m.on("click", (e) => {
       if (measure.on) return;
+      // A cartogram circle stands for its country, wherever it was nudged to (shift-click adds it to the selection).
+      const cartoIso = cityAt(e.point) ? null : cartoAt(e.point);
+      if (cartoIso) {
+        const ev: PickEvent = { shift: e.originalEvent.shiftKey, double: false, lngLat: [e.lngLat.lng, e.lngLat.lat] };
+        if (!dbl.current || ev.shift) { pick.current(cartoIso, ev); return; }
+        clearTimeout(pending);
+        pending = setTimeout(() => pick.current(cartoIso, ev), 250);
+        return;
+      }
       const clickable = Object.entries(LAYER_STYLE).filter(([, st]) => st.click).map(([k]) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (clickable.length) {
         const f = m.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable })[0];
@@ -601,19 +623,26 @@ export default function WorldMap({
       m.getCanvas().style.cursor = "";
       popup.remove();
     });
-    let pending: ReturnType<typeof setTimeout> | undefined;
     m.on("click", "fill", (e) => {
       if (measure.on) return;
       const iso = e.features?.[0]?.properties?.iso3;
-      if (!iso || cityAt(e.point)) return;
+      if (!iso || cityAt(e.point) || cartoAt(e.point)) return;
       if (pointPick.current && !e.originalEvent.shiftKey) return; // the place's weather instead (click handler above)
       const ev: PickEvent = { shift: e.originalEvent.shiftKey, double: false, lngLat: [e.lngLat.lng, e.lngLat.lat] };
       if (!dbl.current || ev.shift) return pick.current(iso, ev);
       clearTimeout(pending);
       pending = setTimeout(() => pick.current(iso, ev), 250);
     });
+    m.on("dblclick", (e) => {
+      if (measure.on || !dbl.current) return;
+      const iso = cityAt(e.point) ? null : cartoAt(e.point);
+      if (!iso) return;
+      clearTimeout(pending);
+      e.preventDefault();
+      pick.current(iso, { shift: false, double: true, lngLat: [e.lngLat.lng, e.lngLat.lat] });
+    });
     m.on("dblclick", "fill", (e) => {
-      if (measure.on) return;
+      if (measure.on || cartoAt(e.point)) return;
       const iso = e.features?.[0]?.properties?.iso3;
       if (!iso || !dbl.current) return;
       clearTimeout(pending);
@@ -1176,6 +1205,64 @@ export default function WorldMap({
     else onLoad.current.push(apply);
   }, [areasKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The cartogram: circles just over the country borders (under the dots and lines of other layers),
+  // a veil over the country colours when they are faded or plain, and labels sized for the zoom.
+  const cartoShapes = cartogram?.shapes ?? null;
+  const cartoUnder = cartogram?.under ?? null;
+  const cartoRef = useRef(cartogram);
+  cartoRef.current = cartogram;
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const ids = ["ov-carto-label", "ov-carto-line", "ov-carto", "ov-carto-veil"];
+    const apply = () => {
+      const c = cartoRef.current;
+      if (!c) {
+        for (const id of ids) if (m.getLayer(id)) m.removeLayer(id);
+        for (const id of ["ov-carto", "ov-carto-label"]) if (m.getSource(id)) m.removeSource(id);
+        return;
+      }
+      const veil = c.under === "c" ? 0 : c.under === "f" ? 0.62 : 0.88;
+      const order = m.getStyle().layers.map((l) => l.id);
+      const after = (id: string) => order[order.indexOf(id) + 1];
+      if (!m.getLayer("ov-carto-veil")) {
+        m.addLayer({ id: "ov-carto-veil", type: "fill", source: "countries",
+          paint: { "fill-color": cssVar("--surface") || "#fff", "fill-opacity": veil } }, after("fill"));
+      } else m.setPaintProperty("ov-carto-veil", "fill-opacity", veil);
+      const src = m.getSource("ov-carto") as GeoJSONSource | undefined;
+      if (src) {
+        src.setData(c.shapes);
+        (m.getSource("ov-carto-label") as GeoJSONSource | undefined)?.setData(c.labels);
+      } else {
+        m.addSource("ov-carto", { type: "geojson", data: c.shapes });
+        m.addSource("ov-carto-label", { type: "geojson", data: c.labels });
+        const before = after("line");
+        m.addLayer({ id: "ov-carto", type: "fill", source: "ov-carto",
+          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.5 } }, before);
+        m.addLayer({ id: "ov-carto-line", type: "line", source: "ov-carto",
+          paint: { "line-color": ["get", "color"], "line-width": 1.1 } }, before);
+        m.addLayer({ id: "ov-carto-label", type: "symbol", source: "ov-carto-label",
+          layout: { "text-field": "", "text-font": LABEL_FONT, "text-size": 11, "text-allow-overlap": true, "text-ignore-placement": true,
+            "text-line-height": 1.15, "text-max-width": 8 },
+          paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1 } }, before);
+      }
+      sizeLabels();
+    };
+    // Names on circles big enough at this zoom, codes on middling ones, nothing on small ones.
+    const sizeLabels = () => {
+      if (!m.getLayer("ov-carto-label")) return;
+      const f = (512 * 2 ** m.getZoom()) / 1000; // sheet px (lib/cartogram) to screen px
+      m.setLayoutProperty("ov-carto-label", "text-field", ["case",
+        [">=", ["get", "r"], 30 / f], ["concat", ["get", "name"], "\n", ["get", "short"]],
+        [">=", ["get", "r"], 11 / f], ["get", "iso3"], ""]);
+      m.setLayoutProperty("ov-carto-label", "text-size", ["min", 15, ["max", 8, ["*", ["get", "r"], f / 3.4]]]);
+    };
+    if (m.getLayer("hover")) apply();
+    else onLoad.current.push(apply);
+    m.on("zoomend", sizeLabels);
+    return () => { m.off("zoomend", sizeLabels); };
+  }, [cartoShapes, cartoUnder]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pathsKey = paths ? paths.map((p) => `${p.key}:${p.stops.length}:${p.color}`).join(",") : null;
   useEffect(() => {
     const m = map.current;
@@ -1468,6 +1555,7 @@ function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, 
             </span>); })()}
         </div>
       )}
+      {k.extra}
       {legend.length > 0 && (
         <div className="key-extra legend overlays">
           {legend.map((l) => (
