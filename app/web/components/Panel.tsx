@@ -1498,7 +1498,7 @@ let groupListCache: Promise<Entity[]> | null = null;
 function useGroupList(): Entity[] {
   const [list, setList] = useState<Entity[]>([]);
   useEffect(() => {
-    groupListCache ??= api.entities("bloc,group,alliance,income_group");
+    groupListCache ??= api.entities("bloc,group,alliance,income_group,my_group");
     let live = true;
     groupListCache.then((l) => live && setList(l)).catch(() => { groupListCache = null; });
     return () => { live = false; };

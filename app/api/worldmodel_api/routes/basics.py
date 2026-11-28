@@ -65,8 +65,16 @@ def entities(type: str | None = None, q: str | None = None):
     if q:
         where.append("(name ILIKE ? OR short_name ILIKE ? OR synonyms ILIKE ? OR entity_id ILIKE ?)")
         params += [f"%{q}%"] * 3 + [q]
-    return rows(f"SELECT entity_id, name, short_name, type, iso3, iso2, valid_from, valid_to FROM entities "
-                f"WHERE {' AND '.join(where)} ORDER BY type <> 'country', short_name", params)
+    got = rows(f"SELECT entity_id, name, short_name, type, iso3, iso2, valid_from, valid_to FROM entities "
+               f"WHERE {' AND '.join(where)} ORDER BY type <> 'country', short_name", params)
+    if not type or "my_group" in split(type):  # your own groups, saved from the Query page
+        from worldmodel_api import openquery
+        mine = [{k: g[k] for k in ("entity_id", "name", "short_name", "type", "iso3", "iso2", "valid_from", "valid_to")}
+                for g in openquery.your_groups()]
+        if q:
+            mine = [g for g in mine if q.lower() in g["name"].lower()]
+        got += mine
+    return got
 
 
 @api.get("/entities/{entity_id}")
@@ -205,6 +213,12 @@ def memberships(type: str | None = None, group: str | None = None, on: date | No
     if not type and not group:
         raise HTTPException(400, "give type or group")
     on = on or date.today()
+    if group and group.startswith("my_"):  # one of your own groups (Query page): its countries now
+        from worldmodel_api import openquery
+        from worldmodel_api.routes.maps import _layer_key
+        name = next((g["name"] for g in openquery.your_groups() if g["entity_id"] == group), group)
+        return [{"group_id": group, "group_name": name, "member_id": m}
+                for m in sorted(openquery.group_members(rows, group, 1, _layer_key()))]
     where, params = ["(m.valid_from IS NULL OR m.valid_from <= ?) AND (m.valid_to IS NULL OR m.valid_to >= ?)"], [on, on]
     if type:
         where.append(f"g.type IN ({', '.join('?' * len(split(type)))})")

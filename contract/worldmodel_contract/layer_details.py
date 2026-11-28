@@ -63,6 +63,7 @@ class LayerDetail:
     yearly: str = ""
     yearly_min: float | None = None
     yearly_name: str = ""        # "Earthquakes of magnitude 6 or more"
+    as_of: int | None = None     # the year the source was last brought up to date, where it lags (the Query page warns)
 
 
 BEDS = Size("beds", "Beds", "beds", bands=(200, 500, 1000, 2000))
@@ -95,7 +96,7 @@ LAYERS: tuple[LayerDetail, ...] = (
                 Size("mw", "Capacity", "MW", 0, bands=(10, 100, 500, 1000)), ("fuel", "Fuel"),
                 (("year", "Built"), ("owner", "Owner")),
                 (Official("fb_elec_capacity", "Generating capacity (Factbook)", "kw_to_mw", "size"),),
-                note="WRI's Global Power Plant Database, last updated 2021: newer plants are missing."),
+                note="WRI's Global Power Plant Database, last updated 2021: newer plants are missing.", as_of=2021),
     LayerDetail("lng_terminals", "LNG terminal", "LNG terminals", "stored", "energy",
                 Size("capacity", "Capacity", "Mt a year", 1, bands=(1, 5, 10, 20)), ("status", "Status"),
                 (("facility", "Import or export"), ("owner", "Owner"), ("start", "Start"))),
