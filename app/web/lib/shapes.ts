@@ -98,7 +98,8 @@ export type Bubble = { id: string; x: number; y: number; r: number; value: numbe
 
 // Circles start at each country's centre (in Equal Earth, px) with area in proportion to the
 // figure, then are pushed apart a little at a time until they no longer overlap.
-export function dorling(items: { id: string; x: number; y: number; value: number }[], maxR: number, rounds = 120, box?: [number, number], fixedTop?: number): Bubble[] {
+// pull: how strongly each circle is drawn back towards home each round (weaker = fewer overlaps, more drift).
+export function dorling(items: { id: string; x: number; y: number; value: number }[], maxR: number, rounds = 120, box?: [number, number], fixedTop?: number, pull = 0.05): Bubble[] {
   const top = fixedTop ?? Math.max(...items.map((i) => i.value), 1);
   const b: Bubble[] = items.filter((i) => i.value > 0).map((i) => ({ ...i, r: Math.max(1.2, maxR * Math.sqrt(i.value / top)) }));
   const home = b.map((c) => [c.x, c.y]);
@@ -119,8 +120,8 @@ export function dorling(items: { id: string; x: number; y: number; value: number
       }
     }
     for (let i = 0; i < b.length; i++) { // a gentle pull home keeps the world's shape
-      b[i].x += (home[i][0] - b[i].x) * 0.05;
-      b[i].y += (home[i][1] - b[i].y) * 0.05;
+      b[i].x += (home[i][0] - b[i].x) * pull;
+      b[i].y += (home[i][1] - b[i].y) * pull;
       if (box) { // keep inside the picture
         b[i].x = Math.min(box[0] - b[i].r, Math.max(b[i].r, b[i].x));
         b[i].y = Math.min(box[1] - b[i].r, Math.max(b[i].r, b[i].y));

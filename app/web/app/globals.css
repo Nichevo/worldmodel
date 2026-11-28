@@ -1912,4 +1912,10 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .key-fuel i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .key-fuel.off { opacity: .45; }
 .key-fuel.on { border-color: var(--ink); }
+/* The cartogram layer's lines in the key, and its options in the Layers panel. */
+.key-carto { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+.key-carto-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #b5891b; background: rgba(181, 137, 27, .35); vertical-align: -1px; }
+.lp-carto { display: flex; flex-direction: column; gap: 6px; }
+.lp-carto-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.lp-carto-row > .small { min-width: 96px; }
 .key-notes { margin-top: 6px; font-size: 11px; max-height: 5.5em; overflow: auto; }

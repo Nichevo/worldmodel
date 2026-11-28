@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
-import { api, get, type CrisisWatchMonth, type MapEvents } from "@/lib/api";
+import { api, get, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
+import { CartoPick } from "@/components/CartogramLayer";
+import { CARTO_LETTER } from "@/lib/cartogram";
 import { zoneTiles } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
 import { countryCentres } from "@/lib/geo";
@@ -290,7 +292,7 @@ const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a0
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
   crisiswatch: () => cssVar("--div-neg-3"), events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
-  history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e",
+  history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e", cartogram: () => "#b5891b",
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
   wx_pressure: () => "#283040", wx_radar: () => "#1fa34a", wx_satellite: () => "#d0d8e0",
@@ -319,19 +321,20 @@ export function LayersRail({ letters, onOpen }: { letters: string; onOpen: () =>
 }
 
 // In the compact look, a layer's own settings (replay, kinds shown, lists) fold out and start closed.
-function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+function Fold({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
   const compact = useDensity() === "compact";
   if (!compact) return <>{children}</>;
   return (
-    <details className="lp-fold">
+    <details className="lp-fold" open={open || undefined}>
       <summary>{title}</summary>
       {children}
     </details>
   );
 }
 
-export default function LayersPanel({ panel, dispatch, win, onWin, counts, year, onClose, selection = [], names = new Map(), find = "" }: {
+export default function LayersPanel({ panel, dispatch, win, onWin, counts, year, onClose, selection = [], names = new Map(), find = "", indicators = [] }: {
   panel: PanelState; dispatch: (a: Action) => void; win: string; onWin: (w: string) => void; counts: LayerCounts;
+  indicators?: Indicator[]; // for the cartogram's Size by
   year: number | null; onClose: () => void; selection?: string[]; names?: Map<string, string>;
   find?: string; // opened from the map key at one layer: its name in the Find box
 }) {
@@ -382,6 +385,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
       if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
       if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
+      if (m.id === "cartogram") return { ok: true, why: "", source: "Worked out here from the figure picked below it (people by default)" };
       if (m.id === "smoke") return { ok: true, why: "", source: "NASA GIBS, read from the internet" };
       if (m.id === "marine_heat") return { ok: true, why: "", source: "NASA GIBS (GHRSST MUR), read from the internet" };
       if (m.id === "tree_height") return { ok: true, why: "", source: "NASA GIBS (GEDI), read from the internet" };
@@ -572,7 +576,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             <label className="small"><input type="checkbox" checked={s.map_3d} onChange={(e) => saveSettings({ map_3d: e.target.checked }).catch(() => undefined)} /> 3D (tilt with right-drag)</label>
           </div>
         )}
-        <p className="caption"><Link href="/settings#maps">Saved copies</Link> make these quick and work offline; <Link href="/shapes">Map shapes</Link> has true size and cartograms; <Link href="/regions">Regions inside a country</Link> maps US states and counties and New Zealand's regions.</p>
+        <p className="caption"><Link href="/settings#maps">Saved copies</Link> make these quick and work offline; <Link href="/shapes">Map shapes</Link> has true size and the equal-area map (the cartogram is also a layer: Countries sized by a figure); <Link href="/regions">Regions inside a country</Link> maps US states and counties and New Zealand's regions.</p>
       </div>
 
         </>
@@ -627,6 +631,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
         </div>
         <p className="caption">One window for events, news, earthquakes and storms on every map on this page. Older items in the window are fainter.</p>
       </div>
+            </Fold>
+          )}
+          {panel.layers.includes(CARTO_LETTER) && (
+            <Fold title="Cartogram: size by, shape and colours" open={find.startsWith("Cartogram")}>
+              <CartoPick token={panel.cg} indicators={indicators} onChange={(cg) => dispatch({ type: "panel", id: panel.id, patch: { cg } })} />
             </Fold>
           )}
           {panel.layers.includes("y") && <Fold title="World in year: the year"><PastYear /></Fold>}
