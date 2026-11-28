@@ -33,6 +33,7 @@ _index: dict[str, tuple[float, dict]] = {}
 _routes: dict[str, tuple[float, dict | None]] = {}
 _tracks: dict[str, tuple[float, dict]] = {}
 _aircraft_kept: dict[str, tuple[float, dict | None]] = {}
+_photos_kept: dict[str, tuple[float, dict]] = {}
 
 
 def _layer(q: Q, layer_id: str) -> list[dict]:
@@ -250,13 +251,22 @@ def plane_journey(q: Q, auth: Callable[[httpx.Client], dict], icao24: str, calls
                 out["note"] = ((out.get("note") or "") + f" The route look-up at adsbdb failed ({ROUTE_ERRORS[-1].split(' ', 1)[1]}).").strip()
             if ok:
                 _keep(store, _routes, "route", cs, out["route"], ROUTE_HISTORY if store is not None else ROUTE_KEEP)
+    # adsb.lol is asked at each click (free, one request): what the plane reports changes by the second.
+    # Its registration and type are also kept 90 days, for when no receiver hears it.
+    ac = _adsb(icao24)
     hit = _kept(store, _aircraft_kept, "aircraft", icao24, AIRCRAFT_KEEP)
-    if hit:
-        out["aircraft"] = hit[0]
+    if ac:
+        fixed = aircraft_from(ac)
+        if not hit or hit[0] != fixed:
+            _keep(store, _aircraft_kept, "aircraft", icao24, fixed, AIRCRAFT_KEEP)
+        old = (hit[0] if hit else None) or {}
+        out["now"] = now_from(ac)
+        out["aircraft"] = {**fixed, **{k: v for k, v in old.items() if fixed.get(k) is None},
+                           "squawk": out["now"]["squawk"], "emergency": out["now"]["emergency"],
+                           "target_altitude_m": out["now"]["target_altitude_m"]}
     else:
-        out["aircraft"] = _aircraft(icao24)
-        if out["aircraft"]:
-            _keep(store, _aircraft_kept, "aircraft", icao24, out["aircraft"], AIRCRAFT_KEEP)
+        out["aircraft"] = hit[0] if hit else None
+        out["now"] = None
     return out
 
 
@@ -322,21 +332,27 @@ def _track(q: Q, auth: Callable[[httpx.Client], dict], icao24: str) -> dict:
             else:
                 r.raise_for_status()
                 path = (r.json() or {}).get("path") or []
-                lines, cur = [], []
+                lines, cur, heights, hcur = [], [], [], []
                 for p in path:
                     if p[1] is None or p[2] is None:
                         continue
                     pt = [round(p[2], 4), round(p[1], 4)]
                     if cur and abs(pt[0] - cur[-1][0]) > 180:
                         lines.append(cur)
-                        cur = []
+                        heights.append(hcur)
+                        cur, hcur = [], []
                     cur.append(pt)
+                    # [time, lat, lon, baro altitude (m), track, on ground]: the height at each point, for colouring the path
+                    hcur.append(round(p[3]) if len(p) > 3 and isinstance(p[3], (int, float)) else None)
                 if cur:
                     lines.append(cur)
-                lines = [ln for ln in lines if len(ln) >= 2]
+                    heights.append(hcur)
+                keep = [i for i, ln in enumerate(lines) if len(ln) >= 2]
+                lines, heights = [lines[i] for i in keep], [heights[i] for i in keep]
                 if lines:
                     geom = {"type": "LineString", "coordinates": lines[0]} if len(lines) == 1 else {"type": "MultiLineString", "coordinates": lines}
-                    out["track"] = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": geom, "properties": {"id": icao24}}],
+                    out["track"] = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": geom,
+                                                                                "properties": {"id": icao24, "heights_m": heights}}],
                                     "from": path[0][0], "points": len(path)}
                     start = lines[0][0]
                     out["from_airport"] = _nearest_airport(airports(q), start[0], start[1])
@@ -345,19 +361,107 @@ def _track(q: Q, auth: Callable[[httpx.Client], dict], icao24: str) -> dict:
     return out
 
 
-def _aircraft(icao24: str) -> dict | None:
-    """Registration, type and more from adsb.lol's receivers, when one hears the plane now."""
+def _adsb(icao24: str) -> dict | None:
+    """What adsb.lol's receivers hear from the plane now (None when none hears it)."""
     try:
         with httpx.Client(timeout=15, headers={"User-Agent": "worldmodel (personal research tool)"}) as client:
             r = client.get(ADSB_HEX.format(icao24.lower()))
             r.raise_for_status()
-            ac = (r.json().get("ac") or [None])[0]
+            return (r.json().get("ac") or [None])[0]
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         return None
-    if not ac:
-        return None
-    alt = ac.get("nav_altitude_mcp") or ac.get("nav_altitude_fms")
+
+
+def aircraft_from(ac: dict) -> dict:
+    """The parts of an adsb.lol answer that stay with the airframe."""
     return {"registration": ac.get("r"), "type": ac.get("t"), "description": ac.get("desc"), "operator": ac.get("ownOp"),
-            "year": ac.get("year"), "category": ac.get("category"), "emergency": None if ac.get("emergency") in (None, "none") else ac["emergency"],
-            "squawk": ac.get("squawk"), "target_altitude_m": round(alt * 0.3048) if isinstance(alt, (int, float)) else None,
-            "military": bool((ac.get("dbFlags") or 0) & 1)}
+            "year": ac.get("year"), "category": ac.get("category"), "military": bool((ac.get("dbFlags") or 0) & 1)}
+
+
+SOURCE_NAME = {"adsb_icao": "ADS-B", "adsb_icao_nt": "ADS-B (not a transponder)", "adsr_icao": "ADS-R (passed on by a ground station)",
+               "tisb_icao": "TIS-B (radar, passed on)", "tisb_other": "TIS-B (radar, passed on)", "tisb_trackfile": "TIS-B (radar track)",
+               "mlat": "MLAT (worked out from several receivers)", "adsc": "ADS-C (by satellite, every few minutes)",
+               "mode_s": "Mode S only", "adsb_other": "ADS-B (hidden address)", "other": "other"}
+
+
+def now_from(ac: dict) -> dict:
+    """What the plane reports now, in the app's units (metres, km/h) with the aviation ones beside them."""
+    def num(k):
+        v = ac.get(k)
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+    def m(ft):
+        return round(ft * 0.3048) if ft is not None else None
+
+    def kmh(kt):
+        return round(kt * 1.852) if kt is not None else None
+
+    baro, geo, target = num("alt_baro"), num("alt_geom"), num("nav_altitude_mcp") or num("nav_altitude_fms")
+    rate = num("baro_rate") if num("baro_rate") is not None else num("geom_rate")
+    true_hdg, mag_hdg = num("true_heading"), num("mag_heading")
+    return {
+        "source": SOURCE_NAME.get(str(ac.get("type") or ""), ac.get("type")),
+        "on_ground": ac.get("alt_baro") == "ground",
+        "altitude_ft": baro, "altitude_m": m(baro), "geo_altitude_ft": geo, "geo_altitude_m": m(geo),
+        "climb_ft_min": rate, "climb_ms": round(rate * 0.00508, 1) if rate is not None else None,
+        "ground_kt": num("gs"), "ground_kmh": kmh(num("gs")), "air_kt": num("tas"), "air_kmh": kmh(num("tas")),
+        "indicated_kt": num("ias"), "mach": num("mach"), "track": num("track"),
+        "heading": true_hdg if true_hdg is not None else mag_hdg, "heading_magnetic": true_hdg is None and mag_hdg is not None,
+        "roll": num("roll"), "target_altitude_ft": target, "target_altitude_m": m(target), "target_heading": num("nav_heading"),
+        "qnh": num("nav_qnh"), "autopilot": [x for x in (ac.get("nav_modes") or []) if isinstance(x, str)] or None,
+        "wind_from": num("wd"), "wind_kt": num("ws"), "wind_kmh": kmh(num("ws")), "outside_c": num("oat"), "total_air_c": num("tat"),
+        "squawk": ac.get("squawk"), "emergency": None if ac.get("emergency") in (None, "none") else ac["emergency"],
+        "signal_db": num("rssi"), "messages": num("messages"), "seen_s": num("seen"), "position_seen_s": num("seen_pos"),
+    }
+
+
+# ----------------------------------------------------------------------------- photos
+PLANESPOTTERS = "https://api.planespotters.net/pub/photos/{by}/{key}"
+PHOTO_KEEP = 30 * 86400
+
+
+def parse_planespotters(body: dict) -> list[dict]:
+    """planespotters.net's photos of an airframe; their terms ask for the photographer's name and a link to the photo."""
+    out = []
+    for ph in (body or {}).get("photos") or []:
+        big, small = ph.get("thumbnail_large") or {}, ph.get("thumbnail") or {}
+        if not (big.get("src") or small.get("src")):
+            continue
+        out.append({"thumb": big.get("src") or small.get("src"), "page": ph.get("link"), "author": ph.get("photographer"),
+                    "source": "planespotters.net", "licence": None})
+    return out
+
+
+def plane_photos(icao24: str, registration: str | None, store=None) -> dict:
+    """Photos of a plane: planespotters.net by hex code (then registration), else Wikimedia Commons' category
+    for the registration ("ZK-OKP (aircraft)"). Kept 30 days, empty answers too."""
+    from worldmodel_api.shipowners import COMMONS_API, parse_commons
+
+    key = icao24.lower()
+    hit = _kept(store, _photos_kept, "photos", key, PHOTO_KEEP)
+    if hit:
+        return {**hit[0], "kept_at": int(hit[1])}
+    photos, note = [], None
+    reg = (registration or "").strip().upper()
+    try:
+        with httpx.Client(timeout=15, headers={"User-Agent": "worldmodel (personal research tool)"}) as client:
+            for by, k in [("hex", key)] + ([("reg", reg)] if reg else []):
+                r = client.get(PLANESPOTTERS.format(by=by, key=k))
+                if r.status_code == 200:
+                    photos = parse_planespotters(r.json())
+                if photos:
+                    break
+            if not photos and reg:
+                r = client.get(COMMONS_API, params={
+                    "action": "query", "format": "json", "generator": "categorymembers", "gcmtitle": f"Category:{reg} (aircraft)",
+                    "gcmtype": "file", "gcmlimit": "4", "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": "400",
+                    "iiextmetadatafilter": "Artist|LicenseShortName|DateTimeOriginal"})
+                if r.status_code == 200:
+                    photos = [{**p, "source": "Wikimedia Commons"} for p in parse_commons(r.json())]
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"photos": [], "note": f"Photo sites did not answer ({exc.__class__.__name__})."}
+    if not photos:
+        note = "No photo of this plane found on planespotters.net or Wikimedia Commons."
+    out = {"photos": photos[:4], "note": note}
+    _keep(store, _photos_kept, "photos", key, out, PHOTO_KEEP)
+    return out

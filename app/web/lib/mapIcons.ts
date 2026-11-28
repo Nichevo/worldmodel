@@ -58,6 +58,23 @@ export const PLANE_GROUPS: { id: string; label: string; color: string; icon: str
   { id: "unknown", label: "Type not sent", color: "#5c7cfa", icon: "wm-plane" },
 ];
 
+// Planes coloured by height (metres; like flight trackers: orange low, green, blue, purple high), speed or climb.
+export const HEIGHT_STOPS: [number, string][] = [[0, "#ff6a00"], [300, "#ff9500"], [1200, "#f2c200"], [2400, "#94d600"],
+  [3000, "#2fbf2f"], [6000, "#12b8b0"], [9000, "#3b5bff"], [12000, "#c000ff"]];
+export const SPEED_STOPS: [number, string][] = [[0, "#868e96"], [200, "#2fbf2f"], [500, "#12b8b0"], [800, "#3b5bff"], [1000, "#c000ff"]];
+export const CLIMB_COLOURS = { up: "#2f9e44", level: "#1c7ed6", down: "#e8590c", unknown: "#868e96" };
+const ramp = (prop: string, stops: [number, string][], none: string) =>
+  ["case", ["!=", ["typeof", ["get", prop]], "number"], none,
+    ["interpolate", ["linear"], ["get", prop], ...stops.flat()]] as unknown as ExpressionSpecification;
+export function planeColour(by: string | undefined, fallback: string): ExpressionSpecification {
+  if (by === "height") return ramp("altitude_m", HEIGHT_STOPS, "#868e96");
+  if (by === "speed") return ramp("speed_kmh", SPEED_STOPS, "#868e96");
+  if (by === "climb") return ["case", ["!=", ["typeof", ["get", "climb_ms"]], "number"], CLIMB_COLOURS.unknown,
+    [">", ["get", "climb_ms"], 1], CLIMB_COLOURS.up, ["<", ["get", "climb_ms"], -1], CLIMB_COLOURS.down, CLIMB_COLOURS.level] as unknown as ExpressionSpecification;
+  return fallback === "groups" ? groupColor(PLANE_GROUPS, "#1864ab") : (fallback as unknown as ExpressionSpecification);
+}
+export const heightColour = ramp("height_m", HEIGHT_STOPS, "#f08c00");
+
 export const groupColor = (groups: { id: string; color: string }[], fallback: string) =>
   ["match", ["get", "group"], ...groups.flatMap((g) => [g.id, g.color]), fallback] as unknown as ExpressionSpecification;
 

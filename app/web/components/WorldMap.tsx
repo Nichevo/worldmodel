@@ -9,7 +9,7 @@ import { cssVar, divergingRamp, sequentialRamp } from "@/lib/colors";
 import { compact, formatValue } from "@/lib/format";
 import type { CameraBus } from "@/lib/camera";
 import { arc, countryCentres, countryShapes, countryShapesFine } from "@/lib/geo";
-import { get } from "@/lib/api";
+import { get, type Settings } from "@/lib/api";
 import { DETAIL_LAYERS, detailsHref, layerName } from "@/lib/layerDetails";
 import CameraView, { type CameraProps } from "@/components/CameraView";
 import CameraWall from "@/components/CameraWall";
@@ -22,8 +22,9 @@ import { addGlobeButton, applyGlobe, noDataColour } from "@/lib/globe";
 import { MeasureTool, greatCircle } from "@/lib/measure";
 import { readSettings, saveSettings, useSettings } from "@/lib/settings";
 import { askHere } from "@/lib/spotting";
-import { BADGE_MIN_ZOOM, ensureMapIcons, planeBadgeFilter, planeBadgeLayout, watchPlaneBadges } from "@/lib/mapIcons";
-import { journeyLines, journeyText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
+import { BADGE_MIN_ZOOM, CLIMB_COLOURS, ensureMapIcons, HEIGHT_STOPS, heightColour, planeBadgeFilter, planeBadgeLayout, SPEED_STOPS, watchPlaneBadges } from "@/lib/mapIcons";
+import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
+import { PlanePhotos } from "./PlanePhotos";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
@@ -307,7 +308,8 @@ export default function WorldMap({
       const ask = plane ? planeJourney(String(p.id), p.callsign ? String(p.callsign) : null, at.lng, at.lat) : shipJourney(String(p.id));
       ask.then((j) => {
         drawJourney.current(journeyLines(j, at, plane));
-        setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, ...journeyText(j, plane)] } : cur));
+        setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, ...journeyText(j, plane), ...(plane ? nowText(j.now) : [])],
+          ...(plane ? { photo: { id: String(p.id), reg: j.aircraft?.registration ?? (p.reg ? String(p.reg) : null) } } : {}) } : cur));
         if (!plane) shipSize(String(p.id)).then((sz) => setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...cur.lines ?? [], ...sizeText(sz)] } : cur))).catch(() => {});
       }).catch(() => setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, "Could not find where from and to."] } : cur)));
       return;
@@ -353,6 +355,14 @@ export default function WorldMap({
     const m = map.current;
     if (m?.getLayer("ov-live_planes")) planeBadges(m);
   }, [settings.planes_badges, settings.planes_logos]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !m.getStyle()) return;
+    for (const id of ["live_planes", "live_military"]) {
+      const paint = LAYER_STYLE[id].paint() as Record<string, unknown>;
+      if (m.getLayer(`ov-${id}`)) m.setPaintProperty(`ov-${id}`, "icon-color", paint["icon-color"] as never);
+    }
+  }, [settings.plane_colour_by]);
   useEffect(() => {
     const m = map.current;
     if (!m || !m.getStyle()) return;
@@ -1063,7 +1073,8 @@ export default function WorldMap({
     m.addSource("journey", { type: "geojson", data: fc });
     const before = m.getLayer("hover") ? "hover" : undefined;
     m.addLayer({ id: "journey-path", type: "line", source: "journey", filter: ["==", ["get", "part"], "path"],
-      paint: { "line-color": "#f08c00", "line-width": 2.5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } }, before);
+      paint: { "line-color": ["case", ["has", "height_m"], heightColour, "#f08c00"] as unknown as maplibregl.ExpressionSpecification, "line-width": 2.5, "line-opacity": 0.9 },
+      layout: { "line-cap": "round", "line-join": "round" } }, before);
     m.addLayer({ id: "journey-ahead", type: "line", source: "journey", filter: ["==", ["get", "part"], "ahead"],
       paint: { "line-color": "#f08c00", "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } }, before);
     m.addLayer({ id: "journey-ends", type: "circle", source: "journey", filter: ["==", ["get", "part"], "end"],
@@ -1412,6 +1423,9 @@ export default function WorldMap({
                       onClick={(e) => { e.stopPropagation(); askNow.current[id]?.(); }}>Try again</button>)}
                 </span>);
             })}
+            {(layers.includes("live_planes") || layers.includes("live_military")) && hydrated && (
+              <PlaneColourKey by={settings.plane_colour_by ?? "kind"} set={(v) => saveSettings({ plane_colour_by: v })} />
+            )}
           </div>
         )}
         {layers.includes("live_cameras") && (
@@ -1427,6 +1441,7 @@ export default function WorldMap({
             {info.loading ? <p className="small muted">Loading…</p> : (
               <>
                 {info.camera && <CameraView key={String(info.camera.id)} cam={info.camera} wallButton />}
+                {info.photo && <PlanePhotos id={info.photo.id} reg={info.photo.reg} max={1} height={120} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
                 {info.split?.length ? (
@@ -1663,11 +1678,32 @@ function detailLinks(layer: string, p: Record<string, unknown>): { label: string
   ];
 }
 
+// Under the live layers' status: what the planes' colour shows, with its scale, and a switch.
+function PlaneColourKey({ by, set }: { by: Settings["plane_colour_by"]; set: (v: Settings["plane_colour_by"]) => void }) {
+  const stops = by === "height" ? HEIGHT_STOPS : by === "speed" ? SPEED_STOPS : null;
+  const max = stops ? stops[stops.length - 1][0] : 1;
+  return (
+    <div className="plane-colour-key">
+      <label className="small">Planes coloured by{" "}
+        <select value={by} onChange={(e) => set(e.target.value as Settings["plane_colour_by"])} aria-label="Colour planes by">
+          <option value="kind">kind</option><option value="height">height (m)</option><option value="speed">speed (km/h)</option><option value="climb">climb</option>
+        </select></label>
+      {stops && (
+        <div className="ramp" aria-hidden="true">
+          <i style={{ background: `linear-gradient(to right, ${stops.map(([v, c]) => `${c} ${(v / max) * 100}%`).join(", ")})` }} />
+          <span>{[0, 0.25, 0.5, 0.75, 1].map((f) => f * max).map((v) => <b key={v} style={{ left: `${(v / max) * 100}%` }}>{v >= 1000 ? `${v / 1000}k` : v}</b>)}</span>
+        </div>)}
+      {by === "climb" && <span className="small"><i className="sw" style={{ background: CLIMB_COLOURS.up }} />climbing <i className="sw" style={{ background: CLIMB_COLOURS.level }} />level <i className="sw" style={{ background: CLIMB_COLOURS.down }} />descending</span>}
+    </div>
+  );
+}
+
 type FeatureInfo = {
   layer: string; title: string; loading?: boolean; lines?: string[]; countries?: { id: string; name: string }[];
   split?: GeoCard["split"]; links?: { label: string; href: string; hint: string }[]; camera?: CameraProps;
   history?: { p: Record<string, unknown>; at: { lng: number; lat: number } };
   detail?: { kind: "ship" | "plane"; id: string; plane?: Plane }; // the Details button opens the full card
+  photo?: { id: string; reg?: string | null }; // a clicked plane's photos
 };
 const pct = (v: number | null | undefined) => (typeof v === "number" ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : "…");
 const n0 = (v: unknown) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : null);

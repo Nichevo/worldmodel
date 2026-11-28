@@ -1920,3 +1920,12 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .lp-carto-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .lp-carto-row > .small { min-width: 96px; }
 .key-notes { margin-top: 6px; font-size: 11px; max-height: 5.5em; overflow: auto; }
+/* What the planes' colour shows (kind, height, speed, climb), under the live layers' status. */
+.plane-colour-key { pointer-events: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px 6px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); display: grid; gap: 4px; width: 240px; max-width: 100%; }
+.plane-colour-key select { font-size: 12px; }
+.plane-colour-key .ramp { position: relative; padding-bottom: 14px; }
+.plane-colour-key .ramp i { display: block; height: 9px; border-radius: 2px; }
+.plane-colour-key .ramp span b { position: absolute; top: 11px; transform: translateX(-50%); font-weight: 400; font-size: 10px; color: var(--muted, inherit); }
+.plane-colour-key .ramp span b:first-child { transform: none; }
+.plane-colour-key .ramp span b:last-child { transform: translateX(-100%); }
+.plane-colour-key .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: -1px; }

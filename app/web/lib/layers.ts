@@ -4,7 +4,7 @@
 
 import type { CircleLayerSpecification, ExpressionSpecification, FillLayerSpecification, LayerSpecification, LineLayerSpecification, SymbolLayerSpecification } from "maplibre-gl";
 import { fuelColourExpr } from "@/lib/fuels";
-import { groupColor, PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIcons";
+import { groupColor, planeColour, PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIcons";
 import { shipsAtQuery, shipsTooBigQuery } from "@/lib/ships";
 import { get, getAbortable } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
@@ -451,7 +451,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-color": groupColor(PLANE_GROUPS, "#1864ab"), "icon-halo-color": cssVar("--surface"), "icon-halo-width": 1 }) as never,
+    paint: () => ({ "icon-color": planeColour(readSettings().plane_colour_by, "groups"), "icon-halo-color": cssVar("--surface"), "icon-halo-width": 1 }) as never,
   },
   live_ships: {
     legend: "Ship now (aisstream.io), coloured by kind, sized by length; faded: not heard lately (moved on along its way to the port it named, when known)", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 30, click: "journey",
@@ -534,7 +534,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-color": "#2b8a3e", "icon-halo-color": cssVar("--ink"), "icon-halo-width": 0.8 }) as never,
+    paint: () => ({ "icon-color": planeColour(readSettings().plane_colour_by, "#2b8a3e"), "icon-halo-color": cssVar("--ink"), "icon-halo-width": 0.8 }) as never,
   },
   companies: {
     legend: "Big company head office", swatch: () => cssVar("--series-6"), dot: true,
