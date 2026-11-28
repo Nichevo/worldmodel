@@ -5,6 +5,10 @@ live layers are on.
   OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET for more requests a day). One request a minute
   at most with a client, every three minutes without; after a 429 nothing more is asked
   until OpenSky's wait is over, and the last planes stay on show.
+  A view costing OpenSky's credits as much as the whole world (4) asks for the world once,
+  which also covers the map's next moves; credits left today are counted (and read from
+  OpenSky's X-Rate-Limit-Remaining) so the background world snapshot steps aside when they
+  run low and the map you are looking at comes first.
 - Ships: aisstream.io's websocket (AISSTREAM_API_KEY), listened to in a background thread
   for the box last asked for. Positions are kept for 20 minutes; the socket closes when no
   one has asked for five minutes. When the listener stops (bad key, blocked connection) the
@@ -35,7 +39,10 @@ ROUTES_PER_ROUND = 100  # routes asked of adsbdb per part (one request each, 0.3
 ROUTES_PER_RUN = 2000   # ... and per background run, about 12 minutes
 PLANE_EVERY = 60.0     # seconds between OpenSky requests with an API client (and adsb.lol's)
 PLANE_WORLD_EVERY = 5 * 60.0        # background whole-world requests with an OpenSky API client
-PLANE_WORLD_EVERY_ANON = 30 * 60.0  # ... and without one (48 a day, about half the anonymous credits)
+PLANE_WORLD_EVERY_ANON = 60 * 60.0  # ... and without one (24 a day, about a quarter of the anonymous credits)
+OPENSKY_DAY = 400          # OpenSky credits a day without an account (reset at midnight UTC) ...
+OPENSKY_DAY_CLIENT = 4000  # ... and with an API client
+
 TABLE_KEEP = 45.0  # seconds the planes table (and its counts) is kept before being worked out again
 SAVED_FILL = 40 * 60.0  # a view outside the last OpenSky box shows saved positions up to this old
 PLANE_EVERY_ANON = 180.0  # without one: anonymous users get about 400 credits a day, 1-4 a request
@@ -55,6 +62,21 @@ def boxes(west: float, south: float, east: float, north: float) -> list[tuple[fl
         return [(-180.0, south, 180.0, north)]
     w, e = _lon(west), _lon(east)
     return [(w, south, e, north)] if w <= e else [(w, south, 180.0, north), (-180.0, south, e, north)]
+
+
+def credits(bx: list[tuple[float, float, float, float]]) -> int:
+    """What OpenSky charges for asking these boxes: 1 up to 25 square degrees, 2 to 100, 3 to 400, 4 above (or the world)."""
+    total = 0
+    for w, s, e, n in bx:
+        area = (e - w) * (n - s)
+        total += 1 if area <= 25 else 2 if area <= 100 else 3 if area <= 400 else 4
+    return total
+
+
+def to_utc_midnight(now: float | None = None) -> float:
+    """Seconds until OpenSky's credits start again (midnight UTC)."""
+    now = time.time() if now is None else now
+    return 86400 - (now % 86400)
 
 
 def inside(lon: float, lat: float, bx: list[tuple[float, float, float, float]]) -> bool:
@@ -129,6 +151,11 @@ class Planes:
         self.token: tuple[str, float] | None = None
         self.blocked_until = 0.0
         self.blocked_why = ""
+        # OpenSky credits left today: from its X-Rate-Limit-Remaining header when it sends one,
+        # else counted here since midnight UTC.
+        self.remaining: int | None = None
+        self.spent = 0
+        self.spent_day = int(time.time() // 86400)
         self._tables: dict = {}
         self._tables_lock = threading.Lock()
         self._table_build = threading.Lock()
@@ -198,7 +225,10 @@ class Planes:
                 log.warning("aircraft database: %s", exc)
             try:
                 every = self.world_every()
-                if every and time.time() - self.world_at >= every:
+                # The background world snapshot spends credits only while more than half of the share
+                # of the day still to come is left, so it never uses up what the map needs while you look.
+                need = self.day_credits() * 0.5 * to_utc_midnight() / 86400
+                if every and time.time() - self.world_at >= every and self.left() - 4 >= need:
                     self.world_at = time.time()
                     got = self.get(-180, -90, 180, 90)
                     self.world_note = (f"Whole world at {time.strftime('%H:%M')}: {len(got.get('features') or []):,} planes."
@@ -286,35 +316,49 @@ class Planes:
             self.token = (body["access_token"], time.time() + float(body.get("expires_in", 1800)))
         return {"Authorization": f"Bearer {self.token[0]}"}
 
+    def day_credits(self) -> int:
+        return OPENSKY_DAY_CLIENT if os.environ.get("OPENSKY_CLIENT_ID") and os.environ.get("OPENSKY_CLIENT_SECRET") else OPENSKY_DAY
+
+    def left(self) -> int:
+        """Credits left today (OpenSky's own count when it gave one today, else ours)."""
+        day = int(time.time() // 86400)
+        if day != self.spent_day:
+            self.spent_day, self.spent, self.remaining = day, 0, None
+        mine = max(0, self.day_credits() - self.spent)
+        return mine if self.remaining is None else min(self.remaining, mine)
+
     def get(self, west: float, south: float, east: float, north: float) -> dict:
-        bx = boxes(west, south, east, north)
+        view = boxes(west, south, east, north)
+        # A big view costs OpenSky's credits as much as the whole world: ask for the world, which
+        # also covers the next moves of the map (the answer is still cut to the view).
+        bx = [(-180.0, -90.0, 180.0, 90.0)] if credits(view) >= 4 else view
         every = PLANE_EVERY if os.environ.get("OPENSKY_CLIENT_ID") and os.environ.get("OPENSKY_CLIENT_SECRET") else PLANE_EVERY_ANON
         # The lock covers only the checks and the swap of the new answer: OpenSky can take up to
         # 20 s, and other views asking meanwhile get what is already here instead of waiting.
         with self.lock:
             fresh = time.time() - self.last_at < every
             if self.last and fresh and self.last_box and all(
-                    any(w0 <= w and e <= e0 and s0 <= s and n <= n0 for w0, s0, e0, n0 in self.last_box) for w, s, e, n in bx):
-                return self._filter(self.last, bx)
+                    any(w0 <= w and e <= e0 and s0 <= s and n <= n0 for w0, s0, e0, n0 in self.last_box) for w, s, e, n in view):
+                return self._filter(self.last, view)
             if fresh and self.last:  # asked again too soon for a new box: what we have, marked as such
-                return self._with_saved(self._filter(self.last, bx), bx,
-                                        f"Planes refresh every {int(every // 60)} min; moved views fill in at the next.")
+                return self._with_saved(self._filter(self.last, view), view,
+                                        f"Planes refresh every {max(1, round(every / 60))} min; moved views fill in at the next.")
             if time.time() < self.blocked_until:  # OpenSky said wait: don't spend more requests
-                return self._kept(bx, self.blocked_why)
+                return self._kept(view, self.blocked_why)
             busy = self._fetching
             self._fetching = True
         if busy:  # another view is asking OpenSky right now
-            return self._kept(bx, "Planes are being fetched; they show at the next reload.")
+            return self._kept(view, "Planes are being fetched; they show at the next reload.")
         try:
             states, error = self._ask(bx)
             if error and not states:
-                return self._kept(bx, error)
+                return self._kept(view, error)
             feats = self._features(states)
             with self.lock:
                 self.last = {"type": "FeatureCollection", "features": feats, "at": int(time.time())}
                 self.last_at, self.last_box = time.time(), bx
             self._save(feats)
-            return self._filter(self.last, bx)
+            return self._filter(self.last, view)
         finally:
             with self.lock:
                 self._fetching = False
@@ -326,7 +370,14 @@ class Planes:
             with httpx.Client(timeout=20) as client:
                 head = self._auth(client)
                 for w, s, e, n in bx:
-                    r = client.get(OPENSKY, params={"lamin": s, "lomin": w, "lamax": n, "lomax": e, "extended": 1}, headers=head)
+                    whole = (w, s, e, n) == (-180.0, -90.0, 180.0, 90.0)
+                    params = {"extended": 1} if whole else {"lamin": s, "lomin": w, "lamax": n, "lomax": e, "extended": 1}
+                    r = client.get(OPENSKY, params=params, headers=head)
+                    self.left()  # starts a new day's count at midnight UTC
+                    self.spent += credits([(w, s, e, n)])
+                    told = (getattr(r, "headers", None) or {}).get("X-Rate-Limit-Remaining")
+                    if told is not None and str(told).isdigit():
+                        self.remaining = int(told)
                     if r.status_code == 429:
                         wait = r.headers.get("X-Rate-Limit-Retry-After-Seconds")
                         wait_s = float(wait) if wait and wait.replace(".", "", 1).isdigit() else 3600.0

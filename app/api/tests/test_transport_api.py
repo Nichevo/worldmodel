@@ -164,9 +164,9 @@ def test_live_planes(client, monkeypatch):
     live.PLANES.__init__()
     p = client.get("/api/v1/live/planes", params={"west": 170, "south": -45, "east": 190, "north": -30}).json()
     assert [f["properties"]["callsign"] for f in p["features"]] == ["ANZ1"]  # the one on the ground left out
-    assert len(calls) == 2  # across the date line: two boxes
+    assert len(calls) == 1 and "lamin" not in calls[0]  # two big boxes cost more than the world: one world request
     client.get("/api/v1/live/planes", params={"west": 172, "south": -40, "east": 176, "north": -35})
-    assert len(calls) == 2  # inside the last box, within the minute: no new request
+    assert len(calls) == 1  # inside the last box, within the minute: no new request
 
 
 def test_live_planes_keep_last_after_limit(monkeypatch, tmp_path):
@@ -332,3 +332,59 @@ def test_airport_years_and_port_near(client, tmp_path):
     got = client.get("/api/v1/transport/port-near", params={"lat": -36.85, "lon": 174.77}).json()
     assert got["id"] == "port1" and got["km"] < 2
     assert client.get("/api/v1/transport/port-near", params={"lat": -41.3, "lon": 174.8}).json() is None
+
+
+def test_opensky_credits_and_pacing(monkeypatch, tmp_path):
+    assert live.credits([(170, -40, 175, -35)]) == 1  # 25 square degrees
+    assert live.credits([(170, -45, 180, -35)]) == 2
+    assert live.credits([(160, -50, 180, -30)]) == 3
+    assert live.credits([(-180, -90, 180, 90)]) == 4
+    assert live.credits(live.boxes(170, -45, 190, -30)) == 6  # two boxes across the date line
+    from worldmodel_api.planestore import PlaneStore
+
+
+
+def test_planes_world_snapshot_yields_to_the_map(monkeypatch, tmp_path):
+    from worldmodel_api.planestore import PlaneStore
+
+    monkeypatch.delenv("OPENSKY_CLIENT_ID", raising=False)
+    planes = live.Planes(store=PlaneStore(tmp_path / "planes"), settings=lambda: {})
+    monkeypatch.setattr(live, "to_utc_midnight", lambda now=None: 43200.0)  # half the day to come
+    assert planes.left() == 400
+    planes.remaining = 90  # less than half of the 200 for the rest of the day: no background world asks
+    assert planes.left() - 4 < 400 * 0.5 * 43200 / 86400
+
+
+def test_live_planes_count_credits_from_header(monkeypatch, tmp_path):
+    class Resp:
+        status_code = 200
+        headers = {"X-Rate-Limit-Remaining": "250"}
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"states": [["abc", "ANZ1 ", "New Zealand", 0, 0, 174.8, -37.0, 10000, False, 250, 90, 0, None, 0, None, False, 0],
+                               ["far", "BAW1 ", "United Kingdom", 0, 0, -0.4, 51.5, 10000, False, 250, 90, 0, None, 0, None, False, 0]]}
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, params=None, headers=None):
+            return Resp()
+
+    monkeypatch.setattr(live.httpx, "Client", Client)
+    monkeypatch.delenv("OPENSKY_CLIENT_ID", raising=False)
+    from worldmodel_api.planestore import PlaneStore
+
+    planes = live.Planes(store=PlaneStore(tmp_path / "planes"), settings=lambda: {})
+    got = planes.get(100, -60, 200, 10)  # a big view: the world is asked, the answer cut to the view
+    assert [f["properties"]["id"] for f in got["features"]] == ["abc"]
+    assert planes.spent == 4 and planes.left() == 250

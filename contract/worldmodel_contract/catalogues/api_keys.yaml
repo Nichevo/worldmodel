@@ -333,7 +333,9 @@
     create an API client on your account page and copy its client id and secret.
   unlocks: More requests a day for the map's "Planes now" layer.
   limits: Without an account 400 credits a day (a view the size of a country costs 1 to 3); with one 4,000. The app
-    asks at most once every 60 seconds and only while the layer is on.
+    asks at most once every 60 seconds with one (every 3 minutes without) and only while the layer is on; a big
+    view asks for the whole world (4 credits) once instead of several boxes, and the background whole-world
+    snapshot (Settings > Transport) is skipped when the day's credits run low.
   status: active
 
 - source: flight_schedule

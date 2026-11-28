@@ -251,7 +251,8 @@ export default function WorldMap({
   const [full, setFull] = useState<FeatureInfo["detail"] | null>(null); // a clicked ship's or plane's full card
   const [notes, setNotes] = useState<Record<string, string>>({});
   // Live layers' status for the badge on the map: asking now, how many came back and when, or the error.
-  const [liveState, setLiveState] = useState<Record<string, { loading: boolean; at?: number; count?: number; error?: string; every: number }>>({});
+  const [liveState, setLiveState] = useState<Record<string, { loading: boolean; since?: number; at?: number; count?: number; error?: string; every: number }>>({});
+  const askNow = useRef<Record<string, () => void>>({}); // id -> ask a live layer again now (the chip's 'Try again')
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!Object.keys(liveState).length) return;
@@ -904,18 +905,35 @@ export default function WorldMap({
       // said on the badge and asked again at the next turn, instead of 'updating…' for ever.
       let ctl: AbortController | null = null;
       const isLive = style.fetch === "live";
-      const WAIT_S = Math.max(30, style.every ?? 60); // live layers only: big map layers can take longer the first time
+      // Live layers only. Shorter than the time between asks, and the timed ask skips while one is
+      // still within it: before, the next timed ask dropped the hung one before its give-up ran, so
+      // a slow server left the chip on 'updating…' for ever with no error.
+      const WAIT_S = Math.min(45, Math.max(20, style.every ?? 60));
+      let startedAt = 0; // when the question in flight was asked (0: none)
+      let lastOk = 0;
+      let fails = 0; // failures in a row: asked again after 10, 20, 40 s ... (never later than the usual turn)
+      let again: ReturnType<typeof setTimeout> | null = null;
+      const retryLater = () => {
+        if (!isLive || !live) return;
+        fails += 1;
+        if (again) clearTimeout(again);
+        const wait = Math.min(style.every ?? 60, 10 * 2 ** (fails - 1));
+        again = setTimeout(() => { again = null; if (!document.hidden) load(); }, wait * 1000);
+      };
       const load = () => {
         const b = m.getBounds();
         const n = ++asked;
         ctl?.abort();
+        if (again) { clearTimeout(again); again = null; }
         const c = new AbortController();
         ctl = c;
+        startedAt = Date.now();
         let late = false;
         const giveUp = isLive ? setTimeout(() => { late = true; c.abort(); }, WAIT_S * 1000) : undefined;
-        if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: true, every: style.every ?? 60 } }));
+        if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: true, since: Date.now(), every: style.every ?? 60 } }));
         windowData(id, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, m.getZoom(), c.signal).then((fc) => {
           if (!live || n !== asked) return;
+          startedAt = 0; lastOk = Date.now(); fails = 0;
           if (style.timed && fc.loaded === false && id === "conflict_events") fc.note = "none loaded yet: a refresh fetches UCDP and ACLED";
           const asOf = id === "port_pressure" ? (fc.features[0]?.properties as { from?: string; as_of?: string } | undefined) : undefined;
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData(PLACE_LOOK[id] ? withLatScale(fc) : fc);
@@ -933,7 +951,10 @@ export default function WorldMap({
           setNotes((cur) => ({ ...cur, [id]: note }));
         }).catch((e) => {
           if (n !== asked || !live) return;
-          const why = late ? `no answer from the server in ${WAIT_S} s; asking again in ${style.every ?? 60} s or when the map moves`
+          startedAt = 0;
+          retryLater();
+          const next = isLive ? Math.min(style.every ?? 60, 10 * 2 ** Math.max(0, fails - 1)) : style.every ?? 60;
+          const why = late ? `no answer from the server in ${WAIT_S} s; asking again in ${next} s (or click to try now)`
             : String(e?.message ?? e);
           setNotes((cur) => ({ ...cur, [id]: `${LAYER_STYLE[id].legend}: ${why}` }));
           if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: false, every: style.every ?? 60, error: late ? why : `could not ask the server (${why})` } }));
@@ -944,13 +965,21 @@ export default function WorldMap({
       if (style.timed || id === "live_ships" || id === "live_planes") window.addEventListener("wm-layer-window", soon);
       // Live layers ask again every so often, but not while the page is in a hidden tab (OpenSky
       // allows anonymous users only a few hundred requests a day).
-      const every = style.fetch === "live" ? setInterval(() => { if (!document.hidden) load(); }, (style.every ?? 60) * 1000)
+      const busy = () => startedAt > 0 && Date.now() - startedAt < WAIT_S * 1000; // an ask still waiting for its answer
+      const every = style.fetch === "live" ? setInterval(() => { if (!document.hidden && !busy()) load(); }, (style.every ?? 60) * 1000)
         : style.every ? setInterval(() => { if (!document.hidden) load(); }, style.every * 1000) : null; // night moves, clocks change
+      // Back to a tab that was hidden (the timed asks wait meanwhile): ask at once if what shows is old.
+      const onShow = () => { if (isLive && !document.hidden && !busy() && Date.now() - lastOk > (style.every ?? 60) * 1000) load(); };
+      document.addEventListener("visibilitychange", onShow);
+      if (isLive) askNow.current[id] = () => { fails = 0; load(); };
       load();
       dynamic.current[id] = () => {
         m.off("moveend", soon);
         window.removeEventListener("wm-layer-window", soon);
+        document.removeEventListener("visibilitychange", onShow);
+        delete askNow.current[id];
         ctl?.abort();
+        if (again) clearTimeout(again);
         if (timer) clearTimeout(timer);
         if (every) clearInterval(every);
         setNotes((cur) => { const { [id]: _gone, ...rest } = cur; return rest; });
@@ -1280,6 +1309,7 @@ export default function WorldMap({
               const ago = s.at ? Math.round((Date.now() - s.at) / 1000) : null;
               const when = ago == null ? "" : ago < 10 ? "just now" : ago < 90 ? `${ago} s ago` : `${Math.round(ago / 60)} min ago`;
               const stale = ago != null && ago > s.every * 3;
+              const waited = s.loading && s.since ? Math.round((Date.now() - s.since) / 1000) : 0;
               return (
                 <span key={id} className={`${s.error || stale ? "bad" : ""}${mapKey?.onCounts ? " can-open" : ""}`}
                   title={(s.error ?? `Asked again every ${s.every} s while this tab is open`) + (mapKey?.onCounts ? ". Click for the table in a new panel." : "")}
@@ -1288,7 +1318,10 @@ export default function WorldMap({
                   {s.loading ? <i className="spin" /> : !s.error && !stale ? <i className="ok" /> : null}
                   {s.loading && s.at == null ? `${name}: loading…`
                     : s.error ? `${name}: ${s.error.length > 90 ? `${s.error.slice(0, 90)}…` : s.error}`
-                    : `${name}: ${(s.count ?? 0).toLocaleString()} in view, ${s.loading ? "updating…" : `updated ${when}`}${stale ? " (no answer since)" : ""}`}
+                    : `${name}: ${(s.count ?? 0).toLocaleString()} in view, ${s.loading ? `updating…${waited >= 10 ? ` (${waited} s)` : ""}` : `updated ${when}`}${stale ? ` (last answer ${when})` : ""}`}
+                  {(s.error || stale) && askNow.current[id] && (
+                    <button type="button" className="link small live-retry" title="Ask the server again now"
+                      onClick={(e) => { e.stopPropagation(); askNow.current[id]?.(); }}>Try again</button>)}
                 </span>);
             })}
           </div>
