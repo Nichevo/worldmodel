@@ -11,6 +11,7 @@ import type { CameraBus } from "@/lib/camera";
 import { csvText, fileName, saveText } from "@/lib/download";
 import { fuelColour } from "@/lib/fuels";
 import { layerApi, type LayerInfo, type LayerItem } from "@/lib/layerDetails";
+import SiteFetchStatus from "@/components/SiteFetchStatus";
 
 // The layers it can list (stored dot layers), power plants first.
 export const PLACE_TABLES: [id: string, label: string][] = [
@@ -99,6 +100,8 @@ export function PlacesTable({ layer, setLayer, cameraBus, group, selection, name
         <button className="link small" onClick={csv}>Download CSV</button>
         <Link className="small" href={`/layers/${id}`}>Details page</Link>
       </div>
+
+      {fuels && <SiteFetchStatus />}
 
       {got?.categories && got.categories.length > 1 && (
         <div className="small" style={{ display: "flex", flexWrap: "wrap", gap: "4px 6px", marginBottom: 6 }} aria-label={`${info?.category ?? "Kind"} in this area`}>

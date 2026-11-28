@@ -24,6 +24,14 @@ def _live_layer(layer_id: str) -> dict:
     return json.loads(layer(layer_id).body)
 
 
+@api.get("/power-sites/status")
+def power_sites_status():
+    """How far the power plant grounds have got: squares read, outlines stored, last refreshes."""
+    from worldmodel_api import site_status
+    from worldmodel_api.layer_details import _has
+    return site_status.status(rows, lambda t: _has(rows, t))
+
+
 @api.get("/layer-details")
 def layer_details_list():
     """Every map layer the Details page can count, with its items and countries now."""

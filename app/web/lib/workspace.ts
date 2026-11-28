@@ -267,7 +267,8 @@ export const selectionOf = (ws: Workspace, p: Panel) => (p.links.select ? ws.sel
 // table (id = layer_id); three are made by the app: CrisisWatch outlines (this month's
 // ratings), event markers and news that names a watch word. Timed layers follow the
 // map's time window. Letters are the URL form (all 62 letters and digits are taken, so newer ones use "_" and
-// punctuation; never "." or "~", which split the URL); the group and order are the Layers panel's.
+// punctuation; never "." or "~", which split the URL; "&", "#" and "%" are fine, as toQuery escapes them);
+// the group and order are the Layers panel's.
 export type LayerGroup = "sized" | "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "spotted";
 export type LayerDef = { letter: string; id: string; label: string; group: LayerGroup; timed?: boolean; made?: boolean; hint?: string };
 export const MAP_LAYERS: readonly LayerDef[] = [
@@ -343,7 +344,9 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "Z", id: "city_stress", label: "City stress", group: "cities", hint: "Our City stress score: traffic, cost of living, health care, crime and air, 0 (calm) to 10 (most stressful); see Cities > City stress" },
   { letter: "U", id: "urban_centres", label: "City outlines", group: "cities", hint: "The built-up outline of about 11,000 cities (GHSL), darker for those that grew more since 1975; smaller ones as you zoom in" },
   { letter: "u", id: "universities", label: "Universities", group: "cities" },
+  { letter: "&", id: "map_schools", label: "School grounds (from the map)", group: "cities", hint: "Every school and kindergarten's grounds the map detail holds (OpenStreetMap), outlined in purple from about a region's zoom inward. Needs map detail (online or local files), not Countries only. University grounds come with the Universities layer while Site outlines is ticked" },
   { letter: "t", id: "transit_stations", label: "Metro and rail stations", group: "cities" },
+  { letter: "%", id: "map_rail", label: "Railway stations and rail land (from the map)", group: "airrail", hint: "Every railway station and halt the map detail holds (OpenStreetMap), as blue dots from about a region's zoom, with railway land and platforms outlined as you zoom in. Covers small stations too, New Zealand included. Needs map detail (online or local files), not Countries only" },
   { letter: "l", id: "transit_lines", label: "Metro and rail lines", group: "cities", hint: "Straight lines between neighbouring stations, coloured by line (Wikidata)" },
   { letter: "_", id: "nz_wastewater", label: "COVID in wastewater (NZ)", group: "cities", hint: "New Zealand's wastewater test sites, sized by people served, coloured by how the latest week compares with the month before (PHF Science); all countries on the Disease page" },
   { letter: "h", id: "hospitals", label: "Hospitals", group: "cities", hint: "Hospitals from Wikidata, OpenStreetMap, Overture and official lists; pick lists and kinds once it is on" },
@@ -351,6 +354,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "o", id: "companies", label: "Big company head offices", group: "cities" },
   { letter: "H", id: "heritage_sites", label: "World Heritage sites", group: "sights", hint: "UNESCO World Heritage sites; red rings are sites in danger" },
   { letter: "V", id: "visited_sites", label: "Most visited places", group: "sights", hint: "Places with a million or more visitors a year (Wikidata)" },
+  { letter: "#", id: "map_fun", label: "Theme parks and zoos (from the map)", group: "sights", hint: "The grounds of theme parks, zoos and water parks the map detail holds (OpenStreetMap), outlined in orange from about a region's zoom inward. Needs map detail (online or local files), not Countries only" },
   { letter: "y", id: "history_world", label: "World in year …", group: "borders", made: true, hint: "States and empires as they were in a year of your choice, with its own year slider (Cliopatria borders, 3400 BC to 2024), events and beginnings from the years around it as dots, and rulers on hover" },
   { letter: "a", id: "antarctic_claims", label: "Antarctic claims", group: "borders" },
   { letter: "b", id: "antarctic_stations", label: "Antarctic research stations", group: "borders" },

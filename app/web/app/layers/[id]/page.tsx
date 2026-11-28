@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import Flag from "@/components/Flag";
+import SiteFetchStatus from "@/components/SiteFetchStatus";
 import { csvText, fileName, saveText } from "@/lib/download";
 import {
   fmt, layerApi, rate, showOnMapHref, type Grade, type LayerCoverage, type LayerDetail, type LayerGaps, type LayerInfo, type LayerItem,
@@ -65,6 +66,7 @@ function LayerPage() {
         {L.note || L.description}
         {!L.size && L.kind === "stored" && " This layer has no size figure, so the page shows counts and kinds only."}
       </p>
+      {(id === "power_plants" || id === "power_sites") && <SiteFetchStatus open />}
       <div className="tiles">
         <div className="tile card"><div className="label">{cap(L.many)}</div><div className="value">{fmt(t.count)}</div>
           <div className="meta">{L.by_country && t.countries ? `in ${t.countries} ${L.group_label === "Council" ? "councils" : "countries"}` : ""}</div></div>
