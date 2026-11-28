@@ -407,9 +407,9 @@ export const LAYER_STYLE: Record<string, Style> = {
     }),
   },
   airports: {
-    legend: "Airport (larger: large airport)", swatch: () => cssVar("--series-5"), dot: true,
+    legend: "Airport (larger: large airport)", swatch: () => cssVar("--place-airport"), dot: true,
     paint: () => ({
-      "circle-color": cssVar("--series-5"), "circle-opacity": 0.8,
+      "circle-color": cssVar("--place-airport"), "circle-opacity": 0.8,
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, ["match", ["get", "size"], "large", 2.5, 1.2], 5, ["match", ["get", "size"], "large", 6, 3]],
       "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.5,
     }),

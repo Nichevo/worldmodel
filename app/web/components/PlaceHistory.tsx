@@ -73,7 +73,7 @@ export default function PlaceHistory({ layer, p, at }: Props) {
       tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? Math.round(v).toLocaleString() : "–") },
       xAxis: { type: "category", data: ys.map((y) => String(y.year)), ...axis }, yAxis,
       series: [{ type: "bar", name: show === "a" ? "Passengers" : "Freight (t)", data: ys.map((y) => (show === "a" ? y.passengers : y.freight_t)),
-        color: cssVar("--series-5"), barMaxWidth: 14,
+        color: cssVar("--place-airport"), barMaxWidth: 14,
         label: ys.length <= 8 ? { show: true, position: "top", fontSize: 9, color: ink, formatter: (q) => (typeof q.value === "number" ? compact(q.value) : "") } : undefined }],
     };
   }, [got, show]);

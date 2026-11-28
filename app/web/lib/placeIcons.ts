@@ -93,7 +93,7 @@ export const PLACE_LOOK: Record<string, PlaceLook> = {
   airports: {
     icon: "wm-p-plane", rotate: 45, from: 3, label: "Airports",
     busy: (z) => ["match", ["get", "size"], "large", lerp(z, 0, 2.5, 5, 6), lerp(z, 0, 1.2, 5, 3)],
-    color: () => cssVar("--series-5"),
+    color: () => cssVar("--place-airport"),
     // the site is about as wide as its longest runway (a typical one where it isn't known)
     metres: ["*", 0.55, ["coalesce", ["get", "runway_m"], ["match", ["get", "size"], "large", 3200, 2000]]],
     size_note: "airports from their longest runway",
