@@ -1,4 +1,5 @@
 import { CARTO_RE } from "@/lib/cartogram";
+import { SPIKES, spikeLettersOk } from "@/lib/spikes";
 // The map page's workspace: a layout of up to six panels, each a map, chart,
 // table, pyramid or scatter of one indicator, plus the countries selected across all of them.
 // Panels in the same link group (A or B) can share their map position, hover,
@@ -36,6 +37,7 @@ export type Panel = {
   rk: string; // ranks options: "years,who,among+order,top" (see rankOptions)
   lv: string; // live panel: which table (LIVE_TABS), "" = ships; places panel: which map layer, "" = power plants
   kf: string; // a map's key: "1" folded to its chip, "" open (or as Settings > Map key starts it)
+  sp: string; // map layers drawn as spikes, by letter ("/" for the map's country figure); "" = none (lib/spikes)
   cg: string; // the map's cartogram layer: "indicator,shape,colour,under,fixed" (see lib/cartogram), "" = population, circles, by continent
 };
 
@@ -102,7 +104,7 @@ let nextId = 0;
 const newId = () => `p${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 const panel = (id: string, p: Partial<Panel> = {}): Panel => ({
-  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", ...p,
+  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", ...p,
 });
 
 export const DEFAULT: Workspace = {
@@ -119,7 +121,7 @@ export const DEFAULT: Workspace = {
 
 export type Action =
   | { type: "layout"; layout: Layout }
-  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg">> }
+  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp">> }
   | { type: "load"; ws: Workspace }
   | { type: "link"; id: string; key: LinkKey; on: boolean }
   | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv">> } // a copy, changed by patch
@@ -408,7 +410,7 @@ export function windowDates(win: string, year: number | null, today = new Date()
 
 // URL form, kept readable:
 //   ?l=4&p=map.tfr.1970~chart.tfr~table.gdp_growth.2023.chsyk.B.-20&s=NZL,AUS&s2=FRA
-// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers]]]]]]]]], trailing defaults dropped,
+// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp]]]]]]]]]]]]]], trailing defaults dropped,
 // with extra table columns joined by ",";
 // sN holds panel N's own selection while its selection is unlinked;
 // pin=NZL:0:174.8:-41.3:tfr,AUS:1 holds pinned popups (country:panel number[:lng:lat][:indicator]);
@@ -418,7 +420,7 @@ const DEFAULT_LETTERS = LINKS.filter((l) => DEFAULT_LINKS[l.key]).map((l) => l.l
 function panelToken(p: Panel): string {
   const letters = LINKS.filter((l) => p.links[l.key]).map((l) => l.letter).join("") || "-";
   const parts = [p.view, p.indicator, p.year ?? "", letters === DEFAULT_LETTERS ? "" : letters, p.group === "A" ? "" : p.group,
-    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg];
+    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp];
   while (parts.length > 2 && parts[parts.length - 1] === "") parts.pop();
   return parts.join(".");
 }
@@ -451,7 +453,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
     .filter(Boolean)
     .slice(0, MAX_PANELS)
     .map((s, i) => {
-      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg] = s.split(".");
+      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp] = s.split(".");
       const l = letters === undefined || letters === "" ? DEFAULT_LETTERS : letters;
       return panel(`p${i}`, {
         view: VIEWS.includes(view as View) ? (view as View) : "map",
@@ -471,6 +473,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? "")) ? lv! : "",
         kf: kf === "1" || kf === "0" ? kf : "",
         cg: cg && CARTO_RE.test(cg) ? cg : "",
+        sp: sp ? spikeLettersOk(sp, (c) => MAP_LAYERS.some((m) => m.letter === c && !!SPIKES[m.id])) : "",
       });
     });
   const win = WIN_RE.test(q.get("w") || "") ? q.get("w")! : "";

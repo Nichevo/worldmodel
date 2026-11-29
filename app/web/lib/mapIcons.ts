@@ -108,11 +108,24 @@ const loadImg = (src: string) => new Promise<HTMLImageElement | null>((ok) => {
 // WAIT_MS (a logo the server is still fetching) an empty image stands in and the real one replaces
 // it when it comes. Other missing images are left to MapLibre.
 const WAIT_MS = 1200;
+// A map has one missing-image resolver: images are handed to whichever maker claims their name's start
+// (plane badges "wm-b-", spikes "spike:").
+type Maker = (id: string) => void | Promise<void>;
+export function resolveImages(m: MlMap, prefix: string, make: Maker) {
+  const held = m as MlMap & { _imageMakers?: Map<string, Maker> };
+  if (!held._imageMakers) {
+    const makers = new Map<string, Maker>();
+    held._imageMakers = makers;
+    m.setMissingStyleImageResolver((id: string) => {
+      for (const [p, f] of makers) if (id.startsWith(p)) return f(id);
+    });
+  }
+  held._imageMakers.set(prefix, make);
+}
 export function watchPlaneBadges(m: MlMap) {
   const empty = { width: 1, height: 1, data: new Uint8Array(4) };
   const pending = new Map<string, Promise<void>>();
-  m.setMissingStyleImageResolver((id: string) => {
-    if (!id.startsWith("wm-b-")) return;
+  resolveImages(m, "wm-b-", (id: string) => {
     if (m.hasImage(id)) return;
     const was = pending.get(id);
     if (was) return was;

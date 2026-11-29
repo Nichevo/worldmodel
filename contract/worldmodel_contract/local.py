@@ -271,6 +271,11 @@ SETTINGS: dict[str, object] = {
     "map_globe": False,                  # the world map drawn as a globe you can spin (the Globe button on the map) instead of flat
     "globe_space": True,                 # globe: dark space round it, a blue glow, blue land and a dark sea (off: the page's own colours)
     "globe_grid": True,                  # globe: lines of latitude and longitude every 15 degrees
+    "map_spike_height": 120,             # spikes (layers drawn as upright spikes): the tallest spike's height in screen pixels
+    "map_spike_width": 7,                # spikes: how wide each spike is at its foot, in pixels
+    "map_spike_join": "1",               # spikes: points this close add up into one spike where joining fits (fighting, fires): "0" off, "1" or "2" degrees
+    "map_spike_scale": "linear",         # spikes: height "linear" (in proportion) or "sqrt" (square root, so small ones show)
+    "map_spike_label": True,             # spikes: write the tallest spike's value on it
     "map_tiles": "local_first",          # relief, satellite and night pictures: "local_first" (saved copies, online for the rest) or "online"
     "map_tiles_starter": True,           # download the starter copies once: world relief to zoom 6, NZ relief, satellite and land cover closer, newest night lights
     "land_cover_years_keep": "every5",   # yearly land cover maps saved for the world to zoom 6: "every5" (1992, 1995 ... 2020, about 350 MB), "every" (about 1.5 GB) or "none" (online only)
@@ -384,7 +389,7 @@ CHOICES = {"click_mode": ("popup", "select"), "ships_area": ("pacific", "world")
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
            "start_page": ("briefing_after_refresh", "briefing", "map"), "map_window": ("7d", "30d", "90d", "1y"),
-           "map_remember": ("always", "visit", "off"),
+           "map_remember": ("always", "visit", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
            "schedule_often": ("weekly", "daily"), "schedule_day": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
            "schedule_time": tuple(f"{h:02d}:{m}" for h in range(24) for m in ("00", "30"))}
 # Free text settings (addresses and model names), kept to one line.
@@ -407,7 +412,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
-          "map_3d_exaggeration": (1, 5), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20),
+          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20),
           "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),

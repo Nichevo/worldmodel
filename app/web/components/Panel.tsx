@@ -21,6 +21,7 @@ import type * as maplibregl from "maplibre-gl";
 import WorldMap, { makeScale, type Overlay, type Scale, type Spark } from "@/components/WorldMap";
 import { CartoKey, useCartogram } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
+import { COUNTRY_SPIKE_LETTER, SPIKES } from "@/lib/spikes";
 import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow } from "@/lib/api";
 import type { CameraBus } from "@/lib/camera";
 import { eventMarks, linkBands, useChartEvents, withEventTooltip } from "@/lib/events";
@@ -721,6 +722,8 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
         onPoint={wxOn ? setWxPoint : null}
         onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
         cartogram={carto.layer}
+        spikes={panel.sp ? { layers: MAP_LAYERS.filter((m) => panel.sp.includes(m.letter) && letters.includes(m.letter) && !!SPIKES[m.id]).map((m) => m.id),
+          country: panel.sp.includes(COUNTRY_SPIKE_LETTER) && !!indicator && !shaded } : null}
         mapKey={keyOpts ? {
           open: keyOpts.open, onOpen: keyOpts.onOpen,
           title: shaded ? shade.label : indicator ? `${indicator.name}, ${year}` : "Layers",
