@@ -68,7 +68,7 @@ export default function HistoryBar({ year, eras, eventYears, onNow }: {
             <g key={e.from}>
               <rect x={x1} y={0} width={Math.max(0, x2 - x1)} height={16} fill={ERA_TINTS[eras.indexOf(e) % ERA_TINTS.length]}
                 onClick={(ev) => { ev.stopPropagation(); setMapYear(clamp(Math.max(e.from, a))); }}>
-                <title>{e.name}: {yl(e.from)} to {yl(Math.min(e.to, MAX))}. Click to go there.</title>
+                <title>{`${e.name}: ${yl(e.from)} to ${yl(Math.min(e.to, MAX))}. Click to go there.`}</title>
               </rect>
               {x2 - x1 > 60 && i >= 0 && <text x={x1 + 4} y={12} className="hist-era-text">{e.name}</text>}
             </g>

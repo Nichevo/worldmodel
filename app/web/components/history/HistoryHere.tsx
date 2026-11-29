@@ -224,7 +224,7 @@ function Forts({ h, fly }: { h: LongHere; fly: Fly }) {
                 <rect x={i * bw + 0.5} y={78 - ((c.standing + c.ruins) / most) * 70} width={Math.max(1, bw - 1)} height={(c.ruins / most) * 70} fill={HISTORIC_RUIN} />
                 <rect x={i * bw + 0.5} y={78 - (c.standing / most) * 70} width={Math.max(1, bw - 1)} height={(c.standing / most) * 70}
                   fill={HISTORIC_COLOURS.castle} opacity={h.year >= c.from && h.year < c.from + step ? 1 : 0.5}>
-                  <title>{yl(c.from)}s: {c.standing} standing, {c.ruins} ruins</title>
+                  <title>{`${yl(c.from)}s: ${c.standing} standing, ${c.ruins} ruins`}</title>
                 </rect>
               </g>
             ))}
