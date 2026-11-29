@@ -14,13 +14,14 @@ export default function ForecastCard({ lat, lon, title, hours = 72, onClose }: {
 }) {
   const [f, setF] = useState<PlaceForecast | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     setF(null);
     setErr(null);
-    placeForecast(lat, lon).then((d) => live && setF(d)).catch((e) => live && setErr(String(e.message || e)));
+    placeForecast(lat, lon).then((d) => live && setF(d)).catch((e) => live && setErr(plainError(e)));
     return () => { live = false; };
-  }, [lat, lon]);
+  }, [lat, lon, tries]);
   const name = title ?? `${Math.abs(lat).toFixed(2)}°${lat < 0 ? "S" : "N"}, ${Math.abs(lon).toFixed(2)}°${lon < 0 ? "W" : "E"}`;
   const n = f?.now;
   return (
@@ -29,7 +30,7 @@ export default function ForecastCard({ lat, lon, title, hours = 72, onClose }: {
         <b>{name}</b>
         {onClose && <button className="small" onClick={onClose} aria-label="Close the forecast">×</button>}
       </div>
-      {err && <p className="error small">{err}</p>}
+      {err && <p className="error small">{err} <button className="small" onClick={() => setTries((t) => t + 1)}>Try again</button></p>}
       {f?.error && <p className="error small">{f.error}</p>}
       {!f && !err && <p className="small muted">Asking for the forecast…</p>}
       {n && (
@@ -200,4 +201,15 @@ function AirLine({ lat, lon }: { lat: number; lon: number }) {
       </span>
     </span>
   );
+}
+
+
+// A failed forecast in words: a server error or no answer usually means the worldmodel API stopped
+// or is busy, not that the place has no forecast.
+function plainError(e: unknown): string {
+  const msg = String((e as Error)?.message || e);
+  if (/^5\d\d\b/.test(msg) || /failed to fetch|networkerror|load failed/i.test(msg)) {
+    return "The worldmodel API did not answer the forecast just now (is its window still open?).";
+  }
+  return msg;
 }

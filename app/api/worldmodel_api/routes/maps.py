@@ -106,6 +106,8 @@ def weather_tile(field: str, run: str, step: int, z: int, x: int, y: int):
         png = weather.tile(userdata.settings(), field, run, step, z, x, y)
     except ImportError:
         raise HTTPException(503, "The eccodes package is missing: run update.bat to install it.") from None
+    except weather.BadStep as exc:
+        raise HTTPException(404, str(exc)) from None
     if png is None:
         raise HTTPException(404, "no such forecast step on this PC (a newer run may have replaced it)")
     return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=21600"})
@@ -119,6 +121,8 @@ def weather_at(lat: float, lon: float, step: int = 0, wave_step: int | None = No
         return weather.at(userdata.settings(), lat, lon, step, wave_step)
     except ImportError:
         return {"step": step, "values": {}, "note": "The eccodes package is missing: run update.bat to install it."}
+    except weather.BadStep as exc:
+        return {"step": step, "values": {}, "note": str(exc)}
 
 
 @api.get("/weather/wind/{run}/{step}")
@@ -130,6 +134,8 @@ def weather_wind(run: str, step: int):
         got = weather.wind_grid(userdata.settings(), run, step)
     except ImportError:
         raise HTTPException(503, "The eccodes package is missing: run update.bat to install it.") from None
+    except weather.BadStep as exc:
+        raise HTTPException(404, str(exc)) from None
     if got is None:
         raise HTTPException(404, "no such forecast step on this PC (a newer run may have replaced it)")
     return Response(json.dumps(got, separators=(",", ":")), media_type="application/json", headers={"Cache-Control": "max-age=21600"})

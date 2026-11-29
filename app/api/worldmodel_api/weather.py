@@ -104,6 +104,9 @@ WMO = {0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy", 45: "Fog"
        96: "Thunderstorms with hail", 99: "Thunderstorms with hail"}
 
 _lock = threading.Lock()
+# eccodes is not safe to call from several threads at once (the map asks for many tiles together and
+# FastAPI runs each in its own thread): one decode at a time. A crash in there takes the whole API down.
+_decode_lock = threading.RLock()
 _state: dict = {"thread": None, "checked": 0.0, "note": "", "fetching": None, "error": "", "model": "gfs"}
 _wave_state: dict = {"thread": None, "checked": 0.0, "note": "", "fetching": None, "error": "", "model": "waves"}
 _steps: "OrderedDict[tuple, dict]" = OrderedDict()
@@ -359,8 +362,8 @@ def fetch(detail: str, days: int, get: Callable[[str, dict], bytes] | None = Non
     for i, step in enumerate(todo):
         st["fetching"] = {"run": rid, "step": step, "done": i, "of": len(todo)}
         data = _step_bytes(model, rid, detail, step, get)
-        if not data.startswith(b"GRIB"):
-            raise ValueError(f"step {step} was not a GRIB file")
+        if not data.startswith(b"GRIB") or not data.rstrip(b"\r\n").endswith(b"7777"):
+            raise ValueError(f"step {step} was not a whole GRIB file (cut short?)")
         tmp = out / f"f{step:03d}.part"
         tmp.write_bytes(data)
         tmp.replace(out / f"f{step:03d}.grib2")
@@ -456,7 +459,7 @@ def _ecmwf_rain(base: Path, step: int, got: dict) -> None:
     if step == 0:
         nxt = [s for s in have if s > 0]
         if nxt:
-            more = decode(base / f"f{nxt[0]:03d}.grib2")["fields"]
+            more = _decode_checked(base / f"f{nxt[0]:03d}.grib2")["fields"]
             if "tp" in more:
                 got["fields"]["rain"] = np.maximum(more["tp"], 0) / nxt[0]
             if "cloud" not in got["fields"] and "cloud" in more:
@@ -464,10 +467,41 @@ def _ecmwf_rain(base: Path, step: int, got: dict) -> None:
     else:
         prev = [s for s in have if s < step]
         if prev:
-            before = decode(base / f"f{prev[-1]:03d}.grib2")["fields"].get("tp")
+            before = _decode_checked(base / f"f{prev[-1]:03d}.grib2")["fields"].get("tp")
             if before is not None:
                 got["fields"]["rain"] = np.maximum(got["fields"]["tp"] - before, 0) / (step - prev[-1])
     got["fields"].pop("tp", None)
+
+
+class BadStep(Exception):
+    """A forecast step file on disk that will not read; it has been set aside to be downloaded again."""
+
+
+def _set_aside(path: Path) -> None:
+    """Rename a file that will not read to .bad, so the step counts as missing and the next look fetches it again."""
+    try:
+        path.replace(path.with_suffix(".bad"))
+    except OSError:
+        pass
+
+
+def _decode_checked(path: Path) -> dict:
+    """decode(), one at a time; a file that fails twice is set aside and BadStep raised."""
+    for attempt in (1, 2):
+        try:
+            with _decode_lock:
+                return decode(path)
+        except ImportError:
+            raise
+        except Exception as exc:  # eccodes raises its own error kinds
+            if attempt == 2:
+                log.warning("weather: %s will not read (%s: %s); set aside to download again", path.name, type(exc).__name__, exc)
+                _set_aside(path)
+                with _lock:
+                    _state["checked"] = 0.0  # look again soon
+                    _wave_state["checked"] = 0.0
+                raise BadStep(f"The forecast file for hour {path.stem[1:]} would not read; it will be downloaded again.") from exc
+    raise AssertionError("unreachable")
 
 
 def load_step(detail: str, rid: str, step: int, model: str = "gfs") -> dict | None:
@@ -480,14 +514,23 @@ def load_step(detail: str, rid: str, step: int, model: str = "gfs") -> dict | No
     path = base / f"f{step:03d}.grib2"
     if not path.exists():
         return None
-    got = decode(path)
+    with _decode_lock:
+        with _lock:  # another thread may have read this step while we waited
+            if key in _steps:
+                _steps.move_to_end(key)
+                return _steps[key]
+        return _load_step(base, path, key, step, model)
+
+
+def _load_step(base: Path, path: Path, key: tuple, step: int, model: str) -> dict:
+    got = _decode_checked(path)
     if model == "ecmwf":
         _ecmwf_rain(base, step, got)
     # Step 0 has no rain or cloud: borrow them from step 3 when it is there.
     elif step == 0 and model == "gfs" and ("rain" not in got["fields"] or "cloud" not in got["fields"]):
         nxt = base / f"f{STEP_HOURS:03d}.grib2"
         if nxt.exists():
-            more = decode(nxt)["fields"]
+            more = _decode_checked(nxt)["fields"]
             for k in ("rain", "cloud"):
                 if k not in got["fields"] and k in more:
                     got["fields"][k] = more[k]

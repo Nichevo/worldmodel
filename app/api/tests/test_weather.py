@@ -2,17 +2,16 @@
 and a place's forecast from Open-Meteo or MET Norway. The GRIB file is a real 0.5° GFS step cut to a
 box over central New Zealand (168-178°E, 36-46°S)."""
 
+import io
 from datetime import datetime, timezone
 from pathlib import Path
 
-import io
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from worldmodel_api import main, weather
-from worldmodel_api import userdata
+from worldmodel_api import main, userdata, weather
 
 pytest.importorskip("eccodes")
 
@@ -346,6 +345,7 @@ def test_air_point_now_and_worst_hour_each_day():
 
 def test_air_layer_for_big_cities(monkeypatch):
     import json
+
     from worldmodel_api import hazards
     hazards._cache.clear()
     cities = [{"name": "Auckland", "country": "NZL", "lat": -36.85, "lon": 174.76}, {"name": "Nowhere", "country": "XXX", "lat": 0, "lon": 0}]
@@ -377,3 +377,52 @@ def test_models_side_by_side_and_when_they_disagree():
     assert not d2["agree"] and d2["why"] == "highs 5° apart, some dry, some wet"
     assert calls[0]["models"].startswith("ecmwf_ifs025,gfs_seamless")
     weather.models_point({}, -36.85, 174.76, get=lambda *a: pytest.fail("asked again"))
+
+
+def test_fetch_refuses_a_file_cut_short(_home):
+    cut = SAMPLE.read_bytes()[:-500]
+    with pytest.raises(ValueError, match="whole GRIB"):
+        weather.fetch("0p50", 1, get=lambda url, params: cut, head=lambda url: True, gap=0)
+
+
+def test_a_step_that_will_not_read_is_set_aside_not_a_500(_home):
+    rid = weather.candidates()[0]
+    base = weather.folder("gfs") / "0p50" / rid
+    base.mkdir(parents=True)
+    (base / "f003.grib2").write_bytes(SAMPLE.read_bytes()[:4000] + b"\0" * 2000 + b"7777")
+    with pytest.raises(weather.BadStep):
+        weather.load_step("0p50", rid, 3)
+    assert not (base / "f003.grib2").exists() and (base / "f003.bad").exists()
+    assert weather.stored("0p50")[rid] == []  # counts as missing, so the next look fetches it again
+    c = TestClient(main.app)
+    (base / "f006.grib2").write_bytes(b"GRIB" + b"\0" * 100)
+    r = c.get(f"/api/v1/weather/tiles/temp/{rid}/6/5/30/19.png")
+    assert r.status_code == 404 and "downloaded again" in r.json()["detail"]
+
+
+def test_steps_are_read_one_at_a_time(_home, monkeypatch):
+    import threading
+    import time
+    rid = weather.candidates()[0]
+    base = weather.folder("gfs") / "0p50" / rid
+    base.mkdir(parents=True)
+    (base / "f003.grib2").write_bytes(SAMPLE.read_bytes())
+    inside, most, calls = [0], [0], [0]
+    real = weather.decode
+
+    def slow(path):
+        inside[0] += 1
+        calls[0] += 1
+        most[0] = max(most[0], inside[0])
+        time.sleep(0.05)
+        try:
+            return real(path)
+        finally:
+            inside[0] -= 1
+    monkeypatch.setattr(weather, "decode", slow)
+    ts = [threading.Thread(target=weather.load_step, args=("0p50", rid, 3)) for _ in range(8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert most[0] == 1 and calls[0] == 1  # one read, shared by all eight asks
