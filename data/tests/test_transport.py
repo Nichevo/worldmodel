@@ -21,7 +21,7 @@ from worldmodel_data.vintage_store import VintageStore
 FIXTURES = Path(__file__).parent / "fixtures"
 SOURCES = ("un_wpp", "portwatch", "nyfed_gscpi", "unctad_port_calls", "world_port_index", "shipping_lanes", "ourairports", "airport_traffic",
            "eurostat_waterways", "taic_inquiries", "unesco_heritage", "un_tourism", "wef_ttdi", "nz_tourism",
-           "hydrosheds", "waterways", "submarine_cables", "gem_infrastructure", "ne_railways")
+           "hydrosheds", "waterways", "submarine_cables", "gem_infrastructure", "ne_railways", "nfdh_rail_freight")
 
 
 @pytest.fixture(scope="module")
@@ -250,6 +250,23 @@ def test_railways(built):
     ranks = {props["rank"] for _, props, _ in geo.values()}
     assert ranks == {1, 2, 3}  # the fixture has New Zealand lines from scalerank 5 to 10
     assert any("NZL" in (c or "") for _, _, c in geo.values())
+
+
+def test_rail_freight(built):
+    _, con = built
+    geo = _geo(con, "rail_freight")
+    assert set(geo) == {"seg101", "seg102", "seg103"}  # no line, no row
+    rank = dict(con.execute("SELECT feature_id, rank FROM geo_features WHERE layer_id = 'rail_freight'").fetchall())
+    assert rank == {"seg101": 1, "seg102": 2, "seg103": 3}  # a train a day and up; the rest; fewer than 10 (hidden)
+    _, busy, countries = geo["seg101"]
+    assert "AUS" in countries and busy["trains"] == 4200 and busy["tonnes"] == 12500000
+    assert busy["per_week"] == round(4200 / (365.25 / 7), 1) and busy["speed"] == 62.3
+    assert busy["kinds"] == {"Intermodal+Steel": 3000, "Grain": 1200}  # no zeros, only the four kinds
+    assert busy["main"] == "Intermodal+Steel" and geo["seg103"][1]["main"] is None
+    _, quiet, _ = geo["seg102"]
+    assert quiet["kinds"] == {"General Freight": 120} and quiet["speed"] is None
+    _, hidden, _ = geo["seg103"]
+    assert hidden["trains"] is None
 
 
 def test_river_names_and_many_geo_rows(tmp_path):

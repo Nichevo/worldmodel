@@ -2581,6 +2581,21 @@
   standing: 3
   definition: established
 
+- id: nfdh_rail_freight
+  name: National Freight Data Hub freight trains and tonnes by rail segment (ARTC network)
+  short_name: NFDH freight trains
+  publisher: Australian Government Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts
+  url: https://datahub.freightaustralia.gov.au/freight-train-interactive-maps
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Latest twelve months, renewed about twice a year; read every three months
+  attribution: "© Commonwealth of Australia (Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts), National Freight Data Hub, from ARTC data, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 1
+  definition: established
+
 - id: gem_infrastructure
   name: Global Energy Monitor gas and oil pipelines and LNG terminals
   short_name: GEM pipelines and LNG

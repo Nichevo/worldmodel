@@ -40,6 +40,7 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "waterways": ("Inland waterways", [(4, 1), (99, 3)], 4000),
     "cables": ("Undersea cables", [(99, 9)], 1500),
     "railways": ("Railways", [(3.5, 1), (5, 2), (99, 3)], 3000),
+    "rail_freight": ("Freight trains (Australia)", [(99, 3)], 4000),
     "gas_pipelines": ("Gas pipelines", [(3, 1), (99, 5)], 4000),
     "oil_pipelines": ("Oil pipelines", [(3, 1), (99, 5)], 4000),
     "urban_centres": ("City outlines", [(3, 1), (5, 2), (99, 3)], 3000),
@@ -60,6 +61,7 @@ NOT_LOADED = {
     "oil_pipelines": "none loaded yet: save Global Energy Monitor's oil tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "nz_land_change": "none loaded yet: save the LCDB file into var\\manual\\nz_lcdb, then run load.bat nz_lcdb",
     "pop_grid": "none loaded yet: a refresh downloads the GHSL population grid (Settings > Land: Population grid)",
+    "rail_freight": "none loaded yet: a refresh reads Australia's freight trains from the National Freight Data Hub (Settings > Transport, tourism and networks: Freight trains in Australia)",
     "power_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over about four monthly refreshes)",
 }
 COVID = {"kind": "band", "title": "COVID-19 border closures", "start_date": "2020-03-01", "end_date": "2022-06-30"}
