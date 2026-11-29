@@ -155,6 +155,7 @@ class Cliopatria(Connector):
     source_id = "cliopatria"
     switch = "history_borders_fetch"
     fetch_every_days = 182
+    stage_version = 2  # 2: Seshat ids kept (polities.seshat_id), for weapons through time
     tolerance = TOLERANCE
     URL = "https://raw.githubusercontent.com/Seshat-Global-History-Databank/cliopatria/main/cliopatria.geojson.zip"
 
@@ -208,13 +209,13 @@ class Cliopatria(Connector):
             rows.append((f"{name}|{frm}", name, frm, to, p.get("Area"), name.startswith("("),
                          p.get("Components") or None, p.get("MemberOf") or None, p.get("Wikipedia") or None,
                          p.get("Wikidata") or None, lat, lon, west, south, east, north,
-                         json.dumps(small, separators=(",", ":"))))
+                         json.dumps(small, separators=(",", ":")), (p.get("SeshatID") or "").strip() or None))
         if not rows:
             raise ConnectorError(f"cliopatria: no shapes read from {raw_dir}")
         con.execute("CREATE TABLE clio (polity_key VARCHAR, name VARCHAR, from_year INTEGER, to_year INTEGER, area_km2 DOUBLE, "
                     "composite BOOLEAN, components VARCHAR, member_of VARCHAR, wikipedia VARCHAR, wikidata VARCHAR, lat DOUBLE, "
-                    "lon DOUBLE, west DOUBLE, south DOUBLE, east DOUBLE, north DOUBLE, geojson VARCHAR)")
-        con.executemany(f"INSERT INTO clio VALUES ({', '.join('?' * 17)})", rows)
+                    "lon DOUBLE, west DOUBLE, south DOUBLE, east DOUBLE, north DOUBLE, geojson VARCHAR, seshat_id VARCHAR)")
+        con.executemany(f"INSERT INTO clio VALUES ({', '.join('?' * 18)})", rows)
         log.info("cliopatria: %s shapes of %s states and empires (%s skipped)", len(rows), len({r[1] for r in rows}), dropped)
         self.history_queries = {"polities": "SELECT DISTINCT ON (polity_key) * FROM clio"}
         return NO_ROWS

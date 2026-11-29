@@ -250,6 +250,46 @@ def inventions() -> dict:
 
 
 @lru_cache
+def weapons() -> dict:
+    """Weapons through time (weapons.yaml): levels, timeline lanes, each region's dates for each
+    level, nuclear states, weapons (first known use, place, common use, the Seshat variable that
+    records it, spread by region), turning-point battles and the Aotearoa section."""
+    data = _yaml("weapons.yaml") or {}
+    levels = [{**lv, "id": int(lv["id"])} for lv in data.get("levels", [])]
+    lanes = list(data.get("lanes", []))
+    lane_ids = {ln["id"] for ln in lanes}
+    out = []
+    for w in data.get("weapons", []):
+        w = dict(w)
+        if w["lane"] not in lane_ids:
+            raise ValueError(f"weapons.yaml: {w['id']} has unknown lane {w['lane']}")
+        w["year"] = int(w["year"])
+        w["common"] = int(w["common"]) if w.get("common") is not None else None
+        w["approx"] = bool(w.get("approx", False))
+        w["level"] = int(w["level"])
+        w["spread"] = {k: int(v) for k, v in (w.get("spread") or {}).items()}
+        w["seshat"] = w.get("seshat") or None
+        out.append(w)
+    out.sort(key=lambda w: w["year"])
+    known = {w["id"] for w in out}
+    battles = []
+    for b in data.get("battles", []):
+        b = dict(b)
+        b["year"] = int(b["year"])
+        missing = [x for x in b.get("weapons", []) if x not in known]
+        if missing:
+            raise ValueError(f"weapons.yaml: battle {b['id']} names unknown weapons {missing}")
+        battles.append(b)
+    battles.sort(key=lambda b: b["year"])
+    region_levels = {r: {int(k): int(v) for k, v in lv.items()} for r, lv in (data.get("region_levels") or {}).items()}
+    nuclear = [{**n, "from": int(n["from"]), "to": int(n["to"]) if n.get("to") is not None else None} for n in data.get("nuclear", [])]
+    aot = dict(data.get("aotearoa") or {})
+    aot["events"] = sorted((dict(e) for e in aot.get("events", [])), key=lambda e: e["year"])
+    return {"levels": levels, "lanes": lanes, "region_levels": region_levels, "nuclear": nuclear, "weapons": out,
+            "battles": battles, "aotearoa": aot}
+
+
+@lru_cache
 def episodes() -> dict:
     """Big episodes typed in from economic histories (episodes.yaml): kinds and, for each
     episode, its dates, countries, summary, timeline, charts and links. Dates come back as

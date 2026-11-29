@@ -1844,6 +1844,21 @@
   standing: 2
   definition: exploratory
 
+- id: seshat_military
+  name: Seshat military technologies (which states had bronze, iron, crossbows, guns and more)
+  short_name: Seshat warfare
+  publisher: Seshat Global History Databank (Complexity Science Hub)
+  url: https://seshat-db.com/api/
+  licence: CC BY-NC-SA 4.0
+  licence_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+  commercial_use: false
+  cadence: Checked twice a year (16 variables from the public API, 100 states a page)
+  attribution: "Military technologies: Seshat Global History Databank (CC BY-NC-SA 4.0)."
+  status: active
+  default_rank: 6
+  standing: 3
+  definition: established
+
 - id: historic_places
   name: Castles, forts, palaces, pā and the New Zealand Heritage List (Wikidata)
   short_name: Wikidata historic places

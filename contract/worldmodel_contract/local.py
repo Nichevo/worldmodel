@@ -115,6 +115,8 @@ SETTINGS: dict[str, object] = {
     "historic_sites_fetch": True,    # refresh reads their outlines and visiting details from OpenStreetMap (Overpass, 10-degree squares, NZ first)
     "historic_min_links": 3,         # castles and palaces shown outside New Zealand: those with articles in at least this many Wikipedias
     "historic_photos": True,         # a historic place's card fetches its dated photos from Wikimedia Commons when opened (kept 30 days)
+    "seshat_military_fetch": True,   # refresh reads which states had which weapons (Seshat's public API, about 70 pages, twice a year)
+    "history_map_weapons": False,    # World map by year opens coloured by each state's weapons (else by empire)
     "pack_nz": True,                 # refresh fetches the New Zealand pack (RBNZ, MBIE energy, elections, justice)
     "holidays_fetch": True,          # refresh reads public holidays from Nager.Date (about 240 small requests every 90 days)
     "crisiswatch_fetch": True,       # refresh reads CrisisWatch (one month's page at a time, a few seconds apart)

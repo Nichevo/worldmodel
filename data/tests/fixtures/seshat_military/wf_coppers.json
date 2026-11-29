@@ -1,0 +1,85 @@
+{
+ "variable": "coppers",
+ "results": [
+  {
+   "id": 1,
+   "polity": {
+    "id": 137,
+    "name": "af_durrani_emp",
+    "long_name": "Durrani Empire",
+    "start_year": 1747,
+    "end_year": 1826
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "IFR",
+   "is_uncertain": false,
+   "name": "Copper",
+   "copper": "present"
+  },
+  {
+   "id": 2,
+   "polity": {
+    "id": 269,
+    "name": "cn_ming_dyn",
+    "long_name": "Great Ming",
+    "start_year": 1368,
+    "end_year": 1644
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Copper",
+   "copper": "present"
+  },
+  {
+   "id": 3,
+   "polity": {
+    "id": 58,
+    "name": "fm_truk_2",
+    "long_name": "Chuuk - Late Truk",
+    "start_year": 1886,
+    "end_year": 1948
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "IFR",
+   "is_uncertain": false,
+   "name": "Copper",
+   "copper": "absent"
+  },
+  {
+   "id": 4,
+   "polity": {
+    "id": 70,
+    "name": "it_roman_principate",
+    "long_name": "Roman Empire - Principate",
+    "start_year": -31,
+    "end_year": 284
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Copper",
+   "copper": "present"
+  },
+  {
+   "id": 5,
+   "polity": {
+    "id": 175,
+    "name": "tr_ottoman_emp_2",
+    "long_name": "Ottoman Empire II",
+    "start_year": 1517,
+    "end_year": 1683
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Copper",
+   "copper": "present"
+  }
+ ]
+}

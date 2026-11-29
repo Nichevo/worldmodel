@@ -1,0 +1,69 @@
+{
+ "variable": "crossbows",
+ "results": [
+  {
+   "id": 27,
+   "polity": {
+    "id": 269,
+    "name": "cn_ming_dyn",
+    "long_name": "Great Ming",
+    "start_year": 1368,
+    "end_year": 1644
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Crossbow",
+   "crossbow": "present"
+  },
+  {
+   "id": 28,
+   "polity": {
+    "id": 70,
+    "name": "it_roman_principate",
+    "long_name": "Roman Empire - Principate",
+    "start_year": -31,
+    "end_year": 284
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Crossbow",
+   "crossbow": "present"
+  },
+  {
+   "id": 29,
+   "polity": {
+    "id": 175,
+    "name": "tr_ottoman_emp_2",
+    "long_name": "Ottoman Empire II",
+    "start_year": 1517,
+    "end_year": 1683
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Crossbow",
+   "crossbow": "present"
+  },
+  {
+   "id": 30,
+   "polity": {
+    "id": 58,
+    "name": "fm_truk_2",
+    "long_name": "Chuuk - Late Truk",
+    "start_year": 1886,
+    "end_year": 1948
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Crossbow",
+   "crossbow": "absent"
+  }
+ ]
+}

@@ -153,7 +153,7 @@ HISTORY_COLUMNS = {
         "from_year": "INTEGER", "to_year": "INTEGER", "area_km2": "DOUBLE", "composite": "BOOLEAN",
         "components": "VARCHAR", "member_of": "VARCHAR", "wikipedia": "VARCHAR", "wikidata": "VARCHAR",
         "lat": "DOUBLE", "lon": "DOUBLE", "west": "DOUBLE", "south": "DOUBLE", "east": "DOUBLE", "north": "DOUBLE",
-        "geojson": "VARCHAR",
+        "geojson": "VARCHAR", "seshat_id": "VARCHAR",
     },
     "history_events": {
         "source_id": "VARCHAR", "vintage": "VARCHAR", "event_key": "VARCHAR", "kind": "VARCHAR", "title": "VARCHAR",
@@ -226,6 +226,17 @@ HISTORY_COLUMNS = {
         "year": "INTEGER", "passengers": "DOUBLE", "freight_t": "DOUBLE",
     },
 }
+
+HISTORY_COLUMNS.update({
+    # Military technologies by state (connectors/weapons.py, Seshat): polity is Seshat's own id,
+    # as in polities.seshat_id; value is present, absent, unknown...; sure is recorded,
+    # inferred or suspected; year_from/year_to narrow it to part of the state's life.
+    "weapon_presence": {
+        "source_id": "VARCHAR", "vintage": "VARCHAR", "polity": "VARCHAR", "polity_name": "VARCHAR",
+        "polity_from": "INTEGER", "polity_to": "INTEGER", "tech": "VARCHAR", "value": "VARCHAR", "sure": "VARCHAR",
+        "uncertain": "BOOLEAN", "year_from": "INTEGER", "year_to": "INTEGER",
+    },
+})
 
 HISTORY_COLUMNS.update({
     # Crowd forecasts (connectors/crowd.py): each vintage carries the whole saved history, so the

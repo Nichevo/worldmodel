@@ -1,0 +1,302 @@
+# Weapons through time (Long history > Weapons, and "Weapons then" on the World map by year).
+#
+# Typed in from Wikipedia and the usual military histories. Years are negative for BC; approx:
+# true where only roughly known. A weapon's `year` is its first known use and `place` where;
+# `common` is roughly when it was in common use where it began. `seshat` names the Seshat
+# military-technology variable (seshat_military source) that records the same thing, so the
+# card can say how many of the states Seshat has coded had it. `spread` gives, for the
+# weapons that changed most, roughly when each region first used it in war (estimates).
+#
+# Levels colour the World map by year. A state Seshat has coded takes its level from Seshat
+# (copper or bronze -> 2, iron or steel -> 3, gunpowder artillery or hand guns -> 4, both
+# from 1550 -> 5); later levels and every state Seshat has not coded take the region's dates
+# below, shown paler and marked "estimated". Nuclear powers are by state (Wikidata ids).
+
+levels:
+  - {id: 1, name: Stone and wood, note: "Stone, bone, obsidian and hardwood: clubs, spears, bows, slings."}
+  - {id: 2, name: Copper and bronze, note: "Metal blades and armour, the chariot."}
+  - {id: 3, name: Iron and steel, note: "Cheap iron weapons for many, mail, crossbows, war engines."}
+  - {id: 4, name: Early gunpowder, note: "Fire lances, hand cannon and siege guns beside older weapons."}
+  - {id: 5, name: Muskets and cannon, note: "Armies built round firearms and field guns; star forts."}
+  - {id: 6, name: "Industrial: rifles, machine guns", note: "Breech-loading rifles, machine guns, steel warships, quick-firing guns."}
+  - {id: 7, name: "Machines: tanks, aircraft", note: "Tanks, aircraft, submarines and radio."}
+  - {id: 8, name: Nuclear, note: "Has tested or holds nuclear weapons."}
+
+lanes:
+  - {id: blades, name: Blades}
+  - {id: missiles, name: Bows and missiles}
+  - {id: armour, name: Armour}
+  - {id: horses, name: Horses and machines}
+  - {id: siege, name: Siege and forts}
+  - {id: handguns, name: Guns in the hand}
+  - {id: artillery, name: Artillery}
+  - {id: ships, name: Ships at war}
+  - {id: air, name: Air}
+  - {id: rockets, name: "Rockets, gas and bombs"}
+  - {id: drones, name: Drones and cyber}
+
+# Roughly when each region's states reached each level (the estimate for states Seshat has
+# not coded). Regions are history.yaml's. A level left out was skipped there.
+region_levels:
+  mena: {2: -3000, 3: -1100, 4: 1400, 5: 1520, 6: 1880, 7: 1920}
+  europe: {2: -2300, 3: -800, 4: 1330, 5: 1550, 6: 1860, 7: 1916}
+  south_asia: {2: -3000, 3: -1000, 4: 1400, 5: 1526, 6: 1880, 7: 1930}
+  southeast_asia: {2: -1500, 3: -500, 4: 1400, 5: 1600, 6: 1900, 7: 1940}
+  east_asia: {2: -1900, 3: -500, 4: 1000, 5: 1550, 6: 1870, 7: 1920}
+  central_asia_russia: {2: -2000, 3: -700, 4: 1400, 5: 1550, 6: 1870, 7: 1915}
+  africa: {3: -600, 5: 1700, 6: 1900, 7: 1950}
+  americas: {2: 900, 5: 1650, 6: 1865, 7: 1917}
+  pacific: {5: 1815, 6: 1900, 7: 1940}
+
+# States with nuclear weapons, from the year of their first test (or, for Israel, the year
+# they are generally thought to have had them). `to` where they gave them up.
+nuclear:
+  - {wikidata: Q30, name: United States, from: 1945}
+  - {wikidata: Q15180, name: Soviet Union, from: 1949, to: 1991}
+  - {wikidata: Q159, name: Russia, from: 1991}
+  - {wikidata: Q145, name: United Kingdom, from: 1952}
+  - {wikidata: Q142, name: France, from: 1960}
+  - {wikidata: Q148, name: China, from: 1964}
+  - {wikidata: Q801, name: Israel, from: 1967, note: never declared}
+  - {wikidata: Q668, name: India, from: 1974}
+  - {wikidata: Q258, name: South Africa, from: 1979, to: 1991, note: built six, then gave them up}
+  - {wikidata: Q843, name: Pakistan, from: 1998}
+  - {wikidata: Q423, name: North Korea, from: 2006}
+
+weapons:
+  # Blades
+  - {id: copper-dagger, name: Copper dagger, lane: blades, level: 2, year: -3500, approx: true, common: -3000, place: Mesopotamia and Anatolia, lat: 36.5, lon: 40.0,
+     seshat: coppers, wiki: Dagger, what: "The first metal weapons: short copper blades, prized and costly."}
+  - {id: bronze-sword, name: Bronze sword, lane: blades, level: 2, year: -1650, approx: true, common: -1300, place: The Aegean, lat: 37.4, lon: 24.9,
+     seshat: bronzes, wiki: Bronze_Age_sword, what: "Copper hardened with tin made a blade long enough to be a sword."}
+  - {id: iron-sword, name: Iron sword, lane: blades, level: 3, year: -1200, approx: true, common: -800, place: Anatolia and the Levant, lat: 37.0, lon: 35.5,
+     seshat: irons, wiki: Iron_Age_sword, what: "Iron ore is common where tin is rare, so whole armies could be armed with metal.",
+     spread: {mena: -1200, south_asia: -1000, europe: -800, central_asia_russia: -700, africa: -600, east_asia: -500, southeast_asia: -500, americas: 1500, pacific: 1770}}
+  - {id: wootz, name: Crucible steel, lane: blades, level: 3, year: -300, approx: true, common: 500, place: Southern India, lat: 11.0, lon: 78.0,
+     seshat: steels, wiki: Wootz_steel, what: "Steel made in clay crucibles, later traded as the 'Damascus' blade."}
+  - {id: katana, name: Japanese sword, lane: blades, level: 3, year: 1200, approx: true, common: 1300, place: Japan, lat: 35.0, lon: 135.8,
+     wiki: Katana, what: "Folded, curved steel blades, hard at the edge and soft at the back."}
+  - {id: bayonet, name: Bayonet, lane: blades, level: 5, year: 1647, approx: true, common: 1700, place: France, lat: 43.49, lon: -1.47,
+     wiki: Bayonet, what: "A blade on the musket, so musketeers no longer needed pikemen to guard them."}
+  # Bows and missiles
+  - {id: composite-bow, name: Composite bow, lane: missiles, level: 2, year: -2000, approx: true, common: -1500, place: The steppe and Mesopotamia, lat: 38.0, lon: 50.0,
+     seshat: composite-bows, wiki: Composite_bow, what: "Horn, wood and sinew glued together: a short, powerful bow for use on horseback."}
+  - {id: crossbow, name: Crossbow, lane: missiles, level: 3, year: -450, approx: true, common: -200, place: China, lat: 34.5, lon: 112.4,
+     seshat: crossbows, wiki: Crossbow, what: "A bow drawn and held by a trigger: easy to learn, deadly at range."}
+  - {id: longbow, name: Longbow, lane: missiles, level: 3, year: 1250, approx: true, common: 1340, place: Wales and England, lat: 52.4, lon: -3.5,
+     wiki: English_longbow, what: "A tall yew bow that took years of practice and could pierce mail at long range."}
+  # Armour
+  - {id: bronze-helmet, name: Bronze helmet, lane: armour, level: 2, year: -2500, approx: true, common: -1500, place: Ur, lat: 30.96, lon: 46.1,
+     wiki: Helmet, what: "Hammered metal over the head, first seen in the royal graves at Ur."}
+  - {id: mail, name: Mail, lane: armour, level: 3, year: -400, approx: true, common: -100, place: Celtic Europe, lat: 47.0, lon: 5.0,
+     seshat: chainmails, wiki: Chain_mail, what: "Thousands of iron rings linked into a flexible shirt."}
+  - {id: plate-armour, name: Plate armour, lane: armour, level: 3, year: 1400, approx: true, common: 1450, place: Northern Italy, lat: 45.46, lon: 9.19,
+     seshat: plate-armors, wiki: Plate_armour, what: "Shaped steel plates over the whole body, until guns made them too heavy to be worth it."}
+  - {id: body-armour, name: Kevlar body armour, lane: armour, level: 7, year: 1975, approx: true, common: 1990, place: United States, lat: 39.75, lon: -75.55,
+     wiki: Bulletproof_vest, what: "Woven synthetic fibre that stops pistol bullets and shell fragments."}
+  # Horses and machines
+  - {id: war-chariot, name: War chariot, lane: horses, level: 2, year: -2000, approx: true, common: -1600, place: The steppe east of the Urals, lat: 52.6, lon: 61.0,
+     wiki: Chariot, what: "Light spoked-wheel carts pulled by horses: a fast platform for archers.",
+     spread: {central_asia_russia: -2000, mena: -1700, europe: -1600, south_asia: -1500, east_asia: -1200}}
+  - {id: cavalry, name: Mounted warriors, lane: horses, level: 3, year: -900, approx: true, common: -600, place: Assyria and the steppe, lat: 36.36, lon: 43.15,
+     seshat: horses, wiki: Cavalry, what: "Riders fighting from horseback, replacing the chariot."}
+  - {id: war-elephant, name: War elephant, lane: horses, level: 3, year: -500, approx: true, common: -300, place: Northern India, lat: 25.6, lon: 85.1,
+     seshat: elephants, wiki: War_elephant, what: "Trained elephants used to charge and break lines."}
+  - {id: stirrup, name: Stirrup, lane: horses, level: 3, year: 320, approx: true, common: 700, place: China, lat: 28.2, lon: 112.9,
+     wiki: Stirrup, what: "Footholds that keep a rider steady, for heavier armoured cavalry.",
+     spread: {east_asia: 320, central_asia_russia: 450, europe: 600, mena: 650, south_asia: 800}}
+  - {id: tank, name: Tank, lane: horses, level: 7, year: 1916, common: 1940, place: The Somme, lat: 50.06, lon: 2.75,
+     wiki: Tank, what: "Armoured tracked vehicles that crossed trenches and wire under fire."}
+  # Siege and forts
+  - {id: city-walls, name: City walls, lane: siege, level: 2, year: -2900, approx: true, common: -2500, place: Uruk, lat: 31.32, lon: 45.64,
+     wiki: Defensive_wall, what: "Whole cities ringed by brick and stone walls."}
+  - {id: catapult, name: Catapult, lane: siege, level: 3, year: -399, common: -300, place: Syracuse, lat: 37.07, lon: 15.29,
+     seshat: tension-siege-engines, wiki: Catapult, what: "Engineers of Dionysius of Syracuse built machines to shoot bolts and stones."}
+  - {id: trebuchet, name: Counterweight trebuchet, lane: siege, level: 3, year: 1150, approx: true, common: 1250, place: The eastern Mediterranean, lat: 34.0, lon: 36.0,
+     seshat: sling-siege-engines, wiki: Trebuchet, what: "A falling weight swings a long arm and sling to throw heavy stones at walls."}
+  - {id: star-fort, name: Star fort, lane: siege, level: 5, year: 1500, approx: true, common: 1600, place: Italy, lat: 43.77, lon: 11.25,
+     seshat: modern-fortifications, wiki: Bastion_fort, what: "Low, thick, angled walls that cannon balls glance off, with no blind spots."}
+  - {id: trenches, name: Trenches and barbed wire, lane: siege, level: 6, year: 1914, common: 1915, place: The Western Front, lat: 50.0, lon: 2.7,
+     wiki: Trench_warfare, what: "Lines of trenches and wire that machine guns and artillery made almost impossible to cross."}
+  # Guns in the hand
+  - {id: fire-lance, name: Fire lance, lane: handguns, level: 4, year: 950, approx: true, common: 1130, place: China, lat: 40.1, lon: 94.7,
+     seshat: handheld-firearms, wiki: Fire_lance, what: "A tube of gunpowder on a spear: the first gun."}
+  - {id: hand-cannon, name: Hand cannon, lane: handguns, level: 4, year: 1288, common: 1350, place: Manchuria, lat: 45.75, lon: 126.65,
+     seshat: handheld-firearms, wiki: Hand_cannon, what: "A small bronze barrel held by hand; the oldest dated one is from 1288.",
+     spread: {east_asia: 1280, europe: 1380, mena: 1400, south_asia: 1450, central_asia_russia: 1450, southeast_asia: 1450, americas: 1520, africa: 1600, pacific: 1810}}
+  - {id: matchlock, name: Matchlock musket, lane: handguns, level: 5, year: 1475, approx: true, common: 1520, place: Central Europe, lat: 48.2, lon: 16.37,
+     seshat: handheld-firearms, wiki: Matchlock, what: "A trigger that lowers a burning cord to the powder: the arquebus and musket.",
+     spread: {europe: 1475, mena: 1500, americas: 1520, southeast_asia: 1520, south_asia: 1526, east_asia: 1543, central_asia_russia: 1550, africa: 1650, pacific: 1800}}
+  - {id: flintlock, name: Flintlock musket, lane: handguns, level: 5, year: 1610, approx: true, common: 1700, place: France, lat: 49.15, lon: 0.23,
+     wiki: Flintlock, what: "Flint striking steel lit the powder; the soldier's gun for two hundred years."}
+  - {id: breech-rifle, name: Breech-loading rifle, lane: handguns, level: 6, year: 1841, common: 1870, place: Prussia, lat: 51.16, lon: 11.12,
+     wiki: Dreyse_needle_gun, what: "Loaded from the back, so a soldier could reload lying down, several times a minute."}
+  - {id: minie-rifle, name: Rifled musket, lane: handguns, level: 6, year: 1849, common: 1860, place: France, lat: 48.85, lon: 2.35,
+     wiki: Rifled_musket, what: "The Minié ball made rifles as quick to load as muskets and accurate far further."}
+  - {id: machine-gun, name: Machine gun, lane: handguns, level: 6, year: 1884, common: 1914, place: London, lat: 51.5, lon: -0.12,
+     wiki: Maxim_gun, what: "The Maxim gun fired itself with its own recoil, hundreds of shots a minute."}
+  - {id: assault-rifle, name: Assault rifle, lane: handguns, level: 7, year: 1944, common: 1960, place: Germany, lat: 51.3, lon: 9.5,
+     wiki: Assault_rifle, what: "A light rifle that fires short rounds one at a time or in bursts."}
+  - {id: ak-47, name: AK-47, lane: handguns, level: 7, year: 1949, common: 1970, place: Izhevsk, lat: 56.85, lon: 53.2,
+     wiki: AK-47, what: "Cheap, simple and tough: the most widely made gun in history."}
+  # Artillery
+  - {id: cannon, name: Cannon, lane: artillery, level: 4, year: 1326, common: 1400, place: Florence, lat: 43.77, lon: 11.25,
+     seshat: gunpowder-siege-artilleries, wiki: Cannon, what: "Gunpowder throwing iron and stone balls; Florence ordered some in 1326, and Chinese bronze guns are older still.",
+     spread: {east_asia: 1290, europe: 1330, mena: 1380, central_asia_russia: 1390, south_asia: 1400, southeast_asia: 1400, americas: 1520, africa: 1600, pacific: 1840}}
+  - {id: field-artillery, name: Field artillery, lane: artillery, level: 5, year: 1630, approx: true, common: 1700, place: Sweden, lat: 59.33, lon: 18.06,
+     wiki: Field_artillery, what: "Light guns moved with the army and fired in battle, not only at walls."}
+  - {id: rifled-gun, name: Rifled artillery, lane: artillery, level: 6, year: 1855, common: 1870, place: Newcastle, lat: 54.97, lon: -1.61,
+     wiki: Armstrong_gun, what: "Grooves in the barrel spun the shell, for range and accuracy."}
+  - {id: quick-firing, name: Quick-firing field gun, lane: artillery, level: 6, year: 1897, common: 1914, place: France, lat: 48.85, lon: 2.35,
+     wiki: Canon_de_75_modèle_1897, what: "The French 75 soaked up its recoil and could fire fifteen shots a minute."}
+  # Ships at war
+  - {id: trireme, name: Trireme, lane: ships, level: 3, year: -650, approx: true, common: -480, place: Greece, lat: 37.9, lon: 22.9,
+     seshat: specialized-military-vessels, wiki: Trireme, what: "A fast oared warship with three banks of rowers and a bronze ram."}
+  - {id: greek-fire, name: Greek fire, lane: ships, level: 3, year: 672, common: 700, place: Constantinople, lat: 41.01, lon: 28.98,
+     wiki: Greek_fire, what: "A liquid fire sprayed at ships that water could not put out; its recipe is lost."}
+  - {id: gun-ship, name: Broadside gun ship, lane: ships, level: 5, year: 1500, approx: true, common: 1588, place: Atlantic Europe, lat: 38.72, lon: -9.14,
+     wiki: Gun_port, what: "Gunports cut in the hull let sailing ships carry rows of heavy guns."}
+  - {id: ironclad, name: Ironclad, lane: ships, level: 6, year: 1859, common: 1870, place: Toulon, lat: 43.12, lon: 5.93,
+     wiki: Ironclad_warship, what: "Steam warships armoured with iron plates."}
+  - {id: submarine, name: Submarine, lane: ships, level: 6, year: 1864, common: 1914, place: Charleston, lat: 32.77, lon: -79.93,
+     wiki: Submarine, what: "The Hunley was the first to sink a ship; by 1914 they hunted whole fleets."}
+  - {id: dreadnought, name: Dreadnought, lane: ships, level: 6, year: 1906, common: 1914, place: Portsmouth, lat: 50.8, lon: -1.1,
+     wiki: Dreadnought, what: "One fast battleship with all big guns made every older one out of date."}
+  - {id: carrier, name: Aircraft carrier, lane: ships, level: 7, year: 1918, common: 1942, place: Glasgow, lat: 55.86, lon: -4.25,
+     wiki: Aircraft_carrier, what: "A ship with a flight deck, so a navy could strike from hundreds of kilometres."}
+  # Air
+  - {id: warplane, name: Military aircraft, lane: air, level: 7, year: 1911, common: 1915, place: Libya, lat: 32.9, lon: 13.2,
+     wiki: Military_aviation, what: "Italian pilots in Libya flew the first bombing raid from an aeroplane."}
+  - {id: radar, name: Radar, lane: air, level: 7, year: 1935, common: 1940, place: England, lat: 52.26, lon: -1.16,
+     wiki: Radar, what: "Radio echoes showed aircraft long before they could be seen."}
+  - {id: jet-fighter, name: Jet fighter, lane: air, level: 7, year: 1944, common: 1955, place: Germany, lat: 48.36, lon: 10.9,
+     wiki: Jet_aircraft, what: "Jet engines made fighters far faster than any propeller plane."}
+  - {id: stealth, name: Stealth aircraft, lane: air, level: 7, year: 1983, common: 2000, place: Nevada, lat: 37.24, lon: -116.0,
+     wiki: Stealth_aircraft, what: "Shapes and coatings that hide a plane from radar."}
+  # Rockets, gas and bombs
+  - {id: war-rocket, name: War rockets, lane: rockets, level: 4, year: 1232, common: 1400, place: Kaifeng, lat: 34.8, lon: 114.35,
+     wiki: Fire_arrow, what: "Gunpowder rockets and bombs were used in the siege of Kaifeng."}
+  - {id: mysore-rocket, name: Iron-cased rockets, lane: rockets, level: 5, year: 1780, approx: true, common: 1806, place: Mysore, lat: 12.42, lon: 76.69,
+     wiki: Mysorean_rockets, what: "Iron tubes gave rockets range; Britain copied them as the Congreve rocket."}
+  - {id: poison-gas, name: Poison gas, lane: rockets, level: 6, year: 1915, common: 1916, place: Ypres, lat: 50.85, lon: 2.88,
+     wiki: Chemical_weapons_in_World_War_I, what: "Chlorine, then phosgene and mustard gas, released on the trenches."}
+  - {id: v2, name: Ballistic missile, lane: rockets, level: 7, year: 1944, common: 1960, place: Peenemünde, lat: 54.14, lon: 13.77,
+     wiki: V-2_rocket, what: "The V-2 flew to the edge of space and fell faster than sound."}
+  - {id: atomic-bomb, name: Atomic bomb, lane: rockets, level: 8, year: 1945, place: New Mexico, lat: 33.68, lon: -106.48,
+     wiki: Trinity_(nuclear_test), what: "The first test in July 1945; Hiroshima and Nagasaki were bombed weeks later."}
+  - {id: h-bomb, name: Hydrogen bomb, lane: rockets, level: 8, year: 1952, place: Enewetak, lat: 11.55, lon: 162.35,
+     wiki: Ivy_Mike, what: "Fusion made bombs hundreds of times stronger than the first."}
+  - {id: icbm, name: Intercontinental missile, lane: rockets, level: 8, year: 1957, common: 1965, place: Baikonur, lat: 45.92, lon: 63.34,
+     wiki: Intercontinental_ballistic_missile, what: "A rocket that can carry a warhead across the world in half an hour."}
+  - {id: guided-bomb, name: Guided bomb, lane: rockets, level: 7, year: 1968, approx: true, common: 1991, place: Vietnam, lat: 21.0, lon: 105.85,
+     wiki: Laser-guided_bomb, what: "Bombs steered onto a laser spot, later by satellite."}
+  # Drones and cyber
+  - {id: armed-drone, name: Armed drone, lane: drones, level: 7, year: 2001, common: 2015, place: Afghanistan, lat: 34.5, lon: 69.2,
+     wiki: Unmanned_combat_aerial_vehicle, what: "A remotely flown aircraft that carries missiles."}
+  - {id: stuxnet, name: Cyber weapon, lane: drones, level: 7, year: 2010, place: Natanz, lat: 33.72, lon: 51.73,
+     wiki: Stuxnet, what: "Computer code that wrecked uranium centrifuges."}
+  - {id: loitering-munition, name: Loitering munition, lane: drones, level: 7, year: 2020, common: 2022, place: Nagorno-Karabakh, lat: 39.8, lon: 46.75,
+     wiki: Loitering_munition, what: "A drone that circles until it finds a target, then dives onto it."}
+  - {id: fpv-drone, name: FPV attack drone, lane: drones, level: 7, year: 2022, common: 2024, place: Ukraine, lat: 48.6, lon: 38.0,
+     wiki: First-person_view_(remote_control), what: "Cheap racing drones carrying a bomb, flown by video goggles."}
+
+# Battles where a weapon made the difference (shown on the timeline and the map).
+battles:
+  - {id: kadesh, name: Battle of Kadesh, year: -1274, lat: 34.56, lon: 36.52, weapons: [war-chariot], wiki: Battle_of_Kadesh,
+     what: "Egypt and the Hittites met with thousands of chariots, perhaps the largest chariot battle ever."}
+  - {id: motya, name: Siege of Motya, year: -397, lat: 37.87, lon: 12.47, weapons: [catapult], wiki: Siege_of_Motya,
+     what: "Dionysius of Syracuse used his new catapults to take a Carthaginian island city."}
+  - {id: hydaspes, name: Battle of the Hydaspes, year: -326, lat: 32.9, lon: 73.6, weapons: [war-elephant], wiki: Battle_of_the_Hydaspes,
+     what: "Alexander's army fought King Porus and his war elephants."}
+  - {id: carrhae, name: Battle of Carrhae, year: -53, lat: 36.87, lon: 39.03, weapons: [composite-bow, cavalry], wiki: Battle_of_Carrhae,
+     what: "Parthian horse archers destroyed a Roman army of foot soldiers."}
+  - {id: adrianople, name: Battle of Adrianople, year: 378, lat: 41.67, lon: 26.56, weapons: [cavalry], wiki: Battle_of_Adrianople,
+     what: "Gothic horsemen crushed a Roman army and killed the emperor."}
+  - {id: constantinople-678, name: Arab siege of Constantinople, year: 678, lat: 41.01, lon: 28.98, weapons: [greek-fire], wiki: Siege_of_Constantinople_(674–678),
+     what: "Greek fire burned the attacking fleet."}
+  - {id: kaifeng, name: Siege of Kaifeng, year: 1232, lat: 34.8, lon: 114.35, weapons: [war-rocket, fire-lance], wiki: Siege_of_Kaifeng_(1232),
+     what: "The Jin defended their capital against the Mongols with gunpowder bombs and fire lances."}
+  - {id: crecy, name: Battle of Crécy, year: 1346, lat: 50.26, lon: 1.88, weapons: [longbow, cannon], wiki: Battle_of_Crécy,
+     what: "English longbowmen cut down charging French knights; a few early cannon fired too."}
+  - {id: constantinople-1453, name: Fall of Constantinople, year: 1453, lat: 41.02, lon: 28.93, weapons: [cannon], wiki: Fall_of_Constantinople,
+     what: "Ottoman bombards broke walls that had stood for a thousand years."}
+  - {id: castillon, name: Battle of Castillon, year: 1453, lat: 44.85, lon: -0.04, weapons: [cannon], wiki: Battle_of_Castillon,
+     what: "French guns decided a field battle and ended the Hundred Years' War."}
+  - {id: cerignola, name: Battle of Cerignola, year: 1503, lat: 41.27, lon: 15.9, weapons: [matchlock], wiki: Battle_of_Cerignola,
+     what: "Often called the first battle won by soldiers with guns."}
+  - {id: chaldiran, name: Battle of Chaldiran, year: 1514, lat: 39.1, lon: 44.33, weapons: [matchlock, cannon], wiki: Battle_of_Chaldiran,
+     what: "Ottoman guns and musketeers beat the Safavid cavalry."}
+  - {id: panipat, name: First Battle of Panipat, year: 1526, lat: 29.39, lon: 76.97, weapons: [matchlock, cannon], wiki: First_Battle_of_Panipat,
+     what: "Babur's guns broke the Delhi Sultanate's army and founded the Mughal Empire."}
+  - {id: tenochtitlan, name: Fall of Tenochtitlan, year: 1521, lat: 19.43, lon: -99.13, weapons: [matchlock, iron-sword], wiki: Fall_of_Tenochtitlan,
+     what: "Spanish steel, guns and horses, with many thousands of local allies and smallpox, took the Aztec capital."}
+  - {id: nagashino, name: Battle of Nagashino, year: 1575, lat: 34.92, lon: 137.56, weapons: [matchlock], wiki: Battle_of_Nagashino,
+     what: "Ranks of musketeers firing in turn behind fences beat the famous Takeda cavalry."}
+  - {id: gravelines, name: Battle of Gravelines, year: 1588, lat: 51.0, lon: 2.1, weapons: [gun-ship], wiki: Battle_of_Gravelines,
+     what: "English ships fought the Spanish Armada with their guns at range, not by boarding."}
+  - {id: breitenfeld, name: Battle of Breitenfeld, year: 1631, lat: 51.4, lon: 12.4, weapons: [field-artillery], wiki: Battle_of_Breitenfeld_(1631),
+     what: "Gustavus Adolphus's light, mobile guns helped the Swedes win."}
+  - {id: hampton-roads, name: Battle of Hampton Roads, year: 1862, lat: 36.98, lon: -76.33, weapons: [ironclad], wiki: Battle_of_Hampton_Roads,
+     what: "The first fight between two ironclads; wooden warships were finished."}
+  - {id: koniggratz, name: Battle of Königgrätz, year: 1866, lat: 50.29, lon: 15.75, weapons: [breech-rifle], wiki: Battle_of_Königgrätz,
+     what: "Prussian breech-loaders fired several times faster than the Austrians' muzzle-loaders."}
+  - {id: omdurman, name: Battle of Omdurman, year: 1898, lat: 15.69, lon: 32.48, weapons: [machine-gun], wiki: Battle_of_Omdurman,
+     what: "Maxim guns and rifles killed about 12,000 Sudanese fighters; the British lost fewer than 50."}
+  - {id: tsushima, name: Battle of Tsushima, year: 1905, lat: 34.5, lon: 129.6, weapons: [dreadnought, rifled-gun], wiki: Battle_of_Tsushima,
+     what: "Japan's modern fleet destroyed Russia's, the battle that led to the all-big-gun battleship."}
+  - {id: ypres-1915, name: Second Battle of Ypres, year: 1915, lat: 50.85, lon: 2.88, weapons: [poison-gas], wiki: Second_Battle_of_Ypres,
+     what: "The first large poison-gas attack."}
+  - {id: flers, name: Battle of Flers–Courcelette, year: 1916, lat: 50.06, lon: 2.75, weapons: [tank], wiki: Battle_of_Flers–Courcelette,
+     what: "Tanks went into battle for the first time."}
+  - {id: britain-1940, name: Battle of Britain, year: 1940, lat: 51.5, lon: -0.12, weapons: [radar, warplane], wiki: Battle_of_Britain,
+     what: "Radar and fighters held off the German air force."}
+  - {id: midway, name: Battle of Midway, year: 1942, lat: 28.2, lon: -177.35, weapons: [carrier], wiki: Battle_of_Midway,
+     what: "A sea battle fought by aircraft; the fleets never saw each other."}
+  - {id: hiroshima, name: Hiroshima, year: 1945, lat: 34.39, lon: 132.45, weapons: [atomic-bomb], wiki: Atomic_bombings_of_Hiroshima_and_Nagasaki,
+     what: "One bomb destroyed a city; Nagasaki followed three days later."}
+  - {id: gulf-1991, name: Gulf War air campaign, year: 1991, lat: 33.3, lon: 44.4, weapons: [guided-bomb, stealth], wiki: Gulf_War_air_campaign,
+     what: "Guided bombs and stealth aircraft hit targets with an accuracy never seen before."}
+  - {id: karabakh-2020, name: Second Nagorno-Karabakh War, year: 2020, lat: 39.8, lon: 46.75, weapons: [loitering-munition, armed-drone], wiki: Second_Nagorno-Karabakh_War,
+     what: "Drones destroyed tanks and air defences, a war won largely from the air."}
+  - {id: ukraine-drones, name: Drone war in Ukraine, year: 2022, lat: 48.6, lon: 38.0, weapons: [fpv-drone], wiki: Aerial_warfare_in_the_Russo-Ukrainian_war,
+     what: "Both sides fly hundreds of thousands of cheap drones a year."}
+
+# Aotearoa: from taiaha and patu to the musket and the gunfighter pā.
+aotearoa:
+  intro: >-
+    Before muskets, Māori fought hand to hand with taiaha (long staffs), patu and mere (short clubs of stone, bone and
+    pounamu) and spears, from pā on hilltops and headlands. From about 1807, iwi who traded flax, pork and potatoes for
+    muskets gained a huge advantage. In the Musket Wars, mostly between 1818 and the early 1830s, thousands were killed
+    and many more driven from their land; estimates vary, but the toll may have been higher than New Zealand's 18,000 dead
+    in the First World War, out of perhaps 100,000 people. The killing slowed once muskets had spread to every side. In the New Zealand Wars of the 1840s
+    to 1870s, Māori built gunfighter pā with trenches, bunkers and low earth walls that British guns could not easily break.
+  links:
+    - {label: "The Musket Wars (Wikipedia)", href: "https://en.wikipedia.org/wiki/Musket_Wars"}
+    - {label: "New Zealand Wars (Wikipedia)", href: "https://en.wikipedia.org/wiki/New_Zealand_Wars"}
+    - {label: "Musket Wars (NZ History)", href: "https://nzhistory.govt.nz/war/musket-wars/overview"}
+    - {label: "New Zealand's 19th-century wars (NZ History)", href: "https://nzhistory.govt.nz/war/new-zealands-19th-century-wars"}
+  events:
+    - {year: 1807, title: Moremonui, lat: -35.76, lon: 173.55, wiki: Battle_of_Moremonui,
+       what: "Ngāti Whātua defeated a Ngāpuhi war party that had a few muskets: one of the first battles with muskets."}
+    - {year: 1821, title: Hongi Hika returns with muskets, lat: -35.27, lon: 173.95, wiki: Hongi_Hika,
+       what: "Back from England and Sydney, the Ngāpuhi leader brought several hundred muskets."}
+    - {year: 1821, title: Mauinaina pā, lat: -36.9, lon: 174.88, wiki: Panmure,_New_Zealand,
+       what: "Ngāpuhi took the Ngāti Pāoa pā at Tāmaki; many hundreds were killed."}
+    - {year: 1822, title: Matakitaki pā, lat: -38.02, lon: 175.33, wiki: Pōtatau_Te_Wherowhero,
+       what: "Ngāpuhi muskets overwhelmed a crowded Waikato pā."}
+    - {year: 1823, title: Mokoia Island, lat: -38.08, lon: 176.29, wiki: Mokoia_Island,
+       what: "Ngāpuhi carried waka overland to attack Te Arawa on their island in Lake Rotorua."}
+    - {year: 1822, title: Te Rauparaha's migration south, lat: -40.85, lon: 174.92, wiki: Te_Rauparaha,
+       what: "Ngāti Toa moved to Kāpiti and, with muskets, came to control much of the lower North Island."}
+    - {year: 1831, title: Kaiapoi pā, lat: -43.37, lon: 172.66, wiki: Kaiapoi_Pā,
+       what: "Te Rauparaha's forces took the great Ngāi Tahu pā after a long siege."}
+    - {year: 1835, title: Invasion of the Chatham Islands, lat: -43.95, lon: -176.55, wiki: Moriori,
+       what: "Ngāti Mutunga and Ngāti Tama arrived armed and enslaved and killed many of the peaceful Moriori."}
+    - {year: 1845, title: Ōhaeawai, lat: -35.35, lon: 173.88, wiki: Battle_of_Ōhaeawai,
+       what: "A British storming party was cut down at a gunfighter pā built by Te Ruki Kawiti."}
+    - {year: 1846, title: Ruapekapeka, lat: -35.54, lon: 174.1, wiki: Battle_of_Ruapekapeka,
+       what: "Kawiti's pā had trenches and shelters that stood up to two weeks of shelling."}
+    - {year: 1863, title: Rangiriri, lat: -37.43, lon: 175.13, wiki: Battle_of_Rangiriri,
+       what: "A Waikato pā held off repeated British assaults before surrendering."}
+    - {year: 1864, title: Gate Pā, lat: -37.71, lon: 176.15, wiki: Tauranga_campaign,
+       what: "The British were thrown back from Pukehinahina with heavy losses despite a huge bombardment."}

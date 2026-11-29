@@ -7,6 +7,7 @@ import BigCycles from "@/components/cycles/BigCycles";
 import { AgeOfEmpires, WhoRuled } from "@/components/long/Empires";
 import LongCharts, { useLongOverview } from "@/components/long/LongCharts";
 import { Cycle, Factors, ThenAndNow } from "@/components/long/Order";
+import Weapons from "@/components/long/Weapons";
 import WorldYearMap from "@/components/long/WorldYearMap";
 import type { LongOverview } from "@/lib/api";
 import { yl } from "@/lib/long";
@@ -23,6 +24,7 @@ const TABS = [
   { id: "cycle", label: "The cycle" },
   { id: "bigcycles", label: "Big cycles" },
   { id: "voyages", label: "Voyages" },
+  { id: "weapons", label: "Weapons" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -57,8 +59,9 @@ function LongPage() {
       {tab === "cycle" && <Cycle o={o} />}
       {tab === "bigcycles" && <BigCycles />}
       {tab === "voyages" && <Voyages o={o} />}
+      {tab === "weapons" && <Weapons />}
       <p className="caption">
-        Borders: Seshat Global History Databank, Cliopatria (CC BY 4.0). Long-run figures: Our World in Data from HYDE, the Maddison
+        Borders: Seshat Global History Databank, Cliopatria (CC BY 4.0). Weapons: Seshat (CC BY-NC-SA 4.0) and a typed-in catalogue. Long-run figures: Our World in Data from HYDE, the Maddison
         Project and others (CC BY 4.0). Events: Wikidata (CC0) and NOAA&apos;s natural hazards database. Years before AD 1 are BC;
         there is no year 0. The main <Link href="/">Map</Link> has a &quot;World in year…&quot; layer, and each country page a
         Long view card. Switches and limits: <Link href="/settings#long-history">Settings &gt; Long history</Link>.
