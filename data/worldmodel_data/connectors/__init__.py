@@ -35,7 +35,7 @@ from worldmodel_data.connectors.statsnz import StatsNZ
 from worldmodel_data.connectors.laws import WBL, GunPolicy, NagerHolidays, RulesCurated, UNODCCrime, WorldPolicy, WorldPrisonBrief
 from worldmodel_data.connectors.layers import GEMFaults, GVPVolcanoes, PlatesBird, USGSEarthquakes
 from worldmodel_data.connectors.migration import UNHCR, UNIMS
-from worldmodel_data.connectors.land import CouncilTrees, GFWTreeCover, GHSLUrbanCentres, HYDELand, NZForestry, NZLCDB
+from worldmodel_data.connectors.land import CouncilTrees, GFWTreeCover, GHSLPopGrid, GHSLUrbanCentres, HYDELand, NZForestry, NZLCDB
 from worldmodel_data.connectors.nature import (PSMSL, UNSDG, WDPA, BerkeleyEarth, EPPOPests, GRIIS, IUCNRedList, KoppenBeck,
                                                 NatureCurated, NDGAIN, WAHISOutbreaks)
 from worldmodel_data.connectors.house_prices import ABSDwellings, NZPropertySales
@@ -87,7 +87,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     BITRESeaFreight, WorldPortIndex, ShippingLanes, OurAirports, AirportTraffic, EurostatWaterways,
     TAICInquiries, TransportCurated,
     UNESCOHeritage, UNTourism, WEFTTDI, NZTourism, HydroSHEDS, Waterways, SubmarineCables, GEMInfrastructure, NERailways,
-    HYDELand, GHSLUrbanCentres, GFWTreeCover, CouncilTrees, NZLCDB, NZForestry,
+    HYDELand, GHSLUrbanCentres, GHSLPopGrid, GFWTreeCover, CouncilTrees, NZLCDB, NZForestry,
     Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, OECDCLI, FREDCycle,
     USCensusPEP, USACS, BEARegional, USUnemployment, BLSLAUSCounty, FHFAHPI, MITElections, MITCountyElections,
     CountyHealthRankings, EIASEDS, USShapes, NEAdmin1, USDANASS, UNSDEnergy, EurostatPowerTrade,

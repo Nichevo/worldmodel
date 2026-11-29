@@ -651,6 +651,8 @@ export default function SettingsPage() {
           on={s.land_history_fetch} set={(v) => save({ land_history_fetch: v })} />
         <Toggle label="City outlines (GHSL urban centres)" hint="One download of about 60 MB a year. Off: no city outlines layer, no city size comparison and no built-up area on city pages."
           on={s.land_cities_fetch} set={(v) => save({ land_cities_fetch: v })} />
+        <Toggle label="Population grid (GHSL)" hint="People in every 1 km square of the world (2025), added up for the map's Population grid layer, so spikes can show where people live inside each country. One download of a few hundred MB a year; about 20 MB kept. Off: no Population grid layer."
+          on={s.pop_grid_fetch} set={(v) => save({ pop_grid_fetch: v })} />
         <Toggle label="Tree cover and street trees" hint="Global Forest Watch's country file once a year, and council tree lists (Auckland, Wellington, Christchurch, Palmerston North, Hastings, New Plymouth, Waipā; pages of 2,000, a second apart, twice a year). Off: no tree cover loss charts and no street trees layer."
           on={s.land_trees_fetch} set={(v) => save({ land_trees_fetch: v })} />
         <Toggle label="Overseas tree lists too" hint="Also Sydney, Melbourne and New York (about 900,000 trees, roughly 150 MB stored). Off: only New Zealand councils' lists (and any you save by hand)."

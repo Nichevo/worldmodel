@@ -204,6 +204,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gfp_pages_per_refresh: 12,
   land_history_fetch: true,
   land_cities_fetch: true,
+  pop_grid_fetch: true,
   land_trees_fetch: true,
   council_trees_overseas: true,
   land_nz_fetch: true,

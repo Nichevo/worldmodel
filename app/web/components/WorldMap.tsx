@@ -559,7 +559,7 @@ export default function WorldMap({
     };
     // The city dot under the pointer, if any: its city id.
     const cityAt = (pt: maplibregl.Point): string | null => {
-      const ids = ["ov-points", "ov-major_cities", "ov-city_stress"].filter((id) => m.getLayer(id));
+      const ids = ["ov-points", "ov-major_cities", "ov-city_stress", "ov-towns"].filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
       const id = f?.properties?.city;
@@ -574,7 +574,7 @@ export default function WorldMap({
     let pending: ReturnType<typeof setTimeout> | undefined;
     // Measure distance (the ruler button): while it is on, clicks lay out the route instead.
     const measure = new MeasureTool(m, (pt) => {
-      const ids = ["ov-points", "ov-major_cities", "ov-city_stress"].filter((id) => m.getLayer(id));
+      const ids = ["ov-points", "ov-major_cities", "ov-city_stress", "ov-towns"].filter((id) => m.getLayer(id));
       const f = ids.length ? m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0] : undefined;
       const g = f?.geometry;
       return g && g.type === "Point" ? { lng: g.coordinates[0], lat: g.coordinates[1], name: String(f.properties?.name ?? "") } : null;

@@ -30,6 +30,11 @@ nz_lcdb
     and by region (when a regional council boundary file is saved beside it), the area that
     changed from each class to each other between surveys, and a map of the changes.
 
+ghsl_pop
+    GHS-POP R2023A (European Commission JRC), people in every 30 arc-second square for 2025,
+    added up into 1°, 0.25° and 0.1° squares for the map's population grid layer (geo_features
+    layer pop_grid, rank = the grid).
+
 nz_forestry
     New Zealand forestry and farm-to-forest tables saved by hand (MPI National Exotic Forest
     Description, new planting, Emissions Trading Scheme forest registrations, whole farms sold
@@ -478,6 +483,99 @@ class GHSLUrbanCentres(Connector):
         if geo:
             self.history_queries = {"geo_features": stage_geo(con, geo)}
         log.info("ghsl_ucdb: %s urban centres, %s with outlines", len(centres), len(geo))
+        return Rows().stage(con, self.source_id, vintage)
+
+
+# ----------------------------------------------------------------------------- GHSL population grid
+# GHS-POP R2023A: people in every 30 arc-second square (about 1 km), here for 2025. Read a band at a
+# time (never the whole 3.7 GB grid at once) and added up into three grids of map points: 1° squares
+# for the whole world, 0.25° from about a region's zoom, and 0.1° (only squares of 1,000 people or
+# more) closer in. Stored as geo_features layer pop_grid, rank = the grid (1, 2, 3).
+POP_GRID_URLS = [
+    _GHSL + "GHS_POP_GLOBE_R2023A/GHS_POP_E2025_GLOBE_R2023A_4326_30ss/V1-0/GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.zip",
+]
+POP_GRIDS = [(1, 1.0, 1), (2, 0.25, 1), (3, 0.1, 1000)]  # rank, square size in degrees, fewest people kept
+
+
+def pop_grid_cells(path: Path, grids=POP_GRIDS) -> list[tuple[int, float, float, float]]:
+    """(rank, lon, lat, people) for every square with people, from a population GeoTIFF in degrees."""
+    import numpy as np
+    import rasterio
+    from rasterio.windows import Window
+
+    out = []
+    with rasterio.open(path) as src:
+        t = src.transform
+        px = abs(t.a)
+        ks = {rank: max(1, round(size / px)) for rank, size, _ in grids}
+        step = math.lcm(*ks.values())  # rows a band: whole squares of every grid
+        nodata = src.nodata
+        for r0 in range(0, src.height, step):
+            h = min(step, src.height - r0)
+            a = src.read(1, window=Window(0, r0, src.width, h)).astype("float64")
+            if nodata is not None:
+                a[a == nodata] = 0
+            a[~np.isfinite(a) | (a < 0)] = 0
+            if not a.any():
+                continue
+            for rank, _, least in grids:
+                k = ks[rank]
+                hh, ww = (h // k) * k, (src.width // k) * k
+                if not hh:
+                    continue
+                sums = a[:hh, :ww].reshape(hh // k, k, ww // k, k).sum(axis=(1, 3))
+                for i, j in zip(*np.nonzero(sums >= max(least, 0.5))):
+                    lon = t.c + (j * k + k / 2) * t.a
+                    lat = t.f + (r0 + i * k + k / 2) * t.e
+                    out.append((rank, round(lon, 4), round(lat, 4), float(sums[i, j])))
+    return out
+
+
+class GHSLPopGrid(Connector):
+    source_id = "ghsl_pop"
+    switch = "pop_grid_fetch"
+    fetch_every_days = 365
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return "R2023A"
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        m = re.search(r"R(20\d\d)A", " ".join(p.name for p in files))
+        return f"R{m[1]}A" if m else None
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        last = None
+        for url in POP_GRID_URLS:
+            try:
+                self.get(url, raw_dir / url.rsplit("/", 1)[-1], timeout=1800)
+                return url
+            except ConnectorError as exc:
+                last = exc
+                log.warning("ghsl_pop: %s not fetched (%s)", url, exc)
+        raise ConnectorError(f"ghsl_pop: the population grid could not be downloaded ({last})")
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        tmp = Path(tempfile.mkdtemp(prefix="ghslpop_"))
+        try:
+            tifs = [p for p in raw_dir.iterdir() if p.suffix.lower() in (".tif", ".tiff")]
+            for z in raw_dir.glob("*.zip"):
+                if not tifs:
+                    tifs = _unzip(z, (".tif", ".tiff"), tmp)
+            if not tifs:
+                raise ConnectorError(f"ghsl_pop: no population GeoTIFF in {raw_dir}")
+            cells = pop_grid_cells(sorted(tifs, key=lambda p: -p.stat().st_size)[0])
+        finally:
+            import shutil
+
+            shutil.rmtree(tmp, ignore_errors=True)
+        if not cells:
+            raise ConnectorError("ghsl_pop: the grid held no people")
+        size = {rank: s for rank, s, _ in POP_GRIDS}
+        geo = [("pop_grid", f"{rank}:{lon}:{lat}", "", rank, {"people": round(people), "deg": size[rank]}, [],
+                {"type": "Point", "coordinates": [lon, lat]}) for rank, lon, lat, people in cells]
+        self.history_queries = {"geo_features": stage_geo(con, geo)}
+        log.info("ghsl_pop: %s squares with people (%s)", len(geo),
+                 ", ".join(f"{s}°: {sum(1 for c in cells if c[0] == r):,}" for r, s, _ in POP_GRIDS))
         return Rows().stage(con, self.source_id, vintage)
 
 
@@ -1114,6 +1212,7 @@ __all__ = [
     "NZLCDB",
     "CouncilTrees",
     "GFWTreeCover",
+    "GHSLPopGrid",
     "GHSLUrbanCentres",
     "HYDELand",
     "NZForestry",
