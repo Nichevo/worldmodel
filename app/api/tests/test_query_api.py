@@ -238,3 +238,85 @@ def test_options(client):
     plants = next(x for x in got["layers"] if x["id"] == "power_plants")
     assert plants["count"] == 8 and "Coal" in plants["categories"] and plants["size"]["unit"] == "MW"
     assert got["has_cities"] is True
+
+
+# ----------------------------------------------------------------------------- part 2: years, events, alerts, public API
+def test_which_years_did_inflation_pass(client):
+    p = parse(client, "which years did NZ inflation pass 5%")
+    sp = p["spec"]
+    assert sp["list"] == "years" and sp["in"] == ["NZL"] and p["unused"] == []
+    assert sp["where"] == [{"field": {"f": "ind:inflation", "year": "latest"}, "op": ">", "value": 5.0}]
+    got = run(client, sp)
+    assert got["total"] > 0 and all(r["ind:inflation"] > 5 for r in got["rows"])
+    assert [c["key"] for c in got["columns"]][:2] == ["name", "year"]
+    years = [r["year"] for r in got["rows"]]
+    assert years == sorted(years)  # oldest first
+    assert got["title"].startswith("Years in New Zealand")
+
+
+def test_years_with_events_and_against_another_country(client):
+    sp = parse(client, "years when NZ and Australia had a recession since 1980")["spec"]
+    assert sp["where"] == [{"field": {"f": "event:recession"}, "op": ">", "value": 0.0}] and sp["span"]["from"] == 1980
+    got = run(client, sp)
+    assert got["rows"] and all(r["event:recession"] >= 1 and r["year"] >= 1980 for r in got["rows"])
+    none = run(client, parse(client, "which years did the UK not have a recession between 2000 and 2020")["spec"])
+    assert none["rows"] and all(r["event:recession"] == 0 and 2000 <= r["year"] <= 2020 for r in none["rows"])
+    assert "no recessions going on" in none["title"]
+    vs = parse(client, "years when NZ inflation was above Australia")["spec"]
+    assert vs["in"] == ["NZL"] and vs["where"][0]["vs"] == {"entity": "AUS"}
+    got = run(client, {**vs, "show": [{"f": "ind:inflation"}]})
+    aus = {r["year"]: r["ind:inflation"] for r in run(client, {"list": "years", "in": ["AUS"], "show": [{"f": "ind:inflation"}]})["rows"]}
+    assert got["rows"] and all(r["ind:inflation"] > aus[r["year"]] for r in got["rows"])
+    assert client.post("/api/v1/query/run", json={"spec": {"list": "years"}}).status_code == 422  # which place?
+
+
+def test_events_lists(client):
+    sp = parse(client, "leaders of the UK and the US")["spec"]
+    assert sp["list"] == "events" and sp["in"] == ["GBR", "USA"]
+    got = run(client, sp)
+    assert got["title"].startswith("Heads of state and government")
+    assert {r["category"] for r in got["rows"]} == {"Heads of state and government"}
+    assert {"name", "country", "category", "year"} <= {c["key"] for c in got["columns"]}
+    sp = parse(client, "coups by country since 2000")["spec"]
+    assert sp["group"] == ["country"] and sp["span"] == {"from": 2000, "to": None}
+    got = run(client, sp)
+    assert got["rows"] and all(r["t:count"] >= 1 for r in got["rows"])
+    sp = parse(client, "wars with more than 1000 deaths in the 1990s")["spec"]
+    assert {"field": {"f": "prop:deaths"}, "op": ">", "value": 1000.0} in sp["where"] and sp["span"] == {"from": 1990, "to": 1999}
+    assert run(client, sp)["total"] >= 0
+    bad = client.post("/api/v1/query/run", json={"spec": {"list": "events", "area": {"kind": "circle", "lon": 1, "lat": 1, "km": 5}}})
+    assert bad.status_code == 422
+
+
+def test_alerts_on_the_briefing(client):
+    item = client.post("/api/v1/queries", json={"name": "Big coal", "text": "", "spec": {
+        "list": "layer:power_plants", "where": [{"field": {"f": "size"}, "op": ">", "value": 2000}]}}).json()
+    assert item["alert"] is False
+    assert client.post(f"/api/v1/queries/{item['id']}/alert", json={"on": True}).json()["alert"] is True
+    cards = client.get("/api/v1/briefing").json()["lanes"]["happening"]
+    assert not any(c["key"] == f"query:{item['id']}" for c in cards)  # nothing changed since switching it on
+    client.put(f"/api/v1/queries/{item['id']}", json={"name": "Big coal", "text": "", "alert": True, "spec": {
+        "list": "layer:power_plants", "where": [{"field": {"f": "size"}, "op": ">", "value": 900}]}})
+    card = next(c for c in client.get("/api/v1/briefing").json()["lanes"]["happening"] if c["key"] == f"query:{item['id']}")
+    assert "new" in card["title"] and "Huntly" in card["detail"] and card["href"] == f"/query?saved={item['id']}"
+    client.post(f"/api/v1/queries/{item['id']}/look")  # looking clears it
+    assert not any(c["key"] == f"query:{item['id']}" for c in client.get("/api/v1/briefing").json()["lanes"]["happening"])
+
+
+def test_public_api_query_and_client(client):
+    assert client.get("/api/public/v1/query", params={"q": "power stations in NZ"}).status_code == 403  # off by default
+    client.put("/api/v1/settings", json={"api_public_on": True})
+    got = client.get("/api/public/v1/query", params={"q": "power stations in NZ above 500 MW"}).json()
+    assert [r["name"] for r in got["rows"]] == ["Huntly", "Manapouri"] and got["read_as"] and "_lat" not in got["rows"][0]
+    again = client.post("/api/public/v1/query", json={"spec": got["spec"]}, params={"limit": 1}).json()
+    assert len(again["rows"]) == 1 and again["total"] == 2
+    from worldmodel_client import Client
+    wm = Client(http=TestClient(main.app, base_url="http://testserver/api/public/v1"))
+    assert wm.query("which years did NZ inflation pass 5%")["total"] > 0
+    saved = client.post("/api/v1/queries", json={"name": "NZ plants", "text": "", "spec": got["spec"]}).json()
+    assert wm.saved_queries()[0]["id"] == saved["id"] and wm.saved_query(saved["id"])["total"] == 2
+    mcp = pytest.importorskip("mcp")
+    assert mcp
+    import asyncio
+    from worldmodel_client.mcp_server import build
+    assert {"query", "saved_queries"} <= {t.name for t in asyncio.run(build(wm).list_tools())}

@@ -22,6 +22,7 @@ from typing import Callable
 from worldmodel_contract import layer_details as layers
 from worldmodel_contract import openquery as spec_mod
 from worldmodel_contract.openquery import SpecError, key, parse_key
+from worldmodel_contract.schema import EVENT_KINDS
 
 from worldmodel_api import hazards, userdata
 from worldmodel_api import layer_details as layer_info
@@ -165,6 +166,10 @@ def _base(q: Q, sp: dict, build: str, live, country_of) -> tuple[list[dict], dic
                         "_up": [r["entity_id"], *chain, top], "level": r["level"],
                         "parent": names.get(r["parent_id"], r["parent_id"]), "_lat": None, "_lon": None})
         return out, info
+    if subject == "years":
+        return _year_rows(q, sp, info, build)
+    if subject == "events":
+        return _event_rows(q, sp, info)
     if subject == "cities":
         info.update(one="city", many="cities", source="geonames")
         if not _has(q, "cities"):
@@ -193,6 +198,71 @@ def _base(q: Q, sp: dict, build: str, live, country_of) -> tuple[list[dict], dic
         src = q("SELECT any_value(source_id) AS s FROM layer_items WHERE layer_id = ?", [layer_id])
         info["source"] = src[0]["s"] if src else None
     return list(seen.values()), info
+
+
+# The events list is shaped like a map layer: a kind of event to group by and filter on, and its own facts.
+EVENTS_LAYER = layers.LayerDetail("events", "event", "events", "events", "history", None, ("kind", "Kind of event"),
+                                  (("subkind", "Detail"), ("deaths", "Deaths"), ("place", "Place"), ("end", "Ended"),
+                                   ("measure", "Size"), ("detail", "Note")), indicators=False)
+EVENT_WORDS = {k: v for k, v in EVENT_KINDS.items()}
+
+
+def _year_rows(q: Q, sp: dict, info: dict, build: str) -> tuple[list[dict], dict]:
+    """One row per year for each place asked for (a group as itself, not its members)."""
+    info.update(one="year", many="years")
+    if not sp["in"]:
+        raise SpecError("say which place the years are for: “years when New Zealand…”")
+    ids: list[str] = []
+    for i in sp["in"]:
+        ids += sorted(group_members(q, i, 1, build)) if i.startswith(GROUP_PREFIX) else [i]
+    ids = list(dict.fromkeys(ids))
+    if len(ids) > spec_mod.MAX_YEAR_PLACES:
+        raise SpecError(f"a years list covers at most {spec_mod.MAX_YEAR_PLACES} places")
+    names = {r["entity_id"]: r["short_name"] for r in q(
+        f"SELECT entity_id, short_name FROM entities WHERE entity_id IN ({', '.join('?' * len(ids))})", ids)}
+    inds = [f["f"][4:] for f in spec_mod.fields(sp) if f["f"].startswith("ind:")]
+    lo, hi = 1960, date.today().year
+    if inds:
+        got = q(f"""SELECT min(year(period_start)) AS lo, max(year(period_start)) AS hi FROM series
+                   WHERE status = 'E' AND entity_id IN ({', '.join('?' * len(ids))})
+                   AND indicator_id IN ({', '.join('?' * len(inds))})""", [*ids, *inds])
+        if got and got[0]["lo"] is not None:
+            lo, hi = got[0]["lo"], got[0]["hi"]
+    span = sp.get("span") or {}
+    lo = span.get("from") or lo
+    hi = span.get("to") or hi
+    if hi - lo > 1200:
+        lo = hi - 1200
+    rows = [{"_id": f"{e}:{y}", "name": names.get(e, e), "_entity": e, "_country": e, "year": y, "_lat": None, "_lon": None}
+            for e in ids for y in range(lo, hi + 1)]
+    return rows, info
+
+
+def _event_rows(q: Q, sp: dict, info: dict) -> tuple[list[dict], dict]:
+    """Dated events, one row for each country an event belongs to."""
+    info.update(one="event", many="events", layer=EVENTS_LAYER)
+    if not _has(q, "events"):
+        return [], info
+    span = sp.get("span") or {}
+    where, params = ["start_date IS NOT NULL"], []
+    if span.get("from"):  # going on at some point in the years asked for
+        where.append("year(coalesce(end_date, start_date)) >= ?")
+        params.append(span["from"])
+    if span.get("to"):
+        where.append("year(start_date) <= ?")
+        params.append(span["to"])
+    rows = []
+    for r in q(f"""SELECT event_id, entity_id, kind, subkind, title, start_date, end_date, deaths, size, size_unit,
+                   place, url, detail, source_id FROM events WHERE {' AND '.join(where)}""", params):
+        measure = f"{r['size']:g} {r['size_unit'] or ''}".strip() if r["size"] is not None else None
+        rows.append({"_id": f"{r['event_id']}|{r['entity_id']}", "name": r["title"] or EVENT_KINDS.get(r["kind"], r["kind"]),
+                     "_entity": r["entity_id"], "_country": r["entity_id"], "_lat": None, "_lon": None,
+                     "category": EVENT_KINDS.get(r["kind"], r["kind"]), "year": r["start_date"].year, "_url": r["url"],
+                     "_source": r["source_id"],
+                     "_props": {"subkind": r["subkind"], "deaths": r["deaths"], "place": r["place"], "detail": r["detail"],
+                                "end": r["end_date"].year if r["end_date"] else None, "measure": measure,
+                                "start": r["start_date"].isoformat()}})
+    return rows, info
 
 
 def _has(q: Q, table: str) -> bool:
@@ -233,6 +303,32 @@ class Figures:
             out = {}
             for r in self.q(sql, params):
                 out[r["id"]] = (r["value"], r["year"], r.get("base"), r.get("base_year"))
+            self._got[k] = out
+        return self._got[k]
+
+    def yearly(self, f: dict) -> dict:
+        """Every year's figure: {(id, year): value}."""
+        k = "yearly|" + f["f"] + "~" + (f.get("source") or "")
+        if k not in self._got:
+            ind = f["f"].split(":", 1)[1]
+            if not self.meta(ind):
+                raise SpecError(f"there is no indicator {ind!r}")
+            sql, params = spec_mod.yearly_sql(ind, f.get("source"))
+            self._got[k] = {(r["id"], r["year"]): r["value"] for r in self.q(sql, params)}
+        return self._got[k]
+
+    def event_years(self, kind: str) -> dict:
+        """How many events of a kind each place had going on in each year: {(id, year): n}."""
+        k = "events|" + kind
+        if k not in self._got:
+            out: dict = defaultdict(int)
+            if _has(self.q, "events"):
+                this = date.today().year
+                for r in self.q("""SELECT entity_id, year(start_date) AS a, year(coalesce(end_date, start_date)) AS b,
+                                   end_date IS NULL AND kind IN ('leader', 'conflict') AS open FROM events
+                                   WHERE kind = ? AND start_date IS NOT NULL""", [kind]):
+                    for y in range(r["a"], (this if r["open"] else r["b"]) + 1):
+                        out[(r["entity_id"], y)] += 1
             self._got[k] = out
         return self._got[k]
 
@@ -326,7 +422,11 @@ def run(q: Q, raw: dict, build: str, live=None, country_of=None, everything: boo
     # the day groups are read on: a fixed year asked for, else today
     years = [int(f["year"][2:]) for f in spec_mod.fields(sp) if f.get("year", "").startswith("y:")]
     on = date(years[0], 12, 31) if years else date.today()
-    if sp["in"]:
+    if sp["list"] in ("years", "events") and sp["near"]:
+        raise SpecError(f"{info['many'].capitalize()} have no place on the map, so “near” doesn't work for them")
+    if sp["list"] in ("years", "events") and sp["area"]:
+        raise SpecError(f"{info['many'].capitalize()} have no place on the map to draw round; use “in” with countries instead")
+    if sp["in"] and sp["list"] != "years":  # a years list is already the places asked for
         want = expand(q, sp["in"], on, depth, build)
         rows = [r for r in rows if _in(r, want)]
     if sp["not_in"]:
@@ -359,7 +459,7 @@ def run(q: Q, raw: dict, build: str, live=None, country_of=None, everything: boo
         res = [ck(r) for ck in checks]
         if all(x is True for x in res):
             kept.append(r)
-        elif not any(x is False for x in res):
+        elif not any(x is False for x in res) and sp["list"] != "years":  # a year with no figure is not news
             missing.append(r["name"])
     rows = kept
 
@@ -381,7 +481,12 @@ def run(q: Q, raw: dict, build: str, live=None, country_of=None, everything: boo
     total = len(out_rows)
     _sort(sp, out_rows, columns, info)
     shown = out_rows if everything else out_rows[: sp["limit"]]
-    sources = sorted({s for s in [info.get("source"), *(fig.source(f) for f in need if f["f"].startswith(("ind:", "city:")))] if s})
+    if sp["list"] == "events":
+        info["source"] = None
+        notes_src = sorted({r.get("_source") for r in rows if r.get("_source")})
+    else:
+        notes_src = []
+    sources = sorted({s for s in [info.get("source"), *notes_src, *(fig.source(f) for f in need if f["f"].startswith(("ind:", "city:")))] if s})
     result = {"spec": sp, "columns": columns, "rows": shown, "total": total, "shown": len(shown),
               "missing": {"count": len(missing), "names": sorted(missing)[:30]}, "notes": notes, "sources": sources,
               "what": {"one": info["one"], "many": info["many"], "kind": "items" if sp["list"].startswith("layer:") else sp["list"]},
@@ -510,11 +615,18 @@ def _label(f: dict, info: dict, fig: Figures, money: Money) -> dict:
             unit, dec, is_money = ("points" if _is_pct(unit) else "%"), 1, False
         elif y.startswith("within:"):
             label += f" (no older than {y[7:]} years)"
-        if name.startswith("ind:") and info["kind"] not in ("countries", "regions"):
+        if name.startswith("ind:") and info["kind"] not in ("countries", "regions", "years"):
             label += " (country)"
         if f.get("source"):
             label += f" [{f['source']}]"
         return {"label": label, "unit": money.unit(unit) if is_money else unit, "decimals": dec, "money": is_money, "kind": "num"}
+    if name.startswith("event:"):
+        kind = name[6:]
+        if kind not in EVENT_KINDS:
+            raise SpecError(f"there is no kind of event {kind!r}")
+        if info["kind"] != "years":
+            raise SpecError("counting events works in a years list (“years when New Zealand had a recession”)")
+        return {"label": EVENT_KINDS[kind], "unit": "", "decimals": 0, "kind": "num"}
     if name == "size":
         s = d.size if d else None
         if s is None:
@@ -530,7 +642,7 @@ def _label(f: dict, info: dict, fig: Figures, money: Money) -> dict:
     fixed = {"name": ("Name", "text"), "country": ("Country", "text"), "lat": ("Latitude", "num"), "lon": ("Longitude", "num"),
              "population": ("People", "num"), "capital": ("Capital", "text"), "admin1": ("State or region", "text"),
              "level": ("Kind of region", "text"), "parent": ("Part of", "text"), "distance": ("From the centre", "num"),
-             "near": ("Nearest", "text")}
+             "near": ("Nearest", "text"), "year": ("Year", "num")}
     lab, kind = fixed.get(name, (name, "text"))
     return {"label": lab, "unit": "km" if name == "distance" else "", "kind": kind, "decimals": 1 if name in ("distance", "lat", "lon") else 0}
 
@@ -538,6 +650,25 @@ def _label(f: dict, info: dict, fig: Figures, money: Money) -> dict:
 def _fill(f: dict, rows: list[dict], info: dict, fig: Figures, money: Money, lab: dict) -> None:
     """Put the field's value (and year) on each row under its key."""
     k, name = key(f), f["f"]
+    if name.startswith("ind:") and info["kind"] == "years":
+        vals = fig.yearly(f)
+        pct = _is_pct(fig.meta(name[4:]).get("unit", ""))
+        y = f.get("year", "latest")
+        back = int(y[4:]) if y.startswith("chg:") else None
+        for r in rows:
+            v = vals.get((r["_entity"], r["year"]))
+            if v is not None and back is not None:
+                base = vals.get((r["_entity"], r["year"] - back))
+                v = None if base is None else (v - base if pct else ((v / base - 1) * 100 if base else None))
+            elif v is not None and lab.get("money"):
+                v = money(v, r["year"])
+            r[k] = v
+        return
+    if name.startswith("event:"):
+        counts = fig.event_years(name[6:])
+        for r in rows:
+            r[k] = counts.get((r["_entity"], r.get("year")), 0)
+        return
     if name.startswith(("ind:", "city:")):
         vals = fig.values(f)
         pct = _is_pct(fig.meta(name[4:]).get("unit", "")) if name.startswith("ind:") else False
@@ -632,6 +763,8 @@ def _compile(c: dict, universe: list[dict], fig: Figures, money: Money, info: di
         test = (lambda v: str(v).lower() == t) if op == "=" else (lambda v: str(v).lower() != t)
     else:
         lo = c.get("value")
+        if c.get("vs") and info["kind"] == "years":
+            return _year_vs(c, get, fig, money, q, on, depth, labels)
         if c.get("vs"):
             lo = _threshold(c["vs"], f, fig, money, info, q, on, depth, labels)
             if lo is None:
@@ -647,6 +780,45 @@ def _compile(c: dict, universe: list[dict], fig: Figures, money: Money, info: di
         if v is None or v == "":
             return None
         ok = bool(test(v))
+        return (not ok) if flip else ok
+    return check
+
+
+def _year_vs(c: dict, get, fig: Figures, money: Money, q: Q, on: date, depth, labels: dict):
+    """In a years list, "above Australia" or "above the OECD average" is that same year's figure."""
+    f, vs, op = c["field"], c["vs"], c["op"]
+    if not f["f"].startswith("ind:") or f.get("year", "latest").startswith("chg:"):
+        raise SpecError("in a years list, compare a figure itself with another place's")
+    vals = fig.yearly(f)
+    times = vs.get("times", 1.0)
+    money_on = labels.get(key(f), {}).get("money")
+    if "entity" in vs:
+        def at(y):
+            v = vals.get((vs["entity"], y))
+            return None if v is None else (money(v, y) if money_on else v) * times
+    else:
+        gid = vs.get("avg") or vs.get("median")
+        members = expand(q, [gid], on, *depth) if gid != "WLD" else {r["entity_id"] for r in q("SELECT entity_id FROM entities WHERE type = 'country'")}
+        by_year: dict[int, list[float]] = defaultdict(list)
+        for (e, y), v in vals.items():
+            if e in members and v is not None:
+                by_year[y].append(v)
+
+        def at(y):
+            got = by_year.get(y)
+            if not got:
+                return None
+            v = statistics.fmean(got) if "avg" in vs else statistics.median(got)
+            return (money(v, y) if money_on else v) * times
+    cmp = {">": lambda a, b: a > b, ">=": lambda a, b: a >= b, "<": lambda a, b: a < b, "<=": lambda a, b: a <= b,
+           "=": lambda a, b: a == b, "!=": lambda a, b: a != b}[op]
+    flip = bool(c.get("not"))
+
+    def check(r):
+        v, t = get(r), at(r["year"])
+        if v is None or t is None:
+            return None
+        ok = cmp(v, t)
         return (not ok) if flip else ok
     return check
 
@@ -680,7 +852,7 @@ def _rank_test(f: dict, op: str, n, universe: list[dict], fig: Figures, money: M
     """Top or bottom N (or N%) among all of the kind: all countries for a country figure, all items of
     the layer for an item's own figure."""
     k = key(f)
-    if f["f"].startswith("ind:") and info["kind"] not in ("countries", "regions"):
+    if f["f"].startswith("ind:") and info["kind"] not in ("countries", "regions", "years"):
         countries = {r["entity_id"] for r in fig.q("SELECT entity_id FROM entities WHERE type = 'country'")}
         pool = [got[0] for e, got in fig.values(f).items() if e in countries and got[0] is not None]
     else:
@@ -698,6 +870,8 @@ def _rank_test(f: dict, op: str, n, universe: list[dict], fig: Figures, money: M
 
 # ----------------------------------------------------------------------------- shaping the table
 def _name_cols(sp: dict, info: dict) -> list[dict]:
+    if sp["list"] == "years":
+        return [{"key": "name", "label": "Place", "kind": "name"}, {"key": "year", "label": "Year", "kind": "text"}]
     cols = [{"key": "name", "label": "Name" if sp["list"].startswith("layer:") else info["one"].capitalize(), "kind": "name"}]
     if sp["list"] != "countries":
         cols.append({"key": "country", "label": "Country" if sp["list"] != "regions" else "Part of", "kind": "entity"})
@@ -722,6 +896,11 @@ def _plain(sp: dict, rows: list[dict], info: dict, labels: dict) -> tuple[list[d
     if sp["list"] == "regions":
         cols.append({"key": "level", "label": "Kind", "kind": "text"})
         shown.add("level")
+    if sp["list"] == "events":
+        cols.append({"key": "year", "label": "Year", "kind": "text"})
+        shown.add("year")
+    if sp["list"] == "years":
+        shown.add("year")
     for f in spec_mod.fields(sp):
         k = key(f)
         if k in shown or f["f"] in ("name", "country"):
@@ -853,6 +1032,8 @@ def _sort(sp: dict, rows: list[dict], cols: list[dict], info: dict) -> None:
             by = "size"
         elif sp["list"] == "cities":
             by = "population"
+        elif sp["list"] in ("years", "events"):
+            by, desc = "year", sp["list"] == "events"
         else:
             nums = [c["key"] for c in cols if c.get("kind") == "num"]
             by = nums[0] if nums else "name"
@@ -884,6 +1065,12 @@ def describe(sp: dict, info: dict, labels: dict, names: dict | None = None) -> s
     names = names or {}
     what = info["many"].capitalize()
     bits = []
+    where = list(sp["where"])
+    if sp["list"] == "events":  # "Elections in New Zealand", not "Events … kind of event is Elections"
+        kinds = next((c for c in where if c.get("field", {}).get("f") == "category" and c.get("op") == "in" and not c.get("not")), None)
+        if kinds and len(kinds["value"]) <= 3:
+            what = " and ".join(v if i == 0 else v[:1].lower() + v[1:] for i, v in enumerate(kinds["value"]))
+            where.remove(kinds)
     if sp["in"]:
         bits.append("in " + ", ".join(names.get(i, i) for i in sp["in"][:6]) + ("…" if len(sp["in"]) > 6 else ""))
     if sp["not_in"]:
@@ -892,7 +1079,14 @@ def describe(sp: dict, info: dict, labels: dict, names: dict | None = None) -> s
         a = sp["area"]
         bits.append(f"within {a['km']:g} km of {a['label'] or 'a point'}" if a["kind"] == "circle" else f"in {a['label'] or 'a drawn area'}")
     from worldmodel_api.querywords import OP_WORDS, fmt
-    for n, c in enumerate(sp["where"][:4]):
+    span = sp.get("span") or {}
+    if span.get("from") and span.get("to"):
+        bits.append(f"{span['from']} to {span['to']}")
+    elif span.get("from"):
+        bits.append(f"since {span['from']}")
+    elif span.get("to"):
+        bits.append(f"up to {span['to']}")
+    for n, c in enumerate(where[:4]):
         parts = []
         for x in c.get("any", [c])[:3]:
             lab = str(labels.get(key(x["field"]), {}).get("label", x["field"]["f"]))
@@ -908,6 +1102,8 @@ def describe(sp: dict, info: dict, labels: dict, names: dict | None = None) -> s
                 against = names.get(vs["entity"], vs["entity"]) if vs.get("entity") else \
                     f"the {names.get(g, 'world' if g == 'WLD' else g)} {'average' if 'avg' in vs else 'median'}"
                 parts.append(f"{lab} {OP_WORDS.get(x['op'], x['op'])} {against}")
+            elif x["field"]["f"].startswith("event:") and x["op"] in (">", ">=") and v in (0, 1):
+                parts.append(f"{lab.lower()} going on")
             elif isinstance(v, (int, float)):
                 unit = labels.get(key(x["field"]), {}).get("unit") or ""
                 unit = f" {unit}" if unit and len(unit) <= 6 and x["op"] not in ("top", "bottom") else ""
@@ -915,7 +1111,8 @@ def describe(sp: dict, info: dict, labels: dict, names: dict | None = None) -> s
                 parts.append(f"{lab} {OP_WORDS.get(x['op'], x['op'])} {shown}" + (f" and {fmt(x['value2'])}{unit}" if "value2" in x else ""))
             else:
                 parts.append(f"{lab} {OP_WORDS.get(x['op'], x['op'])} {v}")
-        bits.append(("with " if n == 0 else "") + ("not " if c.get("not") else "") + " or ".join(parts))
+        neg = ("no " if all(x["field"]["f"].startswith("event:") for x in c.get("any", [c])) else "not ") if c.get("not") else ""
+        bits.append(("with " if n == 0 else "") + neg + " or ".join(parts))
     if sp["near"]:
         bits.append(f"near {layers.BY_ID[sp['near']['layer']].many}")
     if sp["group"]:
@@ -975,7 +1172,8 @@ def save(data: dict, query_id: str | None = None) -> dict:
         if query_id and old is None:
             raise KeyError(query_id)
         item = old or {"id": secrets.token_hex(6), "saved_at": userdata.now(), "seen": None}
-        item.update({"name": name, "text": str(data.get("text") or "")[:400], "spec": sp, "changed_at": userdata.now()})
+        item.update({"name": name, "text": str(data.get("text") or "")[:400], "spec": sp, "changed_at": userdata.now(),
+                     "alert": bool(data.get("alert", (old or {}).get("alert", False)))})
         g = data.get("group", old.get("group") if old else None)
         if g:
             if sp["list"] != "countries" or sp["group"]:
@@ -995,6 +1193,52 @@ def save(data: dict, query_id: str | None = None) -> dict:
             items.append(item)
         userdata._write_json("queries.json", items[-300:])
         return item
+
+
+def set_alert(query_id: str, on: bool) -> dict:
+    """Switch a saved query's Briefing alert on or off."""
+    with _lock:
+        items = saved()
+        item = next((x for x in items if x["id"] == query_id), None)
+        if item is None:
+            raise KeyError(query_id)
+        item["alert"] = bool(on)
+        userdata._write_json("queries.json", items)
+        return item
+
+
+_alert_cache: dict = {}
+
+
+def alert_changes(run_one: Callable[[dict], dict], build: str) -> list[dict]:
+    """For each saved query with its alert on: what came and went since you last looked at it.
+    Worked out once per build and look (the Briefing asks often); a query never looked at gets its
+    first look here, quietly."""
+    out = []
+    for item in [x for x in saved() if x.get("alert")][:30]:
+        seen = item.get("seen")
+        ck = (build, item["id"], json.dumps(item["spec"], sort_keys=True), (seen or {}).get("at"), hash(tuple((seen or {}).get("ids") or [])))
+        if ck not in _alert_cache:
+            try:
+                got = run_one(item["spec"])
+            except SpecError as exc:
+                _alert_cache[ck] = {"error": str(exc)}
+            else:
+                ids = [str(r.get("_id")) for r in got["rows"]]
+                names = {str(r.get("_id")): str(r.get("name") or r.get("g:country") or r.get("_id")) for r in got["rows"]}
+                if seen is None:
+                    mark_seen(item["id"], ids)
+                    _alert_cache[ck] = {"added": [], "removed": []}
+                else:
+                    before, now_ids = set(seen["ids"]), set(ids)
+                    _alert_cache[ck] = {"added": [names[i] for i in ids if i not in before][:30],
+                                        "removed": sorted(before - now_ids)[:30], "rows": len(ids), "what": got["what"]["many"]}
+        got = _alert_cache[ck]
+        if got.get("added") or got.get("removed") or got.get("error"):
+            out.append({"id": item["id"], "name": item["name"], **got})
+    if len(_alert_cache) > 500:
+        _alert_cache.clear()
+    return out
 
 
 def delete(query_id: str) -> bool:

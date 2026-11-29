@@ -13,7 +13,7 @@ import { api, type Entity, type Indicator } from "@/lib/api";
 import { fileName, saveText } from "@/lib/download";
 import { logHistory } from "@/lib/history";
 import {
-  decodeSpec, EMPTY, encodeSpec, fmtNum, isCond, keyOf, OP_LABEL, queryApi, queryHref,
+  decodeSpec, EMPTY, encodeSpec, fmtNum, isCond, keyOf, listLayer, OP_LABEL, queryApi, queryHref,
   type AnyCond, type Cond, type Field, type HistoryItem, type Op, type Options, type QueryChange, type Reading, type Result,
   type SavedQuery, type Spec,
 } from "@/lib/query";
@@ -31,6 +31,10 @@ const EXAMPLES: [string, string][] = [
   ["Top 10% of countries by life expectancy, not in Europe", "Top share, and not"],
   ["Countries where population rose over 10 years by more than 20%", "Change over years"],
   ["Countries with GDP per person above Australia in NZ dollars at today's prices", "Against another country, money in NZ$"],
+  ["Which years did NZ inflation pass 5%", "Questions over time"],
+  ["Years when New Zealand and Australia had a recession since 1980", "Years with an event going on"],
+  ["Elections in New Zealand since 1990", "Events and history"],
+  ["Coups by country since 2000", "Events counted by country"],
 ];
 
 const YEAR_MODES: [string, string][] = [["latest", "Latest"], ["within:3", "Within 3 years"], ["within:5", "Within 5 years"],
@@ -84,7 +88,8 @@ function QueryPage() {
 
   const names = useMemo(() => Object.fromEntries(entities.map((e) => [e.entity_id, e.short_name || e.name])), [entities]);
   const indName = useMemo(() => Object.fromEntries(indicators.map((i) => [i.indicator_id, i.name])), [indicators]);
-  const layer = options?.layers.find((l) => `layer:${l.id}` === spec.list);
+  const layer = listLayer(options, spec.list);
+  const timeList = spec.list === "years" || spec.list === "events";
 
   // Every change goes through here, so Undo can step back through the last 50.
   const setSpec = useCallback((next: Spec | ((s: Spec) => Spec)) => {
@@ -147,6 +152,18 @@ function QueryPage() {
     }
   }, [setSpec]);
 
+  // ?saved= from a Briefing alert: open that saved query once the list has come.
+  const openedSaved = useRef(false);
+  useEffect(() => {
+    const id = params.get("saved");
+    const q = id ? saved.find((x) => x.id === id) : null;
+    if (q && !openedSaved.current) {
+      openedSaved.current = true;
+      openSaved(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved]);
+
   // ?t= from the Search box or a link: read it once when the page opens.
   useEffect(() => {
     const t = params.get("t");
@@ -165,8 +182,9 @@ function QueryPage() {
     else if (k === "prop") base = layer?.fields.find((x) => x.key === rest)?.label || rest.replace(/_/g, " ");
     else if (k === "size") base = layer?.size?.label || "Size";
     else if (k === "category") base = layer?.category || "Kind";
+    else if (k === "event") base = `${options?.events.kinds.find((x) => x.id === rest)?.label ?? rest} going on`;
     else base = { name: "Name", country: "Country", population: "People", capital: "Capital", distance: "Distance", near: "Near",
-      lat: "Latitude", lon: "Longitude", level: "Kind", parent: "Part of", admin1: "Region" }[k] || k;
+      lat: "Latitude", lon: "Longitude", level: "Kind", parent: "Part of", admin1: "Region", year: "Year" }[k] || k;
     return base + yr + (f.source ? ` (${f.source})` : "");
   }, [indName, options, layer]);
 
@@ -348,6 +366,8 @@ function QueryPage() {
             <option value="countries">Countries</option>
             {options?.has_cities && <option value="cities">Cities</option>}
             {options?.has_regions && <option value="regions">Regions inside countries</option>}
+            <option value="years">Years (for the places in “In”)</option>
+            {!!options?.events.kinds.length && <option value="events">Events (elections, leaders, wars…)</option>}
             <optgroup label="Map items">
               {options?.layers.filter((l) => l.count > 0).map((l) => <option key={l.id} value={`layer:${l.id}`}>{l.many[0].toUpperCase() + l.many.slice(1)} ({l.count.toLocaleString()})</option>)}
             </optgroup>
@@ -356,14 +376,24 @@ function QueryPage() {
             <label className="small"><input type="checkbox" checked={!!spec.former} onChange={(e) => setSpec((s) => ({ ...s, former: e.target.checked }))} /> include former countries</label>
           )}
           {layer?.as_of && <span className="small warn-text">This list was last updated in {layer.as_of}.</span>}
+          {spec.list === "years" && !spec.in.length && <span className="small warn-text">Pick a place in “In” (up to 12).</span>}
         </Row>
+        {timeList && (
+          <Row label="Years">
+            <label className="small">from <input type="number" className="query-num-input" min={1000} max={2200} value={spec.span?.from ?? ""}
+              onChange={(e) => setSpec((s) => ({ ...s, span: { from: e.target.value ? Number(e.target.value) : null, to: s.span?.to ?? null } }))} /></label>
+            <label className="small">to <input type="number" className="query-num-input" min={1000} max={2200} value={spec.span?.to ?? ""}
+              onChange={(e) => setSpec((s) => ({ ...s, span: { from: s.span?.from ?? null, to: e.target.value ? Number(e.target.value) : null } }))} /></label>
+            {spec.span && <button className="link small" onClick={() => setSpec((s) => ({ ...s, span: null }))}>All years</button>}
+          </Row>
+        )}
         <Row label="In">
           <div className="query-places"><PlacePicker value={places(spec.in)} onChange={(p) => setSpec((s) => ({ ...s, in: p.map((x) => x.id) }))} placeholder="Anywhere" /></div>
         </Row>
         <Row label="Not in">
           <div className="query-places"><PlacePicker value={places(spec.not_in)} onChange={(p) => setSpec((s) => ({ ...s, not_in: p.map((x) => x.id) }))} placeholder="Nowhere left out" /></div>
         </Row>
-        <Row label="Area">
+        {!timeList && <Row label="Area">
           {spec.area ? (
             <span className="chip">{areaText(spec.area)} <button onClick={() => setSpec((s) => ({ ...s, area: null }))} aria-label="Remove area">×</button></span>
           ) : <span className="ink-3 small">None.</span>}
@@ -385,7 +415,7 @@ function QueryPage() {
               } catch (e) { setNote(String((e as Error).message || e)); }
             }}>Keep this area</button>
           )}
-        </Row>
+        </Row>}
         <Row label="Where">
           {spec.where.map((c, i) => (
             <span key={i} className={`chip query-cond${editing === `w${i}` ? " on" : ""}`}>
@@ -396,7 +426,7 @@ function QueryPage() {
             </span>
           ))}
           <button className="link small" onClick={() => {
-            const f: Field = layer?.size ? { f: "size" } : { f: `ind:${spec.list === "countries" ? "pop_total" : ""}` };
+            const f: Field = layer?.size ? { f: "size" } : { f: `ind:${["countries", "years", "events"].includes(spec.list) ? "pop_total" : ""}` };
             setSpec((s) => ({ ...s, where: [...s.where, { field: f.f === "ind:" ? { f: "population" } : f, op: ">", value: 0 }] }));
             setEditing(`w${spec.where.length}`);
           }}>+ condition</button>
@@ -410,14 +440,14 @@ function QueryPage() {
             onOr={() => setSpec((s) => ({ ...s, where: s.where.map((x, j) => (j === i ? { any: [c, { ...c }] } : x)) }))}
             onClose={() => setEditing(null)} />;
         })()}
-        <Row label="Near">
+        {!timeList && <Row label="Near">
           {spec.near ? (
             <span className="chip">within {spec.near.km} km of a {options?.layers.find((l) => l.id === spec.near!.layer)?.one ?? spec.near.layer}
               {spec.near.category.length ? ` (${spec.near.category.join(" or ")})` : ""}
               <button onClick={() => setSpec((s) => ({ ...s, near: null }))} aria-label="Remove">×</button></span>
           ) : <span className="ink-3 small">Not used.</span>}
           <NearEditor options={options} value={spec.near ?? null} onChange={(n) => setSpec((s) => ({ ...s, near: n }))} />
-        </Row>
+        </Row>}
         <Row label="Group by">
           {spec.group.map((g) => (
             <span key={g} className="chip">{g === "category" ? layer?.category ?? "Kind" : GROUPS.find((x) => x[0] === g)?.[1] ?? fieldLabel({ f: g })}
@@ -521,14 +551,14 @@ function QueryPage() {
           )}
           {result.notes.map((n) => <p key={n} className="small warn-text">{n}</p>)}
           <div className="tabs">
-            {(["table", "chart", "map"] as Tab[]).map((t) => (
+            {(["table", "chart", "map"] as Tab[]).filter((t) => t !== "map" || !timeList).map((t) => (
               <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
                 {t === "table" ? "Table" : t === "chart" ? "Chart" : "Map"}</button>
             ))}
           </div>
           {tab === "table" && <ResultTable result={result} />}
           {tab === "chart" && <ResultChart result={result} />}
-          {tab === "map" && (
+          {tab === "map" && !timeList && (
             <>
               <p className="small ink-3">Draw a circle, box or shape to limit the query to that area. Dots are the results{firstNum ? ", sized by the first figure" : ""}.</p>
               <AreaMap area={spec.area} onArea={(a) => setSpec((s) => ({ ...s, area: a }))} rows={result.rows} valueKey={firstNum} height={460} />
@@ -562,6 +592,10 @@ function QueryPage() {
                 <li key={q.id}>
                   <button className="link" onClick={() => openSaved(q)}>{q.name}</button>
                   {q.group && <span className="chip small" title="Shows in country pickers">{q.group.live ? "live group" : "fixed group"}</span>}
+                  <button className={`link small${q.alert ? " query-alert-on" : ""}`} aria-pressed={!!q.alert}
+                    title={q.alert ? "The Briefing tells you when its rows change. Click to stop." : "Tell me on the Briefing when its rows change"}
+                    onClick={async () => { try { await queryApi.alert(q.id, !q.alert); loadSide(); } catch (e) { setNote(String((e as Error).message || e)); } }}>
+                    {q.alert ? "Alert on" : "Alert off"}</button>
                   {c?.error && <span className="small error"> {c.error}</span>}
                   {c && !c.error && <span className="small ink-3"> {c.rows?.toLocaleString()} {c.what}</span>}
                   {c && (c.added || c.removed) ? <span className="small warn-text"> +{c.added ?? 0} / −{c.removed ?? 0} since you looked</span> : null}
@@ -611,7 +645,7 @@ function CondEditor({ cond, spec, options, indicators, entities, onChange, onOr,
   cond: Cond; spec: Spec; options: Options | null; indicators: Indicator[]; entities: Entity[];
   onChange: (c: Cond) => void; onOr: () => void; onClose: () => void;
 }) {
-  const layer = options?.layers.find((l) => `layer:${l.id}` === spec.list);
+  const layer = listLayer(options, spec.list);
   const f = cond.field;
   const fixed: [string, string][] = [
     ...(layer?.size ? [["size", layer.size.label] as [string, string]] : []),
@@ -619,6 +653,8 @@ function CondEditor({ cond, spec, options, indicators, entities, onChange, onOr,
     ...(layer?.fields.map((x) => [`prop:${x.key}`, x.label] as [string, string]) ?? []),
     ...(spec.list === "cities" ? [["population", "People"] as [string, string], ...(options?.city_figures.map((c) => [`city:${c.id}`, c.name] as [string, string]) ?? [])] : []),
     ...(spec.area?.kind === "circle" ? [["distance", "Distance from the centre"] as [string, string]] : []),
+    ...(spec.list === "years" || spec.list === "events" ? [["year", "Year"] as [string, string]] : []),
+    ...(spec.list === "years" ? (options?.events.kinds.map((k) => [`event:${k.id}`, `Events going on: ${k.label.toLowerCase()}`] as [string, string]) ?? []) : []),
   ];
   const groups = entities.filter((e) => e.type !== "country" && e.type !== "historical_country");
   const vsKind = cond.vs?.entity ? "entity" : cond.vs?.avg ? "avg" : cond.vs?.median ? "median" : "number";

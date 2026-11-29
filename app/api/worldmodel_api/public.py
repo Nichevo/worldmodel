@@ -215,6 +215,9 @@ def index():
         "/predictions": "Your predictions log (GET), add one (POST)",
         "/alike": "Countries most like one country: entity=, preset=, year=",
         "/synthetic": "Synthetic comparison: entity=, indicator=, year=",
+        "/query": "Ask in plain words (GET q=power stations in NZ above 100 MW) or POST {text} / {spec}: a table with columns and rows",
+        "/query/parse": "POST {text}: how the words are read, as a query spec you can change and POST to /query",
+        "/queries": "Your saved queries; /queries/{id} runs one",
     }, "docs": "/api/docs#/Public%20API"}
 
 
@@ -316,6 +319,66 @@ def predictions_add(p: dict = Body(..., examples=[{"question": "NZ inflation in 
                                                    "low": 2, "high": 3, "due": "2027-04-30", "indicator": "inflation",
                                                    "entity": "NZL", "year": 2026, "who_kind": "app", "who": "My script"}])):
     return _m().predictions_add(p)
+
+
+# ----------------------------------------------------------------------------- the Query page's queries
+def _query(spec: dict | None, text: str, limit: int) -> dict:
+    from worldmodel_api.routes import query as qr
+    read = None
+    if spec is None:
+        if not text.strip():
+            raise HTTPException(422, "give text (plain words) or spec (a query)")
+        read = qr.query_parse({"text": text, "ai": False})
+        spec = read["spec"]
+    got = qr._run(spec)
+    out = {"title": got["title"], "total": got["total"], "columns": got["columns"],
+           "rows": [{k: v for k, v in r.items() if not k.startswith(("_", "#"))} | ({"id": r["_id"]} if r.get("_id") else {})
+                    for r in got["rows"][:limit]],
+           "missing": got["missing"], "notes": got["notes"], "sources": got["sources"], "spec": got["spec"]}
+    if read is not None:
+        out["read_as"] = read["read"]
+        out["unused_words"] = read["unused"]
+    return out
+
+
+@router.get("/query")
+def query_get(q: str = Query(..., min_length=2, max_length=500, description="The question in plain words"),
+              limit: int = Query(200, ge=1, le=5000)):
+    """A question in plain words, read as the Query page reads it, and its answer as a table."""
+    return _query(None, q, limit)
+
+
+@router.post("/query")
+def query_post(body: dict = Body(..., examples=[{"text": "countries with GDP per person above 40000 and population over 10 million"},
+                                                 {"spec": {"list": "years", "in": ["NZL"], "where": [
+                                                     {"field": {"f": "ind:inflation"}, "op": ">", "value": 5}]}}]),
+               limit: int = Query(200, ge=1, le=5000)):
+    """Run a query: {text} (plain words) or {spec} (the Query page's query, as /query/parse gives it)."""
+    return _query(body.get("spec"), str(body.get("text") or ""), limit)
+
+
+@router.post("/query/parse")
+def query_parse(body: dict = Body(..., examples=[{"text": "elections in New Zealand since 1990"}])):
+    """How plain words are read: {spec, read, unused, alternatives}."""
+    from worldmodel_api.routes import query as qr
+    return qr.query_parse({"text": str(body.get("text") or ""), "ai": False})
+
+
+@router.get("/queries")
+def queries_saved():
+    """Your saved queries: id, name, the words and the spec."""
+    from worldmodel_api import openquery
+    return [{"id": x["id"], "name": x["name"], "text": x.get("text", ""), "spec": x["spec"]} for x in openquery.saved()]
+
+
+@router.get("/queries/{query_id}")
+def queries_run(query_id: str, limit: int = Query(200, ge=1, le=5000)):
+    """Run one of your saved queries."""
+    from worldmodel_api import openquery
+    item = next((x for x in openquery.saved() if x["id"] == query_id), None)
+    if item is None:
+        raise HTTPException(404, "no such saved query")
+    return {"name": item["name"], **_query(item["spec"], "", limit)}
 
 
 @router.get("/alike")
