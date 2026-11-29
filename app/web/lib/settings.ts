@@ -285,6 +285,8 @@ export const DEFAULT_SETTINGS: Settings = {
   historic_sites_fetch: true,
   historic_min_links: 3,
   historic_photos: true,
+  seshat_military_fetch: true,
+  history_map_weapons: false,
   pack_nz: true,
   ai_enabled: true,
   ollama_url: "http://localhost:11434",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Query
 
-from worldmodel_api import osint, userdata
+from worldmodel_api import osint, userdata, weapons
 from worldmodel_api.core import api, rows, split
 from worldmodel_api.routes.disease import events
 
@@ -76,6 +76,12 @@ def osint_military(entities: str = "NZL,AUS,GBR,USA"):
 @api.get("/osint/military/map")
 def osint_military_map(measure: str = "gfp_personnel_active"):
     return osint.military_map(rows, measure)
+
+
+@api.get("/osint/arms/{entity_id}/types")
+def osint_arms_types(entity_id: str):
+    """Major weapons a country bought and sold since 1950 by kind and decade (SIPRI)."""
+    return weapons.arms_by_type(rows, entity_id)
 
 
 @api.get("/osint/arms/{entity_id}")
