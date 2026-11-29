@@ -147,6 +147,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tourism_fetch: true,
   rivers_fetch: true,
   railways_fetch: true,
+  rail_freight_fetch: true,
   us_fetch: true,
   cables_fetch: true,
   sea_borders_fetch: true,

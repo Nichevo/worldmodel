@@ -163,6 +163,7 @@ SETTINGS: dict[str, object] = {
     "tourism_fetch": True,               # UNESCO World Heritage sites
     "rivers_fetch": True,                # HydroRIVERS rivers and HydroBASINS basins (about 700 MB once, roughly 300 MB kept)
     "railways_fetch": True,              # Natural Earth railways (about 40 MB once a year)
+    "rail_freight_fetch": True,          # Australia's freight trains by rail segment (NFDH, about 15 MB every three months)
     "us_fetch": True,                    # US states and counties: Census, BEA, FRED, BLS, FHFA, MIT, County Health Rankings, EIA
     "cables_fetch": True,                # TeleGeography undersea cables (each cable's details read a few at a time)
     "sea_borders_fetch": True,           # Marine Regions economic zone lines (twice a year) and VATSIM flight region outlines (every three months)
@@ -477,7 +478,7 @@ def _idlist(v) -> str:
     return ",".join(dict.fromkeys(w for w in ids if re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", w)))[:8000]
 
 
-LAYER_MARKS = "_*-!$();@:^=[]{}|+,<>'`/&#%?"  # layer "letters" past the 62 letters and digits (never "." or "~")
+LAYER_MARKS = "_*-!$();@:^=[]{}|+,<>'`/&#%?§"  # layer "letters" past the 62 letters and digits (never "." or "~")
 
 
 def _letters(v) -> str:

@@ -16,6 +16,8 @@ as ordinary map layers.
   trackers, saved by hand (the files sit behind a short form).
 - ne_railways: Natural Earth's railroads (the world's main and through lines, intercity and
   freight), gathered by 1° square.
+- nfdh_rail_freight: Australia's freight trains and tonnes by rail segment over the latest
+  year (National Freight Data Hub, from ARTC's train GPS and schedules).
 """
 
 from __future__ import annotations
@@ -1071,4 +1073,104 @@ class NERailways(Connector):
         rows = rail_rows(path, Grids(cf) if cf else None)
         self.history_queries = {"geo_features": stage_geo(con, rows)}
         log.info("ne_railways: %s squares of railway lines", len(rows))
+        return NO_ROWS
+
+
+# ----------------------------------------------------------------------------- freight trains (Australia)
+NFDH_RAIL = "https://spatial.infrastructure.gov.au/server/rest/services/Hosted/"
+NFDH_PAGE = 2000
+FREIGHT_KINDS = ("General Freight", "Intermodal+Steel", "Grain", "Minerals")
+WEEKS_A_YEAR = 365.25 / 7
+
+
+def nfdh_url(service: str, where: str, fields: str, offset: int, geometry: bool) -> str:
+    """One page of an NFDH rail segment layer (ArcGIS FeatureServer), as GeoJSON in WGS84."""
+    q = {"where": where, "outFields": fields, "returnGeometry": "true" if geometry else "false", "outSR": 4326,
+         "geometryPrecision": 5, "orderByFields": "fid0", "resultOffset": offset, "resultRecordCount": NFDH_PAGE, "f": "geojson"}
+    return f"{NFDH_RAIL}{service}/FeatureServer/0/query?{urlencode(q)}"
+
+
+# (file stem, service, where, fields, with geometry): every segment over the whole network ("-all-" to "-all-")
+NFDH_PARTS = (
+    ("all", "ArcGIS_summary_n_tonnage", "from_nm='-all-' AND to_name='-all-' AND indictr='train_count' AND cmmdty_='-all-'",
+     "segment,trn_cnt,ttl_tnn", True),
+    ("kinds", "ArcGIS_summary_n_tonnage", "from_nm='-all-' AND to_name='-all-' AND indictr='train_count' AND cmmdty_<>'-all-'",
+     "segment,cmmdty_,trn_cnt,ttl_tnn", False),
+    ("speed", "ArcGIS_summary_avg_speed", "from_nm='-all-' AND to_name='-all-' AND cmmdty_='-all-'", "segment,avrg_sp", False),
+)
+
+
+def freight_rows(raw_dir: Path) -> list[tuple]:
+    """geo_features rows for layer rail_freight: each rail segment with freight trains and gross
+    tonnes over the year, a week on average, by kind of train, and the average moving speed."""
+    def feats(stem: str):
+        for p in sorted(raw_dir.glob(f"nfdh_{stem}_*.json")):
+            yield from (json.loads(p.read_text(encoding="utf-8")).get("features") or [])
+
+    kinds: dict[int, dict] = defaultdict(dict)
+    for ft in feats("kinds"):
+        a = ft.get("properties") or {}
+        if a.get("cmmdty_") in FREIGHT_KINDS and a.get("segment") is not None:
+            kinds[int(a["segment"])][a["cmmdty_"]] = int(a.get("trn_cnt") or 0)
+    speed = {int(a["segment"]): a.get("avrg_sp") for a in ((f.get("properties") or {}) for f in feats("speed"))
+             if a.get("segment") is not None}
+    rows = []
+    for ft in feats("all"):
+        a = ft.get("properties") or {}
+        if a.get("segment") is None:
+            continue
+        seg = int(a["segment"])
+        lines = [d for ln in lines_of(ft.get("geometry")) if (d := dp_line(ln, 0.0005, 4))]
+        if not lines:
+            continue
+        n = int(a.get("trn_cnt") or 0)
+        by_kind = {k: v for k, v in kinds.get(seg, {}).items() if v}
+        props = {"trains": n or None, "per_week": round(n / WEEKS_A_YEAR, 1) if n else None,
+                 "tonnes": round(float(a.get("ttl_tnn") or 0)) or None,
+                 "kinds": by_kind or None, "main": max(by_kind, key=by_kind.get) if by_kind else None,
+                 "speed": round(float(speed[seg]), 1) if speed.get(seg) is not None else None}
+        # rank 1: busy (a train a day and more), 2: the rest, 3: fewer than 10 trains (counts hidden by the source)
+        rank = 3 if not n else 1 if n >= 365 else 2
+        rows.append(("rail_freight", f"seg{seg}", "Freight trains", rank, props, ["AUS"], multiline(lines)))
+    return rows
+
+
+class NFDHRailFreight(Connector):
+    """Australia's freight trains by rail segment over the latest twelve months (National Freight
+    Data Hub, from ARTC train GPS and schedules; CC BY 4.0): how many trains and how many tonnes
+    went over each stretch of the ARTC network, by kind of train, and how fast they moved."""
+    source_id = "nfdh_rail_freight"
+    switch = "rail_freight_fetch"
+    fetch_every_days = 90  # the source is refreshed about twice a year
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return fetched_at.strftime("%Y-%m")
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        return None
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        for stem, service, where, fields, geometry in NFDH_PARTS:
+            for p in raw_dir.glob(f"nfdh_{stem}_*.json"):
+                p.unlink()
+            offset = 0
+            while True:
+                dest = raw_dir / f"nfdh_{stem}_{offset // NFDH_PAGE:03d}.json"
+                self.get(nfdh_url(service, where, fields, offset, geometry), dest, cached=False)
+                got = json.loads(dest.read_text(encoding="utf-8"))
+                n = len(got.get("features") or [])
+                if n < NFDH_PAGE and not (got.get("properties") or {}).get("exceededTransferLimit"):
+                    break
+                if not n or offset > 50 * NFDH_PAGE:
+                    break
+                offset += NFDH_PAGE
+                time.sleep(0.5)
+        return "https://datahub.freightaustralia.gov.au/freight-train-interactive-maps"
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        rows = freight_rows(raw_dir)
+        if not rows:
+            raise ConnectorError(f"nfdh_rail_freight: no rail segments in {raw_dir}")
+        self.history_queries = {"geo_features": stage_geo(con, rows)}
+        log.info("nfdh_rail_freight: %s rail segments", len(rows))
         return NO_ROWS

@@ -310,6 +310,14 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "line-color": "#7b2d26", "line-opacity": 0.85,
       "line-width": ["interpolate", ["linear"], ["zoom"], 2, ["match", ["get", "rank"], 1, 1.1, 0.6], 8, ["match", ["get", "rank"], 1, 2.4, 2, 1.6, 1.1]] }),
   },
+  rail_freight: {
+    legend: "Freight trains a week (thicker: more; colour: main kind of train; faint: fewer than 10 a year)", swatch: () => "#1c7ed6", fetch: "window",
+    paint: () => ({
+      "line-color": ["match", ["get", "main"], "Intermodal+Steel", "#1c7ed6", "Grain", "#e0a800", "Minerals", "#a5512b", "General Freight", "#2b8a3e", "#868e96"],
+      "line-opacity": ["case", ["==", ["get", "rank"], 3], 0.35, 0.9],
+      "line-width": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "per_week"], 0]], 0, 0.8, 3, 1.6, 10, 3.5, 20, 6.5],
+    }),
+  },
   power_lines: {
     legend: "Power line (solid: mapped; faint: predicted from night lights)", swatch: () => "#5f3dc4", fetch: "window",
     paint: () => ({ "line-color": "#5f3dc4", "line-width": ["interpolate", ["linear"], ["zoom"], 2, 0.5, 8, 1.6, 12, 2.6],
@@ -727,6 +735,17 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + `${num(p.back)} GWh back<br/>Net ${num(p.net)} GWh to ${esc(p.to_name)}`;
   if (layer === "timezones") return zoneText(String(p.tz ?? p.name ?? ""), esc);
   if (layer === "railways") return `<b>Railway</b>${p.rank === 1 ? " (main line)" : ""}`;
+  if (layer === "rail_freight") {
+    if (p.rank === 3) return "<b>Freight trains</b><br/>Fewer than 10 in the year (the count is not given)<br/><span class=\"muted\">Dec 2022 to Nov 2023, ARTC network</span>";
+    let raw: unknown = p.kinds;  // MapLibre hands nested objects back as JSON text
+    if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { raw = null; } }
+    const kinds = raw && typeof raw === "object" ? Object.entries(raw as Record<string, number>).sort((a, b) => b[1] - a[1]) : [];
+    return `<b>Freight trains</b><br/>${num(p.trains)} in the year, about ${num(p.per_week, 1)} a week`
+      + `${typeof p.tonnes === "number" ? `<br/>${num(p.tonnes / 1e6, 1)} million gross tonnes` : ""}`
+      + `${kinds.length ? `<br/>${kinds.map(([k, v]) => `${esc(k === "Intermodal+Steel" ? "Containers and steel" : k)} ${num(v)}`).join(", ")}` : ""}`
+      + `${typeof p.speed === "number" ? `<br/>Average speed ${num(p.speed, 1)} km/h` : ""}`
+      + "<br/><span class=\"muted\">Dec 2022 to Nov 2023, ARTC network</span>";
+  }
   if (layer === "power_lines") return `<b>Power line</b>${p.rank === 1 ? " (mapped)" : " (predicted)"}${p.kv ? `<br/>${esc(p.kv)} kV` : ""}`;
   if (layer === "storms_active") {
     const cat = typeof p.cat === "number" ? (p.cat > 0 ? `category ${p.cat}` : "tropical storm") : "";
