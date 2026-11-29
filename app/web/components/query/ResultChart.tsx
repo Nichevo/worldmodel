@@ -13,7 +13,8 @@ export default function ResultChart({ result }: { result: Result }) {
   const texts = result.columns.filter((c) => c.kind !== "num");
   const [y, setY] = useState((nums.find((c) => c.key !== "t:count") ?? nums[0])?.key ?? "");
   const [x, setX] = useState("");
-  const [kind, setKind] = useState<"bars" | "dots">("bars");
+  const overTime = result.spec.list === "years" && !result.spec.group.length;
+  const [kind, setKind] = useState<"bars" | "dots" | "lines">(overTime ? "lines" : "bars");
   const yc = nums.find((c) => c.key === y) ?? nums.find((c) => c.key !== "t:count") ?? nums[0];
   const xc = nums.find((c) => c.key === x);
   const groupCols = texts.filter((c) => c.key.startsWith("g:"));
@@ -24,6 +25,23 @@ export default function ResultChart({ result }: { result: Result }) {
     const fmt = (v: number) => fmtNum(v, yc?.decimals ?? 1);
     const axis = { axisLabel: { color: ink }, splitLine: { lineStyle: { color: grid } } };
     if (!yc) return {};
+    if (kind === "lines" && overTime) {
+      // one line per place across the years listed; years the filters dropped show as gaps
+      const years = [...new Set(result.rows.map((r) => Number(r.year)))].sort((a, b) => a - b);
+      const all = years.length ? Array.from({ length: years[years.length - 1] - years[0] + 1 }, (_, i) => years[0] + i) : [];
+      const places = [...new Set(result.rows.map((r) => String(r.name)))];
+      return {
+        grid: { left: 70, right: 20, top: 30, bottom: 40 }, legend: { top: 0, textStyle: { color: ink } },
+        tooltip: { trigger: "axis", valueFormatter: (v: number) => fmt(v) },
+        xAxis: { type: "category", data: all.map(String), axisLabel: { color: ink } },
+        yAxis: { type: "value", ...axis, axisLabel: { color: ink, formatter: fmt } },
+        series: places.map((p, i) => {
+          const at = new Map(result.rows.filter((r) => String(r.name) === p).map((r) => [Number(r.year), r[yc.key] as number]));
+          return { type: "line", name: p, connectNulls: false, symbolSize: 6, itemStyle: { color: cssVar(`--series-${(i % 8) + 1}`) },
+            data: all.map((y) => (typeof at.get(y) === "number" ? at.get(y) : null)) };
+        }),
+      };
+    }
     if (kind === "dots" && xc) {
       const pts = result.rows.filter((r) => typeof r[xc.key] === "number" && typeof r[yc.key] === "number")
         .map((r) => ({ value: [r[xc.key] as number, r[yc.key] as number], name: String(r.name ?? r[texts[0]?.key] ?? r._id) }));
@@ -74,7 +92,8 @@ export default function ResultChart({ result }: { result: Result }) {
     <div>
       <div className="chips-row">
         <label className="small">Chart{" "}
-          <select value={kind} onChange={(e) => setKind(e.target.value as "bars" | "dots")}>
+          <select value={kind} onChange={(e) => setKind(e.target.value as "bars" | "dots" | "lines")}>
+            {overTime && <option value="lines">Over the years</option>}
             <option value="bars">{stacked ? "Stacked bars" : "Bars"}</option>
             {nums.length > 1 && <option value="dots">One figure against another</option>}
           </select>
@@ -94,7 +113,7 @@ export default function ResultChart({ result }: { result: Result }) {
         )}
         {kind === "bars" && result.rows.length > 40 && !stacked && <span className="ink-3 small">The biggest 40 of {result.rows.length.toLocaleString()}.</span>}
       </div>
-      <EChart key={`${kind}${stacked}`} option={option} height={kind === "dots" ? 460 : Math.max(220, n * 22 + 60)} label={`Chart of ${result.title}`} />
+      <EChart key={`${kind}${stacked}`} option={option} height={kind === "dots" || kind === "lines" ? 420 : Math.max(220, n * 22 + 60)} label={`Chart of ${result.title}`} />
     </div>
   );
 }

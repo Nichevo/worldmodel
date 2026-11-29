@@ -18,6 +18,7 @@ import httpx
 
 from worldmodel_contract import layer_details as layers
 
+from worldmodel_contract.schema import EVENT_KINDS
 from worldmodel_api import ai, userdata
 
 _cache: dict[str, "Words"] = {}
@@ -53,19 +54,39 @@ SUBJECT_WORDS = {"countries": "countries", "country": "countries", "nations": "c
                  "cities": "cities", "city": "cities", "towns": "cities",
                  "states": "regions:state", "us states": "regions:state", "counties": "regions:county",
                  "us counties": "regions:county", "regions": "regions", "provinces": "regions"}
+# Kinds of dated event: a list of them ("elections in NZ since 1990"), or in a years list a year
+# when one was going on ("years when NZ had a recession").
+EVENT_NOUNS = {"elections": "election", "election": "election", "general elections": "election",
+               "leaders": "leader", "rulers": "leader", "prime ministers": "leader", "presidents": "leader",
+               "heads of state": "leader", "heads of government": "leader", "leader": "leader",
+               "wars": "conflict", "war": "conflict", "armed conflicts": "conflict", "conflicts": "conflict",
+               "coups": "coup", "coup": "coup", "coups d'etat": "coup",
+               "recessions": "recession", "recession": "recession", "booms": "boom", "boom": "boom",
+               "disasters": "disaster", "disaster": "disaster", "natural disasters": "disaster",
+               "epidemics": "epidemic", "epidemic": "epidemic", "pandemics": "epidemic", "pandemic": "epidemic",
+               "banking crises": "crisis", "debt crises": "crisis", "financial crises": "crisis", "crises": "crisis",
+               "crisis": "crisis", "banking crisis": "crisis", "debt crisis": "crisis", "financial crisis": "crisis",
+               "inflation spikes": "inflation", "debt surges": "debt", "sanctions": "sanction", "treaties": "treaty",
+               "summits": "summit", "imf programmes": "imf", "imf programs": "imf", "independence": "independence",
+               "olympics": "sport", "world cups": "sport", "sporting events": "sport", "outbreaks": "animal_disease"}
+YEARS_RE = re.compile(r"\b(?:which|what) years?\b|\byears? (?:when|where|that|in which)\b|\bin which years?\b"
+                      r"|\bwhen (?:did|was|were|has|have|had)\b")
+YEAR_TOKEN = re.compile(r"^(1[0-9]\d\d|20\d\d|21\d\d)$")
+DECADE_TOKEN = re.compile(r"^(1[0-9]\d0|20\d0)s$")
+DEATH_WORDS = ("deaths", "dead", "killed", "fatalities", "lives")
 ALIASES = {"nz": "NZL", "new zealand": "NZL", "aotearoa": "NZL", "uk": "GBR", "britain": "GBR", "great britain": "GBR",
            "england": "GBR", "us": "USA", "usa": "USA", "america": "USA", "united states": "USA", "the us": "USA",
            "oz": "AUS", "aussie": "AUS", "eu": "eu", "europe": "europe"}
-BIGGER = ["more than", "greater than", "bigger than", "larger than", "higher than", "above", "over", "exceeding",
+BIGGER = ["went above", "rose above", "passed", "pass", "exceeded", "topped", "more than", "greater than", "bigger than", "larger than", "higher than", "above", "over", "exceeding",
           "exceeds", "better than", "richer than", "older than", "taller than", "deeper than", ">"]
-SMALLER = ["less than", "fewer than", "smaller than", "lower than", "below", "under", "beneath", "worse than",
+SMALLER = ["fell below", "dropped below", "went below", "fell under", "less than", "fewer than", "smaller than", "lower than", "below", "under", "beneath", "worse than",
            "poorer than", "younger than", "newer than", "<"]
 AT_LEAST = ["at least", "no less than", "minimum of", "min", ">=", "or more"]
 AT_MOST = ["at most", "no more than", "up to", "maximum of", "max", "<=", "or less", "or fewer"]
 STOP = {"the", "a", "an", "of", "and", "with", "that", "which", "who", "are", "is", "have", "has", "having", "all", "any",
         "show", "me", "list", "find", "what", "where", "whose", "there", "their", "its", "in", "on", "for", "to", "by", "than",
         "from", "per", "each", "every", "them", "those", "these", "please", "give", "get", "be", "do", "does", "it", "as",
-        "or", "at", "people", "within", "km", "near", "around", "not", "but", "also", "both", "between", "?"}
+        "or", "at", "people", "within", "did", "was", "were", "had", "ever", "when", "km", "near", "around", "not", "but", "also", "both", "between", "?"}
 SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "mil": 1e6, "million": 1e6, "millions": 1e6, "b": 1e9, "bn": 1e9,
          "billion": 1e9, "billions": 1e9, "t": 1e12, "tn": 1e12, "trillion": 1e12}
 NUM = re.compile(r"^\$?(nz\$|us\$)?(\d+(?:[.,]\d+)*)(k|m|mn|bn|b|tn|t)?(%|mw|gw|km|\$)?$", re.I)
@@ -242,7 +263,9 @@ def _pick_indicator(ids: list[str], text: str, w: Words) -> tuple[str, list[str]
             s += 3
         if not i.startswith(("wdi_", "fb_")):
             s += 1
-        return -s
+        if n and re.search(rf"\b{re.escape(n)}\b", low):  # the text names it exactly ("inflation")
+            s += 5
+        return -s + len(n) / 1000
     best = sorted(ids, key=score)
     return best[0], best[1:4]
 
@@ -264,12 +287,73 @@ def parse(text: str, q, build: str, use_ai: bool | None = None) -> dict:
             used[j] = True
         read.append(Read(" ".join(toks[i:i + n]), kind, as_))
 
+    # questions over time: "which years did NZ inflation pass 5%", "when did NZ have a recession"
+    years_q = False
+    for m in YEARS_RE.finditer(low_text):
+        a, b = _tok_span(toks, m.start(), m.end())
+        if not years_q:
+            take(a, b - a, "list", "years")
+        else:
+            for j in range(a, b):
+                used[j] = True
+        years_q = True
+    if years_q:
+        spec["list"] = "years"
+    events_q = not years_q and any(_match(toks, j, EVENT_NOUNS, 3) for j in range(len(toks)))
+    event_kinds: list[str] = []
+    span: dict = {}
+
     # first pass: the thing listed, places, areas, money and the grouping words
     layer_id = None
     pending_not = False
     i = 0
     while i < len(toks):
         t = toks[i].lower()
+        if used[i]:
+            i += 1
+            continue
+        # years and events: "since 1990", "from 1990 to 2020", "in the 1990s", "before 2000", "in 2008"
+        if years_q or events_q:
+            got = _span(toks, i)
+            if got:
+                lo, hi, n = got
+                if lo is not None:
+                    span["from"] = lo
+                if hi is not None:
+                    span["to"] = hi
+                take(i, n, "years", f"{lo} to {hi}" if lo and hi and lo != hi else f"in {lo}" if lo and hi == lo else
+                     f"since {lo}" if lo else f"up to {hi}")
+                i += n
+                continue
+        # kinds of event
+        evm = _match(toks, i, EVENT_NOUNS, 3)
+        if evm and (years_q or events_q):
+            kind = EVENT_NOUNS[evm[0]]
+            a = i
+            while a and not used[a - 1] and toks[a - 1].lower() in ("a", "an", "had", "have", "has", "during", "with", "held", "any"):
+                a -= 1
+            if years_q:
+                spec["where"].append({"field": {"f": f"event:{kind}"}, "op": ">", "value": 0, **({"not": True} if pending_not else {})})
+                take(a, i + evm[1] - a, "filter", ("no " if pending_not else "") + EVENT_KINDS[kind].lower() + " going on")
+                pending_not = False
+            else:
+                spec["list"] = "events"
+                if kind not in event_kinds:
+                    event_kinds.append(kind)
+                take(a, i + evm[1] - a, "list", EVENT_KINDS[kind].lower())
+            i += evm[1]
+            continue
+        # "more than 1,000 deaths"
+        if events_q:
+            cmp = _comparison(toks, i)
+            num = _number(toks, i + cmp[1]) if cmp and i + cmp[1] < len(toks) else None
+            if cmp and num:
+                j = i + cmp[1] + num[2]
+                if j < len(toks) and toks[j].lower().strip(",") in DEATH_WORDS:
+                    spec["where"].append({"field": {"f": "prop:deaths"}, "op": cmp[0], "value": num[0]})
+                    take(i, j + 1 - i, "filter", f"deaths {OP_WORDS.get(cmp[0], cmp[0])} {fmt(num[0])}")
+                    i = j + 1
+                    continue
         # "within 150 km of Auckland" / "within 30 km of a volcano"
         if t in ("within", "near", "around") and i + 1 < len(toks):
             j = i + 1
@@ -413,16 +497,21 @@ def parse(text: str, q, build: str, use_ai: bool | None = None) -> dict:
             ent = w.entities[em[0]][0]
             prev = toks[i - 1].lower() if i else ""
             # "better than Australia" / "the OECD average" are comparisons, read later
-            if prev == "than" or (i + em[1] < len(toks) and toks[i + em[1]].lower() in ("average", "median", "avg")):
+            if prev == "than" or (spec["list"] == "years" and prev in ("above", "below", "over", "under", "exceeded", "passed")) or (i + em[1] < len(toks) and toks[i + em[1]].lower() in ("average", "median", "avg")):
                 i += 1
                 continue
             (spec["not_in"] if pending_not else spec["in"]).append(ent)
             take(i, em[1], "place", ("not in " if pending_not else "in ") + w.names.get(ent, ent))
             i += em[1]  # "not in NZ or Australia": the "not" lasts through the list
             continue
-        if toks[i].lower() not in ("or", "and", ",", "nor", "the"):
+        if toks[i].lower() not in ("or", "and", ",", "nor", "the", "have", "has", "had", "a", "an", "any", "see"):
             pending_not = False
         i += 1
+
+    if event_kinds:
+        spec["where"].append({"field": {"f": "category"}, "op": "in", "value": [EVENT_KINDS[k] for k in event_kinds]})
+    if span and spec["list"] in ("years", "events"):
+        spec["span"] = span
 
     # second pass: kinds of item ("gas or coal"), conditions and indicators
     d = layers.BY_ID.get(layer_id) if layer_id else None
@@ -492,6 +581,50 @@ def parse(text: str, q, build: str, use_ai: bool | None = None) -> dict:
             unused = [u for u in unused if not any(u.lower() in r.text.lower() for r in read if r.kind.endswith("(AI)"))]
     return {"spec": spec, "read": [{"text": r.text.strip(" ,;"), "kind": r.kind, "as": r.as_} for r in read], "unused": unused,
             "alternatives": alternatives, "ai": got_ai}
+
+
+def _tok_span(toks: list[str], start: int, end: int) -> tuple[int, int]:
+    """The tokens a stretch of the joined lower-case text covers."""
+    pos, a, b = 0, None, len(toks)
+    for k, t in enumerate(toks):
+        if a is None and pos + len(t) > start:
+            a = k
+        if pos >= end:
+            b = k
+            break
+        pos += len(t) + 1
+    return (a or 0), b
+
+
+def _year(t: str) -> int | None:
+    t = t.strip(",.")
+    return int(t) if YEAR_TOKEN.match(t) else None
+
+
+def _span(toks: list[str], i: int) -> tuple[int | None, int | None, int] | None:
+    """Years asked for, starting at token i: (first, last, tokens used)."""
+    t = toks[i].lower()
+    nxt = toks[i + 1].lower().strip(",.") if i + 1 < len(toks) else ""
+    if "-" in t and all(_year(x) for x in t.split("-", 1)):  # 1990-2020
+        a, b = (_year(x) for x in t.split("-", 1))
+        return a, b, 1
+    if t in ("since", "after", "before", "until", "till", "from", "between", "in", "during") and i + 1 < len(toks):
+        j = i + 1
+        if toks[j].lower() == "the" and j + 1 < len(toks):
+            j += 1
+        dm = DECADE_TOKEN.match(toks[j].lower().strip(",."))
+        if dm and t in ("in", "during", "since", "from"):
+            d = int(dm.group(1))
+            return (d, d + 9, j + 1 - i) if t in ("in", "during") else (d, None, j + 1 - i)
+        y = _year(toks[j])
+        if y is None:
+            return None
+        if t in ("from", "between") and j + 2 < len(toks) and toks[j + 1].lower() in ("to", "and", "until", "-") and _year(toks[j + 2]):
+            return y, _year(toks[j + 2]), j + 3 - i
+        return {"since": (y, None), "from": (y, None), "after": (y + 1, None), "before": (None, y - 1), "until": (None, y),
+                "till": (None, y), "in": (y, y), "during": (y, y), "between": None}.get(t, (None, None)) + (j + 1 - i,) \
+            if t != "between" else None
+    return None
 
 
 def _comparison(toks: list[str], i: int) -> tuple[str, int] | None:
@@ -683,7 +816,7 @@ def _conditions(toks: list[str], used: list[bool], w: Words, d, spec: dict, read
             spec["show"].append({"f": f"ind:{ind}"})
     # "in 2010": that year for every figure
     ym = re.search(r"\b(?:in|for|as of) ((?:19|20)\d\d)\b", low_text)
-    if ym:
+    if ym and spec["list"] not in ("years", "events"):
         for c in out:
             if c["field"]["f"].startswith("ind:") and "year" not in c["field"]:
                 c["field"]["year"] = f"y:{ym.group(1)}"

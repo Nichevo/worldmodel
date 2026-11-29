@@ -20,12 +20,12 @@ export default function ApiPage() {
   const lan = typeof window !== "undefined" && !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   const keyArg = made ? made.key : "wm_…";
   const examples: { title: string; note?: string; code: string }[] = [
-    { title: "In a browser", code: `${base}/data?indicator=gdp_growth&entities=NZL,AUS&from=2000\n${base}/chart.svg?indicator=inflation&entities=NZL,AUS,GBR,USA&from=1990\n${base}/forecast?indicator=inflation&entity=NZL` },
+    { title: "In a browser", code: `${base}/data?indicator=gdp_growth&entities=NZL,AUS&from=2000\n${base}/chart.svg?indicator=inflation&entities=NZL,AUS,GBR,USA&from=1990\n${base}/forecast?indicator=inflation&entity=NZL\n${base}/query?q=which years did NZ inflation pass 5%` },
     { title: "PowerShell", code: lan
       ? `Invoke-RestMethod "${base}/data?indicator=gdp_growth&entities=NZL" -Headers @{Authorization="Bearer ${keyArg}"}`
       : `Invoke-RestMethod "${base}/data?indicator=gdp_growth&entities=NZL"\nInvoke-WebRequest "${base}/data?indicator=gdp_growth&format=csv" -OutFile growth.csv` },
     { title: "Python", note: "The client is installed with the app (worldmodel conda environment). On another PC: pip install it from the app's client folder.",
-      code: `import worldmodel_client as wm\n${lan ? `wm.connect("${origin}", key="${keyArg}")\n` : ""}df = wm.data("gdp_growth", ["NZL", "AUS"], start=2000)   # a DataFrame when pandas is installed\nwm.forecast("inflation", "NZL")                        # p10 / p50 / p90 by year\nwm.chart("gdp_growth", ["NZL", "AUS"], path="growth.svg")\nwm.alike("NZL", preset="economy")\nwm.synthetic("NZL", "inflation", 1990)` },
+      code: `import worldmodel_client as wm\n${lan ? `wm.connect("${origin}", key="${keyArg}")\n` : ""}df = wm.data("gdp_growth", ["NZL", "AUS"], start=2000)   # a DataFrame when pandas is installed\nwm.forecast("inflation", "NZL")                        # p10 / p50 / p90 by year\nwm.chart("gdp_growth", ["NZL", "AUS"], path="growth.svg")\nwm.alike("NZL", preset="economy")\nwm.synthetic("NZL", "inflation", 1990)\nwm.query("power stations in NZ and Australia above 500 MW")   # the Query page's questions` },
     { title: "Excel", note: "Data > Get Data > From Web, paste the address, then Load. Refresh pulls the latest figures.",
       code: `${base}/data?indicator=gdp_growth&entities=NZL,AUS,GBR,USA&format=csv` },
     { title: "AI assistant (MCP)", note: "Claude Desktop: Settings > Developer > Edit config, add this, restart it. On another PC, install the client there first and use its own path.",
@@ -96,7 +96,8 @@ export default function ApiPage() {
         <p className="small muted">
           Calls: <code>/countries</code>, <code>/indicators</code>, <code>/search</code>, <code>/data</code> (json or csv, <code>as_of</code> for figures as known on a date),
           {" "}<code>/forecast</code>, <code>/chart.svg</code>, <code>/events</code>, <code>/crowd</code>, <code>/predictions</code> (read and add),
-          {" "}<code>/alike</code>, <code>/synthetic</code>.
+          {" "}<code>/alike</code>, <code>/synthetic</code>, <code>/query</code> (plain words or a query, as on the Query page),
+          {" "}<code>/queries</code> (your saved queries).
         </p>
       </section>
       <section className="card">

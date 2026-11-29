@@ -25,7 +25,8 @@ def build(client: Client | None = None):
     c = client or Client()
     mcp = Server("worldmodel", instructions=(
         "Country and region data from the user's own worldmodel app: demographics, economy, trade, energy, climate, "
-        "conflict, events, crowd forecasts and the user's predictions log. Use search to turn names into ids first."))
+        "conflict, events, crowd forecasts and the user's predictions log. Use search to turn names into ids first; "
+        "use query for questions across datasets in plain words."))
 
     def safe(fn, *a, **k) -> str:
         try:
@@ -43,6 +44,28 @@ def build(client: Client | None = None):
         """Yearly figures for one indicator. entities: comma-separated ids (blank for every country).
         as_of: YYYY-MM-DD for the figures as known on that date. Each row says estimate or projection and its source."""
         return safe(c.data, indicator, entities or None, start, end, None, as_of, True, False)
+
+    @mcp.tool()
+    def query(question: str = "", spec: str = "", limit: int = 100) -> str:
+        """Ask the app's Query page a question in plain words and get a table back. It lists countries,
+        map items (power stations, ports, hospitals...), cities, regions, years or events, with filters
+        across datasets: "countries with GDP per person above 40000 and population over 10 million",
+        "power stations in NZ and Australia above 500 MW", "hospitals within 20 km of a coal power plant",
+        "which years did NZ inflation pass 5%", "elections in New Zealand since 1990", "coups by country since 2000".
+        The answer says how each word was read (read_as) and gives the query as spec; to change it, edit
+        that JSON and pass it as spec (a JSON string) instead of question."""
+        sp = None
+        if spec.strip():
+            try:
+                sp = json.loads(spec)
+            except ValueError:
+                return "Error: spec must be JSON (as the spec of an earlier answer)"
+        return safe(c.query, question or None, sp, limit)
+
+    @mcp.tool()
+    def saved_queries() -> str:
+        """The user's saved queries from the Query page (id, name, words, spec)."""
+        return safe(c.saved_queries)
 
     @mcp.tool()
     def forecast(indicator: str, entity: str, horizon: int = 10) -> str:

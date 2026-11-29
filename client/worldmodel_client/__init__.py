@@ -80,3 +80,8 @@ def synthetic(entity: str, indicator: str, year: int, start: int | None = None, 
 
 __all__ = ["ApiOff", "Client", "WorldmodelError", "connect", "countries", "indicators", "search", "data", "forecast", "chart",
            "events", "crowd", "predictions", "predict", "alike", "synthetic"]
+
+
+def query(text: str | None = None, spec: dict | None = None, limit: int = 200):
+    """Ask in plain words or run a query spec, as the app's Query page does."""
+    return _c().query(text, spec, limit)

@@ -111,3 +111,15 @@ class Client:
 
     def synthetic(self, entity: str, indicator: str, year: int, start: int | None = None, pool=None) -> dict:
         return self._get("/synthetic", entity=entity, indicator=indicator, year=year, start=start, pool=_ids(pool))
+
+    def query(self, text: str | None = None, spec: dict | None = None, limit: int = 200) -> dict:
+        """Ask in plain words ("power stations in NZ above 100 MW", "which years did NZ inflation pass 5%")
+        or run a query spec: {title, total, columns, rows, notes, sources, spec, read_as}."""
+        body = {"spec": spec} if spec is not None else {"text": text or ""}
+        return self._check(self._http.post("/query", json=body, params={"limit": limit}))
+
+    def saved_queries(self) -> list[dict]:
+        return self._get("/queries")
+
+    def saved_query(self, query_id: str, limit: int = 200) -> dict:
+        return self._get(f"/queries/{query_id}", limit=limit)

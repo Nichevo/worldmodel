@@ -17,6 +17,7 @@ export type Spec = {
   where: AnyCond[]; near?: { layer: string; category: string[]; km: number; label?: string } | null;
   group: string[]; totals: string[]; worked: { name: string; a: string; b: string; scale: number }[];
   show: Field[]; sort?: { by: string; desc: boolean } | null; money: { currency: "USD" | "NZD"; prices: "each" | "today" }; limit?: number;
+  span?: { from: number | null; to: number | null } | null; // years and events: only these years
 };
 export type Column = { key: string; label: string; unit?: string; kind: "name" | "entity" | "text" | "num" | "auto"; decimals?: number; money?: boolean };
 export type Row = Record<string, unknown> & { _id: string; _entity?: string; _lat?: number | null; _lon?: number | null; _url?: string | null };
@@ -37,10 +38,11 @@ export type YourGroup = { entity_id: string; name: string; live: boolean; query_
 export type Options = {
   layers: LayerOption[]; has_cities: boolean; has_regions: boolean; city_figures: { id: string; name: string; unit: string }[];
   areas: SavedArea[]; groups: YourGroup[]; max_rows: number; ai: boolean;
+  events: { kinds: { id: string; label: string }[]; fields: { key: string; label: string }[] };
 };
 export type SavedQuery = {
   id: string; name: string; text: string; spec: Spec; saved_at: string; changed_at: string;
-  seen: { at: string; ids: string[]; count: number } | null; group?: { id: string; live: boolean; members: string[] };
+  seen: { at: string; ids: string[]; count: number } | null; group?: { id: string; live: boolean; members: string[] }; alert?: boolean;
 };
 export type QueryChange = { id: string; rows?: number; what?: string; added?: number | null; removed?: number | null; error?: string };
 export type HistoryItem = { hash: string; at: string; text: string; title: string; spec: Spec; rows: number };
@@ -71,6 +73,7 @@ export const queryApi = {
   change: (id: string, q: { name: string; text: string; spec: Spec; group?: { live: boolean } | null }) => send<SavedQuery>("PUT", `/queries/${id}`, q),
   drop: (id: string) => send<{ deleted: string }>("DELETE", `/queries/${id}`),
   look: (id: string) => send<Result>("POST", `/queries/${id}/look`),
+  alert: (id: string, on: boolean) => send<{ id: string; alert: boolean }>("POST", `/queries/${id}/alert`, { on }),
   areas: () => getJson<SavedArea[]>("/query/areas"),
   saveArea: (name: string, area: Area) => send<SavedArea>("POST", "/query/areas", { name, area }),
   dropArea: (id: string) => send<{ deleted: string }>("DELETE", `/query/areas/${id}`),
@@ -126,7 +129,19 @@ export function fmtNum(v: number | null | undefined, decimals = 1): string {
 export function looksLikeQuery(text: string): boolean {
   const t = text.trim().toLowerCase();
   if (t.split(/\s+/).length < 3) return false;
-  return /\d/.test(t) || /\b(above|below|over|under|more than|less than|at least|within|near|top|by country|total|how many|not in|with|countries|cities|power|ports?|airports?|hospitals?)\b/.test(t);
+  if (/^(which|what) years?\b|^when (did|was|were|has|have)\b|\byears? when\b/.test(t)) return true;
+  return /\d/.test(t) || /\b(above|below|over|under|more than|less than|at least|within|near|top|by country|total|how many|not in|with|countries|cities|power|ports?|airports?|hospitals?|elections?|wars?|coups?|recessions?|leaders)\b/.test(t);
 }
 
 export const isCond = (c: AnyCond): c is Cond => !("any" in c);
+
+// The list's map layer, or for events a layer-like description (its kinds and own columns), so the
+// chips treat both the same way.
+export function listLayer(o: Options | null, list: string): LayerOption | undefined {
+  if (!o) return undefined;
+  if (list === "events") {
+    return { id: "events", one: "event", many: "events", count: 0, domain: "history", kind: "events", note: "", as_of: null,
+      size: null, category: "Kind of event", categories: o.events.kinds.map((k) => k.label), fields: o.events.fields };
+  }
+  return o.layers.find((l) => `layer:${l.id}` === list);
+}

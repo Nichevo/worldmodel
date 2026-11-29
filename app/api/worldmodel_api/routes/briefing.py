@@ -342,6 +342,15 @@ def _briefing_predict(s: dict, keys: list[str], days: int) -> tuple[list[dict], 
     return happening, due
 
 
+def _query_alerts() -> list[dict]:
+    """Saved queries with their alert on whose rows changed (the Query page); never stops the Briefing."""
+    try:
+        from worldmodel_api.routes.query import alert_cards
+        return alert_cards()
+    except Exception:  # noqa: BLE001 - a broken saved query must not take the Briefing down
+        return []
+
+
 @api.get("/briefing")
 def briefing_page(days: int | None = Query(None, ge=1, le=90)):
     """Everything new in four lanes, each a list of the shared card: happening (CrisisWatch's month,
@@ -365,7 +374,7 @@ def briefing_page(days: int | None = Query(None, ge=1, le=90)):
         "days": days, "since": lo, "build_id": _build_id(), "crisiswatch_month": month, "key_countries": keys, "names": names,
         "news_due": bool(s.get("news_on", True)) and news.is_due(s),
         "lanes": {
-            "happening": [*briefing.crisiswatch_cards(cw, month, keys), *briefing.watch_cards(_watch(lo, hi)),
+            "happening": [*_query_alerts(), *briefing.crisiswatch_cards(cw, month, keys), *briefing.watch_cards(_watch(lo, hi)),
                           *briefing.event_cards(_starting(lo, hi)), *briefing.news_cards(news.items(), lo, 8), *p_happening],
             "found": briefing.find_cards(finds, 8),
             "due": [*briefing.event_cards(due, due=True)[:20], *p_due],

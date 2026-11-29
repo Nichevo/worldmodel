@@ -1991,6 +1991,8 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .query-list li { padding: 4px 0; border-bottom: 1px solid var(--grid); display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
 .query-list li:last-child { border-bottom: 0; }
 .query-list button.link { text-align: left; }
+.query-list button.link.small { color: var(--muted); }
+.query-list button.link.small.query-alert-on { color: var(--series-2); font-weight: 600; }
 .ok-text { color: var(--series-3); }
 /* Spikes instead of dots (components/SpikePick.tsx) */
 .lp-row-end { display: inline-flex; align-items: center; gap: 6px; }

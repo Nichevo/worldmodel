@@ -6,7 +6,7 @@ from fixed lists (an indicator id, a map layer, a column of the item), and `clea
 anything else. The API (worldmodel_api.openquery) runs it; `value_sql` here is the SQL every
 reader uses for "one figure per country".
 
-    {"list": "layer:power_plants",                 countries | regions | cities | layer:<id>
+    {"list": "layer:power_plants",                 countries | regions | cities | years | events | layer:<id>
      "level": "",                                  regions only: state, county or region
      "in": ["NZL", "AUS", "GBR"], "not_in": [],    countries and groups (a group: its members)
      "former": false,                              true: former countries (USSR...) count too
@@ -18,7 +18,16 @@ reader uses for "one figure per country".
      "group": ["country", "category"], "totals": ["count", "sum:size"],
      "worked": [{"name": "MW per million people", "a": "sum:size", "b": "ind:pop_total", "scale": 1e6}],
      "show": [{"f": "name"}, {"f": "prop:owner"}], "sort": {"by": "size", "desc": true},
-     "money": {"currency": "USD", "prices": "each"}}
+     "money": {"currency": "USD", "prices": "each"},
+     "span": {"from": 1990, "to": 2025}}             years and events: only these years
+
+"years" lists one row per year for each place in "in" (a country, group or region, as it is: a
+group is not split into members), so filters ask "which years did NZ inflation pass 5%". Its
+indicator fields are that year's figure (chg:N: the change from N years before), and
+event:<kind> counts that place's events of the kind going on in the year (an election, a
+recession). "events" lists dated events (elections, leaders' terms, wars, coups, disasters...):
+category is the kind of event, year the year it began, prop:subkind / deaths / place / detail /
+end its own facts, and ind: fields the figures of its country.
 
 Fields ("f"): name, country, size, category, prop:<key> (an item's own figure), lat, lon,
 population, capital, admin1 (cities), level, parent (regions), distance (from a circle's
@@ -37,7 +46,8 @@ SPEC_VERSION = 1
 MAX_ROWS = 5000          # rows shown; the CSV has them all
 MAX_CONDITIONS = 24
 MAX_LIST = 400           # countries in "in"/"not_in", categories in one "in" filter...
-SUBJECTS = ("countries", "regions", "cities")
+SUBJECTS = ("countries", "regions", "cities", "years", "events")
+MAX_YEAR_PLACES = 12     # places in a "years" list
 REGION_LEVELS = ("", "state", "county", "region")
 OPS = (">", ">=", "<", "<=", "=", "!=", "between", "in", "has", "known", "top", "bottom", "top_pct", "bottom_pct")
 TOTALS = ("count", "sum", "mean", "median", "min", "max")
@@ -47,8 +57,8 @@ GROUP_KEYS_COUNTRIES = ("continent", "subregion", "income_group")
 OLD_YEARS = 3            # data older than this many years gets an "Old data" note
 
 _ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
-_FIELD = re.compile(r"^(name|country|size|category|lat|lon|population|capital|admin1|level|parent|distance|near|"
-                    r"prop:[A-Za-z0-9_]{1,40}|ind:[a-z0-9_]{1,80}|city:[a-z0-9_]{1,80})$")
+_FIELD = re.compile(r"^(name|country|size|category|lat|lon|population|capital|admin1|level|parent|distance|near|year|"
+                    r"prop:[A-Za-z0-9_]{1,40}|ind:[a-z0-9_]{1,80}|city:[a-z0-9_]{1,80}|event:[a-z_]{1,40})$")
 _YEAR = re.compile(r"^(latest|within:\d{1,2}|y:\d{4}|chg:\d{1,2})$")
 
 
@@ -254,6 +264,17 @@ def clean(spec) -> dict:
     if currency not in CURRENCIES or prices not in PRICES:
         raise SpecError("money is shown in USD or NZD, at each year's prices or today's")
     limit = int(_num(spec.get("limit", MAX_ROWS), "limit"))
+    span = spec.get("span") or None
+    if span:
+        if not isinstance(span, dict):
+            raise SpecError("span is {from, to}")
+        lo = int(_num(span.get("from", 1000), "first year")) if span.get("from") not in (None, "") else None
+        hi = int(_num(span.get("to", 2200), "last year")) if span.get("to") not in (None, "") else None
+        if (lo is not None and not 1000 <= lo <= 2200) or (hi is not None and not 1000 <= hi <= 2200):
+            raise SpecError("years run from 1000 to 2200")
+        if lo is not None and hi is not None and hi < lo:
+            lo, hi = hi, lo
+        span = {"from": lo, "to": hi} if lo is not None or hi is not None else None
     return {
         "v": SPEC_VERSION, "list": subject, "level": level,
         "in": _ids(spec.get("in"), "in"), "not_in": _ids(spec.get("not_in"), "not in"),
@@ -263,6 +284,7 @@ def clean(spec) -> dict:
         "sort": {"by": sort["by"], "desc": bool(sort.get("desc", True))} if sort else None,
         "money": {"currency": currency, "prices": prices},
         "limit": max(1, min(MAX_ROWS, limit)),
+        "span": span,
     }
 
 
@@ -330,6 +352,21 @@ def value_sql(indicator_id: str, year: str = "latest", source_id: str | None = N
                f"JOIN v b ON b.id = l.id AND b.y = l.year - ?")
         return sql, [*params, int(arg)]
     sql = f"WITH v AS ({yearly}) SELECT id, arg_max(value, y) AS value, max(y) AS year FROM v GROUP BY id"
+    return sql, params
+
+
+def yearly_sql(indicator_id: str, source_id: str | None = None) -> tuple[str, list]:
+    """Every year's figure for every entity: rows of id, year, value (the rules of `value_sql`)."""
+    params: list = [indicator_id]
+    if source_id:
+        src = "AND source_id = ?"
+        params.append(source_id)
+    else:
+        src = "AND source_id = (SELECT source_id FROM indicator_sources WHERE indicator_id = ? ORDER BY rank LIMIT 1)"
+        params.append(indicator_id)
+    sql = (f"SELECT entity_id AS id, year(period_start) AS year, value FROM series WHERE indicator_id = ? {src} "
+           f"AND breakdown = '' AND variant = 'central' AND status = 'E' AND value IS NOT NULL "
+           f"QUALIFY row_number() OVER (PARTITION BY entity_id, year(period_start) ORDER BY freq = 'A' DESC, period_start DESC) = 1")
     return sql, params
 
 

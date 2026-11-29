@@ -45,7 +45,12 @@ def query_options():
                       "fields": [{"key": k, "label": lab} for k, lab in d.fields], "kind": d.kind, "note": d.note,
                       "as_of": d.as_of})
     from worldmodel_contract.cities import CITY_INDICATORS
-    return {"layers": items, "has_cities": core._has_cities(), "has_regions": core._has_table("subdivisions"),
+    from worldmodel_contract.schema import EVENT_KINDS
+    kinds = [r["kind"] for r in rows("SELECT kind, count(*) AS n FROM events GROUP BY 1 ORDER BY n DESC")] \
+        if core._has_table("events") else []
+    events = {"kinds": [{"id": k, "label": EVENT_KINDS[k]} for k in kinds if k in EVENT_KINDS],
+              "fields": [{"key": k, "label": lab} for k, lab in openquery.EVENTS_LAYER.fields]}
+    return {"layers": items, "has_cities": core._has_cities(), "has_regions": core._has_table("subdivisions"), "events": events,
             "city_figures": [{"id": k, "name": v[0], "unit": v[1]} for k, v in CITY_INDICATORS.items()],
             "areas": openquery.areas(), "groups": openquery.your_groups(), "max_rows": spec_mod.MAX_ROWS,
             "ai": bool(userdata.settings().get("query_ai", True)) and bool(userdata.settings().get("ai_enabled", True))}
@@ -149,6 +154,37 @@ def queries_look(query_id: str):
     got["change"] = {**(change or {}), "added": [names.get(i, i) for i in (change or {}).get("added", [])],
                      "removed": gone[:50]}
     return got
+
+
+@api.post("/queries/{query_id}/alert")
+def queries_alert(query_id: str, body: dict = Body(...)):
+    """Switch a saved query's alert on the Briefing on or off: {on: true|false}. Switching it on takes
+    a first look, so the alert tells you about changes from now on."""
+    try:
+        item = openquery.set_alert(query_id, bool(body.get("on")))
+    except KeyError:
+        raise HTTPException(404, "no such saved query") from None
+    if item["alert"] and not item.get("seen"):
+        got = _run(item["spec"], everything=True)
+        openquery.mark_seen(query_id, [str(r.get("_id")) for r in got["rows"]])
+    return {"id": query_id, "alert": item["alert"]}
+
+
+def alert_cards() -> list[dict]:
+    """Briefing cards for saved queries whose rows changed since you last looked (alerts switched on)."""
+    from worldmodel_api import briefing
+    out = []
+    for a in openquery.alert_changes(lambda sp: _run(sp, everything=True), core._build_id()):
+        if a.get("error"):
+            title, detail = f"Saved query “{a['name']}” no longer runs", a["error"]
+        else:
+            bits = [f"{len(a['added'])} new" if a["added"] else "", f"{len(a['removed'])} gone" if a["removed"] else ""]
+            title = f"Saved query “{a['name']}”: " + ", ".join(b for b in bits if b)
+            detail = ("New: " + ", ".join(a["added"][:12]) + ". " if a["added"] else "") + \
+                     (f"Now {a['rows']:,} {a['what']}." if a.get("rows") is not None else "")
+        out.append(briefing.card("feed", f"query:{a['id']}", title, detail=detail, source="Your saved queries",
+                                 href=f"/query?saved={a['id']}", tone="neutral", group="query"))
+    return out
 
 
 @api.get("/queries/changes")
