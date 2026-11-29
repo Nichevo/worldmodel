@@ -290,6 +290,21 @@ def weapons() -> dict:
 
 
 @lru_cache
+def eras() -> dict:
+    """Era names for the map's history mode by region (eras.yaml): {"eras": {region: [{from, to,
+    name}]}, "boxes": {region: [[west, south, east, north]]}} for regions picked before history.yaml's."""
+    data = _yaml("eras.yaml") or {}
+    out = {}
+    for region, rows in (data.get("eras") or {}).items():
+        eras_ = [{"from": int(a), "to": int(b), "name": str(n)} for a, b, n in rows]
+        for x, y in zip(eras_, eras_[1:]):
+            if x["to"] != y["from"]:
+                raise ValueError(f"eras.yaml: {region} has a gap or overlap at {x['to']}")
+        out[region] = eras_
+    return {"eras": out, "boxes": {k: [list(map(float, b)) for b in v] for k, v in (data.get("boxes") or {}).items()}}
+
+
+@lru_cache
 def episodes() -> dict:
     """Big episodes typed in from economic histories (episodes.yaml): kinds and, for each
     episode, its dates, countries, summary, timeline, charts and links. Dates come back as

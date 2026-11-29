@@ -117,6 +117,9 @@ SETTINGS: dict[str, object] = {
     "historic_photos": True,         # a historic place's card fetches its dated photos from Wikimedia Commons when opened (kept 30 days)
     "seshat_military_fetch": True,   # refresh reads which states had which weapons (Seshat's public API, about 70 pages, twice a year)
     "history_map_weapons": False,    # World map by year opens coloured by each state's weapons (else by empire)
+    "history_keep_today": False,     # the Map's history mode (Then) keeps today's layers (planes, ships, news...) on instead of putting them aside
+    "history_here": True,            # the Map's history mode shows the History here card for the area in view
+    "history_here_tab": "overview",  # ... opened at this tab
     "pack_nz": True,                 # refresh fetches the New Zealand pack (RBNZ, MBIE energy, elections, justice)
     "holidays_fetch": True,          # refresh reads public holidays from Nager.Date (about 240 small requests every 90 days)
     "crisiswatch_fetch": True,       # refresh reads CrisisWatch (one month's page at a time, a few seconds apart)
@@ -382,7 +385,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"click_mode": ("popup", "select"), "ships_area": ("pacific", "world"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "party_office": ("government", "state"),
            "forecast_ranges": ("80+95", "80", "none"), "ai_search_engine": ("brave", "searxng", "off"),
