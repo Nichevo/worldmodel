@@ -5,9 +5,9 @@ import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
 import { api, type Indicator } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
-import type { Band, Step } from "@/lib/story";
+import { PHASE_NAMES, type Band, type Phase, type Step } from "@/lib/story";
 
-export type Props = { step: Step & { kicker?: string }; i: number; total: number; inds: Map<string, Indicator>; colour: string; title: string };
+export type Props = { step: Step & { kicker?: string; phase?: Phase | Phase[] }; i: number; total: number; inds: Map<string, Indicator>; colour: string; title: string };
 
 // The frame round every story step: its number, kicker and sentence, Ask AI, then the chart.
 export function Frame({ i, total, colour, title, step, sentence, data, missing, children }: Props & { sentence: string | null; data: string; missing?: string | null;
@@ -30,7 +30,8 @@ export function Frame({ i, total, colour, title, step, sentence, data, missing, 
       <div className="story-say">
         <span className="story-num">{i + 1}<span>/{total}</span></span>
         <div>
-          {step.kicker && <div className="story-kicker">{step.kicker}</div>}
+          {(step.kicker || step.phase) && <div className="story-kicker">{step.kicker}
+            {[step.phase ?? []].flat().map((ph) => <span key={ph} className={`story-phase ${ph}`} title={PHASE_TIPS[ph]}>{PHASE_NAMES[ph]}</span>)}</div>}
           <p className="story-sentence">{missing ? <span className="muted">{missing}</span> : sentence ?? <span className="muted">Working it out…</span>}</p>
         </div>
         <span className="story-ask"><CardAsk onAsk={ask} /></span>
@@ -39,6 +40,12 @@ export function Frame({ i, total, colour, title, step, sentence, data, missing, 
     </section>
   );
 }
+
+const PHASE_TIPS: Record<Phase, string> = {
+  observed: "Measured: these figures are in the data",
+  early: "First readings only: one country, or trials, not yet seen in whole populations",
+  projected: "A projection or what-if, not a measurement",
+};
 
 export const notLoaded = (ids: string[]) => `Not loaded yet: ${ids.join(", ")}. A refresh fetches it, and this step fills in by itself.`;
 

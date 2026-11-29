@@ -99,7 +99,26 @@ export type Step =
   // A war tracker: ground held over time and equipment lost (seen against claimed).
   | { kind: "war"; war?: string; say: (d: WarData) => string }
   // One of the app's own views (sea ice circle, electricity map, largest cities), with a fixed sentence.
-  | { kind: "view"; view: "seaice" | "electricity" | "cities" | "energyflow" | "landcompare"; entity?: string; with?: string[]; say: string };
+  | { kind: "view"; view: "seaice" | "electricity" | "cities" | "energyflow" | "landcompare"; entity?: string; with?: string[]; say: string }
+  // Dated milestones typed into the story (drug approvals), along a line of years, with a fixed sentence.
+  | { kind: "timeline"; items: { year: number; label: string; note?: string; url?: string }[]; say: string }
+  // Figures typed into the story (trial results), as bars, each with a note and a link; a fixed sentence.
+  | { kind: "figures"; unit: string; bars: { label: string; value: number; note?: string; url?: string; group?: string }[]; say: string; caption?: string }
+  // A what-if: an indicator's path for a few places carried on to `to`, without and with a change whose size the reader
+  // sets with sliders. `model` turns the sliders and a place's own pre-change trend into the "with" path.
+  | { kind: "whatif"; indicator: string; entities: Named[]; trendFrom: number; trendTo: number; to: number;
+      sliders: WhatIfSlider[]; model: (base: number, years: number, v: Record<string, number>) => number;
+      tiles: (d: WhatIfData) => { value: string; label: string }[]; say: (d: WhatIfData) => string };
+
+export type WhatIfSlider = { id: string; label: string; min: number; max: number; step: number; value: number; unit: string };
+// What a what-if's sentence and tiles get: the place picked, its latest estimate, its pre-change trend a year,
+// both paths, and the slider values.
+export type WhatIfData = { entity: Named; last: { year: number; value: number }; trend: number; to: number;
+  without: [number, number][]; with: [number, number][]; v: Record<string, number>; fmt: (v: number | null | undefined) => string };
+
+// How sure a step is: measured, first signs only, or a projection. Shown as a chip beside the step's kicker.
+export type Phase = "observed" | "early" | "projected";
+export const PHASE_NAMES: Record<Phase, string> = { observed: "Observed", early: "Early signs", projected: "Projected" };
 
 // Groups on the Stories page, in order.
 export const STORY_GROUPS = [
@@ -117,7 +136,7 @@ export type StoryGroup = (typeof STORY_GROUPS)[number]["id"];
 export type Story = {
   id: string; title: string; blurb: string; colour: string; // a strong colour for the gallery card and headings
   group: StoryGroup;
-  steps: (Step & { kicker?: string })[];
+  steps: (Step & { kicker?: string; phase?: Phase | Phase[] })[];
   sources: string; // a line naming where the figures come from
 };
 

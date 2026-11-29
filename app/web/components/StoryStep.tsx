@@ -21,6 +21,7 @@ import { BubblesStep, ScoresStep, StatesStep, TrackStep, WarStep } from "@/compo
 import { EventsStep, LayerStep, MonthlyStep } from "@/components/story/ExtraSteps";
 import LandCompare from "@/components/LandCompare";
 import { ThenNowStep } from "@/components/story/CountrySteps";
+import { FiguresStep, TimelineStep, WhatIfStep } from "@/components/story/TypedSteps";
 import { bandMarks, Frame, notLoaded, type Props, useStoryBands } from "@/components/story/Frame";
 
 
@@ -42,6 +43,9 @@ export default function StoryStep(p: Props) {
   if (s.kind === "events") return <EventsStep {...p} step={s} />;
   if (s.kind === "layer") return <LayerStep {...p} step={s} />;
   if (s.kind === "thennow") return <ThenNowStep {...p} step={s} />;
+  if (s.kind === "timeline") return <TimelineStep {...p} step={s} />;
+  if (s.kind === "figures") return <FiguresStep {...p} step={s} />;
+  if (s.kind === "whatif") return <WhatIfStep {...p} step={s} />;
   return <Frame {...p} sentence={s.say} data="">{s.view === "seaice" ? <SeaIceCard /> : s.view === "electricity" ? <ElectricityMap />
     : s.view === "landcompare" ? <LandCompare initial={s.with ?? ["NZL", "AUS"]} />
     : s.view === "energyflow" ? <EnergyFlowCard entity={s.entity ?? "NZL"} name={s.entity === "NZL" || !s.entity ? "New Zealand" : s.entity} /> : <LargestCities />}</Frame>;
@@ -119,7 +123,7 @@ function LinesStep(p: Props & { step: Extract<Step, { kind: "lines" }> }) {
   return (
     <Frame {...p} sentence={d ? st.say(d) : null} data={data}>
       {rows && <EChart option={option} height={400} label={p.title} onReady={(c) => linkBands(c, (u) => router.push(u))} />}
-      <p className="caption">{inds.map((x) => x.name).join(", ")}. Dashed lines are projections.{bands.length ? " Shaded: wars and big episodes (hover for names)." : ""}</p>
+      <p className="caption">{inds.map((x) => x.name).join(", ")}. Dashed lines are projections.{bands.length ? (st.episodes ? " Shaded: wars and big episodes (hover for names)." : " Shaded: the periods named on the chart.") : ""}</p>
     </Frame>
   );
 }

@@ -6,6 +6,7 @@ import { ordinal, pct, times, type Story } from "@/lib/story";
 import { MORE_STORIES } from "@/stories/more";
 import { ROUND2_STORIES } from "@/stories/round2";
 import { COUNTRY_STORIES } from "@/stories/countries";
+import { WEIGHT_STORY } from "@/stories/weight";
 
 const KEY = [{ id: "NZL", name: "New Zealand" }, { id: "AUS", name: "Australia" }, { id: "GBR", name: "United Kingdom" }, { id: "USA", name: "United States" }];
 const WORLD = { id: "world", name: "World" };
@@ -122,5 +123,5 @@ const nz20: Story = {
   ],
 };
 
-export const STORIES: Story[] = [fertility, electricity, cities, arctic, nz20, ...MORE_STORIES, ...ROUND2_STORIES, ...COUNTRY_STORIES];
+export const STORIES: Story[] = [fertility, WEIGHT_STORY, electricity, cities, arctic, nz20, ...MORE_STORIES, ...ROUND2_STORIES, ...COUNTRY_STORIES];
 export const storyById = (id: string) => STORIES.find((s) => s.id === id);
