@@ -1,0 +1,101 @@
+{
+ "variable": "bronzes",
+ "results": [
+  {
+   "id": 6,
+   "polity": {
+    "id": 269,
+    "name": "cn_ming_dyn",
+    "long_name": "Great Ming",
+    "start_year": 1368,
+    "end_year": 1644
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Bronze",
+   "bronze": "present"
+  },
+  {
+   "id": 7,
+   "polity": {
+    "id": 1,
+    "name": "cn_qing_dyn_1",
+    "long_name": "Early Qing",
+    "start_year": 1644,
+    "end_year": 1796
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Bronze",
+   "bronze": "present"
+  },
+  {
+   "id": 8,
+   "polity": {
+    "id": 58,
+    "name": "fm_truk_2",
+    "long_name": "Chuuk - Late Truk",
+    "start_year": 1886,
+    "end_year": 1948
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "IFR",
+   "is_uncertain": false,
+   "name": "Bronze",
+   "bronze": "absent"
+  },
+  {
+   "id": 9,
+   "polity": {
+    "id": 786,
+    "name": "gb_british_emp_2",
+    "long_name": "British Empire II",
+    "start_year": 1850,
+    "end_year": 1968
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Bronze",
+   "bronze": "present"
+  },
+  {
+   "id": 10,
+   "polity": {
+    "id": 70,
+    "name": "it_roman_principate",
+    "long_name": "Roman Empire - Principate",
+    "start_year": -31,
+    "end_year": 284
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Bronze",
+   "bronze": "present"
+  },
+  {
+   "id": 11,
+   "polity": {
+    "id": 175,
+    "name": "tr_ottoman_emp_2",
+    "long_name": "Ottoman Empire II",
+    "start_year": 1517,
+    "end_year": 1683
+   },
+   "year_from": null,
+   "year_to": null,
+   "tag": "TRS",
+   "is_uncertain": false,
+   "name": "Bronze",
+   "bronze": "present"
+  }
+ ]
+}

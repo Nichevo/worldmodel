@@ -13,8 +13,8 @@ from fastapi import Body, HTTPException, Query
 from fastapi.responses import Response
 
 from worldmodel_contract import catalogue
-from worldmodel_api import cycles, episodes, inventions, longhistory, userdata, wiki
-from worldmodel_api.core import _has_cities, _has_table, _lh, api, rows, split
+from worldmodel_api import cycles, episodes, inventions, longhistory, userdata, weapons, wiki
+from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 
 
@@ -94,6 +94,34 @@ def long_shapes(keys: list[str] = Body(..., embed=True)):
     if not _lh_has("polities"):
         return {}
     return Response(json.dumps(longhistory.shapes(rows, keys[:2000]), separators=(",", ":")), media_type="application/json")
+
+
+@api.get("/long/weapons")
+def long_weapons():
+    """Weapons through time: levels, lanes, weapons with first known use and spread (and how many
+    of Seshat's coded states had each), turning-point battles, nuclear states and the Aotearoa section."""
+    return _lh(("weapons",), lambda: weapons.overview(rows))
+
+
+@api.get("/long/weapons/levels")
+def long_weapon_levels(year: int = Query(..., ge=longhistory.FIRST_YEAR, le=longhistory.LAST_YEAR)):
+    """Each state alive in a year with its weapons level (1 stone and wood to 8 nuclear), from Seshat
+    where it is coded, else estimated from its region's dates."""
+    k = (_build_id(), year)  # its own store: Play asks for many years, which would push other answers out of _lh's
+    if k not in _weapon_levels:
+        if len(_weapon_levels) > 400:
+            _weapon_levels.clear()
+        _weapon_levels[k] = weapons.levels(rows, year)
+    return _weapon_levels[k]
+
+
+_weapon_levels: dict[tuple, dict] = {}
+
+
+@api.get("/long/weapons/forts")
+def long_weapon_forts():
+    """Castles, forts and star forts in the castles layer by the century they were built."""
+    return _lh(("weapon_forts",), lambda: weapons.forts(rows))
 
 
 @api.get("/long/ruled")

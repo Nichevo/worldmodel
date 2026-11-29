@@ -1,12 +1,15 @@
 "use client";
 
+import type { EChartsOption } from "echarts";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import EChart from "@/components/EChart";
 import { openAsk } from "@/lib/ai";
 import { api } from "@/lib/api";
+import { cssVar, seriesColor } from "@/lib/colors";
 import { compact } from "@/lib/format";
-import { osintApi, type Arms, type Military } from "@/lib/osint";
+import { osintApi, type Arms, type ArmsByType, type Military } from "@/lib/osint";
 
 // A country's military strength (Global Firepower's counts with their rank among all countries, a
 // second source beside where the app has one), nuclear warheads, and who it buys major weapons
@@ -82,8 +85,56 @@ export default function MilitaryCard({ entity, name }: { entity: string; name: s
         <p className="small muted">Latest deal: {arms!.deals[0].supplier} to {arms!.deals[0].recipient}, {arms!.deals[0].number ?? ""} {arms!.deals[0].weapon}
           {arms!.deals[0].description ? ` (${arms!.deals[0].description})` : ""}, ordered {arms!.deals[0].ordered ?? "?"}{arms!.deals[0].status ? `, ${arms!.deals[0].status}` : ""}.</p>
       )}
+      {hasArms && <ArmsKinds entity={entity} />}
       <p className="caption">Counts from Global Firepower {m?.edition ?? ""} (read from its pages; its figures are its own compilation, not official). Arms transfers from SIPRI&apos;s
-        trade register (a file you save; trend-indicator values measure military capability, not price).</p>
+        trade register (a file you save; trend-indicator values measure military capability, not price). Kinds of weapon are sorted
+        from SIPRI&apos;s descriptions (radars, engines, missiles, ships, aircraft, armour, guns, in that order), by the decade of delivery.</p>
+    </div>
+  );
+}
+
+// Major weapons bought and sold by kind, a stacked bar a decade (SIPRI trend-indicator values).
+function ArmsKinds({ entity }: { entity: string }) {
+  const [t, setT] = useState<ArmsByType | null>(null);
+  const [side, setSide] = useState<"bought" | "sold">("bought");
+  useEffect(() => {
+    let live = true;
+    osintApi.armsTypes(entity).then((x) => {
+      if (!live) return;
+      setT(x);
+      setSide(x.bought.length || !x.sold.length ? "bought" : "sold");
+    }).catch(() => live && setT(null));
+    return () => { live = false; };
+  }, [entity]);
+  const rows = t ? t[side] : [];
+  const option = useCallback((): EChartsOption => {
+    if (!t) return {};
+    const kinds = t.kinds.filter((k) => rows.some((r) => r[k.id]));
+    return {
+      backgroundColor: "transparent",
+      tooltip: { trigger: "axis", confine: true, backgroundColor: cssVar("--surface"), borderColor: cssVar("--border"), textStyle: { color: cssVar("--ink") },
+        valueFormatter: (v: unknown) => (typeof v === "number" ? compact(v) : String(v)) },
+      legend: { top: 0, type: "scroll", textStyle: { color: cssVar("--ink-2") } },
+      grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+      xAxis: { type: "category", data: rows.map((r) => `${r.decade}s`), axisLabel: { color: cssVar("--muted") } },
+      yAxis: { type: "value", axisLabel: { color: cssVar("--muted"), formatter: (v: number) => compact(v) }, splitLine: { lineStyle: { color: cssVar("--grid") } } },
+      series: kinds.map((k) => {
+        const c = seriesColor(t.kinds.findIndex((x) => x.id === k.id));
+        return { type: "bar", name: k.name, stack: "tiv", barMaxWidth: 60, itemStyle: { color: c }, data: rows.map((r) => r[k.id] ?? 0) };
+      }),
+    };
+  }, [t, rows]);
+  if (!t || (!t.bought.length && !t.sold.length)) return null;
+  return (
+    <div>
+      <div className="long-tools">
+        <b className="small">Kinds of weapon by decade</b>
+        {(["bought", "sold"] as const).map((k) => (
+          <button key={k} className={`chip small${side === k ? " on" : ""}`} aria-pressed={side === k} onClick={() => setSide(k)}>{k === "bought" ? "Bought" : "Sold"}</button>
+        ))}
+      </div>
+      {rows.length ? <EChart option={option} height={240} label={`Major weapons ${side} by kind and decade`} />
+        : <p className="small muted">None {side} in SIPRI&apos;s register.</p>}
     </div>
   );
 }

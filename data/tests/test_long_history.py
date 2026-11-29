@@ -13,7 +13,7 @@ from worldmodel_data.connectors.history import simplify, wd_year
 from worldmodel_data.vintage_store import VintageStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SOURCES = ("un_wpp", "cliopatria", "owid_longrun", "wikidata_history", "noaa_hazel")
+SOURCES = ("un_wpp", "cliopatria", "owid_longrun", "wikidata_history", "noaa_hazel", "seshat_military")
 
 
 @pytest.fixture(scope="module")
@@ -135,3 +135,20 @@ def test_inventions_from_wikidata(built):
     ev = {r[0]: r for r in con.execute("SELECT title, year, entity_id, links, url FROM history_events WHERE kind = 'invention'").fetchall()}
     assert ev["zipper"][1] == 1851  # two dates: the earliest
     assert ev["emoji"][2] == "JPN" and ev["zipper"][4] == "https://en.wikipedia.org/wiki/Zipper"
+
+
+def test_seshat_ids_on_the_borders(built):
+    _, con = built
+    got = dict(con.execute("SELECT name, seshat_id FROM polities WHERE seshat_id IS NOT NULL").fetchall())
+    assert got["Ming Dynasty"] == "cn_ming_dyn" and got["Qing Dynasty"] == "cn_qing_dyn_1"
+    assert con.execute("SELECT count(*) FROM polities WHERE name = 'Sumerian City-States' AND seshat_id IS NULL").fetchone()[0] == 1
+
+
+def test_weapon_presence_from_seshat(built):
+    _, con = built
+    rows = con.execute("SELECT polity, tech, value, sure, year_from, year_to FROM weapon_presence").fetchall()
+    assert ("cn_ming_dyn", "handheld-firearms", "present", "recorded", None, None) in rows
+    assert ("it_roman_principate", "gunpowder-siege-artilleries", "absent", "recorded", None, None) in rows
+    assert ("fm_truk_2", "handheld-firearms", "absent", "recorded", 1905, 1948) in rows
+    assert ("cn_ming_dyn", "chainmails", "present", "inferred", None, None) in rows
+    assert con.execute("SELECT count(DISTINCT tech) FROM weapon_presence").fetchone()[0] == 7

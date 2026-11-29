@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.17.0"
+SCHEMA_VERSION = "1.18.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -218,12 +218,23 @@ TABLES: dict[str, Table] = {
             "area_km2": "DOUBLE", "composite": "BOOLEAN", "components": "VARCHAR", "member_of": "VARCHAR",
             "wikipedia": "VARCHAR", "wikidata": "VARCHAR", "region": "VARCHAR", "lat": "DOUBLE", "lon": "DOUBLE",
             "west": "DOUBLE", "south": "DOUBLE", "east": "DOUBLE", "north": "DOUBLE", "geojson": "VARCHAR",
-            "source_id": "VARCHAR", "vintage": "VARCHAR",
+            "seshat_id": "VARCHAR", "source_id": "VARCHAR", "vintage": "VARCHAR",
         }, ("polity_key",),
             "States and empires with their borders, one row per stretch of years (from_year to to_year, "
             "inclusive) with unchanged borders (Cliopatria). Composite rows (names in brackets) join an empire's "
             "parts; a part names its composite in member_of. region is one of history.yaml's regions, by the "
-            "centre of the largest piece. geojson is the simplified geometry. Absent before 1.8.0."),
+            "centre of the largest piece. geojson is the simplified geometry. seshat_id is Seshat's id for the "
+            "state (several separated by ';'), empty where Cliopatria gives none; since 1.18.0. Absent before 1.8.0."),
+        Table("weapon_presence", {
+            "polity": "VARCHAR", "polity_name": "VARCHAR", "polity_from": "INTEGER", "polity_to": "INTEGER",
+            "tech": "VARCHAR", "value": "VARCHAR", "sure": "VARCHAR", "uncertain": "BOOLEAN", "year_from": "INTEGER",
+            "year_to": "INTEGER", "source_id": "VARCHAR", "vintage": "VARCHAR",
+        }, ("polity", "tech", "year_from"),
+            "Military technologies by state (Seshat Global History Databank, source seshat_military): polity is "
+            "Seshat's id (as in polities.seshat_id) with its name and years; tech is the Seshat variable (bronzes, "
+            "irons, crossbows, handheld-firearms...); value is present, absent, unknown and the like; sure is "
+            "recorded, inferred or suspected; year_from and year_to, when set, narrow the value to part of the "
+            "state's life. Absent before 1.18.0."),
         Table("history_events", {
             "event_id": "VARCHAR", "kind": "VARCHAR", "title": "VARCHAR", "year": "INTEGER", "end_year": "INTEGER",
             "month": "INTEGER", "day": "INTEGER", "lat": "DOUBLE", "lon": "DOUBLE", "place": "VARCHAR",

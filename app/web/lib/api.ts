@@ -518,6 +518,8 @@ export type Settings = {
   historic_sites_fetch: boolean; // refresh reads their outlines and visiting details from OpenStreetMap (Overpass)
   historic_min_links: number; // castles and palaces outside NZ shown: those with articles in this many Wikipedias
   historic_photos: boolean; // a historic place's card fetches its dated photos from Wikimedia Commons
+  seshat_military_fetch: boolean; // refresh reads which states had which weapons (Seshat)
+  history_map_weapons: boolean; // the World map by year opens coloured by each state's weapons
   pack_nz: boolean; // refresh fetches the New Zealand pack
   ai_enabled: boolean; // Ask AI buttons, AI notes page, highlight menu's Ask AI
   ollama_url: string;

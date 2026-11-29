@@ -47,6 +47,10 @@ export type Arms = { entity_id: string; since: number; suppliers: ArmsPartner[];
   deals: { supplier: string; recipient: string; ordered: number | null; delivered_from: number | null; delivered_to: number | null;
     weapon: string; description: string | null; number: number | null; tiv: number | null; status: string | null }[] };
 
+// Major weapons bought and sold by kind and decade (SIPRI trend-indicator values, by kind of weapon).
+export type ArmsByType = { entity_id: string; deals: number; kinds: { id: string; name: string }[];
+  bought: ({ decade: number } & Record<string, number>)[]; sold: ({ decade: number } & Record<string, number>)[] };
+
 export const osintApi = {
   country: (id: string, months = 24) => get<OsintCountry>(`/osint/country/${encodeURIComponent(id)}`, { months }),
   cwMonth: (month: string) => get<OsintCwMonth>("/osint/crisiswatch-month", { month }),
@@ -60,6 +64,7 @@ export const osintApi = {
   military: (entities: string[]) => get<Military>("/osint/military", { entities: entities.join(",") }),
   militaryMap: (measure: string) => get<{ measure: string; values: Record<string, number>; edition: number | null }>("/osint/military/map", { measure }),
   arms: (id: string, since = 2000) => get<Arms>(`/osint/arms/${encodeURIComponent(id)}`, { since }),
+  armsTypes: (id: string) => get<ArmsByType>(`/osint/arms/${encodeURIComponent(id)}/types`),
 };
 
 // Kinds of located event, their label and colour: deadly ones in reds, unrest in purples.

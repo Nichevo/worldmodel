@@ -3,6 +3,17 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.18.0 (2026-11-29)
+
+- `polities` gains `seshat_id`: Seshat's id for the state, from Cliopatria (several
+  separated by ';'); empty in warehouses built before 1.18.0 (cliopatria stage_version 2
+  restages it).
+- New table `weapon_presence`: which states had which military technologies (bronze, iron,
+  crossbows, gunpowder artillery, hand guns...), from the new source seshat_military
+  (Seshat's public API). Absent before 1.18.0; readers should treat it as empty.
+- New catalogue `weapons.yaml`: weapons through time (levels, lanes, first known use and
+  spread by region, nuclear states, turning-point battles, the Aotearoa section).
+
 ## Unreleased (no schema change)
 
 - New geo layers `historic_places` (castles, forts, palaces, pā and cathedrals from

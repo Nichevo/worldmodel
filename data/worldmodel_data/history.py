@@ -7,7 +7,8 @@ each source; see connectors/history.py).
   piece (the Pacific too);
 * history_events: each event given a country (from its ISO3 code) and a region (from its
   place), one row per event;
-* history_rulers: rulers and the years of their reigns, one row per person, post and start.
+* history_rulers: rulers and the years of their reigns, one row per person, post and start;
+* weapon_presence: Seshat's military technologies by state (the latest vintage).
 """
 
 from __future__ import annotations
@@ -21,7 +22,10 @@ LONG_DDL = """CREATE TABLE long_series (entity_id VARCHAR, series_id VARCHAR, ye
 POLITIES_DDL = """CREATE TABLE polities (polity_key VARCHAR, name VARCHAR, from_year INTEGER, to_year INTEGER,
     area_km2 DOUBLE, composite BOOLEAN, components VARCHAR, member_of VARCHAR, wikipedia VARCHAR, wikidata VARCHAR,
     region VARCHAR, lat DOUBLE, lon DOUBLE, west DOUBLE, south DOUBLE, east DOUBLE, north DOUBLE, geojson VARCHAR,
-    source_id VARCHAR, vintage VARCHAR)"""
+    seshat_id VARCHAR, source_id VARCHAR, vintage VARCHAR)"""
+WEAPONS_DDL = """CREATE TABLE weapon_presence (polity VARCHAR, polity_name VARCHAR, polity_from INTEGER, polity_to INTEGER,
+    tech VARCHAR, value VARCHAR, sure VARCHAR, uncertain BOOLEAN, year_from INTEGER, year_to INTEGER, source_id VARCHAR,
+    vintage VARCHAR)"""
 EVENTS_DDL = """CREATE TABLE history_events (event_id VARCHAR, kind VARCHAR, title VARCHAR, year INTEGER,
     end_year INTEGER, month INTEGER, day INTEGER, lat DOUBLE, lon DOUBLE, place VARCHAR, entity_id VARCHAR,
     region VARCHAR, deaths DOUBLE, size DOUBLE, size_unit VARCHAR, links INTEGER, url VARCHAR, source_id VARCHAR,
@@ -55,6 +59,14 @@ def compute(con: duckdb.DuckDBPyConnection) -> tuple[int, int, int]:
     con.execute(POLITIES_DDL)
     con.execute(EVENTS_DDL)
     con.execute(RULERS_DDL)
+    con.execute(WEAPONS_DDL)
+    # Military technologies (Seshat), the latest vintage only, one row per state, technology and stretch of years.
+    con.execute("""
+        INSERT INTO weapon_presence
+        SELECT polity, polity_name, polity_from, polity_to, tech, value, sure, uncertain, year_from, year_to, source_id, vintage
+        FROM src.raw_weapon_presence
+        WHERE polity IS NOT NULL AND tech IS NOT NULL AND value IS NOT NULL
+          AND vintage = (SELECT max(vintage) FROM src.raw_weapon_presence)""")
     con.execute("""
         INSERT INTO history_rulers
         SELECT ruler_key, person, name, post, over_qid, over_name, from_year, to_year, links, url, source_id, vintage
@@ -80,7 +92,7 @@ def compute(con: duckdb.DuckDBPyConnection) -> tuple[int, int, int]:
     con.execute(f"""
         INSERT INTO polities
         SELECT polity_key, name, from_year, to_year, area_km2, composite, components, member_of, wikipedia, wikidata,
-               {region_sql('lat', 'lon')} AS region, lat, lon, west, south, east, north, geojson, source_id, vintage
+               {region_sql('lat', 'lon')} AS region, lat, lon, west, south, east, north, geojson, nullif(trim(seshat_id), ''), source_id, vintage
         FROM src.raw_polities
         WHERE from_year IS NOT NULL AND to_year IS NOT NULL
         QUALIFY row_number() OVER (PARTITION BY polity_key ORDER BY vintage DESC) = 1""")

@@ -340,6 +340,10 @@ export default function SettingsPage() {
           save={(v) => save({ historic_min_links: v })} />
         <Toggle label="Photos of historic places from Wikimedia Commons" hint="When you open a castle's card, the photos in its Commons category are listed with the dates they were taken (one request, kept 30 days); the pictures load from Commons as you look. Off: only photos listed before show."
           on={s.historic_photos} set={(v) => save({ historic_photos: v })} />
+        <Toggle label="World in year maps: colour states by the weapons they had (Weapons then)" hint="Stone and wood up to nuclear, from Seshat where it codes the state, else estimated from its region's dates and drawn paler. The same choice as Colour by on the map. Off: states coloured by empire."
+          on={s.history_map_weapons} set={(v) => save({ history_map_weapons: v })} />
+        <Toggle label="Weapons through time: which states had which weapons (Seshat)" hint="Seshat's public API, 16 warfare variables (bronze, iron, crossbows, mail, guns, warships…) for about 375 states, 100 records a page a second apart (about 64 pages), twice a year. Data CC BY-NC-SA 4.0. Off: Long history > Weapons and Weapons then keep the last ones; with none, every state is estimated from its region."
+          on={s.seshat_military_fetch} set={(v) => save({ seshat_military_fetch: v })} />
         <NumberField label="Wikipedia pages for empires, dynasties, voyages and map events per day" unit="pages" value={s.wikipedia_empires_daily} min={0} max={500} step={5}
           note="A page is read when its card is first opened (or an event on a World in year map is clicked) and kept for a month. 0 stops new reads (stored pages still show)."
           save={(v) => save({ wikipedia_empires_daily: v })} />
