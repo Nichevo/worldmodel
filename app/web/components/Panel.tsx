@@ -30,7 +30,12 @@ import { mapLayers } from "@/lib/layers";
 import MixOverlay, { type MixShade } from "@/components/MixOverlay";
 import { useGovernments, withParties } from "@/lib/parties";
 import { useDensity, useLayersPinned } from "@/lib/density";
-import { useSettings } from "@/lib/settings";
+import { saveSettings, useSettings } from "@/lib/settings";
+import HistoryBar from "@/components/history/HistoryBar";
+import HistoryHere from "@/components/history/HistoryHere";
+import { THEN_LETTER, isThen, setAside, thenLetters, useBattleMarks, useEventYears, useHistoryHere, useViewBox, useWeaponAreas } from "@/lib/historyMode";
+import { useMapYear } from "@/lib/longYear";
+import { yl } from "@/lib/long";
 import { ROUTES_LETTER, escHtml, hasRoutes, isSector, parseSector } from "@/lib/sectorMap";
 import { money } from "@/lib/sectors";
 import { EXACT_FLAG, FILL_BACK, MAX_COLS, SHADE_FLAG, SORT_TOKEN, colSpecs, parseSort, sortToken, colToken, useTableColumns, type ColSpec, type TableColumn } from "@/lib/tablecols";
@@ -165,6 +170,8 @@ export default function Panel({
     setHiddenLayers((h) => [...h].filter((l) => panel.layers.includes(l)).join(""));
   }, [panel.layers]);
   const set = (patch: Extract<Action, { type: "panel" }>["patch"]) => dispatch({ type: "panel", id: panel.id, patch });
+  // History mode (Then): a map with the World in year layer on.
+  const thenMap = panel.view === "map" && isThen(panel.layers);
   const playing = usePlay(year, indicator?.first_year ?? null, indicator?.last_year ?? null, (y) => set({ year: y }));
   const isProjection = indicator && year !== null && indicator.last_estimate_year !== null && year > indicator.last_estimate_year;
   const exporter = useRef<Exporter>({});
@@ -209,15 +216,23 @@ export default function Panel({
             ))}
           </div>
         )}
-        {panel.view !== "pyramid" && !tableOnly && (
+        {panel.view === "map" && (
+          <div className="seg then-seg" role="group" aria-label="Now or then"
+            title="Then: the map in a past year, with states and empires, castles, weapons and what happened, and the History here card">
+            <button className={!thenMap ? "on" : ""} aria-pressed={!thenMap} onClick={() => thenMap && set({ layers: panel.layers.replace(THEN_LETTER, "") })}>Now</button>
+            <button className={thenMap ? "on" : ""} aria-pressed={thenMap} onClick={() => !thenMap && set({ layers: panel.layers + THEN_LETTER })}>Then</button>
+          </div>
+        )}
+        {thenMap && <ThenTools />}
+        {panel.view !== "pyramid" && !tableOnly && !thenMap && (
           <IndicatorSelect indicators={indicators} value={panel.indicator}
             // A sector picked on a map brings its trade routes along the first time (the Routes tick box turns them off).
             onChange={(id) => set(panel.view === "map" && hasRoutes(id) && !isSector(panel.indicator) && !panel.layers.includes(ROUTES_LETTER)
               ? { indicator: id, layers: panel.layers + ROUTES_LETTER } : { indicator: id })}
             none={panel.view === "map" ? "None (plain map)" : undefined} />
         )}
-        {indicator && panel.view !== "pyramid" && !tableOnly && <Help indicator={indicator} />}
-        {indicator && year !== null && !tableOnly && (
+        {indicator && panel.view !== "pyramid" && !tableOnly && !thenMap && <Help indicator={indicator} />}
+        {indicator && year !== null && !tableOnly && !thenMap && (
           <label className="year">
             <button className="play" aria-label={playing.on ? "Pause" : "Play through the years"} title={playing.on ? "Pause" : "Play"}
               onClick={(e) => { e.preventDefault(); playing.toggle(); }}>{playing.on ? "❚❚" : "▶"}</button>
@@ -301,6 +316,7 @@ export default function Panel({
           <MapView panel={panel} indicator={plain ? null : indicator!} year={plain ? null : year} selection={selection} indicators={indicators}
             hovered={hovered} onHover={onHover} scale={scale} onValues={onValues} cameraBus={cameraBus}
             clicks={clicks} popups={popups} sparkline={sparkline} exporter={exporter} win={effWin}
+            onNow={() => set({ layers: panel.layers.replace(THEN_LETTER, "") })}
             keyOpts={keyCard ? {
               open: keyOpen, onOpen: (o) => set({ kf: o ? "0" : "1" }), hidden: hiddenLayers,
               onLayer: (k, act) => {
@@ -621,19 +637,25 @@ type KeyOpts = {
   unitHelp: React.ReactNode; onSelect: (isos: string[]) => void; onCounts: (layer: string) => void;
 };
 
-function MapView({ panel, indicator, year, selection, indicators, hovered, onHover, scale, onValues, cameraBus, clicks, popups, sparkline, exporter, win, layersPanel, keyOpts = null }: {
+function MapView({ panel, indicator: indicatorNow, year, selection, indicators, hovered, onHover, scale, onValues, cameraBus, clicks, popups, sparkline, exporter, win, layersPanel, keyOpts = null, onNow = () => {} }: {
   panel: PanelState; indicator: Indicator | null; year: number | null; selection: string[]; indicators: Indicator[];
   hovered: string | null; onHover: (e: string | null) => void; scale?: Scale;
   onValues: (id: string, v: Value[] | null) => void; cameraBus: CameraBus;
   clicks: Clicks; popups: PanelPopup[]; sparkline: boolean; exporter: React.RefObject<Exporter>;
   win: string; layersPanel: ((counts: Record<string, string>) => React.ReactNode) | null;
   keyOpts?: KeyOpts | null; // the key as a card on the map (left out: rows under the map)
+  onNow?: () => void; // leave history mode (Then)
 }) {
   // Layers hidden for now from the key are left off the map (they stay on in the panel and its link).
   const hidden = keyOpts?.hidden ?? "";
-  const letters = hidden ? [...panel.layers].filter((l) => !hidden.includes(l)).join("") : panel.layers;
-  const marks = useMapMarks(letters, win, year);
   const panelSettings = useSettings();
+  // History mode (Then): today's figure and today-only layers are put aside (back with Now).
+  const thenOn = isThen(panel.layers);
+  const indicator = thenOn ? null : indicatorNow;
+  const asked = hidden ? [...panel.layers].filter((l) => !hidden.includes(l)).join("") : panel.layers;
+  const letters = thenOn ? thenLetters(asked, !!panelSettings.history_keep_today) : asked;
+  const marks = useMapMarks(letters, win, year);
+  const pastYear = useMapYear();
   const plainBorders = panelSettings.plain_map_borders;
   const historicOn = panelSettings.history_map_places !== false; // World in year brings castles and historic places
   const timed = MAP_LAYERS.some((m) => m.timed && letters.includes(m.letter));
@@ -651,6 +673,11 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
   const map = useRef<maplibregl.Map | null>(null);
   const [mapObj, setMapObj] = useState<maplibregl.Map | null>(null);
   const onMap = useCallback((m: maplibregl.Map | null) => { map.current = m; setMapObj(m); }, []);
+  const thenAreas = useWeaponAreas(marks.areas, thenOn && !!panelSettings.history_map_weapons, pastYear);
+  const battles = useBattleMarks(thenOn, pastYear, panelSettings.history_map_window ?? 25);
+  const viewBox = useViewBox(mapObj, thenOn);
+  const { here, error: hereError, loading: hereLoading } = useHistoryHere(viewBox, pastYear, thenOn, "");
+  const eventYears = useEventYears(viewBox, thenOn);
   const mixOn = letters.includes("M");
   // The cartogram layer: circles sized by its own figure; "Map's colours" colours them as the countries are.
   const diverging = !!indicator && DIVERGING.has(indicator.indicator_id);
@@ -689,7 +716,9 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
   };
   const caption = (hint: string) => (
     <>
-      {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{!shaded && indicator && isSector(indicator.indicator_id) ? <SectorCaption indicator={indicator} values={values} routes={routes} /> : null}{shaded ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}
+      {thenOn ? <>Then, {yl(pastYear)}: states and empires from Seshat&apos;s Cliopatria{panelSettings.history_map_weapons ? " coloured by the weapons they had" : ""}, events within {panelSettings.history_map_window ?? 25} years, castles and forts standing then, rings for battles that changed weapons.
+        {!panelSettings.history_keep_today && setAside(asked) ? ` Put aside until Now: ${MAP_LAYERS.filter((m) => setAside(asked).includes(m.letter)).map((m) => m.label).join(", ")}.` : ""} </> : null}
+      {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{!shaded && indicator && isSector(indicator.indicator_id) ? <SectorCaption indicator={indicator} values={values} routes={routes} /> : null}{shaded || thenOn ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}
       {timed ? ` Events and timed layers: ${marks.start} to ${marks.end}.` : ""} {hint}
     </>
   );
@@ -721,11 +750,11 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
         layerFilter={marks.filters}
         historyYear={marks.historyYear}
         outlines={marks.outlines}
-        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? marks.marks : []}
+        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
         lines={routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? undefined}
         legend={marks.legend}
-        areas={marks.areas}
+        areas={thenOn ? thenAreas : marks.areas}
         raster={marks.rasters}
         onPoint={wxOn ? setWxPoint : null}
         onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
@@ -742,6 +771,9 @@ function MapView({ panel, indicator, year, selection, indicators, hovered, onHov
           onSelect: keyOpts.onSelect, onCounts: keyOpts.onCounts, extra: cartoKey,
         } : null}
       />
+      {thenOn && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
+      {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
+        onNow={onNow} />}
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}
@@ -1903,4 +1935,27 @@ function PyramidView({ panel, year, names, selection, dispatch, exporter }: {
 // The World-in-year layer brings the castles and historic places standing that year (Settings > Long history).
 function withHistoric(ids: string[], on: boolean): string[] {
   return on && !ids.includes("historic_places") ? [...ids, "historic_places"] : ids;
+}
+
+// Eras for the year bar until History here answers (contract eras.yaml has them by region).
+const WORLD_ERAS = [
+  { from: -3400, to: -1200, name: "Bronze Age" }, { from: -1200, to: 500, name: "Iron Age and the classical empires" },
+  { from: 500, to: 1450, name: "Middle ages" }, { from: 1450, to: 1800, name: "Age of sail and gunpowder empires" },
+  { from: 1800, to: 1914, name: "Industry and the colonial empires" }, { from: 1914, to: 1945, name: "World wars" },
+  { from: 1945, to: 2025, name: "Cold War and after" },
+];
+
+// The toolbar in history mode: the year shown (its bar is under the map) and how states are coloured.
+function ThenTools() {
+  const y = useMapYear();
+  const st = useSettings();
+  return (
+    <>
+      <span className="then-chip" title="The year shown: change it on the bar under the map">Then {yl(y)}</span>
+      <label className="small">Colour states by <select value={st.history_map_weapons ? "weapons" : "empire"}
+        onChange={(e) => saveSettings({ history_map_weapons: e.target.value === "weapons" }).catch(() => {})}>
+        <option value="empire">Empire or state</option><option value="weapons">Weapons then</option>
+      </select></label>
+    </>
+  );
 }

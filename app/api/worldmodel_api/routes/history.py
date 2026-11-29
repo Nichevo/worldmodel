@@ -13,7 +13,7 @@ from fastapi import Body, HTTPException, Query
 from fastapi.responses import Response
 
 from worldmodel_contract import catalogue
-from worldmodel_api import cycles, episodes, inventions, longhistory, userdata, weapons, wiki
+from worldmodel_api import cycles, episodes, history_here, inventions, longhistory, userdata, weapons, wiki
 from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 
@@ -122,6 +122,29 @@ _weapon_levels: dict[tuple, dict] = {}
 def long_weapon_forts():
     """Castles, forts and star forts in the castles layer by the century they were built."""
     return _lh(("weapon_forts",), lambda: weapons.forts(rows))
+
+
+@api.get("/long/here")
+def long_here(bbox: str, year: int = Query(..., ge=longhistory.FIRST_YEAR, le=longhistory.LAST_YEAR),
+              window: int = Query(25, ge=1, le=500), kind: str | None = None):
+    """History here, for the main map's history mode: the era, states and rulers, weapons, castles and
+    forts standing, places still there to visit, faith, people and events for the map's view (bbox
+    west,south,east,north) in a year, with events from `window` years either side (kinds in `kind`)."""
+    try:
+        w, s_, e, n = (float(x) for x in bbox.split(","))
+    except ValueError:
+        raise HTTPException(422, "bbox is west,south,east,north")
+    st = userdata.settings()
+    links = int(st.get("history_event_min_links", 5))
+    place_links = int(st.get("historic_min_links", 3))
+    box = tuple(round(v, 1) for v in (w, s_, e, n))
+    kinds = split(kind) or None
+
+    def make():
+        idx = _lh_rulers() if _lh_has("history_rulers") and _lh_has("polities") else None
+        levels = long_weapon_levels(year)["levels"] if _lh_has("polities") else None
+        return history_here.here(rows, _lh_has, *box, year, window, kinds, links, idx, levels, place_links)
+    return _lh(("here", box, year, window, tuple(kinds or ()), links, place_links), make)
 
 
 @api.get("/long/ruled")

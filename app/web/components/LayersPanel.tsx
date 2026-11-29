@@ -26,7 +26,9 @@ import { saveSettings, useSettings } from "@/lib/settings";
 import { showCameraWall, useCameraWall } from "@/lib/cameraWall";
 import { forecastFields, hasWaves, hasWeather, useRadar, useWeatherStatus, useWeatherStep, weatherRasters } from "@/lib/weather";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
-import { setMapYear, useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
+import { useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
+import { setAside } from "@/lib/historyMode";
+import { YearEventTools } from "@/components/long/YearEvents";
 import {
   LAYER_GROUPS, MAP_LAYERS, NO_INDICATOR, QUICK_SETS, WINDOWS, wholeYear, windowDates, type Action, type LayerDef, type Panel as PanelState,
 } from "@/lib/workspace";
@@ -652,7 +654,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
               <SpikePick sp={panel.sp} on={onNow} hasFigure={!!panel.indicator && panel.indicator !== NO_INDICATOR} onChange={setSp} />
             </Fold>
           )}
-          {panel.layers.includes("y") && <Fold title="World in year: the year"><PastYear /></Fold>}
+          {panel.layers.includes("y") && <Fold title="History mode (Then): past layers" open><ThenLayers letters={panel.layers} /></Fold>}
           {(panel.layers.includes("S") || panel.layers.includes("F")) && (
             <Fold title={`${panel.layers.includes("S") && panel.layers.includes("F") ? "Ships and planes" : panel.layers.includes("S") ? "Ships" : "Planes"} now: replay and kinds shown`}>
               <ShipsTime ships={panel.layers.includes("S")} planes={panel.layers.includes("F")} />
@@ -724,8 +726,6 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
   );
 }
 
-// The World in year layer's own year: a slider over 5,400 years, quick jumps, and Play.
-const JUMPS = [-500, 1, 500, 1000, 1300, 1500, 1700, 1800, 1900, 1914, 1939, 2000];
 // The lists the Hospitals layer is merged from, as each dot's "found" names them.
 // Settings keep the keys (worldmodel_contract.health SOURCES); dots name the lists.
 export const HOSPITAL_LISTS = ["wikidata", "osm", "overture", "national"];
@@ -1019,36 +1019,27 @@ function TooBigPicker() {
   );
 }
 
-function PastYear() {
-  const y = useMapYear();
-  const [playing, setPlaying] = useState(false);
-  const [text, setText] = useState(String(y));
-  useEffect(() => setText(String(y)), [y]);
-  useEffect(() => {
-    if (!playing) return;
-    let cur = y;
-    const t = setInterval(() => {
-      cur = Math.min(2024, cur + 10);
-      setMapYear(cur);
-      if (cur >= 2024) setPlaying(false);
-    }, 1200);
-    return () => clearInterval(t);
-  }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
+// History mode's own choices: castles standing then, today's layers kept or put aside, and which
+// events show (the year itself is on the bar under the map).
+function ThenLayers({ letters }: { letters: string }) {
+  const st = useSettings();
+  const aside = MAP_LAYERS.filter((m) => setAside(letters).includes(m.letter));
   return (
     <div className="lp-section">
-      <div className="lp-label">World in year <b>{yl(y)}</b></div>
-      <input type="range" min={-3400} max={2024} value={y} onChange={(e) => setMapYear(+e.target.value)} style={{ width: "100%" }} aria-label="Year for the World in year layer" />
-      <div className="row small lp-dates">
-        <label>Year <input type="number" value={text} min={-3400} max={2024} style={{ width: 80 }}
-          onChange={(e) => setText(e.target.value)} onBlur={() => Number.isFinite(+text) && setMapYear(+text)}
-          onKeyDown={(e) => { if (e.key === "Enter" && Number.isFinite(+text)) setMapYear(+text); }} /></label>
-        <button className="small" onClick={() => setPlaying(!playing)} title="Ten years at a time">{playing ? "❚❚ Stop" : "▶ Play"}</button>
-      </div>
-      <div className="row small" style={{ flexWrap: "wrap", gap: 4 }}>
-        {JUMPS.map((j) => <button key={j} className="link small" onClick={() => setMapYear(j)}>{yl(j)}</button>)}
-      </div>
-      <p className="caption">Negative years are BC. Its own year, apart from the country colours&apos; year; pairs well with
-        &quot;None (plain map)&quot;. Grey land had no state recorded that year. Hover a state for its name and years;
+      <div className="lp-label">History mode, {yl(useMapYear())}</div>
+      <label className="small"><input type="checkbox" checked={st.history_map_places !== false}
+        onChange={(e) => saveSettings({ history_map_places: e.target.checked }).catch(() => {})} /> Castles, forts, palaces and pā standing then</label>
+      <label className="small"><input type="checkbox" checked={!!st.history_map_weapons}
+        onChange={(e) => saveSettings({ history_map_weapons: e.target.checked }).catch(() => {})} /> Colour states by the weapons they had</label>
+      <label className="small"><input type="checkbox" checked={st.history_here !== false}
+        onChange={(e) => saveSettings({ history_here: e.target.checked }).catch(() => {})} /> History here card</label>
+      <YearEventTools />
+      <div className="lp-label">Today&apos;s layers</div>
+      {aside.length ? <p className="caption">{st.history_keep_today ? "Shown over the past" : "Put aside while in Then, back with Now"}: {aside.map((m) => m.label).join(", ")}.</p>
+        : <p className="caption">None on. World Heritage sites, Most visited places, rivers and the lie of the land stay on in Then.</p>}
+      <label className="small"><input type="checkbox" checked={!!st.history_keep_today}
+        onChange={(e) => saveSettings({ history_keep_today: e.target.checked }).catch(() => {})} /> Keep today&apos;s layers on in Then</label>
+      <p className="caption">The year, steps, Play and events either side are on the bar under the map. Grey land had no state recorded that year;
         empires&apos; cards are on <Link href="/long?tab=empires">Long history</Link>.</p>
     </div>
   );

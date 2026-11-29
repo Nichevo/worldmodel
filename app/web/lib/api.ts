@@ -529,6 +529,9 @@ export type Settings = {
   historic_photos: boolean; // a historic place's card fetches its dated photos from Wikimedia Commons
   seshat_military_fetch: boolean; // refresh reads which states had which weapons (Seshat)
   history_map_weapons: boolean; // the World map by year opens coloured by each state's weapons
+  history_keep_today: boolean; // the Map's history mode (Then) keeps today's layers on
+  history_here: boolean; // the Map's history mode shows the History here card
+  history_here_tab: string; // ... opened at this tab
   pack_nz: boolean; // refresh fetches the New Zealand pack
   ai_enabled: boolean; // Ask AI buttons, AI notes page, highlight menu's Ask AI
   ollama_url: string;
@@ -609,6 +612,35 @@ export type LongEvent = {
   source_id: string; when: string; about?: boolean; note?: string | null;
 };
 export type LongRuler = { name: string; post: string | null; from: number; to: number | null; when: string; url: string | null; links: number | null };
+// History here: the main map's history mode for the area in view and one year (/long/here).
+export type HerePlace = { id: string; name: string; kind: string; kind_word: string; built: number | null; ruin_then: boolean;
+  links: number | null; lon: number; lat: number; img: string | null; wiki: string | null; nz: string | null; voyage: string | null;
+  site: string | null; today?: string; visit?: { label: string; tone: "ok" | "partly" | "no" | "unknown"; details: [string, string][] } };
+export type HereWeapon = { id: string; name: string; year: number; here: number | null; what: string | null; wiki: string | null; place: string | null };
+export type LongHere = {
+  year: number; window: number; box: number[]; region: string; wide: boolean;
+  era: { from: number; to: number; name: string }; eras: { from: number; to: number; name: string }[];
+  states: { name: string; area_km2: number; parts: number; hue: number; from: number | null; to: number | null; age: number | null;
+    ruler: { name: string; post: string | null; when: string; url: string | null } | null;
+    weapons: { level: number; name: string; estimated: boolean; from: string } | null; power: string | null }[];
+  states_total: number;
+  weapons: { levels: { level: number; name: string; note: string | null; states: number }[];
+    estimate: { level: number; name: string; note: string | null } | null; newest: HereWeapon[]; next: HereWeapon[];
+    battles: { id: string; name: string; year: number; lat: number; lon: number; weapons: string[]; what: string | null; wiki: string | null }[] };
+  places: { loaded: boolean; standing?: number; ruins?: number; kinds?: Record<string, number>;
+    centuries?: { from: number; standing: number; ruins: number }[]; best?: HerePlace[]; visit?: HerePlace[]; visit_total?: number; undated?: number };
+  countries: { entity_id: string; name: string; population: number | null }[];
+  people: { series: { entity_id: string; name: string; population: number | null; gdp_per_capita: number | null;
+    points: [number, number][]; gdp_points: [number, number][] }[]; total: number | null };
+  faith: { shares: { id: string; name: string; share: number }[] | null; used: { years: number[]; sources: string[]; countries: number } | null;
+    begun: { title: string; kind: string; year: number; when: string; url: string | null }[]; from: number };
+  events: { event_id: string; kind: string; title: string; year: number; when: string; lat: number | null; lon: number | null;
+    place: string | null; url: string | null; links: number | null; deaths: number | null }[];
+  more: { episodes: { id: string; title: string; start: number; end: number }[];
+    voyages: { id: string; name: string; who: string | null; from: number; to: number }[];
+    inventions: { id: string; name: string; year: number; place: string | null; wiki: string | null }[];
+    aotearoa: { intro: string; links: { label: string; href: string }[]; events: { year: number; title: string; what?: string; wiki?: string }[] } | null };
+};
 export type LongStateRulers = { state: string; area_km2: number; hue: number; rulers: LongRuler[] };
 export type LongVoyage = { id: string; name: string; who: string; power: string | null; wikipedia: string;
   stops: { year: number; place: string; lat: number; lon: number }[] };
@@ -1757,6 +1789,8 @@ export const api = {
   historicPlace: (id: string) => get<HistoricPlace>(`/heritage/place/${encodeURIComponent(id)}`),
   historicPhotos: (id: string) => get<HistoricPhotos>(`/heritage/photos/${encodeURIComponent(id)}`),
   historicOutline: (id: string) => get<{ geometry: GeoJSON.Geometry | null }>(`/heritage/outline/${encodeURIComponent(id)}`),
+  longHere: (bbox: number[], year: number, window: number, kind?: string) =>
+    get<LongHere>("/long/here", { bbox: bbox.map((v) => v.toFixed(1)).join(","), year, window, kind: kind || undefined }),
   longRulers: (year: number, most = 6, states?: string[]) => get<LongStateRulers[]>("/long/rulers", { year, most, states: states?.join(",") }),
   longVoyages: (power?: string) => get<LongVoyage[]>("/long/voyages", { power }),
   longFactors: (start = 1500, step = 10) => get<LongFactors>("/long/factors", { start, step }),

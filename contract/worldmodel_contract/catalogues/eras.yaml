@@ -1,0 +1,102 @@
+# Era names for the year bar in the main map's history mode (Then), by region (history.yaml's
+# regions, the Pacific, Aotearoa New Zealand, and a world list for a view wider than a region).
+# Picked by the region holding the middle of the map. Each era: from, to (negative for BC),
+# name. Rough and conventional: these are the names in common use, not hard boundaries.
+
+eras:
+  world:
+    - [-3400, -1200, "Bronze Age"]
+    - [-1200, 500, "Iron Age and the classical empires"]
+    - [500, 1450, "Middle ages"]
+    - [1450, 1800, "Age of sail and gunpowder empires"]
+    - [1800, 1914, "Industry and the colonial empires"]
+    - [1914, 1945, "World wars"]
+    - [1945, 2025, "Cold War and after"]
+  europe:
+    - [-3400, -1200, "Copper and Bronze Age"]
+    - [-1200, -500, "Iron Age"]
+    - [-500, 476, "Greece and Rome"]
+    - [476, 1000, "Early Middle Ages"]
+    - [1000, 1492, "High and late Middle Ages"]
+    - [1492, 1789, "Early modern"]
+    - [1789, 1914, "Revolutions and industry"]
+    - [1914, 1945, "World wars"]
+    - [1945, 2025, "Cold War and after"]
+  mena:
+    - [-3400, -2334, "Early Egypt and Sumer"]
+    - [-2334, -1200, "Bronze Age empires"]
+    - [-1200, -550, "Iron Age kingdoms and Assyria"]
+    - [-550, 651, "Persian, Greek and Roman empires"]
+    - [651, 1258, "Caliphates"]
+    - [1258, 1517, "Mongols and Mamluks"]
+    - [1517, 1918, "Ottoman and Safavid empires"]
+    - [1918, 1945, "Mandates and new states"]
+    - [1945, 2025, "Independence and after"]
+  south_asia:
+    - [-3400, -1300, "Indus valley"]
+    - [-1300, -322, "Vedic kingdoms"]
+    - [-322, 550, "Maurya, Kushan and Gupta"]
+    - [550, 1206, "Regional kingdoms"]
+    - [1206, 1526, "Delhi Sultanate"]
+    - [1526, 1757, "Mughal Empire"]
+    - [1757, 1947, "Company and British rule"]
+    - [1947, 2025, "Independence and after"]
+  southeast_asia:
+    - [-3400, -500, "Early farming and bronze"]
+    - [-500, 800, "Early kingdoms"]
+    - [800, 1400, "Angkor, Srivijaya and Pagan"]
+    - [1400, 1600, "Malacca and the trading sultanates"]
+    - [1600, 1945, "European colonies"]
+    - [1945, 2025, "Independence and after"]
+  east_asia:
+    - [-3400, -1600, "Early China"]
+    - [-1600, -221, "Shang and Zhou"]
+    - [-221, 220, "Qin and Han"]
+    - [220, 618, "Division"]
+    - [618, 1279, "Tang and Song"]
+    - [1279, 1644, "Yuan and Ming"]
+    - [1644, 1912, "Qing"]
+    - [1912, 1949, "Republic and war"]
+    - [1949, 2025, "People's Republic and after"]
+  central_asia_russia:
+    - [-3400, -700, "Steppe peoples"]
+    - [-700, 550, "Scythians and the Silk Road"]
+    - [550, 1206, "Turkic khaganates"]
+    - [1206, 1480, "Mongol empires"]
+    - [1480, 1917, "Muscovy and the Russian Empire"]
+    - [1917, 1991, "Soviet Union"]
+    - [1991, 2025, "After the Soviet Union"]
+  africa:
+    - [-3400, -500, "Early kingdoms (Kerma, Nubia)"]
+    - [-500, 700, "Kush and Aksum"]
+    - [700, 1600, "Ghana, Mali, Songhai and the Swahili coast"]
+    - [1600, 1885, "Atlantic slave trade"]
+    - [1885, 1960, "European colonies"]
+    - [1960, 2025, "Independence and after"]
+  americas:
+    - [-3400, -1200, "Early farming towns"]
+    - [-1200, 250, "Olmec and Chavín"]
+    - [250, 900, "Classic Maya"]
+    - [900, 1492, "Toltec, Aztec, Mississippian and Inca"]
+    - [1492, 1776, "European conquest and colonies"]
+    - [1776, 1900, "Independence"]
+    - [1900, 2025, "Modern Americas"]
+  pacific:
+    - [-3400, -1500, "Australia's first peoples"]
+    - [-1500, 1000, "Lapita voyagers settle the islands"]
+    - [1000, 1300, "Polynesia settled"]
+    - [1300, 1770, "Island kingdoms and chiefdoms"]
+    - [1770, 1900, "Explorers, missions and colonies"]
+    - [1900, 2025, "Modern Pacific"]
+  aotearoa:
+    - [-3400, 1300, "Before people"]
+    - [1300, 1500, "First settlement"]
+    - [1500, 1769, "Te Ao Māori"]
+    - [1769, 1840, "Contact and the Musket Wars"]
+    - [1840, 1907, "Colony and the New Zealand Wars"]
+    - [1907, 1947, "Dominion"]
+    - [1947, 2025, "Modern New Zealand"]
+
+# A box (west, south, east, north) that is picked before history.yaml's regions.
+boxes:
+  aotearoa: [[165, -48, 179.9, -34]]
