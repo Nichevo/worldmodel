@@ -31,7 +31,7 @@ import MixOverlay, { type MixShade } from "@/components/MixOverlay";
 import { useGovernments, withParties } from "@/lib/parties";
 import { useDensity, useLayersPinned } from "@/lib/density";
 import { useSettings } from "@/lib/settings";
-import { ROUTES_LETTER, escHtml, hasRoutes, isSector } from "@/lib/sectorMap";
+import { ROUTES_LETTER, escHtml, hasRoutes, isSector, parseSector } from "@/lib/sectorMap";
 import { money } from "@/lib/sectors";
 import { EXACT_FLAG, FILL_BACK, MAX_COLS, SHADE_FLAG, SORT_TOKEN, colSpecs, parseSort, sortToken, colToken, useTableColumns, type ColSpec, type TableColumn } from "@/lib/tablecols";
 import { isStarred, passes, useStars } from "@/lib/quality";
@@ -127,7 +127,15 @@ export default function Panel({
   const width = useWidth(section);
   const effWin = win || settings.map_window;
   // A pyramid has no indicator of its own; its years follow total population.
-  const chosen = indicators.find((i) => i.indicator_id === panel.indicator);
+  const found = indicators.find((i) => i.indicator_id === panel.indicator);
+  // Switching a sector figure (Exports / Imports / Net, another stage or Show as) asks the API to
+  // describe the new id; until it answers, stand in with the last sector figure under the new id,
+  // so the map keeps running (live layers, camera) and only its colours and routes change.
+  const lastSector = useRef<Indicator | null>(null);
+  if (found?.sector) lastSector.current = found;
+  const chosen = found ?? (isSector(panel.indicator) && lastSector.current
+    ? { ...lastSector.current, indicator_id: panel.indicator, sector: { ...lastSector.current.sector!, ...(parseSector(panel.indicator) ?? {}) } } as Indicator
+    : undefined);
   const indicator = panel.view === "pyramid" ? (indicators.find((i) => i.indicator_id === "pop_total") ?? chosen) : chosen;
   const year = effectiveYear(panel, indicator);
   // "None" on a map: no colours, only the layers (the background indicator cleared).
