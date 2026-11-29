@@ -1090,6 +1090,16 @@ def sectors_price_series(ids: str):
     return sectors.price_series(rows, split(ids))
 
 
+@api.get("/sectors/prices/{price_id}/drill")
+def sectors_price_drill(price_id: str):
+    """The fold-out under a price row on the Sectors overview: the same thing priced in different
+    places over ten years (with the gap now and usually), and export value per tonne by seller."""
+    out = sectors.price_drill(rows, price_id)
+    if out is None:
+        raise HTTPException(404, f"no local prices or traded stage for {price_id}")
+    return out
+
+
 @api.get("/sectors/prices/{price_id}/trade")
 def sectors_price_trade(price_id: str):
     """Who gains and who pays when a price moves: the biggest sellers and buyers of the stage

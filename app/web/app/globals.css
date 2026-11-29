@@ -1282,7 +1282,25 @@ td.num { font-family: var(--mono); font-size: 0.85rem; }
   border-bottom: 1px solid var(--grid); font-size: 0.82rem; width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0;
   color: var(--ink); text-align: left; cursor: pointer; border-radius: 0; }
 .sx-price:hover { background: var(--hover, rgba(127,127,127,.08)); }
+.sx-price.open { background: var(--hover, rgba(127,127,127,.08)); }
+.sx-places { margin-left: 3px; padding: 0 3px; border: 1px solid var(--line); border-radius: 3px; font-family: var(--mono); font-size: 0.62rem; letter-spacing: -0.02em;
+  color: var(--muted); white-space: nowrap; }
+.sx-drill { margin: 2px 0 8px; padding: 8px 10px; border-left: 3px solid var(--sg); background: var(--hover, rgba(127,127,127,.06)); border-radius: 0 4px 4px 0; }
+.sx-drill .sx-drill-tabs { display: flex; width: fit-content; margin-bottom: 6px; }
+.sx-drill .sx-gap { margin: 4px 0; }
+.sx-drill-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.sx-sellers { display: grid; gap: 3px; margin: 6px 0; }
+.sx-sellers > div { display: grid; grid-template-columns: minmax(0, 7.5em) 1fr 4.5em; align-items: center; gap: 6px; }
+.sx-sellers .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.sx-sellers .v { font-family: var(--mono); text-align: right; }
+.sx-sellers .track { position: relative; height: 11px; }
+.sx-sellers .track > span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--sg); opacity: 0.7; border-radius: 2px; }
+.sx-sellers .track > i { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 1.5px dashed var(--ink); }
+.sx-sellers .nz .nm { font-weight: 600; }
+.sx-sellers .nz .track > span { background: var(--ink); opacity: 1; }
 .sx-price .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-price .nm.two { display: flex; flex-direction: column; line-height: 1.25; }
+.sx-price .nm.two > * { overflow: hidden; text-overflow: ellipsis; }
 .sx-price .v, .sx-price .c { font-family: var(--mono); text-align: right; font-size: 0.78rem; white-space: nowrap; }
 .sx-up { color: var(--good); }
 .sx-down { color: var(--bad); }

@@ -339,15 +339,16 @@ def price_series(q: Q, ids: list[str]) -> dict:
     return {"series": _prices(q, ids), "deflator": [[y, round(v, 4)] for y, v in sorted(us_prices(q).items())]}
 
 
-def price_trade(q: Q, pid: str) -> dict | None:
-    """Who gains and who pays when a price moves: for the stage the price belongs to (the most
-    traded stage of the sectors listing it), the biggest sellers and buyers, their share of world
-    trade, and how much of each country's own goods exports or imports it is."""
-    sectors_ = [sec.sector(s["id"]) for s in _price_sectors().get(pid, [])]
+def _price_stage(q: Q, pid: str) -> tuple[dict, str, dict] | None:
+    """The traded stage a price is quoted for (of the sectors listing it, or listing the group it
+    is a local price of), its sector, and its sectors' trade by stage (indicator -> year -> entity)."""
+    listed = _price_sectors()
+    also = [f"price_{p}" for p in ((sec.local_group(pid) or {}).get("also") or [])]
+    near = next((listed[i] for i in [pid, *(i for i, _ in _local_ids(pid)), *also] if listed.get(i)), [])
+    sectors_ = [sec.sector(s["id"]) for s in near]
     stages_ = [st for s in sectors_ if s for st in s["stages"]]
     if not stages_:
         return None
-    names = _names(q)
     want = [f"sx_{st['id']}" for st in stages_] + [f"sm_{st['id']}" for st in stages_]
     by = _by(_yearly(q, want))
     traded = [st for st in stages_ if by.get(f"sx_{st['id']}")]
@@ -359,7 +360,19 @@ def price_trade(q: Q, pid: str) -> dict | None:
     best = (next((st for st in traded if st["id"] == word), None)
             or (next((st for st in traded if word and st["id"].startswith(word) and not st["id"].endswith("_ore")), None))
             or max(traded, key=lambda st: sum(by[f"sx_{st['id']}"][max(by[f"sx_{st['id']}"])].values())))
-    out = {"stage": best["id"], "stage_name": best["name"], "sector": next(s["id"] for s in sectors_ if best in s["stages"])}
+    return best, next(s["id"] for s in sectors_ if best in s["stages"]), by
+
+
+def price_trade(q: Q, pid: str) -> dict | None:
+    """Who gains and who pays when a price moves: for the stage the price belongs to (the most
+    traded stage of the sectors listing it), the biggest sellers and buyers, their share of world
+    trade, and how much of each country's own goods exports or imports it is."""
+    got = _price_stage(q, pid)
+    if not got:
+        return None
+    best, sector_id, by = got
+    names = _names(q)
+    out = {"stage": best["id"], "stage_name": best["name"], "sector": sector_id}
     for side, ind, tot in (("sellers", f"sx_{best['id']}", "tgx_"), ("buyers", f"sm_{best['id']}", "tgm_")):
         series = by.get(ind, {})
         if not series:
@@ -381,6 +394,111 @@ def price_trade(q: Q, pid: str) -> dict | None:
     return out
 
 
+# ----------------------------------------------------------------------------- local prices
+LOCAL_MONTHS = 120   # the drill-down's chart: the last ten years
+SELLERS = 12         # the drill-down's per-tonne bars: the biggest sellers by value
+
+
+def _local_ids(pid: str) -> list[tuple[str, str]]:
+    """The same thing priced in different places, as (indicator id, place): a Pink Sheet group from
+    the contract, or ANZ's world price with its NZ dollar twin. Empty when the price has none."""
+    if pid.startswith("anz_"):
+        base = pid.removesuffix("_nzd")
+        return [(base, "World price"), (base + "_nzd", "In NZ dollars")]
+    g = sec.local_group(pid) if pid.startswith("price_") else None
+    return [(f"price_{p}", place) for p, place in g["places"].items()] if g else []
+
+
+def local_places(pid: str, series: dict[str, list]) -> list[str]:
+    """The places a price row has a local price for (two or more, else none), given the monthly series held."""
+    got = [place for i, place in _local_ids(pid) if series.get(i)]
+    return got if len(got) >= 2 else []
+
+
+def _gap(lines: list[dict], ref_id: str) -> dict | None:
+    """How the row's own price (or the first place) compares with each other place: this month and
+    usually (the median over the chart's months both have), as a difference, or as a ratio when one
+    is usually more than half as much again as the other. For ANZ: the change on a year in each currency."""
+    ref = next((x for x in lines if x["id"] == ref_id), lines[0])
+    if ref["id"].startswith("anz_"):
+        w = next((x for x in lines if not x["id"].endswith("_nzd")), None)
+        n = next((x for x in lines if x["id"].endswith("_nzd")), None)
+        if not (w and n):
+            return None
+        common = set(dict(w["points"])) & set(dict(n["points"]))  # the same months in both, so the year is the same
+        sw = price_stats([p for p in w["points"] if p[0] in common])
+        sn = price_stats([p for p in n["points"] if p[0] in common])
+        if not (sw and sn) or sw["y1"] is None or sn["y1"] is None:
+            return None
+        return {"mode": "currency", "date": sn["date"], "world_y1": sw["y1"], "nzd_y1": sn["y1"]}
+    at = dict(ref["points"])
+    out = []
+    for x in lines:
+        if x is ref:
+            continue
+        both = [(d, at[d], v) for d, v in x["points"] if at.get(d) is not None and v]
+        if not both:
+            continue
+        ratios = sorted(a / b for _, a, b in both)
+        diffs = sorted(a - b for _, a, b in both)
+        mid = ratios[len(ratios) // 2]
+        d, a, b = both[-1]
+        if mid > 1.5 or mid < 1 / 1.5:
+            out.append({"mode": "ratio", "place": ref["place"], "other": x["place"], "date": d, "now": round(a / b, 2), "usual": round(mid, 2)})
+        else:
+            out.append({"mode": "diff", "place": ref["place"], "other": x["place"], "date": d, "now": round(a - b, 6),
+                        "usual": round(diffs[len(diffs) // 2], 6), "unit": ref["unit"]})
+    return {"mode": "places", "rows": out} if out else None
+
+
+def _per_tonne(q: Q, pid: str) -> dict | None:
+    """What each seller gets: export value per tonne by country for the stage the price is quoted
+    for, the latest year with both value and tonnes, the biggest sellers by value, New Zealand
+    always, and the world average (all sellers' value over all their tonnes)."""
+    got = _price_stage(q, pid)
+    if not got:
+        return None
+    best, sector_id, _ = got
+    x, t = f"sx_{best['id']}", f"sxq_{best['id']}"
+    by = _by(_yearly(q, [x, t]))
+    years = sorted(set(by.get(x, {})) & set(by.get(t, {})))
+    if not years:
+        return None
+    y = years[-1]
+    pairs = {e: (v, by[t][y].get(e)) for e, v in by[x][y].items() if v and v > 0 and by[t][y].get(e)}
+    if not pairs:
+        return None
+    names = _names(q)
+    top = sorted(pairs, key=lambda e: -pairs[e][0])[:SELLERS]
+    if "NZL" in pairs and "NZL" not in top:
+        top.append("NZL")
+    rows = [{"entity_id": e, "name": names.get(e, e), "value": round(pairs[e][0] / pairs[e][1], 2),
+             "exports": pairs[e][0], "tonnes": pairs[e][1]} for e in top]
+    rows.sort(key=lambda r: -r["value"])
+    world = sum(v for v, _ in pairs.values()) / sum(tt for _, tt in pairs.values())
+    return {"stage": best["id"], "stage_name": best["name"], "sector": sector_id, "year": y, "unit": "US$ a tonne",
+            "world": round(world, 2), "sellers": len(pairs), "rows": rows, "map": sm.make_id(f"t_{best['id']}", "x", "ppt")}
+
+
+def price_drill(q: Q, pid: str) -> dict | None:
+    """The fold-out under a price row on the Sectors overview: the same thing priced in different
+    places (the last ten years, with the gap now and usually), and what each seller gets per tonne."""
+    if not pid.startswith(PRICE_PREFIXES):
+        return None
+    out: dict = {"id": pid}
+    loc = _local_ids(pid)
+    if loc:
+        ids = [i for i, _ in loc]
+        meta, series = _price_meta(q, ids), _monthly(q, ids)
+        lines = [{"id": i, "place": place, "name": meta[i]["name"], "unit": meta[i]["unit"], "points": series[i][-LOCAL_MONTHS:]}
+                 for i, place in loc if i in meta and series.get(i)]
+        if len(lines) >= 2:
+            group = sec.local_group(pid)
+            out["local"] = {"name": group["name"] if group else "World price and NZ dollar price", "lines": lines, "gap": _gap(lines, pid)}
+    out["sellers"] = _per_tonne(q, pid)
+    return out if out.get("local") or out["sellers"] else None
+
+
 def overview(q: Q) -> dict:
     """The Sectors front page: headline figures, the price board, world trade by sector group,
     where New Zealand counts, and per sector its trade, price and biggest makers."""
@@ -389,12 +507,14 @@ def overview(q: Q) -> dict:
     sector_prices = {s["id"]: sec.price_ids(s) for s in sec.sectors()}
     ids = sorted({g["index"] for g in board if g.get("index")} | {f"price_{p}" for g in board for p in g.get("prices", [])}
                  | {i for g in board for i in g.get("series", [])} | {v[0] for v in sector_prices.values() if v})
-    meta, series = _price_meta(q, ids), _monthly(q, ids)
+    local = sorted({i for b in ids for i, _ in _local_ids(b)} - set(ids))
+    meta, series = _price_meta(q, ids), _monthly(q, ids + local)
     stats = {i: price_stats(series.get(i, [])) for i in ids}
 
     def item(i: str) -> dict | None:
         st = stats.get(i)
-        return st and i in meta and {"id": i, "name": meta[i]["name"], "unit": meta[i]["unit"], "decimals": meta[i]["decimals"], **st}
+        return st and i in meta and {"id": i, "name": meta[i]["name"], "unit": meta[i]["unit"], "decimals": meta[i]["decimals"],
+                                     "places": local_places(i, series), **st}
 
     groups = []
     for g in board:

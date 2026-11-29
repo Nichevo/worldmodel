@@ -749,6 +749,11 @@ export const STARTERS: { name: string; query: string }[] = [
     ], ["NZL"]) },
 ];
 
+// A link to the map coloured by one indicator, for other pages.
+export function mapIndicatorHref(indicator: string, layers = ""): string {
+  return `/?${toQuery({ ...DEFAULT, panels: [panel("p0", { view: "map", indicator, layers })] })}`;
+}
+
 // A link to the map with some layers on (and a time window for the timed ones), for other pages.
 export function mapLayersHref(letters: string, win = ""): string {
   return `/?${toQuery({ ...DEFAULT, win, panels: [panel("p0", { layers: letters })] })}`;

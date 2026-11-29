@@ -1203,7 +1203,17 @@ export type SectorList = { groups: Record<string, string>; sectors: SectorCard[]
 // The Sectors overview and the Commodity prices tab.
 export type PriceStats = { date: string; value: number; m1: number | null; y1: number | null; y5: number | null; y10: number | null;
   low10: number; high10: number; pos10: number; first: string; real_vs_1980?: number };
-export type PriceItem = PriceStats & { id: string; name: string; unit: string; decimals: number; spark: number[] };
+export type PriceItem = PriceStats & { id: string; name: string; unit: string; decimals: number; spark: number[];
+  places?: string[] }; // the places it is also priced in (two or more), for the Sectors overview's drill-down
+export type PriceGap = { mode: "diff"; place: string; other: string; date: string; now: number; usual: number; unit: string }
+  | { mode: "ratio"; place: string; other: string; date: string; now: number; usual: number };
+export type PriceDrill = {
+  id: string;
+  local?: { name: string; lines: { id: string; place: string; name: string; unit: string; points: [string, number][] }[];
+    gap: { mode: "places"; rows: PriceGap[] } | { mode: "currency"; date: string; world_y1: number; nzd_y1: number } | null };
+  sellers: { stage: string; stage_name: string; sector: string; year: number; unit: string; world: number; sellers: number; map: string;
+    rows: { entity_id: string; name: string; value: number; exports: number; tonnes: number }[] } | null;
+};
 export type PriceGroup = { id: string; name: string; sector_group: string | null; index: PriceItem | null; items: PriceItem[] };
 export type TradeGroup = { id: string; name: string; year: number; value: number; since: number; then: number; sectors: number;
   top: { entity_id: string; name: string; share: number }[] };
@@ -1674,6 +1684,7 @@ export const api = {
   sectorPopup: (indicator: string, entity: string) => get<SectorMapPopup>("/sectors/measure/popup", { indicator, entity }),
   sectorPrices: () => get<PricesTable>("/sectors/prices"),
   sectorPriceSeries: (ids: string[]) => get<PriceSeries>("/sectors/prices/series", { ids: ids.join(",") }),
+  sectorPriceDrill: (id: string) => get<PriceDrill>(`/sectors/prices/${encodeURIComponent(id)}/drill`),
   sectorPriceTrade: (id: string) => get<PriceTrade>(`/sectors/prices/${encodeURIComponent(id)}/trade`),
   sector: (id: string, q: { year?: number; country?: string } = {}) => get<SectorDetail>(`/sectors/${encodeURIComponent(id)}`, q),
   sectorsByCountry: (q: { country?: string; year?: number; since?: number }) => get<SectorsByCountry>("/sectors/by-country", q),

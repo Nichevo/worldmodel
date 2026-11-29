@@ -59,6 +59,17 @@ def price_board() -> list[dict]:
     return _data().get("price_board", [])
 
 
+def local_prices() -> list[dict]:
+    """The same thing priced in different places: id, name, places {Pink Sheet id: place}, also [ids]."""
+    return _data().get("local_prices", [])
+
+
+def local_group(pid: str) -> dict | None:
+    """The local price group a price indicator (price_<p>) belongs to or opens, if any."""
+    p = pid.removeprefix("price_")
+    return next((g for g in local_prices() if p in g["places"] or p in g.get("also", [])), None)
+
+
 def price_ids(s: dict) -> list[str]:
     """A sector's price indicators: its Pink Sheet prices, then any other series it names."""
     return [f"price_{p}" for p in s.get("prices", [])] + list(s.get("price_series", []))
@@ -145,6 +156,10 @@ def validate() -> list[str]:
                 problems.append(f"sectors: {s['id']} company {c['name']} step {c['step']} unknown")
             if c["country"] not in ents:
                 problems.append(f"sectors: {s['id']} company {c['name']} country {c['country']} unknown")
+    for g in local_prices():
+        for p in [*g.get("places", {}), *g.get("also", [])]:
+            if p not in prices():
+                problems.append(f"sectors: local prices {g['id']} price {p} unknown")
     for g in price_board():
         for p in g.get("prices", []):
             if p not in prices():
