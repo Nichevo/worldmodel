@@ -1,0 +1,169 @@
+"""Routes flown: OpenSky's daily list of every flight, routes between airports, a plane's flights."""
+
+import json
+from itertools import pairwise
+from datetime import UTC, datetime
+
+import pytest
+
+from worldmodel_api import airbusy, flightlists
+
+AIRPORTS = {"type": "FeatureCollection", "features": [
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [174.79, -37.01]},
+     "properties": {"icao": "NZAA", "iata": "AKL", "name": "Auckland Airport", "city": "Auckland", "country": "NZL"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [151.18, -33.94]},
+     "properties": {"icao": "YSSY", "iata": "SYD", "name": "Sydney Airport", "city": "Sydney", "country": "AUS"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [174.81, -41.33]},
+     "properties": {"icao": "NZWN", "iata": "WLG", "name": "Wellington Airport", "city": "Wellington", "country": "NZL"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-118.41, 33.94]},
+     "properties": {"icao": "KLAX", "iata": "LAX", "name": "Los Angeles", "city": "Los Angeles", "country": "USA"}}]}
+
+
+def q(sql, params):
+    return [{"geojson": json.dumps(AIRPORTS)}] if params and params[0] == "airports" else []
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    from worldmodel_api import journeys
+
+    journeys._index.pop("airports_by_icao", None)
+    flightlists._route_cache.clear()
+    flightlists._day_cache.clear()
+    return tmp_path
+
+
+def ts(day: str, hour: int) -> int:
+    return int(datetime.fromisoformat(day).replace(tzinfo=UTC).timestamp()) + hour * 3600
+
+
+def flight(icao, cs, dep, arr, day, hour):
+    return {"icao24": icao, "callsign": cs + " ", "estDepartureAirport": dep, "estArrivalAirport": arr,
+            "firstSeen": ts(day, hour), "lastSeen": ts(day, hour) + 3 * 3600}
+
+
+def test_compact_and_summarise():
+    rows = flightlists.compact([flight("c81e05", "ANZ103", "NZAA", "YSSY", "2026-11-20", 8),
+                                flight("c81e05", "ANZ103", "NZAA", "YSSY", "2026-11-20", 8),  # twice: kept once
+                                flight("7c1234", "QFA144", "YSSY", "NZAA", "2026-11-20", 10),
+                                flight("c80000", "ZKABC", "NZWN", None, "2026-11-20", 3)])
+    assert len(rows) == 3 and rows[0][:4] == ["c81e05", "ANZ103", "NZAA", "YSSY"]
+    got = flightlists.summarise(rows, lambda icao: "B789" if icao == "c81e05" else None)
+    p = got["pairs"]["NZAA|YSSY"]
+    assert p["n"] == 2 and p["ab"] == 1 and p["airlines"] == {"ANZ": 1, "QFA": 1} and p["types"] == {"B789": 1, "-": 1}
+    assert p["hours"][8] == 1 and p["hours"][10] == 1
+    assert got["no_airport"] == 1 and got["airports"]["NZWN"] == {"dep": 1} and got["airports"]["NZAA"] == {"dep": 1, "arr": 1}
+
+
+class Resp:
+    def __init__(self, code, body=None, left=None):
+        self.status_code, self._body = code, body
+        self.headers = {"X-Rate-Limit-Remaining": str(left)} if left is not None else {}
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(self.status_code)
+
+    def json(self):
+        return self._body
+
+
+class Client:
+    def __init__(self, answer):
+        self.answer, self.asked = answer, []
+
+    def get(self, url, headers=None, params=None):
+        self.asked.append(params)
+        return self.answer(params)
+
+
+def test_fetch_day_in_pieces_and_resume(monkeypatch):
+    monkeypatch.setattr(flightlists, "ASK_GAP", 0)
+    monkeypatch.setattr(flightlists, "_type_of", lambda: None)
+    day = "2026-11-20"
+    state = {"n": 0}
+
+    def answer(params):
+        state["n"] += 1
+        if state["n"] == 5:
+            return Resp(429)
+        hour = (params["begin"] - ts(day, 0)) // 3600
+        return Resp(200, [flight("c81e05", f"ANZ{hour}", "NZAA", "YSSY", day, hour)], left=3000)
+
+    c = flightlists.Collector()
+    with pytest.raises(flightlists.Refused):
+        c.fetch_day(Client(answer), day)
+    assert not flightlists.has_day(day)
+    again = Client(answer)
+    c.fetch_day(again, day)  # the 4 pieces fetched before are not asked again
+    assert len(again.asked) == 8 and flightlists.has_day(day) and c.remaining == 3000
+    assert len(flightlists.load_day(day)) == 12
+    assert all(p["end"] - p["begin"] == 7200 for p in again.asked)
+
+
+def seed(days: dict[str, int]):
+    for d, n in days.items():
+        rows = flightlists.compact([flight(f"c8{i:04x}", f"ANZ{i}", "NZAA" if i % 2 else "YSSY", "YSSY" if i % 2 else "NZAA", d, i % 24)
+                                    for i in range(n)]
+                                   + [flight("c81e05", "ANZ401", "NZWN", "NZAA", d, 6)])
+        flightlists.save_day(d, rows)
+
+
+def test_routes_map_pair_airport_table():
+    seed({f"2026-10-{d:02d}": 10 for d in range(1, 29)} | {f"2026-11-{d:02d}": 14 for d in range(1, 8)})
+    m = flightlists.map_routes(q, days=7)
+    lines = [f for f in m["features"] if f["properties"]["kind"] == "route"]
+    akl_syd = next(f for f in lines if {f["properties"]["a"], f["properties"]["b"]} == {"NZAA", "YSSY"})
+    assert akl_syd["properties"]["per_day"] == 14 and m["days"] == 7
+    pts = {f["properties"]["icao"] for f in m["features"] if f["properties"]["kind"] == "airport"}
+    assert pts == {"NZAA", "YSSY", "NZWN"}
+    coords = akl_syd["geometry"]["coordinates"]
+    assert all(abs(b[0] - a[0]) < 180 for a, b in pairwise(coords))  # no jump at the date line
+    # with an airport picked, its routes start there
+    m2 = flightlists.map_routes(q, days=7, airport="NZWN", min_per_day=5)
+    wn = [f for f in m2["features"] if f["properties"]["kind"] == "route" and f["properties"]["focus"]]
+    assert len(wn) == 1 and wn[0]["geometry"]["coordinates"][0] == [174.81, -41.33]
+
+    p = flightlists.pair(q, "YSSY", "NZAA", days=7)
+    assert p["per_day"] == 14 and p["change_pct"] == 40.0 and p["a_name"] == "Sydney"
+    assert p["airlines"][0]["code"] == "ANZ" and len(p["series"]) == 35
+    assert p["from_a"] + p["from_b"] == 98
+
+    a = flightlists.airport(q, "AKL", days=7)
+    assert a["icao"] == "NZAA" and a["destinations"][0]["icao"] == "YSSY" and a["countries"][0]["country"] == "AUS"
+
+    t = flightlists.table(q, country="NZL", days=7)
+    assert t["rows"][0]["per_day"] == 14 and t["rows"][0]["change_pct"] == 40.0
+    tc = flightlists.table(q, days=7, by="country")
+    assert {(r["a"], r["b"]) for r in tc["rows"]} == {("AUS", "NZL"), ("NZL", "NZL")}
+
+
+def test_plane_flights():
+    seed({"2026-11-01": 4, "2026-11-02": 4})
+    got = flightlists.plane_flights(q, "C81E05", days=14)
+    assert [f["from_name"] for f in got["flights"]] == ["Wellington", "Wellington"]
+    assert got["flights"][0]["first_seen"] > got["flights"][1]["first_seen"]
+
+
+def test_busy_hours_from_the_daily_list(monkeypatch):
+    seed({"2026-11-01": 6})
+    now = ts("2026-11-03", 12)
+    monkeypatch.setattr(airbusy, "BACKFILL_DAYS", 3)
+    todo = [{"icao": "NZAA", "tz": "Pacific/Auckland"}, {"icao": "NZWN", "tz": "Pacific/Auckland"}]
+    got = airbusy.Collector().count_from_lists(todo, now)
+    assert got == 1  # only 1 Nov is saved (2 Nov is not complete yet)
+    store = json.loads((airbusy.root() / "NZWN.json").read_text())
+    assert store["done"] == ["2026-11-01"]
+    total = sum(sum(v["dep"]) for v in store["parts"]["2026-11-01"].values())
+    assert total == 1
+
+
+def test_collector_waits_on_low_allowance(monkeypatch):
+    c = flightlists.Collector()
+    c.remaining = 100
+    asked = []
+    monkeypatch.setattr(c, "fetch_day", lambda client, d: asked.append(d))
+    now = ts("2026-11-20", 12)
+    out = c.round({}, client=object(), now=now)
+    assert len(asked) == 1 and "Older days wait" in (out.get("error") or "")

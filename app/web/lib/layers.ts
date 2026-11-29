@@ -8,6 +8,7 @@ import { groupColor, planeColour, PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIco
 import { shipsAtQuery, shipsTooBigQuery } from "@/lib/ships";
 import { get, getAbortable } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
+import { routesQuery } from "@/lib/routes";
 import { cssVar } from "@/lib/colors";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
 import { EVENT_KIND, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
@@ -42,7 +43,7 @@ type Style = {
   every?: number; // seconds between asks while on (live layers; a window layer too when set: night, time zones)
   // what a click on one shows: its card (geo features), the countries on a chokepoint's shores, or a card made
   // from the feature itself with "Look closer" links (located events, military planes)
-  click?: "feature" | "chokepoint" | "here" | "camera" | "journey" | "historic"; // historic: the place's own card (photos, visiting) // camera: the picture or video, in the card; journey: where a ship or plane came from and is going
+  click?: "feature" | "chokepoint" | "here" | "camera" | "journey" | "historic" | "route"; // route: a route's or airport's card (routes flown) // historic: the place's own card (photos, visiting) // camera: the picture or video, in the card; journey: where a ship or plane came from and is going
   timed?: boolean; // asked again when the map's time window changes (the fighting layer)
   once?: boolean; // a "window" layer read once, whatever the view (the front line: one shape)
   // drawn as small shapes (lib/mapIcons.ts) turned to the heading, not dots: the symbol layer's layout
@@ -572,6 +573,25 @@ export const LAYER_STYLE: Record<string, Style> = {
     legend: "Land held by Russia in Ukraine (DeepState, latest day; War trackers has the date slider)", swatch: () => "#c92a2a", fill: true, fetch: "window", once: true,
     paint: () => ({ "fill-color": "#c92a2a", "fill-opacity": 0.22, "fill-outline-color": "#8a1c1c" }),
   },
+  routes_flown: {
+    legend: "Routes flown between airports (OpenSky's daily list of every flight), wider for more flights a day; orange: the picked airport's",
+    swatch: () => "#1864ab", fetch: "window", click: "route", filter: () => ["==", ["get", "kind"], "route"],
+    paint: () => ({
+      "line-color": ["case", ["boolean", ["get", "focus"], false], "#e8590c", "#1864ab"] as unknown as ExpressionSpecification,
+      "line-opacity": ["case", ["boolean", ["get", "focus"], false], 0.85, 0.35] as unknown as ExpressionSpecification,
+      "line-width": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "per_day"], 1]], 1, 0.8, 3, 2.5, 8, 6] as unknown as ExpressionSpecification,
+    }),
+  },
+  routes_airports: {
+    legend: "Airports on the routes flown, sized by flights a day; click one to pick it", swatch: () => "#1864ab", dot: true, fetch: "window", click: "route",
+    filter: () => ["==", ["get", "kind"], "airport"],
+    paint: () => ({
+      "circle-color": ["case", ["boolean", ["get", "focus"], false], "#e8590c", cssVar("--surface")] as unknown as ExpressionSpecification,
+      "circle-stroke-color": ["case", ["boolean", ["get", "focus"], false], "#e8590c", cssVar("--ink")] as unknown as ExpressionSpecification,
+      "circle-stroke-width": 1,
+      "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "per_day"], 1]], 1, 2, 10, 4.5, 30, 8] as unknown as ExpressionSpecification,
+    }),
+  },
   live_military: {
     legend: "Military plane now (adsb.lol; only those that broadcast)", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 60, click: "here",
     symbol: () => ({
@@ -603,6 +623,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
     : id === "front_line" ? "/osint/front/russia_ukraine"
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
+    : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
   type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number };
   if (id === "night") return Promise.resolve(nightNow() as Got); // worked out here from the time
@@ -630,6 +651,8 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     return `<b>${esc(p.name)}</b><br/>${esc(HISTORIC_WORDS[String(p.kind)] ?? "Historic place")} · ${when}${state ? ` · ${state}` : ""}`
       + "<br/><span class=\"muted\">Click for photos then and now, and visiting</span>";
   }
+  if (layer === "routes_flown") return `<b>${esc(p.a_name)} – ${esc(p.b_name)}</b><br/>${num(p.per_day, Number(p.per_day) < 10 ? 1 : 0)} flights a day, both ways<br/><span class="muted">Click for the route: airlines, plane types, over time</span>`;
+  if (layer === "routes_airports") return `<b>${esc(p.name)}</b>${p.iata ? ` (${esc(p.iata)})` : ""}<br/>${num(p.per_day, 0)} flights a day on these routes${typeof p.to_focus === "number" ? `<br/>${num(p.to_focus, p.to_focus < 10 ? 1 : 0)} a day with the picked airport` : ""}<br/><span class="muted">Click to pick it and see where its flights go</span>`;
   if (layer === "rivers") return `${p.name ? `<b>${esc(p.name)}</b> (river)` : "<b>River</b>"}${typeof p.flow === "number" ? `<br/>${num(p.flow, p.flow < 10 ? 1 : 0)} m³/s at the end of this stretch` : ""}${typeof p.length === "number" ? ` · ${num(p.length)} km` : ""}`;
   if (layer === "basins") return `<b>${esc(p.name ?? "River basin")}</b><br/>${num(p.area)} km²${typeof p.flow === "number" ? ` · ${num(p.flow)} m³/s` : ""}`
     + `${p.transboundary ? "<br/>Shared by several countries" : ""}<br/><span class="muted">Click for its countries and people</span>`;

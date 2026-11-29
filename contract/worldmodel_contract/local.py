@@ -190,6 +190,8 @@ SETTINGS: dict[str, object] = {
     "carrier_schedules": True,           # ... ask the lines' schedules (Maersk, Hapag-Lloyd, CMA CGM) when their free keys are set
     "schedules_keep_days": 90,           # days of ETA history, port calls and bookings kept
     "planes_collect": True,              # save every plane OpenSky sends the map (var/live/planes) for the time slider, tracks and table
+    "routes_flown": True,                # once a day, OpenSky's list of every flight the day before (12 asks; needs its API client for the full list): routes on the map, a plane's recent flights, airport busy hours
+    "routes_keep_days": 730,             # days of routes flown kept (about 1-2 MB a day)
     "plane_colour_by": "kind",           # map: planes coloured by kind, height, speed or climb (climbing, level, descending)
     "plane_path_by_height": True,        # map: a clicked plane's path coloured by its height along the way
     "plane_photos": True,                # a clicked plane's photos (planespotters.net, then Wikimedia Commons by registration)

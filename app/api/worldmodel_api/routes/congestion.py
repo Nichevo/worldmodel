@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import base64
+import re
 
 from fastapi import HTTPException, Query
 from fastapi.responses import Response
 from worldmodel_contract import local
 
-from worldmodel_api import airbusy, roads, trains
+from worldmodel_api import airbusy, flightlists, roads, trains
 from worldmodel_api.core import api, rows
-
 
 _BLANK_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=")  # 1x1, see-through
 
@@ -22,6 +22,61 @@ def _blank() -> Response:
 
 def _s() -> dict:
     return local.load_settings()
+
+
+# ----------------------------------------------------------------------------- routes flown
+_ICAO = r"^[A-Za-z0-9]{3,4}$"
+
+
+@api.get("/routes/map")
+def routes_map(days: int = Query(7, ge=1, le=400), airport: str | None = Query(None, pattern=_ICAO),
+               min_per_day: float = Query(0.5, ge=0, le=500)):
+    """Routes flown between airports (OpenSky's daily list of every flight) as map lines, thicker for more
+    flights a day, averaged over the last `days` saved days; with `airport`, all of its routes too."""
+    return flightlists.map_routes(rows, days, airport, min_per_day)
+
+
+@api.get("/routes/pair")
+def routes_pair(a: str = Query(..., pattern=_ICAO), b: str = Query(..., pattern=_ICAO), days: int = Query(7, ge=1, le=400)):
+    """One route both ways: flights a day, change against the 4 weeks before, 90 days of flights,
+    airlines (by flight number), plane types and departure hours (UTC)."""
+    return flightlists.pair(rows, a, b, days)
+
+
+@api.get("/routes/airport/{code}")
+def routes_airport(code: str, days: int = Query(7, ge=1, le=400)):
+    """Where flights from an airport (ICAO or IATA code) go: flights a day to each airport and country."""
+    if not re.fullmatch(_ICAO, code):
+        raise HTTPException(400, "code is an airport's ICAO (NZAA) or IATA (AKL) code")
+    return flightlists.airport(rows, code, days)
+
+
+@api.get("/routes/table")
+def routes_table(country: str | None = Query(None, pattern=r"^[A-Za-z]{3}$"), days: int = Query(7, ge=1, le=400),
+                 compare: str = Query("4w", pattern="^(4w|1y)$"), by: str = Query("route", pattern="^(route|country)$"),
+                 limit: int = Query(200, ge=1, le=2000)):
+    """Busiest routes (or country pairs), flights a day against the 4 weeks before or a year ago."""
+    return flightlists.table(rows, country, days, compare, limit, by)
+
+
+@api.get("/routes/airports")
+def routes_airports(days: int = Query(7, ge=1, le=400)):
+    """Airports with routes flown in the period, busiest first (the map's airport picker)."""
+    return flightlists.airport_choices(rows, days)
+
+
+@api.get("/routes/status")
+def routes_status():
+    """The daily flight-list collector: days saved, last round, OpenSky's flights allowance left."""
+    return flightlists.COLLECTOR.status()
+
+
+@api.get("/live/planes/flights-list/{icao24}")
+def plane_flights_list(icao24: str, days: int = Query(14, ge=1, le=400)):
+    """One plane's flights in OpenSky's daily lists saved here (airports it left and landed at)."""
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", icao24):
+        raise HTTPException(400, "icao24 is six hex digits")
+    return flightlists.plane_flights(rows, icao24, days)
 
 
 # ----------------------------------------------------------------------------- airports

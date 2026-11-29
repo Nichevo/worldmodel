@@ -28,6 +28,8 @@ import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipSize
 import { PlanePhotos } from "./PlanePhotos";
 import HistoricCard from "./HistoricCard";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
+import { AirportRoutesCard, RouteCard, RoutesBar } from "@/components/Routes";
+import { setRoutesOpts } from "@/lib/routes";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
 import { COUNTRY_SPIKE, SPIKES, spikeColour, spikeFeatures, spikeLayer, type SpikeLook, spikeTopLayer, type SpikeTop, topFeatures, topTranslate, watchSpikeImages } from "@/lib/spikes";
@@ -383,6 +385,16 @@ export default function WorldMap({
       setInfo({ layer, title: String(p.name ?? "Camera"), camera: { ...cam, lng: at.lng, lat: at.lat } as CameraProps });
       return;
     }
+    if (st?.click === "route") {
+      drawJourney.current(null);
+      if (layer === "routes_airports") {
+        setRoutesOpts({ airport: String(p.icao ?? p.id ?? "") });
+        setInfo({ layer, title: `${p.name ?? p.icao}${p.iata ? ` (${p.iata})` : ""}: routes flown`, airport: String(p.icao ?? p.id ?? "") });
+      } else {
+        setInfo({ layer, title: `${p.a_name} – ${p.b_name}`, route: { a: String(p.a), b: String(p.b) } });
+      }
+      return;
+    }
     if (st?.click === "historic") {
       drawJourney.current(null);
       setInfo({ layer, title: String(p.name ?? "Historic place"), historic: String(p.id ?? "") });
@@ -413,7 +425,10 @@ export default function WorldMap({
   const settings = useSettings();
   // The layers asked for, and those that come with them (plant grounds with the power plants, while Site outlines is ticked).
   const askedKey = layersAsked.join(",");
-  const layers = useMemo(() => withCompanions(layersAsked, settings.map_site_outlines !== false),
+  const layers = useMemo(() => {
+    const got = withCompanions(layersAsked, settings.map_site_outlines !== false);
+    return got.includes("routes_flown") && !got.includes("routes_airports") ? [...got, "routes_airports"] : got; // its airports come with it
+  },
     [askedKey, settings.map_site_outlines]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = map.current;
@@ -1022,6 +1037,12 @@ export default function WorldMap({
       if (f) m.setFilter(lid, f as maplibregl.FilterSpecification);
       if (PLACE_LOOK[id]) applyPlaceLook(m, id, lid, style.paint() as Record<string, unknown>, placeOpts());
       // Time zones: each one's offset written on it ("+13", "DST" under it while on daylight saving).
+      if (id === "routes_airports") { // the picked airport's destinations: name and flights a day
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid, filter: ["has", "label"],
+          layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": 11, "text-offset": [0.6, -0.6], "text-anchor": "bottom-left",
+            "text-optional": true, "symbol-sort-key": ["-", 0, ["coalesce", ["get", "to_focus"], 0]] },
+          paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1.4 } }, "hover");
+      }
       if (id === "timezones") {
         m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,
           layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 5, 13],
@@ -1097,7 +1118,7 @@ export default function WorldMap({
       };
       const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 450); };
       if (!style.once) m.on("moveend", soon);
-      if (style.timed || id === "live_ships" || id === "live_planes") window.addEventListener("wm-layer-window", soon);
+      if (style.timed || id === "live_ships" || id === "live_planes" || id === "routes_flown" || id === "routes_airports") window.addEventListener("wm-layer-window", soon);
       // Live layers ask again every so often, but not while the page is in a hidden tab (OpenSky
       // allows anonymous users only a few hundred requests a day).
       const busy = () => startedAt > 0 && Date.now() - startedAt < WAIT_S * 1000; // an ask still waiting for its answer
@@ -1576,8 +1597,9 @@ export default function WorldMap({
             fuelsShown={layers.includes("power_plants") || layers.includes("power_sites")} fuels={fuels} setFuels={setFuels}
             focus={focus} setFocus={setFocus} setPreview={setPreview} notes={Object.values(notes).filter(Boolean)} />
         )}
-        {Object.keys(liveState).length > 0 && (
+        {(Object.keys(liveState).length > 0 || layers.includes("routes_flown")) && (
           <div className="map-live" role="status" aria-live="polite">
+            {layers.includes("routes_flown") && hydrated && <RoutesBar />}
             {Object.entries(liveState).map(([id, s]) => {
               const name = LIVE_NAME[id] ?? LAYER_STYLE[id]?.legend ?? id;
               const ago = s.at ? Math.round((Date.now() - s.at) / 1000) : null;
@@ -1617,6 +1639,9 @@ export default function WorldMap({
               <>
                 {info.camera && <CameraView key={String(info.camera.id)} cam={info.camera} wallButton />}
                 {info.photo && <PlanePhotos id={info.photo.id} reg={info.photo.reg} max={1} height={120} />}
+                {info.route && <RouteCard a={info.route.a} b={info.route.b} />}
+                {info.airport && <AirportRoutesCard code={info.airport}
+                  onRoute={(a, b, title) => setInfo({ layer: "routes_flown", title, route: { a, b } })} />}
                 {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
@@ -1881,6 +1906,8 @@ type FeatureInfo = {
   detail?: { kind: "ship" | "plane"; id: string; plane?: Plane }; // the Details button opens the full card
   photo?: { id: string; reg?: string | null }; // a clicked plane's photos
   historic?: string; // a clicked castle or historic place: its own card
+  route?: { a: string; b: string }; // a clicked route flown
+  airport?: string; // a clicked airport on Routes flown: where its flights go
 };
 const pct = (v: number | null | undefined) => (typeof v === "number" ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : "…");
 const n0 = (v: unknown) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : null);
