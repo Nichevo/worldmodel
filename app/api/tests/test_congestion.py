@@ -110,7 +110,7 @@ def test_collector_round_and_api(home, monkeypatch):
         return httpx.Response(404)
 
     c = httpx.Client(transport=httpx.MockTransport(handler))
-    st = airbusy.COLLECTOR.round(None, {"airport_gates_fetch": False, "airport_delays_fetch": False}, client=c, now=now)
+    st = airbusy.COLLECTOR.round(None, {"airport_gates_fetch": False, "airport_delays_fetch": False, "routes_flown": False}, client=c, now=now)
     assert st["days_fetched"] == airbusy.BACKFILL_DAYS and not st["error"]
     got = airbusy.airport_detail(None, "WLG", {})
     assert got["profile"]["peak_flights"] == 6 and got["curfew_hours"][:1] == [0]
@@ -128,7 +128,7 @@ def test_opensky_refusal_stops_the_round(home, monkeypatch):
         asked.append(req.url.params["airport"])
         return httpx.Response(429)
 
-    st = airbusy.COLLECTOR.round(None, {"airport_gates_fetch": False, "airport_delays_fetch": False},
+    st = airbusy.COLLECTOR.round(None, {"airport_gates_fetch": False, "airport_delays_fetch": False, "routes_flown": False},
                                  client=httpx.Client(transport=httpx.MockTransport(handler)), now=1_795_000_000)
     assert "429" in st["error"] and set(asked) == {"EGLL"}
 

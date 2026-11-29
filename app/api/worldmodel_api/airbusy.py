@@ -454,12 +454,15 @@ class Collector:
             todo = airports(q, s)
             self._save_state(airports=len(todo), round_started=now)
             err = None
-            for a in todo:
-                try:
-                    done += self.fetch_airport(client, a, now)
-                except _Refused as exc:
-                    err = str(exc)
-                    break
+            if s.get("routes_flown", True):
+                done = self.count_from_lists(todo, now)  # no asks: from the daily list of all flights
+            else:
+                for a in todo:
+                    try:
+                        done += self.fetch_airport(client, a, now)
+                    except _Refused as exc:
+                        err = str(exc)
+                        break
             self._save_state(round_ended=time.time(), days_fetched=done, error=err)
             if s.get("airport_gates_fetch", True) and now - float(self.state.get("gates_at") or 0) > GATES_EVERY:
                 self.fetch_gates(client, todo)
@@ -477,6 +480,39 @@ class Collector:
             return live.PLANES._auth(client)
         except Exception:  # noqa: BLE001 - asked without an account
             return {}
+
+    def count_from_lists(self, todo: list[dict], now: float) -> int:
+        """The airports' complete UTC days not counted yet, from the day's list of every flight saved by
+        flightlists.py (Routes flown), day by day. A day not saved yet waits for it."""
+        from worldmodel_api import flightlists
+
+        today = datetime.fromtimestamp(now, UTC).date()
+        days = [(today - timedelta(days=b)).isoformat() for b in range(BACKFILL_DAYS, 0, -1)]
+        stores = {a["icao"]: _read(root() / f"{a['icao']}.json", {}) for a in todo}
+        changed: set[str] = set()
+        got = 0
+        for d in days:
+            start = datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp()
+            need = [a for a in todo if d not in set(stores[a["icao"]].get("done") or [])]
+            if now - start < READY_AFTER or not need or not flightlists.has_day(d):
+                continue
+            index = flightlists.day_index(d)
+            if index is None:
+                continue
+            for a in need:
+                arr, dep = index.get(a["icao"], ([], []))
+                merge_counts(stores[a["icao"]], d, count_flights(arr, dep, _tz(a["tz"])))
+                changed.add(a["icao"])
+            got += 1
+        cut = (today - timedelta(days=KEEP_DAYS)).isoformat()
+        for a in todo:
+            if a["icao"] in changed:
+                store = stores[a["icao"]]
+                store["parts"] = {k: v for k, v in (store.get("parts") or {}).items() if k >= cut}
+                store["done"] = [k for k in store.get("done") or [] if k >= cut]
+                store.update(icao=a["icao"], tz=a["tz"], updated=now)
+                _write(root() / f"{a['icao']}.json", store)
+        return got
 
     def fetch_airport(self, client: httpx.Client, a: dict, now: float) -> int:
         path = root() / f"{a['icao']}.json"

@@ -168,6 +168,8 @@ export const DEFAULT_SETTINGS: Settings = {
   schedules_keep_days: 90,
   planes_collect: true,
   planes_world: true,
+  routes_flown: true,
+  routes_keep_days: 730,
   plane_colour_by: "kind",
   plane_path_by_height: true,
   plane_photos: true,

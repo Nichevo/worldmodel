@@ -69,6 +69,9 @@ async def lifespan(_app: FastAPI):
         from worldmodel_api import airbusy, roads, trains
 
         airbusy.COLLECTOR.start(rows, local.load_settings)
+        from worldmodel_api import flightlists
+
+        flightlists.COLLECTOR.start(local.load_settings)
         roads.COLLECTOR.start(local.load_settings)
         trains.TRAINS.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Congestion tab says what is wrong
