@@ -86,7 +86,9 @@ AT_MOST = ["at most", "no more than", "up to", "maximum of", "max", "<=", "or le
 STOP = {"the", "a", "an", "of", "and", "with", "that", "which", "who", "are", "is", "have", "has", "having", "all", "any",
         "show", "me", "list", "find", "what", "where", "whose", "there", "their", "its", "in", "on", "for", "to", "by", "than",
         "from", "per", "each", "every", "them", "those", "these", "please", "give", "get", "be", "do", "does", "it", "as",
-        "or", "at", "people", "within", "did", "was", "were", "had", "ever", "when", "km", "near", "around", "not", "but", "also", "both", "between", "?"}
+        "or", "at", "people", "within", "did", "was", "were", "had", "ever", "when", "km", "near", "around", "not", "but", "also", "both", "between", "?",
+        "sorted", "sort", "ordered", "order", "ranked", "rank"}
+SORT_WORDS = {"biggest", "largest", "highest", "most", "richest", "top", "smallest", "lowest", "least", "poorest"}
 SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "mil": 1e6, "million": 1e6, "millions": 1e6, "b": 1e9, "bn": 1e9,
          "billion": 1e9, "billions": 1e9, "t": 1e12, "tn": 1e12, "trillion": 1e12}
 NUM = re.compile(r"^\$?(nz\$|us\$)?(\d+(?:[.,]\d+)*)(k|m|mn|bn|b|tn|t)?(%|mw|gw|km|\$)?$", re.I)
@@ -566,13 +568,20 @@ def parse(text: str, q, build: str, use_ai: bool | None = None) -> dict:
                 spec["worked"].append({"name": f"{w.ind_meta.get(f[4:], {}).get('name', f)} per million people",
                                        "a": f, "b": "ind:pop_total", "scale": 1e6})
     # sorting words
-    if re.search(r"\b(biggest|largest|highest|most|richest|top)\b", low_text) and d and d.size:
-        spec["sort"] = {"by": "size", "desc": True}
-    elif re.search(r"\b(smallest|lowest|least|poorest)\b", low_text) and d and d.size:
-        spec["sort"] = {"by": "size", "desc": False}
+    big = re.search(r"\b(biggest|largest|highest|most|richest|top)\b", low_text)
+    small = re.search(r"\b(smallest|lowest|least|poorest)\b", low_text)
+    if (big or small) and d and d.size:
+        spec["sort"] = {"by": "size", "desc": not small or bool(big and big.start() < small.start())}
+    elif (big or small) and not spec.get("sort"):
+        # countries, cities or regions: the first figure shown ("lowest countries by life expectancy")
+        fig = next((f for f in spec.get("show") or [] if str(f.get("f", "")).startswith(("ind:", "city:"))), None)
+        if fig:
+            from worldmodel_contract.openquery import key as field_key
+            spec["sort"] = {"by": field_key(fig), "desc": not small or bool(big and big.start() < small.start())}
 
     for i, t in enumerate(toks):
-        if not used[i] and t.lower().strip(",.") not in STOP and not re.fullmatch(r"[,.;?!()]", t):
+        if not used[i] and t.lower().strip(",.") not in STOP and not re.fullmatch(r"[,.;?!()]", t) \
+                and not (spec.get("sort") and t.lower().strip(",.") in SORT_WORDS):
             unused.append(t)
     got_ai = False
     if unused and (use_ai if use_ai is not None else userdata.settings().get("query_ai", True)):

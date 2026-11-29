@@ -248,6 +248,9 @@ class Collector:
                 except Refused as exc:
                     err = str(exc)
                     break
+                except (httpx.HTTPError, ValueError) as exc:  # OpenSky busy or slow: the pieces got are kept
+                    err = f"OpenSky did not give the flight list for {d} ({str(exc)[:120]}); asked again in a few hours."
+                    break
             self.tidy(keep, now)
             self._save_state(round_ended=time.time(), days_fetched=got, error=err)
         finally:
@@ -286,13 +289,14 @@ class Collector:
             if r.status_code == 404:  # OpenSky: no flights in the piece
                 part[str(w)] = []
             elif r.status_code in (401, 403, 429):
-                with gzip.open(part_path, "wt", encoding="utf-8") as fh:
-                    json.dump(part, fh)
                 why = "its daily limit is used up" if r.status_code == 429 else "the API client was refused"
                 raise Refused(f"OpenSky refused the flight list ({r.status_code}: {why}); asked again in a few hours.")
             else:
                 r.raise_for_status()
                 part[str(w)] = r.json() or []
+                # kept after every piece, so a later refusal, error or restart does not ask for it again
+                with gzip.open(part_path, "wt", encoding="utf-8") as fh:
+                    json.dump(part, fh)
             time.sleep(ASK_GAP)
         rows = compact([f for w in range(12) for f in part.get(str(w)) or []])
         save_day(d, rows, _type_of())

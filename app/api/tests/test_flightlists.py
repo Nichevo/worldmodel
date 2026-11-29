@@ -102,6 +102,32 @@ def test_fetch_day_in_pieces_and_resume(monkeypatch):
     assert all(p["end"] - p["begin"] == 7200 for p in again.asked)
 
 
+def test_server_error_keeps_pieces_and_round_goes_on(monkeypatch):
+    """OpenSky's /flights/all often answers 502/503 or times out on a busy piece: the pieces got so far
+    are kept, and the round ends with a note instead of an error that loses them."""
+    import httpx
+
+    monkeypatch.setattr(flightlists, "ASK_GAP", 0)
+    monkeypatch.setattr(flightlists, "_type_of", lambda: None)
+    day = "2026-11-20"
+    state = {"n": 0}
+
+    def answer(params):
+        state["n"] += 1
+        if state["n"] == 4:
+            raise httpx.ReadTimeout("slow")
+        hour = (params["begin"] - ts(day, 0)) // 3600
+        return Resp(200, [flight("c81e05", f"ANZ{hour}", "NZAA", "YSSY", day, hour)])
+
+    c = flightlists.Collector()
+    monkeypatch.setattr(c, "wanted", lambda now, keep: [day])
+    st = c.round({}, client=Client(answer), now=ts("2026-11-22", 12))
+    assert "did not give" in (st.get("error") or "") and not flightlists.has_day(day)
+    again = Client(answer)
+    c.fetch_day(again, day)
+    assert len(again.asked) == 9 and len(flightlists.load_day(day)) == 12
+
+
 def seed(days: dict[str, int]):
     for d, n in days.items():
         rows = flightlists.compact([flight(f"c8{i:04x}", f"ANZ{i}", "NZAA" if i % 2 else "YSSY", "YSSY" if i % 2 else "NZAA", d, i % 24)
