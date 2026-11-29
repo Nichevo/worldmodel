@@ -66,6 +66,19 @@ sector_prices:
   tea: Tea, avg 3 auctions
   chicken: Chicken
   sawnwood: Sawnwood, Malaysian
+  # local prices of the same thing (see local_prices below)
+  crude_brent: Crude oil, Brent
+  crude_dubai: Crude oil, Dubai
+  crude_wti: Crude oil, WTI
+  coal_sa: Coal, South African
+  sugar_eu: Sugar, EU
+  sugar_us: Sugar, US
+  rice_vn: Rice, Viet Namese 5%
+  tea_colombo: Tea, Colombo
+  tea_kolkata: Tea, Kolkata
+  tea_mombasa: Tea, Mombasa
+  logs_cm: Logs, Cameroon
+  sawnwood_cm: Sawnwood, Cameroon
 
 # The World Bank's group price indexes (Pink Sheet "Monthly Indices" sheet, 2010 = 100):
 # id -> the headings or codes the column may carry. Stored as pindex_<id>.
@@ -96,6 +109,20 @@ price_board:
      prices: [logs, sawnwood, cotton, rubber]}
   - {id: nz, name: New Zealand export prices, index: anz_all,
      series: [anz_dairy, anz_meat, anz_forestry, anz_horticulture, anz_seafood, anz_aluminium]}
+
+# The same thing priced in different places (Sectors overview: the "N places" tag and the
+# drill-down under a price row). places: Pink Sheet id -> the place's name, in the order drawn;
+# also: board prices that open the group without being one of its places (an average).
+# ANZ's world and NZ dollar indexes pair up by themselves (anz_x with anz_x_nzd).
+local_prices:
+  - {id: oil, name: Crude oil, places: {crude_brent: Brent, crude_dubai: Dubai, crude_wti: WTI}, also: [crude_oil]}
+  - {id: gas, name: Natural gas, places: {natural_gas_eu: Europe, lng_japan: Japan (LNG), natural_gas_us: US}}
+  - {id: coal, name: Coal, places: {coal_au: Australia, coal_sa: South Africa}}
+  - {id: sugar, name: Sugar, places: {sugar: World, sugar_eu: EU, sugar_us: US}}
+  - {id: rice, name: Rice, places: {rice: Thailand, rice_vn: Viet Nam}}
+  - {id: tea, name: Tea, places: {tea_colombo: Colombo, tea_kolkata: Kolkata, tea_mombasa: Mombasa}, also: [tea]}
+  - {id: logs, name: Logs, places: {logs: Malaysia, logs_cm: Cameroon}}
+  - {id: sawnwood, name: Sawnwood, places: {sawnwood: Malaysia, sawnwood_cm: Cameroon}}
 
 sectors:
   - id: aluminium

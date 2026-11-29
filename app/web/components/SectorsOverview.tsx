@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Help from "@/components/Help";
+import PriceDrill from "@/components/PriceDrill";
 import { api, type PriceItem, type SectorList, type SectorOverview } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { sparkPath } from "@/lib/look";
@@ -32,12 +33,18 @@ function Spark({ values, w = 88, h = 24, color }: { values: number[]; w?: number
   );
 }
 
-function PriceRow({ p, color, onOpen }: { p: PriceItem; color: string; onOpen: (id: string) => void }) {
+function PriceRow({ p, color, open, onOpen }: { p: PriceItem; color: string; open: boolean; onOpen: (id: string) => void }) {
   const c = change(p.y1);
+  const places = p.places ?? [];
+  const tag = !places.length ? null : p.id.startsWith("anz_") ? "+ NZ$" : `${places.length} places`;
   return (
-    <button className="sx-price" onClick={() => onOpen(p.id)}
-      title={`${priceName(p.name)}: ${priceValue(p.value)} ${p.unit}, ${p.date}. Ten-year range ${priceValue(p.low10)} to ${priceValue(p.high10)}. Open on the Commodity prices tab.`}>
-      <span className="nm">{priceName(p.name)} <span className="muted small">{priceUnit(p.unit)}</span></span>
+    <button className={`sx-price${open ? " open" : ""}`} onClick={() => onOpen(p.id)} aria-expanded={open}
+      title={`${priceName(p.name)}: ${priceValue(p.value)} ${p.unit}, ${p.date}. Ten-year range ${priceValue(p.low10)} to ${priceValue(p.high10)}.`
+        + (places.length ? ` Also priced in: ${places.join(", ")}.` : "") + ` Click to ${open ? "fold away" : "see local prices and what each seller gets"}.`}>
+      {tag ? (
+        <span className="nm two"><span className="t">{priceName(p.name)}</span>
+          <span className="muted small">{priceUnit(p.unit)} <span className="sx-places">{tag}</span></span></span>
+      ) : <span className="nm">{priceName(p.name)} <span className="muted small">{priceUnit(p.unit)}</span></span>}
       <Spark values={p.spark} w={72} color={color} />
       <span className="v">{priceValue(p.value)}</span>
       <span className={`c ${c.cls}`}>{c.text}</span>
@@ -56,6 +63,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<keyof typeof SORTS>("group");
+  const [drill, setDrill] = useState<string | null>(null);
   useEffect(() => { api.sectorsOverview().then(setD).catch((e) => setError(String(e.message || e))); }, []);
   const hidden = useMemo(() => new Set((s.sectors_hidden || "").split(",").filter(Boolean)), [s.sectors_hidden]);
   const tiles = useMemo(() => {
@@ -128,13 +136,18 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
                     <b>{g.sector_group ? <a href="#" onClick={(e) => { e.preventDefault(); openGroup(g.sector_group!); }}>{g.name}</a> : g.name}</b>
                     {g.index && idx ? <button className="link idx" onClick={() => openPrices([g.index!.id])}>index <span className={idx.cls}>{idx.text}</span> on a year</button> : null}
                   </div>
-                  {g.items.map((p) => <PriceRow key={p.id} p={p} color={color} onOpen={(id) => openPrices([id])} />)}
+                  {g.items.map((p) => (
+                    <Fragment key={p.id}>
+                      <PriceRow p={p} color={color} open={drill === p.id} onOpen={(id) => setDrill(drill === id ? null : id)} />
+                      {drill === p.id && <PriceDrill id={p.id} color={color} openPrices={openPrices} />}
+                    </Fragment>
+                  ))}
                 </div>
               );
             })}
           </div>
           <p className="caption">Change against the same month a year ago. World Bank Pink Sheet (nominal US$){d.board.some((g) => g.id === "nz") ? ", FAO food price index and ANZ commodity price index" : ""}.
-            Click a price to open it on the Commodity prices tab.</p>
+            Click a price to fold open its local prices (where tagged) and what each seller gets per tonne.</p>
         </div>
       ) : (
         <div className="card"><p>No commodity prices stored yet. They come from the World Bank Pink Sheet during <code>.\refresh.bat</code>.</p></div>

@@ -127,6 +127,14 @@ def test_pink_sheet_prices(con):
     assert value(con, "world", "price_urea", "2024-02-01") is None
     unit, freq = con.execute("SELECT unit, frequency FROM indicators WHERE indicator_id = 'price_gold'").fetchone()
     assert unit == "US$ per troy oz" and freq == "M"
+    # local prices of the same thing, read from the same sheet
+    assert value(con, "world", "price_crude_oil", "2024-02-01") == pytest.approx(80.1)  # the average, not Brent
+    assert value(con, "world", "price_crude_brent", "2024-02-01") == pytest.approx(83.5)
+    assert value(con, "world", "price_crude_wti", "2024-01-01") == pytest.approx(74.2)
+    assert value(con, "world", "price_coal_sa", "2024-02-01") == pytest.approx(101.5)  # heading "Coal, South African **"
+    assert value(con, "world", "price_sugar_us", "1960-01-01") == pytest.approx(0.12)
+    assert value(con, "world", "price_sugar", "2024-01-01") == pytest.approx(0.48)  # "Sugar, world", not EU or US
+    assert value(con, "world", "price_tea_colombo", "2024-01-01") is None  # not in the file: left out
 
 
 def test_iea_electric_cars(con):

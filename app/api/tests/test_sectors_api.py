@@ -59,6 +59,11 @@ def add_sector_rows(path):
             put("world", "pindex_metals", y, 100 + (y - 2014), src="wb_pinksheet", freq="M", month=m)
             put("world", "ffpi_dairy", y, 120 - (y - 2014), src="fao_ffpi", freq="M", month=m)
             put("NZL", "anz_dairy", y, 300, src="anz_cpi", freq="M", month=m)
+            # local prices: world sugar 0.30 then rising, US sugar about twice it, EU a little above it
+            put("world", "price_sugar", y, 0.30 + 0.01 * (y - 2014), src="wb_pinksheet", freq="M", month=m)
+            put("world", "price_sugar_us", y, 0.62 + 0.01 * (y - 2014), src="wb_pinksheet", freq="M", month=m)
+            put("world", "price_sugar_eu", y, 0.35, src="wb_pinksheet", freq="M", month=m)
+            put("NZL", "anz_dairy_nzd", y, 300 + (y - 2014) * 5 + m, src="anz_cpi", freq="M", month=m)
     for y, v in ((1980, 10), (1981, 10)) + tuple((y, 2) for y in range(1982, 2025)):
         put("USA", "inflation", y, v, src="imf_weo")
     put("AUS", "sr_bauxite", 2023, 3.5e9, src="usgs_mcs")
@@ -72,7 +77,8 @@ def add_sector_rows(path):
             "tgx_04": ("US dollars", "baci"), "tgm_04": ("US dollars", "baci"), "tgx_44": ("US dollars", "baci"),
             "tgm_44": ("US dollars", "baci"), "tgx_87": ("US dollars", "baci"), "tgm_87": ("US dollars", "baci"),
             "pindex_metals": ("index, 2010 = 100", "wb_pinksheet"), "ffpi_dairy": ("index, 2014-2016 = 100", "fao_ffpi"),
-            "anz_dairy": ("index", "anz_cpi")}
+            "anz_dairy": ("index", "anz_cpi"), "anz_dairy_nzd": ("index", "anz_cpi"), "price_sugar": ("US$ per kg", "wb_pinksheet"),
+            "price_sugar_us": ("US$ per kg", "wb_pinksheet"), "price_sugar_eu": ("US$ per kg", "wb_pinksheet")}
     for i, (unit, src) in inds.items():
         con.execute("INSERT INTO indicators BY NAME SELECT ? AS indicator_id, ? AS name, '' AS description, 'trade' AS domain, "
                     "? AS unit, 0 AS decimals, ? AS frequency, '' AS breakdowns, 'none' AS agg_method, true AS default_on",
@@ -261,3 +267,36 @@ def test_sector_bar_choices(client):
     alu = next(s for s in c["sectors"] if s["id"] == "aluminium")
     assert alu["stages"][0] == {"id": "bauxite", "name": alu["stages"][0]["name"], "production": True}
     assert c["chapters"]["04"] and "metals" in c["groups"]
+
+
+def test_local_prices_drill_down(client):
+    r = client.get("/api/v1/sectors/overview").json()
+    food = next(g for g in r["board"] if g["id"] == "food")
+    sugar = next(x for x in food["items"] if x["id"] == "price_sugar")
+    assert sugar["places"] == ["World", "EU", "US"]  # the "3 places" tag
+    nz = next(g for g in r["board"] if g["id"] == "nz")
+    assert nz["items"][0]["places"] == ["World price", "In NZ dollars"]
+    metals = next(g for g in r["board"] if g["id"] == "metals")
+    assert next(x for x in metals["items"] if x["id"] == "price_aluminium")["places"] == []
+
+    d = client.get("/api/v1/sectors/prices/price_sugar/drill").json()
+    assert [x["place"] for x in d["local"]["lines"]] == ["World", "EU", "US"]
+    assert len(d["local"]["lines"][0]["points"]) == 120  # the last ten years
+    gaps = {g["other"]: g for g in d["local"]["gap"]["rows"]}
+    assert gaps["US"]["mode"] == "ratio" and gaps["US"]["now"] == pytest.approx(0.39 / 0.71, abs=0.01)
+    assert gaps["EU"]["mode"] == "diff" and gaps["EU"]["now"] == pytest.approx(0.04) and gaps["EU"]["usual"] == pytest.approx(0, abs=1e-9)
+    assert d["sellers"] is None  # no sugar trade in the sample
+
+    a = client.get("/api/v1/sectors/prices/anz_dairy/drill").json()
+    assert a["local"]["gap"]["mode"] == "currency" and a["local"]["gap"]["world_y1"] == 0 and a["local"]["gap"]["nzd_y1"] > 0
+
+    al = client.get("/api/v1/sectors/prices/price_aluminium/drill").json()
+    assert "local" not in al
+    s = al["sellers"]
+    assert s["stage"] == "bauxite" and s["year"] == 2023 and s["unit"] == "US$ a tonne"
+    assert {x["entity_id"]: x["value"] for x in s["rows"]} == {"AUS": pytest.approx(600e6 * 1.2 / 12e6), "GIN": pytest.approx(900e6 * 1.2 / 20e6)}
+    assert s["world"] == pytest.approx((600e6 + 900e6) * 1.2 / 32e6)
+    assert s["map"] == "sec__t_bauxite__x__ppt"
+    assert client.get(f"/api/v1/map?indicator={s['map']}&year=2023").status_code == 200
+    assert client.get("/api/v1/sectors/prices/price_nothing/drill").status_code == 404
+    assert client.get("/api/v1/sectors/prices/nonsense/drill").status_code == 404

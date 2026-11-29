@@ -728,7 +728,7 @@ PINK_PAGE = "https://www.worldbank.org/en/research/commodity-markets"
 
 class PinkSheet(Connector):
     source_id = "wb_pinksheet"
-    stage_version = 3  # 2: the sectors added in version 4; 3: group indexes (Monthly Indices sheet)
+    stage_version = 4  # 2: the sectors added in version 4; 3: group indexes (Monthly Indices sheet); 4: local prices (Brent, Dubai, WTI, South African coal, EU and US sugar, Vietnamese rice, three tea auctions, Cameroon logs and sawnwood)
     fetch_every_days = 25
 
     def default_release(self, fetched_at: datetime) -> str:
