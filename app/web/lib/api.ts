@@ -486,6 +486,11 @@ export type Settings = {
   map_globe: boolean;
   globe_space: boolean;
   globe_grid: boolean;
+  map_spike_height: number; // px, the tallest spike
+  map_spike_width: number; // px at the foot
+  map_spike_join: "0" | "1" | "2"; // degrees; "0" off
+  map_spike_scale: "linear" | "sqrt";
+  map_spike_label: boolean;
   map_tiles: "local_first" | "online";
   map_tiles_starter: boolean;
   land_cover_years_keep: "every5" | "every" | "none";

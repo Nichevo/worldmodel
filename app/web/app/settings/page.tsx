@@ -1334,6 +1334,23 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
       <Toggle label="Globe" hint="Draws the world map as a globe you can drag to spin, with every layer, colour and background still on it (the globe button under the zoom buttons switches it too). Small maps on other pages stay flat. Off: the flat map." on={s.map_globe} set={(v) => save({ map_globe: v })} />
       <Toggle label="Globe space look" hint="Dark sky round the globe with a blue glow, blue land and a dark sea, like a view from space. Countries with a figure keep their colours. Off: the page's own colours." on={s.globe_space} set={(v) => save({ globe_space: v })} />
       <Toggle label="Globe grid lines" hint="Lines of latitude and longitude every 15 degrees on the globe, so you can see which way it is turned." on={s.globe_grid} set={(v) => save({ globe_grid: v })} />
+      <NumberField label="Spikes: tallest spike" unit="px" value={s.map_spike_height} min={30} max={400} step={10} note="Layers drawn as spikes (Layers panel: the Spikes switch beside a layer) stand up to this height; the biggest figure in view is always this tall, so heights compare with it." save={(v) => save({ map_spike_height: v })} />
+      <NumberField label="Spikes: width" unit="px" value={s.map_spike_width} min={2} max={24} step={1} note="How wide each spike is at its foot. Thinner spikes keep crowded places apart." save={(v) => save({ map_spike_width: v })} />
+      <Field label="Spikes: join nearby" hint="Fighting and fires: points this close add up into one spike, which keeps busy places tidy and builds them into ranges. Off: one spike for every point (slower with many).">
+        <div className="seg" role="group" aria-label="Spikes: join nearby">
+          {([["0", "Off"], ["1", "Within 1°"], ["2", "Within 2°"]] as const).map(([v, t]) => (
+            <button key={v} className={s.map_spike_join === v ? "on" : ""} aria-pressed={s.map_spike_join === v} onClick={() => save({ map_spike_join: v })}>{t}</button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Spikes: height" hint="In proportion: twice the figure, twice as tall, so the biggest towers over the rest. Square root: small figures show better.">
+        <div className="seg" role="group" aria-label="Spikes: height">
+          {([["linear", "In proportion"], ["sqrt", "Square root"]] as const).map(([v, t]) => (
+            <button key={v} className={s.map_spike_scale === v ? "on" : ""} aria-pressed={s.map_spike_scale === v} onClick={() => save({ map_spike_scale: v })}>{t}</button>
+          ))}
+        </div>
+      </Field>
+      <Toggle label="Spikes: label the tallest" hint="Writes the tallest spike's figure over its tip (for example 387 deaths)." on={s.map_spike_label} set={(v) => save({ map_spike_label: v })} />
       <Field label="Where the pictures come from" hint="Saved copies first: the map uses what is saved on this PC and fetches the rest online through the app (nothing extra is saved while you browse). Always online: straight from the sites, nothing read from this PC.">
         <div className="seg" role="group" aria-label="Picture source">
           {([["local_first", "Saved copies first"], ["online", "Always online"]] as const).map(([v, t]) => (

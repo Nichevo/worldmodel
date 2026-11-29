@@ -1,7 +1,8 @@
 "use client";
 
 import * as maplibregl from "maplibre-gl";
-import type { ExpressionSpecification, GeoJSONSource } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, SymbolLayerSpecification } from "maplibre-gl";
+import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sparklineSvg } from "@/lib/charts";
@@ -29,6 +30,7 @@ import HistoricCard from "./HistoricCard";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
+import { COUNTRY_SPIKE, SPIKES, spikeColour, spikeFeatures, spikeLayer, type SpikeLook, spikeTopLayer, type SpikeTop, topFeatures, topTranslate, watchSpikeImages } from "@/lib/spikes";
 import { EMPTY as EMPTY_QUERY, queryHref } from "@/lib/query";
 import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
@@ -139,6 +141,9 @@ type Props = {
   // The cartogram layer: a circle or square per country sized by a figure (lib/cartogram), with the
   // countries underneath kept in colour, faded or plain. A click on one picks its country.
   cartogram?: MapCartogram | null;
+  // Layers drawn as upright spikes instead of dots (ids in lib/spikes SPIKES), and the country figure as one
+  // spike per country (lib/spikes). The dots stay, see-through, for hover and click.
+  spikes?: { layers: string[]; country: boolean } | null;
 };
 
 export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
@@ -240,13 +245,62 @@ function hashKey(t: string): string {
   return h.toString(36);
 }
 
+// A source of spike features drawn as spikes (lib/spikes), with the tallest one's label: added or refreshed,
+// above every other overlay (just under the hover and selection outlines).
+function putSpikes(m: maplibregl.Map, sid: string, fc: GeoJSON.FeatureCollection, top: SpikeTop, colour: ExpressionSpecification | string, width: number) {
+  const tid = `${sid}-top`;
+  const src = m.getSource(sid) as GeoJSONSource | undefined;
+  if (src) src.setData(fc);
+  else m.addSource(sid, { type: "geojson", data: fc });
+  const spec = spikeLayer(sid, sid, colour, width) as SymbolLayerSpecification;
+  if (m.getLayer(sid)) m.setLayoutProperty(sid, "icon-image", spec.layout!["icon-image"]);
+  else m.addLayer(spec, m.getLayer("hover") ? "hover" : undefined);
+  const tsrc = m.getSource(tid) as GeoJSONSource | undefined;
+  if (tsrc) tsrc.setData(topFeatures(top));
+  else m.addSource(tid, { type: "geojson", data: topFeatures(top) });
+  if (!m.getLayer(tid)) m.addLayer(spikeTopLayer(tid, tid), m.getLayer("hover") ? "hover" : undefined);
+  m.setPaintProperty(tid, "text-translate", topTranslate(top));
+}
+// The points a layer's filter keeps (the time window, fuels picked...), so its spikes stand for what its dots would show.
+function shownBy(fc: GeoJSON.FeatureCollection, filter: unknown[] | null | undefined, zoom: number): GeoJSON.FeatureCollection {
+  if (!filter) return fc;
+  try {
+    const f = featureFilter(filter as FilterSpecification, "spikes");
+    return { ...fc, features: fc.features.filter((x) => f.filter({ zoom }, { type: "Point", properties: x.properties ?? {} })) };
+  } catch { return fc; }
+}
+function removeSpikes(m: maplibregl.Map, sid: string) {
+  for (const id of [`${sid}-top`, sid]) {
+    if (m.getLayer(id)) m.removeLayer(id);
+    if (m.getSource(id)) m.removeSource(id);
+  }
+}
+// A layer's spikes off: its dots shown again as their style draws them.
+function dropSpikes(m: maplibregl.Map, id: string) {
+  const sid = `sp-${id}`;
+  if (!m.getLayer(sid)) return;
+  removeSpikes(m, sid);
+  const lid = `ov-${id}`;
+  const layer = m.getLayer(lid);
+  if (layer?.type === "circle") {
+    const paint = LAYER_STYLE[id].paint() as Record<string, unknown>;
+    if (PLACE_LOOK[id]) applyPlaceLook(m, id, lid, paint, placeOpts());
+    else {
+      m.setPaintProperty(lid, "circle-opacity", (paint["circle-opacity"] ?? 1) as never);
+      m.setPaintProperty(lid, "circle-stroke-opacity", (paint["circle-stroke-opacity"] ?? 1) as never);
+    }
+    if (PLACE_LOOK[id]) m.setPaintProperty(lid, "circle-stroke-opacity", (paint["circle-stroke-opacity"] ?? 1) as never);
+  }
+  if (m.getLayer(`${lid}-icon`)) m.setLayoutProperty(`${lid}-icon`, "visibility", "visible");
+}
+
 const LIVE_NAME: Record<string, string> = { live_ships: "Ships", live_planes: "Planes", live_military: "Military planes", live_trains: "Trains" };
 
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, onPoint = null, borders = true, mapKey = null, cartogram = null,
+  pictures = true, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null,
 }: Props) {
   const pointPick = useRef(onPoint);
   pointPick.current = onPoint;
@@ -275,6 +329,8 @@ export default function WorldMap({
   const [detailTry, setDetailTry] = useState(0);
   // The clicked ship's or plane's path (solid) and the line on to where it is going (dashed).
   const drawJourney = useRef<(fc: GeoJSON.FeatureCollection | null) => void>(() => {});
+  const ovData = useRef<Record<string, GeoJSON.FeatureCollection>>({}); // each overlay's points as last drawn (for its spikes)
+  const spikeSync = useRef<(id: string) => void>(() => {});
   const featurePick = useRef<(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }, ctrl?: boolean) => void>(() => {});
   featurePick.current = (layer, p, at, ctrl) => {
     const st = LAYER_STYLE[layer];
@@ -927,6 +983,7 @@ export default function WorldMap({
     for (const [id, f] of Object.entries(filters.current)) {
       if (m.getLayer(`ov-${id}`)) setLayerFilter(m, `ov-${id}`, f);
     }
+    for (const id of Object.keys(SPIKES)) if (m.getLayer(`sp-${id}`)) spikeSync.current(id); // spikes for only the points shown
   }, [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The year historic places are shown for (World in year), as the map style's global state.
@@ -1013,6 +1070,8 @@ export default function WorldMap({
           if (style.timed && fc.loaded === false && id === "conflict_events") fc.note = "none loaded yet: a refresh fetches UCDP and ACLED";
           const asOf = id === "port_pressure" ? (fc.features[0]?.properties as { from?: string; as_of?: string } | undefined) : undefined;
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData(PLACE_LOOK[id] ? withLatScale(fc) : fc);
+          ovData.current[id] = fc;
+          spikeSync.current(id);
           // The server is still reading part of the data (camera lists): ask again shortly.
           const retry = Number((fc as { retry_in?: number }).retry_in);
           if (retry > 0) { if (timer) clearTimeout(timer); timer = setTimeout(load, retry * 1000); }
@@ -1069,6 +1128,8 @@ export default function WorldMap({
         if (!want.has(id)) {
           dynamic.current[id]?.();
           delete dynamic.current[id];
+          delete ovData.current[id];
+          dropSpikes(m, id);
           if (m.getLayer(`${lid}-badge`)) m.removeLayer(`${lid}-badge`);
           if (m.getLayer(`${lid}-icon`)) m.removeLayer(`${lid}-icon`);
           if (m.getLayer(lid)) m.removeLayer(lid);
@@ -1086,6 +1147,8 @@ export default function WorldMap({
           if (!live || m.getLayer(lid) || !m.getStyle()) return;
           if (!m.getSource(lid)) m.addSource(lid, { type: "geojson", data: PLACE_LOOK[id] ? withLatScale(data) : data });
           addLayer(id, lid);
+          ovData.current[id] = data;
+          spikeSync.current(id);
         }).catch(() => {});
       }
     };
@@ -1094,6 +1157,82 @@ export default function WorldMap({
     return () => { live = false; };
   }, [layersKey]);
   useEffect(() => () => { Object.values(dynamic.current).forEach((stop) => stop()); }, []);
+
+  // Spikes: layers drawn as upright spikes (lib/spikes) from the same points as their dots, which stay
+  // see-through underneath for hover and click; and the country figure as one spike per country.
+  const spikeLook: SpikeLook = { map_spike_height: settings.map_spike_height ?? 120, map_spike_width: settings.map_spike_width ?? 7,
+    map_spike_join: settings.map_spike_join ?? "1", map_spike_scale: settings.map_spike_scale ?? "linear", map_spike_label: settings.map_spike_label !== false };
+  const spikeLookRef = useRef(spikeLook);
+  spikeLookRef.current = spikeLook;
+  const spikesRef = useRef(spikes);
+  spikesRef.current = spikes;
+  spikeSync.current = (id: string) => {
+    const m = map.current;
+    if (!m || !m.getStyle()) return;
+    const lid = `ov-${id}`;
+    const want = !!spikesRef.current?.layers.includes(id) && !!SPIKES[id] && !!m.getLayer(lid);
+    const data = ovData.current[id];
+    if (!want || !data) { dropSpikes(m, id); return; }
+    const look = spikeLookRef.current;
+    const { fc, top } = spikeFeatures(id, shownBy(data, filters.current[id], m.getZoom()), look);
+    watchSpikeImages(m);
+    const sid = `sp-${id}`;
+    const colour = spikeColour(LAYER_STYLE[id].paint() as Record<string, unknown>, SPIKES[id]);
+    putSpikes(m, sid, fc, top, colour, look.map_spike_width);
+    // The dots stay for hover and click, but unseen (and their symbols off).
+    if (m.getLayer(lid) && m.getLayer(lid)?.type === "circle") {
+      m.setPaintProperty(lid, "circle-opacity", 0);
+      m.setPaintProperty(lid, "circle-stroke-opacity", 0);
+    }
+    if (m.getLayer(`${lid}-icon`)) m.setLayoutProperty(`${lid}-icon`, "visibility", "none");
+  };
+  const spikesKey = spikes ? `${spikes.layers.join(",")}|${spikes.country}` : "";
+  const spikeLookKey = JSON.stringify(spikeLook);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const apply = () => { for (const id of Object.keys(SPIKES)) spikeSync.current(id); };
+    if (m.getLayer("hover")) apply();
+    else onLoad.current.push(apply);
+  }, [spikesKey, spikeLookKey, layersKey, settings.map_place_icons, settings.map_real_size]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The country figure as spikes, at each country's middle, coloured as the map colours it, over faded countries.
+  const countrySpikes = !!spikes?.country && values.length > 0;
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    let live = true;
+    const apply = () => {
+      if (!countrySpikes) {
+        removeSpikes(m, "sp-country");
+        if (m.getLayer("sp-country-veil")) m.removeLayer("sp-country-veil");
+        return;
+      }
+      countryCentres().then((centres) => {
+        if (!live || !m.getStyle()) return;
+        const pts: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: values.flatMap((v) => {
+          const c = centres[v.entity_id];
+          const name = geo.current?.features.find((f) => f.properties?.iso3 === v.entity_id)?.properties?.name ?? v.entity_id;
+          return c && Number.isFinite(v.value) ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: c },
+            properties: { value: v.value, name, iso3: v.entity_id } }] : [];
+        }) };
+        const look = spikeLookRef.current;
+        const def = { value: (p: Record<string, unknown>) => (typeof p.value === "number" ? p.value : null), what: unit,
+          label: (_v: number, p: Record<string, unknown>) => { const t = formatValue(p.value as number, unit, decimals); return `${p.name}: ${/[a-z%$]/i.test(t) || !unit ? t : `${t} ${unit}`}`; } };
+        const { fc, top } = spikeFeatures(COUNTRY_SPIKE, pts, look, def);
+        watchSpikeImages(m);
+        if (!m.getLayer("sp-country-veil") && m.getLayer("fill")) {
+          const order = m.getStyle().layers.map((l) => l.id);
+          m.addLayer({ id: "sp-country-veil", type: "fill", source: "countries",
+            paint: { "fill-color": cssVar("--surface") || "#fff", "fill-opacity": 0.55 } }, order[order.indexOf("fill") + 1]);
+        }
+        putSpikes(m, "sp-country", fc, top, ["to-string", colorExpression(scale, noDataColour(globeLook), [])] as unknown as ExpressionSpecification, look.map_spike_width);
+      }).catch(() => {});
+    };
+    if (m.getLayer("hover")) apply();
+    else onLoad.current.push(apply);
+    return () => { live = false; };
+  }, [countrySpikes, byIso, scale, spikeLookKey, globeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A clicked ship's or plane's journey: drawn above the overlays, removed when its card closes.
   drawJourney.current = (fc) => {

@@ -1992,3 +1992,8 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .query-list li:last-child { border-bottom: 0; }
 .query-list button.link { text-align: left; }
 .ok-text { color: var(--series-3); }
+/* Spikes instead of dots (components/SpikePick.tsx) */
+.lp-row-end { display: inline-flex; align-items: center; gap: 6px; }
+.lp-spike { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; font-size: 0.72rem; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.lp-spike.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.lp-spike-row { display: block; margin: 2px 0; }

@@ -7,6 +7,8 @@ import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { api, get, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
+import { SPIKES } from "@/lib/spikes";
+import SpikePick, { flipSpike, SpikeSwitch } from "@/components/SpikePick";
 import { zoneTiles } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
 import { countryCentres } from "@/lib/geo";
@@ -26,7 +28,7 @@ import { forecastFields, hasWaves, hasWeather, useRadar, useWeatherStatus, useWe
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
 import { setMapYear, useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
 import {
-  LAYER_GROUPS, MAP_LAYERS, QUICK_SETS, WINDOWS, wholeYear, windowDates, type Action, type LayerDef, type Panel as PanelState,
+  LAYER_GROUPS, MAP_LAYERS, NO_INDICATOR, QUICK_SETS, WINDOWS, wholeYear, windowDates, type Action, type LayerDef, type Panel as PanelState,
 } from "@/lib/workspace";
 
 // ----------------------------------------------------------------------------- what the app's own layers draw
@@ -350,6 +352,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
   const [from, to] = windowDates(win || s.map_window, year);
   useEffect(() => { mapLayers().then((l) => setHave(new Map(l.map((x) => [x.layer_id, x])))).catch(() => setHave(new Map())); }, []);
   const set = (letters: string) => dispatch({ type: "panel", id: panel.id, patch: { layers: letters } });
+  const setSp = (sp: string) => dispatch({ type: "panel", id: panel.id, patch: { sp } });
   const toggle = (letter: string, on: boolean) => set(MAP_LAYERS.map((m) => m.letter).filter((l) => (l === letter ? on : panel.layers.includes(l))).join(""));
   // Play: a window of the chosen length moved through the last twelve months, a step every second and a half.
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -476,7 +479,10 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {!st.ok && <small className="muted">{st.why}</small>}
           {checked && counts[m.id] ? <small className="muted">{counts[m.id]}</small> : null}
         </label>
-        {DETAIL_LAYERS.has(m.id) ? <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link> : <span />}
+        <span className="lp-row-end">
+          {checked && SPIKES[m.id] && <SpikeSwitch on={panel.sp.includes(m.letter)} label={m.label} onChange={(v) => setSp(flipSpike(panel.sp, m.letter, v))} />}
+          {DETAIL_LAYERS.has(m.id) && <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link>}
+        </span>
       </div>
     );
   };
@@ -639,6 +645,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {panel.layers.includes(CARTO_LETTER) && (
             <Fold title="Cartogram: size by, shape and colours" open={find.startsWith("Cartogram")}>
               <CartoPick token={panel.cg} indicators={indicators} onChange={(cg) => dispatch({ type: "panel", id: panel.id, patch: { cg } })} />
+            </Fold>
+          )}
+          {(onNow.some((m) => SPIKES[m.id]) || panel.sp || panel.indicator) && (
+            <Fold title="Spikes instead of dots" open={find.startsWith("Spikes") || !!panel.sp}>
+              <SpikePick sp={panel.sp} on={onNow} hasFigure={!!panel.indicator && panel.indicator !== NO_INDICATOR} onChange={setSp} />
             </Fold>
           )}
           {panel.layers.includes("y") && <Fold title="World in year: the year"><PastYear /></Fold>}
