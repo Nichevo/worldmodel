@@ -447,6 +447,9 @@ def geo_layer(layer: str, west: float = -180, south: float = -90, east: float = 
     if layer == heritage.OUTLINES:
         data = heritage.outlines(rows, west, south, east, north, zoom)
         return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
+    if layer == "towns":
+        data = transport.towns(rows, west, south, east, north, zoom)
+        return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
     if layer not in transport.GEO_LAYERS:
         raise HTTPException(404, f"no geo layer {layer}; one of {', '.join(transport.GEO_LAYERS)}")
     data = transport.geo(rows, layer, west, south, east, north, zoom, status)

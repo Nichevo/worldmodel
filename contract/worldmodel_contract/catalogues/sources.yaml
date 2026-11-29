@@ -2626,6 +2626,26 @@
     get: https://human-settlement.emergency.copernicus.eu/ghs_ucdb_2024.php
     what: "If the download fails: download the GHS-UCDB R2024A zip (GeoPackage) and save it as it comes. The older R2019A zip (with its CSV table) also loads."
 
+- id: ghsl_pop
+  name: GHSL population grid (people in every 1 km square, 2025)
+  short_name: GHSL population grid
+  publisher: European Commission, Joint Research Centre (Global Human Settlement Layer)
+  url: https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php
+  licence: CC BY 4.0
+  licence_url: https://human-settlement.emergency.copernicus.eu/licence.php
+  commercial_use: true
+  cadence: New releases every few years; read once a year (a zip of a few hundred MB; only the added-up squares are kept, about 20 MB)
+  attribution: "European Commission, JRC, GHS-POP R2023A (2025), CC BY 4.0."
+  status: active
+  default_rank: 3
+  standing: 5
+  definition: standard
+  manual:
+    by_hand: false
+    files: ["GHS_POP_*"]
+    get: https://human-settlement.emergency.copernicus.eu/download.php?ds=pop
+    what: "If the download fails: on the GHSL download page pick GHS-POP R2023A, epoch 2025, 30 arcsec, WGS84, and save the global zip as it comes."
+
 - id: gfw_treecover
   name: Global Forest Watch tree cover and tree cover loss by country
   short_name: Global Forest Watch

@@ -262,3 +262,28 @@ def test_gfw_adds_up_countries_listed_in_several_rows():
     assert got[("IND", "gfw_tree_cover_ha", 2000)] == 80
     assert got[("IND", "gfw_tree_cover_pct", 2010)] == pytest.approx(77 / 400 * 100)
     assert ("PAK", "gfw_tree_cover_loss_ha", 2001) not in got
+
+
+def test_pop_grid_cells_add_up_by_square(tmp_path):
+    """The population grid is added up into 1°, 0.25° and 0.1° squares, a band at a time;
+    the sea (no data) counts as nobody and 0.1° squares under 1,000 people are left out."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from worldmodel_data.connectors.land import pop_grid_cells
+
+    px = 1 / 120  # 30 arc-seconds
+    a = np.full((240, 360), -200, dtype="float32")  # 2° x 3° from 175°E, 35°S; all sea
+    a[0:12, 0:12] = 10  # one 0.1° square of 1,440 people in the top left corner
+    a[200, 300] = 50  # a village of 50 people
+    path = tmp_path / "GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.tif"
+    with rasterio.open(path, "w", driver="GTiff", height=240, width=360, count=1, dtype="float32", nodata=-200,
+                       crs="EPSG:4326", transform=from_origin(175, -35, px, px)) as dst:
+        dst.write(a, 1)
+    cells = pop_grid_cells(path)
+    by = {r: [c for c in cells if c[0] == r] for r in (1, 2, 3)}
+    assert sorted(c[3] for c in by[1]) == [50, 1440]
+    assert sum(c[3] for c in by[2]) == 1490
+    assert by[3] == [(3, 175.05, -35.05, 1440.0)]  # the village's 0.1° square is under 1,000
+    assert (1, 175.5, -35.5, 1440.0) in by[1]

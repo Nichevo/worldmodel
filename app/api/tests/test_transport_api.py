@@ -38,9 +38,15 @@ def client(tmp_path, monkeypatch):
         ("timezones", "Pacific/Auckland", "Pacific/Auckland", 1, {"tz": "Pacific/Auckland", "sea": False}, "", 166.0, -48.0, 179.0, -34.0,
          {"type": "Polygon", "coordinates": [[[166, -48]] + [[166 + i * 13 / 200, -48 + (i % 2) / 1000] for i in range(1, 200)]
                                              + [[179, -48], [179, -34], [166, -34], [166, -48]]]}),
-    ]
+    ] + [("pop_grid", f"{r}:{x}:-37", "", r, {"people": n, "deg": d}, "", x, -37.0, x, -37.0, {"type": "Point", "coordinates": [x, -37.0]})
+         for r, d, x, n in [(1, 1.0, 174.5, 2_000_000), (2, 0.25, 174.75, 1_500_000), (2, 0.25, 175.25, 300), (3, 0.1, 174.75, 900_000)]]
     con.executemany("INSERT INTO geo_features VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'x', 'v1')",
                     [(*g[:4], json.dumps(g[4]), *g[5:10], json.dumps(g[10])) for g in geo])
+    con.execute("CREATE TABLE cities (city_id VARCHAR, name VARCHAR, country_id VARCHAR, lat DOUBLE, lon DOUBLE, "
+                "population DOUBLE, capital VARCHAR)")
+    con.executemany("INSERT INTO cities VALUES (?, ?, 'NZL', ?, ?, ?, ?)", [
+        ("gn1", "Auckland", -36.85, 174.76, 1_700_000, ""), ("gn2", "Wellington", -41.29, 174.78, 215_000, "national"),
+        ("gn3", "Timaru", -44.4, 171.25, 28_000, "")])
     last = date(2024, 12, 31)
     days = [("chokepoint1", "Suez Canal", last - timedelta(days=i), 30.0 if i < 200 else 70.0) for i in range(800)]
     con.executemany("INSERT INTO chokepoint_traffic VALUES (?, ?, ?, ?, 10, 10, 5, 5, 1e6, 'portwatch', 'v1')", days)
@@ -388,3 +394,21 @@ def test_live_planes_count_credits_from_header(monkeypatch, tmp_path):
     got = planes.get(100, -60, 200, 10)  # a big view: the world is asked, the answer cut to the view
     assert [f["properties"]["id"] for f in got["features"]] == ["abc"]
     assert planes.spent == 4 and planes.left() == 250
+
+
+def test_population_grid_one_grid_a_zoom(client):
+    def got(zoom):
+        fc = client.get("/api/v1/geo/pop_grid", params={"west": 170, "south": -40, "east": 180, "north": -30, "zoom": zoom}).json()
+        return [(f["properties"]["deg"], f["properties"]["people"]) for f in fc["features"]]
+
+    assert got(2) == [(1.0, 2_000_000)]
+    assert got(4) == [(0.25, 1_500_000), (0.25, 300)]  # most people first, only the 0.25° grid
+    assert got(7) == [(0.1, 900_000)]
+
+
+def test_towns_biggest_first_and_more_closer_in(client):
+    near = client.get("/api/v1/geo/towns", params={"west": 160, "south": -50, "east": 180, "north": -30, "zoom": 7}).json()
+    assert [f["properties"]["name"] for f in near["features"]] == ["Auckland", "Wellington", "Timaru"]
+    assert near["features"][1]["properties"]["capital"] == "national"
+    far = client.get("/api/v1/geo/towns", params={"zoom": 1}).json()
+    assert far["least"] == 300_000 and [f["properties"]["name"] for f in far["features"]] == ["Auckland"]

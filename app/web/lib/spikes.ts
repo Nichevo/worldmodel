@@ -26,7 +26,7 @@ export type SpikeDef = {
   label: (v: number, p: Props, n: number) => string; // the tallest spike's label (n: points joined into it)
   what: string; // what the height shows, for the key and the Layers panel
   join?: (p: Props) => string; // points close together add up into one spike, kept apart by this (their colour)
-  colour?: "circle-color" | "circle-stroke-color"; // the paint the spike takes its colour from (default circle-color)
+  colour?: "circle-color" | "circle-stroke-color" | "fill-color"; // the paint the spike takes its colour from (default circle-color)
 };
 
 // The layers that can be drawn as spikes, by layer id.
@@ -39,6 +39,9 @@ export const SPIKES: Record<string, SpikeDef> = {
   fires_now: { value: (p) => num(p.frp), what: "fire power (MW)", join: () => "", label: (v, _p, n) => `${big(v)} MW fire power${n > 1 ? ` (${n} fires)` : ""}` },
   fires_week: { value: (p) => num(p.frp), what: "fire power (MW)", join: () => "", label: (v, _p, n) => `${big(v)} MW fire power${n > 1 ? ` (${n} fires)` : ""}` },
   major_cities: { value: (p) => num(p.population), what: "people", label: (v, p) => named(p, `${big(v)} people`) },
+  towns: { value: (p) => num(p.population), what: "people", label: (v, p) => named(p, `${big(v)} people`) },
+  urban_centres: { value: (p) => num(p.people), what: "people in the city area", colour: "fill-color", label: (v, p) => named(p, `${big(v)} people`) },
+  pop_grid: { value: (p) => num(p.people), what: "people in each square", label: (v, p) => `${big(v)} people in a ${p.deg}° square` },
   city_stress: { value: (p) => num(p.score), what: "stress score (0 to 10)", label: (v, p) => named(p, `${v.toFixed(1)} of 10`) },
   heat_now: { value: (p) => { const t = num(p.peak); return t === null ? null : Math.max(0.5, t - 30); }, what: "hottest day, °C over 30", colour: "circle-stroke-color",
     label: (_v, p) => named(p, `${num(p.peak)?.toFixed(0)} °C`) },
@@ -57,6 +60,23 @@ export type SpikeLook = Pick<Settings, "map_spike_height" | "map_spike_width" | 
 
 export type SpikeTop = { lng: number; lat: number; h: number; down: boolean; label: string } | null;
 
+// Where a feature's spike stands: a point itself; an area (city outlines) at the lat and lon it carries, else
+// the middle of its outline's box.
+function pointOf(f: GeoJSON.Feature): [number, number] | null {
+  const g = f.geometry;
+  if (!g) return null;
+  if (g.type === "Point") return [g.coordinates[0], g.coordinates[1]];
+  const p = (f.properties ?? {}) as Props;
+  const lat = num(p.lat), lon = num(p.lon);
+  if (lat !== null && lon !== null) return [lon, lat];
+  if (g.type !== "Polygon" && g.type !== "MultiPolygon") return null;
+  const ring = g.type === "Polygon" ? g.coordinates[0] : g.coordinates[0]?.[0];
+  if (!ring?.length) return null;
+  let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+  for (const [x, y] of ring) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  return [(w + e) / 2, (s + n) / 2];
+}
+
 // The spike features for a layer's points: value, height in px (2 px steps) and way up, with nearby
 // points added up where the layer allows it. Returns the tallest too, for its label.
 export function spikeFeatures(id: string, fc: GeoJSON.FeatureCollection, look: SpikeLook, def: SpikeDef | undefined = SPIKES[id]):
@@ -65,11 +85,11 @@ export function spikeFeatures(id: string, fc: GeoJSON.FeatureCollection, look: S
   type Pt = { lng: number; lat: number; v: number; p: Props; n: number };
   let pts: Pt[] = [];
   for (const f of fc.features) {
-    const g = f.geometry;
-    if (!g || g.type !== "Point") continue;
+    const at = pointOf(f);
+    if (!at) continue;
     const v = def.value((f.properties ?? {}) as Props);
     if (v === null || v === 0) continue;
-    pts.push({ lng: g.coordinates[0], lat: g.coordinates[1], v, p: (f.properties ?? {}) as Props, n: 1 });
+    pts.push({ lng: at[0], lat: at[1], v, p: (f.properties ?? {}) as Props, n: 1 });
   }
   const step = def.join ? +look.map_spike_join : 0;
   if (step > 0) {

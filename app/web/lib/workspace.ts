@@ -345,6 +345,8 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "S", id: "live_ships", label: "Ships now", group: "now", hint: "Ships' latest positions in the area in view (aisstream.io, needs a free key); fills in over a few minutes" },
   { letter: "c", id: "major_cities", label: "Major cities", group: "cities" },
   { letter: "Z", id: "city_stress", label: "City stress", group: "cities", hint: "Our City stress score: traffic, cost of living, health care, crime and air, 0 (calm) to 10 (most stressful); see Cities > City stress" },
+  { letter: "Ñ", id: "towns", label: "Towns and cities (15,000+)", group: "cities", hint: "Every town and city of 15,000 people or more (GeoNames), sized by people: the biggest in view first, smaller ones as you zoom in. Try Spikes for where people live inside a country" },
+  { letter: "ñ", id: "pop_grid", label: "Population grid (people per square)", group: "cities", hint: "People in each square (GHSL, 2025): 1° squares for the world, 0.25° from a region's zoom, 0.1° closer in. Best as Spikes: a mountain map of where people live, countryside included" },
   { letter: "U", id: "urban_centres", label: "City outlines", group: "cities", hint: "The built-up outline of about 11,000 cities (GHSL), darker for those that grew more since 1975; smaller ones as you zoom in" },
   { letter: "u", id: "universities", label: "Universities", group: "cities" },
   { letter: "&", id: "map_schools", label: "School grounds (from the map)", group: "cities", hint: "Every school and kindergarten's grounds the map detail holds (OpenStreetMap), outlined in purple from about a region's zoom inward. Needs map detail (online or local files), not Countries only. University grounds come with the Universities layer while Site outlines is ticked" },

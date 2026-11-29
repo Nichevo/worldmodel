@@ -149,6 +149,21 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-color": cssVar("--ink"), "circle-stroke-width": 1.1,
     }),
   },
+  towns: {
+    legend: "Town or city of 15,000 people or more, sized by people", swatch: () => cssVar("--ink-2"), dot: true, fetch: "window",
+    paint: () => ({
+      "circle-color": cssVar("--ink-2"), "circle-opacity": 0.7,
+      "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "population"], 15000]], 120, 1.6, 1000, 3.5, 6000, 10],
+      "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.4,
+    }),
+  },
+  pop_grid: {
+    legend: "People in each square (GHSL 2025; 1°, 0.25° or 0.1° by zoom)", swatch: () => "#0b7285", dot: true, fetch: "window",
+    paint: () => ({
+      "circle-color": "#0b7285", "circle-opacity": 0.55,
+      "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "people"], 0]], 0, 0.6, 1000, 3, 5000, 8, 20000, 16],
+    }),
+  },
   city_stress: {
     legend: "City stress score, 0 calm (green) to 10 most stressful (red)", swatch: () => "#e8590c", dot: true,
     paint: () => ({
@@ -620,6 +635,8 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     ? `<b>${esc(p.name)}</b><br/>Covered by its air traffic control${Array.isArray(p.firs) && p.firs.length ? `<br/><span class="muted">${esc((p.firs as string[]).slice(0, 6).join(", "))}${p.firs.length > 6 ? "…" : ""}</span>` : ""}`
     : `<b>${esc(p.name)}</b> (${esc(p.icao)})${p.country ? `<br/>${esc(p.country)}` : ""}<br/><span class="muted">Flight information region or sector (VATSIM)</span>`;
   if (layer === "shipping_lanes") return `<b>${esc(p.name)}</b>`;
+  if (layer === "towns") return `<b>${esc(p.name)}</b>${typeof p.population === "number" ? `<br/>${num(p.population)} people` : ""}<br/><span class="muted">Click for its city page</span>`;
+  if (layer === "pop_grid") return `<b>${typeof p.people === "number" ? num(p.people) : "?"} people</b><br/>in this ${esc(p.deg)}° square (GHSL, 2025)`;
   if (layer === "ports") return `<b>${esc(p.name)}</b> (port)${typeof p.calls === "number" ? `<br/>${num(p.calls)} ship calls in ${esc(p.year)}` : ""}`
     + (p.top ? `<br/>Biggest trade: ${esc(p.top)}` : "");
   if (layer === "port_pressure") return `<b>${esc(p.name)}</b> (port)${typeof p.vs_normal === "number" ? `<br/>${p.vs_normal > 0 ? "+" : ""}${num(p.vs_normal)}% against normal` : "<br/>Too few ships to judge"}`

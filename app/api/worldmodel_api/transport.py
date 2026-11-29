@@ -50,13 +50,16 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "power_sites": ("Power plant grounds", [(6, 0), (8, 1), (10, 2), (99, 3)], 5000),
     "eez_lines": ("Economic zones", [(99, 1)], 6000),
     "airspace": ("Flight information regions", [(3.5, 1), (99, 2)], 3000),
-    "timezones": ("Time zones", [(99, 1)], 1000),  # every zone (about 300), simplified to the zoom  # whole countries, then each region closer in  # 1° squares: mapped lines (1), then predicted (2) closer in
+    "timezones": ("Time zones", [(99, 1)], 1000),
+    # people in squares: 1° for the world, 0.25° from a region's zoom, 0.1° closer in (only the one grid for a zoom)
+    "pop_grid": ("Population grid", [(3, 1), (5.5, 2), (99, 3)], 12000),  # every zone (about 300), simplified to the zoom  # whole countries, then each region closer in  # 1° squares: mapped lines (1), then predicted (2) closer in
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {
     "gas_pipelines": "none loaded yet: save Global Energy Monitor's gas tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "oil_pipelines": "none loaded yet: save Global Energy Monitor's oil tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "nz_land_change": "none loaded yet: save the LCDB file into var\\manual\\nz_lcdb, then run load.bat nz_lcdb",
+    "pop_grid": "none loaded yet: a refresh downloads the GHSL population grid (Settings > Land: Population grid)",
     "power_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over about four monthly refreshes)",
 }
 COVID = {"kind": "band", "title": "COVID-19 border closures", "start_date": "2020-03-01", "end_date": "2022-06-30"}
@@ -143,9 +146,14 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
     extra, params = "", [layer] + [v for sp in spans for v in sp] + [south, north, max_rank]
     if status == "operating":
         extra = " AND rank = 1"
+    order = "rank NULLS FIRST, (east - west) * (north - south) DESC"
+    if layer == "pop_grid":  # one grid only, most people first
+        extra += " AND rank = ?"
+        params.append(max_rank)
+        order = "TRY_CAST(json_extract_string(props, '$.people') AS DOUBLE) DESC NULLS LAST"
     got = q(f"""SELECT feature_id, name, rank, props, countries, geojson FROM geo_features
                 WHERE layer_id = ? AND ({where}) AND north >= ? AND south <= ? AND coalesce(rank, 1) <= ?{extra}
-                ORDER BY rank NULLS FIRST, (east - west) * (north - south) DESC LIMIT {int(limit)}""", params)
+                ORDER BY {order} LIMIT {int(limit)}""", params)
     # Lines simplified to about a pixel when zoomed out (stored at about 1 km)
     tol = 360 / (512 * 2 ** zoom) if layer in SIMPLIFY and zoom < 5.5 else 0
     if layer == "timezones" and tol:  # whole zones every time the map moves: by whole zoom steps, kept
@@ -160,7 +168,7 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
         elif layer == "timezones":
             props = {k: props.get(k) for k in ("tz", "sea")}
         elif layer == "urban_centres":
-            props = {k: props.get(k) for k in ("people", "growth", "now", "first")}
+            props = {k: props.get(k) for k in ("people", "growth", "now", "first", "lat", "lon")}
         geom = _zone_shape(r["feature_id"], r["geojson"], tol) if layer == "timezones" else simplified(json.loads(r["geojson"]), tol)
         feats.append({"type": "Feature", "geometry": geom,
                       "properties": {"id": r["feature_id"], "name": r["name"], "rank": r["rank"], "layer": layer,
@@ -169,6 +177,28 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
     if not feats and not q("SELECT 1 FROM geo_features WHERE layer_id = ? LIMIT 1", [layer]):
         out.update(loaded=False, note=NOT_LOADED.get(layer, "none loaded yet: a refresh fetches it"))
     return out
+
+
+# Towns and cities of 15,000 people or more (GeoNames, the cities table) for the map: the biggest in view,
+# smaller ones as you zoom in.
+TOWN_MIN = [(2.5, 300_000), (4, 100_000), (5.5, 40_000), (99, 15_000)]  # (zoom below, fewest people)
+TOWN_LIMIT = 5000
+
+
+def towns(q: Q, west: float, south: float, east: float, north: float, zoom: float = 2) -> dict:
+    if not _has(q, "cities"):
+        return {"type": "FeatureCollection", "features": [], "loaded": False, "note": "none loaded yet: a refresh fetches GeoNames"}
+    least = next(n for z, n in TOWN_MIN if zoom < z)
+    spans = _spans(west, east)
+    where = " OR ".join("(lon BETWEEN ? AND ?)" for _ in spans)
+    got = q(f"""SELECT city_id, name, country_id, lat, lon, population, capital FROM cities
+                WHERE ({where}) AND lat BETWEEN ? AND ? AND population >= ?
+                ORDER BY population DESC LIMIT {TOWN_LIMIT}""", [v for sp in spans for v in sp] + [south, north, least])
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(r["lon"], 4), round(r["lat"], 4)]},
+              "properties": {"city": r["city_id"], "name": r["name"], "country": r["country_id"],
+                             "population": round(r["population"] or 0), **({"capital": r["capital"]} if r["capital"] else {})}}
+             for r in got]
+    return {"type": "FeatureCollection", "features": feats, "least": least}
 
 
 def feature(q: Q, layer: str, feature_id: str) -> dict | None:
