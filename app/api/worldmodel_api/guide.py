@@ -108,7 +108,7 @@ def listing(core) -> dict:
                     "fetched": str(latest[sid]) if sid in latest else None, "cadence": s.cadence, "licence": s.licence,
                     "needs_key": bool((keys.get(sid) or {}).get("needs_key"))})
     out += [{"source_id": k["source"], "name": k["name"], "short_name": k["name"], "publisher": "", "how": "live",
-             "tables": [], "rows": 0, "fetched": None, "cadence": LIVE_CADENCE, "licence": "",
+             "tables": [], "rows": 0, "fetched": None, "cadence": LIVE_CADENCE, "licence": k.get("licence") or "",
              "needs_key": bool(k.get("needs_key"))} for k in live_feeds().values()]
     out.sort(key=lambda r: r["name"].lower())
     return {"labels": HOW_LABELS, "sources": out}
@@ -118,17 +118,25 @@ LIVE_CADENCE = "Live: read while you use the page it feeds"
 
 
 def live_feeds() -> dict[str, dict]:
-    """Services the app asks while you use it (ships and planes now, cameras, schedules, the AI's
-    web search): in the API register but not the source list, since a refresh never downloads them."""
+    """Services the app asks while you use it (ships and planes now, cameras, schedules, weather, the
+    AI's web search): not in the source list, since a refresh never downloads them. Those with a key are
+    in the API register; free ones with no key only in feed_docs.yaml."""
     meta = catalogue.sources()
-    return {k["source"]: k for k in catalogue.api_keys() if k["source"] not in meta and k.get("status") == "active"}
+    out = {k["source"]: k for k in catalogue.api_keys() if k["source"] not in meta and k.get("status") == "active"}
+    # Free services with no key are written up only in feed_docs.yaml, with their own name and site.
+    for sid, e in catalogue.feed_docs().items():
+        if sid not in out and sid not in meta and e.get("name"):
+            out[sid] = {"source": sid, "name": e["name"], "env": [], "needs_key": False, "signup": None,
+                        "site": e.get("site"), "unlocks": e.get("unlocks"), "limits": e.get("limits"),
+                        "licence": e.get("licence"), "status": "active"}
+    return out
 
 
 def _live_detail(k: dict) -> dict:
     sid = k["source"]
     return {
-        "source": {"id": sid, "name": k["name"], "short_name": k["name"], "publisher": "", "url": k.get("signup") or "",
-                   "licence": "", "licence_url": "", "cadence": LIVE_CADENCE, "attribution": "", "standing": None,
+        "source": {"id": sid, "name": k["name"], "short_name": k["name"], "publisher": "", "url": k.get("site") or k.get("signup") or "",
+                   "licence": k.get("licence") or "", "licence_url": "", "cadence": LIVE_CADENCE, "attribution": "", "standing": None,
                    "docs_url": k.get("docs_url") or ""},
         "how": "live", "how_label": HOW_LABELS["live"], "manual_folder": None, "unlocks": k.get("unlocks"),
         "fetch": {"can": [], "method": None, "last_error": None},

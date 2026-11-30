@@ -396,3 +396,588 @@ linz_basemaps:
     site), shown as the map's NZ aerial background. Only pictures, no data to read.
   ask: 'GET https://basemaps.linz.govt.nz/v1/tiles/<imagery set>/WebMercatorQuad/{z}/{x}/{y}.webp?api=<key> (the app passes them through its own /api/v1/tiles/aerial)'
   sign_in: 'Key as the api parameter.'
+
+# ---------------------------------------------------------------------------------------------
+# Free services with no key that the app also asks while you use it. They are in neither the
+# source list nor the API register, so their name, site, what they power and limits are here.
+
+live_adsb_lol:
+  name: adsb.lol (military planes, a clicked plane now)
+  site: https://adsb.lol/
+  unlocks: The map's "Military planes now" layer, and what a clicked plane is reporting at this moment (its registration, type and operator).
+  limits: Free, no account. The app asks for military planes at most once a minute and for one plane only when you click it.
+  licence: Open Database Licence (ODbL)
+  explain: >-
+    adsb.lol is a volunteer network like OpenSky: people run receivers that hear planes' ADS-B broadcasts and
+    share them. Unlike most, it does not hide military planes, and it tags them. The app asks for every plane
+    it flags as military (one request for the whole world) and keeps the answer a minute, and when you click a
+    plane it asks what adsb.lol hears from that one airframe now.
+  ask: GET https://api.adsb.lol/v2/mil (military planes) and https://api.adsb.lol/v2/hex/c81d5e (one plane by its transponder address)
+  sign_in: No key.
+  notes:
+    - adsb.fi runs the same kind of service with the same answer layout, so it could stand in as a backup if adsb.lol stops answering (not built).
+  messages:
+    - name: ac
+      about: '"ac" is a list of planes, one object each, with named fields (unlike OpenSky''s numbered list).'
+      sample: |
+        {"now": 1764475929000, "total": 1,
+         "ac": [{"hex": "c87f12", "flight": "KIWI01  ", "r": "NZ7571", "t": "C130", "desc": "LOCKHEED C-130 Hercules",
+                 "ownOp": "Royal New Zealand Air Force", "year": "2018", "dbFlags": 1,
+                 "lat": -41.3274, "lon": 174.8051, "alt_baro": 18000, "gs": 285.4, "track": 12.6, "category": "A5"}]}
+      fields:
+        - ["hex", "Transponder address (same as OpenSky's icao24)", "hex", "c87f12"]
+        - ["flight", "Call sign, padded with spaces", "", "KIWI01"]
+        - ["r / t / desc", "Registration, type code and type name", "", "NZ7571 / C130 / C-130 Hercules"]
+        - ["ownOp / year", "Operator and year built (when known)", "", "Royal New Zealand Air Force / 2018"]
+        - ["dbFlags", "Bit 1 set means military", "flags", "1"]
+        - ["lat / lon", "Where it is", "degrees", "-41.3274, 174.8051"]
+        - ["alt_baro", "Height by air pressure, or \"ground\" (the app shows metres)", "feet", "18000"]
+        - ["gs", "Ground speed (the app shows km/h)", "knots", "285.4"]
+        - ["track", "Direction of travel", "degrees from north", "12.6"]
+
+live_adsbdb:
+  name: adsbdb (a plane's route from its call sign)
+  site: https://www.adsbdb.com/
+  unlocks: The "from and to" airports shown for planes on the map and on a clicked plane's card.
+  limits: Free, no account. One call sign per request, a short gap between them; answers are kept so a call sign is asked about once a day.
+  licence: Free to use
+  explain: >-
+    A plane's broadcast says who it is (the call sign) but not where it is going. adsbdb keeps a list of
+    which route each call sign usually flies, gathered from airline timetables and volunteers. The app asks
+    it for the call signs on the map and keeps the answers.
+  ask: GET https://api.adsbdb.com/v0/callsign/ANZ123
+  sign_in: No key.
+  messages:
+    - name: flightroute
+      about: The route's airports in order (a midpoint only for flights with a stop). An unknown call sign answers 404.
+      sample: |
+        {"response": {"flightroute": {"callsign": "ANZ123",
+          "origin": {"iata_code": "AKL", "icao_code": "NZAA", "name": "Auckland International Airport", "municipality": "Auckland",
+                     "country_iso_name": "NZ", "latitude": -37.008, "longitude": 174.792},
+          "destination": {"iata_code": "WLG", "icao_code": "NZWN", "name": "Wellington International Airport",
+                          "municipality": "Wellington", "country_iso_name": "NZ", "latitude": -41.327, "longitude": 174.805}}}}
+      fields:
+        - ["origin / midpoint / destination", "The airports the route joins", "", "AKL to WLG"]
+        - ["iata_code / icao_code", "Airport codes (3 and 4 letters)", "", "AKL / NZAA"]
+        - ["municipality / country_iso_name", "Town and country", "", "Auckland / NZ"]
+        - ["latitude / longitude", "Where the airport is", "degrees", "-37.008, 174.792"]
+
+live_planespotters:
+  name: planespotters.net (photos of a clicked plane)
+  site: https://www.planespotters.net/
+  unlocks: The photos on a clicked plane's card (with Wikimedia Commons as a fallback by registration).
+  limits: Free; their terms ask that each photo shows its photographer and links back. Answers kept for days.
+  licence: Photos belong to their photographers; shown with credit and a link
+  explain: >-
+    Volunteer photographers upload photos of individual aircraft. The app asks for photos of the clicked
+    airframe by transponder address, then by registration, and if there are none it looks in Wikimedia
+    Commons' category for that registration.
+  ask: GET https://api.planespotters.net/pub/photos/hex/c81d5e (or /pub/photos/reg/ZK-NNA)
+  sign_in: No key.
+  messages:
+    - name: photos
+      sample: |
+        {"photos": [{"id": "123456", "thumbnail": {"src": "https://t.plnspttrs.net/.../123456_s.jpg"},
+                     "thumbnail_large": {"src": "https://t.plnspttrs.net/.../123456_l.jpg"},
+                     "link": "https://www.planespotters.net/photo/123456/...", "photographer": "A. Spotter"}]}
+      fields:
+        - ["thumbnail_large.src / thumbnail.src", "The picture (large, else small)", "URL", ""]
+        - ["link", "The photo's page, linked from the card", "URL", ""]
+        - ["photographer", "Who took it, shown under the photo", "", "A. Spotter"]
+
+live_open_meteo:
+  name: Open-Meteo (forecasts, heatwaves, air quality)
+  site: https://open-meteo.com/
+  unlocks: A place's weather forecast and air now, the map's heatwave layer (cities forecast to reach 35 °C), and the forecast accuracy scores.
+  limits: Free for non-commercial use, under 10,000 requests a day. The app batches many places into one request and keeps answers 30 minutes.
+  licence: CC BY 4.0
+  explain: >-
+    Open-Meteo runs the big national weather models (ECMWF, GFS, the UK Met Office, DWD, Météo-France and
+    more) and serves their forecasts for any point as simple JSON, picking the best model for the place unless
+    told otherwise. You ask for a place and list the variables you want; it answers with matching lists of
+    times and values. A separate address serves air quality from Europe's CAMS model.
+  ask: >-
+    GET https://api.open-meteo.com/v1/forecast?latitude=-36.85&longitude=174.76&hourly=temperature_2m,precipitation&daily=temperature_2m_max&timezone=auto
+    (several places at once: comma-separated latitudes and longitudes). Air: https://air-quality-api.open-meteo.com/v1/air-quality?...&current=us_aqi,pm2_5
+  sign_in: No key.
+  messages:
+    - name: forecast
+      about: '"hourly" and "daily" each hold a "time" list and one list per variable asked for, in the same order. With several places the answer is a list of these.'
+      sample: |
+        {"latitude": -36.85, "longitude": 174.75, "timezone": "Pacific/Auckland",
+         "current": {"time": "2026-11-30T17:00", "temperature_2m": 19.4, "wind_speed_10m": 14.2},
+         "hourly": {"time": ["2026-11-30T17:00", "2026-11-30T18:00"], "temperature_2m": [19.4, 18.7],
+                    "precipitation": [0.0, 0.2], "precipitation_probability": [10, 35]},
+         "daily": {"time": ["2026-11-30", "2026-12-01"], "temperature_2m_max": [21.3, 22.0], "temperature_2m_min": [14.1, 13.8]}}
+      fields:
+        - ["temperature_2m", "Air temperature 2 m above ground", "°C", "19.4"]
+        - ["apparent_temperature", "Feels like (wind and humidity)", "°C", "18.2"]
+        - ["precipitation", "Rain, snow etc. in the hour", "mm", "0.2"]
+        - ["precipitation_probability", "Chance of rain in the hour", "%", "35"]
+        - ["cloud_cover", "Sky covered by cloud", "%", "60"]
+        - ["wind_speed_10m / wind_direction_10m", "Wind 10 m up, and where it comes from", "km/h / degrees", "14.2 / 230"]
+        - ["weather_code", "WMO weather code: 0 clear, 3 overcast, 61 rain, 95 thunderstorm", "code", "61"]
+        - ["temperature_2m_max / min", "Day's high and low (heatwave layer: 35 or more on two days)", "°C", "21.3 / 14.1"]
+        - ["us_aqi / pm2_5 / ozone (air)", "Air quality index and pollutants now", "index / µg/m³", "22 / 5.1"]
+
+live_met_norway:
+  name: MET Norway (yr.no) forecasts
+  site: https://api.met.no/
+  unlocks: A place's forecast when Settings > Weather picks MET Norway instead of Open-Meteo.
+  limits: Free; asks for a User-Agent naming the app and no more than 20 requests a second. Kept 30 minutes a place.
+  licence: CC BY 4.0 (Norwegian Meteorological Institute)
+  explain: >-
+    The Norwegian Meteorological Institute's own forecast for any point on Earth (what yr.no shows). One
+    request per place gives a time series: hourly for the first days, then every six hours.
+  ask: GET https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=-36.85&lon=174.76
+  sign_in: No key; a User-Agent header naming the app is required.
+  messages:
+    - name: timeseries
+      sample: |
+        {"properties": {"timeseries": [{"time": "2026-11-30T04:00:00Z", "data": {
+          "instant": {"details": {"air_temperature": 19.1, "wind_speed": 4.2, "cloud_area_fraction": 55.0}},
+          "next_1_hours": {"summary": {"symbol_code": "lightrain"}, "details": {"precipitation_amount": 0.3}}}}]}}
+      fields:
+        - ["time", "The hour", "UTC", "2026-11-30T04:00:00Z"]
+        - ["instant.details.air_temperature", "Temperature at that moment", "°C", "19.1"]
+        - ["instant.details.wind_speed", "Wind", "m/s", "4.2"]
+        - ["next_1_hours.details.precipitation_amount", "Rain in the hour after", "mm", "0.3"]
+        - ["next_1_hours.summary.symbol_code", "Weather symbol name", "", "lightrain"]
+
+live_noaa_gfs:
+  name: NOAA GFS and GFS-Wave (forecast maps)
+  site: https://nomads.ncep.noaa.gov/
+  unlocks: The map's forecast weather layers (temperature, rain, cloud, wind, pressure, moving wind lines) and the wave layers.
+  limits: Free. One model run (every 6 hours) is downloaded at a time, only while a weather layer is on; the older run is deleted.
+  licence: Public domain (US government)
+  explain: >-
+    GFS is the US weather service's free global model, run four times a day. NOAA's NOMADS "filter" service
+    cuts its huge files down to just the fields and area asked for, in GRIB2 (the binary grid format weather
+    models use). The app downloads each 3-hour step of the latest run, reads the grids with ecCodes and draws
+    map tiles from them itself.
+  ask: GET https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?dir=/gfs.20261130/00/atmos&file=gfs.t00z.pgrb2.0p25.f003&var_TMP=on&lev_2_m_above_ground=on
+  sign_in: No key.
+  messages:
+    - name: GRIB2 fields
+      about: Binary grids, one value per grid square (1°, 0.5° or 0.25°); the app reads these.
+      fields:
+        - ["TMP 2 m", "Air temperature", "kelvin (shown °C)", "292.5"]
+        - ["PRATE", "Rain rate", "kg/m²/s (shown mm/h)", "0.0003"]
+        - ["TCDC", "Total cloud", "%", "75"]
+        - ["UGRD / VGRD 10 m", "Wind, east-west and north-south parts", "m/s", "4.1 / -2.3"]
+        - ["PRMSL", "Sea-level pressure", "Pa (shown hPa)", "101320"]
+        - ["HTSGW / PERPW / DIRPW (waves)", "Wave height, period and direction", "m / s / degrees", "2.4 / 11 / 220"]
+
+live_ecmwf_open:
+  name: ECMWF open data (forecast maps)
+  site: https://www.ecmwf.int/en/forecasts/datasets/open-data
+  unlocks: The forecast weather layers when Settings > Weather picks ECMWF instead of GFS.
+  limits: Free. Runs at 00 and 12 UTC; only the six fields needed are fetched, by byte range.
+  licence: CC BY 4.0
+  explain: >-
+    The European Centre's IFS model, the most accurate global forecast, published openly at 0.25°. Each step
+    is one big GRIB2 file with an index listing where each field starts, so the app reads the index and fetches
+    just those byte ranges.
+  ask: GET https://data.ecmwf.int/forecasts/20261130/00z/ifs/0p25/oper/20261130000000-3h-oper-fc.index, then the same .grib2 with a Range header
+  sign_in: No key.
+  messages:
+    - name: GRIB2 fields
+      fields:
+        - ["2t", "Air temperature 2 m up", "kelvin", "292.5"]
+        - ["tp", "Total rain since the run began (the app takes the change between steps)", "metres", "0.0042"]
+        - ["tcc", "Total cloud", "0 to 1", "0.75"]
+        - ["10u / 10v", "Wind 10 m up, east-west and north-south parts", "m/s", "4.1 / -2.3"]
+        - ["msl", "Sea-level pressure", "Pa", "101320"]
+
+live_aviationweather:
+  name: aviationweather.gov (airport weather reports)
+  site: https://aviationweather.gov/data/api/
+  unlocks: The "what actually happened" side of the forecast accuracy scores, from each city's main airport.
+  limits: Free; up to 40 airports a request, read every 6 hours.
+  licence: Public domain (US government)
+  explain: >-
+    Airports report the weather they measure every half hour or hour in a coded format called METAR. The US
+    Aviation Weather Center collects these from airports worldwide and serves them decoded as JSON.
+  ask: GET https://aviationweather.gov/api/data/metar?ids=NZAA,NZWN,YSSY&format=json&hours=12
+  sign_in: No key.
+  messages:
+    - name: metar
+      sample: |
+        [{"icaoId": "NZAA", "name": "Auckland Intl, N", "lat": -37.008, "lon": 174.792,
+          "obsTime": 1764475200, "temp": 19, "wspd": 12, "wxString": "-RA",
+          "rawOb": "NZAA 300400Z 23012KT 9999 -RA FEW020 19/14 Q1013"}]
+      fields:
+        - ["icaoId / name", "Airport code and name", "", "NZAA"]
+        - ["obsTime", "When measured", "seconds since 1970 UTC", "1764475200"]
+        - ["temp", "Temperature", "°C", "19"]
+        - ["wspd", "Wind speed", "knots", "12"]
+        - ["wxString", "Weather now: RA rain, DZ drizzle, SN snow, TS thunderstorm; - light, + heavy", "", "-RA"]
+
+live_rainviewer:
+  name: RainViewer (rain radar)
+  site: https://www.rainviewer.com/api.html
+  unlocks: The map's rain radar layer (the last two hours, every 10 minutes).
+  limits: Free for personal use; zoom up to 7 on the free tier.
+  licence: Free with credit to RainViewer
+  explain: >-
+    RainViewer gathers national weather radars into one worldwide picture. Your browser asks it for the list
+    of recent radar frames, then loads the map tiles of each frame straight from RainViewer (the app's server
+    is not involved). Only pictures; there are no numbers to read.
+  ask: GET https://api.rainviewer.com/public/weather-maps.json, then tiles at <host><path>/256/{z}/{x}/{y}/2/1_1.png
+  sign_in: No key.
+  messages:
+    - name: weather-maps.json
+      sample: |
+        {"host": "https://tilecache.rainviewer.com",
+         "radar": {"past": [{"time": 1764475200, "path": "/v2/radar/1764475200"}], "nowcast": []}}
+      fields:
+        - ["host + radar.past[].path", "Where each frame's tiles are", "URL", "/v2/radar/1764475200"]
+        - ["radar.past[].time", "When the frame was taken", "seconds since 1970 UTC", "1764475200"]
+
+live_nasa_gibs:
+  name: NASA GIBS (satellite pictures)
+  site: https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api
+  unlocks: The map's satellite cloud layer and the satellite and night lights backgrounds.
+  limits: Free, no account.
+  licence: Free to use (NASA)
+  explain: >-
+    NASA's Global Imagery Browse Services serve satellite pictures as map tiles, from yesterday's whole-Earth
+    images to geostationary infrared every 10 minutes (Himawari over the Pacific, GOES over the Americas). The
+    app fetches the latest infrared tiles and makes clear ground see-through so clouds sit over the map.
+  ask: GET https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/<layer>/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png
+  sign_in: No key.
+
+live_firms:
+  name: NASA FIRMS (fires now)
+  site: https://firms.modaps.eosdis.nasa.gov/
+  unlocks: The map's fires layer and its counts by country.
+  limits: Free; the whole-world files are read at most every few hours while the layer is on.
+  licence: Free to use (NASA)
+  explain: >-
+    Satellites (VIIRS on NOAA-20, MODIS on Terra and Aqua) spot heat on the ground several times a day.
+    FIRMS publishes every hot spot as a CSV file for the whole world: last 24 hours for VIIRS, 7 days for
+    MODIS. The app reads the file, drops low-confidence detections (often sun glint) and groups the rest
+    into quarter-degree squares.
+  ask: GET https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv
+  sign_in: No key.
+  messages:
+    - name: CSV rows
+      sample: |
+        latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight
+        -16.48211,132.11874,331.2,0.39,0.36,2026-11-30,0418,N20,VIIRS,n,2.0NRT,295.1,6.4,D
+      fields:
+        - ["latitude / longitude", "Centre of the hot pixel (about 375 m across)", "degrees", "-16.482, 132.119"]
+        - ["acq_date / acq_time", "When the satellite passed", "UTC date / HHMM", "2026-11-30 / 0418"]
+        - ["confidence", "l low (dropped), n nominal, h high", "", "n"]
+        - ["frp", "Fire radiative power: how much heat the fire gives off", "MW", "6.4"]
+        - ["daynight", "D day, N night", "", "D"]
+
+live_coral_reef_watch:
+  name: NOAA Coral Reef Watch (bleaching alerts)
+  site: https://coralreefwatch.noaa.gov/
+  unlocks: The map's coral bleaching layer (the alert level for about 30 reef regions).
+  limits: Free; one small request a region, kept a day.
+  licence: Public domain (US government)
+  explain: >-
+    Coral Reef Watch works out heat stress on reefs from satellite sea temperatures at 5 km, as an alert level
+    from "no stress" to "alert level 2" (likely bleaching and death). NOAA's ERDDAP server lets you cut out any
+    box of the grid as CSV; the app asks for each reef region's box at every fifth point and keeps the highest level.
+  ask: GET https://coastwatch.pfeg.noaa.gov/erddap/griddap/NOAA_DHW.csv?CRW_BAA_7D_MAX[(last)][(-10):5:(-25)][(142):5:(154)]
+  sign_in: No key.
+  messages:
+    - name: CSV rows
+      sample: |
+        time,latitude,longitude,CRW_BAA_7D_MAX
+        UTC,degrees_north,degrees_east,1
+        2026-11-29T12:00:00Z,-18.275,147.725,2
+      fields:
+        - ["CRW_BAA_7D_MAX", "Highest alert in the last 7 days: 0 no stress, 1 watch, 2 warning, 3 alert level 1, 4 alert level 2", "level", "2"]
+
+live_wikipedia:
+  name: Wikipedia (current events and page views)
+  site: https://www.mediawiki.org/wiki/API:Main_page
+  unlocks: Discover's News tab (Wikipedia's daily Current events) and the Wikipedia attention spikes on country pages and the Briefing.
+  limits: Free; asks for a User-Agent naming the app. One page a day for news; page views kept 12 hours.
+  licence: CC BY-SA 4.0 (text); page view counts free to use
+  explain: >-
+    Two Wikimedia services. Wikipedia's API returns the day's Current events page, a hand-written summary of
+    the world's main news, which the app splits into items. The page views API says how many people read an
+    article each day; a country article read three times more than usual usually means something is happening there.
+  ask: >-
+    GET https://en.wikipedia.org/w/api.php?action=parse&page=Portal:Current_events/2026_November_30&prop=wikitext&format=json and
+    https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia.org/all-access/user/New_Zealand/daily/20260901/20261130
+  sign_in: No key; a User-Agent naming the app.
+  messages:
+    - name: page views
+      sample: |
+        {"items": [{"article": "New_Zealand", "timestamp": "2026113000", "views": 18234}]}
+      fields:
+        - ["article", "The article", "", "New_Zealand"]
+        - ["timestamp", "The day", "YYYYMMDD00", "2026113000"]
+        - ["views", "Times read that day by people (not bots)", "views", "18234"]
+
+live_gdelt:
+  name: GDELT (how much the news mentions each country)
+  site: https://www.gdeltproject.org/
+  unlocks: The news spikes on Discover's News tab ("News about Fiji up 6 times this week") and their tone.
+  limits: Free; asks for at least five seconds between requests, which the app keeps.
+  licence: Free to use with credit
+  explain: >-
+    GDELT reads news websites worldwide in many languages every 15 minutes. Its DOC API answers a search over
+    the last three months: as a timeline (how much of all coverage matched, day by day), as average tone, or as
+    a list of articles. The app asks for each key country's timeline and tone and flags weeks well above usual.
+  ask: GET https://api.gdeltproject.org/api/v2/doc/doc?query=sourcecountry:NZ&mode=timelinevolraw&timespan=3m&format=json
+  sign_in: No key.
+  messages:
+    - name: timeline
+      sample: |
+        {"timeline": [{"series": "Volume Intensity", "data": [{"date": "20261130T000000Z", "value": 0.0412}]}]}
+      fields:
+        - ["data[].date", "The day", "UTC", "20261130T000000Z"]
+        - ["data[].value", "Share of all news that matched (volume), or average tone (-10 very negative to +10)", "% or tone", "0.0412"]
+
+live_news_feeds:
+  name: News RSS feeds (RNZ, Stuff, ABC, BBC, the Guardian)
+  site: https://www.rnz.co.nz/rss
+  unlocks: The headlines on Discover's News tab.
+  limits: Free, public feeds; each read at most every few hours.
+  licence: Headlines and links only, as the outlets publish them for feed readers
+  explain: >-
+    RSS is the long-standing way news sites publish their latest headlines: one XML file per section,
+    listing items with a title, link, summary and time. The app reads RNZ (national and world), Stuff, ABC
+    Australia, BBC World and the Guardian's world section, and tags each item with the countries it names.
+  ask: GET https://www.rnz.co.nz/rss/national.xml (and the others' feed addresses)
+  sign_in: No key.
+  messages:
+    - name: item
+      sample: |
+        <item><title>Cyclone warning for Northland</title>
+          <link>https://www.rnz.co.nz/news/national/...</link>
+          <description>MetService has issued ...</description>
+          <pubDate>Sun, 30 Nov 2026 04:10:00 GMT</pubDate></item>
+      fields:
+        - ["title", "Headline", "", "Cyclone warning for Northland"]
+        - ["link", "The story", "URL", ""]
+        - ["description", "Summary (a picture is taken from it when there is one)", "", ""]
+        - ["pubDate", "When published", "date", "Sun, 30 Nov 2026 04:10 GMT"]
+
+live_release_calendars:
+  name: ONS and ABS release calendars
+  site: https://www.ons.gov.uk/releasecalendar
+  unlocks: The UK and Australian dates on Outlook's data release calendar (with Settings > Outlook > calendar_live on).
+  limits: Free; read once a day.
+  licence: Open Government Licence (ONS); CC BY 4.0 (ABS)
+  explain: >-
+    The UK's statistics office has a search API for its coming releases; the app asks for headline ones
+    (GDP, inflation, jobs). The Australian Bureau of Statistics publishes a month's coming releases as a web
+    page, which the app reads politely. Other countries' dates are typed in from their official schedules.
+  ask: GET https://api.beta.ons.gov.uk/v1/search/releases?release-type=type-upcoming&limit=500&sort=release_date_asc and https://www.abs.gov.au/release-calendar/future-releases/202612
+  sign_in: No key.
+  messages:
+    - name: ONS release
+      sample: |
+        {"releases": [{"description": {"title": "GDP monthly estimate, UK: October 2026",
+                       "release_date": "2026-12-12T07:00:00.000Z", "national_statistic": true}, "uri": "/releases/gdpmonthly..."}]}
+      fields:
+        - ["description.title", "What comes out", "", "GDP monthly estimate, UK: October 2026"]
+        - ["description.release_date", "When", "UTC", "2026-12-12T07:00Z"]
+
+live_grid_nz:
+  name: Transpower (New Zealand's grid now)
+  site: https://www.transpower.co.nz/
+  unlocks: The New Zealand Grid now card (generation by fuel, demand over the last day, the HVDC link between the islands).
+  limits: Free; read only while the card is open, kept five minutes.
+  licence: Free to view (Transpower)
+  explain: >-
+    Transpower runs the national grid and shows its live figures on its own website as small JSON files.
+    The app reads four of them: generation by fuel for the latest half hour, national demand every five
+    minutes, the flow on the HVDC cable between the islands, and the renewable share.
+  ask: GET https://www.transpower.co.nz/em6/data/current_generation (also /so/data/load_data_graph, /em6/data/hvdc, /em6/data/renewables_generation)
+  sign_in: No key.
+  messages:
+    - name: current_generation
+      sample: |
+        {"timestamp": 1764475200, "data": {"New Zealand": {
+          "Hydro": {"generation": 2410.5, "capacity": 5300}, "Geothermal": {"generation": 1012.0, "capacity": 1100},
+          "Wind": {"generation": 512.3, "capacity": 1200}, "Gas": {"generation": 180.1, "capacity": 1400}}}}
+      fields:
+        - ["<fuel>.generation", "Power from that fuel now", "MW", "2410.5"]
+        - ["<fuel>.capacity", "Installed capacity", "MW", "5300"]
+        - ["nzPoints (demand)", "Pairs of [time, national demand]", "MW", "[17:00, 5120]"]
+        - ["dcn_flow / dcs_flow (HVDC)", "Flow north and south on the inter-island link", "MW", "450"]
+
+live_grid_gb:
+  name: Elexon and Carbon Intensity (Great Britain's grid now)
+  site: https://bmrs.elexon.co.uk/
+  unlocks: The Great Britain Grid now card (generation by fuel for two days, interconnector imports, carbon intensity).
+  limits: Free; read only while the card is open, kept five minutes.
+  licence: Elexon open data licence; Carbon Intensity CC BY 4.0
+  explain: >-
+    Elexon runs Britain's electricity market data (BMRS) and publishes generation by fuel every five minutes.
+    The National Grid's Carbon Intensity API says how much CO2 each kWh causes now. The app takes the
+    half-hourly figures for the last two days; interconnectors to Europe count as imports.
+  ask: GET https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary?startTime=2026-11-28T04:00Z&endTime=2026-11-30T04:00Z and https://api.carbonintensity.org.uk/intensity
+  sign_in: No key.
+  messages:
+    - name: generation outturn
+      sample: |
+        [{"startTime": "2026-11-30T04:00:00Z", "data": [{"fuelType": "WIND", "generation": 12045},
+          {"fuelType": "CCGT", "generation": 6120}, {"fuelType": "INTFR", "generation": 1990}]}]
+      fields:
+        - ["startTime", "The five minutes (the app keeps :00 and :30)", "UTC", "2026-11-30T04:00Z"]
+        - ["fuelType", "WIND, CCGT (gas), NUCLEAR, BIOMASS, NPSHYD (hydro), PS (pumped storage); INT... an interconnector (INTFR France)", "", "WIND"]
+        - ["generation", "Power (below 0 on an interconnector: exporting)", "MW", "12045"]
+        - ["intensity.actual (Carbon Intensity)", "CO2 per unit of electricity now", "gCO2/kWh", "142"]
+
+live_road_counts:
+  name: NZTA and National Highways road counters
+  site: https://www.nzta.govt.nz/
+  unlocks: The road traffic counts on the Congestion pages (New Zealand state highways, England's motorways).
+  limits: Free; read once a week and kept under the data folder.
+  licence: CC BY 4.0 (NZTA); Open Government Licence (National Highways)
+  explain: >-
+    Both agencies have permanent counters buried in the road. NZTA publishes its sites and daily counts as open
+    ArcGIS services (ask with a filter, get JSON features). National Highways' WebTRIS gives 15-minute counts
+    and speeds for motorway and A-road sites; the app keeps about 300 of them as hourly totals.
+  ask: >-
+    GET https://services.arcgis.com/CXBb7LAjgIIdcsPt/ArcGIS/rest/services/TMS_Telemetry_Sites/FeatureServer/0/query?where=startDate >= DATE '2026-11-01'&outFields=*&f=json
+    and https://webtris.nationalhighways.co.uk/api/v1.0/reports/Daily?sites=1234&start_date=01112026&end_date=30112026&page=1&page_size=10000
+  sign_in: No key.
+  messages:
+    - name: counts
+      fields:
+        - ["siteRef / startDate / trafficCount (NZTA)", "Counter, day and vehicles counted that day", "vehicles a day", "01N10155 / 2026-11-29 / 41250"]
+        - ["Site Name / Report Date / Time Period Ending / Total Volume (WebTRIS)", "Counter, day, quarter hour and vehicles in it", "vehicles", "M25/4123A / 29/11/2026 / 08:15 / 1204"]
+        - ["Avg mph (WebTRIS)", "Average speed in the quarter hour", "mph", "54"]
+
+live_cameras_open:
+  name: Open traffic and weather cameras (NZTA, TfL, Caltrans, Finland)
+  site: https://www.journeys.nzta.govt.nz/traffic-cameras/
+  unlocks: The map's cameras layer outside NSW, Queensland and Windy (New Zealand, London, California, Finland's road weather cameras).
+  limits: Free; each list read every few minutes while the layer is on, pictures loaded when you click.
+  licence: Each agency's open terms
+  explain: >-
+    Road agencies publish their camera lists as open JSON: each camera's place, direction and a link to its
+    latest picture (refreshed every minute or so). The app reads the list for the area in view and shows the
+    picture when you click.
+  ask: >-
+    GET https://www.journeys.nzta.govt.nz/assets/map-data-cache/cameras.json, https://api.tfl.gov.uk/Place/Type/JamCam,
+    https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json (one per district), https://tie.digitraffic.fi/api/weathercam/v1/stations
+  sign_in: No key.
+  messages:
+    - name: camera (NZTA)
+      sample: |
+        {"features": [{"geometry": {"type": "Point", "coordinates": [174.7633, -36.8485]},
+          "properties": {"ExternalId": "AKL-123", "Name": "SH1 Harbour Bridge", "Direction": "Northbound",
+                         "ImageUrl": "https://www.trafficnz.info/camera/123.jpg", "Offline": false}}]}
+      fields:
+        - ["Name / Description", "Camera name and what it shows", "", "SH1 Harbour Bridge"]
+        - ["Direction", "Way it faces", "", "Northbound"]
+        - ["ImageUrl", "Latest picture", "URL", ""]
+        - ["Offline / UnderMaintenance", "Not working now", "", "false"]
+
+live_overpass:
+  name: Overpass (OpenStreetMap questions)
+  site: https://overpass-api.de/
+  unlocks: Airport gate and stand counts on the airport busy hours page.
+  limits: Free, shared server; the app asks once a month, 25 airports a question.
+  licence: ODbL (OpenStreetMap contributors)
+  explain: >-
+    Overpass answers questions about OpenStreetMap's map data, written in its own query language ("every
+    aeroway=gate within 3 km of these points"). The app counts each airport's gates and parking stands.
+  ask: "POST https://overpass-api.de/api/interpreter with the question in the form field data, e.g. [out:json];node[aeroway=gate](around:3000,-37.008,174.792);out count;"
+  sign_in: No key.
+
+live_airport_delays:
+  name: EUROCONTROL and FAA airport delays
+  site: https://www.eurocontrol.int/performance/data/
+  unlocks: The delay figures on the airport busy hours page (Europe monthly, the US now).
+  limits: Free; EUROCONTROL's files read monthly, the FAA status when asked.
+  licence: EUROCONTROL open data; FAA public domain
+  explain: >-
+    EUROCONTROL publishes yearly CSV files per airport: flights a day, minutes of arrival delay held on the
+    ground because the airport was full, and extra taxi and holding time. The FAA's airport status service
+    lists US airports with a ground stop, a ground delay programme or a closure right now, as XML.
+  ask: GET https://www.eurocontrol.int/performance/data/download/csv/apt_dly_2026.csv.bz2 and https://nasstatus.faa.gov/api/airport-status-information
+  sign_in: No key.
+  messages:
+    - name: apt_dly rows (EUROCONTROL)
+      fields:
+        - ["APT_ICAO / FLT_DATE", "Airport and day", "", "EGLL / 2026-11-29"]
+        - ["FLT_ARR_1", "Arriving flights", "flights", "640"]
+        - ["DLY_APT_ARR_1", "Arrival delay caused by the airport", "minutes", "1840"]
+
+live_port_movements:
+  name: Port movement lists (Sydney, Newcastle, Port Kembla, Melbourne, Hong Kong)
+  site: https://www.portauthoritynsw.com.au/
+  unlocks: The ships expected, in port and leaving on a port's card (Singapore comes from its own keyed API).
+  limits: Free, public pages and files; each read about once an hour while a port view is open.
+  licence: Each port authority's public data
+  explain: >-
+    Port authorities publish the day's ship movements for pilots and agents. Port Authority of NSW and Ports
+    Victoria publish them as web page tables; Hong Kong's Marine Department as XML files. The app reads them
+    and matches ships to the ones it has seen on AIS.
+  ask: GET https://www.portauthoritynsw.com.au/port-operations/sydney-harbour/sydney-harbour-daily-vessel-movements and https://www.mardep.gov.hk/e_files/en/opendata/<list>.XML
+  sign_in: No key.
+  messages:
+    - name: movement
+      fields:
+        - ["Vessel / IMO", "Which ship", "", "EXAMPLE STAR / 9412345"]
+        - ["Time / Date", "When it arrives, berths or leaves", "local time", "30/11 14:00"]
+        - ["From / To, berth", "Last or next port, and where it ties up", "", "Brisbane, White Bay 5"]
+
+live_wikimedia_commons:
+  name: Wikimedia Commons and OpenStreetMap API (historic places)
+  site: https://commons.wikimedia.org/
+  unlocks: The dated photos on a castle, fort or historic place card, an outline the map does not have yet, and plane photos when planespotters has none.
+  limits: Free; asks for a User-Agent naming the app. Asked when a card opens, kept for weeks.
+  licence: Each photo's own licence (shown); OSM data ODbL
+  explain: >-
+    Commons holds the photos used on Wikipedia, grouped in categories with their author, licence and the date
+    taken. The app lists the files in a place's category with those details. The OpenStreetMap API returns one
+    map object (a building outline) by its id.
+  ask: GET https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Larnach_Castle&gcmtype=file&prop=imageinfo&iiprop=url|extmetadata&format=json
+  sign_in: No key; a User-Agent naming the app.
+  messages:
+    - name: imageinfo
+      fields:
+        - ["imageinfo.thumburl / descriptionurl", "The picture and its page", "URL", ""]
+        - ["extmetadata.Artist", "Who took it", "", ""]
+        - ["extmetadata.LicenseShortName", "Its licence", "", "CC BY-SA 4.0"]
+        - ["extmetadata.DateTimeOriginal", "When it was taken", "date", "1910"]
+
+live_jpl:
+  name: NASA JPL solar system services
+  site: https://ssd.jpl.nasa.gov/
+  unlocks: The Solar system page's asteroids, spacecraft paths and moon sizes.
+  limits: Free; one request at a time, two seconds apart, read again every 90 days.
+  licence: Public domain (NASA)
+  explain: >-
+    JPL's Solar System Dynamics group publishes the orbits of every known small body and spacecraft. The
+    Small-Body Database query API returns a table of asteroids matching filters (size, kind); Horizons returns
+    where a spacecraft was at given times.
+  ask: GET https://ssd-api.jpl.nasa.gov/sbdb_query.api?fields=full_name,a,e,i,H,diameter,albedo,spec_B&sb-kind=a&sb-cdata=...
+  sign_in: No key.
+  messages:
+    - name: sbdb_query
+      sample: |
+        {"fields": ["full_name", "a", "e", "i", "H", "diameter", "albedo"],
+         "data": [["     1 Ceres (A801 AA)", "2.767", "0.0789", "10.59", "3.34", "939.4", "0.090"]]}
+      fields:
+        - ["a", "Average distance from the Sun", "AU", "2.767"]
+        - ["e / i", "How stretched the orbit is (0 a circle) and its tilt", "- / degrees", "0.0789 / 10.59"]
+        - ["H", "Brightness (smaller is bigger)", "magnitude", "3.34"]
+        - ["diameter / albedo", "Size and how much light it reflects", "km / 0-1", "939.4 / 0.090"]
+
+live_basemap:
+  name: OpenFreeMap and Protomaps (the base map)
+  site: https://openfreemap.org/
+  unlocks: The base map under every map page (online by default; Settings > Map detail can switch to a local Protomaps file).
+  limits: Free, no account. The Protomaps file is downloaded once on request (tens of GB for the world, less for an area).
+  licence: OpenStreetMap data, ODbL
+  explain: >-
+    OpenFreeMap serves OpenStreetMap as vector tiles (shapes and names, drawn by your browser) for free. Your
+    browser loads them directly. Protomaps publishes the same kind of tiles as one big daily file, which the
+    app can download so the map works without the internet.
+  ask: GET https://tiles.openfreemap.org/planet (tile list) then its vector tiles, plus fonts from tiles.openfreemap.org/fonts; Protomaps builds listed at https://build-metadata.protomaps.dev/builds.json
+  sign_in: No key.
