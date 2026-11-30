@@ -695,9 +695,7 @@ def _ship_size(mmsi: int, d: dict, ports: dict, now: float | None = None) -> dic
     book = live.SHIPS.schedules.booking_for(d.get("imo"), d.get("name"), now) if d.get("name") or d.get("imo") else None
     container = shipsize.looks_container(d.get("name"), [book.get("cargo")] if book else None)
     teu = shipsize.teu_of(size, _known_teu().get(d.get("imo")), wd.get("teu"), container)
-    port = journeys.match_port(d.get("destination"), ports) if d.get("destination") else None
-    if not port and book and book.get("locode"):
-        port = (ports.get("code") or {}).get(re.sub(r"[^A-Z0-9]", "", book["locode"].upper()))
+    port = journeys.going_to(d, ports, book, now)["port"]
     out = shipsize.fits(size, port)
     if out["port"] is None and port:
         out["port"] = {"name": port.get("name"), "ok": None, "why": [], "checked": 0, "limits": {},
@@ -745,7 +743,7 @@ def _schedule_of(mmsi: int, ports: dict, now: float | None = None) -> dict | Non
     if not is_cargo(d.get("kind") or here.get("kind")):
         return None
     return live.SHIPS.schedules.status(mmsi, {**d, "imo": d.get("imo") or here.get("imo"), "name": d.get("name") or here.get("name")},
-                                       here, journeys.match_port(d.get("destination"), ports), now)
+                                       here, journeys.going_to({**d, **{k: here[k] for k in ("speed_kn",) if k in here}}, ports)["port"], now)
 
 
 @api.get("/live/ships/schedule/{mmsi}")

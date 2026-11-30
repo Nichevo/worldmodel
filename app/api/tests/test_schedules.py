@@ -250,3 +250,34 @@ def test_punctuality_late_in_and_late_out(tmp_path):
     s.record_bookings("auckland", [{**row, "departs": dep + 22 * 3600, "state": "departed"}], now=NOW)
     akl = s.punctuality(7, 9580003, None, now=NOW)["calls"][1]
     assert akl["dep_at"] == int(dep + 22 * 3600) and akl["dep_late_h"] == 22
+
+
+def test_destination_just_left_is_set_aside(tmp_path):
+    """Crews often leave the last leg typed in after leaving: 'CNSGH > AUBNE' a ship that has just
+    left Brisbane is not going back there; its next booking in a port list is used instead."""
+    from worldmodel_api.journeys import going_to
+
+    bne = {"name": "Brisbane", "country": "Australia", "locode": "AUBNE", "lon": 153.17, "lat": -27.38}
+    akl = {"name": "Auckland", "country": "New Zealand", "locode": "NZAKL", "lon": 174.78, "lat": -36.84}
+    index = {"code": {"AUBNE": bne, "NZAKL": akl}, "name": {"BRISBANE": bne, "AUCKLAND": akl}}
+    d = {"destination": "CNSGH > AUBNE", "last_port": {"name": "Brisbane", "country": "Australia", "locode": "AUBNE"},
+         "last_port_at": NOW - 3 * 86400, "speed_kn": 15.6}
+    g = going_to(d, index, {"port": "Auckland", "locode": "NZAKL"}, NOW)
+    assert g["port"] is akl and g["by"] == "booking" and g["stale"]["locode"] == "AUBNE"
+    assert going_to(d, index, None, NOW)["port"] is None
+    # still alongside in Brisbane (stopped, last there just now): the typed port stands
+    assert going_to({**d, "speed_kn": 0, "last_port_at": NOW - 600}, index, None, NOW)["port"] is bne
+    # a different port typed: kept
+    assert going_to({**d, "destination": "NZ AKL"}, index, None, NOW)["by"] == "typed"
+
+
+def test_voyage_over_once_seen_arriving_and_leaving(tmp_path):
+    s = Schedules(tmp_path)
+    s.note_eta(5, "NZ AKL", "29/11 07:30 UTC", now=NOW + 12 * 3600)
+    arr = datetime(2026, 11, 29, 10, tzinfo=timezone.utc).timestamp()
+    s.note_stop(5, {"name": "Auckland", "country": "New Zealand", "locode": "NZAKL"}, now=arr)
+    s.note_move(5, now=arr + 22 * 3600)
+    st = s.status(5, {"imo": 9300001, "name": "X"}, {"lat": -35.5, "lon": 175.5, "speed_kn": 17.9}, None, now=arr + 32 * 3600)
+    assert st["voyage_done"]["port"] == "Auckland" and st["measured_by"] is None and st["estimate"] is None
+    s.note_eta(5, "NZ TRG", "01/12 07:30 UTC", now=arr + 33 * 3600)  # a new destination: a new voyage
+    assert s.status(5, {"imo": 9300001, "name": "X"}, {}, None, now=arr + 34 * 3600)["voyage_done"] is None

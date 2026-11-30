@@ -1086,7 +1086,7 @@ class Ships:
                 index = self.ports_fn()
             except Exception:  # noqa: BLE001 - no ports loaded yet: last spots only
                 index = {}
-        from worldmodel_api.journeys import match_port
+        from worldmodel_api.journeys import going_to
         from worldmodel_api.seapath import sea_path_soon
 
         cut = now - days * 86400
@@ -1097,7 +1097,7 @@ class Ships:
         for mmsi, d in olds:
             lon, lat, est, there = d["lon"], d["lat"], False, False
             sog, hours = d.get("speed_kn"), (now - d["last_seen"]) / 3600
-            port = match_port(d.get("destination"), index) if index and d.get("destination") else None
+            port = going_to(d, index, None, now)["port"] if index and d.get("destination") else None
             if port and port.get("lon") is not None and isinstance(sog, (int, float)) and sog >= 2:
                 sea = sea_path_soon(lon, lat, port["lon"], port["lat"])
                 if sea and len(sea["coords"]) >= 2:
@@ -1176,10 +1176,10 @@ class Ships:
             b = parse_box(box)
             rows = [r for r in rows if in_box(r.get("lon"), r.get("lat"), b)]
         if ports is not None:
-            from worldmodel_api.journeys import match_port
+            from worldmodel_api.journeys import going_to, match_port
 
             for r in rows:
-                pt = match_port(r.get("destination"), ports)
+                pt = going_to(r, ports)["port"]  # not the port it has just left
                 r["to_port"] = {k: pt.get(k) for k in ("name", "country", "locode")} if pt else None
                 pf = match_port(r.get("from_typed"), ports) if r.get("from_typed") and not r.get("last_port") else None
                 r["from_port"] = {k: pf.get(k) for k in ("name", "country", "locode")} if pf else None
