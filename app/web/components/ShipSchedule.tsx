@@ -53,7 +53,18 @@ type Schedule = {
   line_call?: { port: string; arr_planned?: number; arr_estimated?: number; arr_actual?: number };
   calls: { port: PortRef; arrived: number; left: number | null }[];
   route: { ports: string[]; loop: string[] | null; times: number; round_days: number | null };
+  punctuality?: Punctuality;
 };
+type Late = "late" | "early" | "on_time";
+type PCall = { port: string; locode: string | null; by: "port" | "ship" | null; voyage?: string | null; prev?: string | null; next?: string | null;
+  arr_booked: number | null; arr_now: number | null; arr_at: number | null; arr_late_h: number | null;
+  dep_booked: number | null; dep_now: number | null; dep_at: number | null; dep_late_h: number | null;
+  stay_h: number | null; stay_booked_h: number | null; in_port_h: number | null;
+  stage: "left" | "in_port" | "coming" | "missed"; changes: number; seen_by: "port" | "ais" | null;
+  arr_state: Late | `expected_${Late}` | null; dep_state: Late | `expected_${Late}` | null };
+type Punctuality = { calls: PCall[]; now: PCall | null;
+  summary: { arrivals: number; arr_late: number; arr_early: number; arr_avg_h: number | null; departures: number; dep_late: number; dep_early: number;
+    dep_avg_h: number | null; late_in: number; late_in_late_out: number; in_port_avg_h: number | null } };
 
 // The ETA a ship sent over time: a step line (each step is a new ETA), the first ETA dashed.
 function EtaChart({ v }: { v: Voyage }) {
@@ -131,7 +142,80 @@ export function SchedulePart({ id }: { id: string }) {
       {s.calls.length > 0 && <details className="small"><summary>Port calls we saw ({s.calls.length})</summary>
         <table className="small"><tbody>{[...s.calls].reverse().map((c) => <tr key={`${c.arrived}`}><td>{[c.port.name, c.port.country].filter(Boolean).join(", ")}</td>
           <td className="muted">{when(c.arrived)} to {c.left ? when(c.left) : "now"}</td></tr>)}</tbody></table></details>}
+      {s.punctuality && <PunctualityPart p={s.punctuality} />}
       {!s.on && <p className="small muted">Schedules are off or ships aren&apos;t being collected (Settings › Transport), so nothing new is kept.</p>}
+    </>
+  );
+}
+
+// A late/early word for one arrival or departure, coloured like the pills; "expected" ones (not happened yet) are outlined.
+function LateWord({ state, h }: { state: PCall["arr_state"]; h: number | null }) {
+  if (!state || h == null) return <span className="muted">—</span>;
+  const coming = state.startsWith("expected_");
+  const k = state.replace("expected_", "") as Late;
+  const p = PILL[k];
+  const word = k === "on_time" ? (coming ? "on time so far" : "on time") : k === "late" ? (coming ? "running late" : "late") : coming ? "running early" : "early";
+  return <span style={{ color: p.color, fontWeight: k === "on_time" ? undefined : 600, whiteSpace: "nowrap" }} title={coming ? "Not happened yet: against the latest booking" : undefined}>
+    {word}{Math.abs(h) >= 1 ? <span className="muted" style={{ fontWeight: "normal" }}> {hrs(h)}</span> : null}</span>;
+}
+
+const day = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const short = (t: number) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const hours = (h: number) => (Math.abs(h) >= 48 ? `${Math.round(h / 24)} days` : `${Math.round(Math.abs(h))} h`);
+
+// The call that matters now (in port, else the next booked), in one or two sentences.
+function nowSentence(c: PCall): React.ReactNode {
+  const arr = c.arr_at
+    ? <>arrived {day(c.arr_at)}, <LateWord state={c.arr_state} h={c.arr_late_h} /></>
+    : c.arr_now ? <>due {day(c.arr_now)}, <LateWord state={c.arr_state} h={c.arr_late_h} />{c.changes ? <span className="muted"> (booking changed {c.changes}×)</span> : null}</> : null;
+  const dep = c.dep_at
+    ? <>left {day(c.dep_at)}, <LateWord state={c.dep_state} h={c.dep_late_h} /></>
+    : c.dep_now ? <>{c.arr_at ? "now due to leave" : "due to leave"} {day(c.dep_now)}, <LateWord state={c.dep_state} h={c.dep_late_h} /></> : null;
+  const where = c.stage === "in_port" ? "In port at" : c.stage === "coming" ? "Next:" : "Last call:";
+  return <>{where} <b>{c.port}</b>{arr ? <>: {arr}</> : null}{dep ? <>; {dep}</> : null}.</>;
+}
+
+// Each call's arrival and departure against what was first booked, and what that adds up to.
+function PunctualityPart({ p }: { p: Punctuality }) {
+  const sm = p.summary;
+  if (!p.calls.length) {
+    return <p className="small muted" style={{ margin: "4px 0" }}>Arriving and leaving: no booked or seen port calls yet. Departure times are compared where a port list books them
+      (Auckland, Tauranga, Port Chalmers, the NSW ports, Melbourne, Hong Kong, Singapore).</p>;
+  }
+  const avg = (h: number | null) => (h == null ? "" : ` (average ${hrs(h)})`);
+  const bits: string[] = [];
+  if (sm.arrivals) bits.push(`arrived late ${sm.arr_late} of ${sm.arrivals}${sm.arr_early ? `, early ${sm.arr_early}` : ""}${avg(sm.arr_avg_h)}`);
+  if (sm.departures) bits.push(`left late ${sm.dep_late} of ${sm.departures}${sm.dep_early ? `, early ${sm.dep_early}` : ""}${avg(sm.dep_avg_h)}`);
+  const knock = sm.late_in ? `Of ${sm.late_in} late arrival${sm.late_in > 1 ? "s" : ""}, ${sm.late_in_late_out} also left late.` : "";
+  const made = sm.in_port_avg_h == null || Math.abs(sm.in_port_avg_h) < 1 ? ""
+    : sm.in_port_avg_h < 0 ? `In port it makes up about ${hours(sm.in_port_avg_h)} on average.` : `In port it loses about ${hours(sm.in_port_avg_h)} more on average.`;
+  return (
+    <>
+      <h3 className="small" style={{ margin: "8px 0 2px" }}>Arriving and leaving</h3>
+      {p.now && <p className="small" style={{ margin: "2px 0" }}>{nowSentence(p.now)}</p>}
+      {bits.length > 0 && <p className="small" style={{ margin: "2px 0" }}>Past calls: {bits.join("; ")}. {knock} {made}</p>}
+      <details className="small"><summary>Each call ({p.calls.length})</summary>
+        <div style={{ overflowX: "auto" }}>
+          <table className="small">
+            <thead><tr><th>Port</th><th>Arrived (vs booked)</th><th>Left (vs booked)</th><th title="Hours made up or lost between arriving and leaving, against the booking">In port</th></tr></thead>
+            <tbody>{[...p.calls].reverse().map((c) => (
+              <tr key={`${c.port}${c.arr_booked ?? c.arr_at}`} style={{ opacity: c.stage === "coming" ? 0.75 : 1 }}>
+                <td>{c.port}{c.stage === "coming" ? <span className="muted"> (next)</span> : c.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}</td>
+                <td><span style={{ whiteSpace: "nowrap" }}>{c.arr_at ? short(c.arr_at) : c.arr_now ? <span className="muted">due {short(c.arr_now)}</span> : ""}</span><br />
+                  {c.by === null ? <span className="muted" title="No booking or ETA for this port">no booking</span> : <LateWord state={c.arr_state} h={c.arr_late_h} />}</td>
+                <td><span style={{ whiteSpace: "nowrap" }}>{c.dep_at ? short(c.dep_at) : c.dep_now ? <span className="muted">due {short(c.dep_now)}</span> : c.stage === "in_port" ? <span className="muted">still there</span> : ""}</span><br />
+                  {c.dep_booked ? <LateWord state={c.dep_state} h={c.dep_late_h} /> : <span className="muted" title="This port's list gives no departure time">no booked time</span>}</td>
+                <td>{c.in_port_h != null && Math.abs(c.in_port_h) >= 1 ? <span title={c.stay_h != null ? `${Math.round(c.stay_h)} h in port${c.stay_booked_h != null ? `, ${Math.round(c.stay_booked_h)} h booked` : ""}` : undefined}>
+                  {c.in_port_h < 0 ? `made up ${hours(c.in_port_h)}` : `lost ${hours(c.in_port_h)}`}</span>
+                  : c.stay_h != null ? <span className="muted">{Math.round(c.stay_h)} h</span> : ""}</td>
+              </tr>))}
+            </tbody>
+          </table>
+        </div>
+        <p className="caption">Against the first time the port booked (or, where a port has no list, the ship&apos;s own first ETA; no departure to compare then).
+          Actual times are the port&apos;s own where it gives them, else when we saw the ship stop within 15 km of the port and move off again, so a wait at anchor counts as arrived.
+          More than a day either way is late or early, as the shipping industry counts it. Calls are kept as long as Settings › Transport › Keep schedules for.</p>
+      </details>
     </>
   );
 }

@@ -219,3 +219,34 @@ def test_tauranga_single_quoted_table_ids():
     html = (FIX / "tauranga.html").read_text().replace('id="pot-data-table-', "id='pot-data-table-")
     html = re.sub(r"id='pot-data-table-(\d+)\"", r"id='pot-data-table-\1'", html)
     assert len(schedules.parse_tauranga(html)) == 4
+
+
+def test_punctuality_late_in_and_late_out(tmp_path):
+    """A ship booked into Auckland arrives 30 h late and leaves 20 h late (made up 10 h in port);
+    then it is booked into Tauranga, and that booking has slipped 14 h so far."""
+    s = Schedules(tmp_path)
+    arr, dep = NOW - 4 * 86400, NOW - 3 * 86400
+    row = {"name": "SPINNAKER SW", "imo": 9580003, "arrival": arr, "departs": dep, "state": "expected"}
+    s.record_bookings("auckland", [row], now=arr - 2 * 86400)
+    s.note_stop(7, {"name": "Auckland", "country": "New Zealand", "locode": "NZAKL"}, now=arr + 30 * 3600)
+    s.note_move(7, now=dep + 20 * 3600)
+    nxt = {"name": "SPINNAKER SW", "imo": 9580003, "arrival": NOW + 86400, "departs": NOW + 2 * 86400, "state": "expected"}
+    s.record_bookings("tauranga", [nxt], now=NOW - 86400)
+    s.record_bookings("tauranga", [{**nxt, "arrival": NOW + 86400 + 14 * 3600, "departs": NOW + 2 * 86400 + 14 * 3600}], now=NOW - 3600)
+    # a call at a port with no list, measured on arrival against the ship's own first ETA
+    s.note_eta(7, "NOUMEA", "15/11 00:00 UTC", now=NOW - 14 * 86400)
+    s.note_stop(7, {"name": "Noumea", "country": "New Caledonia", "locode": "NCNOU"}, now=datetime(2026, 11, 15, 6, tzinfo=timezone.utc).timestamp())
+    s.note_move(7, now=datetime(2026, 11, 16, 6, tzinfo=timezone.utc).timestamp())
+    p = s.punctuality(7, 9580003, "SPINNAKER SW", now=NOW)
+    noumea, akl, trg = p["calls"]
+    assert noumea["by"] == "ship" and noumea["arr_late_h"] == 6 and noumea["dep_late_h"] is None and noumea["stay_h"] == 24
+    assert akl["stage"] == "left" and akl["arr_late_h"] == 30 and akl["dep_late_h"] == 20 and akl["in_port_h"] == -10
+    assert akl["arr_state"] == "late" and akl["dep_state"] == "on_time" and akl["seen_by"] == "ais"
+    assert trg["stage"] == "coming" and trg["arr_late_h"] == 14 and trg["dep_late_h"] == 14 and trg["arr_state"] == "expected_on_time"
+    assert p["now"] is trg
+    sm = p["summary"]
+    assert sm["arrivals"] == 2 and sm["arr_late"] == 1 and sm["departures"] == 1 and sm["late_in"] == 1 and sm["late_in_late_out"] == 0
+    # the port's own departed time wins over what we saw
+    s.record_bookings("auckland", [{**row, "departs": dep + 22 * 3600, "state": "departed"}], now=NOW)
+    akl = s.punctuality(7, 9580003, None, now=NOW)["calls"][1]
+    assert akl["dep_at"] == int(dep + 22 * 3600) and akl["dep_late_h"] == 22

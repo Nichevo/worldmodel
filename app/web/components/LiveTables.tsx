@@ -403,9 +403,17 @@ function SizePart({ id }: { id: string }) {
   const mark = (ok: boolean | null) => (ok === false ? <b style={{ color: "#c92a2a" }}>Too big</b> : ok ? "Fits" : <span className="muted">Can&apos;t tell</span>);
   const lim = (l: { length: number | null; beam: number | null; draught: number | null }) =>
     [l.length ? `${l.length} m long` : "", l.beam ? `${l.beam} m wide` : "", l.draught ? `${l.draught} m draught` : ""].filter(Boolean).join(", ");
+  // One line when closed: containers, then what it is too big for (or that it fits everything checked).
+  const over = [...z.canals.filter((c) => c.ok === false).map((c) => c.name), ...(z.port?.ok === false ? [`next port ${z.port.name}`] : [])];
+  const fits = z.canals.filter((c) => c.ok === true).length + (z.port?.ok === true ? 1 : 0);
+  const unknown = z.canals.length + (z.port ? 1 : 0) - over.length - fits;
+  const teuShort = t ? (t.estimated ? `about ${t.teu.toLocaleString()} TEU` : `${t.teu.toLocaleString()} TEU`) : "";
+  const fitShort = over.length ? <><b style={{ color: "#c92a2a" }}>too big for</b> {over.join(", ")}{fits ? `; fits ${fits} other${fits > 1 ? "s" : ""}` : ""}</>
+    : fits ? <>fits {unknown ? `${fits} of ${fits + unknown} checked` : `all ${fits} canals, straits${z.port ? " and its next port" : ""} checked`}</>
+    : <span className="muted">can&apos;t tell where it fits yet</span>;
   return (
-    <>
-      <h3 className="small" style={{ marginBottom: 2 }}>Containers and where it fits</h3>
+    <details className="small" style={{ marginTop: 8 }} open={fitOpen()} onToggle={(e) => fitOpen((e.target as HTMLDetailsElement).open)}>
+      <summary style={{ cursor: "pointer" }}><b>Containers and where it fits:</b> {teuShort ? <>{teuShort}; </> : null}{fitShort}</summary>
       {t ? <p className="small" style={{ margin: "2px 0" }}>{t.estimated
         ? <>About <b>{t.teu.toLocaleString()} TEU</b>{t.container ? "" : " if it carries containers"}, estimated from its length and beam (about 20% either way; exact figures can be added in var\manual\ship_teu as a CSV of IMO and TEU).</>
         : <><b>{t.teu.toLocaleString()} TEU</b> ({t.source}).</>}</p>
@@ -427,8 +435,18 @@ function SizePart({ id }: { id: string }) {
         )}
       </tbody></table>
       <p className="caption">Draught is how deep it sits now{z.full_draught_m ? ` (${z.full_draught_m} m when full, from Wikidata)` : ""}; a part-loaded ship sits higher than when full. Port limits are from NGA&apos;s World Port Index and can be old.</p>
-    </>
+    </details>
   );
+}
+
+// Whether the containers-and-fit part opens by itself (closed unless it was left open last time).
+function fitOpen(set?: boolean): boolean {
+  try {
+    if (set !== undefined) localStorage.setItem("ship_fit_open", set ? "1" : "0");
+    return localStorage.getItem("ship_fit_open") === "1";
+  } catch {
+    return false;
+  }
 }
 
 type Owner = {

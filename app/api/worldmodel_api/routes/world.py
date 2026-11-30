@@ -750,7 +750,8 @@ def _schedule_of(mmsi: int, ports: dict, now: float | None = None) -> dict | Non
 @api.get("/live/ships/schedule/{mmsi}")
 def live_ship_schedule(mmsi: int):
     """A cargo ship's schedule: on time or late (against its line's schedule, the port's booking or its
-    own first ETA), our estimate of its arrival, its ETA over time, its port calls and its learned route."""
+    own first ETA), our estimate of its arrival, its ETA over time, its port calls and its learned route,
+    and each call's arrival and departure against what was first booked (punctuality)."""
     from worldmodel_api import journeys, live
     from worldmodel_api.schedules import line_of
 
@@ -762,6 +763,7 @@ def live_ship_schedule(mmsi: int):
     ln = line_of(d.get("name"))
     return {**st, "id": mmsi, "name": d.get("name"), "imo": d.get("imo"), "line": ln[0] if ln else None,
             "voyages": sch.voyages(mmsi)[-5:], "calls": sch.calls.get(mmsi, [])[-15:], "route": sch.route(mmsi),
+            "punctuality": sch.punctuality(mmsi, d.get("imo"), d.get("name")),
             "on": live.SHIPS.schedules_on()}
 
 
