@@ -1,0 +1,44 @@
+# "What if it's cut": which trade would have to find another way if a chokepoint closed (the API's
+# whatif.py). Each chokepoint lists routes: two sides, each a set of groups (memberships.csv) and
+# countries with a weight from 0 to 1, roughly the share of that country's sea trade that leaves
+# from coasts on that side (Saudi Arabia ships from both the Gulf and the Red Sea, so it is 0.4 in
+# the Gulf). Trade between a country on one side and a partner on the other passes through, in
+# proportion to both weights. Values are each country's goods trade with its biggest partners in
+# CEPII BACI's latest year (exports and imports, US dollars).
+#
+# Rough by design: it ignores land routes, air freight and ships sent round Africa, and treats a
+# group as all on one side. The app says so beside the figures.
+
+chokepoints:
+  Strait of Hormuz:
+    routes:
+      - a: {countries: {IRQ: 1, KWT: 1, QAT: 1, BHR: 1, IRN: 0.8, ARE: 0.6, SAU: 0.4}}
+        b: {rest: true}
+  Bab el-Mandeb Strait:
+    routes:
+      - a: {groups: {europe: 0.9, northern-africa: 0.8}, countries: {TUR: 0.9, ISR: 0.8, LBN: 1, SYR: 1, CYP: 1, GEO: 1, JOR: 1, SAU: 0.4, EGY: 0.6}}
+        b: {groups: {eastern-asia: 1, south-eastern-asia: 1, southern-asia: 1, australia-and-new-zealand: 1, eastern-africa: 0.8, melanesia: 1, polynesia: 1, micronesia-region: 1},
+            countries: {ARE: 0.8, QAT: 1, KWT: 1, IRQ: 1, IRN: 1, OMN: 1, BHR: 1}}
+  Suez Canal:
+    routes:
+      - a: {groups: {europe: 0.9, northern-africa: 0.8}, countries: {TUR: 0.9, ISR: 0.8, LBN: 1, SYR: 1, CYP: 1, GEO: 1}}
+        b: {groups: {eastern-asia: 1, south-eastern-asia: 1, southern-asia: 1, australia-and-new-zealand: 1, eastern-africa: 0.8, melanesia: 1, polynesia: 1, micronesia-region: 1},
+            countries: {ARE: 0.8, QAT: 1, KWT: 1, IRQ: 1, IRN: 1, OMN: 1, BHR: 1, SAU: 0.6, JOR: 1, YEM: 1, SDN: 1, ERI: 1, DJI: 1}}
+  Malacca Strait:
+    routes:
+      - a: {groups: {eastern-asia: 1}, countries: {VNM: 1, PHL: 1, THA: 0.4, KHM: 1, BRN: 1}}
+        b: {groups: {southern-asia: 1, western-asia: 1, europe: 0.9, africa: 0.9}, countries: {MMR: 1}}
+  Panama Canal:
+    routes:
+      - a: {groups: {eastern-asia: 1, south-eastern-asia: 0.7, australia-and-new-zealand: 0.5}, countries: {CHL: 0.3, PER: 0.3, ECU: 0.3}}
+        b: {groups: {caribbean: 1}, countries: {USA: 0.35, MEX: 0.15, CAN: 0.1}}
+      - a: {countries: {CHL: 1, PER: 1, ECU: 1, COL: 0.3}}
+        b: {groups: {caribbean: 1, europe: 0.6}, countries: {USA: 0.5, CAN: 0.4, MEX: 0.2}}
+  Bosporus Strait:
+    routes:
+      - a: {countries: {UKR: 1, GEO: 1, MDA: 1, BGR: 0.6, ROU: 0.7, RUS: 0.25, KAZ: 0.4, AZE: 0.5, ARM: 0.5}}
+        b: {rest: true}
+  Taiwan Strait:
+    routes:
+      - a: {countries: {CHN: 0.5, KOR: 0.3, JPN: 0.2, PRK: 1}}
+        b: {groups: {south-eastern-asia: 1, southern-asia: 1, western-asia: 1, europe: 0.9, africa: 0.9}}

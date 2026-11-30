@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import MoonsView from "@/components/MoonsView";
+import PassesView from "@/components/PassesView";
 import { get } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
 import { logHistory } from "@/lib/history";
@@ -42,17 +43,20 @@ export default function SpacePage() {
   const [tilt, setTilt] = useState(0);
   const [show, setShow] = useState({ asteroids: true, neo: true, trojans: true, missions: true });
   const [fact, setFact] = useState<Fact | null>(FACTS.find((f) => f.id === "earth") ?? null);
-  const [tab, setTab] = useState<"above" | "moons">("above");
+  const [tab, setTab] = useState<"above" | "moons" | "passes">("above");
   const [jplMoons, setJplMoons] = useState<[string, string, number | null][] | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const spots = useRef<{ id: string; x: number; y: number }[]>([]);
 
   const status = () => get<SpaceStatus>("/space").then(setSt).catch(() => setSt(null));
-  useEffect(() => { if (new URLSearchParams(location.search).get("view") === "moons") setTab("moons"); }, []);
-  const pickTab = (t: "above" | "moons") => {
+  useEffect(() => {
+    const v = new URLSearchParams(location.search).get("view");
+    if (v === "moons" || v === "passes") setTab(v);
+  }, []);
+  const pickTab = (t: "above" | "moons" | "passes") => {
     setTab(t);
     const u = new URL(location.href);
-    if (t === "moons") u.searchParams.set("view", "moons"); else u.searchParams.delete("view");
+    if (t !== "above") u.searchParams.set("view", t); else u.searchParams.delete("view");
     history.replaceState(null, "", u);
   };
   useEffect(() => { status(); logHistory({ kind: "page", title: "Solar system", url: "/space", detail: "page" }); }, []);
@@ -199,8 +203,9 @@ export default function SpacePage() {
       <div><div className="seg" role="tablist" aria-label="Views">
         <button role="tab" className={tab === "above" ? "on" : ""} aria-selected={tab === "above"} onClick={() => pickTab("above")}>From above</button>
         <button role="tab" className={tab === "moons" ? "on" : ""} aria-selected={tab === "moons"} onClick={() => pickTab("moons")}>Planets and moons</button>
+        <button role="tab" className={tab === "passes" ? "on" : ""} aria-selected={tab === "passes"} onClick={() => pickTab("passes")}>Space stations overhead</button>
       </div></div>
-      {tab === "moons" ? <MoonsView jpl={jplMoons} fetched={st?.moons_have?.fetched} /> : (<>
+      {tab === "passes" ? <PassesView /> : tab === "moons" ? <MoonsView jpl={jplMoons} fetched={st?.moons_have?.fetched} /> : (<>
       <div className="chips-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <div className="seg" role="group" aria-label="How far out">
           {VIEW_TEXT.map(([v, t]) => <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>{t}</button>)}

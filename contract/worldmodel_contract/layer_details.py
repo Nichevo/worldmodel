@@ -100,6 +100,10 @@ LAYERS: tuple[LayerDetail, ...] = (
     LayerDetail("lng_terminals", "LNG terminal", "LNG terminals", "stored", "energy",
                 Size("capacity", "Capacity", "Mt a year", 1, bands=(1, 5, 10, 20)), ("status", "Status"),
                 (("facility", "Import or export"), ("owner", "Owner"), ("start", "Start"))),
+    LayerDetail("datacentres", "data centre", "data centres", "stored", "economy", None, ("operator", "Operator"),
+                (("website", "Website"),), country_from="place",
+                note="Only the data centres mapped in OpenStreetMap (tagged telecom or building = data_center): many are missing, "
+                     "and sizes are rarely mapped, so this counts places, not capacity."),
     LayerDetail("universities", "university", "universities", "stored", "education",
                 Size("students", "Students", "students", bands=(5000, 20000, 50000, 100000)),
                 country_from="place", note="Universities with articles in three or more Wikipedias; students where given."),

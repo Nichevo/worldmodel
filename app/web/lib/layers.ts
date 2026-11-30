@@ -609,6 +609,44 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-opacity": ["interpolate", ["linear"], ["coalesce", ["get", "level"], 1], 1, 0.25, 4, 0.45] as unknown as ExpressionSpecification,
       "fill-outline-color": ["coalesce", ["get", "colour"], "#f08c00"] as unknown as ExpressionSpecification }),
   },
+  street_photos: {
+    legend: "Street-level photo (Panoramax; Mapillary with a free token); zoom in to about a town", swatch: () => "#2f9e44", dot: true,
+    fetch: "live", every: 600, click: "here",
+    paint: () => ({ "circle-color": ["match", ["get", "source"], "Mapillary", "#05cb63", "#2f9e44"] as unknown as ExpressionSpecification,
+      "circle-radius": zoomWidth(3, 6), "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1 }),
+  },
+  wildlife: {
+    legend: "Wildlife seen in the last 48 hours (whales and dolphins 7 days), by group (iNaturalist)", swatch: () => "#1c7ed6", dot: true,
+    fetch: "live", every: 900, click: "here",
+    paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#1c7ed6"] as unknown as ExpressionSpecification,
+      "circle-radius": zoomWidth(3, 6), "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.8 }),
+  },
+  radio: {
+    legend: "Radio station (Radio Browser); click one to listen (nothing plays by itself)", swatch: () => "#ae3ec9", dot: true,
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({ "circle-color": "#ae3ec9", "circle-radius": zoomWidth(2.5, 5.5), "circle-opacity": 0.8,
+      "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.6 }),
+  },
+  satellites: {
+    legend: "Satellites now, by group: space stations red, navigation blue, weather green, Earth imaging orange, Starlink grey", swatch: () => "#e03131", dot: true,
+    fetch: "live", every: 10, click: "here",
+    paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#e03131"] as unknown as ExpressionSpecification,
+      "circle-radius": ["match", ["get", "group"], "stations", 6, "starlink", 1.6, 3] as unknown as ExpressionSpecification,
+      "circle-opacity": ["case", ["get", "sunlit"], 0.95, 0.5] as unknown as ExpressionSpecification,
+      "circle-stroke-color": "#ffffff", "circle-stroke-width": ["match", ["get", "group"], "stations", 1.5, "starlink", 0, 0.6] as unknown as ExpressionSpecification }),
+  },
+  datacentres: {
+    legend: "Data centre (as mapped in OpenStreetMap; many are missing)", swatch: () => "#3b5bdb", dot: true,
+    paint: () => ({ "circle-color": "#3b5bdb", "circle-radius": zoomWidth(2.2, 5), "circle-opacity": 0.85,
+      "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.6 }),
+  },
+  gps_jamming: {
+    legend: "Planes with poor GPS accuracy today: green under 2%, amber 2-10%, red over 10% (5 or more planes)", swatch: () => "#e8930c", fill: true,
+    fetch: "live", every: 600, click: "here",
+    paint: () => ({ "fill-color": ["coalesce", ["get", "colour"], "#3b9b5a"] as unknown as ExpressionSpecification,
+      "fill-opacity": ["interpolate", ["linear"], ["coalesce", ["get", "share"], 0], 0, 0.2, 0.1, 0.5, 0.5, 0.7] as unknown as ExpressionSpecification,
+      "fill-outline-color": "rgba(255,255,255,0.6)" }),
+  },
   companies: {
     legend: "Big company head office", swatch: () => cssVar("--series-6"), dot: true,
     paint: () => ({
@@ -645,6 +683,11 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "live_cameras" ? `/live/cameras?${q}`
     : id === "live_trains" ? `/live/trains?${q}`
     : id === "weather_warnings" ? `/live/warnings?${q}`
+    : id === "gps_jamming" ? `/live/gpsjam?${q}`
+    : id === "street_photos" ? `/live/street-photos?${q}`
+    : id === "wildlife" ? `/live/wildlife?${q}`
+    : id === "radio" ? `/live/radio?${q}`
+    : id === "satellites" ? `/live/satellites?${q}`
     : id === "count_sites" ? "/congestion/roads/sites"
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
@@ -712,6 +755,12 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + `${typeof p.speed_kmh === "number" ? ` · ${num(p.speed_kmh)} km/h` : ""}${p.group && p.group !== "unknown" ? `<br/>${esc(PLANE_GROUPS.find((g) => g.id === p.group)?.label)}` : ""}`
     + (p.emergency ? `<br/><b style="color:#e03131">Squawking ${esc(p.squawk ?? "")}: ${esc(p.emergency)}</b>` : "")
     + lastKnown(p) + "<br/><span class=\"muted\">Click for where from and to</span>";
+  if (layer === "street_photos") return `<b>Street photo</b> (${esc(p.source)})${p.taken ? `<br/>${esc(String(p.taken).slice(0, 10))}` : ""}<br/><span class="muted">Click to see it</span>`;
+  if (layer === "wildlife") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${p.seen ? `, ${esc(String(p.seen).slice(0, 10))}` : ""}`;
+  if (layer === "radio") return `<b>${esc(p.name)}</b>${p.place ? `<br/>${esc(p.place)}` : ""}${p.tags ? `<br/><span class="muted">${esc(String(p.tags).split(",").slice(0, 3).join(", "))}</span>` : ""}`;
+  if (layer === "satellites") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${typeof p.height_km === "number" ? `, ${num(p.height_km)} km up` : ""}`;
+  if (layer === "datacentres") return `<b>${esc(p.name)}</b>${p.operator && p.operator !== p.name ? `<br/>${esc(p.operator)}` : ""}`;
+  if (layer === "gps_jamming") return `<b>${esc(p.pct)}% of ${esc(p.planes)} planes</b> reported poor GPS accuracy (${esc(p.day)}, UTC)<br/><span class="muted">Click for the last 7 days</span>`;
   if (layer === "weather_warnings") return `<b>${esc(p.headline || p.event)}</b>${p.severity ? ` (${esc(String(p.severity).toLowerCase())})` : ""}`
     + `${p.area ? `<br/>${esc(String(p.area).slice(0, 120))}` : ""}${typeof p.expires === "number" ? `<br/>Until ${esc(new Date(p.expires * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}`
     + `<br/><span class="muted">${esc(p.sender || p.source)} · click for the details</span>`;
@@ -842,9 +891,54 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   return `<b>${esc(p.name)}</b>${p.type ? `<br/>${esc(p.type)}` : ""}`;
 }
 
+const compass = (deg: number) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+
 // The card a click on a "here" feature opens: a few lines about it and links to look closer.
 export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }):
-  { title: string; lines: string[]; links: { label: string; href: string; hint: string }[] } {
+  { title: string; lines: string[]; links: { label: string; href: string; hint: string }[];
+    image?: { src: string; href?: string; caption?: string }; radio?: { id: string; name: string; stream: string; hls?: boolean; homepage?: string | null; codec?: string | null; bitrate?: number | null } } {
+  if (layer === "street_photos") {
+    const when = p.taken ? new Date(String(p.taken)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+    return { title: `Street photo${when ? `, ${when}` : ""}`,
+      lines: [typeof p.facing === "number" ? `Facing ${compass(p.facing)} (${Math.round(p.facing)}°)` : "", `${p.source}${p.by ? `, by ${p.by}` : ""}${p.licence ? ` (${p.licence})` : ""}`].filter(Boolean),
+      image: p.picture || p.thumb ? { src: String(p.picture || p.thumb), href: String(p.page || p.picture), caption: "Click the picture to open it on the photo site, where you can step along the street." } : undefined,
+      links: [{ label: `Open on ${p.source}`, hint: "The photo site: full size, and the next photos along the street", href: String(p.page ?? "") }].filter((l) => l.href) };
+  }
+  if (layer === "wildlife") {
+    const seen = p.seen ? new Date(String(p.seen)).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    return { title: String(p.name ?? "Sighting"),
+      lines: [p.latin && p.latin !== p.name ? String(p.latin) : "", `${p.group_label}${seen ? `, seen ${seen}` : ""}${p.place ? ` near ${p.place}` : ""}`,
+        `${p.grade === "research" ? "Research grade (identified by others too)" : "Needs ID (not yet confirmed by others)"}${p.by ? `; by ${p.by}` : ""}${p.licence ? ` (${String(p.licence).toUpperCase()})` : ""}`,
+        p.obscured ? "Its spot is blurred by iNaturalist, as for rare or threatened species." : ""].filter(Boolean),
+      image: p.picture ? { src: String(p.picture), href: String(p.page ?? p.picture) } : undefined,
+      links: [{ label: "The sighting on iNaturalist", hint: "Photos, who identified it and where", href: String(p.page ?? "") }].filter((l) => l.href) };
+  }
+  if (layer === "radio") {
+    return { title: String(p.name ?? "Radio station"),
+      lines: [[p.place, p.country].filter(Boolean).join(", "), p.tags ? String(p.tags).split(",").slice(0, 6).join(", ") : "", p.language ? `In ${p.language}` : ""].filter(Boolean),
+      radio: p.stream ? { id: String(p.id), name: String(p.name ?? ""), stream: String(p.stream), hls: !!p.hls, homepage: p.homepage ? String(p.homepage) : null,
+        codec: p.codec ? String(p.codec) : null, bitrate: typeof p.bitrate === "number" ? p.bitrate : null } : undefined,
+      links: [...(p.homepage ? [{ label: "The station's website", hint: "Its own page", href: String(p.homepage) }] : []),
+        { label: "On Radio Browser", hint: "The open directory the list comes from", href: `https://www.radio-browser.info/history/${encodeURIComponent(String(p.id ?? ""))}` }] };
+  }
+  if (layer === "satellites") {
+    return { title: String(p.name ?? "Satellite"),
+      lines: [`${p.group_label}`, typeof p.height_km === "number" ? `${num(p.height_km)} km up, ${p.speed_kms} km a second, once round the Earth every ${p.period_min} minutes` : "",
+        p.inclination ? `Orbit tilted ${Number(p.inclination).toFixed(1)}° to the equator` : "", p.launched ? `Launched ${String(p.launched).slice(0, 4)} (${p.launched})` : "",
+        p.sunlit ? "In sunlight now" : "In Earth's shadow now"].filter(Boolean),
+      links: [{ label: "Its orbit on CelesTrak", hint: "Orbit elements and more", href: `https://celestrak.org/satcat/table-satcat.php?CATNR=${encodeURIComponent(String(p.id ?? ""))}` },
+        { label: "Passes over Auckland and elsewhere", hint: "Solar system > Space stations overhead", href: "/space?view=passes" }] };
+  }
+  if (layer === "gps_jamming") {
+    const week = String(p.week ?? "").split(",");
+    const start = new Date(`${p.day}T00:00:00Z`).getTime() - 6 * 86_400_000;
+    return { title: `${p.pct}% of planes with poor GPS accuracy`,
+      lines: [`${p.poor} of ${p.planes} different planes on ${p.day} (UTC) reported poor position accuracy (NACp below 8, or NIC below 7).`,
+        `Last 7 days: ${week.map((v, i) => `${new Date(start + i * 86_400_000).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })} ${v === "" ? "–" : `${v}%`}`).join(" · ")}`,
+        "Many planes at once usually means jamming or spoofing nearby; a few can be old equipment or planes far from a receiver. Counted from adsb.lol's volunteer receivers every half hour, the way gpsjam.org does it."],
+      links: [{ label: "gpsjam.org for this area", hint: "The same method with every plane, a day behind", href: `https://gpsjam.org/?lat=${at.lat.toFixed(2)}&lon=${at.lng.toFixed(2)}&z=6` },
+        ...lookCloser(at.lat, at.lng).slice(0, 1)] };
+  }
   if (layer === "weather_warnings") {
     const when = (v: unknown) => (typeof v === "number" ? new Date(v * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
     return { title: String(p.headline || p.event || "Weather warning"),

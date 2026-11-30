@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import WhatIfView from "@/components/WhatIfView";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
@@ -23,8 +24,8 @@ import { logHistory } from "@/lib/history";
 // Transport and trade routes: sea (ports, chokepoints, lanes), air, rail and rivers, the
 // networks under it all (undersea cables, pipelines), accidents, and one country.
 
-type Tab = "sea" | "pressure" | "goods" | "air" | "routes" | "congestion" | "rivers" | "rail" | "networks" | "accidents" | "country";
-const TABS: [Tab, string][] = [["sea", "Sea"], ["pressure", "Port pressure"], ["goods", "Goods by port"], ["air", "Air"], ["routes", "Routes flown"], ["congestion", "Congestion"], ["rivers", "Rivers and canals"], ["rail", "Rail"], ["networks", "Cables and pipelines"],
+type Tab = "sea" | "pressure" | "goods" | "air" | "routes" | "congestion" | "rivers" | "rail" | "networks" | "whatif" | "accidents" | "country";
+const TABS: [Tab, string][] = [["sea", "Sea"], ["pressure", "Port pressure"], ["goods", "Goods by port"], ["air", "Air"], ["routes", "Routes flown"], ["congestion", "Congestion"], ["rivers", "Rivers and canals"], ["rail", "Rail"], ["networks", "Cables and pipelines"], ["whatif", "What if it's cut"],
   ["accidents", "Accidents"], ["country", "One country"]];
 const INTRO: Record<Exclude<Tab, "country">, string> = {
   sea: "About 80% of world trade by volume goes by sea, and much of it through a few straits and canals. When one is blocked (the Ever Given in Suez in 2021, Houthi attacks in the Red Sea from late 2023, drought at Panama in 2023) ships take weeks longer and freight costs jump everywhere.",
@@ -34,12 +35,13 @@ const INTRO: Record<Exclude<Tab, "country">, string> = {
   routes: "Every route flown between airports, from OpenSky's list of every flight its receivers heard (asked once a day for the day before, kept two years). Lines are thicker for more flights a day; click an airport to see where its flights go, or a route for its airlines, planes and how it has changed. The table lists the busiest routes, or country pairs, against the weeks before or a year ago.",
   congestion: "How busy the airports, roads and railways are. Airports: flights by local hour against published limits, curfews and slot levels (counted daily from OpenSky), gates and stands, and delays (EUROCONTROL in Europe, the FAA now in the US). Roads: counting sites against their normal (New Zealand, England, New South Wales) and live traffic (TomTom, with a free key, not saved). Trains: where each train is now and how late (Auckland, Wellington, Sydney), with lateness by line built up from saved positions.",
   rivers: "Rivers and canals still carry much of the freight of Europe, the United States and China. The map shows rivers by size, whole river basins (click one for the countries in it and roughly how many people live there) and the waterways ships use.",
+  whatif: "Pick a strait or canal, an undersea cable or a pipeline and see which countries lean on it most. For a chokepoint, each country's goods trade on routes through it (from rough two-sided routes in contract whatif.yaml and CEPII BACI trade by partner); for a cable or pipeline, how many others each country it reaches has left. Rough figures, to show who would feel a cut first.",
   rail: "Railways carry much of the freight across North America, Russia, China and Australia, and most trips between cities in Europe and East Asia. The map shows the main intercity and freight lines (Natural Earth); city metro lines are on the main Map under People and places. In Australia, the Freight trains layer shows how many freight trains used each stretch of the interstate network in a year and what they carried (National Freight Data Hub).",
   networks: "Almost all traffic between continents goes through about 600 undersea cables; gas and oil move through pipelines that cross many borders. Click a cable or pipeline on the map to outline every country it reaches.",
   accidents: "Air, sea and rail accidents (from Wikidata; New Zealand's TAIC inquiries where saved) and road deaths per person. Settings > Transport sets how many deaths an accident needs to be listed.",
 };
 const MAP_LAYERS: Record<string, string[]> = {
-  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"],
+  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
   networks: ["cables", "cable_landings", "gas_pipelines", "oil_pipelines", "lng_terminals"], accidents: [],
 };
 
@@ -91,7 +93,7 @@ function TransportView() {
   const loaded = (ids: string[]) => ids.filter((i) => p.loaded[i]).length;
   const notLoaded = <p>Nothing stored for this yet. It comes with <code>.\refresh.bat</code> (switches in <Link href="/settings#transport">Settings: Transport</Link>);
     files saved by hand are listed on <Link href="/data">Data status</Link>.</p>;
-  const ids = tab === "networks" || tab === "country" || tab === "pressure" || tab === "goods" || tab === "congestion" || tab === "routes" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
+  const ids = tab === "networks" || tab === "whatif" || tab === "country" || tab === "pressure" || tab === "goods" || tab === "congestion" || tab === "routes" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
   const cp = p.chokepoints.find((c) => c.id === choke);
   return (
     <div className="grid sector-page">
@@ -164,10 +166,11 @@ function TransportView() {
               <p className="caption">Loaded: {p.loaded.cables ?? 0} cables, {p.loaded.gas_pipelines ?? 0} gas and {p.loaded.oil_pipelines ?? 0} oil pipeline routes,
                 {" "}{p.loaded.lng_terminals ?? 0} LNG terminals. Pipelines come from Global Energy Monitor&apos;s files saved by hand (see Data status).</p></div>
           ) : null}
+          {tab === "whatif" ? <WhatIfView initialKind={params.get("kind") ?? undefined} initialId={params.get("id") ?? undefined} /> : null}
           {tab === "accidents" ? (
             <div className="card"><h3>Air, sea and rail accidents ({p.min_deaths}+ deaths)</h3><AccidentList rows={p.accidents} limit={300} /></div>
           ) : null}
-          {ids.length || !["networks", "pressure", "goods", "congestion"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
+          {ids.length || !["networks", "whatif", "pressure", "goods", "congestion"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
         </>
       )}
     </div>

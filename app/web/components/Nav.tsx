@@ -19,6 +19,7 @@ export const GROUPS: { label: string; hint: string; links: { href: string; label
     { href: "/briefing", label: "Briefing", hint: "Everything new since the last refresh, in four lanes" },
     { href: "/discover", label: "Discover", hint: "Interesting finds in the data, and the news" },
     { href: "/events", label: "Events", hint: "Elections, coups, disasters and other dated events" },
+    { href: "/stress", label: "Stress now", hint: "Every country scored 0-10 from fighting, unrest, outages, travel advice, news and CrisisWatch, with what jumped this week" },
     { href: "/crisiswatch", label: "CrisisWatch", hint: "Crisis Group's monthly ratings, on a map, with what was recorded each month" },
     { href: "/wars", label: "War trackers", hint: "Equipment lost (seen and claimed), the front line day by day and aid given" },
     { href: "/live", label: "Ships and planes", hint: "Every ship seen and the planes in view, as tables: kind, flag, size, where from and where to" },

@@ -1,0 +1,58 @@
+# Country stress now: a 0 to 10 score per country, worked out daily from things this app already
+# gathers (the API's stress.py). Each part becomes 0 to 10 on its own scale below; the score is the
+# weighted mean of the parts (a part with no figure counts as 0, since every source covers every
+# country it lists). Change a weight to change the score; set it to 0 to leave a part out.
+#
+# "Jumping together": a part jumps when this week is clearly worse than the four weeks before
+# (see `jump` under each part). A country with `together` or more parts jumping in the same
+# week is flagged, as worldmonitor's "signals converging" idea.
+#
+# scale: log   value v becomes 10 * log10(1 + v) / log10(1 + cap), at most 10
+# scale: steps value looked up in `steps` (CrisisWatch rating, advice level)
+
+window_days: 30      # the parts look at the last 30 days (CrisisWatch: the latest month)
+together: 3
+
+parts:
+  - id: fighting
+    name: Deaths in fighting
+    about: Deaths in battles, bombings and killings of civilians in the last 30 days (the larger of UCDP's and ACLED's counts).
+    weight: 1
+    scale: log
+    cap: 3000
+    jump: {ratio: 1.5, min: 10}        # this week at least 1.5 times the weekly average before, and 10 or more
+  - id: unrest
+    name: Protests and riots
+    about: Protests and riots ACLED recorded in the last 30 days.
+    weight: 1
+    scale: log
+    cap: 600
+    jump: {ratio: 1.5, min: 10}
+  - id: outages
+    name: Internet outages
+    about: Internet outages (IODA, KeepItOn) that began in the last 30 days.
+    weight: 1
+    scale: log
+    cap: 6
+    jump: {ratio: 2, min: 1}
+  - id: advisories
+    name: Travel advice
+    about: The strictest of New Zealand's, Australia's, the UK's and the US's travel advice (1 normal to 4 do not travel).
+    weight: 1
+    scale: steps
+    steps: {0: 0, 1: 0, 2: 3.3, 3: 6.7, 4: 10}
+    jump: {raised: true}               # any register raised its level this week
+  - id: news
+    name: News volume
+    about: News items naming the country in the last 7 days against its usual week (Wikipedia Current events, feeds, GDELT spikes).
+    weight: 1
+    scale: log
+    cap: 4                             # 4 times the usual week or more is 10 (the value is the ratio less 1)
+    jump: {ratio: 2, min: 3}
+  - id: crisiswatch
+    name: CrisisWatch
+    about: Crisis Group's latest monthly rating (deteriorated or alert 10, unchanged 5, improved 3, not listed 0).
+    weight: 1
+    scale: steps
+    steps: {deteriorated: 10, risk_alert: 10, unchanged: 5, improved: 3, resolution_opportunity: 2}
+    jump: {rating: [deteriorated, risk_alert]}

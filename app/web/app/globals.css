@@ -2116,3 +2116,26 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .cmdk-label { white-space: nowrap; }
 .cmdk-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmdk-foot { margin: 0; }
+
+/* Stress now card and table. */
+.stress-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stress-score { font-size: 2em; font-weight: 700; }
+.stress-flag { margin-left: 8px; background: #ffd84a; color: #101418; border-radius: 99px; padding: 0 8px; font-weight: 600; }
+.stress-parts { display: grid; gap: 4px; margin-top: 6px; }
+.stress-part { display: grid; grid-template-columns: minmax(120px, 1.2fr) 2fr minmax(70px, 1fr); gap: 8px; align-items: center; }
+.stress-bar { height: 8px; background: var(--grid); border-radius: 3px; overflow: hidden; display: block; }
+.stress-bar > span { display: block; height: 100%; }
+
+/* What if it's cut. */
+.whatif-bars { display: grid; gap: 3px; margin-top: 6px; }
+.whatif-row { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr 48px minmax(0, 2fr); gap: 8px; align-items: center; }
+.whatif-with { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .whatif-row { grid-template-columns: minmax(90px, 1fr) 2fr 44px; } .whatif-with { display: none; } }
+
+/* Look closer: street photos and radio in map popups, passes table */
+.map-photo { margin: 6px 0; }
+.map-photo img { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 4px; background: var(--surface-2, #eee); }
+.map-photo figcaption { margin-top: 3px; }
+.radio-player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.radio-player button[aria-pressed="true"] { font-weight: 600; }
+table.passes tr.pass-visible td { font-weight: 600; }

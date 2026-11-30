@@ -1066,3 +1066,97 @@ live_weather_warnings:
       fields:
         - ["s", "Severity: 1 minor, 2 moderate, 3 severe, 4 extreme", "", "3"]
         - ["capURL", "The warning's CAP file under /v2/cap-alerts/", "", "kz-kazhydromet-en/..."]
+
+live_street_photos:
+  explain: >-
+    Panoramax is a shared, open archive of street-level photos (OpenStreetMap France runs the main one; other
+    instances join a federation). Mapillary is Meta's collection, strongest in New Zealand. While the map's
+    Street photos layer is on and the map is zoomed in to about a town, the app asks each for the photos in the
+    small area in view (Mapillary only when MAPILLARY_TOKEN is set), keeps the answer ten minutes and saves
+    nothing. A click shows the photo itself from the service, with which way it faces and when it was taken.
+  ask: >-
+    GET https://api.panoramax.xyz/api/search?bbox=<west>,<south>,<east>,<north>&limit=200;
+    GET https://graph.mapillary.com/images?bbox=...&fields=id,geometry,thumb_1024_url,captured_at,compass_angle
+  sign_in: Panoramax needs no key. Mapillary takes the client token as access_token in the address.
+  messages:
+    - name: Panoramax search (GeoJSON)
+      sample: |
+        {"features": [{"id": "6b1c...", "geometry": {"type": "Point", "coordinates": [174.763, -36.848]},
+          "properties": {"datetime": "2025-03-02T01:12:40Z", "view:azimuth": 92},
+          "assets": {"thumb": {"href": "https://.../thumb.jpg"}, "sd": {"href": "https://.../sd.jpg"}}}]}
+      fields:
+        - ["properties/datetime", "When the photo was taken", "date and time", "2025-03-02T01:12:40Z"]
+        - ["properties/view:azimuth", "Which way the camera faced", "degrees from north", "92"]
+        - ["assets/sd/href", "The photo", "", "https://.../sd.jpg"]
+
+live_wildlife:
+  name: iNaturalist (wildlife seen lately)
+  site: https://www.inaturalist.org/
+  unlocks: The map's Wildlife seen lately layer.
+  limits: iNaturalist asks for about one request a second at most; the app asks only for the area in view and keeps each answer ten minutes.
+  licence: Each photo and record carries its observer's own licence (most CC BY-NC); credited in the popup
+  explain: >-
+    iNaturalist collects photos of plants and animals that people take and others help name. The app asks for
+    the last 48 hours' research-grade and needs-ID observations in the area in view (whales and dolphins over
+    seven days, as they are seldom seen), animals only unless plants are switched on in Settings. Rare and
+    threatened species have their spot blurred by iNaturalist, and the app shows them where iNaturalist puts them.
+  ask: GET https://api.inaturalist.org/v1/observations?swlat=..&swlng=..&nelat=..&nelng=..&d1=<date>&iconic_taxa=Aves,Mammalia,...&per_page=200
+  sign_in: No key.
+  messages:
+    - name: Observation
+      sample: |
+        {"results": [{"id": 251234567, "observed_on": "2026-11-29", "location": "-36.85,174.76", "obscured": false,
+          "taxon": {"preferred_common_name": "Tūī", "name": "Prosthemadera novaeseelandiae", "iconic_taxon_name": "Aves"},
+          "photos": [{"url": "https://.../square.jpg", "attribution": "(c) someone, some rights reserved (CC BY-NC)"}]}]}
+      fields:
+        - ["taxon/iconic_taxon_name", "The group (birds, mammals, ...)", "", "Aves"]
+        - ["location", "lat,lon", "degrees", "-36.85,174.76"]
+        - ["obscured", "Whether the spot is blurred", "", "false"]
+
+live_satellites:
+  name: CelesTrak (satellite orbits)
+  site: https://celestrak.org/
+  unlocks: The map's Satellites now layer and the Space stations overhead tab on the Solar system page.
+  limits: CelesTrak asks that each list be read at most every two hours; the app reads each group twice a day.
+  licence: Free to use; orbits from the US Space Force's public catalogue
+  explain: >-
+    CelesTrak publishes the orbit of every tracked satellite as a set of numbers (mean elements) that a standard
+    model, SGP4, turns into a position for any moment. The app reads the groups it shows (space stations,
+    navigation, weather, Earth imaging, and Starlink if switched on) twice a day and works out every
+    satellite's place here, every ten seconds while the layer is on, and the passes over a city for the next three days.
+    Positions drift as the elements age, by a few kilometres a day.
+  ask: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json
+  sign_in: No key.
+  messages:
+    - name: Orbit elements (one satellite)
+      sample: |
+        {"OBJECT_NAME": "ISS (ZARYA)", "NORAD_CAT_ID": 25544, "EPOCH": "2026-11-29T12:00:00.000",
+         "MEAN_MOTION": 15.5, "ECCENTRICITY": 0.0004, "INCLINATION": 51.64, "RA_OF_ASC_NODE": 120.1,
+         "ARG_OF_PERICENTER": 80.2, "MEAN_ANOMALY": 280.0, "BSTAR": 0.0002}
+      fields:
+        - ["OBJECT_NAME", "The satellite's name", "", "ISS (ZARYA)"]
+        - ["EPOCH", "When the elements were measured", "date and time", "2026-11-29T12:00:00"]
+        - ["MEAN_MOTION", "Orbits a day", "revolutions per day", "15.5"]
+
+live_radio:
+  name: Radio Browser (world radio stations)
+  site: https://www.radio-browser.info/
+  unlocks: The map's World radio layer.
+  limits: A free community list; the app reads the stations with a place once a week (about 10 MB) and keeps them in var\live\radio.
+  licence: Public domain list; each station's stream is its own
+  explain: >-
+    Radio Browser is a community-kept list of internet radio stations with their stream addresses, country,
+    language, tags and, for many, a map position. The app reads that list once a week and shows the stations with
+    a position. Nothing plays by itself: a station's stream is opened by your browser only when you press Play
+    in its card, one station at a time, and it stops when the card closes or you leave the tab.
+  ask: GET https://de1.api.radio-browser.info/json/stations/search?has_geo_info=true&hidebroken=true&limit=100000
+  sign_in: No key; the app sends a plain User-Agent as the service asks.
+  messages:
+    - name: Station
+      sample: |
+        {"stationuuid": "9617a958-...", "name": "RNZ National", "url_resolved": "https://.../national.mp3",
+         "geo_lat": -41.29, "geo_long": 174.78, "countrycode": "NZ", "tags": "news,talk", "codec": "MP3", "bitrate": 128, "hls": 0}
+      fields:
+        - ["url_resolved", "The stream address", "", "https://.../national.mp3"]
+        - ["geo_lat / geo_long", "Where the station is", "degrees", "-41.29"]
+        - ["hls", "1 when the stream is HLS (some browsers cannot play it)", "", "0"]

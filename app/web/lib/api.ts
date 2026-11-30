@@ -421,7 +421,15 @@ export type Settings = {
   timezones_fetch: boolean; // timezone-boundary-builder time zone outlines
   energy_infrastructure_fetch: boolean; // GEM pipelines and LNG terminals
   live_planes: boolean; // the map's Planes now layer
+  gps_jamming: boolean; // count planes reporting poor GPS accuracy (adsb.lol) every half hour
   plane_emergencies: boolean; // ring planes squawking 7700/7600/7500 and log them
+  street_photos: boolean; // the map's Street photos layer (Panoramax, Mapillary with a token)
+  wildlife_live: boolean; // the map's Wildlife seen lately layer (iNaturalist)
+  wildlife_plants: boolean; // ...plants and fungi too
+  satellites_on: boolean; // Satellites now layer and the passes card (CelesTrak)
+  satellites_starlink: boolean; // ...Starlink too
+  radio_on: boolean; // the map's World radio layer (Radio Browser)
+  datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly
   weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ
   advisories_on: boolean; // read the NZ/AU/UK/US travel advisory registers daily

@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import HTTPException, Query
 
 from worldmodel_api import osint, userdata, weapons
-from worldmodel_api.core import api, rows, split
+from worldmodel_api.core import _build_id, api, rows, split
 from worldmodel_api.routes.disease import events
 
 
@@ -25,6 +25,26 @@ def osint_country(entity_id: str, months: int = Query(24, ge=3, le=240)):
     """A country month by month: deaths in fighting (UCDP and ACLED, apart), protests and riots, internet outages,
     sanctions newly listed, and the CrisisWatch rating, with months where the rating and events disagree."""
     return osint.country_months(rows, entity_id, months)
+
+
+@api.get("/stress")
+def stress_now():
+    """Country stress now: a 0-10 score per country from deaths in fighting, protests and riots, internet
+    outages, travel advice, news volume and CrisisWatch (contract stress_now.yaml), each part shown, the
+    change on a week before, and which parts jumped this week ('together' when three or more did)."""
+    from worldmodel_api import stress
+
+    return stress.STRESS.get(rows, _build_id())
+
+
+@api.get("/stress/{entity_id}")
+def stress_one(entity_id: str):
+    """One country's stress now, its parts and rank (null when nothing is recorded for it)."""
+    from worldmodel_api import stress
+
+    got = stress.STRESS.get(rows, _build_id())
+    row = next((r for r in got["countries"] if r["entity_id"] == entity_id.upper()), None)
+    return {**{k: v for k, v in got.items() if k != "countries"}, "of": len(got["countries"]), "row": row}
 
 
 @api.get("/osint/crisiswatch-month")

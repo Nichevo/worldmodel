@@ -338,6 +338,21 @@ def city_scores() -> dict:
 
 @lru_cache
 @lru_cache
+def stress_now() -> dict:
+    """Country stress now (stress_now.yaml): its parts with their scales, caps and weights, the days
+    looked at, and how many parts must jump in one week for the 'jumping together' flag."""
+    data = _yaml("stress_now.yaml") or {}
+    return {"window_days": int(data.get("window_days", 30)), "together": int(data.get("together", 3)), "parts": data.get("parts") or []}
+
+
+@lru_cache
+def whatif() -> dict:
+    """'What if it's cut' (whatif.yaml): for each chokepoint, the routes through it as two weighted sides."""
+    data = _yaml("whatif.yaml") or {}
+    return data.get("chokepoints") or {}
+
+
+@lru_cache
 def beginnings() -> dict:
     """Religions, writing systems and languages typed in with a year and a place, and which
     borders a ruler's state counts for (beginnings.yaml)."""

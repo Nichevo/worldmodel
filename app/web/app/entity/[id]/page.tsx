@@ -23,6 +23,8 @@ import VotersCard from "@/components/VotersCard";
 import VotingCard from "@/components/VotingCard";
 import BetweenCard from "@/components/BetweenCard";
 import AdvisoriesCard from "@/components/AdvisoriesCard";
+import StressCard from "@/components/StressCard";
+import { WhatIfCountry } from "@/components/WhatIfView";
 import CrisisWatchCard from "@/components/CrisisWatchCard";
 import FightingCard from "@/components/FightingCard";
 import MilitaryCard from "@/components/MilitaryCard";
@@ -178,6 +180,8 @@ export default function EntityPage() {
     { key: "nature", title: "Nature", section: "climate", on: !isGroup, el: <NatureCard entity={e} name={nm} /> },
     { key: "voting", title: "UN voting", section: "world", on: !isGroup, el: <VotingCard entity={e} name={nm} /> },
     { key: "between", title: "Between countries", section: "world", on: !isGroup || e === "eu", el: <BetweenCard entity={e} name={nm} /> },
+    { key: "stress", title: "Stress now", section: "world", on: !isGroup, el: <StressCard entity={e} name={nm} /> },
+    { key: "whatif", title: "Trade through chokepoints", section: "world", on: !isGroup, el: <WhatIfCountry entity={e} name={nm} /> },
     { key: "advisories", title: "Travel advice", section: "world", on: !isGroup, el: <AdvisoriesCard entity={e} name={nm} /> },
     { key: "crisiswatch", title: "CrisisWatch", section: "world", on: !isGroup, el: <CrisisWatchCard entity={e} name={nm} /> },
     { key: "fighting", title: "Fighting, unrest and outages", section: "world", on: !isGroup, el: <FightingCard entity={e} name={nm} /> },

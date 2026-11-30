@@ -83,6 +83,9 @@ async def lifespan(_app: FastAPI):
         flightlists.COLLECTOR.start(local.load_settings)
         roads.COLLECTOR.start(local.load_settings)
         trains.TRAINS.start(local.load_settings)
+        from worldmodel_api import gpsjam
+
+        gpsjam.JAM.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Congestion tab says what is wrong
         pass
     starter = threading.Timer(30, _tiles_starter)  # the starter map copies, once, after the app is up
