@@ -1283,3 +1283,50 @@ watch_slicks:
     can look the same, so each slick shows how sure the model was, and whether someone at SkyTruth checked it.
   ask: 'GET https://api.cerulean.skytruth.org/collections/public.slick_plus/items?bbox=..&datetime=<from>/<to>&limit=500'
   sign_in: No key.
+
+watch_fields:
+  name: Microsoft Planetary Computer (Sentinel-2 field greenness)
+  site: https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a
+  unlocks: Spotting > Field watch and map layer Watched fields.
+  limits: No key. A field reads about 200 pictures the first time (two small requests each), then only new ones every few days.
+  licence: Copernicus Sentinel data (free and open)
+  explain: >-
+    For each field the app searches Planetary Computer's catalogue for Sentinel-2 L2A pictures over it (whole-picture
+    cloud under 70%), keeps one a day (the clearest), and for the past three years one per ten days. For each picture
+    it asks the statistics service for the field's scene classes (to see how much of the field is clear) and, when at
+    least 80% is clear, the field's mean greenness from the red and near-infrared bands.
+  ask: >-
+    POST https://planetarycomputer.microsoft.com/api/stac/v1/search with {"collections": ["sentinel-2-l2a"],
+    "intersects": <field>, "datetime": "<from>/<to>", "query": {"eo:cloud_cover": {"lt": 70}}}, then POST
+    https://planetarycomputer.microsoft.com/api/data/v1/item/statistics?collection=sentinel-2-l2a&item=<id>&assets=SCL&categorical=true
+    and ...&assets=B04&assets=B08&asset_as_band=true&expression=(B08-B04)/(B08+B04) with the field as a GeoJSON Feature.
+  sign_in: No key.
+  fields:
+    - [properties.statistics.SCL_b1.histogram, "counts of pixels per scene class (4 plants, 5 bare soil, 6 water, 8-10 cloud)", count, "[[19, 321, 182], [2, 4, 5]]"]
+    - [properties.statistics.<expression>.mean, "mean greenness (NDVI) over the field", ratio, "0.62"]
+watch_forest:
+  name: Global Forest Watch map tiles (plant loss alerts, tree cover loss)
+  site: https://www.globalforestwatch.org/map/
+  unlocks: Map layers Forest and plant loss alerts, and Tree cover lost each year.
+  limits: No key. Map pictures read while the layers are on, not saved.
+  licence: CC BY 4.0 (UMD GLAD, WUR RADD, Hansen/UMD/Google/USGS/NASA)
+  explain: >-
+    Global Forest Watch draws its alert and loss layers as ready-coloured map pictures for a date range. The map asks
+    for the integrated DIST alerts from 90 days ago to now, and for tree cover lost from 2001 on, straight from their
+    tile server.
+  ask: 'GET https://tiles.globalforestwatch.org/gfw_integrated_dist_alerts/latest/dynamic/{z}/{x}/{y}.png?start_date=<day>&render_type=true_color'
+  sign_in: No key.
+linz_data:
+  name: LINZ Data Service (NZ Building Outlines counts)
+  site: https://data.linz.govt.nz/layer/101290-nz-building-outlines/
+  unlocks: Spotting > Buildings and land, New Zealand buildings per district.
+  limits: Free key (LINZ_DATA_API_KEY). Two counting requests per district, a second apart, when you press Count now.
+  licence: CC BY 4.0, Toitū Te Whenua LINZ
+  explain: >-
+    The app asks LINZ's web feature service how many outlines match a district (and how many were added or changed in
+    the last 12 months) without downloading any of them, and keeps one reading a month so a district's growth builds up.
+  ask: >-
+    GET https://data.linz.govt.nz/services;key=<key>/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=layer-101290&resultType=hits&cql_filter=territorial_authority='Selwyn District'
+  sign_in: The key is part of the address (services;key=...).
+  fields:
+    - [numberMatched, "outlines matching the filter", count, "41250"]

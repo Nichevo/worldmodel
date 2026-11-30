@@ -435,6 +435,13 @@ export type Settings = {
   watch_dark_port_km: number; // ...when last heard more than this far from a port
   watch_disasters: boolean; // the Events list and map layer (GDACS, Copernicus EMS)
   watch_slicks: boolean; // possible oil slicks (SkyTruth Cerulean)
+  watch_buildings: boolean; // possible new buildings, buildings gone and new bare ground (Esri yearly land cover)
+  watch_linz_outlines: boolean; // NZ buildings per district from LINZ outlines (needs LINZ_DATA_API_KEY)
+  watch_fields: boolean; // field watch (Sentinel-2 greenness through Planetary Computer)
+  watch_fields_max: number; // at most this many fields
+  watch_fields_days: number; // fields read again after this many days
+  watch_forest_alerts: boolean; // forest loss alert and tree cover loss layers (Global Forest Watch tiles)
+  renewables_fetch: boolean; // refresh reads Global Renewables Watch (solar farms and wind turbines)
   datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly
   weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ

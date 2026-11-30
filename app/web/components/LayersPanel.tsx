@@ -277,6 +277,18 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         maxzoom: 18, over: true, opacity: 0.9 });
       legend.push({ label: "Traffic now: green flowing, orange slow, red queuing (TomTom)", color: "#e03131", shape: "dot" });
     }
+    // Global Forest Watch: plant loss alerts (last 90 days) and tree cover lost each year.
+    if (on("Ò") && st.watch_forest_alerts !== false) {
+      const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
+      rasters.push({ tiles: `https://tiles.globalforestwatch.org/gfw_integrated_dist_alerts/latest/dynamic/{z}/{x}/{y}.png?start_date=${since}&render_type=true_color`,
+        attribution: "Plant loss alerts: Global Forest Watch (UMD GLAD DIST and WUR RADD)", maxzoom: 12, over: true, opacity: 0.9 });
+      legend.push({ label: "Trees or plants lost in the last 90 days (Global Forest Watch alerts; darker: surer)", color: "#dc6699", shape: "dot" });
+    }
+    if (on("Ó") && st.watch_forest_alerts !== false) {
+      rasters.push({ tiles: "https://tiles.globalforestwatch.org/umd_tree_cover_loss/latest/dynamic/{z}/{x}/{y}.png?start_year=2001&render_type=true_color",
+        attribution: "Tree cover loss: Hansen/UMD/Google/USGS/NASA, Global Forest Watch", maxzoom: 12, over: true, opacity: 0.85 });
+      legend.push({ label: "Tree cover lost since 2001 (trees over 30% cover; includes forestry harvest)", color: "#e45796", shape: "dot" });
+    }
     // Worked out here: land change and water from the pictures, and what local AI scans spotted.
     if (on("8")) {
       const lc = changeLayer(st);
@@ -339,7 +351,7 @@ const LOOKS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landc
   { id: "landcover", label: "Land cover", gives: "What covers the ground at 10 m: trees, grass, crops, built-up land, water (ESA WorldCover)." },
 ];
 // Read from the internet while on (marked "live" in the list).
-const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events"]);
+const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events", "building_changes", "watched_fields"]);
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
@@ -447,6 +459,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       if (m.id === "tree_height") return { ok: true, why: "", source: "NASA GIBS (GEDI), read from the internet" };
       if (m.id === "land_change") return { ok: true, why: "", source: "Worked out here from the land cover maps (Esri or ESA), read from the internet; kept once worked out" };
       if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
+      if (m.id === "forest_alerts" || m.id === "tree_loss") return s.watch_forest_alerts === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+        : { ok: true, why: "", source: "Global Forest Watch map tiles, read from the internet (no key)" };
       if (m.id === "road_traffic") return !s.road_traffic_live ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
         : { ok: true, why: "", source: "TomTom traffic flow, read from the internet while on, not saved (needs TOMTOM_API_KEY)" };
       if (m.id === "sector_routes") return { ok: true, why: "", source: "CEPII BACI trade by partner, for the sector the map shows (pick one under Sectors in the drop-down)" };
@@ -473,6 +487,10 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: true, why: "", source: "Worked out here from the ships this app saved (aisstream and Open Waters)" };
     if (m.id === "oil_slicks") return s.watch_slicks === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
       : { ok: true, why: "", source: "SkyTruth Cerulean, asked once per area every 6 hours (it can be slow)" };
+    if (m.id === "building_changes") return s.watch_buildings === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+      : { ok: true, why: "", source: "Worked out here from Esri's yearly land cover maps, for the areas you looked at on Spotting > Buildings and land" };
+    if (m.id === "watched_fields") return s.watch_fields === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+      : { ok: true, why: "", source: "Your fields on Spotting > Field watch, read from Sentinel-2 every few days" };
     if (m.id === "disaster_events") return s.watch_disasters === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
       : { ok: true, why: "", source: "GDACS and Copernicus EMS, read hourly while on" };
     if (m.id === "radio") return s.radio_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }

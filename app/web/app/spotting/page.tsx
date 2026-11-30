@@ -17,15 +17,17 @@ import {
 import ThenNow from "@/components/ThenNow";
 import DarkShipsTab from "@/components/DarkShipsTab";
 import EventsTab from "@/components/EventsTab";
+import FieldWatchTab from "@/components/FieldWatchTab";
+import LandWatchTab from "@/components/LandWatchTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
 
 // Spotting: layers the app works out itself from the satellite pictures and land cover maps,
 // and local AI looking at the pictures.
 
-type Tab = "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events";
+type Tab = "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields";
 const TABS: [Tab, string][] = [["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land change"], ["water", "Water gained and lost"],
-  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"]];
+  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["land", "Buildings and land"], ["fields", "Field watch"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
@@ -40,6 +42,8 @@ const INTRO: Record<Tab, string> = {
   scans: "Your local AI looks at an area square by square (about 4-5 km each) for the things you tick, or checks the map's own places (power plants, airports …) against the picture. Scans run in the background, one at a time, only when you start them, and can be paused. What they report is map layer 0, Spotted by AI; mark each find right or wrong and the hit rates show how far to trust it.",
   darkships: "Possible dark ships: boats seen on Sentinel-1 radar (Global Fishing Watch's detections) that no ship's position report explains, and ships whose reports stopped at sea for hours while ships around them were still heard. These are possibilities, not findings: a spot can be a small boat that never needs to report, an oil rig or a false echo, and a silence can be a gap in receiver cover. Each has a confidence and the reasons for it. Map layers Ë and Ì show the same.",
   events: "Disasters and other big events from Copernicus Emergency Management (with their mapped damage, flood and burnt areas) and GDACS, with satellite pictures from before and after: Sentinel-2, Sentinel-1 radar (sees through cloud), NASA's daily picture and night lights (power cuts show as lights going out). UNOSAT and Maxar Open Data are linked where they cover the event. What changed? gives both pictures to your local AI. Map layers Í (events) and Î (possible oil slicks) show the same.",
+  land: "Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites) in an area of up to about 30 km across, worked out from Esri's yearly 10 m land cover maps since 2017, with built-up land each year. Each change says when it first held, how long it has held, its size and how sure to be; check it in the Then and now pictures and mark it. In New Zealand, buildings in LINZ's outlines are counted per district too. Map layers Ï, Ò (forest loss alerts), Ó (tree cover lost) and Ô (solar farms and wind turbines) go with it.",
+  fields: "Add fields (click the middle of one on the map) and the app reads how green each is in every clear Sentinel-2 picture, this year against the same weeks of the three years before, and flags fields that look bare, greener than usual, or suddenly cut or harvested. Read again every few days while the app runs. Map layer Ð shows your fields.",
 };
 const ha = (v: number) => (v >= 1e5 ? `${Math.round(v / 100).toLocaleString()} km²` : `${Math.round(v).toLocaleString()} ha`);
 const mins = (n: number) => (n < 90 ? `${Math.max(1, Math.round(n))} min` : `${(n / 60).toFixed(n < 600 ? 1 : 0)} hours`);
@@ -485,6 +489,8 @@ function SpottingView() {
       {tab === "ask" && <AskTab models={models} />}
       {tab === "scans" && <ScansTab terms={terms} models={models} />}
       {tab === "darkships" && <DarkShipsTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
+      {tab === "land" && <LandWatchTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
+      {tab === "fields" && <FieldWatchTab focus={params.get("field")} />}
       {tab === "events" && <EventsTab model={models?.ask}
         start={at || params.get("event") || params.get("day") ? { lon: at?.lon, lat: at?.lat, day: params.get("day") ?? undefined, event: params.get("event") ?? undefined } : undefined} />}
     </div>

@@ -1,5 +1,6 @@
-// Satellite watches (Spotting > Dark ships, Disasters and events): possible dark ships, ships gone
-// silent at sea, disasters and events with before and after pictures, and your marks on the finds.
+// Satellite watches (Spotting > Dark ships, Disasters and events, Buildings and land, Field watch):
+// possible dark ships, ships gone silent at sea, disasters and events with before and after pictures,
+// possible new buildings and bare ground, your fields' greenness, and your marks on the finds.
 
 import { get, send } from "@/lib/api";
 import { openAsk, toast, type AskPart } from "@/lib/ai";
@@ -21,7 +22,8 @@ const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3]
 export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
 export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
 export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
-export const setWatchMark = (kind: "radar" | "dark" | "slick" | "event", id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
+export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field";
+export const setWatchMark = (kind: MarkKind, id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
   send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
 
 // ----------------------------------------------------------------------------- disasters and events
@@ -90,6 +92,31 @@ export async function askEventChange(lon: number, lat: number, zoom: number, a: 
       + "landslides, smoke, lights out? Say roughly how much of the picture each covers and how sure you are. Say if the pictures differ only in cloud, "
       + "season, light or detail, and don't claim damage you can't see." });
 }
+
+// ----------------------------------------------------------------------------- buildings and land
+export type LandPatch = { id: string; kind: "built" | "gone" | "bare"; label: string; lon: number; lat: number; ha: number; year: number; years_held: number;
+  was: string | null; confidence: Confidence; reasons: string; colour: string };
+export type LandLook = { state: "done" | "working" | "failed" | "too_big" | "off"; error?: string; done?: number; of?: number;
+  box?: number[]; squares?: number; read?: number; missing?: number; years?: { year: number; built_ha: number; added_ha: number | null }[];
+  patches?: LandPatch[]; counts?: Record<string, number>; worked_out?: string; attribution?: string };
+export const landLook = (b: number[]) => get<LandLook>("/watch/land", box(b.map((v) => Math.round(v * 1000) / 1000)));
+export type LinzRow = { district: string; day: string; total: number | null; changed_12m: number | null; year_ago: number | null; growth: number | null;
+  history: { day: string; total: number | null }[] };
+export const linzBuildings = (start = false) =>
+  get<{ rows: LinzRow[]; checked: string | null; state: string; has_key: boolean; error?: string; attribution?: string }>("/watch/linz-buildings", start ? { start: "true" } : {});
+
+// ----------------------------------------------------------------------------- field watch
+export type FieldFlag = { flag: "bare" | "greener" | "drop"; label: string; confidence: Confidence; reasons: string };
+export type FieldRow = { id: string; name: string; lon: number; lat: number; ha: number; added: string; geometry: GeoJSON.Polygon; checked: string | null;
+  last: string | null; latest: { day: string; ndvi: number; usual: number | null } | null; flags: FieldFlag[]; note: string | null; clear: number; cloudy: number };
+export type FieldDetail = FieldRow & { line: { day: string; ndvi: number; usual: number | null }[]; past: { day: string; ndvi: number }[]; years_past: number;
+  error?: string | null; attribution: string };
+export const fieldList = () => get<{ fields: FieldRow[]; working: string | null; note?: string; attribution?: string }>("/watch/fields");
+export const fieldDetail = (id: string) => get<FieldDetail>(`/watch/fields/${encodeURIComponent(id)}`);
+export const addField = (body: { name: string; lon: number; lat: number; metres: number }) => send<FieldRow>("POST", "/watch/fields", body);
+export const checkField = (id: string) => send<{ started: boolean }>("POST", `/watch/fields/${encodeURIComponent(id)}/check`);
+export const renameField = (id: string, name: string) => send<FieldRow>("PATCH", `/watch/fields/${encodeURIComponent(id)}`, { name });
+export const removeField = (id: string) => send<{ removed: string }>("DELETE", `/watch/fields/${encodeURIComponent(id)}`);
 
 // Words for a confidence.
 export const CONF_LABEL: Record<Confidence, string> = { high: "High", medium: "Medium", low: "Low" };
