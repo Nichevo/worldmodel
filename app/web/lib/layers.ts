@@ -640,7 +640,7 @@ export const LAYER_STYLE: Record<string, Style> = {
     legend: "Ship seen by radar satellite (Global Fishing Watch, 3+ days old): grey had AIS; orange, possibly dark (deeper orange: surer)", swatch: () => "#e8590c", dot: true,
     fetch: "live", every: 3600, click: "here",
     paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification,
-      "circle-radius": ["case", ["get", "matched"], zoomWidth(1.8, 4), zoomWidth(3, 7)] as unknown as ExpressionSpecification,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, ["case", ["get", "matched"], 1.8, 3], 5, ["case", ["get", "matched"], 4, 7]] as unknown as ExpressionSpecification,
       "circle-opacity": ["case", ["get", "matched"], 0.55, 0.95] as unknown as ExpressionSpecification,
       "circle-stroke-color": "#ffffff", "circle-stroke-width": ["case", ["get", "matched"], 0, 1.2] as unknown as ExpressionSpecification }),
   },
