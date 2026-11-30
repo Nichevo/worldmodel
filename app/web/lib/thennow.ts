@@ -12,7 +12,7 @@ export type Dates = { lon: number; lat: number; nz: boolean; linz: Survey[]; lin
 export type WaybackVersion = { release: number; date: string };
 
 // One picture the slider can show.
-export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback"; label: string; year: number; ai: boolean;
+export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback" | "event"; label: string; year: number; ai: boolean;
   tiles: string; maxzoom: number; attribution: string; release?: number; date?: string };
 
 const origin = () => (typeof location !== "undefined" ? location.origin : "");

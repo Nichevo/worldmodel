@@ -270,6 +270,13 @@ SETTINGS: dict[str, object] = {
     "spot_ask_model": "",                # Ask the picture: a model that can see pictures; "" = your biggest one
     "spot_scan_model": "",               # Area scans: "" = your smallest (fastest) model that can see pictures
     "spot_min_sure": 0.6,                # Spotted by AI layer: show what the model was at least this sure of (0 to 1)
+    # Satellite watches (Spotting > Dark ships, Disasters and events; map layers Ë, Ì, Í, Î)
+    "watch_dark_ships": True,            # radar ship spots (Global Fishing Watch, needs GFW_API_TOKEN) and ships gone silent at sea (from saved ships)
+    "watch_optical_ships": False,        # ...also Sentinel-2 optical ship spots (smaller and wooden boats, daylight and clear sky only)
+    "watch_dark_hours": 12,              # a ship counts as gone silent after this many hours with nothing heard
+    "watch_dark_port_km": 20,            # ...if it was last heard more than this many km from any port
+    "watch_disasters": True,             # the Events list and map layer: GDACS orange and red events and Copernicus EMS maps
+    "watch_slicks": True,                # possible oil slicks found in radar pictures (SkyTruth Cerulean)
     # Then and now (Spotting page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)
@@ -440,7 +447,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
-          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20),
+          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500),
           "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),

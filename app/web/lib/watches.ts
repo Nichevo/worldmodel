@@ -1,0 +1,96 @@
+// Satellite watches (Spotting > Dark ships, Disasters and events): possible dark ships, ships gone
+// silent at sea, disasters and events with before and after pictures, and your marks on the finds.
+
+import { get, send } from "@/lib/api";
+import { openAsk, toast, type AskPart } from "@/lib/ai";
+import type { Source } from "@/lib/thennow";
+
+export type Confidence = "high" | "medium" | "low";
+type Fc<P> = { type: "FeatureCollection"; features: { type: "Feature"; geometry: { type: string; coordinates: number[] }; properties: P }[];
+  note?: string | null; error?: string; count?: number; attribution?: string };
+
+export type RadarSpot = { id: string; kind: "radar" | "optical"; when: string; length_m: number | null; speed_kn: number | null; score: number | null;
+  matched: boolean; gfw_matched: boolean | null; our_match: { mmsi: number; name: string | null; km: number; minutes: number } | null;
+  confidence: Confidence | null; reasons: string; others_near: number; name: string | null; mmsi: string | null; flag: string | null; colour: string; cell?: boolean; count?: number };
+export type Silence = { id: string; mmsi: number; name: string | null; last_heard: string; heard_again: string | null; jump_km: number | null;
+  silent_hours: number; others_near: number; confidence: Confidence; reasons: string; colour: string };
+export type Mark = { kind: string; mark: "yes" | "no"; at: string; confidence?: string; label?: string };
+export type WatchRate = { kind: string; confidence: string | null; yes: number; no: number; right_pct: number | null };
+
+const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3] });
+export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
+export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
+export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
+export const setWatchMark = (kind: "radar" | "dark" | "slick" | "event", id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
+  send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
+
+// ----------------------------------------------------------------------------- disasters and events
+export type EventRow = { source: "ems" | "gdacs"; id: string; label: string; name: string; kind: string; category?: string; when: string;
+  lon: number | null; lat: number | null; alert?: string; country?: string; iso3?: string; countries?: string[]; page?: string; about?: string;
+  closed?: boolean; severity?: string };
+export type EmsLayer = { id: string; what: string; label: string; draw: "fill" | "line" | "point"; colour: string; tiles: string; source_layer: string };
+export type EmsCount = { group: string; thing: string | null; total: number | string | null; affected: number | null; unit: string };
+export type EmsProduct = { type: string; label: string; monitoring: number; delivered: string; download: string | null;
+  pictures: { sensor: string; kind: string; detail: string; taken: string }[]; layers: EmsLayer[]; counts: EmsCount[] };
+export type EmsArea = { name: string; number: number; bbox: number[] | null; products: EmsProduct[] };
+export type Ems = { code: string; name: string; about: string; category: string; sub: string; event_time: string; when: string; gdacs: string | null;
+  countries: string[]; lon: number | null; lat: number | null; bbox: number[] | null; stats: Record<string, number | string>; areas: EmsArea[];
+  report: string | null; download_all: string | null; page: string; attribution: string };
+export type EventPicture = { id: string; kind: "sentinel-2" | "sentinel-1" | "truecolour" | "night"; side: "before" | "after"; when: string;
+  label: string; maxzoom: number; ai: boolean; attribution: string };
+export type Unosat = { id: string; title: string; when: string; countries: string[]; damage: boolean; page: string; files: { name: string; format: string; url: string }[] };
+
+export const eventList = (months = 6) => get<{ rows: EventRow[]; notes: string[]; attribution: string }>("/watch/events", { months });
+export const emsActivation = (code: string) => get<Ems>(`/watch/ems/${encodeURIComponent(code)}`);
+export const unosatList = (iso3?: string) => get<{ rows: Unosat[]; error?: string; attribution?: string }>("/watch/unosat", iso3 ? { country: iso3 } : {});
+export const maxarList = () => get<{ rows: { id: string; title: string; page: string }[]; error?: string }>("/watch/maxar");
+export const eventPictures = (lon: number, lat: number, day: string) =>
+  get<{ lon: number; lat: number; day: string; pictures: EventPicture[]; notes: string[] }>("/watch/pictures", { lon: lon.toFixed(3), lat: lat.toFixed(3), day });
+
+const origin = () => (typeof location !== "undefined" ? location.origin : "");
+
+// The pictures as sources for the Then and now slider.
+export function pictureSources(pics: EventPicture[]): Source[] {
+  return pics.map((p) => ({ id: `event:${p.id}`, kind: "event" as const, label: `${p.side === "before" ? "Before" : "After"} · ${p.label}`, year: +p.when.slice(0, 4),
+    ai: p.ai, tiles: `${origin()}/api/v1/watch/pic/{z}/{x}/{y}?src=${encodeURIComponent(p.id)}`, maxzoom: p.maxzoom, attribution: p.attribution, date: p.when }));
+}
+
+// The first pair: the clearest Sentinel-2 before and after (else radar, else NASA's daily picture).
+export function eventPair(pics: EventPicture[]): [string, string] | null {
+  const pick = (side: "before" | "after") => {
+    const mine = pics.filter((p) => p.side === side);
+    const order = ["sentinel-2", "sentinel-1", "truecolour", "night"];
+    for (const k of order) {
+      const ks = mine.filter((p) => p.kind === k);
+      if (ks.length) return side === "before" ? ks[ks.length - 1] : ks[0];
+    }
+    return null;
+  };
+  const a = pick("before"), b = pick("after");
+  return a && b ? [`event:${a.id}`, `event:${b.id}`] : null;
+}
+
+// What changed? with two event pictures: both pictures side by side to the Ask AI box.
+export async function askEventChange(lon: number, lat: number, zoom: number, a: Source, b: Source, about: string, model?: string | null) {
+  toast("Getting both pictures…");
+  let p: { picture: string; km: number };
+  try {
+    p = await send<{ picture: string; km: number }>("POST", "/watch/pair", { lon, lat, zoom: Math.round(zoom),
+      a: { id: a.id.replace(/^event:/, ""), label: a.label }, b: { id: b.id.replace(/^event:/, ""), label: b.label } });
+  } catch (e) {
+    toast(`No pictures: ${String((e as Error).message || e).replace(/^\d+: /, "")}`);
+    return;
+  }
+  const where = `${Math.abs(lat).toFixed(4)}°${lat < 0 ? "S" : "N"} ${Math.abs(lon).toFixed(4)}°${lon < 0 ? "W" : "E"}`;
+  const parts: AskPart[] = [{ key: "where", kind: "page", label: "The two pictures",
+    text: `Two satellite pictures of the same place side by side, about ${p.km} km across each, north up, centred at ${where}. LEFT (before): ${a.label}. RIGHT (after): ${b.label}.` },
+  { key: "event", kind: "data", label: "The event", text: about }];
+  openAsk({ title: `What changed? ${where}`, parts, picture: async () => p.picture, pictureTitle: "the two pictures", model: model ?? undefined, search: false,
+    question: "What changed between the left (before) and right (after) pictures that fits this event: flooding, burnt land, damaged or missing buildings, "
+      + "landslides, smoke, lights out? Say roughly how much of the picture each covers and how sure you are. Say if the pictures differ only in cloud, "
+      + "season, light or detail, and don't claim damage you can't see." });
+}
+
+// Words for a confidence.
+export const CONF_LABEL: Record<Confidence, string> = { high: "High", medium: "Medium", low: "Low" };
+export const confClass = (c: Confidence | null | undefined) => (c === "high" ? "conf-high" : c === "medium" ? "conf-medium" : "conf-low");
