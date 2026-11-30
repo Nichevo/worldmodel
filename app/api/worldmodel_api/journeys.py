@@ -98,8 +98,8 @@ def match_port(dest: str | None, index: dict) -> dict | None:
     return None
 
 
-def ship_journey(q: Q, ships, mmsi: int, hours: float = 72) -> dict:
-    track = ships.track(mmsi, hours)
+def ship_journey(q: Q, ships, mmsi: int, hours: float = 72, past: bool = False) -> dict:
+    track = ships.track(mmsi, hours, past=past)
     detail = ships.detail(mmsi) or {}
     port = match_port(detail.get("destination"), ports(q))
     sea = None  # the way by sea to the port, through the lanes and straits (seapath.py)
@@ -109,6 +109,7 @@ def ship_journey(q: Q, ships, mmsi: int, hours: float = 72) -> dict:
     return {"track": track, "sea_path": sea, "destination": detail.get("destination"), "eta": detail.get("eta"), "port": port,
             "came_from": detail.get("last_port"), "came_from_at": detail.get("last_port_at"),
             "from_time": track.get("from"), "now": [detail.get("lon"), detail.get("lat")] if detail.get("lat") is not None else None,
+            "track_source": track.get("source"), "track_credit": track.get("credit"), "track_error": track.get("error"),
             "note": None if track.get("points") else "No saved path yet: paths are saved while ships are collected (Settings > Transport)."}
 
 

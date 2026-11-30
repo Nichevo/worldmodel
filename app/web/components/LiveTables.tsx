@@ -44,6 +44,7 @@ type Ship = {
   last_port?: { name: string | null; country: string | null; locode: string | null } | null; last_port_at?: number | null; from_typed?: string | null;
   from_port?: { name: string | null; country: string | null; locode: string | null } | null;
   on_time?: OnTime | null; late_h?: number | null; eta_moved_h?: number | null; estimate_at?: number | null;
+  heard_via?: string | null;
 };
 type Airport = { name: string | null; iata: string | null; icao: string | null; city: string | null; country: string | null };
 const airport = (a?: Airport | null) => (a ? `${a.city || a.name || ""}${a.iata ? ` (${a.iata})` : ""}` : "");
@@ -346,16 +347,27 @@ export function Ships({ open, setOpen, init, box }: { open: string | null; setOp
   );
 }
 
+// Past track choices on a ship card: what was saved here (3 days), or Open Waters' history.
+const PAST_TRACK: [number, string][] = [[0, "Saved here (last 3 days)"], [1, "Open Waters: last day"], [7, "Open Waters: last 7 days"],
+  [30, "Open Waters: last 30 days"], [365, "Open Waters: last year"]];
+
 export function ShipCard({ id, onClose }: { id: string; onClose: () => void }) {
   const [s, setS] = useState<Ship | null>(null);
   const [j, setJ] = useState<Journey | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [past, setPast] = useState(0);
+  const [loadingPath, setLoadingPath] = useState(false);
   useEffect(() => {
     let live = true;
     get<Ship>(`/live/ships/detail/${encodeURIComponent(id)}`).then((x) => live && setS(x)).catch((e) => live && setErr(String(e.message ?? e)));
-    shipJourney(id).then((x) => live && setJ(x)).catch(() => {});
     return () => { live = false; };
   }, [id]);
+  useEffect(() => {
+    let live = true;
+    setLoadingPath(true);
+    shipJourney(id, past || undefined).then((x) => live && setJ(x)).catch(() => {}).finally(() => live && setLoadingPath(false));
+    return () => { live = false; };
+  }, [id, past]);
   const rows: [string, React.ReactNode][] = s ? [
     ["MMSI", s.id], ["IMO", s.imo ?? ""], ["Call sign", s.callsign ?? ""], ["Flag", s.flag ? `${s.flag} (${s.flag_code})` : ""],
     ["Kind", s.type ? `${s.type}${s.kind ? ` (AIS type ${s.kind})` : ""}` : "Not said yet"],
@@ -364,7 +376,7 @@ export function ShipCard({ id, onClose }: { id: string; onClose: () => void }) {
     ["Where", s.lat != null && s.lon != null ? `${s.lat.toFixed(3)}, ${s.lon.toFixed(3)}` : ""],
     ["Came from", s.last_port ? `${[s.last_port.name, s.last_port.country].filter(Boolean).join(", ")} (stopped there ${when(s.last_port_at)})` : s.from_typed ?? ""],
     ["Going to", [s.destination, s.eta ? `due ${s.eta}` : ""].filter(Boolean).join(", ")],
-    ["First seen", when(s.first_seen)], ["Last seen", when(s.last_seen)],
+    ["First seen", when(s.first_seen)], ["Last seen", when(s.last_seen)], ["Heard via", s.heard_via ?? ""],
   ] : [];
   return (
     <div className="find-big-back" onClick={onClose}>
@@ -377,6 +389,10 @@ export function ShipCard({ id, onClose }: { id: string; onClose: () => void }) {
               lines={j ? journeyLines(j, { lng: s.lon, lat: s.lat }, false) : null} />}
             <table className="small"><tbody>{rows.filter(([, v]) => v !== "" && v != null).map(([k, v]) => <tr key={k}><th style={{ textAlign: "left", paddingRight: 12 }}>{k}</th><td>{v}</td></tr>)}</tbody></table>
             <h3 className="small" style={{ marginBottom: 2 }}>Where from and to</h3>
+            <label className="small">Past track{" "}
+              <select value={past} onChange={(e) => setPast(Number(e.target.value))} aria-label="Past track">
+                {PAST_TRACK.map(([d, l]) => <option key={d} value={d}>{l}</option>)}
+              </select>{loadingPath && <span className="muted"> Loading…</span>}</label>
             {j ? journeyText(j, false).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>) : <p className="small muted">Loading…</p>}
             <SizePart id={id} />
             {s.group === "cargo" && <SchedulePart id={id} />}

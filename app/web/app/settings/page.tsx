@@ -566,6 +566,22 @@ export default function SettingsPage() {
         <NumberField label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={400} step={1}
           note="Older days of positions are deleted, and ships not seen in that time drop out of the table."
           save={(v) => save({ ships_keep_days: v })} />
+        <Toggle label="Ships from Open Waters AIS too" hint="Also take ships from Open Waters AIS (openwaters.io, free, no key), which merges the AISHub volunteer network, aisstream.io and the Norwegian and Finnish coast feeds. It fills areas aisstream hears badly: about 500 ships in the Persian Gulf against a handful from aisstream. Ships from both are merged by their MMSI (the newer report wins), and the map note credits Open Waters, as it asks. Works without an aisstream key too. Off: aisstream only, and Open Waters is never asked."
+          on={s.openwaters_ships} set={(v) => save({ openwaters_ships: v })} />
+        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Ask Open Waters for{" "}
+          <select value={s.openwaters_areas} onChange={(e) => save({ openwaters_areas: e.target.value as typeof s.openwaters_areas })} aria-label="Where Open Waters is asked">
+            <option value="gaps">The Gulf, Arabian Sea, Red Sea, Gulf of Aden and eastern Mediterranean every few minutes, plus the map view when zoomed in (the default)</option>
+            <option value="view">Only the map view, when zoomed in</option>
+          </select> <span className="muted">Open Waters answers at most 10 × 10 degrees at a time without an account, so a view bigger than about six of those is not asked (zoom in).</span></label>
+        <NumberField label="Ask Open Waters for those areas every" unit="minutes" value={s.openwaters_every_minutes} min={2} max={120} step={1}
+          note="Each time is about a dozen requests, one a second. Ships heard there are saved like the rest when ships are collected."
+          save={(v) => save({ openwaters_every_minutes: v })} />
+        <Toggle label="Fill in ship history from Open Waters" hint="Open Waters keeps every ship's past positions for up to a year. Once a minute, one cargo ship or tanker heard in the last two days gets its last 30 days (or the days of ships kept, if fewer) saved where nothing was saved here, and its port calls from before collecting began added to its schedule (which the on-time and port delay figures use). Each ship again after a week. Also a ship card's Past track asks for it. Needs Collect ships. Off: only what was heard here is saved."
+          on={s.openwaters_history} set={(v) => save({ openwaters_history: v })} />
+        <NumberField label="Fill in at most" unit="ships a day" value={s.openwaters_history_per_day} min={0} max={1440} step={10}
+          note="One request each. 0: none in the background (a ship card's Past track still asks)."
+          save={(v) => save({ openwaters_history_per_day: v })} />
+        <FillHistoryButton />
         <Toggle label="Size ships by length" hint="On the map, draw each ship's shape bigger the longer the ship (from the length it sends: boats up to about 60 m at the usual size, a 200 m ship one and a half times and a 400 m container ship twice as big). Ships that haven't sent their length are drawn at the usual size. Off: every ship the same size. Turn the Ships layer off and on again to see the change."
           on={s.ship_size_by_length} set={(v) => save({ ship_size_by_length: v })} />
         <Toggle label="Thin out ships when zoomed out" hint="Zoomed out (below about the size of a region), the map gets one ship per small square instead of every ship stacked on top of each other: a sanctioned one first, then one heard lately, then the longest. The map loads faster and stays smooth. Gives up: when zoomed out, ships close together show as one, and the map's count says how many are hidden. Zoom in, click a ship, or use the Ships table to see every ship and all its details. Off: every ship is sent at every zoom (up to 4,000)."
@@ -1749,4 +1765,23 @@ function Libraries() {
       ))}
     </section>
   );
+}
+
+// Fill in a few ships' history from Open Waters now, beside the slow background filling.
+function FillHistoryButton() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch("/api/v1/live/ships/fill-history?ships=10", { method: "POST" });
+      const b = await r.json();
+      setMsg(r.ok ? (b.ships ? `Filled in ${b.ships} ships (${Number(b.positions).toLocaleString()} positions). ${b.today} ships today, ${b.ships_total} in all.` : "No ships due: every cargo ship and tanker heard lately was filled in this week.")
+        : String(b.detail ?? `HTTP ${r.status}`));
+    } catch (e) {
+      setMsg(String((e as Error).message ?? e));
+    }
+    setBusy(false);
+  };
+  return <p className="small"><button className="small" disabled={busy} onClick={go}>{busy ? "Asking Open Waters…" : "Fill in 10 ships' history now"}</button>{msg && <span className="muted"> {msg}</span>}</p>;
 }

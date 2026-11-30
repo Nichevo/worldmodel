@@ -6,6 +6,9 @@ earlier days turned into YYYY-MM-DD.parquet (about a fifth of the size). Each sh
 most once every 10 minutes while moving and once an hour while still, which is enough for a
 track on the map and keeps a month of the South Pacific to tens of megabytes. Days older than
 the kept number of days are deleted.
+
+Positions filled in afterwards from Open Waters' history (fill) go to YYYY-MM-DD.fill.csv beside
+the day's own file, and are folded into that day's Parquet when the day is tidied.
 """
 
 from __future__ import annotations
@@ -26,6 +29,11 @@ STILL_KNOTS = 0.5
 LOOK_BACK = STILL_EVERY + 5 * 60  # how far before a time to look for a ship's last position
 FLUSH_EVERY = 2.0        # seconds: positions wait in memory at most this long before going to disk
 COLUMNS = "ts BIGINT, mmsi BIGINT, lat DOUBLE, lon DOUBLE, sog DOUBLE, heading DOUBLE, name VARCHAR, kind INTEGER"
+
+
+def _day_of(f: Path) -> str:
+    """The day a file holds (YYYY-MM-DD.csv, YYYY-MM-DD.parquet, YYYY-MM-DD.fill.csv)."""
+    return f.name[:10]
 
 
 def _day(ts: float) -> str:
@@ -88,6 +96,39 @@ class ShipStore:
                 raise
         return len(rows)
 
+    def fill(self, mmsi: int, points: list[tuple], name: str | None = None, kind: int | None = None) -> int:
+        """Save positions from before (ts, lon, lat, sog, heading, ...), oldest first, where none are
+        saved: skipping any within half an hour of a saved one, and at most one each 10 minutes while
+        moving or each hour while still (as add does). Returns how many were saved."""
+        if not points:
+            return 0
+        have = [r[0] for r in self.track(mmsi, points[0][0] - 1800, points[-1][0] + 1800)]
+        name = name or self.names.get(mmsi, "")
+        kind = kind or self.kinds.get(mmsi, "")
+        rows, last, j = [], None, 0
+        for p in points:
+            t, lon, lat, sog, heading = int(p[0]), p[1], p[2], p[3], p[4]
+            while j < len(have) and have[j] < t - 1800:
+                j += 1
+            if j < len(have) and abs(have[j] - t) <= 1800:
+                continue
+            moving = isinstance(sog, (int, float)) and sog >= STILL_KNOTS
+            if last is not None and t - last < (MOVING_EVERY if moving else STILL_EVERY):
+                continue
+            rows.append([t, mmsi, lat, lon, "" if sog is None else sog, "" if heading is None else heading, name or "", kind or ""])
+            last = t
+        if not rows:
+            return 0
+        by_day: dict[str, list] = {}
+        for r in rows:
+            by_day.setdefault(_day(r[0]), []).append(r)
+        with self.lock:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            for day, part in by_day.items():
+                with (self.folder / f"{day}.fill.csv").open("a", newline="", encoding="utf-8") as f:
+                    csv.writer(f).writerows(part)
+        return len(rows)
+
     def tidy(self, keep_days: int, now: float | None = None) -> None:
         """Turn finished days into Parquet and delete days older than keep_days. Run about hourly."""
         now = now or time.time()
@@ -100,7 +141,7 @@ class ShipStore:
         # The slow part (reading a day's CSV into Parquet) runs without the lock, so new positions
         # keep coming in; only the swap of the finished file is done holding it.
         for f in sorted(self.folder.glob("*.csv")):
-            if f.stem >= today:
+            if f.stem >= today or ".fill" in f.name:
                 continue
             out, tmp = f.with_suffix(".parquet"), f.with_suffix(".parquet.tmp")
             try:
@@ -114,10 +155,28 @@ class ShipStore:
             except Exception as exc:  # noqa: BLE001 - tried again next hour
                 tmp.unlink(missing_ok=True)
                 log.warning("ship store: could not compact %s: %s", f.name, exc)
+        # Filled-in positions join their day's Parquet once the day itself is done.
+        for f in sorted(self.folder.glob("*.fill.csv")):
+            day = _day_of(f)
+            if day >= today or (self.folder / f"{day}.csv").exists():
+                continue
+            pq, tmp = self.folder / f"{day}.parquet", self.folder / f"{day}.parquet.tmp"
+            try:
+                con = duckdb.connect()
+                old = f"SELECT * FROM read_parquet('{_q(pq)}') UNION ALL " if pq.exists() else ""
+                con.execute(f"COPY ({old}SELECT * FROM read_csv(?, header=false, columns={_cols()}, ignore_errors=true) ORDER BY mmsi, ts) "
+                            f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
+                con.close()
+                with self.lock:
+                    tmp.replace(pq)
+                    f.unlink()
+            except Exception as exc:  # noqa: BLE001 - tried again next hour
+                tmp.unlink(missing_ok=True)
+                log.warning("ship store: could not fold in %s: %s", f.name, exc)
         with self.lock:
             cutoff = _day(now - keep_days * 86400)
             for f in list(self.folder.glob("*.parquet")) + list(self.folder.glob("*.csv")):
-                if f.stem < cutoff:
+                if _day_of(f) < cutoff:
                     f.unlink(missing_ok=True)
 
     # ------------------------------------------------------------------ ship details
@@ -164,7 +223,7 @@ class ShipStore:
         if not self.folder.exists():
             return []
         lo, hi = _day(start), _day(end)
-        return [str(f) for f in sorted(self.folder.iterdir()) if f.suffix in (".csv", ".parquet") and lo <= f.stem <= hi]
+        return [str(f) for f in sorted(self.folder.iterdir()) if f.suffix in (".csv", ".parquet") and lo <= _day_of(f) <= hi]
 
     def _query(self, start: float, end: float, sql: str, params: list) -> list[tuple]:
         try:
@@ -223,8 +282,8 @@ class ShipStore:
             self.flush()
         except OSError as exc:
             log.warning("ship store: could not save: %s", exc)
-        files = [f for f in sorted(self.folder.glob("*")) if f.suffix in (".csv", ".parquet")] if self.folder.exists() else []
-        out = {"days": len({f.stem for f in files}), "bytes": sum(f.stat().st_size for f in files), "first": None, "last": None}
+        files = [f for f in sorted(self.folder.glob("*")) if f.suffix in (".csv", ".parquet") and f.name[:4].isdigit()] if self.folder.exists() else []
+        out = {"days": len({_day_of(f) for f in files}), "bytes": sum(f.stat().st_size for f in files), "first": None, "last": None}
         if files:
             try:
                 got = self._query(0, time.time() + 86400, "SELECT min(ts), max(ts), count(DISTINCT mmsi) FROM p", [])
