@@ -34,7 +34,7 @@ export default function GuidePage() {
         <h1>Source guide</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
           Every source the app reads: how it comes in, what it sends, and what is kept from it (tables, columns with their units,
-          example rows), with notes on its API. Written from the connector code and the warehouse, so it follows each update.{" "}
+          example rows), with notes on its API. Put together from the source list, the API register and the warehouse itself, so it follows each update.{" "}
           <a href="/api/v1/guide.md">Save the whole guide as Markdown</a>
         </p>
       </div>

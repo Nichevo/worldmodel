@@ -36,7 +36,7 @@ export default function GuideSourcePage() {
           {g.fetch.last_error && <> <span className="status warn" title={g.fetch.last_error}>last refresh failed</span></>}
         </p>
         <div className="tabs" role="tablist">
-          {TABS.map(([t, label]) => <button key={t} role="tab" aria-pressed={tab === t} onClick={() => pick(t)}>{label}</button>)}
+          {TABS.filter(([t]) => t !== "sends" || g.profile.files).map(([t, label]) => <button key={t} role="tab" aria-pressed={tab === t} onClick={() => pick(t)}>{label}</button>)}
         </div>
       </div>
       {tab === "about" && <About g={g} />}
@@ -54,7 +54,7 @@ function About({ g }: { g: GuideSource }) {
   const facts: [string, string][] = [
     ["Updates", s.cadence],
     ["Key", g.api.env.length ? g.api.env.join(", ") : g.how === "file" ? "None (a file you save)" : "None"],
-    ["Fetched", c.fetch_every_days ? `when ${c.fetch_every_days} day${c.fetch_every_days === 1 ? "" : "s"} old` : c.manual ? "from your file" : c.frozen ? "once (an archive)" : "every refresh"],
+    ["Fetched", c.fetch_every_days === undefined ? (g.how === "file" ? "from your file" : "on refresh") : c.fetch_every_days ? `when ${c.fetch_every_days} day${c.fetch_every_days === 1 ? "" : "s"} old` : c.manual ? "from your file" : c.frozen ? "once (an archive)" : "every refresh"],
     ["Rows kept", g.rows.toLocaleString("en")],
   ];
   return (
@@ -64,17 +64,16 @@ function About({ g }: { g: GuideSource }) {
           {facts.map(([k, v]) => <div key={k}><div className="small muted">{k}</div><b>{v}</b></div>)}
         </div>
       </div>
-      <div className="card">
+      {c.description && <div className="card">
         <h3>What it is</h3>
-        {c.description ? c.description.split("\n\n").map((p, i) => <p key={i} className="ink-2">{p}</p>)
-          : <p className="muted">No notes in the connector code yet (they appear after the next refresh or update.bat).</p>}
+        {c.description.split("\n\n").map((p, i) => <p key={i} className="ink-2">{p}</p>)}
         {c.module && <p className="caption">From the notes in the connector code, connectors/{c.module}.</p>}
-      </div>
+      </div>}
       <div className="card">
         <h3>API and download notes</h3>
         <dl className="guide-dl">
           <dt>Site</dt><dd>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.url}</a> : "–"}</dd>
-          <dt>Official docs</dt><dd>{s.docs_url ? <a href={s.docs_url} target="_blank" rel="noreferrer">{s.docs_url}</a> : <span className="muted">no link yet; the site above</span>}</dd>
+          {s.docs_url && <><dt>Official docs</dt><dd><a href={s.docs_url} target="_blank" rel="noreferrer">{s.docs_url}</a></dd></>}
           {(c.urls?.length ?? 0) > 0 && <><dt>Addresses in the code</dt><dd>{c.urls!.map((u) => <div key={u}><code>{u}</code></div>)}
             <div className="small muted">Parts in {"{ }"} are filled in by the code (a year, a page, a country).</div></dd></>}
           {g.addresses.length > 0 && <><dt>Last answered</dt><dd>{g.addresses.map((u) => <div key={u}><code>{u}</code></div>)}</dd></>}
@@ -83,7 +82,7 @@ function About({ g }: { g: GuideSource }) {
             {g.api.signup && <> Get one: <a href={g.api.signup} target="_blank" rel="noreferrer">{g.api.signup}</a>.</>}
             {g.api.how_to_get && <div className="small ink-2">{g.api.how_to_get}</div>}</> : "None needed"}</dd>
           {g.api.limits && <><dt>Limits</dt><dd>{g.api.limits}</dd></>}
-          {(pauses.length > 0 || g.how !== "file") && g.how !== "computed" && <><dt>Pace</dt><dd>
+          {(pauses.length > 0 || (c.retry_waits?.length ?? 0) > 0) && <><dt>Pace</dt><dd>
             {pauses.length ? `Waits ${pauses.map(seconds).join(" or ")} between requests. ` : ""}
             {c.retry_waits?.length ? `After a "too many requests" or "busy" answer it waits ${c.retry_waits.map(seconds).join(", then ")} and tries again.` : ""}
           </dd></>}
