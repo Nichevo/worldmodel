@@ -489,6 +489,38 @@ def geo_feature(layer: str, feature_id: str):
     return found
 
 
+@api.get("/whatif/options")
+def whatif_options():
+    """What 'What if it's cut' can take: chokepoints with trade routes set, and every cable and pipeline loaded."""
+    from worldmodel_api import whatif
+
+    return whatif.options(rows)
+
+
+@api.get("/whatif/chokepoint/{name}")
+def whatif_chokepoint(name: str, limit: int = Query(40, ge=1, le=300)):
+    """If a chokepoint closed: each country's share of goods trade on routes through it (rough; contract whatif.yaml)."""
+    from worldmodel_api import whatif
+
+    return whatif.chokepoint(rows, name, limit)
+
+
+@api.get("/whatif/country/{entity}")
+def whatif_country(entity: str):
+    """A country's share of goods trade through each chokepoint with routes set."""
+    from worldmodel_api import whatif
+
+    return whatif.country(rows, entity.upper())
+
+
+@api.get("/whatif/{layer}/{ident}")
+def whatif_network(layer: Literal["cables", "gas_pipelines", "oil_pipelines"], ident: str):
+    """If a cable or pipeline were cut: each country it reaches and how many others of the kind it has left."""
+    from worldmodel_api import whatif
+
+    return whatif.network_cut(rows, layer, ident)
+
+
 @api.get("/depends/{kind}/{ident}")
 def depends_on(kind: str, ident: str):
     """The countries that rely on a cable, pipeline, chokepoint (by name) or basin, to highlight on the map."""
@@ -997,6 +1029,23 @@ def live_emergencies(days: float = Query(7, gt=0, le=60)):
 
     return {"on": bool(local.load_settings().get("plane_emergencies", True)), "days": days,
             "codes": emergencies.CODES, "rows": emergencies.LOG.recent(days)}
+
+
+@api.get("/live/gpsjam")
+def live_gpsjam(west: float, south: float, east: float, north: float, day: str | None = None):
+    """GPS interference: hexagons coloured by the share of planes reporting poor position accuracy
+    on a UTC day (today by default), counted from adsb.lol every half hour (gpsjam.org's method)."""
+    from worldmodel_api import gpsjam
+
+    return gpsjam.JAM.get(west, south, east, north, day=day, on=bool(local.load_settings().get("gps_jamming", True)))
+
+
+@api.get("/live/gpsjam/cell/{key}")
+def live_gpsjam_cell(key: str, days: int = Query(7, ge=1, le=30)):
+    """One hexagon's last days: planes counted and how many reported poor accuracy."""
+    from worldmodel_api import gpsjam
+
+    return gpsjam.JAM.cell(key, days)
 
 
 @api.get("/advisories")

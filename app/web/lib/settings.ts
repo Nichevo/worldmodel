@@ -155,6 +155,7 @@ export const DEFAULT_SETTINGS: Settings = {
   energy_infrastructure_fetch: true,
   live_planes: true,
   plane_emergencies: true,
+  gps_jamming: true,
   weather_warnings: true,
   weather_warnings_min: "severe",
   advisories_on: true,

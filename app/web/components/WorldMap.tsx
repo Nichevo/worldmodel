@@ -404,7 +404,8 @@ export default function WorldMap({
     if (st?.click === "chokepoint") {
       setInfo({ layer, title: String(p.name ?? "Chokepoint"), loading: true });
       get<{ countries: { id: string; name: string }[]; note?: string }>(`/depends/chokepoints/${encodeURIComponent(String(p.name ?? ""))}`)
-        .then((d) => setInfo({ layer, title: String(p.name), countries: d.countries, lines: [d.note ?? ""] }))
+        .then((d) => setInfo({ layer, title: String(p.name), countries: d.countries, lines: [d.note ?? ""],
+          links: [{ label: "What if it closed?", hint: "Transport > What if it's cut: who trades through it", href: `/transport?tab=whatif&kind=chokepoint&id=${encodeURIComponent(String(p.name ?? ""))}` }] }))
         .catch(() => setInfo(null));
       return;
     }
@@ -1961,7 +1962,9 @@ function cardOf(layer: string, d: GeoCard): FeatureInfo {
     if (p.source) lines.push(`From ${p.source}.`);
   }
   const title = layer === "rivers" ? (d.name ? `${d.name} (river)` : "River") : d.name ?? (layer === "basins" ? "River basin" : "Feature");
-  return { layer, title, lines, countries: d.countries, split: d.split };
+  const cut = layer === "cables" || layer === "gas_pipelines" || layer === "oil_pipelines"
+    ? [{ label: "What if it were cut?", hint: "Transport > What if it's cut: what each country has left", href: `/transport?tab=whatif&kind=${layer}&id=${encodeURIComponent(d.id ?? "")}` }] : undefined;
+  return { layer, title, lines, countries: d.countries, split: d.split, links: cut };
 }
 
 // A place's outline read straight from OpenStreetMap, drawn like a journey's path (its rings as lines).

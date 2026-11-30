@@ -213,6 +213,7 @@ SETTINGS: dict[str, object] = {
     "live_cameras": True,                # the map's Cameras layer reads road agencies' public camera lists (and Windy's, with WINDY_WEBCAMS_API_KEY)
     "live_military_planes": True,        # Planes now can show military planes only, from adsb.lol's volunteer receivers (no key)
     "plane_emergencies": True,           # planes squawking 7700, 7600 or 7500 ringed in red on the map and written to var/live/emergencies.jsonl
+    "gps_jamming": True,                 # count planes reporting poor GPS accuracy (adsb.lol, every half hour) for the GPS interference layer
     # Congestion (the API's airbusy.py, roads.py, trains.py; Transport > Congestion)
     "airport_hours_fetch": True,         # count each airport's flights by hour once a day (OpenSky flight lists, about 150 airports)
     "airport_hours_world": True,         # ... the world's 100 busiest airports too (not just NZ and the large airports of Australia and the UK)

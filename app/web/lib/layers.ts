@@ -609,6 +609,13 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-opacity": ["interpolate", ["linear"], ["coalesce", ["get", "level"], 1], 1, 0.25, 4, 0.45] as unknown as ExpressionSpecification,
       "fill-outline-color": ["coalesce", ["get", "colour"], "#f08c00"] as unknown as ExpressionSpecification }),
   },
+  gps_jamming: {
+    legend: "Planes with poor GPS accuracy today: green under 2%, amber 2-10%, red over 10% (5 or more planes)", swatch: () => "#e8930c", fill: true,
+    fetch: "live", every: 600, click: "here",
+    paint: () => ({ "fill-color": ["coalesce", ["get", "colour"], "#3b9b5a"] as unknown as ExpressionSpecification,
+      "fill-opacity": ["interpolate", ["linear"], ["coalesce", ["get", "share"], 0], 0, 0.2, 0.1, 0.5, 0.5, 0.7] as unknown as ExpressionSpecification,
+      "fill-outline-color": "rgba(255,255,255,0.6)" }),
+  },
   companies: {
     legend: "Big company head office", swatch: () => cssVar("--series-6"), dot: true,
     paint: () => ({
@@ -645,6 +652,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "live_cameras" ? `/live/cameras?${q}`
     : id === "live_trains" ? `/live/trains?${q}`
     : id === "weather_warnings" ? `/live/warnings?${q}`
+    : id === "gps_jamming" ? `/live/gpsjam?${q}`
     : id === "count_sites" ? "/congestion/roads/sites"
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
@@ -712,6 +720,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + `${typeof p.speed_kmh === "number" ? ` · ${num(p.speed_kmh)} km/h` : ""}${p.group && p.group !== "unknown" ? `<br/>${esc(PLANE_GROUPS.find((g) => g.id === p.group)?.label)}` : ""}`
     + (p.emergency ? `<br/><b style="color:#e03131">Squawking ${esc(p.squawk ?? "")}: ${esc(p.emergency)}</b>` : "")
     + lastKnown(p) + "<br/><span class=\"muted\">Click for where from and to</span>";
+  if (layer === "gps_jamming") return `<b>${esc(p.pct)}% of ${esc(p.planes)} planes</b> reported poor GPS accuracy (${esc(p.day)}, UTC)<br/><span class="muted">Click for the last 7 days</span>`;
   if (layer === "weather_warnings") return `<b>${esc(p.headline || p.event)}</b>${p.severity ? ` (${esc(String(p.severity).toLowerCase())})` : ""}`
     + `${p.area ? `<br/>${esc(String(p.area).slice(0, 120))}` : ""}${typeof p.expires === "number" ? `<br/>Until ${esc(new Date(p.expires * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}`
     + `<br/><span class="muted">${esc(p.sender || p.source)} · click for the details</span>`;
@@ -845,6 +854,16 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
 // The card a click on a "here" feature opens: a few lines about it and links to look closer.
 export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }):
   { title: string; lines: string[]; links: { label: string; href: string; hint: string }[] } {
+  if (layer === "gps_jamming") {
+    const week = String(p.week ?? "").split(",");
+    const start = new Date(`${p.day}T00:00:00Z`).getTime() - 6 * 86_400_000;
+    return { title: `${p.pct}% of planes with poor GPS accuracy`,
+      lines: [`${p.poor} of ${p.planes} different planes on ${p.day} (UTC) reported poor position accuracy (NACp below 8, or NIC below 7).`,
+        `Last 7 days: ${week.map((v, i) => `${new Date(start + i * 86_400_000).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })} ${v === "" ? "–" : `${v}%`}`).join(" · ")}`,
+        "Many planes at once usually means jamming or spoofing nearby; a few can be old equipment or planes far from a receiver. Counted from adsb.lol's volunteer receivers every half hour, the way gpsjam.org does it."],
+      links: [{ label: "gpsjam.org for this area", hint: "The same method with every plane, a day behind", href: `https://gpsjam.org/?lat=${at.lat.toFixed(2)}&lon=${at.lng.toFixed(2)}&z=6` },
+        ...lookCloser(at.lat, at.lng).slice(0, 1)] };
+  }
   if (layer === "weather_warnings") {
     const when = (v: unknown) => (typeof v === "number" ? new Date(v * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
     return { title: String(p.headline || p.event || "Weather warning"),
