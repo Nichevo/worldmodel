@@ -939,6 +939,87 @@ class Schedules:
             out["state"] = "on_time"
         return out
 
+    # ------------------------------------------------------------------ past calls, arriving and leaving
+    def _ais_call(self, mmsi: int | None, keys: tuple, near: float) -> dict | None:
+        """The call we saw at a port (stopped within 15 km), nearest a booked time and within 3 days of it."""
+        best = None
+        for c in self.calls.get(mmsi, []) if mmsi else []:
+            if set(keys) & {_key(c["port"].get("locode")), _key(c["port"].get("name"))} - {""} and abs(c["arrived"] - near) < 3 * DAY:
+                if best is None or abs(c["arrived"] - near) < abs(best["arrived"] - near):
+                    best = c
+        return best
+
+    def punctuality(self, mmsi: int | None, imo: int | None, name: str | None, now: float | None = None) -> dict:
+        """A ship's calls, each with how late it arrived and left against what was first booked.
+
+        Booked times come from the ports' lists (first booked, and the latest change); actual times
+        from the port's own list when it gives them (in port, departed), else from the calls we saw
+        over AIS (the ship stopped within 15 km of the port, then moved again). Calls we saw at ports
+        without a list are measured on arrival only, against the ship's own first ETA there (there is
+        no booked departure to compare). Late or early means more than a day either way, as for arrivals."""
+        now = now or time.time()
+        rows: list[dict] = []
+        used: set[int] = set()
+        for key, calls in self.bookings.items():
+            if key.split("|", 1)[1] not in ({str(imo)} if imo else set()) | ({_key(name)} if name else set()):
+                continue
+            for b in calls:
+                vers = b.get("versions") or []
+                arr_first = vers[0][1] if vers else b["first"][1]
+                dep_first = next((v[2] for v in vers if len(v) > 2 and v[2]), None) or b.get("departs")
+                c = self._ais_call(mmsi, (_key(b["locode"]), _key(b["port"])), arr_first)
+                if c:
+                    used.add(c["arrived"])
+                arr_at = b.get("arrived_at") or (c["arrived"] if c else None)
+                dep_at = b.get("departed_at") or (c.get("left") if c and c.get("left") and c["left"] < now else None)
+                if arr_at and arr_at > now:
+                    arr_at = None
+                arr_now, dep_now = b.get("arrival") or arr_first, b.get("departs") or dep_first
+                if dep_at:
+                    stage = "left"
+                elif arr_at or b.get("state") == "in_port":
+                    stage = "in_port"
+                elif arr_now < now - 2 * DAY:
+                    stage = "missed"  # never seen there: the port dropped it, or we didn't hear the ship
+                else:
+                    stage = "coming"
+                rows.append({
+                    "port": b["port"], "locode": b["locode"], "by": "port", "voyage": b.get("voyage"), "prev": b.get("prev"), "next": b.get("next"),
+                    "arr_booked": arr_first, "arr_now": arr_now, "arr_at": arr_at,
+                    "arr_late_h": _h((arr_at or arr_now) - arr_first),
+                    "dep_booked": dep_first, "dep_now": dep_now, "dep_at": dep_at,
+                    "dep_late_h": _h((dep_at or dep_now) - dep_first) if dep_first and (dep_at or dep_now) else None,
+                    "stay_h": _h(dep_at - arr_at) if dep_at and arr_at else None,
+                    "stay_booked_h": _h(dep_first - arr_first) if dep_first else None,
+                    "stage": stage, "changes": max(len(vers) - 1, 0),
+                    "seen_by": "port" if b.get("arrived_at") else ("ais" if c else None),
+                })
+        # calls seen at ports with no list: arrival against the ship's own first ETA for that voyage
+        for c in self.calls.get(mmsi, []) if mmsi else []:
+            if c["arrived"] in used:
+                continue
+            pk = {_key(c["port"].get("locode")), _key(c["port"].get("name"))} - {""}
+            eta = None
+            for v in self.voyages(mmsi):
+                dk = _key(v["destination"])
+                if v.get("first_eta") and dk and any(dk in k or k in dk for k in pk) and abs(v["first_eta"] - c["arrived"]) < 4 * DAY:
+                    eta = v["first_eta"]
+            left = c.get("left") if c.get("left") and c["left"] < now else None
+            rows.append({
+                "port": c["port"].get("name") or c["port"].get("locode"), "locode": c["port"].get("locode"), "by": "ship" if eta else None,
+                "arr_booked": eta, "arr_now": eta, "arr_at": c["arrived"], "arr_late_h": _h(c["arrived"] - eta) if eta else None,
+                "dep_booked": None, "dep_now": None, "dep_at": left, "dep_late_h": None,
+                "stay_h": _h(left - c["arrived"]) if left else None, "stay_booked_h": None,
+                "stage": "left" if left else "in_port", "changes": 0, "seen_by": "ais",
+            })
+        rows.sort(key=lambda r: r["arr_at"] or r["arr_now"] or 0)
+        for r in rows:
+            r["arr_state"] = _late_state(r["arr_late_h"]) if r["arr_at"] else ("expected_" + _late_state(r["arr_late_h"]) if r["arr_late_h"] is not None else None)
+            r["dep_state"] = _late_state(r["dep_late_h"]) if r["dep_at"] else ("expected_" + _late_state(r["dep_late_h"]) if r["dep_late_h"] is not None else None)
+            # time made up (negative) or lost (positive) in port: how much later it left than it arrived, against the booking
+            r["in_port_h"] = _h((r["dep_late_h"] - r["arr_late_h"]) * 3600) if r["dep_late_h"] is not None and r["arr_late_h"] is not None and r["arr_at"] else None
+        return {"calls": rows[-20:], "summary": _punctuality_summary(rows), "now": _now_line(rows, now)}
+
     def _arrived(self, mmsi: int, port_key: str | None, near: float) -> int | None:
         """When we saw the ship stop at a port, within 3 days of a booked time."""
         if not port_key:
@@ -948,3 +1029,39 @@ class Schedules:
             if k in (_key(c["port"].get("locode")), _key(c["port"].get("name"))) and abs(c["arrived"] - near) < 3 * DAY:
                 return c["arrived"]
         return None
+
+
+def _h(seconds: float) -> float:
+    return round(seconds / 3600, 1)
+
+
+def _late_state(h: float | None) -> str | None:
+    if h is None:
+        return None
+    return "late" if h > ON_TIME_H else "early" if h < -ON_TIME_H else "on_time"
+
+
+def _punctuality_summary(rows: list[dict]) -> dict:
+    """Over the calls that are over or under way: how many arrived and left late, by how much on
+    average, and whether a late arrival tends to mean a late departure."""
+    arr = [r["arr_late_h"] for r in rows if r["arr_at"] and r["arr_late_h"] is not None]
+    dep = [r["dep_late_h"] for r in rows if r["dep_at"] and r["dep_late_h"] is not None]
+    both = [r for r in rows if r["arr_at"] and r["dep_at"] and r["arr_late_h"] is not None and r["dep_late_h"] is not None]
+    late_in = [r for r in both if r["arr_late_h"] > ON_TIME_H]
+    stays = [r["in_port_h"] for r in both if r.get("in_port_h") is not None]
+    avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else None  # noqa: E731
+    return {
+        "arrivals": len(arr), "arr_late": sum(1 for h in arr if h > ON_TIME_H), "arr_early": sum(1 for h in arr if h < -ON_TIME_H), "arr_avg_h": avg(arr),
+        "departures": len(dep), "dep_late": sum(1 for h in dep if h > ON_TIME_H), "dep_early": sum(1 for h in dep if h < -ON_TIME_H), "dep_avg_h": avg(dep),
+        "late_in": len(late_in), "late_in_late_out": sum(1 for r in late_in if r["dep_late_h"] > ON_TIME_H),
+        "in_port_avg_h": avg(stays),
+    }
+
+
+def _now_line(rows: list[dict], now: float) -> dict | None:
+    """The call that matters now: the one it is in port for, else the next one booked, else the last."""
+    cur = next((r for r in reversed(rows) if r["stage"] == "in_port"), None) \
+        or next((r for r in rows if r["stage"] == "coming"), None) \
+        or next((r for r in reversed(rows) if r["stage"] == "left"), None)
+    return cur
+
