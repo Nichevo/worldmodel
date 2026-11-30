@@ -139,7 +139,7 @@ export default function DataPage() {
                     {isOpen && (
                       <tr className="detail">
                         <td colSpan={8}>
-                          <p className="small ink-2" style={{ margin: "0 0 6px" }}>{st.note}</p>
+                          <p className="small ink-2" style={{ margin: "0 0 6px" }}>{st.note} <Link href={`/guide/${d.source_id}`}>Columns, examples and API notes in the Source guide</Link></p>
                           {inds.length > 0 ? (
                             <table>
                               <thead><tr><th>Indicator</th><th>Topic</th><th>Years</th><th>Estimates to</th><th className="num">Countries</th><th className="num">Values</th></tr></thead>

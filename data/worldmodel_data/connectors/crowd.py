@@ -11,6 +11,23 @@ stage() reads those files; when a folder has only pages as the sites send them (
 <site>_page_*.json, as in the test fixtures or a hand-saved copy), it merges them first.
 
 Reading is polite: one request at a time with a gap, stopping at the first refusal.
+
+polymarket
+    Polymarket's public Gamma API (gamma-api.polymarket.com/events, no key) for the questions
+    and their outcomes' prices, read as chances; the CLOB API's prices-history for the full
+    history of followed and busy questions. Volume is in US dollars.
+manifold
+    Manifold's public API (api.manifold.markets/v0/search-markets, no key): questions in the
+    chosen categories with their chance, traders and volume (in Manifold's play money, mana).
+metaculus
+    Metaculus' API (metaculus.com/api/posts and /api/comments) with a free personal token
+    (METACULUS_TOKEN): questions with the community forecast, comments on followed and
+    much-discussed questions, and your own forecasts. Two seconds between requests, since
+    it answers "too many requests" at one a second.
+views
+    ViEWS (Uppsala University and PRIO) through its open API (api.viewsforecasting.org,
+    no key): the current monthly forecasts of state-based conflict deaths by country for the
+    next three years, with the chance of 25 or more deaths. Read about once a month.
 """
 
 from __future__ import annotations

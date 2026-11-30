@@ -158,7 +158,7 @@ export default function IndicatorPage() {
           <ul className="plain">
             {ind.sources.map((s) => (
               <li key={s.source_id} style={{ marginBottom: 8 }}>
-                <b>{s.source_name ?? s.source_id}</b>{s.rank === 1 ? " (used first)" : ""}
+                <b><Link href={`/guide/${s.source_id}`}>{s.source_name ?? s.source_id}</Link></b>{s.rank === 1 ? " (used first)" : ""}
                 <div className="small muted">Series {s.series}{s.licence ? ` · ${s.licence}` : ""}</div>
                 {s.notes && <div className="small ink-2">{s.notes}</div>}
               </li>
@@ -166,7 +166,7 @@ export default function IndicatorPage() {
           </ul>
           <p className="small muted" style={{ marginBottom: 0 }}>
             Where two sources have the same figure, the first is shown and the others can be compared on the{" "}
-            <Link href="/sources">Sources</Link> page. Forecasts and their track records are on the <Link href="/forecasts">Forecasts</Link> page.
+            <Link href="/sources">Sources compared</Link> page. Each source's name opens its page in the Source guide. Forecasts and their track records are on the <Link href="/forecasts">Forecasts</Link> page.
           </p>
         </section>
         {quality && <QualityCard key={id} id={id} q={quality} />}

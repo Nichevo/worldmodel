@@ -1,0 +1,47 @@
+"""The Source guide: the list of sources, one source's tables with column meanings and
+example rows, and the Markdown copy, against the sample warehouse."""
+
+import json
+
+from fastapi.testclient import TestClient
+
+from worldmodel_api import main
+from worldmodel_contract import columns
+from worldmodel_contract.schema import TABLES
+
+
+def test_every_source_table_column_has_a_meaning():
+    from worldmodel_api.guide import SKIP
+    missing = [f"{t}.{c}" for t, tab in TABLES.items() if "source_id" in tab.columns and t not in SKIP
+               for c in tab.columns if not columns.note(t, c)[0]]
+    assert missing == []
+
+
+def test_list_and_source(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    (tmp_path / "warehouse" / "guide").mkdir(parents=True)
+    (tmp_path / "warehouse" / "guide.json").write_text(json.dumps({"sources": {"ioda": {
+        "description": "Outages IODA detects.", "urls": ["https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events"]}}}))
+    (tmp_path / "warehouse" / "guide" / "ioda.json").write_text(json.dumps({"vintage": "v1", "files": [
+        {"name": "ioda_2025-01.json", "bytes": 100, "format": "JSON", "fields": [{"name": "score", "type": "number"}]}]}))
+    c = TestClient(main.app)
+    rows = c.get("/api/v1/guide").json()["sources"]
+    wdi = next(r for r in rows if r["source_id"] == "world_bank_wdi")
+    assert wdi["rows"] > 0 and "observations" in wdi["tables"]
+
+    d = c.get("/api/v1/guide/ioda").json()
+    assert d["code"]["description"] == "Outages IODA detects."
+    assert d["profile"]["files"][0]["fields"][0]["name"] == "score"
+    ev = next(t for t in d["tables"] if t["table"] == "events")
+    kinds = {col["name"]: col for col in ev["columns"]}
+    assert kinds["entity_id"]["filled"] == ev["rows"] and kinds["entity_id"]["meaning"]
+    assert ev["examples"] and "geojson" not in ev["examples"][0]
+
+    w = c.get("/api/v1/guide/world_bank_wdi").json()
+    obs = next(t for t in w["tables"] if t["table"] == "observations")
+    assert obs["indicators"] and obs["indicators"][0]["unit"] is not None
+
+    assert c.get("/api/v1/guide/nope").status_code == 404
+    assert c.get("/api/v1/guide/..%2Fsecret").status_code == 404
+    md = c.get("/api/v1/guide.md", params={"source": "ioda"}).text
+    assert md.startswith("# Source guide") and "| entity_id |" in md
