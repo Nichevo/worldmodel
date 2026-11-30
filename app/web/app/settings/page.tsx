@@ -1098,7 +1098,8 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         save={(v) => save({ spot_min_sure: v })} />
       <h3>Satellite watches</h3>
       <p className="small ink-2" style={{ marginTop: 0 }}>
-        Spotting &gt; Dark ships and Disasters and events, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks and Í Disasters and events.
+        Spotting &gt; Dark ships, Disasters and events, Buildings and land and Field watch, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks,
+        Í Disasters and events, Ï Possible new buildings, Ð Watched fields, Ò Forest alerts, Ó Tree cover lost and Ô Solar farms and wind turbines.
         Everything they show is a possible find with how sure it is and why, never a verdict.
       </p>
       <Toggle label="Dark ship watches" hint="Radar ship spots from Global Fishing Watch (needs the free GFW_API_TOKEN), checked against the ships this app saved, and ships that went silent at sea. Off: both layers and the Dark ships tab stay empty."
@@ -1113,6 +1114,20 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.watch_disasters} set={(v) => save({ watch_disasters: v })} />
       <Toggle label="Oil slicks" hint="Possible slicks found in radar pictures by SkyTruth Cerulean. Off: the layer stays empty."
         on={s.watch_slicks} set={(v) => save({ watch_slicks: v })} />
+      <Toggle label="Buildings and land" hint="Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites), worked out from Esri's yearly 10 m land cover maps for the areas you look at. Off: the tab and layer stay empty."
+        on={s.watch_buildings} set={(v) => save({ watch_buildings: v })} />
+      <Toggle label="NZ building counts from LINZ" hint="Buildings in LINZ's outlines per district, counted when you press Count now (needs a free LINZ_DATA_API_KEY). Off: the table is hidden."
+        on={s.watch_linz_outlines} set={(v) => save({ watch_linz_outlines: v })} />
+      <Toggle label="Field watch" hint="Greenness of the fields you add, from every clear Sentinel-2 picture (Planetary Computer, no key), read again every few days while the app runs. Off: nothing is read and the tab is empty."
+        on={s.watch_fields} set={(v) => save({ watch_fields: v })} />
+      <NumberField label="Fields at most" unit="fields" value={s.watch_fields_max} min={1} max={200} step={1}
+        note="Each field reads about 200 pictures the first time (a few minutes), then only new ones." save={(v) => save({ watch_fields_max: v })} />
+      <NumberField label="Read fields again every" unit="days" value={s.watch_fields_days} min={1} max={60} step={1}
+        note="Sentinel-2 passes every 2 to 5 days; reading more often finds nothing new." save={(v) => save({ watch_fields_days: v })} />
+      <Toggle label="Forest loss layers" hint="Map layers Ò (plant loss alerts, last 90 days) and Ó (tree cover lost each year), drawn from Global Forest Watch's map tiles. Off: both layers stay empty."
+        on={s.watch_forest_alerts} set={(v) => save({ watch_forest_alerts: v })} />
+      <Toggle label="Solar farms and wind turbines" hint="A refresh reads Global Renewables Watch (about 450 MB, twice a year): every commercial solar farm and onshore wind turbine found in satellite pictures since 2017, for map layer Ô and two figures per country. Off: not read."
+        on={s.renewables_fetch} set={(v) => save({ renewables_fetch: v })} />
     </section>
   );
 }

@@ -104,6 +104,12 @@ async def lifespan(_app: FastAPI):
         forecast_scores.start(rows, core._build_id, _wh_version, userdata.settings)
     except Exception:  # noqa: BLE001 - the Scores tab says what is wrong
         pass
+    try:  # field watch: fields read again every few days while the app runs (Settings > Spotting)
+        from worldmodel_api import fieldwatch
+
+        fieldwatch.start(local.load_settings)
+    except Exception:  # noqa: BLE001 - the Field watch tab says what is wrong
+        pass
     try:
         spotting.recover()  # a scan left running when the app stopped waits, paused
     except Exception:  # noqa: BLE001 - shown on the Spotting page

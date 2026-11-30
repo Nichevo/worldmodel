@@ -73,3 +73,13 @@ def _no_openwaters_thread():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(live.Ships, "ensure_ow", lambda self: None)
         yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_field_watch_loop():
+    """The same for the field watch timer, which reads fields' pictures a few minutes after the app starts."""
+    from worldmodel_api import fieldwatch
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(fieldwatch, "start", lambda *a, **k: None)
+        yield

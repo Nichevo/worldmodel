@@ -1,4 +1,4 @@
-"""Satellite watches: possible dark ships, disasters and events, oil slicks."""
+"""Satellite watches: possible dark ships, disasters and events, oil slicks, building and land changes, field watch."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from fastapi.responses import Response
 
 from worldmodel_contract import local
 
-from worldmodel_api import darkships, disasters
+from worldmodel_api import darkships, disasters, fieldwatch, landwatch
 from worldmodel_api.core import api
 from worldmodel_api.routes.events import _BLANK_PNG
 
@@ -39,6 +39,9 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
                                port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
 
 
+MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field")
+
+
 @api.get("/watch/marks")
 def watch_marks():
     """Your marks on the watches' finds, and how often each watch was right."""
@@ -49,8 +52,8 @@ def watch_marks():
 def watch_mark(body: dict = Body(...)):
     """Mark one find right (yes), wrong (no) or clear it (mark null): {kind, id, mark, confidence?, lon?, lat?, label?}."""
     kind, item = str(body.get("kind") or ""), str(body.get("id") or "")
-    if kind not in ("radar", "dark", "slick", "event") or not item:
-        raise HTTPException(422, "kind (radar, dark, slick, event) and id are needed")
+    if kind not in MARK_KINDS or not item:
+        raise HTTPException(422, f"kind ({', '.join(MARK_KINDS)}) and id are needed")
     about = {k: body[k] for k in ("confidence", "lon", "lat", "label") if body.get(k) is not None}
     try:
         return darkships.set_mark(kind, item, body.get("mark"), about)
@@ -141,3 +144,110 @@ def watch_pair(body: dict = Body(...)):
 def watch_slicks(west: float, south: float, east: float, north: float, days: int = Query(60, ge=1, le=365)):
     """Possible oil slicks found in radar pictures by SkyTruth Cerulean, in a map window."""
     return disasters.slicks(west, south, east, north, days=days, on=bool(_s().get("watch_slicks", True)))
+
+
+# ----------------------------------------------------------------------------- buildings and land
+def _kinds(kinds: str | None) -> set[str] | None:
+    k = {x for x in (kinds or "").split(",") if x in landwatch.PATCH_KINDS}
+    return k or None
+
+
+@api.get("/watch/land")
+def watch_land(west: float, south: float, east: float, north: float):
+    """Possible new buildings, buildings gone and new bare ground in a box (about 30 x 30 km at most), with
+    built-up hectares per year; worked out in the background the first time (state working, done of)."""
+    if not _s().get("watch_buildings", True):
+        return {"state": "off", "error": "Building and land watches are switched off (Settings > Spotting)."}
+    return landwatch.look(west, south, east, north)
+
+
+@api.get("/watch/land/layer")
+def watch_land_layer(west: float, south: float, east: float, north: float, kinds: str | None = None):
+    """Map points for the patches already worked out in the window."""
+    if not _s().get("watch_buildings", True):
+        return {"type": "FeatureCollection", "features": [], "note": "Building and land watches are switched off (Settings > Spotting)."}
+    return landwatch.layer(west, south, east, north, _kinds(kinds))
+
+
+@api.get("/watch/linz-buildings")
+def watch_linz(start: bool = False):
+    """New Zealand: buildings in LINZ's outlines per district, kept each time they are counted (start=true counts now)."""
+    if not _s().get("watch_linz_outlines", True):
+        return {"rows": [], "error": "LINZ building counts are switched off (Settings > Spotting)."}
+    return landwatch.linz_table(start)
+
+
+# ----------------------------------------------------------------------------- field watch
+def _field_id(fid: str) -> str:
+    if not fieldwatch.valid_id(fid):
+        raise HTTPException(404, "no such field")
+    return fid
+
+
+@api.get("/watch/fields")
+def watch_fields():
+    """Your fields with their latest greenness and flags."""
+    if not _s().get("watch_fields", True):
+        return {"fields": [], "working": None, "note": "Field watch is switched off (Settings > Spotting)."}
+    return fieldwatch.overview()
+
+
+@api.post("/watch/fields")
+def watch_field_add(body: dict = Body(...)):
+    """Add a field: {name, lon, lat, metres} for a square, or {name, geometry} for an outline. It is read at once."""
+    s = _s()
+    if not s.get("watch_fields", True):
+        raise HTTPException(409, "Field watch is switched off (Settings > Spotting)")
+    try:
+        f = fieldwatch.add_field(str(body.get("name") or ""), body.get("geometry"), body.get("lon"), body.get("lat"),
+                                 float(body.get("metres") or 200), limit=int(s.get("watch_fields_max", 50) or 50))
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc))
+    fieldwatch.check_due(force_id=f["id"])
+    return f
+
+
+@api.get("/watch/fields/{fid}")
+def watch_field(fid: str):
+    """One field: this year's greenness line against the past years', flags, and how many pictures were cloudy."""
+    try:
+        return fieldwatch.detail(_field_id(fid))
+    except KeyError:
+        raise HTTPException(404, "no such field")
+
+
+@api.post("/watch/fields/{fid}/check")
+def watch_field_check(fid: str):
+    """Read the field's new pictures now (in the background)."""
+    _field_id(fid)
+    return {"started": fieldwatch.check_due(force_id=fid)}
+
+
+@api.patch("/watch/fields/{fid}")
+def watch_field_rename(fid: str, body: dict = Body(...)):
+    try:
+        return fieldwatch.rename_field(_field_id(fid), str(body.get("name") or ""))
+    except KeyError:
+        raise HTTPException(404, "no such field")
+
+
+@api.delete("/watch/fields/{fid}")
+def watch_field_remove(fid: str):
+    if not fieldwatch.remove_field(_field_id(fid)):
+        raise HTTPException(404, "no such field")
+    return {"removed": fid}
+
+
+@api.get("/watch/fields-layer")
+def watch_fields_layer():
+    """Your fields as map outlines, coloured by their flag."""
+    if not _s().get("watch_fields", True):
+        return {"type": "FeatureCollection", "features": []}
+    feats = []
+    for f in fieldwatch.overview()["fields"]:
+        fl = f["flags"][0] if f["flags"] else None
+        feats.append({"type": "Feature", "geometry": f["geometry"], "properties": {
+            "id": f["id"], "name": f["name"], "ha": f["ha"], "ndvi": (f["latest"] or {}).get("ndvi"), "last": f["last"],
+            "flag": fl["label"] if fl else None, "confidence": fl["confidence"] if fl else None,
+            "colour": "#e8590c" if fl and fl["flag"] in ("bare", "drop") else "#2b8a3e" if fl else "#868e96"}})
+    return {"type": "FeatureCollection", "features": feats}

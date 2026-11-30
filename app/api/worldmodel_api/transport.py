@@ -50,6 +50,8 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     # rank 1: a square kilometre and more (big solar and wind farms, the biggest stations), 2: 5 ha, 3: the rest
     "power_sites": ("Power plant grounds", [(6, 0), (8, 1), (10, 2), (99, 3)], 5000),
     "eez_lines": ("Economic zones", [(99, 1)], 6000),
+    # rank 1: solar farms of 10 ha and more, squares with 10 turbines or more; 2: the rest
+    "renewables": ("Solar farms and wind turbines", [(5, 1), (99, 2)], 8000),
     "airspace": ("Flight information regions", [(3.5, 1), (99, 2)], 3000),
     "timezones": ("Time zones", [(99, 1)], 1000),  # every zone (about 300), simplified to the zoom
     # people in squares: 1° for the world, 0.25° from a region's zoom, 0.1° closer in (only the one grid for a zoom)
@@ -57,6 +59,7 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {
+    "renewables": "none loaded yet: a refresh reads Global Renewables Watch (about 450 MB; Settings > Spotting, 'Solar farms and wind turbines')",
     "gas_pipelines": "none loaded yet: save Global Energy Monitor's gas tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "oil_pipelines": "none loaded yet: save Global Energy Monitor's oil tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "nz_land_change": "none loaded yet: save the LCDB file into var\\manual\\nz_lcdb, then run load.bat nz_lcdb",

@@ -426,6 +426,17 @@
   limits: Free. Read every 30 seconds while Trains now is on; the timetable once a week.
   status: active
 
+- source: linz_data
+  name: LINZ Data Service (New Zealand building outlines)
+  env: [LINZ_DATA_API_KEY]
+  needs_key: true
+  signup: https://data.linz.govt.nz/my/api/
+  how: Sign up at data.linz.govt.nz (free), then My account > API keys > Generate API key, with "Query layer data"
+    ticked. This is not the same key as LINZ Basemaps.
+  unlocks: Spotting > Buildings and land, the New Zealand table of buildings per district from LINZ's NZ Building Outlines.
+  limits: Free; CC BY 4.0. About 140 small counting requests a second apart when you press Count now; nothing is downloaded.
+  status: active
+
 - source: linz_basemaps
   name: LINZ Basemaps (New Zealand aerial photos)
   env: [LINZ_BASEMAPS_API_KEY]

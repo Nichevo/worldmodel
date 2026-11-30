@@ -2551,6 +2551,21 @@
   standing: 3
   definition: exploratory
 
+- id: grw_renewables
+  name: Global Renewables Watch (solar farms and wind turbines seen from space)
+  short_name: Global Renewables Watch
+  publisher: Microsoft, Planet Labs and TransitionZero
+  url: https://github.com/microsoft/global-renewables-watch
+  licence: MIT
+  licence_url: https://github.com/microsoft/global-renewables-watch/blob/main/LICENSE
+  commercial_use: true
+  cadence: One release (late 2017 to mid 2024, quarterly); checked twice a year
+  attribution: "Global Renewables Watch (Microsoft, Planet Labs, TransitionZero), MIT licence."
+  status: active
+  default_rank: 4
+  standing: 3
+  definition: exploratory
+
 - id: osm_datacentres
   name: Data centres (OpenStreetMap)
   short_name: OSM data centres

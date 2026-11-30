@@ -662,6 +662,30 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#1971c2"] as unknown as ExpressionSpecification,
       "circle-radius": zoomWidth(4, 8), "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 }),
   },
+  // ---- satellite watches on land (Spotting > Buildings and land, Field watch)
+  building_changes: {
+    legend: "Possible new building (blue), building gone (orange) or new bare ground (purple), from the yearly 10 m land cover maps; worked-out areas only", swatch: () => "#1c7ed6", dot: true,
+    fetch: "live", every: 600, click: "here",
+    paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#1c7ed6"] as unknown as ExpressionSpecification,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "ha"], 1]], 0, 2, 3, 4, 10, 8],
+        14, ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "ha"], 1]], 0, 5, 3, 10, 10, 20]] as unknown as ExpressionSpecification,
+      "circle-opacity": ["match", ["get", "confidence"], "high", 0.9, "medium", 0.7, 0.45] as unknown as ExpressionSpecification,
+      "circle-stroke-color": "#ffffff", "circle-stroke-width": 1 }),
+  },
+  watched_fields: {
+    legend: "Your watched fields: orange, possibly bare or a sudden drop; green, greener than usual; grey, nothing flagged", swatch: () => "#2b8a3e", fill: true,
+    fetch: "live", every: 1800, click: "here",
+    paint: () => ({ "fill-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification, "fill-opacity": 0.35,
+      "fill-outline-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification }),
+  },
+  renewables: {
+    legend: "Solar farm (yellow, sized by area) or wind turbines (blue, sized by how many within about 5 km), seen from space up to mid 2024", swatch: () => "#f59f00", dot: true,
+    fetch: "window", click: "here",
+    paint: () => ({ "circle-color": ["match", ["get", "kind"], "wind", "#1c7ed6", "#f59f00"] as unknown as ExpressionSpecification,
+      "circle-radius": ["match", ["get", "kind"], "wind", ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "turbines"], 1]], 1, 2, 5, 4, 15, 9],
+        ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "ha"], 1]], 0, 1.8, 5, 3.5, 20, 9]] as unknown as ExpressionSpecification,
+      "circle-opacity": 0.8, "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.5 }),
+  },
   datacentres: {
     legend: "Data centre (as mapped in OpenStreetMap; many are missing)", swatch: () => "#3b5bdb", dot: true,
     paint: () => ({ "circle-color": "#3b5bdb", "circle-radius": zoomWidth(2.2, 5), "circle-opacity": 0.85,
@@ -719,6 +743,8 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "went_dark" ? `/watch/went-dark?${q}`
     : id === "oil_slicks" ? `/watch/slicks?${q}`
     : id === "disaster_events" ? "/watch/events/layer"
+    : id === "building_changes" ? `/watch/land/layer?${q}`
+    : id === "watched_fields" ? "/watch/fields-layer"
     : id === "count_sites" ? "/congestion/roads/sites"
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
@@ -792,6 +818,10 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     : `<b>Possible dark ship</b> (${esc(p.confidence)})<br/>Radar spot ${esc(String(p.when).slice(0, 16).replace("T", " "))} UTC${typeof p.length_m === "number" ? `, about ${Math.round(p.length_m)} m` : ""}<br/><span class="muted">Click for why</span>`;
   if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(String(p.last_heard).replace("T", " "))} UTC, silent ${esc(p.silent_hours)} hours`;
   if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
+  if (layer === "building_changes") return `<b>${esc(p.label)}</b> (${esc(p.confidence)})<br/>${esc(p.ha)} ha, since ${esc(p.year)}${p.was ? `, was ${esc(p.was)}` : ""}`;
+  if (layer === "watched_fields") return `<b>${esc(p.name)}</b>${p.flag ? `<br/>${esc(p.flag)} (${esc(p.confidence)})` : ""}${typeof p.ndvi === "number" ? `<br/>Greenness ${p.ndvi.toFixed(2)} on ${esc(p.last)}` : ""}`;
+  if (layer === "renewables") return p.kind === "wind" ? `<b>${esc(p.turbines)} wind turbine${p.turbines === 1 ? "" : "s"}</b><br/>First seen ${esc(p.first_year)}${p.year !== p.first_year ? `, newest ${esc(p.year)}` : ""}`
+    : `<b>Solar farm</b>, ${esc(p.ha)} ha<br/>First seen ${esc(p.year)}${p.year === 2017 ? " (or before)" : ""}`;
   if (layer === "disaster_events") return `<b>${esc(p.label)}</b><br/>${esc(p.when ? String(p.when).slice(0, 10) : "")}${p.alert ? `, ${esc(p.alert)} alert` : ""}`;
   if (layer === "radio") return `<b>${esc(p.name)}</b>${p.place ? `<br/>${esc(p.place)}` : ""}${p.tags ? `<br/><span class="muted">${esc(String(p.tags).split(",").slice(0, 3).join(", "))}</span>` : ""}`;
   if (layer === "satellites") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${typeof p.height_km === "number" ? `, ${num(p.height_km)} km up` : ""}`;
@@ -972,6 +1002,28 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
       lines: [`Seen ${String(p.when).replace("T", " ")} UTC in a Sentinel-1 radar picture; ${p.area_km2} km², ${p.length_km} km long`,
         ...String(p.reasons ?? "").split(" · ").filter(Boolean), "Calm water, algae and rain can also show dark in radar."],
       links: [{ label: "This slick on Cerulean", hint: "SkyTruth's page: the radar picture and the ships or rigs most likely behind it", href: String(p.page ?? "") }].filter((l) => l.href) };
+  }
+  if (layer === "building_changes") {
+    const z = 16;
+    return { title: `${p.label} (${p.confidence} confidence)`,
+      lines: [`About ${p.ha} ha, first in the ${p.year} map and in every map since (${p.years_held} years)${p.was ? `; before, the map said ${p.was}` : ""}`,
+        String(p.reasons ?? ""), "From Esri's yearly 10 m land cover maps, which see estates and blocks, not single houses, and flicker from year to year: check the pictures before trusting it."].filter(Boolean),
+      links: [{ label: "Then and now pictures", hint: "Slide between years of satellite (and in NZ, aerial) pictures", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${z}` },
+        { label: "Buildings and land here", hint: "The list with Looks right / Wrong", href: `/spotting?tab=land&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` }] };
+  }
+  if (layer === "watched_fields") {
+    return { title: String(p.name ?? "Field"),
+      lines: [p.flag ? `${p.flag} (${p.confidence} confidence)` : "Nothing flagged", typeof p.ndvi === "number" ? `Greenness ${Number(p.ndvi).toFixed(2)} in the last clear picture (${p.last})` : "No clear picture yet",
+        `${p.ha} ha`].filter(Boolean),
+      links: [{ label: "The field's greenness line", hint: "Spotting > Field watch", href: `/spotting?tab=fields&field=${encodeURIComponent(String(p.id ?? ""))}` }] };
+  }
+  if (layer === "renewables") {
+    const wind = p.kind === "wind";
+    return { title: wind ? `${p.turbines} wind turbine${p.turbines === 1 ? "" : "s"} within about 5 km` : `Solar farm, ${p.ha} ha`,
+      lines: [wind ? `First seen ${p.first_year}${p.year !== p.first_year ? `, newest ${p.year}` : ""}` : `First seen ${p.year}${p.quarter ? ` (quarter ${p.quarter})` : ""}${p.year === 2017 ? ", so built then or before" : ""}`,
+        p.was ? `The land in 2018: ${p.was}` : "", p.country ? String(p.country) : "",
+        "Found by a model in Planet's quarterly satellite mosaics (Global Renewables Watch, to mid 2024); a few may be other things."].filter(Boolean),
+      links: [{ label: "Then and now pictures", hint: "See it being built", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${wind ? 14 : 16}` }] };
   }
   if (layer === "disaster_events") {
     const ems = p.source === "ems";
