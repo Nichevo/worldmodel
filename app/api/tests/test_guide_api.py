@@ -68,3 +68,12 @@ def test_live_feeds_are_explained():
         for m in e.get("messages") or []:
             for f in m.get("fields") or []:
                 assert len(f) == 4 and all(isinstance(x, str) for x in f), (sid, f)
+
+
+def test_free_live_feeds_listed():
+    """Free services with no key (adsb.lol and the like) are in the guide, with no key asked for."""
+    from worldmodel_api import guide
+    feeds = guide.live_feeds()
+    assert "live_adsb_lol" in feeds and not feeds["live_adsb_lol"]["needs_key"]
+    d = guide._live_detail(feeds["live_adsb_lol"])
+    assert d["source"]["url"].startswith("https://") and d["explain"]["messages"]
