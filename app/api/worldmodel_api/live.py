@@ -151,6 +151,7 @@ class Planes:
         self.token: tuple[str, float] | None = None
         self.blocked_until = 0.0
         self.blocked_why = ""
+        self.last_error: str | None = None  # why the last background request failed
         # OpenSky credits left today: from its X-Rate-Limit-Remaining header when it sends one,
         # else counted here since midnight UTC.
         self.remaining: int | None = None
@@ -327,7 +328,10 @@ class Planes:
         mine = max(0, self.day_credits() - self.spent)
         return mine if self.remaining is None else min(self.remaining, mine)
 
-    def get(self, west: float, south: float, east: float, north: float) -> dict:
+    def get(self, west: float, south: float, east: float, north: float, wait: bool = True) -> dict:
+        """Planes in the view. With wait=False (the map) a new OpenSky request runs in the background
+        and this answers at once with the planes already known (the last answer and the saved
+        positions, marked saved), with updating and retry_in so the map asks again shortly."""
         view = boxes(west, south, east, north)
         # A big view costs OpenSky's credits as much as the whole world: ask for the world, which
         # also covers the next moves of the map (the answer is still cut to the view).
@@ -348,20 +352,48 @@ class Planes:
             busy = self._fetching
             self._fetching = True
         if busy:  # another view is asking OpenSky right now
+            if not wait:
+                return self._known(view)
             return self._kept(view, "Planes are being fetched; they show at the next reload.")
+        if not wait:
+            threading.Thread(target=self._fetch, args=(bx,), daemon=True, name="opensky").start()
+            return self._known(view)
+        return self._fetch(bx, view)
+
+    def _fetch(self, bx: list, view: list | None = None) -> dict:
+        """Ask OpenSky for the boxes, keep and save the answer, and give the planes in `view`."""
         try:
             states, error = self._ask(bx)
             if error and not states:
-                return self._kept(view, error)
+                self.last_error = error
+                return self._kept(view or bx, error)
             feats = self._features(states)
             with self.lock:
                 self.last = {"type": "FeatureCollection", "features": feats, "at": int(time.time())}
                 self.last_at, self.last_box = time.time(), bx
+                self.last_error = None
             self._save(feats)
-            return self._filter(self.last, view)
+            return self._filter(self.last, view or bx)
+        except Exception as exc:  # noqa: BLE001 - in the background: kept for the next answer
+            self.last_error = f"Planes could not be read ({exc.__class__.__name__})."
+            if view is None:
+                log.warning("planes: %s", exc)
+                return {}
+            raise
         finally:
             with self.lock:
                 self._fetching = False
+
+    def _known(self, view: list) -> dict:
+        """While OpenSky is being asked: the planes already known in the view (the last answer, else
+        the saved positions), at once, marked updating so the map asks again in a few seconds."""
+        base = self._filter(self.last, view) if self.last else {"type": "FeatureCollection", "features": [], "count": 0}
+        out = self._with_saved(base, view, outside_only=False)
+        word = "Asking OpenSky for planes now"
+        n = len(out.get("features") or [])
+        why = f" (last try: {self.last_error})" if self.last_error else ""
+        return {**out, "count": n, "updating": True, "retry_in": 4,
+                "note": f"{word}{why}; showing {n:,} last known." if n else f"{word} (it can take up to 20 s){why}…"}
 
     def _ask(self, bx: list) -> tuple[list, str | None]:
         """OpenSky's states for the boxes (one request each), and why it stopped, if it did."""
@@ -571,38 +603,60 @@ class MilitaryPlanes:
         self.lock = threading.Lock()
         self.last_at = 0.0
         self.last: dict | None = None
+        self.error: str | None = None
+        self.fetching: threading.Thread | None = None
 
-    def get(self, west: float, south: float, east: float, north: float) -> dict:
+    def get(self, west: float, south: float, east: float, north: float, wait: bool = True) -> dict:
+        """Military planes in the window. With wait=False (the map) a new request to adsb.lol runs in
+        the background and this answers at once with the last planes, marked updating."""
         bx = boxes(west, south, east, north)
         with self.lock:
-            if not self.last or time.time() - self.last_at >= PLANE_EVERY:
-                try:
-                    with httpx.Client(timeout=20, headers={"User-Agent": "worldmodel (personal research tool)"}) as client:
-                        r = client.get(ADSB_LOL_MIL)
-                        r.raise_for_status()
-                        ac = r.json().get("ac") or []
-                except (httpx.HTTPError, ValueError) as exc:
-                    if not self.last:
-                        return {"type": "FeatureCollection", "features": [], "error": f"adsb.lol did not answer ({exc.__class__.__name__})."}
-                    ac = None
-                if ac is not None:
-                    feats = []
-                    for a in ac:
-                        lat, lon = a.get("lat"), a.get("lon")
-                        if lat is None or lon is None or a.get("alt_baro") == "ground":
-                            continue
-                        alt = a.get("alt_baro")
-                        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(lon, 4), round(lat, 4)]},
-                                      "properties": {"id": a.get("hex"), "callsign": (a.get("flight") or "").strip() or None,
-                                                     "registration": a.get("r"), "aircraft": a.get("t"), "description": a.get("desc"),
-                                                     "military": True,
-                                                     "altitude_m": round(alt * 0.3048) if isinstance(alt, (int, float)) else None,
-                                                     "speed_kmh": round(a["gs"] * 1.852) if isinstance(a.get("gs"), (int, float)) else None,
-                                                     "heading": round(a.get("track") or 0)}})
-                    self.last = {"type": "FeatureCollection", "features": feats, "at": int(time.time())}
-                    self.last_at = time.time()
+            due = not self.last or time.time() - self.last_at >= PLANE_EVERY
+            running = self.fetching is not None and self.fetching.is_alive()
+            if due and not running and not wait:
+                self.fetching = threading.Thread(target=self._fetch, daemon=True, name="adsb-lol-mil")
+                self.fetching.start()
+                running = True
+        if due and wait:
+            self._fetch()
+        with self.lock:
+            if not self.last:
+                if running and not wait:
+                    return {"type": "FeatureCollection", "features": [], "count": 0, "updating": True, "retry_in": 4,
+                            "note": "Asking adsb.lol for military planes now…"}
+                return {"type": "FeatureCollection", "features": [], "count": 0, "error": self.error or "adsb.lol did not answer."}
             feats = [f for f in self.last["features"] if inside(*f["geometry"]["coordinates"], bx)]
-            return {**self.last, "features": feats, "count": len(feats), "source": "adsb.lol (military)"}
+            out = {**self.last, "features": feats, "count": len(feats), "source": "adsb.lol (military)"}
+            if running and not wait and due:
+                out.update(updating=True, retry_in=4)
+            return out
+
+    def _fetch(self) -> None:
+        try:
+            with httpx.Client(timeout=20, headers={"User-Agent": "worldmodel (personal research tool)"}) as client:
+                r = client.get(ADSB_LOL_MIL)
+                r.raise_for_status()
+                ac = r.json().get("ac") or []
+        except (httpx.HTTPError, ValueError) as exc:
+            with self.lock:
+                self.error = f"adsb.lol did not answer ({exc.__class__.__name__})."
+            return
+        feats = []
+        for a in ac:
+            lat, lon = a.get("lat"), a.get("lon")
+            if lat is None or lon is None or a.get("alt_baro") == "ground":
+                continue
+            alt = a.get("alt_baro")
+            feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(lon, 4), round(lat, 4)]},
+                          "properties": {"id": a.get("hex"), "callsign": (a.get("flight") or "").strip() or None,
+                                         "registration": a.get("r"), "aircraft": a.get("t"), "description": a.get("desc"),
+                                         "military": True,
+                                         "altitude_m": round(alt * 0.3048) if isinstance(alt, (int, float)) else None,
+                                         "speed_kmh": round(a["gs"] * 1.852) if isinstance(a.get("gs"), (int, float)) else None,
+                                         "heading": round(a.get("track") or 0)}})
+        with self.lock:
+            self.last = {"type": "FeatureCollection", "features": feats, "at": int(time.time())}
+            self.last_at, self.error = time.time(), None
 
 
 # ----------------------------------------------------------------------------- ships (aisstream.io)
@@ -839,6 +893,9 @@ class Ships:
         quiet = self.quiet_ships(bx, live_ids, now)
         feats += quiet
         with self.lock:
+            # Still connecting, or the first reports only now arriving: the map shows what is known
+            # (ships saved before, and the browser's own last copy) and asks again sooner.
+            updating = not self.connected or self.messages < 50
             if self.connected and self.messages:
                 note = f"{self.messages:,} reports read since connecting."
             elif self.connected:
@@ -854,6 +911,8 @@ class Ships:
             note = f"{note} Also {len(quiet):,} ships not heard lately, drawn faded (Settings > Transport)."
         out = {"type": "FeatureCollection", "features": feats, "count": len(feats), "source": "aisstream.io", "note": note,
                "collecting": collecting, "quiet": len(quiet)}
+        if updating and not self.error:
+            out.update(updating=True, retry_in=10)
         if self.error:
             out["error"] = self.error
         return self._lean(out, zoom, banned)

@@ -58,11 +58,20 @@ async def lifespan(_app: FastAPI):
     background = wiki.Background(wiki_targets)
     background.start()
     try:  # ships saved in the background while the app runs (Settings > Transport: Collect ships)
-        from worldmodel_api import journeys, live
+        from worldmodel_api import journeys, live, osint
 
         live.SHIPS.ports_fn = lambda: journeys.ports(rows)
         live.SHIPS.start()
         live.PLANES.start()
+
+        def warm() -> None:  # the port list and sanctioned ships, read once now so the map's first ships answer is quick
+            try:
+                journeys.ports(rows)
+                osint.sanctioned_ship_ids(rows)
+            except Exception:  # noqa: BLE001 - read on the first ask instead
+                pass
+
+        threading.Thread(target=warm, daemon=True, name="ships-warm").start()
     except Exception:  # noqa: BLE001 - the map says what is wrong
         pass
     try:  # congestion: airport flights counted daily, road counts weekly, trains while on (Settings > Transport)

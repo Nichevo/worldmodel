@@ -121,3 +121,9 @@ def test_military_planes(monkeypatch):
     r = planes.get(160, -50, 200, -30)
     assert r["count"] == 1 and r["features"][0]["properties"]["callsign"] == "RCH123"
     assert r["features"][0]["properties"]["altitude_m"] == 9144
+    # The map's ask (wait=False): answered at once, marked updating, while adsb.lol is asked in the background.
+    later = live.MilitaryPlanes()
+    first = later.get(160, -50, 200, -30, wait=False)
+    assert first["updating"] and first["features"] == []
+    later.fetching.join(5)
+    assert later.get(160, -50, 200, -30, wait=False)["count"] == 1

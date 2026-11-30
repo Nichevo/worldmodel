@@ -497,17 +497,17 @@ export const LAYER_STYLE: Record<string, Style> = {
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-color": planeColour(readSettings().plane_colour_by, "groups"), "icon-halo-color": cssVar("--surface"), "icon-halo-width": 1 }) as never,
+    paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "groups"), "icon-halo-color": cssVar("--surface"), "icon-halo-width": 1 }) as never,
   },
   live_ships: {
-    legend: "Ship now (aisstream.io), coloured by kind, sized by length; faded: not heard lately (moved on along its way to the port it named, when known)", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 30, click: "journey",
+    legend: "Ship now (aisstream.io), coloured by kind, sized by length; faded: not heard lately (moved on along its way to the port it named, when known), or last known while live positions load", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 30, click: "journey",
     symbol: () => ({
       "icon-image": "wm-ship",
       "icon-size": shipSize(readSettings().ship_size_by_length !== false),
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-opacity": ["case", ["has", "quiet"], 0.4, 1], "icon-color": groupColor(SHIP_GROUPS, "#6b7785"), "icon-halo-color": ["case", ["boolean", ["get", "sanctioned"], false], "#c92a2a", cssVar("--surface")],
+    paint: () => ({ "icon-opacity": ["case", ["any", ["has", "quiet"], ["has", "stale"]], 0.4, 1], "icon-color": groupColor(SHIP_GROUPS, "#6b7785"), "icon-halo-color": ["case", ["boolean", ["get", "sanctioned"], false], "#c92a2a", cssVar("--surface")],
       "icon-halo-width": ["case", ["boolean", ["get", "sanctioned"], false], 2, 1] }) as never,
   },
   live_cameras: {
@@ -599,7 +599,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-color": planeColour(readSettings().plane_colour_by, "#2b8a3e"), "icon-halo-color": cssVar("--ink"), "icon-halo-width": 0.8 }) as never,
+    paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "#2b8a3e"), "icon-halo-color": cssVar("--ink"), "icon-halo-width": 0.8 }) as never,
   },
   companies: {
     legend: "Big company head office", swatch: () => cssVar("--series-6"), dot: true,
@@ -608,6 +608,18 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.6,
     }),
   },
+};
+
+// Live planes: faded while only a last known position (kept in this browser, or saved on the server).
+const FADED_IF_OLD = ["case", ["any", ["has", "stale"], ["boolean", ["get", "saved"], false]], 0.45, 1] as unknown as ExpressionSpecification;
+
+// A line under a live ship's or plane's popup when only its last known position is drawn.
+const lastKnown = (p: Record<string, unknown>) => {
+  if (p.stale) {
+    const mins = Math.max(1, Math.round((Date.now() - Number(p.stale_at)) / 60_000));
+    return `<br/><span class="muted">Last known position, ${mins} min ago; live position loading</span>`;
+  }
+  return p.saved ? "<br/><span class=\"muted\">Last saved position (not in the latest live answer)</span>" : "";
 };
 
 // Features of a "window" or "live" layer for the area in view.
@@ -683,9 +695,9 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "visited_sites") return `<b>${esc(p.name)}</b><br/>${num(p.visitors)} visitors${p.year ? ` (${esc(p.year)})` : ""}`;
   if (layer === "live_planes") return `<b>${esc(p.callsign ?? p.id)}</b>${p.airline ? ` ${esc(p.airline)}` : ""} (${esc(p.country)})${typeof p.altitude_m === "number" ? `<br/>${num(p.altitude_m)} m` : ""}`
     + `${typeof p.speed_kmh === "number" ? ` · ${num(p.speed_kmh)} km/h` : ""}${p.group && p.group !== "unknown" ? `<br/>${esc(PLANE_GROUPS.find((g) => g.id === p.group)?.label)}` : ""}`
-    + "<br/><span class=\"muted\">Click for where from and to</span>";
+    + lastKnown(p) + "<br/><span class=\"muted\">Click for where from and to</span>";
   if (layer === "live_ships") return `<b>${esc(p.name ?? `Ship ${p.id}`)}</b>${p.group ? ` (${esc(SHIP_GROUPS.find((g) => g.id === p.group)?.label.toLowerCase())})` : ""}`
-    + `${typeof p.speed_kn === "number" ? `<br/>${p.speed_kn} knots` : ""}${p.sanctioned ? "<br/><b style=\"color:#c92a2a\">On a sanctions list</b> (OpenSanctions)" : ""}<br/><span class="muted">Click for where from and to</span>`;
+    + `${typeof p.speed_kn === "number" ? `<br/>${p.speed_kn} knots` : ""}${p.sanctioned ? "<br/><b style=\"color:#c92a2a\">On a sanctions list</b> (OpenSanctions)" : ""}${lastKnown(p)}<br/><span class="muted">Click for where from and to</span>`;
   if (layer === "live_trains") return `<b>${esc(p.line || p.label || "Train")}</b>${p.network ? ` (${esc(p.network)})` : ""}`
     + `${typeof p.delay_min === "number" ? `<br/>${p.delay_min <= 0 ? "On time" : `${num(p.delay_min, 1)} min late`}` : "<br/>Lateness not given"}`
     + (p.occupancy ? `<br/>${esc(OCCUPANCY_LABEL[String(p.occupancy)] ?? p.occupancy)}` : "")
@@ -710,7 +722,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   }
   if (layer === "front_line") return `<b>Held by Russia</b> on ${esc(p.day)}${typeof p.area_km2 === "number" ? `<br/>${num(p.area_km2)} km²` : ""}<br/><span class="muted">DeepStateMap</span>`;
   if (layer === "live_military") return `<b>${esc(p.callsign || p.id)}</b>${p.type ? ` (${esc(p.type)})` : ""}${typeof p.altitude_m === "number" ? `<br/>${num(p.altitude_m)} m` : ""}`
-    + (typeof p.speed_kmh === "number" ? ` · ${p.speed_kmh} km/h` : "") + "<br/><span class=\"muted\">Military (adsb.lol)</span>";
+    + (typeof p.speed_kmh === "number" ? ` · ${p.speed_kmh} km/h` : "") + lastKnown(p) + "<br/><span class=\"muted\">Military (adsb.lol)</span>";
   if (layer === "volcanoes") {
     const last = typeof p.last === "number" ? (p.last < 0 ? `${-p.last} BCE` : String(p.last)) : "unknown";
     return `<b>${esc(p.name)}</b> (volcano)<br/>${esc(p.type ?? "")}${p.country ? `, ${esc(p.country)}` : ""}<br/>Last eruption: ${last}`

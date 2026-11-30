@@ -24,7 +24,8 @@ import { MeasureTool, greatCircle } from "@/lib/measure";
 import { readSettings, saveSettings, useSettings } from "@/lib/settings";
 import { askHere } from "@/lib/spotting";
 import { BADGE_MIN_ZOOM, CLIMB_COLOURS, ensureMapIcons, HEIGHT_STOPS, heightColour, planeBadgeFilter, planeBadgeLayout, SPEED_STOPS, watchPlaneBadges } from "@/lib/mapIcons";
-import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipSize, sizeText } from "@/lib/ships";
+import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipsAtQuery, shipSize, shipsTooBigQuery, sizeText } from "@/lib/ships";
+import { LIVE_CACHE_MAX_AGE_MS, readLast, saveLast, withLast } from "@/lib/liveCache";
 import { PlanePhotos } from "./PlanePhotos";
 import HistoricCard from "./HistoricCard";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
@@ -1074,6 +1075,21 @@ export default function WorldMap({
         const wait = Math.min(style.every ?? 60, 10 * 2 ** (fails - 1));
         again = setTimeout(() => { again = null; if (!document.hidden) load(); }, wait * 1000);
       };
+      // Ships and planes: the positions this browser last had, drawn faded at once while the
+      // server's first answer is on its way, and kept beside answers still filling in (updating).
+      const cacheable = () => !!LIVE_CACHE_MAX_AGE_MS[id] && !shipsAtQuery() && !(id === "live_ships" && shipsTooBigQuery());
+      let last: GeoJSON.Feature[] | null = null;
+      if (cacheable()) {
+        readLast(id).then((got) => {
+          if (!live || !got || lastOk || !cacheable()) return; // a live answer came first
+          last = got.features;
+          (m.getSource(lid) as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: got.features });
+          ovData.current[id] = { type: "FeatureCollection", features: got.features };
+          spikeSync.current(id);
+          const mins = Math.max(1, Math.round((Date.now() - got.at) / 60_000));
+          setNotes((cur) => ({ ...cur, [id]: `${LAYER_STYLE[id].legend}: showing ${got.features.length.toLocaleString()} last known (from ${mins} min ago, faded) while the live positions load` }));
+        });
+      }
       const load = () => {
         const b = m.getBounds();
         const n = ++asked;
@@ -1090,13 +1106,19 @@ export default function WorldMap({
           startedAt = 0; lastOk = Date.now(); fails = 0;
           if (style.timed && fc.loaded === false && id === "conflict_events") fc.note = "none loaded yet: a refresh fetches UCDP and ACLED";
           const asOf = id === "port_pressure" ? (fc.features[0]?.properties as { from?: string; as_of?: string } | undefined) : undefined;
+          const updating = Boolean((fc as { updating?: boolean }).updating);
+          if (LIVE_CACHE_MAX_AGE_MS[id]) {
+            if (!cacheable() || !updating) last = null; // the live answer is complete: the faded copies go
+            if (cacheable() && !updating) saveLast(id, fc);
+            if (last) fc = withLast(fc, last) as typeof fc;
+          }
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData(PLACE_LOOK[id] ? withLatScale(fc) : fc);
           ovData.current[id] = fc;
           spikeSync.current(id);
           // The server is still reading part of the data (camera lists): ask again shortly.
           const retry = Number((fc as { retry_in?: number }).retry_in);
           if (retry > 0) { if (timer) clearTimeout(timer); timer = setTimeout(load, retry * 1000); }
-          if (isLive) setLiveState((cur) => ({ ...cur, [id]: { loading: false, at: Date.now(), count: fc.features.length, every: style.every ?? 60,
+          if (isLive) setLiveState((cur) => ({ ...cur, [id]: { loading: updating, since: updating ? Date.now() : undefined, at: Date.now(), count: fc.features.length, every: style.every ?? 60,
             error: fc.error ? String(fc.error) : !fc.features.length && fc.note ? String(fc.note) : undefined } }));
           const legend = LAYER_STYLE[id].legend;
           const note = fc.error ? `${legend}: ${fc.error}`

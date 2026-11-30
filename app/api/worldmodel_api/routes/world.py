@@ -508,16 +508,18 @@ def tourism_country(entity: str):
 
 
 @api.get("/live/planes")
-def live_planes(west: float, south: float, east: float, north: float, at: float | None = None):
+def live_planes(west: float, south: float, east: float, north: float, at: float | None = None, wait: bool = False):
     """Planes in the air in a map window now (OpenSky Network; at most one request a minute), or
-    with `at` (seconds since 1970) where the saved planes were then."""
+    with `at` (seconds since 1970) where the saved planes were then. A new OpenSky request runs in
+    the background: the answer comes at once with the planes already known, marked `updating`
+    (with `retry_in` seconds), unless `wait` is set."""
     from worldmodel_api import live
 
     if at is not None:
         return live.PLANES.saved_at(at, west, south, east, north)
     if not local.load_settings().get("live_planes", True):
         return {"type": "FeatureCollection", "features": [], "error": "Planes now is switched off in Settings > Transport."}
-    return live.PLANES.get(west, south, east, north)
+    return live.PLANES.get(west, south, east, north, wait=wait)
 
 
 @api.get("/live/ships")
@@ -954,14 +956,14 @@ def live_ship_track(mmsi: int, hours: float = Query(24, gt=0, le=24 * 400), end:
 
 
 @api.get("/live/military-planes")
-def live_military_planes(west: float, south: float, east: float, north: float):
+def live_military_planes(west: float, south: float, east: float, north: float, wait: bool = False):
     """Military planes in the air in a map window now, from adsb.lol's volunteer receivers (no key; one
     request a minute at most). Only planes that broadcast their position show: many military flights do not."""
     from worldmodel_api import live
 
     if not local.load_settings().get("live_military_planes", True):
         return {"type": "FeatureCollection", "features": [], "error": "Military planes are switched off in Settings > Transport."}
-    return live.MIL_PLANES.get(west, south, east, north)
+    return live.MIL_PLANES.get(west, south, east, north, wait=wait)
 
 
 @api.get("/live/cameras")
