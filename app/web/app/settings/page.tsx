@@ -533,6 +533,20 @@ export default function SettingsPage() {
           on={s.plane_emergencies} set={(v) => save({ plane_emergencies: v })} />
         <Toggle label="GPS interference (planes)" hint="While the app runs, asks adsb.lol every half hour for the planes in about 25 circles (the Baltic, Black Sea, eastern Mediterranean, Middle East, Korea, New Zealand and Australia, and the area in view while the layer is on) and counts, per hexagon and day, how many report poor GPS accuracy. Kept 30 days in var\live\gpsjam (a few MB). Off: nothing is asked and the GPS interference layer stays empty."
           on={s.gps_jamming} set={(v) => save({ gps_jamming: v })} />
+        <Toggle label="Data centres (OpenStreetMap)" hint="One Overpass query in six parts once a year, stopping at the first refusal. Off: no data centres layer or counts."
+          on={s.datacentres_fetch} set={(v) => save({ datacentres_fetch: v })} />
+        <Toggle label="Street photos (map layer)" hint="While the Street photos layer is on and you are zoomed in to about a town, asks Panoramax (and Mapillary, if MAPILLARY_TOKEN is in Settings > Keys) for the photos in view. Nothing is saved. Off: the layer stays empty."
+          on={s.street_photos} set={(v) => save({ street_photos: v })} />
+        <Toggle label="Wildlife seen lately (map layer)" hint="While the layer is on, asks iNaturalist for animals photographed in the area in view in the last 48 hours (whales and dolphins 7 days). Off: the layer stays empty."
+          on={s.wildlife_live} set={(v) => save({ wildlife_live: v })} />
+        <Toggle label="...plants and fungi too" hint="Many more dots, mostly gardens and walks."
+          on={s.wildlife_plants} set={(v) => save({ wildlife_plants: v })} />
+        <Toggle label="Satellites now and passes" hint="Reads CelesTrak's orbit lists twice a day (a few hundred KB) and works out where each satellite is. Off: the Satellites now layer and the passes card are empty."
+          on={s.satellites_on} set={(v) => save({ satellites_on: v })} />
+        <Toggle label="...Starlink too" hint="About 9,000 more satellites (a 4 MB list, and a busier map)."
+          on={s.satellites_starlink} set={(v) => save({ satellites_starlink: v })} />
+        <Toggle label="World radio (map layer)" hint="Reads Radio Browser's list of stations with a place once a week (about 10 MB). Nothing ever plays by itself: a station plays only after you press Play, one at a time, and stops when you close the card or leave the tab. Off: the layer stays empty."
+          on={s.radio_on} set={(v) => save({ radio_on: v })} />
         <Toggle label="Ships now (map layer)" hint="Ships from aisstream.io (needs a free AISSTREAM_API_KEY in Settings > Keys). Off: the layer stays empty and nothing is collected."
           on={s.live_ships} set={(v) => save({ live_ships: v })} />
         <Toggle label="Collect ships in the background" hint="While the app runs, keep one aisstream.io connection open for the area below and save every ship's position (moving ships every 10 minutes, still ones hourly) and details in var\live\ships, so the map shows ships at once, has a time slider and draws a ship's path, and the Ships and planes page lists them. Off: ships are only listened to for the area in view while the layer is on, and nothing is saved."

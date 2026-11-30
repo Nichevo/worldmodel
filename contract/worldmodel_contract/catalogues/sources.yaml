@@ -2551,6 +2551,21 @@
   standing: 3
   definition: exploratory
 
+- id: osm_datacentres
+  name: Data centres (OpenStreetMap)
+  short_name: OSM data centres
+  publisher: OpenStreetMap contributors
+  url: https://wiki.openstreetmap.org/wiki/Tag:telecom%3Ddata_center
+  licence: ODbL 1.0
+  licence_url: https://www.openstreetmap.org/copyright
+  commercial_use: true
+  cadence: Read through Overpass once a year in six big boxes, ten seconds apart, stopping at the first refusal
+  attribution: "© OpenStreetMap contributors (ODbL)."
+  status: active
+  default_rank: 5
+  standing: 3
+  definition: exploratory
+
 - id: submarine_cables
   name: TeleGeography Submarine Cable Map
   short_name: Submarine Cable Map

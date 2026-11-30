@@ -175,6 +175,7 @@ SETTINGS: dict[str, object] = {
     "timezones_fetch": True,             # time zone outlines (timezone-boundary-builder, about 50 MB twice a year)
     "power_fetch": True,                 # WRI power plants (a 10 MB file twice a year) and gridfinder power lines (700 MB once)
     "power_sites_fetch": True,           # power plant grounds from OpenStreetMap (Overpass, 40 squares a month, ten seconds apart)
+    "datacentres_fetch": True,           # data centres from OpenStreetMap (one Overpass query a year)
     "energy_flows_fetch": True,          # UN energy statistics for every country (about 100 MB, every three months) and Eurostat power trade
     "grid_now": True,                    # Grid now cards (NZ, Australia, Great Britain, US): read live only while a card is open
     "outlook_fetch": True,               # OECD leading indicators and quarterly GDP (weekly), US yield curve and GDPNow from FRED
@@ -214,6 +215,12 @@ SETTINGS: dict[str, object] = {
     "live_military_planes": True,        # Planes now can show military planes only, from adsb.lol's volunteer receivers (no key)
     "plane_emergencies": True,           # planes squawking 7700, 7600 or 7500 ringed in red on the map and written to var/live/emergencies.jsonl
     "gps_jamming": True,                 # count planes reporting poor GPS accuracy (adsb.lol, every half hour) for the GPS interference layer
+    "street_photos": True,               # the map's Street photos layer asks Panoramax (and Mapillary with MAPILLARY_TOKEN) for the small area in view
+    "wildlife_live": True,               # the map's Wildlife seen lately layer asks iNaturalist for the area in view (last 48 hours; whales 7 days)
+    "wildlife_plants": False,            # ...plants and fungi too (many more dots)
+    "satellites_on": True,               # the map's Satellites now layer and the passes card on /space read CelesTrak's orbit elements twice a day
+    "satellites_starlink": False,        # ...Starlink too (about 9,000 satellites)
+    "radio_on": True,                    # the map's World radio layer reads Radio Browser's station list once a week; nothing plays until you press play
     # Congestion (the API's airbusy.py, roads.py, trains.py; Transport > Congestion)
     "airport_hours_fetch": True,         # count each airport's flights by hour once a day (OpenSky flight lists, about 150 airports)
     "airport_hours_world": True,         # ... the world's 100 busiest airports too (not just NZ and the large airports of Australia and the UK)

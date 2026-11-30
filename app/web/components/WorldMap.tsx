@@ -13,6 +13,7 @@ import { arc, countryCentres, countryShapes, countryShapesFine } from "@/lib/geo
 import { get, type Settings } from "@/lib/api";
 import { DETAIL_LAYERS, detailsHref, layerName } from "@/lib/layerDetails";
 import CameraView, { type CameraProps } from "@/components/CameraView";
+import RadioPlayer, { type RadioStation } from "@/components/RadioPlayer";
 import CameraWall from "@/components/CameraWall";
 import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import { toggleWall } from "@/lib/cameraWall";
@@ -341,7 +342,7 @@ export default function WorldMap({
       const c = hereCard(layer, p, at);
       const detail = layer === "live_military" && p.id
         ? { kind: "plane" as const, id: String(p.id), plane: { ...p, id: String(p.id), lat: at.lat, lon: at.lng, military: true } as unknown as Plane } : undefined;
-      setInfo({ layer, title: c.title, lines: c.lines, links: c.links, detail });
+      setInfo({ layer, title: c.title, lines: c.lines, links: c.links, detail, image: c.image, radio: c.radio });
       if (layer === "live_trains" && p.id) {  // its path over the last two hours, drawn like a ship's
         get<{ path: [number, number, number][] }>(`/live/trains/${encodeURIComponent(String(p.id))}`).then((t) => {
           const coords = (t.path ?? []).map((r) => [r[1], r[2]]);
@@ -1661,6 +1662,12 @@ export default function WorldMap({
             {info.loading ? <p className="small muted">Loading…</p> : (
               <>
                 {info.camera && <CameraView key={String(info.camera.id)} cam={info.camera} wallButton />}
+                {info.image && (
+                  <figure className="map-photo">
+                    <a href={info.image.href ?? info.image.src} target="_blank" rel="noreferrer"><img src={info.image.src} alt={info.title} loading="lazy" referrerPolicy="no-referrer" /></a>
+                    {info.image.caption && <figcaption className="small muted">{info.image.caption}</figcaption>}
+                  </figure>)}
+                {info.radio && <RadioPlayer key={info.radio.id} station={info.radio} />}
                 {info.photo && <PlanePhotos id={info.photo.id} reg={info.photo.reg} max={1} height={120} />}
                 {info.route && <RouteCard a={info.route.a} b={info.route.b} />}
                 {info.airport && <AirportRoutesCard code={info.airport}
@@ -1931,6 +1938,8 @@ type FeatureInfo = {
   historic?: string; // a clicked castle or historic place: its own card
   route?: { a: string; b: string }; // a clicked route flown
   airport?: string; // a clicked airport on Routes flown: where its flights go
+  image?: { src: string; href?: string; caption?: string }; // a street photo or a wildlife sighting's picture
+  radio?: RadioStation; // a clicked radio station: its player (never plays by itself)
 };
 const pct = (v: number | null | undefined) => (typeof v === "number" ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : "…");
 const n0 = (v: unknown) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : null);

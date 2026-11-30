@@ -339,7 +339,7 @@ const LOOKS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landc
   { id: "landcover", label: "Land cover", gives: "What covers the ground at 10 m: trees, grass, crops, built-up land, water (ESA WorldCover)." },
 ];
 // Read from the internet while on (marked "live" in the list).
-const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming"]);
+const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites"]);
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
@@ -461,6 +461,14 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: false, why: "Switched off in Settings > Climate", source: "" };
     if (m.id === "gps_jamming") return s.gps_jamming === false ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
       : { ok: true, why: "", source: "adsb.lol volunteer receivers, counted every half hour while the app runs (gpsjam.org's method)" };
+    if (m.id === "street_photos") return s.street_photos === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
+      : { ok: true, why: "", source: "Panoramax (and Mapillary with MAPILLARY_TOKEN), the small area in view, not saved" };
+    if (m.id === "wildlife") return s.wildlife_live === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
+      : { ok: true, why: "", source: "iNaturalist, the area in view, kept ten minutes" };
+    if (m.id === "satellites") return s.satellites_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
+      : { ok: true, why: "", source: "CelesTrak orbits read twice a day; positions worked out here every 10 seconds" };
+    if (m.id === "radio") return s.radio_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
+      : { ok: true, why: "", source: "Radio Browser station list, read once a week; nothing plays until you press Play" };
     if (m.id === "weather_warnings") return s.weather_warnings === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
       : { ok: true, why: "", source: "MetService (New Zealand) and the WMO Severe Weather Information Centre, every 15 minutes while on" };
     if (m.id === "storms_active") return { ok: true, why: "", source: "NOAA IBTrACS, read when turned on (at most hourly)" };

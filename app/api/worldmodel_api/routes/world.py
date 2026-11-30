@@ -1048,6 +1048,58 @@ def live_gpsjam_cell(key: str, days: int = Query(7, ge=1, le=30)):
     return gpsjam.JAM.cell(key, days)
 
 
+@api.get("/live/street-photos")
+def live_street_photos(west: float, south: float, east: float, north: float):
+    """Street-level photos in a small map window (about a town): Panoramax, and Mapillary with MAPILLARY_TOKEN."""
+    from worldmodel_api import lookcloser
+
+    return lookcloser.PHOTOS.get(west, south, east, north, on=bool(local.load_settings().get("street_photos", True)))
+
+
+@api.get("/live/wildlife")
+def live_wildlife(west: float, south: float, east: float, north: float):
+    """iNaturalist sightings with a photo in a map window: the last 48 hours (whales and dolphins 7 days)."""
+    from worldmodel_api import lookcloser
+
+    s = local.load_settings()
+    return lookcloser.WILDLIFE.get(west, south, east, north, on=bool(s.get("wildlife_live", True)), plants=bool(s.get("wildlife_plants", False)))
+
+
+@api.get("/live/radio")
+def live_radio(west: float, south: float, east: float, north: float):
+    """Radio stations with a place in a map window (Radio Browser, read weekly), the best liked first."""
+    from worldmodel_api import lookcloser
+
+    return lookcloser.RADIO.get(west, south, east, north, on=bool(local.load_settings().get("radio_on", True)))
+
+
+@api.get("/live/satellites")
+def live_satellites(west: float, south: float, east: float, north: float, groups: str | None = None):
+    """Satellites over a map window now (CelesTrak elements, SGP4): space stations, navigation, weather,
+    Earth imaging, and Starlink when switched on."""
+    from worldmodel_api import satellites
+
+    s = local.load_settings()
+    if not s.get("satellites_on", True):
+        return {"type": "FeatureCollection", "features": [], "error": "Satellites are switched off in Settings > Map."}
+    want = [g for g in (groups.split(",") if groups else satellites.GROUPS) if g in satellites.GROUPS]
+    if not s.get("satellites_starlink", False):
+        want = [g for g in want if g != "starlink"]
+    return satellites.SATS.now(want, west, south, east, north)
+
+
+@api.get("/space/passes")
+def space_passes(lat: float = Query(-36.85, ge=-90, le=90), lon: float = Query(174.76, ge=-180, le=180),
+                 days: float = Query(3, gt=0, le=10), min_elevation: float = Query(10, ge=0, le=80)):
+    """Passes of the ISS and Tiangong over a place in the next days (Auckland by default): rise and set
+    times (UTC), directions, highest point, and whether it can be seen (sunlit in a dark sky)."""
+    from worldmodel_api import satellites
+
+    if not local.load_settings().get("satellites_on", True):
+        return {"passes": [], "error": "Satellites are switched off in Settings > Map."}
+    return satellites.SATS.passes(lon, lat, days=days, min_el=min_elevation)
+
+
 @api.get("/advisories")
 def advisories_all():
     """Every country's travel advisory level from New Zealand, Australia, the UK and the US on one

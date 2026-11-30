@@ -214,6 +214,16 @@
   limits: Pay per use; only if a cloud model is switched on.
   status: optional, not used yet
 
+- source: live_street_photos
+  name: Mapillary (street-level photos)
+  env: [MAPILLARY_TOKEN]
+  needs_key: true
+  signup: https://www.mapillary.com/dashboard/developers
+  how: Sign in, open Developers, register an application (any name, read access only) and copy its client token.
+  unlocks: Mapillary's photos beside Panoramax's in the map's Street photos layer (Panoramax needs no key; Mapillary covers New Zealand best).
+  limits: Free. About 10,000 requests a minute for images; the app asks only for the small area in view, at most every 10 minutes per area.
+  status: active
+
 - source: live_ships
   name: aisstream.io (ships' positions now, by AIS)
   env: [AISSTREAM_API_KEY]
