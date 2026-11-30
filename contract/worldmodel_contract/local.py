@@ -143,6 +143,8 @@ SETTINGS: dict[str, object] = {
     "climate_storms_from": 1980,     # first year of storm tracks kept on the map (IBTrACS starts in 1980 in this file)
     "climate_live_map": True,        # the Climate page's storms map asks GDACS for the storms, floods and fires happening now
     "hazards_live": True,            # the map's fires, heatwave and coral bleaching layers read NASA, Open-Meteo and NOAA when on
+    "weather_warnings": True,        # the map's Weather warnings now layer reads MetService's warnings and the WMO's list of every country's, every 15 minutes while on
+    "weather_warnings_min": "severe",  # ... warnings from other countries at or above this: "moderate", "severe" or "extreme" (New Zealand's are all shown)
     # Weather (app/api weather.py): forecast maps from NOAA GFS, rain radar, satellite clouds, click-for-forecast
     "weather_maps": True,            # the map's weather layers read NOAA, RainViewer, NASA and Open-Meteo while one is on
     "weather_detail": "0p50",        # forecast map grid: "1p00" (about 17 MB for 7 days), "0p50" (about 75 MB), "0p25" (about 300 MB)
@@ -210,6 +212,7 @@ SETTINGS: dict[str, object] = {
     "ship_owners_equasis": True,         # ... and show an Equasis link (owners and managers, after signing in)
     "live_cameras": True,                # the map's Cameras layer reads road agencies' public camera lists (and Windy's, with WINDY_WEBCAMS_API_KEY)
     "live_military_planes": True,        # Planes now can show military planes only, from adsb.lol's volunteer receivers (no key)
+    "plane_emergencies": True,           # planes squawking 7700, 7600 or 7500 ringed in red on the map and written to var/live/emergencies.jsonl
     # Congestion (the API's airbusy.py, roads.py, trains.py; Transport > Congestion)
     "airport_hours_fetch": True,         # count each airport's flights by hour once a day (OpenSky flight lists, about 150 airports)
     "airport_hours_world": True,         # ... the world's 100 busiest airports too (not just NZ and the large airports of Australia and the UK)
@@ -222,6 +225,8 @@ SETTINGS: dict[str, object] = {
     "trains_keep_days": 14,              # days of saved train positions kept (older days deleted)
     # Detail from the OSINT communities (connectors/conflict_events.py, wars.py, outages.py, sanctions_now.py, military.py)
     "conflict_events_fetch": True,       # UCDP located events: the yearly dataset (about 30 MB) and monthly candidate events
+    "advisories_on": True,               # travel advisories from NZ SafeTravel, Smartraveller, the FCDO and the US State Department, read once a day
+    "advisories_map_by": "nz",           # the map's Travel advisories layer: "nz", "au", "gb", "us" or "strictest" of the four
     "acled_on": True,                    # ACLED battles, protests and riots (needs a free myACLED account in .env)
     "acled_from_year": 2024,             # the first year of ACLED events read (each year is about 300,000 events)
     "wars_fetch": True,                  # Oryx losses (two pages a day), Ukraine's claimed losses and DeepState's front line (GitHub)
@@ -389,7 +394,8 @@ SETTINGS: dict[str, object] = {
 }
 CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
-           "weather_model": ("gfs", "ecmwf"), "party_office": ("government", "state"),
+           "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
+           "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
            "forecast_ranges": ("80+95", "80", "none"), "ai_search_engine": ("brave", "searxng", "off"),
            "base_map": ("online", "local", "plain"),
            "map_key": ("card", "below"),

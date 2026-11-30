@@ -6,6 +6,7 @@ import Nav from "@/components/Nav";
 import { ProblemBanner } from "@/components/Problems";
 import SampleBanner from "@/components/SampleBanner";
 import StorageBanner from "@/components/StorageBanner";
+import CommandPalette from "@/components/CommandPalette";
 import TourBar from "@/components/TourBar";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main>{children}</main>
         <AIHost />
         <TourBar />
+        <CommandPalette />
       </body>
     </html>
   );

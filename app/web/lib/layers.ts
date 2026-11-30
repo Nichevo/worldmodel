@@ -497,7 +497,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "groups"), "icon-halo-color": cssVar("--surface"), "icon-halo-width": 1 }) as never,
+    paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "groups"), ...EMERGENCY_HALO(cssVar("--surface"), 1) }) as never,
   },
   live_ships: {
     legend: "Ship now (aisstream.io), coloured by kind, sized by length; faded: not heard lately (moved on along its way to the port it named, when known), or last known while live positions load", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 30, click: "journey",
@@ -599,7 +599,15 @@ export const LAYER_STYLE: Record<string, Style> = {
       "icon-rotate": ["coalesce", ["get", "heading"], 0] as unknown as ExpressionSpecification,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
     }),
-    paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "#2b8a3e"), "icon-halo-color": cssVar("--ink"), "icon-halo-width": 0.8 }) as never,
+    paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "#2b8a3e"), ...EMERGENCY_HALO(cssVar("--ink"), 0.8) }) as never,
+  },
+  // ---- official warnings
+  weather_warnings: {
+    legend: "Weather warning now (the weather service's own colour: yellow, orange, red; else by severity)", swatch: () => "#f08c00", fill: true,
+    fetch: "live", every: 900, click: "here",
+    paint: () => ({ "fill-color": ["coalesce", ["get", "colour"], "#f08c00"] as unknown as ExpressionSpecification,
+      "fill-opacity": ["interpolate", ["linear"], ["coalesce", ["get", "level"], 1], 1, 0.25, 4, 0.45] as unknown as ExpressionSpecification,
+      "fill-outline-color": ["coalesce", ["get", "colour"], "#f08c00"] as unknown as ExpressionSpecification }),
   },
   companies: {
     legend: "Big company head office", swatch: () => cssVar("--series-6"), dot: true,
@@ -609,6 +617,12 @@ export const LAYER_STYLE: Record<string, Style> = {
     }),
   },
 };
+
+// Planes squawking 7700, 7600 or 7500: a thick red halo (Settings > Transport).
+const EMERGENCY_HALO = (normal: string, width: number) => ({
+  "icon-halo-color": ["case", ["has", "emergency"], "#e03131", normal] as unknown as ExpressionSpecification,
+  "icon-halo-width": ["case", ["has", "emergency"], 3, width] as unknown as ExpressionSpecification,
+});
 
 // Live planes: faded while only a last known position (kept in this browser, or saved on the server).
 const FADED_IF_OLD = ["case", ["any", ["has", "stale"], ["boolean", ["get", "saved"], false]], 0.45, 1] as unknown as ExpressionSpecification;
@@ -630,6 +644,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "live_military" ? `/live/military-planes?${q}`
     : id === "live_cameras" ? `/live/cameras?${q}`
     : id === "live_trains" ? `/live/trains?${q}`
+    : id === "weather_warnings" ? `/live/warnings?${q}`
     : id === "count_sites" ? "/congestion/roads/sites"
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
@@ -695,7 +710,11 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "visited_sites") return `<b>${esc(p.name)}</b><br/>${num(p.visitors)} visitors${p.year ? ` (${esc(p.year)})` : ""}`;
   if (layer === "live_planes") return `<b>${esc(p.callsign ?? p.id)}</b>${p.airline ? ` ${esc(p.airline)}` : ""} (${esc(p.country)})${typeof p.altitude_m === "number" ? `<br/>${num(p.altitude_m)} m` : ""}`
     + `${typeof p.speed_kmh === "number" ? ` · ${num(p.speed_kmh)} km/h` : ""}${p.group && p.group !== "unknown" ? `<br/>${esc(PLANE_GROUPS.find((g) => g.id === p.group)?.label)}` : ""}`
+    + (p.emergency ? `<br/><b style="color:#e03131">Squawking ${esc(p.squawk ?? "")}: ${esc(p.emergency)}</b>` : "")
     + lastKnown(p) + "<br/><span class=\"muted\">Click for where from and to</span>";
+  if (layer === "weather_warnings") return `<b>${esc(p.headline || p.event)}</b>${p.severity ? ` (${esc(String(p.severity).toLowerCase())})` : ""}`
+    + `${p.area ? `<br/>${esc(String(p.area).slice(0, 120))}` : ""}${typeof p.expires === "number" ? `<br/>Until ${esc(new Date(p.expires * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}`
+    + `<br/><span class="muted">${esc(p.sender || p.source)} · click for the details</span>`;
   if (layer === "live_ships") return `<b>${esc(p.name ?? `Ship ${p.id}`)}</b>${p.group ? ` (${esc(SHIP_GROUPS.find((g) => g.id === p.group)?.label.toLowerCase())})` : ""}`
     + `${typeof p.speed_kn === "number" ? `<br/>${p.speed_kn} knots` : ""}${p.sanctioned ? "<br/><b style=\"color:#c92a2a\">On a sanctions list</b> (OpenSanctions)" : ""}${lastKnown(p)}<br/><span class="muted">Click for where from and to</span>`;
   if (layer === "live_trains") return `<b>${esc(p.line || p.label || "Train")}</b>${p.network ? ` (${esc(p.network)})` : ""}`
@@ -826,6 +845,15 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
 // The card a click on a "here" feature opens: a few lines about it and links to look closer.
 export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }):
   { title: string; lines: string[]; links: { label: string; href: string; hint: string }[] } {
+  if (layer === "weather_warnings") {
+    const when = (v: unknown) => (typeof v === "number" ? new Date(v * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+    return { title: String(p.headline || p.event || "Weather warning"),
+      lines: [`${p.severity ?? "Unknown"} severity${p.colour_name ? ` (${p.colour_name})` : ""}${p.urgency ? `, ${String(p.urgency).toLowerCase()}` : ""}${p.certainty ? `, ${String(p.certainty).toLowerCase()}` : ""}`,
+        p.area ? `Where: ${p.area}` : "", p.onset || p.expires ? `When: ${when(p.onset)}${p.expires ? ` to ${when(p.expires)}` : ""}` : "",
+        p.description ? String(p.description) : "", p.instruction ? String(p.instruction) : "",
+        `Issued by ${p.sender || p.source}${p.source && p.sender ? ` (via ${p.source})` : ""}`].filter(Boolean),
+      links: [...(p.url ? [{ label: "The warning in full", hint: "From the weather service", href: String(p.url) }] : []), ...lookCloser(at.lat, at.lng).slice(0, 1)] };
+  }
   if (layer === "live_military") {
     const hex = String(p.id ?? "");
     return { title: String(p.callsign || hex || "Military plane"),

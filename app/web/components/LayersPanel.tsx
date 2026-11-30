@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
-import { api, get, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
+import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
+import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { SPIKES } from "@/lib/spikes";
@@ -79,6 +80,15 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const [start, end] = windowDates(win, year);
   useEffect(() => { if (on("3") || on("*")) setFightingWindow(start, end); }, [start, end, on("3"), on("*")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cw, setCw] = useState<CrisisWatchMonth | null>(null);
+  const [adv, setAdv] = useState<AdvisoryWorld | null>(null);
+  useEffect(() => {
+    if (!on("Á")) return;
+    let live = true;
+    const read = () => advisoryWorld().then((w) => live && setAdv(w)).catch(() => live && setAdv(null));
+    read();
+    const t = setInterval(read, 60_000);
+    return () => { live = false; clearInterval(t); };
+  }, [on("Á")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ev, setEv] = useState<MapEvents | null>(null);
   const [centres, setCentres] = useState<Record<string, [number, number]> | null>(null);
   const [counts, setCounts] = useState<LayerCounts>({});
@@ -131,6 +141,16 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
           entity: r.entity_id, color: cssVar(CW_OUTLINE[r.subkind] ?? "--muted"),
           label: `CrisisWatch ${cw.month}: <b>${esc(CW_LABEL[r.subkind] ?? r.subkind)}</b>${r.place ? ` (${esc(r.place)})` : ""}` }))
       : [];
+    const advBy = st.advisories_map_by ?? "nz";
+    if (on("Á") && adv) {
+      const taken = new Set(outlines.map((o) => o.entity));
+      for (const [entity, row] of Object.entries(adv.countries)) {
+        const lv = levelOf(row, advBy);
+        if (!lv || lv.level < 2 || taken.has(entity)) continue;
+        outlines.push({ entity, color: ADV_COLOUR[lv.level],
+          label: `Travel advice (${esc(REGISTER_SHORT[advBy] ?? advBy)}): <b>${esc(ADV_LEVEL[lv.level])}</b>${lv.words ? ` (${esc(lv.words)})` : ""}${lv.parts ? "; higher levels in some areas" : ""}` });
+      }
+    }
     const marks: MapMark[] = [];
     const used = new Map<string, number>();
     const span = Math.max(1, (Date.parse(end) - Date.parse(start)) / 86_400_000);
@@ -186,12 +206,19 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       legend.push({ label: `CrisisWatch ${cw?.month}: worse`, color: cssVar(CW_OUTLINE.deteriorated), shape: "outline" },
         { label: "alert", color: cssVar(CW_OUTLINE.risk_alert), shape: "outline" }, { label: "better", color: cssVar(CW_OUTLINE.improved), shape: "outline" });
     }
+    if (on("Á") && adv) {
+      legend.push(...[2, 3, 4].map((l) => ({ label: `${l === 2 ? `Travel advice (${REGISTER_SHORT[advBy] ?? advBy}): ` : ""}${ADV_LEVEL[l].toLowerCase()}`, color: ADV_COLOUR[l], shape: "outline" as const })));
+    }
     if (on("e")) {
       const groups = [...new Set((ev?.events ?? []).map((e) => e.group))];
       for (const g of groups) legend.push({ label: GROUP_NAME[g] ?? g, color: color(g), shape: "dot" });
     }
     if (on("n") && ev?.watch.length) legend.push({ label: "Reported in the news (hollow until confirmed)", color: color("news"), shape: "ring" });
     const all: LayerCounts = { ...counts };
+    if (adv) {
+      const n = [2, 3, 4].map((l) => Object.values(adv.countries).filter((r) => levelOf(r, advBy)?.level === l).length);
+      all.advisories = adv.updating && !Object.keys(adv.countries).length ? "reading the registers…" : `${n[2]} do not travel, ${n[1]} reconsider, ${n[0]} caution`;
+    }
     if (cw?.month) all.crisiswatch = `${cw.rows.filter((r) => r.subkind !== "unchanged").length} changed, ${cw.month}`;
     if (ev) { all.events = `${ev.events.length} in window`; all.news = `${ev.watch.length} in window`; }
     if (world) {
@@ -261,7 +288,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       ? `${wx.waves.steps.length} of ${wx.waves.all_steps.length} wave steps in` : `next ${wx.days} days, every 6 hours`;
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: world, rasters,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [cw, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cw, adv, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -291,11 +318,11 @@ const LOOKS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landc
   { id: "landcover", label: "Land cover", gives: "What covers the ground at 10 m: trees, grass, crops, built-up land, water (ESA WorldCover)." },
 ];
 // Read from the internet while on (marked "live" in the list).
-const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic"]);
+const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic", "weather_warnings", "advisories"]);
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
-  crisiswatch: () => cssVar("--div-neg-3"), events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
+  crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
   history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e", cartogram: () => "#b5891b",
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
@@ -386,6 +413,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
     }
     if (m.made) {
       if (m.id === "crisiswatch") return { ok: true, why: "", source: "Crisis Group, the latest month stored" };
+      if (m.id === "advisories") return s.advisories_on === false ? { ok: false, why: "Switched off in Settings > World", source: "" }
+        : { ok: true, why: "", source: "SafeTravel, Smartraveller, FCDO (GOV.UK) and the US State Department, read at most once a day" };
       if (m.id === "events") return { ok: true, why: "", source: "Events from every source, placed on their country" };
       if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
       if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
@@ -408,6 +437,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: false, why: "Switched off in Settings > Climate", source: "" };
     if (m.id === "forecast_skill") return s.weather_maps && s.weather_skill ? { ok: true, why: "", source: "Our scoring of 8 Open-Meteo models against airport reports (METAR), every 6 hours" }
       : { ok: false, why: "Switched off in Settings > Climate", source: "" };
+    if (m.id === "weather_warnings") return s.weather_warnings === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
+      : { ok: true, why: "", source: "MetService (New Zealand) and the WMO Severe Weather Information Centre, every 15 minutes while on" };
     if (m.id === "storms_active") return { ok: true, why: "", source: "NOAA IBTrACS, read when turned on (at most hourly)" };
     if (["fires_now", "fires_week", "heat_now", "coral_alerts"].includes(m.id)) return s.hazards_live
       ? { ok: true, why: "", source: m.id === "heat_now" ? "Open-Meteo forecasts, every 6 hours" : m.id === "coral_alerts" ? "NOAA Coral Reef Watch, daily" : "NASA FIRMS, every 3 hours" }

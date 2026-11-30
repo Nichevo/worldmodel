@@ -351,6 +351,17 @@ def _query_alerts() -> list[dict]:
         return []
 
 
+def _advisory_cards(since: str, keys: list[str], names: dict | None, entity: str | None = None) -> list[dict]:
+    """Travel advisory level changes since a day; never stops the Briefing."""
+    try:
+        from worldmodel_api import advisories
+        if not userdata.settings().get("advisories_on", True):
+            return []
+        return advisories.change_cards(advisories.ADVISORIES.changes(since, entity), keys, briefing.card, names, entity)
+    except Exception:  # noqa: BLE001
+        return []
+
+
 @api.get("/briefing")
 def briefing_page(days: int | None = Query(None, ge=1, le=90)):
     """Everything new in four lanes, each a list of the shared card: happening (CrisisWatch's month,
@@ -370,12 +381,13 @@ def briefing_page(days: int | None = Query(None, ge=1, le=90)):
     hl = highlights.search()
     names = {r["entity_id"]: r["short_name"] for r in rows("SELECT entity_id, short_name FROM entities")}
     p_happening, p_due = _briefing_predict(s, keys, days)
+    adv = _advisory_cards(lo, keys, names)
     return {
         "days": days, "since": lo, "build_id": _build_id(), "crisiswatch_month": month, "key_countries": keys, "names": names,
         "news_due": bool(s.get("news_on", True)) and news.is_due(s),
         "lanes": {
             "happening": [*_query_alerts(), *briefing.crisiswatch_cards(cw, month, keys), *briefing.watch_cards(_watch(lo, hi)),
-                          *briefing.event_cards(_starting(lo, hi)), *briefing.news_cards(news.items(), lo, 8), *p_happening],
+                          *adv, *briefing.event_cards(_starting(lo, hi)), *briefing.news_cards(news.items(), lo, 8), *p_happening],
             "found": briefing.find_cards(finds, 8),
             "due": [*briefing.event_cards(due, due=True)[:20], *p_due],
             "yours": briefing.yours_cards(hl, 6),
@@ -397,7 +409,8 @@ def entity_latest(entity_id: str, days: int = Query(30, ge=1, le=365)):
                   "previous": got[1]["subkind"] if len(got) > 1 else None}
     # Finds about this country itself, not ones where it is one of a hundred countries setting a record.
     finds = [f for f in discover_entity(entity_id, limit=30)["items"] if entity_id in (f.get("entities") or []) and len(f.get("entities") or []) <= 3]
-    cards = [*briefing.watch_cards(_watch(lo, hi, entity_id)), *briefing.event_cards(_starting(lo, hi, entity_id)),
+    cards = [*briefing.watch_cards(_watch(lo, hi, entity_id)), *_advisory_cards(lo, [], None, entity_id),
+             *briefing.event_cards(_starting(lo, hi, entity_id)),
              *briefing.news_cards(news.items(), lo, 5, entity_id), *briefing.find_cards(finds, 3)]
     ids = sorted({e for c in cards for e in c["entities"][:3]} | {entity_id})
     names = {r["entity_id"]: r["short_name"] for r in rows(

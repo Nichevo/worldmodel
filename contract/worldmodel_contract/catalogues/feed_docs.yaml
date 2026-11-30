@@ -981,3 +981,88 @@ live_basemap:
     app can download so the map works without the internet.
   ask: GET https://tiles.openfreemap.org/planet (tile list) then its vector tiles, plus fonts from tiles.openfreemap.org/fonts; Protomaps builds listed at https://build-metadata.protomaps.dev/builds.json
   sign_in: No key.
+
+live_advisories:
+  name: Travel advisories (NZ SafeTravel, Smartraveller, FCDO, US State Department)
+  site: https://www.safetravel.govt.nz/destinations
+  unlocks: The map's Travel advisories layer, the Travel advice card on country pages, and advice changes in the Briefing.
+  limits: Read at most once a day; GOV.UK pages only when a destination has changed since the last reading.
+  licence: Crown copyright (NZ, Australia, UK, reusable with credit); US government work (public domain)
+  explain: >-
+    Four governments publish what they tell their own citizens about travelling to each country. The app reads
+    each one's list once a day and puts them on one scale: 1 normal precautions, 2 increased caution, 3
+    reconsider (or avoid non-essential travel), 4 do not travel. SafeTravel's destinations page carries every
+    country as JSON inside the page; Smartraveller and the State Department publish one RSS file each; the
+    FCDO's GOV.UK content API has an index saying when each destination last changed, and one small JSON file
+    per destination with its alert status. A level that differs from the day before is kept as a change.
+  ask: >-
+    GET https://www.safetravel.govt.nz/destinations (the data-content of #js-country-listing);
+    GET https://www.smartraveller.gov.au/countries/documents/index.rss;
+    GET https://www.gov.uk/api/content/foreign-travel-advice, then /api/content/foreign-travel-advice/<country>;
+    GET https://travel.state.gov/_res/rss/TAsTWs.xml
+  sign_in: No key.
+  messages:
+    - name: SafeTravel listing (inside the page)
+      sample: |
+        {"data": [{"code": "ir", "link": {"title": "Iran", "href": "/destinations/iran"},
+                   "adviceLevel": "avoid", "updatedDate": "04 August 2026"}]}
+      fields:
+        - ["code", "Country, ISO 2-letter code", "", "ir"]
+        - ["adviceLevel", "low normal precautions, medium increased caution, high avoid non-essential travel, avoid do not travel, normal no level given", "", "avoid"]
+        - ["updatedDate", "When the advice last changed", "date", "04 August 2026"]
+    - name: Smartraveller RSS item
+      sample: |
+        <item><title>Indonesia</title><description>... Higher levels apply in some areas.</description>
+          <ta:warnings><ta:level>3/5</ta:level><dc:description>Exercise a high degree of caution</dc:description></ta:warnings></item>
+      fields:
+        - ["ta:warnings/dc:description", "The overall advice in words", "", "Exercise a high degree of caution"]
+        - ["ta:warnings/ta:level", "The same on a 5-point scale where 1/5 is no advice", "", "3/5"]
+    - name: FCDO destination (GOV.UK content API)
+      sample: |
+        {"details": {"alert_status": ["avoid_all_travel_to_whole_country"], "country": {"name": "Iran"},
+                     "change_description": "Updated information about regional tensions"}}
+      fields:
+        - ["details.alert_status", "What the FCDO advises against, for the whole country or parts", "", "avoid_all_travel_to_whole_country"]
+    - name: State Department RSS item
+      sample: |
+        <item><title>Afghanistan - Level 4: Do Not Travel</title>
+          <link>.../destination.afg.html</link><pubDate>Tue, 24 Nov 2026</pubDate></item>
+      fields:
+        - ["title", "Country and level 1-4 with its words", "", "Level 4: Do Not Travel"]
+        - ["link", "Ends with the country's ISO 3-letter code", "", "destination.afg.html"]
+
+live_weather_warnings:
+  name: Weather warnings (MetService, WMO Severe Weather Information Centre)
+  site: https://severeweather.wmo.int/
+  unlocks: The map's Weather warnings now layer.
+  limits: Read every 15 minutes while the layer is on; each warning's file is read once; at most 150 new files a reading.
+  licence: MetService CC BY 4.0; the WMO centre passes on each national service's warnings with credit
+  explain: >-
+    Weather services publish their watches and warnings in CAP (Common Alerting Protocol), an XML format with
+    what is expected, how bad (minor, moderate, severe, extreme), when it starts and ends, and the area as an
+    outline. MetService lists New Zealand's current ones in an RSS file, each linking to its CAP file. The WMO's
+    Severe Weather Information Centre gathers warnings from many countries' services into one JSON list (about a
+    thousand at a time), each with a link to its CAP file; the app reads only those at or above the severity
+    picked in Settings. Australia's Bureau of Meteorology sends its warnings only by FTP, so they are not included.
+  ask: >-
+    GET https://alerts.metservice.com/cap/rss, then each item's link; GET https://severeweather.wmo.int/json/wmo_all.json,
+    then https://severeweather.wmo.int/v2/cap-alerts/<capURL>
+  sign_in: No key.
+  messages:
+    - name: CAP alert (one warning)
+      sample: |
+        <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><status>Actual</status>
+          <info><event>rain</event><severity>Minor</severity><expires>2026-11-30T23:00:00+13:00</expires>
+            <headline>Heavy Rain Watch</headline><parameter><valueName>ColourCode</valueName><value>Yellow</value></parameter>
+            <area><areaDesc>The ranges of Grey and Buller districts</areaDesc><polygon>-42.173,171.359 -41.982,171.431 ...</polygon></area></info></alert>
+      fields:
+        - ["info/severity", "Minor, Moderate, Severe or Extreme", "", "Minor"]
+        - ["info/expires", "When the warning ends", "date and time", "2026-11-30T23:00:00+13:00"]
+        - ["area/polygon", "The area's outline as lat,lon pairs", "degrees", "-42.173,171.359"]
+    - name: WMO list item
+      sample: |
+        {"id": "2.49.0.0.398.0-20261130-061701", "event": "Rain", "s": 3, "expires": "2026-12-01 20:00:00",
+         "areaDesc": "Merki district (Jambyl Region)", "capURL": "kz-kazhydromet-en/2026/11/30/06/17/01-fe0d.xml"}
+      fields:
+        - ["s", "Severity: 1 minor, 2 moderate, 3 severe, 4 extreme", "", "3"]
+        - ["capURL", "The warning's CAP file under /v2/cap-alerts/", "", "kz-kazhydromet-en/..."]
