@@ -51,9 +51,9 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "power_sites": ("Power plant grounds", [(6, 0), (8, 1), (10, 2), (99, 3)], 5000),
     "eez_lines": ("Economic zones", [(99, 1)], 6000),
     "airspace": ("Flight information regions", [(3.5, 1), (99, 2)], 3000),
-    "timezones": ("Time zones", [(99, 1)], 1000),
+    "timezones": ("Time zones", [(99, 1)], 1000),  # every zone (about 300), simplified to the zoom
     # people in squares: 1° for the world, 0.25° from a region's zoom, 0.1° closer in (only the one grid for a zoom)
-    "pop_grid": ("Population grid", [(3, 1), (5.5, 2), (99, 3)], 12000),  # every zone (about 300), simplified to the zoom  # whole countries, then each region closer in  # 1° squares: mapped lines (1), then predicted (2) closer in
+    "pop_grid": ("Population grid", [(3, 1), (5.5, 2), (99, 3)], 12000),
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {

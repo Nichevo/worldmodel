@@ -1153,9 +1153,10 @@ class NFDHRailFreight(Connector):
         for stem, service, where, fields, geometry in NFDH_PARTS:
             for p in raw_dir.glob(f"nfdh_{stem}_*.json"):
                 p.unlink()
-            offset = 0
+            offset, page = 0, 0
             while True:
-                dest = raw_dir / f"nfdh_{stem}_{offset // NFDH_PAGE:03d}.json"
+                dest = raw_dir / f"nfdh_{stem}_{page:03d}.json"
+                page += 1
                 self.get(nfdh_url(service, where, fields, offset, geometry), dest, cached=False)
                 got = json.loads(dest.read_text(encoding="utf-8"))
                 n = len(got.get("features") or [])
@@ -1163,7 +1164,7 @@ class NFDHRailFreight(Connector):
                     break
                 if not n or offset > 50 * NFDH_PAGE:
                     break
-                offset += NFDH_PAGE
+                offset += n  # the server may cap a page below NFDH_PAGE: carry on from what came
                 time.sleep(0.5)
         return "https://datahub.freightaustralia.gov.au/freight-train-interactive-maps"
 

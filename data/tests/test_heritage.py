@@ -55,6 +55,32 @@ def test_place_rows():
     assert nz["Q37175887"][4]["state"] == "gone"
 
 
+def test_group_too_big_is_asked_class_by_class(tmp_path, monkeypatch):
+    """The query service answers 200 with a cut-off result when a query runs past 60 seconds
+    (palaces did, live): that group is asked again one class at a time, and staging reads every
+    answer that is whole."""
+    from worldmodel_data.connectors import heritage
+
+    whole = (FIX / "historic_places/places_castles.json").read_text(encoding="utf-8")
+    asked = []
+
+    def fake_get(self, url, dest, **kw):
+        from urllib.parse import unquote
+        q = unquote(url)
+        asked.append(q)
+        big = "wd:Q16560 wd:Q53536964" in q  # the whole palaces group
+        dest.write_text(whole[:400] + "\njava.util.concurrent.TimeoutException" if big else whole, encoding="utf-8")
+
+    monkeypatch.setattr(heritage.WikidataHeritage, "get", fake_get)
+    monkeypatch.setattr(heritage.time, "sleep", lambda s: None)
+    con = heritage.WikidataHeritage.__new__(heritage.WikidataHeritage)
+    con.download(tmp_path, "2026-11")
+    names = sorted(p.name for p in tmp_path.glob("places_*.json"))
+    assert "places_palaces.json" not in names
+    assert {f"places_palaces__{c}.json" for c in heritage.GROUPS["palaces"]} <= set(names)
+    assert len(asked) == len(heritage.heritage_queries()) + len(heritage.GROUPS["palaces"])
+
+
 def test_osm_bits():
     assert osm_year("1871") == 1871 and osm_year("c. 1250") == 1250 and osm_year("1250..1300") == 1250
     assert osm_year("C13") == 1200 and osm_year("~1660-05") == 1660 and osm_year("unknown") is None and osm_year(None) is None

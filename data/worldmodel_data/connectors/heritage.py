@@ -102,6 +102,22 @@ def heritage_queries() -> list[tuple[str, str]]:
     return out
 
 
+def class_queries(group: str) -> list[tuple[str, str]]:
+    """One query per class of a group, for when the whole group runs past the query service's
+    60-second limit (palaces with manor houses and châteaux do)."""
+    return [(f"places_{group}__{c}", GROUP_QUERY % (f"wd:{c}", MIN_LINKS)) for c in GROUPS.get(group, ())]
+
+
+def _whole(path: Path) -> bool:
+    """Whether a saved answer is a whole query result: when the query service runs out of time it
+    still answers 200, with the rows so far and then an error text, so the JSON never closes."""
+    try:
+        json.loads(path.read_text(encoding="utf-8"))["results"]["bindings"]
+        return True
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, UnicodeDecodeError):
+        return False
+
+
 def _kind(classes: dict[str, str]) -> str | None:
     """The kind on the map from an item's classes ({qid: label}); None to leave it out."""
     kinds = {CLASS_KIND[q] for q in classes if q in CLASS_KIND}
@@ -205,6 +221,7 @@ class WikidataHeritage(Connector):
     source_id = "historic_places"
     switch = "historic_places_fetch"
     fetch_every_days = 28
+    fetch_version = 2  # 2: a group that runs out of time is asked class by class (palaces were missing)
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -212,25 +229,42 @@ class WikidataHeritage(Connector):
     def release_from_files(self, files: list[Path]) -> str | None:
         return None
 
+    def _ask(self, name: str, q: str, raw_dir: Path) -> bool:
+        path = raw_dir / f"{name}.json"
+        try:
+            self.get(f"{ENDPOINT}?format=json&query={quote(q)}", path, cached=False)
+        except (ConnectorError, httpx.HTTPError) as exc:
+            log.warning("historic_places: %s query failed (%s)", name, exc)
+            path.unlink(missing_ok=True)
+            return False
+        finally:
+            time.sleep(3)
+        if not _whole(path):
+            log.warning("historic_places: %s ran out of time at the query service", name)
+            path.unlink(missing_ok=True)
+            return False
+        return True
+
     def download(self, raw_dir: Path, release: str) -> str:
         got = 0
+        for old in raw_dir.glob("places_*__*.json"):  # one-class answers from an earlier month
+            old.unlink(missing_ok=True)
         for name, q in heritage_queries():
-            try:
-                self.get(f"{ENDPOINT}?format=json&query={quote(q)}", raw_dir / f"{name}.json")
+            if self._ask(name, q, raw_dir):
                 got += 1
-            except (ConnectorError, httpx.HTTPError) as exc:
-                log.warning("historic_places: %s query skipped (%s)", name, exc)
-            time.sleep(3)
+                continue
+            # the whole group was too much: one class at a time
+            for part, pq in class_queries(name.removeprefix("places_")):
+                got += self._ask(part, pq, raw_dir)
         if not got:
             raise ConnectorError("historic_places: every query failed; the query service may be busy, try again later")
         return ENDPOINT
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         rows: dict[str, tuple] = {}
-        for name, _ in heritage_queries():
-            path = raw_dir / f"{name}.json"
-            if path.exists() and (bindings := _bindings(path)) is not None:
-                for r in place_rows(bindings, nz_list=name == "places_nz_list"):
+        for path in sorted(raw_dir.glob("places_*.json")):
+            if (bindings := _bindings(path)) is not None:
+                for r in place_rows(bindings, nz_list=path.stem == "places_nz_list"):
                     old = rows.get(r[1])
                     # Found twice (a castle on the NZ list): the better kind, the lower rank
                     if old is None:

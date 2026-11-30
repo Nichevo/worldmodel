@@ -320,3 +320,12 @@ def test_public_api_query_and_client(client):
     import asyncio
     from worldmodel_client.mcp_server import build
     assert {"query", "saved_queries"} <= {t.name for t in asyncio.run(build(wm).list_tools())}
+
+
+def test_lowest_and_sorted_words_for_countries(client):
+    p = parse(client, "lowest countries by life expectancy")
+    assert p["spec"]["sort"] == {"by": "ind:life_expectancy", "desc": False} and p["unused"] == []
+    got = run(client, p["spec"])
+    vals = [r["ind:life_expectancy"] for r in got["rows"] if r.get("ind:life_expectancy") is not None]
+    assert vals == sorted(vals)
+    assert parse(client, "countries sorted by population")["unused"] == []
