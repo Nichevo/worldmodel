@@ -156,7 +156,7 @@ export const DEFAULT_SETTINGS: Settings = {
   live_planes: true,
   live_ships: true,
   ships_collect: true,
-  ships_area: "pacific",
+  ships_area: "world",
   ships_world_every_hours: 6,
   ships_thin: true,
   ships_quiet_days: 3,
