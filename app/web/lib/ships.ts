@@ -80,6 +80,7 @@ export type Journey = {
   track: (GeoJSON.FeatureCollection & { from?: number | null; points?: number }) | null;
   // ships
   destination?: string | null; eta?: string | null; port?: Place | null; note?: string | null;
+  port_by?: "typed" | "booking" | null; left_typed?: Place | null; booked?: { port: string | null; arrival: number | null } | null;
   came_from?: { name: string | null; country: string | null } | null; came_from_at?: number | null;
   sea_path?: { coords: number[][]; nm: number; passages: string[] } | null; // ships: the way by sea to the port
   // planes
@@ -241,9 +242,14 @@ export function journeyText(j: Journey, plane: boolean): string[] {
     if (j.track?.from) out.push(`Path drawn from ${ago(j.track.from)}${j.kept_at ? ` (asked of OpenSky ${ago(j.kept_at)}; asked again after 30 min)` : ""}`);
   } else {
     if (j.came_from) out.push(`Came from: ${[j.came_from.name, j.came_from.country].filter(Boolean).join(", ")} (stopped there ${ago(j.came_from_at)})`);
-    if (j.destination) out.push(`Going to: ${j.destination}${j.port ? ` (${place(j.port)})` : ""}${j.eta ? `, due ${j.eta}` : ""}`);
+    if (j.left_typed) {
+      // the crew has not changed the destination since leaving that port
+      out.push(`Destination sent: ${j.destination} (that is ${place(j.left_typed)}, the port it has just left: not updated yet)`);
+      if (j.port_by === "booking" && j.port) out.push(`Going to: ${place(j.port)} (its next booking in the port's own list${j.booked?.arrival ? `, due ${new Date(j.booked.arrival * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""})`);
+    } else if (j.destination) out.push(`Going to: ${j.destination}${j.port ? ` (${place(j.port)})` : ""}${j.eta ? `, due ${j.eta}` : ""}`);
+    else if (j.port_by === "booking" && j.port) out.push(`Going to: ${place(j.port)} (its next booking in the port's own list)`);
     if (j.sea_path?.nm) out.push(`By sea: ${j.sea_path.nm.toLocaleString()} nautical miles to go${j.sea_path.passages.length ? ` via ${j.sea_path.passages.map((p) => PASSAGE[p] ?? p).join(", ")}` : ""}`);
-    else out.push("No destination given");
+    else if (!j.destination && !j.port) out.push("No destination given");
     if (j.track?.points) out.push(`Path saved from ${ago(j.track.from)} (${j.track.points} positions)`);
   }
   if (j.note) out.push(j.note);

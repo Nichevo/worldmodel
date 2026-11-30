@@ -917,8 +917,10 @@ class Schedules:
             if got:
                 out.update(measured_by="port", late_h=round((got - first) / 3600, 1),
                            moved_h=round(((book.get("arrival") or first) - first) / 3600, 1))
-        # 3. the ship's own first ETA this voyage
-        if out["late_h"] is None and v and v.get("first_eta"):
+        # 3. the ship's own first ETA this voyage, unless that voyage is over: we saw it arrive at the
+        # port it named and leave again, and the crew has not sent a new destination since
+        out["voyage_done"] = self._voyage_done(mmsi, v, now)
+        if out["late_h"] is None and v and v.get("first_eta") and not out["voyage_done"]:
             port = dest_port or {}
             actual_at = self._arrived(mmsi, port.get("locode") or port.get("name"), v["first_eta"]) if port else None
             got = actual_at or v["eta"]
@@ -1019,6 +1021,22 @@ class Schedules:
             # time made up (negative) or lost (positive) in port: how much later it left than it arrived, against the booking
             r["in_port_h"] = _h((r["dep_late_h"] - r["arr_late_h"]) * 3600) if r["dep_late_h"] is not None and r["arr_late_h"] is not None and r["arr_at"] else None
         return {"calls": rows[-20:], "summary": _punctuality_summary(rows), "now": _now_line(rows, now)}
+
+    def _voyage_done(self, mmsi: int, v: dict | None, now: float) -> dict | None:
+        """The call that ended this voyage: the ship stopped at the port its destination names (the
+        part after the last '>') after the voyage began, and has left."""
+        if not v or not v.get("destination"):
+            return None
+        dk = _key(str(v["destination"]).split(">")[-1])
+        if not dk:
+            return None
+        for c in reversed(self.calls.get(mmsi, [])):
+            if not c.get("left") or c["left"] > now or c["left"] < v["started"]:
+                continue
+            names = {_key(c["port"].get("locode")), _key(c["port"].get("name"))} - {""}
+            if any(dk == k or (len(k) >= 4 and k in dk) for k in names):
+                return {"port": c["port"].get("name") or c["port"].get("locode"), "arrived": c["arrived"], "left": c["left"]}
+        return None
 
     def _arrived(self, mmsi: int, port_key: str | None, near: float) -> int | None:
         """When we saw the ship stop at a port, within 3 days of a booked time."""

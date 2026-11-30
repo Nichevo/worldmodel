@@ -98,15 +98,55 @@ def match_port(dest: str | None, index: dict) -> dict | None:
     return None
 
 
+def same_port(a: dict | None, b: dict | None) -> bool:
+    if not a or not b:
+        return False
+    la, lb = _key(a.get("locode") or ""), _key(b.get("locode") or "")
+    if la and lb:
+        return la == lb
+    return bool(a.get("name")) and _key(a.get("name")) == _key(b.get("name"))
+
+
+LEFT_AFTER = 3 * 3600  # stopped at a port this long ago and moving again: it has left
+
+
+def going_to(d: dict, index: dict, booking: dict | None = None, now: float | None = None) -> dict:
+    """Where a ship is going. The destination its crew typed (the part after the last '>'), unless
+    that is the port it has just left (crews often leave the last leg typed in for days after
+    leaving), then the next port it is booked into in a port's own list. Returns the port, where it
+    came from ('typed' or 'booking') and the typed port when it was set aside as already left."""
+    now = now or time.time()
+    typed = match_port(d.get("destination"), index) if d.get("destination") and index else None
+    out = {"port": typed, "by": "typed" if typed else None, "stale": None}
+    left = d.get("last_port")
+    moving = isinstance(d.get("speed_kn"), (int, float)) and d["speed_kn"] >= 3
+    if typed and left and same_port(typed, left) and (moving or now - (d.get("last_port_at") or now) > LEFT_AFTER):
+        out = {"port": None, "by": None, "stale": {k: typed.get(k) for k in ("name", "country", "locode")}}
+    if out["port"] is None and booking and booking.get("locode"):
+        bp = (index.get("code") or {}).get(_key(booking["locode"])) if index else None
+        bp = bp or {"name": booking.get("port"), "locode": booking.get("locode")}
+        if not same_port(bp, left) or not out["stale"]:
+            out.update(port=bp, by="booking")
+    return out
+
+
 def ship_journey(q: Q, ships, mmsi: int, hours: float = 72) -> dict:
     track = ships.track(mmsi, hours)
     detail = ships.detail(mmsi) or {}
-    port = match_port(detail.get("destination"), ports(q))
+    book = None
+    try:
+        if detail.get("imo") or detail.get("name"):
+            book = ships.schedules.booking_for(detail.get("imo"), detail.get("name"), time.time(), mmsi)
+    except Exception:  # noqa: BLE001 - no schedules kept: the typed destination only
+        book = None
+    goes = going_to(detail, ports(q), book)
+    port = goes["port"]
     sea = None  # the way by sea to the port, through the lanes and straits (seapath.py)
     if port and port.get("lon") is not None and detail.get("lat") is not None:
         from worldmodel_api.seapath import sea_path
         sea = sea_path(detail["lon"], detail["lat"], port["lon"], port["lat"])
     return {"track": track, "sea_path": sea, "destination": detail.get("destination"), "eta": detail.get("eta"), "port": port,
+            "port_by": goes["by"], "left_typed": goes["stale"], "booked": {"port": book.get("port"), "arrival": book.get("arrival")} if book and goes["by"] == "booking" else None,
             "came_from": detail.get("last_port"), "came_from_at": detail.get("last_port_at"),
             "from_time": track.get("from"), "now": [detail.get("lon"), detail.get("lat")] if detail.get("lat") is not None else None,
             "note": None if track.get("points") else "No saved path yet: paths are saved while ships are collected (Settings > Transport)."}

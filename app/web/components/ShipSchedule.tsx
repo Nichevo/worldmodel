@@ -21,9 +21,9 @@ export const ON_TIME_STATES = Object.entries(PILL).filter(([id]) => id !== "not_
 
 const hrs = (h?: number | null) => {
   if (typeof h !== "number") return "";
-  const a = Math.abs(h), sign = h < 0 ? "−" : "+";
+  const a = Math.round(Math.abs(h)), sign = h < 0 ? "−" : "+";  // whole hours first, so 119.6 h is 5 d, not 4 d 24 h
   if (a < 1) return "on the hour";
-  return a >= 24 ? `${sign}${Math.floor(a / 24)} d ${Math.round(a % 24)} h` : `${sign}${Math.round(a)} h`;
+  return a >= 24 ? `${sign}${Math.floor(a / 24)} d${a % 24 ? ` ${a % 24} h` : ""}` : `${sign}${a} h`;
 };
 const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const BY: Record<string, string> = { line: "against the line's schedule", port: "against the port's booking", ship: "against its own first ETA" };
@@ -45,6 +45,7 @@ type PortRef = { name: string | null; country?: string | null; locode?: string |
 type Schedule = {
   id: number; name: string | null; imo: number | null; line: string | null; on: boolean;
   state: OnTime; late_h: number | null; moved_h: number | null; measured_by: "line" | "port" | "ship" | null; arrived_at: number | null;
+  voyage_done?: { port: string; arrived: number; left: number } | null;
   voyage: Voyage | null; voyages: Voyage[];
   estimate: { at: number; nm: number; speed_kn: number; port: string | null } | null;
   booking: { port: string; first: [number, number]; versions: [number, number, number | null][]; arrival: number | null; arrived_at?: number;
@@ -115,8 +116,11 @@ export function SchedulePart({ id }: { id: string }) {
   const v = s.voyage;
   const b = s.booking;
   const rows: [string, React.ReactNode][] = [
-    ["How late", s.measured_by ? <><OnTimePill state={s.state} late={s.late_h} /> <span className="muted">{BY[s.measured_by]}</span></> : <span className="muted">No ETA, booking or line schedule yet</span>],
-    ["Their ETA", v?.eta ? <>{when(v.eta)}{v.destination ? ` to ${v.destination}` : ""}{(v.moved_h ?? 0) !== 0 ? <span className="muted"> (moved {hrs(v.moved_h)} since first sent)</span> : null}</> : ""],
+    ["How late", s.measured_by ? <><OnTimePill state={s.state} late={s.late_h} /> <span className="muted">{BY[s.measured_by]}</span></>
+      : s.voyage_done ? <span className="muted">Reached {s.voyage_done.port} and left {when(s.voyage_done.left)}; no new destination or booking yet</span>
+      : <span className="muted">No ETA, booking or line schedule yet</span>],
+    ["Their ETA", v?.eta ? <>{when(v.eta)}{v.destination ? ` to ${v.destination}` : ""}{s.voyage_done ? <span className="muted"> (old: that voyage is over, the crew has not sent a new destination)</span>
+      : (v.moved_h ?? 0) !== 0 ? <span className="muted"> (moved {hrs(v.moved_h)} since first sent)</span> : null}</> : ""],
     ["Our estimate", s.estimate ? `${when(s.estimate.at)} at ${s.estimate.speed_kn} kn, about ${s.estimate.nm.toLocaleString()} NM to ${s.estimate.port ?? "go"}` : ""],
     ["Port's booking", b ? <>{b.port} {when(b.arrival)}{b.versions.length > 1 ? <span className="muted"> (first booked {when(b.versions[0][1])}, changed {b.versions.length - 1}×)</span> : null}
       {b.arrived_at ? <span className="muted">, arrived {when(b.arrived_at)}</span> : null}</> : ""],
@@ -154,9 +158,14 @@ function LateWord({ state, h }: { state: PCall["arr_state"]; h: number | null })
   const coming = state.startsWith("expected_");
   const k = state.replace("expected_", "") as Late;
   const p = PILL[k];
-  const word = k === "on_time" ? (coming ? "on time so far" : "on time") : k === "late" ? (coming ? "running late" : "late") : coming ? "running early" : "early";
-  return <span style={{ color: p.color, fontWeight: k === "on_time" ? undefined : 600, whiteSpace: "nowrap" }} title={coming ? "Not happened yet: against the latest booking" : undefined}>
-    {word}{Math.abs(h) >= 1 ? <span className="muted" style={{ fontWeight: "normal" }}> {hrs(h)}</span> : null}</span>;
+  // Not happened yet and within a day: "slipping" once the booking has moved 12 h or more, else on time so far (no number, which read as a contradiction).
+  const slip = coming && k === "on_time" && h >= 12, ahead = coming && k === "on_time" && h <= -12;
+  const word = slip ? "slipping" : ahead ? "ahead" : k === "on_time" ? (coming ? "on time so far" : "on time") : k === "late" ? (coming ? "running late" : "late") : coming ? "running early" : "early";
+  const color = slip ? PILL.slipping.color : ahead ? PILL.early.color : p.color;
+  const showH = Math.abs(h) >= 1 && !(coming && k === "on_time" && !slip && !ahead);
+  return <span style={{ color, fontWeight: k === "on_time" && !slip && !ahead ? undefined : 600, whiteSpace: "nowrap" }}
+    title={coming ? `Not happened yet: the latest booking is ${hrs(h)} against the first` : undefined}>
+    {word}{showH ? <span className="muted" style={{ fontWeight: "normal" }}> {hrs(h)}</span> : null}</span>;
 }
 
 const day = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
@@ -182,6 +191,7 @@ function PunctualityPart({ p }: { p: Punctuality }) {
     return <p className="small muted" style={{ margin: "4px 0" }}>Arriving and leaving: no booked or seen port calls yet. Departure times are compared where a port list books them
       (Auckland, Tauranga, Port Chalmers, the NSW ports, Melbourne, Hong Kong, Singapore).</p>;
   }
+  const firstComing = p.calls.find((c) => c.stage === "coming");
   const avg = (h: number | null) => (h == null ? "" : ` (average ${hrs(h)})`);
   const bits: string[] = [];
   if (sm.arrivals) bits.push(`arrived late ${sm.arr_late} of ${sm.arrivals}${sm.arr_early ? `, early ${sm.arr_early}` : ""}${avg(sm.arr_avg_h)}`);
@@ -198,9 +208,9 @@ function PunctualityPart({ p }: { p: Punctuality }) {
         <div style={{ overflowX: "auto" }}>
           <table className="small">
             <thead><tr><th>Port</th><th>Arrived (vs booked)</th><th>Left (vs booked)</th><th title="Hours made up or lost between arriving and leaving, against the booking">In port</th></tr></thead>
-            <tbody>{[...p.calls].reverse().map((c) => (
+            <tbody>{[...p.calls].reverse().map((c) => (c === firstComing ? { ...c, next: true } : c)).map((c) => (
               <tr key={`${c.port}${c.arr_booked ?? c.arr_at}`} style={{ opacity: c.stage === "coming" ? 0.75 : 1 }}>
-                <td>{c.port}{c.stage === "coming" ? <span className="muted"> (next)</span> : c.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}</td>
+                <td>{c.port}{c.stage === "coming" ? <span className="muted"> {"next" in c ? "(next)" : "(booked later)"}</span> : c.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}</td>
                 <td><span style={{ whiteSpace: "nowrap" }}>{c.arr_at ? short(c.arr_at) : c.arr_now ? <span className="muted">due {short(c.arr_now)}</span> : ""}</span><br />
                   {c.by === null ? <span className="muted" title="No booking or ETA for this port">no booking</span> : <LateWord state={c.arr_state} h={c.arr_late_h} />}</td>
                 <td><span style={{ whiteSpace: "nowrap" }}>{c.dep_at ? short(c.dep_at) : c.dep_now ? <span className="muted">due {short(c.dep_now)}</span> : c.stage === "in_port" ? <span className="muted">still there</span> : ""}</span><br />
