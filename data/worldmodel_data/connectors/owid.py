@@ -134,8 +134,48 @@ CHARTS = (
      "democracy"),
     ("civil-liberties-score-fh", "Freedom House civil liberties score: 0 to 60, higher is freer", "fh_civil_liberties",
      "democracy"),
+    # the cycle stories (smoking, opioids, cheap solar, teenagers' mental health, lead and crime)
+    ("share-of-adults-who-smoke", "WHO: share of adults who use tobacco, age-standardised", "smoking_share_adults", "health"),
+    ("sales-of-cigarettes-per-adult-per-day", "Manufactured cigarettes sold per adult per day (Lee and Forey, ICTD, "
+     "national statistics), since 1865", "cigarettes_per_adult_day", "health"),
+    ("lung-cancer-deaths-per-100000-by-sex-1950-2002", "WHO Mortality Database: deaths from lung cancer per 100,000 "
+     "people by sex, age-standardised", "lung_cancer_death_rate", "health"),
+    ("death-rate-smoking", "IHME Global Burden of Disease: deaths from all causes linked to smoking per 100,000 "
+     "people, age-standardised", "smoking_death_rate", "health"),
+    ("death-rate-from-opioid-use", "IHME Global Burden of Disease: deaths from opioid use disorders per 100,000 "
+     "people, age-standardised", "opioid_death_rate", "health"),
+    ("drug-overdose-death-rates", "CDC WONDER: drug overdose deaths per 100,000 people in the United States, by kind "
+     "of drug, age-adjusted", "us_overdose_rate", "health"),
+    ("solar-pv-prices", "Price of solar photovoltaic modules, constant US dollars per watt (IRENA, Nemet, "
+     "Farmer and Lafond)", "solar_module_price", "energy"),
+    ("prevalence-of-depression-by-age", "IHME Global Burden of Disease: share of people with depressive disorders, by age",
+     "depression_share", "health"),
+    ("anxiety-disorders-prevalence-by-age", "IHME Global Burden of Disease: share of people with anxiety disorders, by age",
+     "anxiety_share", "health"),
+    ("homicide-rate", "IHME Global Burden of Disease: deaths from interpersonal violence per 100,000 people, all ages",
+     "homicide_death_rate_gbd", "conflict"),
 )
 CHART = {c[0]: c for c in CHARTS}
+# Charts with several columns where only some are wanted, under ids of their own: column -> (indicator id, name).
+# Columns not named here are left out.
+PICK = {
+    "lung-cancer-deaths-per-100000-by-sex-1950-2002": {
+        "death_rate_age_standardized__sex_males__age_group_all_ages__cause_trachea__bronchus__lung_cancers":
+            ("lung_cancer_death_rate_men", "Lung cancer deaths per 100,000 men, age-standardised"),
+        "death_rate_age_standardized__sex_females__age_group_all_ages__cause_trachea__bronchus__lung_cancers":
+            ("lung_cancer_death_rate_women", "Lung cancer deaths per 100,000 women, age-standardised")},
+    "drug-overdose-death-rates": {
+        "any_opioid_death_rates__cdc_wonder": ("us_opioid_overdose_rate", "US overdose deaths from any opioid per 100,000 people"),
+        "synthetic_opioids_death_rates__cdc_wonder": ("us_synthetic_opioid_rate", "US overdose deaths from synthetic opioids (mostly fentanyl) per 100,000 people"),
+        "prescription_opioids_death_rates__us_cdc_wonder": ("us_prescription_opioid_rate", "US overdose deaths from prescription opioids per 100,000 people"),
+        "heroin_overdose_death_rates__cdc_wonder": ("us_heroin_overdose_rate", "US overdose deaths from heroin per 100,000 people")},
+    "prevalence-of-depression-by-age": {
+        "value__cause_depressive_disorders__metric_share__sex_both__age_15_19_years": ("depression_share_15_19", "Share of 15-19 year olds with depression"),
+        "value__cause_depressive_disorders__metric_share__sex_both__age_20_24_years": ("depression_share_20_24", "Share of 20-24 year olds with depression")},
+    "anxiety-disorders-prevalence-by-age": {
+        "value__cause_anxiety_disorders__metric_share__sex_both__age_15_19_years": ("anxiety_share_15_19", "Share of 15-19 year olds with an anxiety disorder")},
+    "homicide-rate": {"value__metric_rate__age_all_ages__cause_interpersonal_violence": ("homicide_death_rate_gbd", "Deaths from violence per 100,000 people (GBD)")},
+}
 
 
 class _OWID(Connector):
@@ -259,8 +299,8 @@ def _energy_aggregation(ind: str, unit: str, ids: set[str]) -> dict:
 class OWIDGrapher(_OWID):
     source_id = "owid_grapher"
     fetch_every_days = 14  # checked at most this often; the site answering "not changed" also skips the download
-    stage_version = 9  # 9: the Scorecard charts (GHE causes of death, happiness); 8: columns cut to the same id named by title; 7: causes of death; 2: long column names no longer cut to the same indicator id; 3: charts' own ids and domains; 4: pollution and nature charts; 5: democracy; 6: nuclear warheads
-    fetch_version = 7  # 7: deaths linked to obesity; 6: the Scorecard charts; 5: causes of death; 2: pollution and nature charts added (fetched at the next refresh); 3: democracy charts; 4: nuclear warheads
+    stage_version = 10  # 10: chosen columns of some charts under their own ids (PICK); 9: the Scorecard charts (GHE causes of death, happiness); 8: columns cut to the same id named by title; 7: causes of death; 2: long column names no longer cut to the same indicator id; 3: charts' own ids and domains; 4: pollution and nature charts; 5: democracy; 6: nuclear warheads
+    fetch_version = 8  # 8: the cycle stories' charts (smoking, opioids, solar prices, depression, anxiety, homicide); 7: deaths linked to obesity; 6: the Scorecard charts; 5: causes of death; 2: pollution and nature charts added (fetched at the next refresh); 3: democracy charts; 4: nuclear warheads
     pause_seconds = 1.0
 
     def download(self, raw_dir: Path, release: str) -> str:
@@ -297,7 +337,13 @@ class OWIDGrapher(_OWID):
             code = lower.get("code", lower["entity"])
             values = [h for h in header if h.lower() not in ("entity", "code", "year") and "annotation" not in h.lower()]
             _, about, own, domain = CHART.get(slug, (slug, "", None, "conflict" if "conflict" in slug else "other"))
-            columns = {h: chart_id(own, h, len(values)) for h in values}
+            if slug in PICK:
+                columns = {h: PICK[slug][h][0] for h in values if h in PICK[slug]}
+                if not columns:
+                    log.warning("owid_grapher: %s has none of the expected columns (renamed?); skipped", path.name)
+                    continue
+            else:
+                columns = {h: chart_id(own, h, len(values)) for h in values}
             if len(set(columns.values())) < len(columns):  # long column names that only differ at the end: name them by title
                 titles = {h: (meta.get("columns", {}).get(h, {}).get("titleShort") or h) for h in values}
                 columns = {h: chart_id(own, titles[h], len(values)) for h in values}
@@ -305,8 +351,10 @@ class OWIDGrapher(_OWID):
                     columns = {h: (own or "owid") + "_" + column_id(h)[5:] for h in values}
             self._stage_wide(con, "charts", path, lower["entity"], code, lower["year"], columns)
             for h, ind in columns.items():
-                self.listed_indicators.append(_chart_indicator(slug, h, ind, meta.get("columns", {}).get(h, {}), about,
-                                                               domain))
+                col_meta = dict(meta.get("columns", {}).get(h, {}))
+                if slug in PICK:
+                    col_meta["titleShort"] = PICK[slug][h][1]
+                self.listed_indicators.append(_chart_indicator(slug, h, ind, col_meta, about, domain))
         if not self.listed_indicators:
             raise ConnectorError(f"owid_grapher: no chart files with yearly values in {raw_dir}")
         return self._query(vintage, "charts")

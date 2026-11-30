@@ -1,0 +1,5 @@
+{"columns": {"any_opioid_death_rates__cdc_wonder": {"titleShort": "Any opioid", "unit": "deaths per 100,000 people"},
+ "synthetic_opioids_death_rates__cdc_wonder": {"titleShort": "Synthetic opioids", "unit": "deaths per 100,000 people"},
+ "prescription_opioids_death_rates__us_cdc_wonder": {"titleShort": "Prescription opioids", "unit": "deaths per 100,000 people"},
+ "heroin_overdose_death_rates__cdc_wonder": {"titleShort": "Heroin", "unit": "deaths per 100,000 people"},
+ "cocaine_overdose_death_rates__cdc_wonder": {"titleShort": "Cocaine", "unit": "deaths per 100,000 people"}}}

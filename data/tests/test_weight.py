@@ -99,3 +99,15 @@ def test_built(con):
     idf = vals(con, "idf_diabetes_adults", "world")
     assert idf[-1] == (date(2050, 1, 1), 853e6, "P") and idf[-2][:2] == (date(2024, 1, 1), 589e6)
     assert vals(con, "nhanes_obesity_us", "USA")[-1][:2] == (date(2022, 1, 1), 40.3)
+
+
+def test_cycles_curated(tmp_path):
+    store = VintageStore(Paths(tmp_path / "var"))
+    cur = CONNECTORS["cycles_curated"]()
+    cur.download(tmp_path, "2025")
+    m, _ = cur.ingest(store, tmp_path)
+    d = store.vintage_dir("cycles_curated", m.vintage)
+    got = dict(duckdb.sql(f"""SELECT indicator_id || ':' || year(period_start), value FROM '{d / 'observations.parquet'}'
+        WHERE source_code = 'USA'""").fetchall())
+    assert got["us_overdose_deaths:2022"] == 107941 and got["nyts_vaping_hs_us:2019"] == 27.5
+    assert {i["id"] for i in cur.listed_indicators} == {r.split(":")[0] for r in got}

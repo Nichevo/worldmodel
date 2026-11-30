@@ -44,3 +44,16 @@ def test_causes_of_death(tmp_path):
         WHERE source_code = 'NZL' AND indicator_id LIKE 'cause_death_rate_%'""").fetchall())
     assert round(got["cause_death_rate_cancers:2018"], 1) == 112.4 and len(got) == 18
     assert {i["domain"] for i in conn.listed_indicators if i["id"].startswith("cause_death_rate_")} == {"health"}
+
+
+def test_picked_columns(tmp_path):
+    store = VintageStore(Paths(tmp_path / "var"))
+    conn = CONNECTORS["owid_grapher"]()
+    m, _ = conn.ingest(store, FIXTURES / "owid_grapher")
+    d = store.vintage_dir("owid_grapher", m.vintage)
+    got = dict(duckdb.sql(f"""SELECT indicator_id || ':' || year(period_start), value FROM '{d / 'observations.parquet'}'
+        WHERE source_code = 'USA' AND indicator_id LIKE 'us_%'""").fetchall())
+    assert got["us_synthetic_opioid_rate:2022"] == 22.7 and got["us_opioid_overdose_rate:1999"] == 2.9
+    assert not any("cocaine" in k for k in got) and len(got) == 8  # columns not picked are left out
+    listed = {i["id"]: i for i in conn.listed_indicators}
+    assert listed["us_heroin_overdose_rate"]["name"].startswith("US overdose deaths from heroin")

@@ -63,6 +63,7 @@ from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHerita
 from worldmodel_data.connectors.weapons import SeshatMilitary
 from worldmodel_data.connectors.sectors import BACI, FAOSTAT, IEAEV, ANZCommodityPrices, FAOFoodPrices, PinkSheet, USGSMinerals, WorldMiningData
 from worldmodel_data.connectors.wellbeing import ILOHours, NatixisGRI, RemoteLifeWork, WalkFreeGSI, WIDGender
+from worldmodel_data.connectors.cycles import CyclesCurated
 from worldmodel_data.connectors.weight import NHSGLP1, WeightCurated, WHOGHONcd
 from worldmodel_data.connectors.world_bank_wdi import WorldBankWDI
 from worldmodel_data.connectors.world_bodies import GlobalSanctions, IMFMona, UNGAVotes, UNTreaties, UNVetoes, WTODisputes
@@ -93,7 +94,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     USCensusPEP, USACS, BEARegional, USUnemployment, BLSLAUSCounty, FHFAHPI, MITElections, MITCountyElections,
     CountyHealthRankings, EIASEDS, USShapes, NEAdmin1, USDANASS, UNSDEnergy, EurostatPowerTrade,
     WHOFluNet, NZWastewater, UKHSA, DelphiFluView, CDCNHSN, CDCNNDSS, ECDCERVISS, OWIDCovid, WHOGHODisease, OpenDengue,
-    HMDSTMF, WHODON, NZNotifiable, WHOGHONcd, NHSGLP1, WeightCurated,
+    HMDSTMF, WHODON, NZNotifiable, WHOGHONcd, NHSGLP1, WeightCurated, CyclesCurated,
     HealthsitesOSM, OvertureHospitals, NationalHospitals, HospitalCounts)}
 
 __all__ = ["CONNECTORS", "Connector", "ConnectorError"]
