@@ -54,3 +54,17 @@ def test_live_feeds_are_listed(tmp_path, monkeypatch):
     assert rows["live_ships"]["how"] == "live"
     d = c.get("/api/v1/guide/live_ships").json()
     assert d["api"]["env"] == ["AISSTREAM_API_KEY"] and d["unlocks"] and d["tables"] == []
+
+
+def test_live_feeds_are_explained():
+    """Every live feed has a How it works entry, and each field row is name, meaning, unit, example."""
+    from worldmodel_contract import catalogue
+    from worldmodel_api import guide
+    docs = catalogue.feed_docs()
+    missing = set(guide.live_feeds()) - set(docs)
+    assert not missing, f"live feeds with no entry in feed_docs.yaml: {sorted(missing)}"
+    for sid, e in docs.items():
+        assert e.get("explain"), sid
+        for m in e.get("messages") or []:
+            for f in m.get("fields") or []:
+                assert len(f) == 4 and all(isinstance(x, str) for x in f), (sid, f)

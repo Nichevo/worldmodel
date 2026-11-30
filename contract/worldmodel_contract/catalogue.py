@@ -214,6 +214,13 @@ def api_keys() -> list[dict]:
 
 
 @lru_cache
+def feed_docs() -> dict[str, dict]:
+    """A plain explanation of each live feed (feed_docs.yaml): how the app talks to it, how the key is
+    sent, a sample answer in the service's own layout and the fields the app reads from it."""
+    return _yaml("feed_docs.yaml") or {}
+
+
+@lru_cache
 def release_calendar() -> list[dict]:
     """Release dates typed in from official schedules (release_calendar.yaml)."""
     return _yaml("release_calendar.yaml") or []

@@ -135,6 +135,7 @@ def _live_detail(k: dict) -> dict:
         "api": {"name": k["name"], "env": k.get("env") or [], "needs_key": bool(k.get("needs_key")), "signup": k.get("signup"),
                 "how_to_get": k.get("how"), "limits": k.get("limits")},
         "addresses": [], "code": {}, "profile": {}, "vintages": [], "tables": [], "rows": 0,
+        "explain": catalogue.feed_docs().get(sid) or None,
     }
 
 
@@ -211,6 +212,7 @@ def detail(core, sid: str) -> dict | None:
                      for r in vint],
         "tables": tables,
         "rows": sum(n.values()),
+        "explain": catalogue.feed_docs().get(sid) or None,
     }
 
 
@@ -236,6 +238,19 @@ def markdown(core, only: str | None = None) -> str:
         for u in d["addresses"]:
             out.append(f"- Address: {u}")
         out.append("")
+        e = d.get("explain") or {}
+        if e:
+            out += ["### How it works", "", e["explain"], ""]
+            out += [f"- {k}: {e[k]}" for k in ("ask", "sign_in") if e.get(k)]
+            out.append("")
+            for m in e.get("messages") or []:
+                out += [f"#### {m['name']}", "", m.get("about") or "", ""]
+                if m.get("sample"):
+                    out += ["```json", m["sample"].rstrip(), "```", ""]
+                if m.get("fields"):
+                    out += ["| Field | What it holds | Unit | Example |", "|---|---|---|---|"]
+                    out += [f"| {n} | {w} | {u} | {x} |" for n, w, u, x in m["fields"]]
+                    out.append("")
         for t in d["tables"]:
             out += [f"### {t['table']} ({t['rows']:,} rows)", "", "| Column | Type | Meaning | Unit |", "|---|---|---|---|"]
             out += [f"| {c['name']} | {c['type']} | {c['meaning']} | {c['unit']} |" for c in t["columns"] if c["filled"]]

@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type GuideFile, type GuideSource, type GuideTable } from "@/lib/api";
+import { api, type GuideExplain, type GuideFile, type GuideSource, type GuideTable } from "@/lib/api";
 import { HOW_CLASS, ago, bytes, seconds } from "@/lib/guide";
 
-type Tab = "about" | "sends" | "keep" | "history";
-const TABS: [Tab, string][] = [["about", "About and API"], ["sends", "What it sends"], ["keep", "What we keep"], ["history", "Refresh history"]];
+type Tab = "about" | "how" | "sends" | "keep" | "history";
+const TABS: [Tab, string][] = [["about", "About and API"], ["how", "How it works"], ["sends", "What it sends"], ["keep", "What we keep"], ["history", "Refresh history"]];
 
 // One source in the Source guide: what it is and how its API works, what its files hold,
 // what the warehouse keeps from it (columns with meanings, units and example rows) and its vintages.
@@ -26,6 +26,10 @@ export default function GuideSourcePage() {
   if (error) return <p className="error">{error}</p>;
   if (!g) return <p className="muted">Loading…</p>;
   const s = g.source;
+  // A live feed keeps nothing, so it has only About and How it works; a tab with nothing to show is left out.
+  const shown = TABS.filter(([t]) => (t !== "how" || g.explain) && (t !== "sends" || g.profile.files)
+    && (g.how !== "live" || t === "about" || t === "how"));
+  const now: Tab = shown.some(([t]) => t === tab) ? tab : "about";
   return (
     <div className="grid">
       <div>
@@ -35,14 +39,15 @@ export default function GuideSourcePage() {
           {s.publisher} · <code>{s.id}</code> · <span className={`status ${HOW_CLASS[g.how]}`}>{g.how_label}</span>
           {g.fetch.last_error && <> <span className="status warn" title={g.fetch.last_error}>last refresh failed</span></>}
         </p>
-        <div className="tabs" role="tablist">
-          {TABS.filter(([t]) => (t !== "sends" || g.profile.files) && (g.how !== "live" || t === "about")).map(([t, label]) => <button key={t} role="tab" aria-pressed={tab === t} onClick={() => pick(t)}>{label}</button>)}
-        </div>
+        {shown.length > 1 && <div className="tabs" role="tablist">
+          {shown.map(([t, label]) => <button key={t} role="tab" aria-pressed={now === t} onClick={() => pick(t)}>{label}</button>)}
+        </div>}
       </div>
-      {tab === "about" && <About g={g} />}
-      {tab === "sends" && <Sends g={g} />}
-      {tab === "keep" && <Keep g={g} />}
-      {tab === "history" && <History g={g} />}
+      {now === "about" && <About g={g} />}
+      {now === "how" && g.explain && <HowItWorks e={g.explain} />}
+      {now === "sends" && <Sends g={g} />}
+      {now === "keep" && <Keep g={g} />}
+      {now === "history" && <History g={g} />}
     </div>
   );
 }
@@ -67,7 +72,7 @@ function About({ g }: { g: GuideSource }) {
       {g.unlocks && <div className="card">
         <h3>What it powers</h3>
         <p className="ink-2">{g.unlocks}</p>
-        {g.how === "live" && <p className="caption">A live feed: the app asks it while you use the page it feeds, so nothing from it is stored in the warehouse.</p>}
+        {g.how === "live" && <p className="caption">A live feed: the app asks it while you use the page it feeds, so nothing from it is stored in the warehouse.{g.explain ? " How it works explains what it sends, field by field." : ""}</p>}
       </div>}
       {c.description && <div className="card">
         <h3>What it is</h3>
@@ -98,6 +103,44 @@ function About({ g }: { g: GuideSource }) {
             {s.attribution && <div className="small muted">Credit: {s.attribution}</div>}</dd>
         </dl>
       </div>
+    </>
+  );
+}
+
+// A plain explanation of a live feed: what it is, how the app asks it, how the key is sent,
+// and for each kind of answer a sample in the service's own layout with its fields explained.
+function HowItWorks({ e }: { e: GuideExplain }) {
+  return (
+    <>
+      <div className="card">
+        <h3>What it is and how the app uses it</h3>
+        <p className="ink-2">{e.explain}</p>
+        <dl className="guide-dl">
+          {e.ask && <><dt>Asking it</dt><dd>{e.ask}</dd></>}
+          {e.sign_in && <><dt>The key</dt><dd>{e.sign_in}</dd></>}
+        </dl>
+        {e.request && <><div className="small muted" style={{ marginTop: 8 }}>What the app sends</div><pre className="guide-pre">{e.request}</pre></>}
+        {e.notes?.length ? <ul className="small ink-2">{e.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
+      </div>
+      {(e.messages ?? []).map((m) => (
+        <div className="card" key={m.name}>
+          <h3>What comes back: <code>{m.name}</code></h3>
+          {m.about && <p className="ink-2">{m.about}</p>}
+          {m.sample && <><div className="small muted">Sample (shortened, made-up values, real layout)</div><pre className="guide-pre">{m.sample}</pre></>}
+          {m.fields?.length ? (
+            <div style={{ overflowX: "auto" }}>
+              <table>
+                <thead><tr><th>Field</th><th>What it holds</th><th>Unit</th><th>Example</th></tr></thead>
+                <tbody>
+                  {m.fields.map(([name, meaning, unit, ex]) => (
+                    <tr key={name}><td className="nowrap"><code>{name}</code></td><td className="small">{meaning}</td><td className="small">{unit}</td><td className="small"><code>{ex}</code></td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ))}
     </>
   );
 }
