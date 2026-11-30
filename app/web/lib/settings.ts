@@ -191,6 +191,8 @@ export const DEFAULT_SETTINGS: Settings = {
   openwaters_areas: "gaps",
   openwaters_every_minutes: 5,
   openwaters_history: true,
+  openwaters_history_days: 30,
+  openwaters_history_nz: true,
   openwaters_history_per_day: 200,
   ship_size_by_length: true,
   ship_schedules: true,

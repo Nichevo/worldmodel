@@ -458,6 +458,8 @@ export type Settings = {
   openwaters_areas: "gaps" | "view"; // gaps: aisstream's weak areas every few minutes plus a small map view; view: the map view only
   openwaters_every_minutes: number; // minutes between asks for the gap areas
   openwaters_history: boolean; // fill in collected ships' past positions and port calls from Open Waters
+  openwaters_history_days: number; // ... going back this many days
+  openwaters_history_nz: boolean; // ... ships of any kind in New Zealand waters first
   openwaters_history_per_day: number; // ... at most this many ships a day
   ship_size_by_length: boolean; // map: ship shapes sized by the ship's length
   ship_schedules: boolean; // cargo ships: ETA history, port calls, on time or late

@@ -697,8 +697,12 @@ WORLD_LISTEN = 10 * 60  # how long each whole-world snapshot listens
 WORLD_FIRST_AFTER = 30 * 60  # the first whole-world snapshot this long after the app starts
 DETAILS_EVERY = 300.0   # seconds between saves of the ships' details file
 HISTORY_EVERY = 60.0    # seconds between ships whose history is filled in from Open Waters
-HISTORY_DAYS = 30       # ... going back this many days (at most the days of positions kept)
+HISTORY_DAYS = 30       # ... going back this many days unless openwaters_history_days says (at most the days kept)
 REFILL_DAYS = 7         # ... each ship again after this many days
+REFILL_NZ_DAYS = 3      # ... or this many for ships around New Zealand (gaps there are filled sooner)
+# New Zealand waters (its EEZ and a margin, the Kermadecs and the Chathams too), whose ships of any
+# kind are filled in first when Settings > openwaters_history_nz is on.
+NZ_WATERS = [(160.0, -54.0, 180.0, -27.0), (-180.0, -54.0, -172.0, -27.0)]
 SHIP_MESSAGES = ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport", "ShipStaticData", "StaticDataReport"]
 # Where Ships are collected in the background (Settings > Transport). aisstream boxes are
 # [[lat, lon], [lat, lon]]; these are (west, south, east, north) like boxes().
@@ -1633,22 +1637,36 @@ class Ships:
         f.with_suffix(".tmp").write_text(json.dumps(data), encoding="utf-8")
         f.with_suffix(".tmp").replace(f)
 
+    def near_nz(self, mmsi: int) -> bool:
+        """Whether a ship was last placed in New Zealand waters (NZ_WATERS)."""
+        v = self.ships.get(mmsi)
+        return bool(v) and v.get("lon") is not None and v.get("lat") is not None and inside(v["lon"], v["lat"], NZ_WATERS)
+
     def fill_one(self) -> int | None:
         """Fill in one ship's history (positions and port calls) from Open Waters: cargo ships and
         tankers heard in the last two days whose history was not filled in the last week, newest
-        first, at most openwaters_history_per_day ships a day. Returns positions saved, None if none due."""
+        first, at most openwaters_history_per_day ships a day. With openwaters_history_nz on, ships
+        of any kind last placed in New Zealand waters go first, again after REFILL_NZ_DAYS.
+        Returns positions saved, None if none due."""
         per_day = int(self.settings().get("openwaters_history_per_day", 200) or 0)
         done = self.filled()
         if sum(1 for t in done.values() if time.time() - t < 86400) >= per_day:
             return None
-        cut = time.time() - 2 * 86400
-        due = [(d.get("last_seen") or 0, m) for m, d in list(self.store.details.items())
-               if isinstance(d.get("kind"), int) and 70 <= d["kind"] <= 89 and (d.get("last_seen") or 0) >= cut
-               and time.time() - done.get(m, 0) >= REFILL_DAYS * 86400]
+        now, cut = time.time(), time.time() - 2 * 86400
+        nz_first = bool(self.settings().get("openwaters_history_nz", True))
+        due = []
+        for m, d in list(self.store.details.items()):
+            seen = d.get("last_seen") or 0
+            if seen < cut:
+                continue
+            nz = nz_first and self.near_nz(m)
+            cargo = isinstance(d.get("kind"), int) and 70 <= d["kind"] <= 89
+            if (nz or cargo) and now - done.get(m, 0) >= (REFILL_NZ_DAYS if nz else REFILL_DAYS) * 86400:
+                due.append((nz, seen, m))
         if not due:
             return None
-        _, mmsi = max(due)
-        days = min(HISTORY_DAYS, int(self.settings().get("ships_keep_days") or 30))
+        _, _, mmsi = max(due)
+        days = min(int(self.settings().get("openwaters_history_days") or HISTORY_DAYS), int(self.settings().get("ships_keep_days") or 30))
         done[mmsi] = int(time.time())
         pts = self.past(mmsi, time.time() - days * 86400, time.time())
         self._save_filled()

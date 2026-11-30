@@ -563,9 +563,10 @@ export default function SettingsPage() {
           note="Ships not heard for a while stay on the map, faded, for up to this long: moved on along their way by sea to the port they named at their last speed when that port is known, else where they were last heard. Their positions are estimates. 0: a ship leaves the map 20 minutes after it was last heard."
           save={(v) => save({ ships_quiet_days: v })} />
         <div id="keep-ships" />
-        <NumberField label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={400} step={1}
-          note="Older days of positions are deleted, and ships not seen in that time drop out of the table."
+        <NumberField label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={3650} step={1}
+          note="Older days of positions are deleted, and ships not seen in that time drop out of the table. Up to 3650 (ten years). Collecting the whole world all the time takes about 50 MB or more a day (18 GB or more a year), so a long keep counts against the storage limit; the estimate below uses the days saved so far."
           save={(v) => save({ ships_keep_days: v })} />
+        <KeepEstimate path="/api/v1/live/ships/status" keep={s.ships_keep_days} limitGb={s.disk_limit_gb} />
         <Toggle label="Ships from Open Waters AIS too" hint="Also take ships from Open Waters AIS (openwaters.io, free, no key), which merges the AISHub volunteer network, aisstream.io and the Norwegian and Finnish coast feeds. It fills areas aisstream hears badly: about 500 ships in the Persian Gulf against a handful from aisstream. Ships from both are merged by their MMSI (the newer report wins), and the map note credits Open Waters, as it asks. Works without an aisstream key too. Off: aisstream only, and Open Waters is never asked."
           on={s.openwaters_ships} set={(v) => save({ openwaters_ships: v })} />
         <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Ask Open Waters for{" "}
@@ -576,11 +577,16 @@ export default function SettingsPage() {
         <NumberField label="Ask Open Waters for those areas every" unit="minutes" value={s.openwaters_every_minutes} min={2} max={120} step={1}
           note="Each time is about a dozen requests, one a second. Ships heard there are saved like the rest when ships are collected."
           save={(v) => save({ openwaters_every_minutes: v })} />
-        <Toggle label="Fill in ship history from Open Waters" hint="Open Waters keeps every ship's past positions for up to a year. Once a minute, one cargo ship or tanker heard in the last two days gets its last 30 days (or the days of ships kept, if fewer) saved where nothing was saved here, and its port calls from before collecting began added to its schedule (which the on-time and port delay figures use). Each ship again after a week. Also a ship card's Past track asks for it. Needs Collect ships. Off: only what was heard here is saved."
+        <Toggle label="Fill in ship history from Open Waters" hint="Open Waters keeps every ship's past positions for up to a year. Once a minute, one cargo ship or tanker heard in the last two days gets its last days (30 unless set below, or the days of ships kept, if fewer) saved where nothing was saved here, and its port calls from before collecting began added to its schedule (which the on-time and port delay figures use). Each ship again after a week. Also a ship card's Past track asks for it. Needs Collect ships. Off: only what was heard here is saved."
           on={s.openwaters_history} set={(v) => save({ openwaters_history: v })} />
         <NumberField label="Fill in at most" unit="ships a day" value={s.openwaters_history_per_day} min={0} max={1440} step={10}
           note="One request each. 0: none in the background (a ship card's Past track still asks)."
           save={(v) => save({ openwaters_history_per_day: v })} />
+        <NumberField label="Fill in each ship's last" unit="days" value={s.openwaters_history_days} min={1} max={365} step={1}
+          note="Open Waters keeps about a year. One answer holds at most 1000 positions, so a longer span gives a coarser track: 30 days is a position about every 45 minutes, a year about every 9 hours. Never more than the days of ships kept."
+          save={(v) => save({ openwaters_history_days: v })} />
+        <Toggle label="New Zealand waters first" hint="Ships of every kind last placed in New Zealand waters (fishing boats, ferries and tugs too, not only cargo ships and tankers) are filled in before the rest, and again every 3 days instead of every week, so gaps in their tracks around New Zealand get closed sooner. They count toward the ships a day above. Off: only cargo ships and tankers, newest heard first."
+          on={s.openwaters_history_nz} set={(v) => save({ openwaters_history_nz: v })} />
         <FillHistoryButton />
         <Toggle label="Size ships by length" hint="On the map, draw each ship's shape bigger the longer the ship (from the length it sends: boats up to about 60 m at the usual size, a 200 m ship one and a half times and a 400 m container ship twice as big). Ships that haven't sent their length are drawn at the usual size. Off: every ship the same size. Turn the Ships layer off and on again to see the change."
           on={s.ship_size_by_length} set={(v) => save({ ship_size_by_length: v })} />
@@ -617,9 +623,10 @@ export default function SettingsPage() {
         <Toggle label="Flags beside planes on the map" hint="When the map is zoomed in to about a country's size, each plane gets its flag beside the shape (airliners also their logo, under Airline logos); badges that would overlap are left out. Also a tickbox under Planes in the map's Layers panel. Off: no flags on the map."
           on={s.planes_badges} set={(v) => save({ planes_badges: v })} />
         <div id="keep-planes" />
-        <NumberField label="Keep saved planes for" unit="days" value={s.planes_keep_days} min={1} max={400} step={1}
-          note="Older days of plane positions are deleted."
+        <NumberField label="Keep saved planes for" unit="days" value={s.planes_keep_days} min={1} max={3650} step={1}
+          note="Older days of plane positions are deleted. Up to 3650 (ten years); a long keep counts against the storage limit, and the estimate below uses the days saved so far."
           save={(v) => save({ planes_keep_days: v })} />
+        <KeepEstimate path="/api/v1/live/planes/status" keep={s.planes_keep_days} limitGb={s.disk_limit_gb} />
         <NumberField label="Flight schedule look-ups a month" unit="look-ups" value={s.flight_lookups_month} min={0} max={100000} step={10}
           note="Opening a plane's card asks AeroDataBox (free AERODATABOX_API_KEY in Settings > Keys) for its flight's published times, delay, terminal and gate; each flight is kept 20 minutes while flying (12 hours once landed), so opening it again asks nothing. Every answer is also saved for good in var\live\planes\flight_history, so the card shows how late the same flight was on earlier days. The free plan allows 600 units a month and a look-up uses about 2, so 250 stays inside it. When the month's number is reached, the card says so until next month. 0: off, no look-ups."
           save={(v) => save({ flight_lookups_month: v })} />
@@ -656,8 +663,8 @@ export default function SettingsPage() {
         <Toggle label="Save train positions" hint="Keep reading the train feeds while the app runs (not just while the map is open) and save each train's position every 30 seconds, so a train's path for the day can be shown and lateness by line and by hour builds up on Transport › Congestion. About 2 MB a day per city. Off: trains are read only while the layer is on, and nothing is saved."
           on={s.trains_collect} set={(v) => save({ trains_collect: v })} />
         <div id="keep-trains" />
-        <NumberField label="Keep saved train positions for" unit="days" value={s.trains_keep_days} min={1} max={400} step={1}
-          note="Older days of train positions are deleted; lateness by line is kept as long."
+        <NumberField label="Keep saved train positions for" unit="days" value={s.trains_keep_days} min={1} max={3650} step={1}
+          note="Older days of train positions are deleted; lateness by line is kept as long. Up to 3650 (ten years), at about 2 MB a day per city."
           save={(v) => save({ trains_keep_days: v })} />
         <Toggle label="Military planes now (map layer)" hint="While the map's Military planes now layer is on, the server asks adsb.lol (volunteer receivers, no key) for military planes, at most once a minute, and keeps those in the area in view. Many military flights do not broadcast, so it is never the whole picture. Off: the layer stays empty."
           on={s.live_military_planes} set={(v) => save({ live_military_planes: v })} />
@@ -1800,6 +1807,26 @@ function Libraries() {
 }
 
 // Fill in a few ships' history from Open Waters now, beside the slow background filling.
+// How much disk the kept days of saved positions come to, from the average saved day so far.
+function KeepEstimate({ path, keep, limitGb }: { path: string; keep: number; limitGb: number }) {
+  const [st, setSt] = useState<{ days: number; bytes: number } | null>(null);
+  useEffect(() => { fetch(path).then((r) => (r.ok ? r.json() : null)).then((b) => b && setSt(b)).catch(() => {}); }, [path]);
+  if (!st || !st.days || !st.bytes) return null;
+  const perDay = st.bytes / st.days;
+  const total = perDay * keep;
+  const gbOf = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
+  const share = limitGb > 0 ? total / (limitGb * 1024 ** 3) : 0;
+  return (
+    <p className="small" style={{ margin: "-4px 0 10px", color: share >= 0.5 ? "var(--bad)" : share >= 0.2 ? "var(--warn-ink)" : undefined }}>
+      <span className={share < 0.2 ? "muted" : undefined}>
+        Saved so far: {st.days} days, {gbOf(st.bytes)} (about {gbOf(perDay)} a day). Keeping {keep.toLocaleString()} days comes to about {gbOf(total)}
+        {limitGb > 0 && <>, {Math.round(share * 100)}% of the {limitGb} GB storage limit</>}.
+        {share >= 0.5 ? " That is a large part of the limit: raise the storage limit or keep fewer days." : ""}
+      </span>
+    </p>
+  );
+}
+
 function FillHistoryButton() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
