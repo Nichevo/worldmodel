@@ -100,6 +100,8 @@ CHARTS = (
      "cardiovascular diseases per 100,000 people, age-standardised", "cardio_death_rate_ghe", "health"),
     ("death-rate-from-diabetes-ghe", "WHO Global Health Estimates: deaths from diabetes per 100,000 people, "
      "age-standardised", "diabetes_death_rate_ghe", "health"),
+    ("death-rate-from-obesity", "IHME Global Burden of Disease: deaths from all causes linked to obesity (body mass index "
+     "30 or more) per 100,000 people, age-standardised", "obesity_death_rate", "health"),
     ("death-rate-from-communicable-vs-non-communicable-diseases", "Deaths from communicable (infectious, maternal, "
      "newborn and nutritional) and non-communicable diseases per 100,000 people, age-standardised",
      "communicable_ncd_death_rate", "health"),
@@ -258,7 +260,7 @@ class OWIDGrapher(_OWID):
     source_id = "owid_grapher"
     fetch_every_days = 14  # checked at most this often; the site answering "not changed" also skips the download
     stage_version = 9  # 9: the Scorecard charts (GHE causes of death, happiness); 8: columns cut to the same id named by title; 7: causes of death; 2: long column names no longer cut to the same indicator id; 3: charts' own ids and domains; 4: pollution and nature charts; 5: democracy; 6: nuclear warheads
-    fetch_version = 6  # 6: the Scorecard charts; 5: causes of death; 2: pollution and nature charts added (fetched at the next refresh); 3: democracy charts; 4: nuclear warheads
+    fetch_version = 7  # 7: deaths linked to obesity; 6: the Scorecard charts; 5: causes of death; 2: pollution and nature charts added (fetched at the next refresh); 3: democracy charts; 4: nuclear warheads
     pause_seconds = 1.0
 
     def download(self, raw_dir: Path, release: str) -> str:

@@ -3595,6 +3595,51 @@
   standing: 5
   definition: standard
 
+- id: who_gho_ncd
+  name: NCD Risk Factor Collaboration estimates of obesity, overweight and diabetes (via the WHO Global Health Observatory)
+  short_name: NCD-RisC (WHO GHO)
+  publisher: NCD Risk Factor Collaboration and World Health Organization
+  url: https://www.ncdrisc.org/
+  licence: CC BY-NC-SA 3.0 IGO
+  licence_url: https://www.who.int/about/policies/publishing/copyright
+  commercial_use: false
+  cadence: Every year or two; read every two months
+  attribution: "NCD Risk Factor Collaboration (NCD-RisC), via the World Health Organization Global Health Observatory."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: standard
+
+- id: nhs_glp1
+  name: NHS England prescriptions of GLP-1 drugs (English Prescribing Dataset)
+  short_name: NHS prescriptions
+  publisher: NHS Business Services Authority
+  url: https://opendata.nhsbsa.net/
+  licence: Open Government Licence v3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  commercial_use: true
+  cadence: Monthly, about two months behind; read once a month
+  attribution: "NHS Business Services Authority, English Prescribing Dataset (Open Government Licence)."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: standard
+
+- id: weight_curated
+  name: Typed-in figures on obesity, diabetes and GLP-1 use (Gallup, CDC NHANES, IDF Diabetes Atlas)
+  short_name: Weight figures (typed in)
+  publisher: This app, from Gallup, the CDC National Center for Health Statistics and the International Diabetes Federation
+  url: https://news.gallup.com/poll/696599/obesity-rate-declining.aspx
+  licence: Facts compiled with links to sources
+  licence_url: https://www.cdc.gov/nchs/products/databriefs/db508.htm
+  commercial_use: true
+  cadence: Updated with the app
+  attribution: "Gallup National Health and Well-Being Index; CDC NCHS (NHANES); IDF Diabetes Atlas. Typed in by hand."
+  status: active
+  default_rank: 3
+  standing: 4
+  definition: established
+
 - id: opendengue
   name: OpenDengue global dengue case counts
   short_name: OpenDengue

@@ -1233,6 +1233,20 @@ td.num { font-family: var(--mono); font-size: 0.85rem; }
 .story-kicker { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--story); }
 .story-sentence { font-family: var(--serif); font-size: clamp(1.15rem, 2.2vw, 1.45rem); line-height: 1.35; margin: 2px 0 0; max-width: 820px; }
 .story-say > div { flex: 1; min-width: 0; }
+.story-phase { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1.5px solid currentColor; border-radius: 999px;
+  font-size: 0.68rem; letter-spacing: 0.05em; vertical-align: 1px; }
+.story-phase.observed { color: var(--good); }
+.story-phase.early { color: var(--warn-ink); border-style: dashed; }
+.story-phase.projected { color: var(--forecast); border-style: dotted; }
+.story-timeline { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 3px solid var(--story); display: flex; flex-direction: column; gap: 10px; }
+.story-timeline li { position: relative; }
+.story-timeline li::before { content: ""; position: absolute; left: -25px; top: 6px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--surface); border: 3px solid var(--story); }
+.story-timeline .yr { font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 8px; }
+.story-timeline .note { color: var(--ink-2); font-size: 0.9rem; }
+.story-whatif { display: grid; gap: 10px 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 10px; }
+.story-whatif label { display: flex; flex-direction: column; gap: 3px; font-size: 0.88rem; }
+.story-whatif input[type=range] { width: 100%; accent-color: var(--story); }
 .story-ask { flex: none; padding-top: 4px; }
 .story-visual { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
 .story-visual > .card { border: 0; padding: 0; }
