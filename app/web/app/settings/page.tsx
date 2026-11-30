@@ -423,6 +423,14 @@ export default function SettingsPage() {
           on={s.climate_live_map} set={(v) => save({ climate_live_map: v })} />
         <Toggle label="Live fires, heatwaves and coral bleaching on the map" hint="When one of those map layers is on, reads NASA FIRMS (fires, every 3 hours), Open-Meteo (5-day forecasts for about 600 big cities, every 6 hours) and NOAA Coral Reef Watch (daily). Off: those three layers and the country card's line about them stay empty."
           on={s.hazards_live} set={(v) => save({ hazards_live: v })} />
+        <Toggle label="Weather warnings now (map layer)" hint="While the map's Weather warnings now layer is on, reads MetService's warnings for New Zealand and the WMO's list of every weather service's warnings (Severe Weather Information Centre), every 15 minutes; each warning file is read once. Off: the layer stays empty."
+          on={s.weather_warnings} set={(v) => save({ weather_warnings: v })} />
+        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Warnings shown outside New Zealand{" "}
+          <select value={s.weather_warnings_min} onChange={(e) => save({ weather_warnings_min: e.target.value as typeof s.weather_warnings_min })} aria-label="Smallest weather warning shown">
+            <option value="moderate">Moderate and worse (many; slower to read the first time)</option>
+            <option value="severe">Severe and extreme</option>
+            <option value="extreme">Extreme only</option>
+          </select> <span className="muted">New Zealand's own warnings and watches always show.</span></label>
         <h3 id="weather">Weather</h3>
         <Toggle label="Weather layers on the map" hint="While a layer in the map's Weather group is on: NOAA's GFS forecast (downloaded to this PC every 6 hours), RainViewer's rain radar, NASA's satellite clouds, and a place's forecast from the source below when you click the map. Off: the Weather layers stay empty and city pages show no Forecast card."
           on={s.weather_maps} set={(v) => save({ weather_maps: v })} />
@@ -521,6 +529,8 @@ export default function SettingsPage() {
           save={(v) => save({ transport_min_deaths: v })} />
         <Toggle label="Planes now (map layer)" hint="While the map's Planes now layer is on, the server asks OpenSky Network for the planes in the area in view, at most once a minute (400 requests a day without an account, more with an API client in .env). Off: the layer stays empty."
           on={s.live_planes} set={(v) => save({ live_planes: v })} />
+        <Toggle label="Plane emergencies" hint="Planes squawking 7700 (emergency), 7600 (radio failure) or 7500 (hijack) get a red ring on the Planes now and Military planes layers, and each one heard is written once to var\live\emergencies.jsonl so the Ships and planes page can list the last week's. Most end in an ordinary landing. Off: no rings and nothing written."
+          on={s.plane_emergencies} set={(v) => save({ plane_emergencies: v })} />
         <Toggle label="Ships now (map layer)" hint="Ships from aisstream.io (needs a free AISSTREAM_API_KEY in Settings > Keys). Off: the layer stays empty and nothing is collected."
           on={s.live_ships} set={(v) => save({ live_ships: v })} />
         <Toggle label="Collect ships in the background" hint="While the app runs, keep one aisstream.io connection open for the area below and save every ship's position (moving ships every 10 minutes, still ones hourly) and details in var\live\ships, so the map shows ships at once, has a time slider and draws a ship's path, and the Ships and planes page lists them. Off: ships are only listened to for the area in view while the layer is on, and nothing is saved."
@@ -735,6 +745,16 @@ export default function SettingsPage() {
         <h2>The world beyond borders, laws and holidays</h2>
         <Toggle label="CrisisWatch monthly conflict ratings" hint="International Crisis Group's page for each month, read one at a time a few seconds apart. Each refresh reads the latest two months again and fills in older ones back to August 2003. Switching off keeps what is stored."
           on={s.crisiswatch_fetch} set={(v) => save({ crisiswatch_fetch: v })} />
+        <Toggle label="Travel advisories" hint="New Zealand's SafeTravel, Australia's Smartraveller, the UK's FCDO and the US State Department's advice levels for every country, read at most once a day in the background (one page or feed each; GOV.UK only for the countries whose advice changed). Level changes are saved and shown on the Briefing and country pages. Off: nothing is read; what is stored stays."
+          on={s.advisories_on} set={(v) => save({ advisories_on: v })} />
+        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Travel advisories map layer coloured by{" "}
+          <select value={s.advisories_map_by} onChange={(e) => save({ advisories_map_by: e.target.value as typeof s.advisories_map_by })} aria-label="Whose travel advice colours the map">
+            <option value="nz">New Zealand (SafeTravel)</option>
+            <option value="au">Australia (Smartraveller)</option>
+            <option value="gb">United Kingdom (FCDO)</option>
+            <option value="us">United States (State Department)</option>
+            <option value="strictest">The strictest of the four</option>
+          </select></label>
         <Toggle label="Public holidays" hint="Nager.Date's holiday list for about 120 countries, this year and next, read every 90 days (small requests, a moment apart). Fills the holidays calendar on country pages. Switching off keeps what is stored."
           on={s.holidays_fetch} set={(v) => save({ holidays_fetch: v })} />
         <NumberField label="Older CrisisWatch months per refresh" value={s.crisiswatch_backfill} min={0} max={300} step={1}

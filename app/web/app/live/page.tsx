@@ -2,13 +2,14 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import PlaneEmergencies from "@/components/PlaneEmergencies";
 import { Counts, Planes, ShipCard, Ships, Sweeps } from "@/components/LiveTables";
 import { SchedulesBoard } from "@/components/ShipSchedule";
 
 function LivePage() {
   const sp = useSearchParams();
   const router = useRouter();
-  const tabs = ["ships", "ship-counts", "schedules", "planes", "plane-counts"] as const;
+  const tabs = ["ships", "ship-counts", "schedules", "planes", "plane-counts", "emergencies"] as const;
   const tab = tabs.find((t) => t === sp.get("tab")) ?? "ships";
   const init = (k: string) => sp.get(k) ?? "";
   // A counts row opens the list with that filter (the list keeps it until changed).
@@ -32,12 +33,14 @@ function LivePage() {
         <button aria-pressed={tab === "schedules"} onClick={() => router.replace("/live?tab=schedules", { scroll: false })}>Schedules</button>
         <button aria-pressed={tab === "planes"} onClick={() => router.replace("/live?tab=planes", { scroll: false })}>Planes</button>
         <button aria-pressed={tab === "plane-counts"} onClick={() => router.replace("/live?tab=plane-counts", { scroll: false })}>Plane counts</button>
+        <button aria-pressed={tab === "emergencies"} onClick={() => router.replace("/live?tab=emergencies", { scroll: false })}>Emergencies</button>
       </div>
       {tab === "ships" && <><Ships key={key} init={init} open={open} setOpen={(id) => setParams({ id })} /><Sweeps /></>}
       {tab === "planes" && <Planes key={key} init={init} open={open} setOpen={(id) => setParams({ id })} />}
       {tab === "ship-counts" && <Counts what="ships" drill={drill} />}
       {tab === "schedules" && <><SchedulesBoard openShip={(id) => setParams({ id })} />{open && <ShipCard id={open} onClose={() => setParams({ id: null })} />}</>}
       {tab === "plane-counts" && <Counts what="planes" drill={drill} />}
+      {tab === "emergencies" && <PlaneEmergencies />}
     </div>
   );
 }

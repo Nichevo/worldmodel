@@ -421,6 +421,11 @@ export type Settings = {
   timezones_fetch: boolean; // timezone-boundary-builder time zone outlines
   energy_infrastructure_fetch: boolean; // GEM pipelines and LNG terminals
   live_planes: boolean; // the map's Planes now layer
+  plane_emergencies: boolean; // ring planes squawking 7700/7600/7500 and log them
+  weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
+  weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ
+  advisories_on: boolean; // read the NZ/AU/UK/US travel advisory registers daily
+  advisories_map_by: "nz" | "au" | "gb" | "us" | "strictest"; // whose level colours the map layer
   live_ships: boolean; // the map's Ships now layer
   ships_collect: boolean; // keep an aisstream connection open and save ships (var/live/ships)
   ships_area: "pacific" | "world"; // where ships are collected
@@ -784,6 +789,16 @@ export type CrisisWatchMonth = {
   months: string[]; month: string | null;
   rows: { entity_id: string; name: string; subkind: string; title: string; detail: string | null; place: string | null; url: string | null; score: number }[];
 };
+// Travel advisories from four governments on one 1-4 scale (0: no level given).
+export type AdvisoryRow = { level: number; words: string | null; parts: boolean | null; updated: string | null; url: string | null };
+export type AdvisoryRegister = { id: "nz" | "au" | "gb" | "us"; name: string; short: string; url: string; read: string | null; count: number; error: string | null };
+export type AdvisoryChange = { date: string; register: string; entity: string; from: number | null; to: number; words: string | null; url: string | null };
+export type AdvisoryWorld = { on: boolean; updating: boolean; registers: AdvisoryRegister[]; levels: Record<string, string>;
+  countries: Record<string, Partial<Record<"nz" | "au" | "gb" | "us", AdvisoryRow>> & { strictest?: { level: number; by: string[] } | null }> };
+export type AdvisoryCountry = { entity: string; updating: boolean; registers: AdvisoryRegister[]; levels: Record<string, string>;
+  rows: AdvisoryWorld["countries"][string]; changes: AdvisoryChange[] };
+export type PlaneEmergency = { at: number; id: string; code: string; what: string; callsign: string | null; airline: string | null;
+  model: string | null; reg: string | null; country: string | null; altitude_m: number | null; lon: number; lat: number; source: string };
 export type BeyondOther = { entity_id: string; short_name: string; name: string; type: "organisation" | "bloc" | "alliance" | "armed_group";
   description: string | null; valid_from: string | null; valid_to: string | null; sanctions_on: number; first_year: number | null;
   most_imposed: number | null; events: number };
@@ -1680,6 +1695,9 @@ export const api = {
   deleteRatio: (id: string) => send<{ deleted: string }>("DELETE", `/ratios/${id}`),
   voting: (entity: string, compare?: string) => get<Voting>(`/entities/${encodeURIComponent(entity)}/voting`, { compare }),
   crisiswatch: (month?: string) => get<CrisisWatchMonth>("/crisiswatch", { month }),
+  advisories: () => get<AdvisoryWorld>("/advisories"),
+  advisory: (entity: string) => get<AdvisoryCountry>(`/advisories/${encodeURIComponent(entity)}`),
+  emergencies: (days = 7) => get<{ on: boolean; days: number; codes: Record<string, string>; rows: PlaneEmergency[] }>("/live/emergencies", { days }),
   religion: (year?: number, group?: string, since?: number) => get<Religion>("/religion", { year, group, since }),
   entityReligion: (id: string) => get<EntityReligion>(`/entities/${encodeURIComponent(id)}/religion`),
   languages: (lang?: string, top?: number) => get<Languages>("/languages", { lang, top }),

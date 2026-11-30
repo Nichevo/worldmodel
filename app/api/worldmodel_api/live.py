@@ -446,6 +446,7 @@ class Planes:
                                          "seen": st[4] if len(st) > 4 else None,
                                          "category": cat, "group": plane_group(cat)}})
             self.describe(feats[-1]["properties"])
+        _note_emergencies(feats, "OpenSky")
         return feats
 
     def flights(self, icao: str | None, callsign: str | None, days: float = 30) -> dict:
@@ -653,10 +654,29 @@ class MilitaryPlanes:
                                          "military": True,
                                          "altitude_m": round(alt * 0.3048) if isinstance(alt, (int, float)) else None,
                                          "speed_kmh": round(a["gs"] * 1.852) if isinstance(a.get("gs"), (int, float)) else None,
-                                         "heading": round(a.get("track") or 0)}})
+                                         "heading": round(a.get("track") or 0),
+                                         "squawk": a.get("squawk"), "emergency": a.get("emergency")}})
+        _note_emergencies(feats, "adsb.lol")
         with self.lock:
             self.last = {"type": "FeatureCollection", "features": feats, "at": int(time.time())}
             self.last_at, self.error = time.time(), None
+
+
+def _note_emergencies(feats: list, source: str) -> None:
+    """Ring planes squawking 7700, 7600 or 7500 and write each one once to the emergencies log
+    (Settings > Transport: plane_emergencies)."""
+    from worldmodel_api import emergencies
+
+    if not _settings().get("plane_emergencies", True):
+        for f in feats:
+            f["properties"].pop("emergency", None)
+        return
+    hit = [f for f in feats if emergencies.tag(f["properties"])]
+    if hit:
+        try:
+            emergencies.LOG.note(hit, source)
+        except Exception:  # noqa: BLE001 - the log must never stop the planes
+            pass
 
 
 # ----------------------------------------------------------------------------- ships (aisstream.io)

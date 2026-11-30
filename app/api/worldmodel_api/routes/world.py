@@ -978,6 +978,44 @@ def live_cameras(west: float, south: float, east: float, north: float):
     return cameras.CAMERAS.get(west, south, east, north)
 
 
+@api.get("/live/warnings")
+def live_warnings(west: float, south: float, east: float, north: float):
+    """Severe weather warnings now whose area reaches into a map window: MetService for New Zealand,
+    and every weather service that sends its warnings to the WMO (at or above the severity picked
+    in Settings > Climate). Read every 15 minutes while asked for, in the background."""
+    from worldmodel_api import wxwarnings
+
+    s = local.load_settings()
+    return wxwarnings.WARNINGS.get(west, south, east, north, on=bool(s.get("weather_warnings", True)),
+                                   min_level=wxwarnings.MIN_LEVEL.get(str(s.get("weather_warnings_min", "severe")), 3))
+
+
+@api.get("/live/emergencies")
+def live_emergencies(days: float = Query(7, gt=0, le=60)):
+    """Planes heard squawking 7700, 7600 or 7500 in the last days (each plane and code once), newest first."""
+    from worldmodel_api import emergencies
+
+    return {"on": bool(local.load_settings().get("plane_emergencies", True)), "days": days,
+            "codes": emergencies.CODES, "rows": emergencies.LOG.recent(days)}
+
+
+@api.get("/advisories")
+def advisories_all():
+    """Every country's travel advisory level from New Zealand, Australia, the UK and the US on one
+    1-4 scale, with each register's own words; read at most once a day in the background."""
+    from worldmodel_api import advisories
+
+    return advisories.ADVISORIES.world(bool(local.load_settings().get("advisories_on", True)))
+
+
+@api.get("/advisories/{entity}")
+def advisories_one(entity: str):
+    """One country's four advisories side by side and the level changes saved for it."""
+    from worldmodel_api import advisories
+
+    return advisories.ADVISORIES.country(entity.upper(), bool(local.load_settings().get("advisories_on", True)))
+
+
 @api.get("/live/cameras/windy/{webcam_id}")
 def live_camera_windy(webcam_id: int):
     """A fresh picture and live player link for one Windy webcam (its picture links last ten minutes)."""
