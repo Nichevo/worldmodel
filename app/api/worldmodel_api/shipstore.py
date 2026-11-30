@@ -149,10 +149,11 @@ class ShipStore:
         if not self.details_dirty:
             return
         now = now or time.time()
-        with self.lock:
+        with self.lock:  # only the copy holds the lock (the ships keep coming in); the writing out does not
             self.details = {k: v for k, v in self.details.items() if now - v.get("last_seen", now) <= keep_days * 86400}
-            data = json.dumps({str(k): v for k, v in self.details.items()}, separators=(",", ":"))
+            copy = {str(k): dict(v) for k, v in self.details.items()}
             self.details_dirty = False
+        data = json.dumps(copy, separators=(",", ":"))
         self.folder.mkdir(parents=True, exist_ok=True)
         tmp = self.folder / "ships.json.tmp"
         tmp.write_text(data, encoding="utf-8")

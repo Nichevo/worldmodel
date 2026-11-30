@@ -118,3 +118,32 @@ def test_positions_wait_in_memory_and_are_read_with_the_rest(tmp_path, monkeypat
     got = st.at(now + 1, [(170, -40, 180, -30)])
     assert [s["name"] for s in got] == ["WAITING"] and not st.pending
     assert st.status()["ships"] == 1
+
+
+def test_reading_is_apart_from_taking_in(tmp_path, monkeypatch):
+    """Reports read off the connection are handed in at once even while taking them in is slow,
+    so aisstream's pongs never wait behind unread reports (the 1011 keepalive drops)."""
+    import json
+    import threading
+
+    ships = _ships(tmp_path)
+    gate = threading.Event()
+    real = ships.take
+
+    def slow(msg, count=True):
+        gate.wait(5)
+        real(msg, count)
+
+    monkeypatch.setattr(ships, "take", slow)
+    started = time.time()
+    for i in range(500):
+        ships.hand_in(json.dumps(_pos(512000000 + i, -36.8, 174.8)))
+    assert time.time() - started < 1  # not held up by the slow taking in
+    gate.set()
+    for _ in range(100):
+        if len(ships.ships) == 500:
+            break
+        time.sleep(0.05)
+    assert len(ships.ships) == 500 and ships.status()["let_go"] == 0
+    ships.hand_in(json.dumps({"error": "Api Key Is Not Valid"}))  # a refusal is said at once, not queued
+    assert ships.error.startswith("aisstream.io refused")

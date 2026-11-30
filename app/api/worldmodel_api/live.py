@@ -18,6 +18,7 @@ live layers are on.
 from __future__ import annotations
 
 import asyncio
+import collections
 import csv
 import json
 import logging
@@ -665,6 +666,7 @@ RETRY_MOST = 10 * 60   # ... doubling after each failure in a row, up to this
 WORLD_RETRY = 15 * 60  # a whole-world snapshot cut short is tried again this much later
 PING_TIMEOUT = 90      # seconds to wait for aisstream's answer to a keepalive ping
 MAX_QUEUE = 20_000     # reports held while this side catches up (see _listen)
+INBOX_MOST = 100_000   # reports read but not yet taken in (see _digest); past this the oldest are let go
 STALE = 300            # seconds without a report before the connection is opened again
 OPEN_TIMEOUT = 60      # aisstream can take 20 s or more to answer a new connection
 TIDY_EVERY = 3600.0    # seconds between turning finished days into Parquet and deleting old ones
@@ -747,6 +749,13 @@ class Ships:
         self._port_grid: tuple[float, dict] | None = None
         self.world_note: str | None = None
         self._schedules = None
+        # Reports read off the connection wait here for the _digest thread. Reading and taking in are
+        # apart so slow moments here (saving, a big map or table answer) never stop the reading: when
+        # they did, aisstream's pong waited behind unread reports ("1011 keepalive ping timeout") or
+        # aisstream gave up on the slow reader and closed without a word, every few minutes.
+        self.inbox: collections.deque = collections.deque()
+        self.inbox_lost = 0          # reports let go because the inbox was full
+        self.digester: threading.Thread | None = None
 
     @property
     def schedules(self):
@@ -1166,7 +1175,8 @@ class Ships:
         st = self.store.status()
         return {**st, "collecting": self.collecting(), "area": label, "connected": self.connected, "error": self.error,
                 "keep_days": int(self.settings().get("ships_keep_days") or 30), "in_memory": len(self.ships),
-                "world_every_hours": self.world_every() / 3600, "world_note": self.world_note}
+                "world_every_hours": self.world_every() / 3600, "world_note": self.world_note,
+                "waiting": len(self.inbox), "let_go": self.inbox_lost}
 
     # ------------------------------------------------------------------ whole-world snapshots
     # ------------------------------------------------------------------ the connection
@@ -1237,15 +1247,41 @@ class Ships:
                     self.conn_got += 1
                     if world:
                         self.sweep_got += 1
-                    msg = json.loads(raw)
-                    if not msg.get("error"):
-                        self.fails = 0
-                    self.take(msg)
+                    self.hand_in(raw)
             if world:
                 self.world_until = 0.0
                 self.world_note = (f"Last whole-world snapshot {time.strftime('%H:%M', time.localtime(self.world_at))}: "
                                    f"{got:,} reports, {self.sweep_new:,} ships not seen before.")
                 self.log_sweep("sweep", self.sweep_at or self.world_at, "finished", got, self.sweep_new, "")
+
+    def hand_in(self, raw) -> None:
+        """A report read off the connection, for the _digest thread (started on first use)."""
+        if len(raw) < 400 and '"error"' in str(raw):  # aisstream refusing (a bad key): said at once, before it closes
+            self.take(json.loads(raw))
+            return
+        if len(self.inbox) >= INBOX_MOST:
+            self.inbox.popleft()
+            self.inbox_lost += 1
+        self.inbox.append(raw)
+        if self.digester is None or not self.digester.is_alive():
+            self.digester = threading.Thread(target=self._digest, daemon=True, name="aisstream-digest")
+            self.digester.start()
+
+    def _digest(self) -> None:
+        """Take in the reports waiting in the inbox, one by one, apart from the reading."""
+        while True:
+            try:
+                raw = self.inbox.popleft()
+            except IndexError:
+                time.sleep(0.05)
+                continue
+            try:
+                msg = json.loads(raw)
+                if not msg.get("error"):
+                    self.fails = 0
+                self.take(msg)
+            except Exception as exc:  # noqa: BLE001 - one bad report must not stop the rest
+                log.warning("aisstream report: %s", exc)
 
     # ------------------------------------------------------------------ sweep and drop log
     SWEEP_COLUMNS = ("start", "end", "what", "outcome", "minutes", "reports", "new_ships", "why")

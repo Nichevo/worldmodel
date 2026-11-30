@@ -527,8 +527,8 @@ export default function SettingsPage() {
           on={s.ships_collect} set={(v) => save({ ships_collect: v })} />
         <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Collect ships for{" "}
           <select value={s.ships_area} onChange={(e) => save({ ships_area: e.target.value as typeof s.ships_area })} aria-label="Where ships are collected">
+            <option value="world">The whole world, all the time (the default; 50 MB or more a day)</option>
             <option value="pacific">New Zealand, Australia and the South Pacific (about 1 to 3 MB a day)</option>
-            <option value="world">The whole world, all the time (much more: 50 MB or more a day, and aisstream may drop the connection)</option>
           </select></label>
         <NumberField label="Whole-world snapshot every" unit="hours" value={s.ships_world_every_hours} min={0} max={168} step={1}
           note="With the South Pacific area: also listen to the whole world for 10 minutes this often, so the map and the time slider have ships everywhere (as at the last snapshot). The one aisstream connection widens to the world for that time, then goes back; the first snapshot is half an hour after the app starts. 0: none."

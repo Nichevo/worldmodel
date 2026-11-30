@@ -182,7 +182,7 @@ SETTINGS: dict[str, object] = {
     "live_planes": True,                 # the map's Planes now layer asks OpenSky for planes in view (when the layer is on)
     "live_ships": True,                  # the map's Ships now layer listens to aisstream.io (needs AISSTREAM_API_KEY)
     "ships_collect": True,               # keep one aisstream connection open while the app runs and save ships' positions (var/live/ships)
-    "ships_area": "pacific",             # where ships are collected: pacific (NZ, Australia, South Pacific) or world
+    "ships_area": "world",               # where ships are collected: world (the default) or pacific (NZ, Australia, South Pacific)
     "ships_world_every_hours": 6,        # with the Pacific area: also a 10-minute whole-world snapshot this often (0: none)
     "ships_thin": True,                  # map: zoomed out, one ship per small square (the biggest), every ship on zooming in
     "ships_quiet_days": 3,               # map: ships not heard lately drawn faded for up to this many days (0: not drawn)

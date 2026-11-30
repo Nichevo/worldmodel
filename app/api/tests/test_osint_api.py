@@ -124,6 +124,6 @@ def test_military_planes(monkeypatch):
     # The map's ask (wait=False): answered at once, marked updating, while adsb.lol is asked in the background.
     later = live.MilitaryPlanes()
     first = later.get(160, -50, 200, -30, wait=False)
-    assert first["updating"] and first["features"] == []
+    assert first["updating"]  # its features: none yet, or the new answer if adsb.lol was quicker than this check
     later.fetching.join(5)
     assert later.get(160, -50, 200, -30, wait=False)["count"] == 1
