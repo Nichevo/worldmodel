@@ -2096,5 +2096,6 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 /* Source guide: label / value pairs for a source's API notes. */
 .guide-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 0.9rem; }
 .guide-dl dt { color: var(--muted); }
+.guide-pre { margin: 4px 0 10px; padding: 8px 10px; background: var(--surface-2); border-radius: 6px; font-size: 0.8rem; overflow-x: auto; white-space: pre; }
 .guide-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .guide-dl { grid-template-columns: 1fr; } .guide-dl dd { margin-bottom: 4px; } }

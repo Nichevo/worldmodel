@@ -1,0 +1,398 @@
+# A plain explanation of each live feed (the services in api_keys.yaml that the app asks while
+# you use it, rather than downloading on a refresh), for the Source guide's "How it works" tab.
+#
+# explain:   what the service is and how the app talks to it, in a few sentences
+# ask:       the address and how a request is made
+# sign_in:   how the key is sent
+# sample:    one answer (or message) in the service's own layout, shortened; values are made up
+# fields:    the names in that answer the app reads: name, what it holds, unit, example
+#
+# Written from the code that reads each feed (app/api/worldmodel_api/*.py). When that code
+# starts reading a new field, add it here.
+
+live_ships:
+  explain: >-
+    Ships carry AIS radios that broadcast who they are, where they are and how fast they are going, every few
+    seconds when moving. Volunteers and stations along coasts pick these up and aisstream.io passes them on
+    as a live stream. The app opens one websocket, says which areas it wants, and then the messages simply keep
+    arriving (hundreds a second for the whole world) until the connection closes. Nothing is asked for one
+    ship at a time. Ships far from any receiving station (the open ocean) are not heard.
+  ask: >-
+    Open a websocket to wss://stream.aisstream.io/v0/stream, then send one JSON message within a few
+    seconds naming your key, the boxes you want (each as [[south, west], [north, east]]) and which message
+    types to pass on. Change areas by sending a new subscription message.
+  sign_in: 'The key goes inside that first message as APIKey (no header). A wrong key gets one message with "error" and the socket closes.'
+  request: |
+    {"APIKey": "<your key>",
+     "BoundingBoxes": [[[-48, 165], [-33, 180]]],
+     "FilterMessageTypes": ["PositionReport", "StandardClassBPositionReport",
+                            "ExtendedClassBPositionReport", "ShipStaticData", "StaticDataReport"]}
+  messages:
+    - name: PositionReport
+      about: 'Where a ship is and how it is moving. Big ships (class A) send this every 2 to 10 seconds under way. Class B (smaller boats) send StandardClassBPositionReport with the same fields.'
+      sample: |
+        {"MessageType": "PositionReport",
+         "MetaData": {"MMSI": 512000123, "ShipName": "AOTEA TRADER        ",
+                      "latitude": -36.8412, "longitude": 174.7795, "time_utc": "2026-11-30 04:12:09 +0000 UTC"},
+         "Message": {"PositionReport": {"UserID": 512000123, "Latitude": -36.8412, "Longitude": 174.7795,
+                     "Sog": 11.4, "Cog": 52.3, "TrueHeading": 51, "NavigationalStatus": 0}}}
+      fields:
+        - ["MessageType", "Which kind of message this is; the body sits under Message.<this name>", "", "PositionReport"]
+        - ["MetaData.MMSI", "The ship's radio number (Maritime Mobile Service Identity); the first three digits give the flag country", "", "512000123 (512 = New Zealand)"]
+        - ["MetaData.ShipName", "The name the ship last broadcast, padded with spaces", "", "AOTEA TRADER"]
+        - ["MetaData.latitude / longitude", "Where the ship was", "degrees", "-36.8412, 174.7795"]
+        - ["MetaData.time_utc", "When aisstream heard it", "UTC", "2026-11-30 04:12:09"]
+        - ["Sog", "Speed over the ground", "knots", "11.4"]
+        - ["Cog", "Course over the ground (direction of travel)", "degrees from north", "52.3"]
+        - ["TrueHeading", "Way the bow points; 511 means not known (the app then uses Cog)", "degrees from north", "51"]
+        - ["NavigationalStatus", "0 under way, 1 at anchor, 5 moored, 7 fishing, 8 sailing, 15 not given", "code", "0"]
+    - name: ShipStaticData
+      about: 'Who the ship is and where it is going, sent every six minutes by class A ships. Typed in by the crew, so destinations are often abbreviations. Class B send StaticDataReport in two halves (ReportA has the name, ReportB the type, call sign and size).'
+      sample: |
+        {"MessageType": "ShipStaticData",
+         "MetaData": {"MMSI": 512000123, "ShipName": "AOTEA TRADER"},
+         "Message": {"ShipStaticData": {"Name": "AOTEA TRADER", "ImoNumber": 9412345, "CallSign": "ZMAB",
+                     "Type": 70, "Dimension": {"A": 120, "B": 30, "C": 12, "D": 12},
+                     "Destination": "NZ TRG", "Eta": {"Month": 12, "Day": 1, "Hour": 6, "Minute": 0},
+                     "MaximumStaticDraught": 8.2}}}
+      fields:
+        - ["ImoNumber", "The ship's permanent IMO number (stays the same when it changes name or flag)", "", "9412345"]
+        - ["CallSign", "Radio call sign", "", "ZMAB"]
+        - ["Type", "Kind of ship: 30 fishing, 52 tug, 60-69 passenger, 70-79 cargo, 80-89 tanker", "code", "70 (cargo)"]
+        - ["Dimension A+B", "Length: A is bow to the radio, B radio to stern", "metres", "120 + 30 = 150"]
+        - ["Dimension C+D", "Width (port side + starboard side of the radio)", "metres", "12 + 12 = 24"]
+        - ["Destination", "Next port as typed by the crew", "", "NZ TRG (Tauranga)"]
+        - ["Eta", "Expected arrival (month, day, hour, minute; no year)", "UTC", "01/12 06:00"]
+        - ["MaximumStaticDraught", "How deep the ship sits in the water now", "metres", "8.2"]
+  notes:
+    - One websocket per key at a time. The app keeps one open for your chosen area and briefly opens a whole-world one every few hours for a snapshot.
+    - If no message arrives for several minutes the app closes the socket and opens it again.
+
+live_planes:
+  explain: >-
+    Planes broadcast ADS-B: their identity, position, height and speed, several times a second. OpenSky's
+    network of volunteer receivers collects these, and its REST API answers "every plane you can see right
+    now" as one list, optionally inside a box. The app asks again every few seconds while the map's planes layer
+    is on. Coverage is good over land in Europe, North America and Australasia, thin over oceans.
+  ask: >-
+    GET https://opensky-network.org/api/states/all?lamin=-48&lomin=165&lamax=-33&lomax=180&extended=1
+    (leave the box out for the whole world, which costs more credits).
+  sign_in: >-
+    First swap your client id and secret for a token (POST grant_type=client_credentials to
+    auth.opensky-network.org/.../openid-connect/token), then send "Authorization: Bearer <token>". The token
+    lasts about 30 minutes. Without an account it still works, with fewer requests a day and 10-second-old data.
+  messages:
+    - name: states
+      about: 'The answer is one object; "states" is a list of planes, each a list of 18 values in a fixed order (no names on them).'
+      sample: |
+        {"time": 1764475929,
+         "states": [["c81d5e", "ANZ123  ", "New Zealand", 1764475928, 1764475929,
+                     174.7922, -37.0081, 1219.2, false, 77.2, 233.1, -3.9, null, 1295.4, "2000", false, 0, 4]]}
+      fields:
+        - ["[0] icao24", "The plane's transponder address (stays with the airframe)", "hex", "c81d5e"]
+        - ["[1] callsign", "Flight call sign (airline code + number)", "", "ANZ123"]
+        - ["[2] origin_country", "Country the transponder is registered to", "", "New Zealand"]
+        - ["[4] last_contact", "When it was last heard", "seconds since 1970 UTC", "1764475929"]
+        - ["[5] longitude / [6] latitude", "Where it is", "degrees", "174.7922, -37.0081"]
+        - ["[7] baro_altitude", "Height by air pressure", "metres", "1219.2"]
+        - ["[8] on_ground", "True when on the ground", "", "false"]
+        - ["[9] velocity", "Ground speed (the app shows km/h)", "metres a second", "77.2"]
+        - ["[10] true_track", "Direction of travel", "degrees from north", "233.1"]
+        - ["[11] vertical_rate", "Climbing (+) or descending (-)", "metres a second", "-3.9"]
+        - ["[14] squawk", "Code set by the pilot; 7500 hijack, 7600 radio failure, 7700 emergency", "", "2000"]
+        - ["[17] category", "Size class: 2-6 light to heavy, 8 helicopter (only with extended=1)", "code", "4 (large)"]
+  notes:
+    - Each request costs credits by area (a small box 1, the whole world 4); free accounts get 4,000 a day.
+
+ship_owners_gfw:
+  explain: >-
+    Global Fishing Watch joins ships' AIS identities to official registries (flag registers, fishing licences,
+    insurance lists). When you click a ship, the app looks it up once by IMO number (or MMSI if it has none)
+    and keeps the answer, so the same ship is not asked again.
+  ask: 'GET https://gateway.api.globalfishingwatch.org/v3/vessels/search?query=9412345&datasets[0]=public-global-vessel-identity:latest&includes[0]=OWNERSHIP&includes[1]=AUTHORIZATIONS&limit=5'
+  sign_in: '"Authorization: Bearer <GFW_API_TOKEN>" header.'
+  messages:
+    - name: entries
+      about: 'A list of matching ships; each has its registry records, its AIS identities over time, owners and licences.'
+      sample: |
+        {"entries": [{
+          "registryInfo": [{"imo": "9412345", "ssvid": "512000123", "shipname": "AOTEA TRADER", "flag": "NZL",
+                            "callsign": "ZMAB", "lengthM": 150, "tonnageGt": 9800, "extraFields": [{"builtYear": 2009}]}],
+          "selfReportedInfo": [{"id": "a1b2c3", "shipname": "AOTEA TRADER", "flag": "NZL",
+                                "transmissionDateFrom": "2019-02-01", "transmissionDateTo": "2026-11-29"}],
+          "registryOwners": [{"name": "EXAMPLE SHIPPING LTD", "flag": "NZL", "dateFrom": "2019-01-01", "dateTo": "2026-11-01"}],
+          "registryPublicAuthorizations": [{"sourceCode": ["WCPFC"], "dateFrom": "2020-01-01", "dateTo": "2026-12-31"}],
+          "combinedSourcesInfo": [{"geartypes": [{"name": "CARGO"}]}]}]}
+      fields:
+        - ["registryInfo.flag", "Flag from the official register", "ISO3", "NZL"]
+        - ["registryInfo.lengthM / tonnageGt", "Size from the register", "metres / gross tonnes", "150 / 9800"]
+        - ["extraFields.builtYear", "Year built", "year", "2009"]
+        - ["selfReportedInfo", "Names and flags the ship broadcast, with the dates it used each (its flag history)", "", "NZL 2019-2026"]
+        - ["registryOwners", "Owners or operators on record and when", "", "EXAMPLE SHIPPING LTD"]
+        - ["registryPublicAuthorizations", "Fishing or transit licences (sourceCode is the body that gave it, e.g. WCPFC)", "", "WCPFC to 2026-12-31"]
+        - ["combinedSourcesInfo.geartypes", "What GFW thinks the ship does", "", "CARGO"]
+
+flight_schedule:
+  explain: >-
+    AeroDataBox (sold through RapidAPI) holds airlines' published schedules and live status. When you click a
+    plane and ask for its schedule, the app asks once by registration or call sign and gets the flights that
+    airframe is flying today, with gates and delays. Free plans allow a few hundred calls a month, so the app
+    counts them (Settings) and keeps each answer.
+  ask: 'GET https://aerodatabox.p.rapidapi.com/flights/reg/ZK-NNA?withAircraftImage=false&withLocation=false (or flights/callsign/ANZ123, flights/icao24/c81d5e)'
+  sign_in: '"X-RapidAPI-Key: <AERODATABOX_API_KEY>" and "X-RapidAPI-Host: aerodatabox.p.rapidapi.com" headers.'
+  messages:
+    - name: flight
+      about: 'A list of flights; each has the airline, the aircraft, and a departure and arrival block.'
+      sample: |
+        [{"number": "NZ 123", "callSign": "ANZ123", "status": "Departed", "isCargo": false,
+          "airline": {"name": "Air New Zealand", "iata": "NZ", "icao": "ANZ"},
+          "aircraft": {"reg": "ZK-NNA", "modeS": "C81D5E", "model": "Airbus A321neo"},
+          "departure": {"airport": {"iata": "AKL", "name": "Auckland", "timeZone": "Pacific/Auckland"},
+                        "scheduledTime": {"utc": "2026-11-30 03:00Z", "local": "2026-11-30 16:00+13:00"},
+                        "revisedTime": {"utc": "2026-11-30 03:12Z"}, "terminal": "D", "gate": "28"},
+          "arrival": {"airport": {"iata": "WLG"}, "predictedTime": {"utc": "2026-11-30 04:05Z"}, "baggageBelt": "2"}}]
+      fields:
+        - ["number / callSign", "Flight number for passengers / radio call sign", "", "NZ 123 / ANZ123"]
+        - ["status", "Expected, Boarding, Departed, Arrived, Delayed, Canceled", "", "Departed"]
+        - ["aircraft.reg / modeS", "Registration and transponder address (matches OpenSky's icao24)", "", "ZK-NNA / C81D5E"]
+        - ["departure / arrival.scheduledTime", "Timetable time", "UTC and local", "16:00"]
+        - ["revisedTime / predictedTime / runwayTime", "Updated times, best guess, wheels off or on", "UTC and local", "16:12"]
+        - ["terminal / gate / checkInDesk / baggageBelt", "Airport details when the airport publishes them", "", "D / 28"]
+
+flight_fares:
+  explain: >-
+    Travelpayouts (Aviasales' partner programme) shares the cheapest fares its users found in the last few
+    days. It is a cache of past searches, not a live booking price, so it can miss routes and be out of date.
+    The app asks once per route and month when you open a route's fares.
+  ask: 'GET https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=AKL&destination=SYD&departure_at=2027-01&one_way=true&direct=false&sorting=price&limit=100&currency=nzd'
+  sign_in: '"X-Access-Token: <TRAVELPAYOUTS_TOKEN>" header.'
+  messages:
+    - name: data
+      about: '"data" is a list of fares, cheapest first.'
+      sample: |
+        {"success": true, "currency": "nzd",
+         "data": [{"origin_airport": "AKL", "destination_airport": "SYD", "price": 289, "airline": "JQ",
+                   "flight_number": "202", "departure_at": "2027-01-14T06:30:00+13:00", "transfers": 0,
+                   "duration_to": 215, "link": "/search/AKL1401SYD1?..."}]}
+      fields:
+        - ["price", "The fare seen", "in the currency asked for", "289"]
+        - ["airline / flight_number", "Airline code and flight", "", "JQ 202"]
+        - ["departure_at", "When the flight leaves", "local time", "2027-01-14 06:30"]
+        - ["transfers", "Number of changes", "count", "0"]
+        - ["duration_to", "Time in the air and changing", "minutes", "215"]
+
+live_cameras_windy:
+  explain: >-
+    Windy keeps a worldwide list of public webcams (beaches, harbours, ski fields, cities). For the area in
+    view the app asks twice, once for the most popular cameras and once for beach and coast ones, and keeps
+    the answer for nine minutes because the free plan's picture links expire after ten.
+  ask: 'GET https://api.windy.com/webcams/api/v3/webcams?bbox=<north>,<east>,<south>,<west>&limit=50&include=location,images,player,categories,urls&sortKey=popularity&sortDirection=desc'
+  sign_in: '"x-windy-api-key: <WINDY_WEBCAMS_API_KEY>" header.'
+  messages:
+    - name: webcams
+      about: 'A list of cameras with where they are and links to the latest picture and timelapse.'
+      sample: |
+        {"total": 112, "webcams": [{"webcamId": 1234567890, "title": "Mount Maunganui: Main Beach", "status": "active",
+          "location": {"city": "Mount Maunganui", "region": "Bay of Plenty", "country": "New Zealand",
+                       "latitude": -37.632, "longitude": 176.181},
+          "categories": [{"id": "beach", "name": "Beach"}],
+          "images": {"current": {"preview": "https://images-webcams.windy.com/.../preview.jpg"}},
+          "player": {"day": "https://webcams.windy.com/webcams/public/embed/player/1234567890/day"},
+          "urls": {"detail": "https://www.windy.com/webcams/1234567890"}}]}
+      fields:
+        - ["webcamId / title", "Camera number and name", "", "Mount Maunganui Main Beach"]
+        - ["status", "Only \"active\" cameras are shown", "", "active"]
+        - ["location.latitude / longitude", "Where it is", "degrees", "-37.632, 176.181"]
+        - ["categories", "What it looks at (beach, coast, harbour, city, mountain)", "", "Beach"]
+        - ["images.current.preview", "Latest picture (link lasts 10 minutes on the free plan)", "URL", ""]
+        - ["player.live / day", "Live stream if it has one, else today's timelapse", "URL", ""]
+
+grid_now_au:
+  explain: >-
+    Open Electricity (formerly OpenNEM) publishes what Australia's National Electricity Market is generating,
+    by fuel, every five minutes. The app asks for the last day in half-hour steps, grouped by fuel, to draw the
+    Grid now card's stacked chart and today's mix.
+  ask: 'GET https://api.openelectricity.org.au/v4/data/network/NEM?metrics=power&interval=30m&date_start=2026-11-29T15:00:00&secondary_grouping=fueltech_group'
+  sign_in: '"Authorization: Bearer <OPENELECTRICITY_API_KEY>" header.'
+  messages:
+    - name: data
+      about: '"data" holds one block per metric; each block has a result per fuel with [time, value] pairs. Times are in Brisbane time (the market''s clock).'
+      sample: |
+        {"data": [{"metric": "power", "unit": "MW", "results": [
+          {"name": "power_solar", "columns": {"fueltech_group": "solar"},
+           "data": [["2026-11-30T12:00:00+10:00", 9412.5], ["2026-11-30T12:30:00+10:00", 9388.1]]},
+          {"name": "power_coal", "columns": {"fueltech_group": "coal"}, "data": [["2026-11-30T12:00:00+10:00", 11204.0]]}]}]}
+      fields:
+        - ["columns.fueltech_group", "Fuel: coal, gas, wind, solar (rooftop estimated), hydro, battery, pumps", "", "solar"]
+        - ["data", "Pairs of [time, average power over the half hour]", "MW", "[12:00, 9412.5]"]
+
+trains_akl:
+  explain: >-
+    Auckland Transport publishes where every train, bus and ferry is, in GTFS Realtime: a standard binary
+    (protobuf) format used by transit agencies worldwide. The app reads the combined feed every 30 seconds
+    while the trains view is open, keeps only trains, and matches each to the timetable (GTFS zip, read once
+    a day) to say which line it is and how late it is.
+  ask: 'GET https://api.at.govt.nz/realtime/legacy/ (positions and trip updates together); timetable https://gtfs.at.govt.nz/gtfs.zip'
+  sign_in: '"Ocp-Apim-Subscription-Key: <AT_API_KEY>" header.'
+  messages: &gtfs_rt
+    - name: VehiclePosition (GTFS Realtime)
+      about: 'Shown here as JSON for reading; the feed itself is protobuf. One entity per vehicle.'
+      sample: |
+        {"entity": [{"id": "59165", "vehicle": {
+          "trip": {"trip_id": "1103-34001-56700-2-a1b2", "route_id": "WEST-201", "start_time": "15:45:00"},
+          "vehicle": {"id": "59165", "label": "AMP 165"},
+          "position": {"latitude": -36.8679, "longitude": 174.7302, "bearing": 240, "speed": 14.2},
+          "timestamp": 1764475929, "occupancy_status": 1}}]}
+      fields:
+        - ["trip.trip_id", "Which timetabled run this is (looked up in the timetable zip)", "", "1103-34001-..."]
+        - ["trip.route_id", "Which line (Western, Southern, Eastern, Onehunga)", "", "WEST-201"]
+        - ["vehicle.label", "The train set's number", "", "AMP 165"]
+        - ["position.latitude / longitude", "Where it is", "degrees", "-36.8679, 174.7302"]
+        - ["position.speed", "Speed", "metres a second", "14.2"]
+        - ["occupancy_status", "How full: 0 empty, 1 many seats, 2 few seats, 3 standing room, 5 full", "code", "1"]
+        - ["TripUpdate.stop_time_update.delay", "Seconds behind (+) or ahead (-) of the timetable at each stop", "seconds", "120"]
+
+trains_wlg:
+  explain: >-
+    Metlink publishes Wellington's vehicle positions and trip updates in GTFS Realtime (protobuf), as two
+    separate feeds. The app reads both every 30 seconds while the trains view is open and matches them to the
+    timetable zip, read once a day.
+  ask: 'GET https://api.opendata.metlink.org.nz/v1/gtfs-rt/vehiclepositions and .../tripupdates; timetable https://static.opendata.metlink.org.nz/v1/gtfs/full.zip'
+  sign_in: '"x-api-key: <METLINK_API_KEY>" header.'
+  messages: *gtfs_rt
+
+brave_search:
+  explain: >-
+    When the local AI needs something recent, the app searches the web with Brave Search and gives the AI the
+    top results as numbered sources it must cite. One search per question; nothing is kept afterwards.
+  ask: 'GET https://api.search.brave.com/res/v1/web/search?q=<question>&count=5'
+  sign_in: '"X-Subscription-Token: <BRAVE_API_KEY>" header.'
+  messages:
+    - name: web.results
+      about: 'The answer has several sections (web, news, videos); the app reads only web.results.'
+      sample: |
+        {"web": {"results": [{"title": "RBNZ cuts OCR to 2.25%", "url": "https://www.rbnz.govt.nz/...",
+                              "description": "The Monetary Policy Committee <strong>today</strong> ..."}]}}
+      fields:
+        - ["title", "Page title (bold marks removed)", "", "RBNZ cuts OCR to 2.25%"]
+        - ["url", "The page", "URL", ""]
+        - ["description", "The snippet shown under the result", "", ""]
+
+assistant:
+  explain: >-
+    Ollama runs AI models on your own computer and answers on localhost:11434. Nothing leaves your machine.
+    The app lists the installed models (GET /api/tags) and sends each question with the figures on screen to
+    POST /api/chat, reading the reply as it streams in, a few words at a time.
+  ask: 'POST http://localhost:11434/api/chat with {"model": "llama3.1:8b", "messages": [...], "stream": true}'
+  sign_in: 'No key.'
+  messages:
+    - name: chat stream
+      about: 'One JSON line per piece of the reply; the last has "done" true.'
+      sample: |
+        {"model": "llama3.1:8b", "message": {"role": "assistant", "content": "New Zealand's"}, "done": false}
+        {"model": "llama3.1:8b", "message": {"role": "assistant", "content": ""}, "done": true, "eval_count": 212}
+      fields:
+        - ["message.content", "The next piece of the answer", "", "New Zealand's"]
+        - ["done", "True on the last line", "", "true"]
+
+dateno:
+  explain: >-
+    Dateno indexes datasets from tens of thousands of open-data portals. The Find data page sends your words
+    and shows matching datasets with their publisher and files, so you can pick one to load.
+  ask: 'GET https://api.dateno.io/search/0.2/query?q=<words>&apikey=<key>'
+  sign_in: 'Key as the apikey parameter.'
+  messages:
+    - name: hits
+      about: 'Each hit holds the dataset''s description, its portal and its files.'
+      sample: |
+        {"hits": {"total": {"value": 42}, "hits": [{"_id": "abc123", "_source": {
+          "dataset": {"title": "Building consents by region", "description": "...", "url": "https://...",
+                      "responsible": [{"role": "publisher", "title": "Stats NZ"}]},
+          "source": {"name": "data.govt.nz", "url": "https://catalogue.data.govt.nz"},
+          "resources": [{"name": "consents.csv", "format": "CSV", "url": "https://...", "datasize": 120394}]}}]}}
+      fields:
+        - ["dataset.title / description", "What the dataset is", "", "Building consents by region"]
+        - ["dataset.responsible (publisher)", "Who publishes it", "", "Stats NZ"]
+        - ["source.name", "The portal it was found on", "", "data.govt.nz"]
+        - ["resources", "Its files: name, format, address, size", "bytes", "consents.csv (CSV)"]
+
+port_list_singapore:
+  explain: >-
+    Singapore's port authority (MPA) publishes ships due to arrive, arrived and due to leave, by day. The app
+    asks for today and tomorrow, about once an hour while a port view is open.
+  ask: 'GET https://oceans-x.mpa.gov.sg/api/v1/vessel/duetoarrive/1.0.0/date/2026-11-30 (also /arrivals/ and /duetodepart/)'
+  sign_in: '"apikey: <SG_OCEANSX_API_KEY>" header.'
+  messages:
+    - name: vessel records
+      about: 'A list of ships, each with its name, IMO and call sign, and the time and place for that list.'
+      fields:
+        - ["vesselParticulars.vesselName / imoNumber", "Which ship", "", "EXAMPLE STAR / 9412345"]
+        - ["duetoArriveTime / arrivedTime / dueToDepartTime", "The time for that list", "Singapore time", "2026-11-30 14:00"]
+        - ["lastPort / nextPort (or locationFrom / locationTo)", "Where it comes from or goes to next", "", "Port Klang"]
+
+tomtom_traffic_live:
+  explain: >-
+    TomTom draws how fast traffic is moving compared with free flow as map tiles: green moving freely, red
+    crawling. The app shows them as a layer over the map; there are no numbers to read, only pictures.
+  ask: 'GET https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=<key>&tileSize=256'
+  sign_in: 'Key as the key parameter.'
+
+carrier_schedules_maersk:
+  explain: >-
+    Container lines publish their sailing schedules in the DCSA Commercial Schedules standard. When you open
+    a ship (by IMO) or a port, the app asks for that vessel's coming port calls.
+  ask: 'GET https://api.maersk.com/dcsa/cs/v1/vessel-schedules?vesselIMONumber=9412345'
+  sign_in: '"Consumer-Key: <MAERSK_CONSUMER_KEY>" header.'
+  messages: &dcsa
+    - name: vessel-schedules
+      about: 'A list of the vessel''s services, each with its port calls in order.'
+      fields:
+        - ["vessel.vesselName / vesselIMONumber", "Which ship", "", "MAERSK EXAMPLE / 9412345"]
+        - ["transportCalls[].location.UNLocationCode", "The port (UN code)", "", "NZAKL"]
+        - ["timestamps[].eventDateTime", "Arrival and departure times; eventClassifierCode PLN planned, EST estimated, ACT actual", "UTC", "2026-12-02T06:00:00Z"]
+
+carrier_schedules_hlag:
+  explain: 'Hapag-Lloyd''s sailing schedules in the DCSA Commercial Schedules standard, asked for one vessel at a time like Maersk''s.'
+  ask: 'GET https://api.hlag.com/hlag/external/v1/dcsa/cs/v1/vessel-schedules?vesselIMONumber=9412345'
+  sign_in: '"X-IBM-Client-Id: <HLAG_CLIENT_ID>" and "X-IBM-Client-Secret: <HLAG_CLIENT_SECRET>" headers.'
+  messages: *dcsa
+
+carrier_schedules_cmacgm:
+  explain: 'CMA CGM''s sailing schedules in the DCSA Commercial Schedules standard, asked for one vessel at a time like Maersk''s.'
+  ask: 'GET https://apis.cma-cgm.net/operation/commercialschedules/dcsa/v1/vessel-schedules?vesselIMONumber=9412345'
+  sign_in: '"KeyId: <CMACGM_API_KEY>" header.'
+  messages: *dcsa
+
+live_cameras_nsw:
+  explain: >-
+    Transport for NSW's open data: live traffic camera pictures, Sydney Trains positions (GTFS Realtime, with
+    how full each carriage is) and road traffic counts. Each camera list is GeoJSON, read every few minutes
+    while the cameras layer is on.
+  ask: 'GET https://api.transport.nsw.gov.au/v1/live/cameras (cameras); Sydney Trains positions come from TfNSW''s GTFS Realtime feeds'
+  sign_in: '"Authorization: apikey <key>" header.'
+  messages:
+    - name: camera features
+      about: 'GeoJSON; one feature per camera.'
+      fields:
+        - ["geometry.coordinates", "Where it is", "lon, lat", "151.2093, -33.8688"]
+        - ["properties.title / view", "Camera name and what it looks at", "", "Harbour Bridge"]
+        - ["properties.href", "Latest picture", "URL", ""]
+
+live_cameras_qld:
+  explain: 'QLDTraffic''s list of Queensland traffic cameras as GeoJSON, read every few minutes while the cameras layer is on.'
+  ask: 'GET https://api.qldtraffic.qld.gov.au/v1/webcams?apikey=<key>'
+  sign_in: 'Key as the apikey parameter.'
+  messages:
+    - name: camera features
+      about: 'GeoJSON; one feature per camera.'
+      fields:
+        - ["geometry.coordinates", "Where it is", "lon, lat", "153.0251, -27.4698"]
+        - ["properties.description / locality / district", "Camera name and area", "", "Pacific Motorway"]
+        - ["properties.image_url", "Latest picture", "URL", ""]
+
+linz_basemaps:
+  explain: >-
+    LINZ serves New Zealand's latest aerial photos as map tiles (the same imagery as on its own basemaps
+    site), shown as the map's NZ aerial background. Only pictures, no data to read.
+  ask: 'GET https://basemaps.linz.govt.nz/v1/tiles/<imagery set>/WebMercatorQuad/{z}/{x}/{y}.webp?api=<key> (the app passes them through its own /api/v1/tiles/aerial)'
+  sign_in: 'Key as the api parameter.'

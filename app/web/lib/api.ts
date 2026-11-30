@@ -212,7 +212,13 @@ export type GuideSource = {
   api: { name: string | null; env: string[]; needs_key: boolean; signup: string | null; how_to_get: string | null; limits: string | null };
   addresses: string[]; code: GuideCode; profile: GuideProfile;
   vintages: { vintage: string; release: string; retrieved_at: string; origin: string; rows: number }[];
-  tables: GuideTable[]; rows: number;
+  tables: GuideTable[]; rows: number; explain?: GuideExplain | null;
+};
+
+// A live feed explained (contract feed_docs.yaml): fields are [name, what it holds, unit, example].
+export type GuideExplain = {
+  explain: string; ask?: string; sign_in?: string; request?: string; notes?: string[];
+  messages?: { name: string; about?: string; sample?: string; fields?: [string, string, string, string][] }[];
 };
 
 export class ApiError extends Error {}
