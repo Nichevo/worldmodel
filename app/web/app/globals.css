@@ -2160,3 +2160,9 @@ button.close-x, button.x.close-x {
 button.close-x:hover, button.x.close-x:hover { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; }
 .media-overlay-head button.close-x { width: 36px; height: 36px; font-size: 26px; }
+
+/* Satellite watches: confidence chips */
+.chip-conf { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #fff; white-space: nowrap; }
+.chip-conf.conf-high { background: #e8590c; }
+.chip-conf.conf-medium { background: #f08c00; }
+.chip-conf.conf-low { background: #fcc419; color: #3b2f00; }

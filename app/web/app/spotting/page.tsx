@@ -15,15 +15,17 @@ import {
   summaries, type SummaryReq, summaryKey, visionModels, type VisionModels, WATER_LEGEND, waterTiles, type HitRate, scanTowns, type TownCount,
 } from "@/lib/spotting";
 import ThenNow from "@/components/ThenNow";
+import DarkShipsTab from "@/components/DarkShipsTab";
+import EventsTab from "@/components/EventsTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
 
 // Spotting: layers the app works out itself from the satellite pictures and land cover maps,
 // and local AI looking at the pictures.
 
-type Tab = "thennow" | "timelapse" | "change" | "water" | "ask" | "scans";
+type Tab = "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events";
 const TABS: [Tab, string][] = [["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land change"], ["water", "Water gained and lost"],
-  ["ask", "Ask the picture"], ["scans", "Area scans"]];
+  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
@@ -36,6 +38,8 @@ const INTRO: Record<Tab, string> = {
   water: "Water that appeared or disappeared between 1984-1999 and 2000-2021, from every Landsat picture (EC Joint Research Centre, Global Surface Water, 30 m). Blue is water gained, red is water lost, orange and yellow are lakes that became seasonal or all-year. Map layer 9 shows the same.",
   ask: "Right-click any place on any map in the app (or this one) and pick \"What is here?\". Your local AI gets the satellite picture, what the land cover map says is there, and the app's own places nearby, so it can name what it sees rather than guess.",
   scans: "Your local AI looks at an area square by square (about 4-5 km each) for the things you tick, or checks the map's own places (power plants, airports …) against the picture. Scans run in the background, one at a time, only when you start them, and can be paused. What they report is map layer 0, Spotted by AI; mark each find right or wrong and the hit rates show how far to trust it.",
+  darkships: "Possible dark ships: boats seen on Sentinel-1 radar (Global Fishing Watch's detections) that no ship's position report explains, and ships whose reports stopped at sea for hours while ships around them were still heard. These are possibilities, not findings: a spot can be a small boat that never needs to report, an oil rig or a false echo, and a silence can be a gap in receiver cover. Each has a confidence and the reasons for it. Map layers Ë and Ì show the same.",
+  events: "Disasters and other big events from Copernicus Emergency Management (with their mapped damage, flood and burnt areas) and GDACS, with satellite pictures from before and after: Sentinel-2, Sentinel-1 radar (sees through cloud), NASA's daily picture and night lights (power cuts show as lights going out). UNOSAT and Maxar Open Data are linked where they cover the event. What changed? gives both pictures to your local AI. Map layers Í (events) and Î (possible oil slicks) show the same.",
 };
 const ha = (v: number) => (v >= 1e5 ? `${Math.round(v / 100).toLocaleString()} km²` : `${Math.round(v).toLocaleString()} ha`);
 const mins = (n: number) => (n < 90 ? `${Math.max(1, Math.round(n))} min` : `${(n / 60).toFixed(n < 600 ? 1 : 0)} hours`);
@@ -465,7 +469,7 @@ function SpottingView() {
   const urlTab = params.get("tab") as Tab | null;
   useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab(urlTab); }, [urlTab]);
   useEffect(() => { logHistory({ kind: "page", title: "Spotting", url: "/spotting", detail: "page" }); spotTerms().then(setTerms).catch(() => undefined); }, []);
-  useEffect(() => { if ((tab === "ask" || tab === "scans" || tab === "thennow") && !models) visionModels().then(setModels).catch((e) => setModels({ models: [], ask: null, scan: null, error: errText(e) })); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((tab === "ask" || tab === "scans" || tab === "thennow" || tab === "events") && !models) visionModels().then(setModels).catch((e) => setModels({ models: [], ask: null, scan: null, error: errText(e) })); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: Tab) => { setTab(t); router.replace(`/spotting?tab=${t}`, { scroll: false }); };
   return (
     <div className="grid sector-page">
@@ -480,6 +484,9 @@ function SpottingView() {
       {tab === "water" && <WaterTab terms={terms} />}
       {tab === "ask" && <AskTab models={models} />}
       {tab === "scans" && <ScansTab terms={terms} models={models} />}
+      {tab === "darkships" && <DarkShipsTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
+      {tab === "events" && <EventsTab model={models?.ask}
+        start={at || params.get("event") || params.get("day") ? { lon: at?.lon, lat: at?.lat, day: params.get("day") ?? undefined, event: params.get("event") ?? undefined } : undefined} />}
     </div>
   );
 }

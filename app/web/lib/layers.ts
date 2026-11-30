@@ -635,6 +635,33 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-opacity": ["case", ["get", "sunlit"], 0.95, 0.5] as unknown as ExpressionSpecification,
       "circle-stroke-color": "#ffffff", "circle-stroke-width": ["match", ["get", "group"], "stations", 1.5, "starlink", 0, 0.6] as unknown as ExpressionSpecification }),
   },
+  // ---- satellite watches (Spotting > Dark ships, Disasters and events)
+  radar_ships: {
+    legend: "Ship seen by radar satellite (Global Fishing Watch, 3+ days old): grey had AIS; orange, possibly dark (deeper orange: surer)", swatch: () => "#e8590c", dot: true,
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, ["case", ["get", "matched"], 1.8, 3], 5, ["case", ["get", "matched"], 4, 7]] as unknown as ExpressionSpecification,
+      "circle-opacity": ["case", ["get", "matched"], 0.55, 0.95] as unknown as ExpressionSpecification,
+      "circle-stroke-color": "#ffffff", "circle-stroke-width": ["case", ["get", "matched"], 0, 1.2] as unknown as ExpressionSpecification }),
+  },
+  went_dark: {
+    legend: "Where a ship this app saved went silent at sea (last 7 days): red, others still heard nearby; grey, probably out of receiver range", swatch: () => "#c92a2a", dot: true,
+    fetch: "live", every: 1800, click: "here",
+    paint: () => ({ "circle-color": "rgba(0,0,0,0)", "circle-radius": zoomWidth(3.5, 8),
+      "circle-stroke-color": ["coalesce", ["get", "colour"], "#c92a2a"] as unknown as ExpressionSpecification, "circle-stroke-width": 2.2 }),
+  },
+  oil_slicks: {
+    legend: "Possible oil slick seen by radar (SkyTruth Cerulean, last 60 days): darker, surer", swatch: () => "#343a40", fill: true,
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({ "fill-color": ["coalesce", ["get", "colour"], "#495057"] as unknown as ExpressionSpecification, "fill-opacity": 0.6,
+      "fill-outline-color": "#f08c00" }),
+  },
+  disaster_events: {
+    legend: "Disaster or big event: red and orange GDACS alerts, blue Copernicus EMS maps (last 3 months)", swatch: () => "#c92a2a", dot: true,
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#1971c2"] as unknown as ExpressionSpecification,
+      "circle-radius": zoomWidth(4, 8), "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 }),
+  },
   datacentres: {
     legend: "Data centre (as mapped in OpenStreetMap; many are missing)", swatch: () => "#3b5bdb", dot: true,
     paint: () => ({ "circle-color": "#3b5bdb", "circle-radius": zoomWidth(2.2, 5), "circle-opacity": 0.85,
@@ -688,6 +715,10 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "wildlife" ? `/live/wildlife?${q}`
     : id === "radio" ? `/live/radio?${q}`
     : id === "satellites" ? `/live/satellites?${q}`
+    : id === "radar_ships" ? `/watch/radar-ships?${q}`
+    : id === "went_dark" ? `/watch/went-dark?${q}`
+    : id === "oil_slicks" ? `/watch/slicks?${q}`
+    : id === "disaster_events" ? "/watch/events/layer"
     : id === "count_sites" ? "/congestion/roads/sites"
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
@@ -757,6 +788,11 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + lastKnown(p) + "<br/><span class=\"muted\">Click for where from and to</span>";
   if (layer === "street_photos") return `<b>Street photo</b> (${esc(p.source)})${p.taken ? `<br/>${esc(String(p.taken).slice(0, 10))}` : ""}<br/><span class="muted">Click to see it</span>`;
   if (layer === "wildlife") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${p.seen ? `, ${esc(String(p.seen).slice(0, 10))}` : ""}`;
+  if (layer === "radar_ships") return p.matched ? `<b>Ship seen by radar, with AIS</b>${p.name ? `<br/>${esc(p.name)}` : ""}<br/>${esc(String(p.when).slice(0, 16).replace("T", " "))} UTC`
+    : `<b>Possible dark ship</b> (${esc(p.confidence)})<br/>Radar spot ${esc(String(p.when).slice(0, 16).replace("T", " "))} UTC${typeof p.length_m === "number" ? `, about ${Math.round(p.length_m)} m` : ""}<br/><span class="muted">Click for why</span>`;
+  if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(String(p.last_heard).replace("T", " "))} UTC, silent ${esc(p.silent_hours)} hours`;
+  if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
+  if (layer === "disaster_events") return `<b>${esc(p.label)}</b><br/>${esc(p.when ? String(p.when).slice(0, 10) : "")}${p.alert ? `, ${esc(p.alert)} alert` : ""}`;
   if (layer === "radio") return `<b>${esc(p.name)}</b>${p.place ? `<br/>${esc(p.place)}` : ""}${p.tags ? `<br/><span class="muted">${esc(String(p.tags).split(",").slice(0, 3).join(", "))}</span>` : ""}`;
   if (layer === "satellites") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${typeof p.height_km === "number" ? `, ${num(p.height_km)} km up` : ""}`;
   if (layer === "datacentres") return `<b>${esc(p.name)}</b>${p.operator && p.operator !== p.name ? `<br/>${esc(p.operator)}` : ""}`;
@@ -912,6 +948,37 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         p.obscured ? "Its spot is blurred by iNaturalist, as for rare or threatened species." : ""].filter(Boolean),
       image: p.picture ? { src: String(p.picture), href: String(p.page ?? p.picture) } : undefined,
       links: [{ label: "The sighting on iNaturalist", hint: "Photos, who identified it and where", href: String(p.page ?? "") }].filter((l) => l.href) };
+  }
+  if (layer === "radar_ships") {
+    const when = String(p.when ?? "").slice(0, 16).replace("T", " ");
+    const why = String(p.reasons ?? "").split(" · ").filter(Boolean);
+    return { title: p.matched ? "Ship seen by radar (it had AIS)" : `Possible dark ship (${p.confidence} confidence)`,
+      lines: [`${p.kind === "optical" ? "Sentinel-2 optical" : "Sentinel-1 radar"} picture, ${when} UTC${typeof p.length_m === "number" ? `; about ${Math.round(p.length_m)} m long` : ""}${typeof p.speed_kn === "number" ? `, about ${Math.round(p.speed_kn)} knots` : ""}`,
+        ...why, p.matched ? "" : "A spot with no AIS is not proof of anything: AIS is not required for every boat, receivers miss some, and the picture model makes mistakes. Mark it on the Spotting page if you check it."].filter(Boolean),
+      links: [{ label: "Dark ships on the Spotting page", hint: "This area's spots, with Looks right / Wrong", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` },
+        { label: "Before and after pictures here", hint: "Sentinel pictures round that day", href: `/spotting?tab=events&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
+        { label: "Global Fishing Watch map here", hint: "Their own map with the same spots", href: `https://globalfishingwatch.org/map/?latitude=${at.lat.toFixed(3)}&longitude=${at.lng.toFixed(3)}&zoom=9` }] };
+  }
+  if (layer === "went_dark") {
+    return { title: `${p.name || `Ship ${p.mmsi}`}: silent ${p.silent_hours} hours (${p.confidence} confidence)`,
+      lines: [`Last heard ${String(p.last_heard).replace("T", " ")} UTC${p.heard_again ? `; heard again ${String(p.heard_again).replace("T", " ")} UTC, ${p.jump_km} km away` : "; not heard again yet"}`,
+        ...String(p.reasons ?? "").split(" · ").filter(Boolean),
+        "Ships often fall silent because no receiver hears them, or AIS is switched off for safety in some waters; this is a reason to look, not a finding."],
+      links: [{ label: "The ship's card", hint: "Its details and past track", href: `/live?tab=ships&id=${encodeURIComponent(String(p.mmsi ?? ""))}` },
+        { label: "Radar spots round then", hint: "Spotting > Dark ships for this area", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` }] };
+  }
+  if (layer === "oil_slicks") {
+    return { title: `Possible oil slick (${p.confidence} confidence)`,
+      lines: [`Seen ${String(p.when).replace("T", " ")} UTC in a Sentinel-1 radar picture; ${p.area_km2} km², ${p.length_km} km long`,
+        ...String(p.reasons ?? "").split(" · ").filter(Boolean), "Calm water, algae and rain can also show dark in radar."],
+      links: [{ label: "This slick on Cerulean", hint: "SkyTruth's page: the radar picture and the ships or rigs most likely behind it", href: String(p.page ?? "") }].filter((l) => l.href) };
+  }
+  if (layer === "disaster_events") {
+    const ems = p.source === "ems";
+    return { title: String(p.label ?? "Event"),
+      lines: [`${p.kind ?? ""}${p.when ? `, ${String(p.when).slice(0, 10)}` : ""}${p.country ? `, ${p.country}` : ""}`, ems ? "Copernicus EMS mapped it from satellite pictures." : `GDACS ${p.alert ?? ""} alert.`].filter(Boolean),
+      links: [{ label: "Before and after pictures", hint: "Spotting > Disasters and events", href: `/spotting?tab=events&event=${encodeURIComponent(String(p.id ?? ""))}&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
+        ...(p.page ? [{ label: ems ? "On Copernicus EMS" : "On GDACS", hint: "Their own page", href: String(p.page) }] : [])] };
   }
   if (layer === "radio") {
     return { title: String(p.name ?? "Radio station"),

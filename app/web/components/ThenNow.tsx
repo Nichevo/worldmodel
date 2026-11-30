@@ -25,8 +25,19 @@ function rasterStyle(s: Source | undefined): maplibregl.StyleSpecification {
   };
 }
 
-export default function ThenNow({ start, onTimelapse, model }: {
+// An outline layer drawn over both pictures (Copernicus EMS's flood and damage maps).
+export type Overlay = { id: string; tiles: string; source_layer: string; draw: "fill" | "line" | "point"; colour: string; label: string };
+// Damage grades in EMS's building and road layers, worst first.
+const DAMAGE: unknown[] = ["match", ["coalesce", ["get", "damage_gra"], ["get", "dmg_grade"], ["get", "grading"], ""],
+  "Destroyed", "#7f0000", "Damaged", "#e03131", "Possibly damaged", "#f08c00", "No visible damage", "#2f9e44"];
+
+export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted, overlays, onAsk, places = true }: {
   start?: { lon: number; lat: number; zoom: number }; onTimelapse: (bbox: number[], name: string) => void; model?: string | null;
+  extra?: Source[]; // more pictures, shown first (an event's before and after)
+  pair?: [string, string] | null; // the pair to start on, when on offer
+  overlays?: Overlay[];
+  onAsk?: (lon: number, lat: number, zoom: number, a: Source, b: Source) => void; // What changed? for the extra pictures
+  places?: boolean; // the "Go to" places row
 }) {
   const s = useSettings();
   const wrap = useRef<HTMLDivElement>(null);
@@ -43,7 +54,7 @@ export default function ThenNow({ start, onTimelapse, model }: {
   const [flickOn, setFlickOn] = useState(true);
   const [change, setChange] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const list = useMemo(() => sources(dates, wayback), [dates, wayback]);
+  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback)], [dates, wayback, extra]);
   const a = list.find((x) => x.id === pick?.[0]);
   const b = list.find((x) => x.id === pick?.[1]);
 
@@ -94,7 +105,7 @@ export default function ThenNow({ start, onTimelapse, model }: {
   useEffect(() => {
     if (!dates) return;
     const ids = new Set(list.map((x) => x.id));
-    if (!pick || !ids.has(pick[0]) || !ids.has(pick[1])) setPick(defaultPair(list, dates));
+    if (!pick || !ids.has(pick[0]) || !ids.has(pick[1])) setPick(wanted && ids.has(wanted[0]) && ids.has(wanted[1]) ? wanted : defaultPair(list, dates));
   }, [dates, list]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the pictures on each map, and the land change layer over both if asked
@@ -105,6 +116,8 @@ export default function ThenNow({ start, onTimelapse, model }: {
       const set = () => {
         if (m.getLayer("change")) m.removeLayer("change");
         if (m.getSource("change")) m.removeSource("change");
+        for (const l of m.getStyle().layers ?? []) if (l.id.startsWith("ov-")) m.removeLayer(l.id);
+        for (const id of Object.keys(m.getStyle().sources ?? {})) if (id.startsWith("ov-")) m.removeSource(id);
         if (m.getLayer("pic")) m.removeLayer("pic");
         if (m.getSource("pic")) m.removeSource("pic");
         if (src) {
@@ -116,12 +129,25 @@ export default function ThenNow({ start, onTimelapse, model }: {
           m.addSource("change", { type: "raster", tiles: [changeTiles("lc10", y0, y1)], tileSize: 256, maxzoom: 14 });
           m.addLayer({ id: "change", type: "raster", source: "change", paint: { "raster-opacity": 0.75 } });
         }
+        for (const o of overlays ?? []) {
+          const sid = `ov-${o.id}`;
+          m.addSource(sid, { type: "vector", tiles: [o.tiles], minzoom: 0, maxzoom: 16 });
+          const by = (o.label.includes("damage") ? [...DAMAGE, o.colour] : o.colour) as unknown as string; // coloured by damage grade where the layer has one
+          if (o.draw === "fill") {
+            m.addLayer({ id: `${sid}-f`, type: "fill", source: sid, "source-layer": o.source_layer, paint: { "fill-color": by, "fill-opacity": 0.4, "fill-outline-color": o.colour } });
+          } else if (o.draw === "line") {
+            m.addLayer({ id: `${sid}-l`, type: "line", source: sid, "source-layer": o.source_layer, paint: { "line-color": by, "line-width": 2.5 } });
+          } else {
+            m.addLayer({ id: `${sid}-p`, type: "circle", source: sid, "source-layer": o.source_layer,
+              paint: { "circle-color": by, "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 16, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 0.8 } });
+          }
+        }
       };
       if (m.isStyleLoaded()) set(); else m.once("load", set);
     };
     put(ma, a);
     put(mb, b);
-  }, [a?.id, b?.id, change]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [a?.id, b?.id, change, overlays]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // side by side needs the maps resized
   useEffect(() => { setTimeout(() => { maps.current.a?.resize(); maps.current.b?.resize(); }, 50); }, [mode]);
@@ -156,6 +182,7 @@ export default function ThenNow({ start, onTimelapse, model }: {
   const choice = (i: 0 | 1) => (
     <select value={pick?.[i] ?? ""} onChange={(e) => setPick((p) => (i === 0 ? [e.target.value, p?.[1] ?? ""] : [p?.[0] ?? "", e.target.value]))}
       aria-label={i === 0 ? "Before" : "After"} style={{ maxWidth: 380 }}>
+      {!!extra?.length && <optgroup label="Round the event">{list.filter((x) => x.kind === "event").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {linzCount > 0 && <optgroup label="LINZ aerial photos (New Zealand)">{list.filter((x) => x.kind === "linz").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       <optgroup label="Esri World Imagery (looking only)">{list.filter((x) => x.kind === "esri" || x.kind === "wayback").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
       <optgroup label="Sentinel-2 cloudless, 10 m">{list.filter((x) => x.kind === "eox").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
@@ -163,10 +190,10 @@ export default function ThenNow({ start, onTimelapse, model }: {
   );
   return (
     <div className="card">
-      <div className="chips-row small">
+      {places && <div className="chips-row small">
         <span className="muted">Go to</span>
         {PLACES.map(([n, lo, la, z]) => <button key={n} className="link small" style={{ marginRight: 8 }} onClick={() => fly(lo, la, z)}>{n}</button>)}
-      </div>
+      </div>}
       <div className="chips-row small">
         <span className="seg" role="group" aria-label="How to compare">
           {([["slider", "Slider"], ["side", "Side by side"], ["flicker", "Flicker"]] as const).map(([v, t]) => (
@@ -202,11 +229,18 @@ export default function ThenNow({ start, onTimelapse, model }: {
           After: {b?.label.split(" · ")[0] ?? "…"}</span>
       </div>
       <div className="chips-row small" style={{ marginTop: 8 }}>
-        <button disabled={!a || !b || s.ai_enabled === false} onClick={() => a && b && void askWhatChanged(centre.lon, centre.lat, Math.min(19, Math.round(centre.zoom) + 1), a, b, model)}>
+        <button disabled={!a || !b || s.ai_enabled === false || (a.kind === "event") !== (b.kind === "event")}
+          title={a && b && (a.kind === "event") !== (b.kind === "event") ? "Pick two pictures from the same group (both round the event, or both from the archive) to ask about them" : undefined}
+          onClick={() => {
+            if (!a || !b) return;
+            const z = Math.min(19, Math.round(centre.zoom) + 1);
+            if (a.kind === "event" && onAsk) onAsk(centre.lon, centre.lat, z, a, b);
+            else void askWhatChanged(centre.lon, centre.lat, z, a, b, model);
+          }}>
           What changed? Ask AI</button>
         <label><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} /> Land change layer on top</label>
         <button className="link small" onClick={() => { const bb = viewBox(); if (bb) onTimelapse(bb, `Near ${centre.lat.toFixed(2)}, ${centre.lon.toFixed(2)}`); }}>Timelapse here</button>
-        {a && b && <a className="small" href={pairDownload(centre.lon, centre.lat, Math.min(19, Math.round(centre.zoom) + 1), a, b)}>Save both pictures</a>}
+        {a && b && a.kind !== "event" && b.kind !== "event" && <a className="small" href={pairDownload(centre.lon, centre.lat, Math.min(19, Math.round(centre.zoom) + 1), a, b)}>Save both pictures</a>}
       </div>
       <p className="caption">Drag the map to move both pictures; drag the white handle to wipe between them. LINZ&apos;s photos go back to the 1930s in places
         (black and white before the 1980s) and down to 5-7.5 cm in cities. Esri&apos;s pictures are shown straight from Esri for looking only: What changed? and

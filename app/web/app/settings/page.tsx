@@ -1096,6 +1096,23 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       <NumberField label="Spotted by AI shows" value={s.spot_min_sure} min={0} max={1} step={0.05}
         note="What the model was at least this sure of (0 to 1). Lower shows more, with more mistakes; finds you mark right always show, finds you mark wrong never do."
         save={(v) => save({ spot_min_sure: v })} />
+      <h3>Satellite watches</h3>
+      <p className="small ink-2" style={{ marginTop: 0 }}>
+        Spotting &gt; Dark ships and Disasters and events, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks and Í Disasters and events.
+        Everything they show is a possible find with how sure it is and why, never a verdict.
+      </p>
+      <Toggle label="Dark ship watches" hint="Radar ship spots from Global Fishing Watch (needs the free GFW_API_TOKEN), checked against the ships this app saved, and ships that went silent at sea. Off: both layers and the Dark ships tab stay empty."
+        on={s.watch_dark_ships} set={(v) => save({ watch_dark_ships: v })} />
+      <Toggle label="Optical ship spots too" hint="Also Sentinel-2 optical spots: smaller, wooden and fibreglass boats radar misses, but only in daylight and clear sky. A second report to Global Fishing Watch per area."
+        on={s.watch_optical_ships} set={(v) => save({ watch_optical_ships: v })} />
+      <NumberField label="Gone silent after" unit="hours" value={s.watch_dark_hours} min={2} max={168} step={1}
+        note="A moving ship heard nothing from for this long counts as gone silent. Shorter finds more, most of them receiver gaps." save={(v) => save({ watch_dark_hours: v })} />
+      <NumberField label="Away from ports by" unit="km" value={s.watch_dark_port_km} min={1} max={500} step={1}
+        note="Ships last heard closer than this to a port are left out (they are usually berthed or at anchor)." save={(v) => save({ watch_dark_port_km: v })} />
+      <Toggle label="Disasters and events" hint="GDACS orange and red alerts and Copernicus EMS emergency maps, with before and after pictures. Off: the Events tab and layer stay empty."
+        on={s.watch_disasters} set={(v) => save({ watch_disasters: v })} />
+      <Toggle label="Oil slicks" hint="Possible slicks found in radar pictures by SkyTruth Cerulean. Off: the layer stays empty."
+        on={s.watch_slicks} set={(v) => save({ watch_slicks: v })} />
     </section>
   );
 }

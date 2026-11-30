@@ -240,8 +240,8 @@
   needs_key: true
   signup: https://globalfishingwatch.org/our-apis/tokens
   how: Make a free Global Fishing Watch account, open API access tokens, and request a token for non-commercial use.
-  unlocks: "Owner and builder in a ship's details (Ships and planes page): registered owners, flag history, registry details and authorisations, mostly for fishing boats and the carriers that serve them."
-  limits: Free for non-commercial use. Asked once per ship when its details are opened, and kept for 30 days.
+  unlocks: "Owner and builder in a ship's details (Ships and planes page): registered owners, flag history, registry details and authorisations, mostly for fishing boats and the carriers that serve them. The same key gives the Radar ship spots map layer and Spotting > Dark ships: ships seen by radar satellites with no AIS signal."
+  limits: Free for non-commercial use. Asked once per ship when its details are opened, and kept for 30 days. Radar spots are asked for once per map area every 6 hours, one report at a time.
   status: active
 
 - source: carrier_schedules_maersk

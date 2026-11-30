@@ -1206,3 +1206,80 @@ live_openwaters:
         - ["times", "When it was at each position", "time (UTC)", "2026-11-29T01:00:00Z"]
         - ["sog", "Speed at each position; under half a knot near a port counts as a port call", "knots", "0.1"]
         - ["interval", "At most one position per this much time (widened so a long range fits in 1,000 positions)", "minutes", "44m"]
+
+watch_radar_ships:
+  name: Global Fishing Watch (radar and optical vessel detections)
+  site: https://globalfishingwatch.org/our-apis/documentation/docs/v3/4wings
+  unlocks: The map's Radar ship spots layer and Spotting > Dark ships.
+  limits: Free GFW_API_TOKEN, non-commercial use only. One report at a time per key; the app asks once per map area every 6 hours.
+  licence: Global Fishing Watch data, non-commercial use, credited on the map and the tab
+  explain: >-
+    Global Fishing Watch finds vessels in Copernicus Sentinel-1 radar pictures (through cloud and at night) and,
+    if switched on, Sentinel-2 optical pictures, and says which matched a ship's AIS signal. Spots reach the API
+    about three days after the picture, cover mostly coastal waters (Sentinel-1 does not picture most of the open
+    ocean), leave out the first kilometre from shore and miss most boats under about 15 m. The app checks each spot
+    GFW could not match against the ships it saved itself (within 5 km and 30 minutes) and says how sure it is that
+    the spot had no AIS, with the reasons. A spot with no AIS is a possible dark ship, never proof.
+  ask: 'POST https://gateway.api.globalfishingwatch.org/v3/4wings/report?datasets[0]=public-global-sar-presence:latest&spatial-resolution=HIGH&temporal-resolution=ENTIRE&group-by=DETECT_ID&date-range=<start>,<end>&format=JSON  (body {"geojson": <box>})'
+  sign_in: Bearer GFW_API_TOKEN.
+  messages:
+    - name: Detection
+      sample: |
+        {"entries": [{"public-global-sar-presence:v4.0": [{"detectId": "S1A_..;174.1;-37.2", "detectLat": -37.2, "detectLon": 174.1,
+          "detectTimestamp": "2026-11-20T07:42:11Z", "lengthMInferred": 84.0, "mmsi": "", "vesselId": "", "shipName": ""}]}]}
+      fields:
+        - ["detectLat / detectLon", "Where the spot is", "degrees", "-37.2"]
+        - ["lengthMInferred", "Length guessed from the picture", "m", "84"]
+        - ["mmsi / vesselId", "The ship whose AIS matched it; empty if none", "", ""]
+
+watch_events:
+  name: Copernicus EMS Rapid Mapping and GDACS (disasters and events)
+  site: https://mapping.emergency.copernicus.eu/activations/
+  unlocks: Spotting > Disasters and events and the map's Disasters and events layer.
+  limits: No key. The lists are kept 3 hours, an activation 6 hours.
+  licence: Copernicus EMS products are free to use with credit to the Copernicus Emergency Management Service (© European Union); GDACS (EC JRC and UN OCHA)
+  explain: >-
+    When a disaster strikes, Copernicus EMS maps it from satellite pictures on request: flooded or burnt areas,
+    damaged buildings and roads, with counts of buildings affected and people living there. Each activation lists
+    its areas, the pictures used and the outline layers, which the app draws straight from EMS's public tile bucket.
+    GDACS lists the events with an orange or red alert (quakes, cyclones, floods, volcanoes, fires, droughts);
+    EMS activations name their GDACS event. UNOSAT's assessments come from the Humanitarian Data Exchange and
+    Maxar's sharp pictures from its Open Data catalogue, as links.
+  ask: 'GET https://mapping.emergency.copernicus.eu/activations/api/activations/?activationTime=<from>,<to>&limit=100 and https://rapidmapping.emergency.copernicus.eu/backend/dashboard-api/public-activations/?code=EMSR934'
+  sign_in: No key.
+  messages:
+    - name: Activation
+      sample: |
+        {"code": "EMSR934", "name": "Earthquake in Los Santos, Panama", "gdacsId": "EQ1570339", "aws_bucket": "https://rapidmapping-viewer.s3.eu-west-1.amazonaws.com",
+         "aois": [{"name": "Chitré", "products": [{"type": "GRA", "layers": [{"name": "EMSR934/AOI03/GRA_PRODUCT/EMSR934_AOI03_GRA_PRODUCT_builtUpP_v1_VT", "format": "vt"}],
+           "stats": {"Built-up": {"Residential Buildings": {"total": 958, "affected": 3}}}}]}]}
+      fields:
+        - ["gdacsId", "The GDACS event", "", "EQ1570339"]
+        - ["aois/products/layers", "Outline layers as vector tiles (layer thefile)", "", ""]
+        - ["aois/products/stats", "Counts: buildings, roads, people", "", ""]
+
+watch_pictures:
+  name: Before and after pictures (Planetary Computer, NASA GIBS)
+  site: https://planetarycomputer.microsoft.com/
+  unlocks: The before and after pictures in Spotting > Disasters and events, and What changed? on them.
+  limits: No key. Tiles are passed through this app and kept an hour in memory.
+  licence: Copernicus Sentinel data (ESA); NASA EOSDIS GIBS (no restrictions)
+  explain: >-
+    For a place and a day, the app looks up the clearest Sentinel-2 pictures (10 m) in the 45 days before and after,
+    the nearest Sentinel-1 radar pictures (sees through cloud and at night; flood water shows black), and NASA's
+    daily true colour picture (smoke, dust) and night lights (power cuts) for the days round it.
+  ask: 'POST https://planetarycomputer.microsoft.com/api/stac/v1/search (sentinel-2-l2a, sentinel-1-rtc), then item tiles'
+  sign_in: No key.
+
+watch_slicks:
+  name: SkyTruth Cerulean (oil slicks)
+  site: https://cerulean.skytruth.org/
+  unlocks: The map's Oil slicks layer.
+  limits: No key. The service can be slow; the app asks once per area every 6 hours.
+  licence: CC BY 4.0, SkyTruth
+  explain: >-
+    Cerulean's model finds slicks in Copernicus Sentinel-1 radar pictures, where oil calms the sea and shows dark,
+    and links each slick to the ships and rigs most likely behind it on its own page. Calm water, algae and rain
+    can look the same, so each slick shows how sure the model was, and whether someone at SkyTruth checked it.
+  ask: 'GET https://api.cerulean.skytruth.org/collections/public.slick_plus/items?bbox=..&datetime=<from>/<to>&limit=500'
+  sign_in: No key.

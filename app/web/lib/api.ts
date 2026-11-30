@@ -429,6 +429,12 @@ export type Settings = {
   satellites_on: boolean; // Satellites now layer and the passes card (CelesTrak)
   satellites_starlink: boolean; // ...Starlink too
   radio_on: boolean; // the map's World radio layer (Radio Browser)
+  watch_dark_ships: boolean; // radar ship spots (Global Fishing Watch) and ships gone silent at sea
+  watch_optical_ships: boolean; // ...also Sentinel-2 optical ship spots
+  watch_dark_hours: number; // hours silent before a ship counts as gone silent
+  watch_dark_port_km: number; // ...when last heard more than this far from a port
+  watch_disasters: boolean; // the Events list and map layer (GDACS, Copernicus EMS)
+  watch_slicks: boolean; // possible oil slicks (SkyTruth Cerulean)
   datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly
   weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ
