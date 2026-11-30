@@ -697,7 +697,7 @@ WORLD_LISTEN = 10 * 60  # how long each whole-world snapshot listens
 WORLD_FIRST_AFTER = 30 * 60  # the first whole-world snapshot this long after the app starts
 DETAILS_EVERY = 300.0   # seconds between saves of the ships' details file
 HISTORY_EVERY = 60.0    # seconds between ships whose history is filled in from Open Waters
-HISTORY_DAYS = 30       # ... going back this many days (at most the days of positions kept)
+HISTORY_DAYS = 30       # ... going back this many days unless openwaters_history_days says (at most the days kept)
 REFILL_DAYS = 7         # ... each ship again after this many days
 REFILL_NZ_DAYS = 3      # ... or this many for ships around New Zealand (gaps there are filled sooner)
 # New Zealand waters (its EEZ and a margin, the Kermadecs and the Chathams too), whose ships of any
@@ -1666,7 +1666,7 @@ class Ships:
         if not due:
             return None
         _, _, mmsi = max(due)
-        days = min(HISTORY_DAYS, int(self.settings().get("ships_keep_days") or 30))
+        days = min(int(self.settings().get("openwaters_history_days") or HISTORY_DAYS), int(self.settings().get("ships_keep_days") or 30))
         done[mmsi] = int(time.time())
         pts = self.past(mmsi, time.time() - days * 86400, time.time())
         self._save_filled()

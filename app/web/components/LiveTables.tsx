@@ -663,7 +663,7 @@ function FlightsPart({ icao, callsign }: { icao: string; callsign: string | null
           <option value="plane">this aircraft</option>{callsign && <option value="callsign">callsign {callsign}, any aircraft</option>}
         </select>
         <select value={days} onChange={(e) => setDays(+e.target.value)} aria-label="Over">
-          <option value={3}>last 3 days</option><option value={30}>last 30 days</option><option value={400}>all kept</option>
+          <option value={3}>last 3 days</option><option value={30}>last 30 days</option><option value={3650}>all kept</option>
         </select>
       </div>
       {!d ? <p className="small muted">Reading…</p> : !d.flights.length ? <p className="small muted">None saved yet.</p> : (

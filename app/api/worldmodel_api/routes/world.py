@@ -958,7 +958,7 @@ def live_ship_sweeps(days: float = Query(7, ge=0.1, le=400)):
 
 
 @api.get("/live/planes/flights")
-def live_plane_flights(icao: str | None = None, callsign: str | None = None, days: float = Query(30, ge=0.1, le=400)):
+def live_plane_flights(icao: str | None = None, callsign: str | None = None, days: float = Query(30, ge=0.1, le=3650)):
     """Flights saved for one aircraft (icao) or every aircraft that flew a callsign, newest first."""
     from worldmodel_api import live
 
