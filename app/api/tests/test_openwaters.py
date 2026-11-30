@@ -125,3 +125,22 @@ def test_fill_one_picks_recent_cargo_and_tankers(tmp_path):
     assert ships.fill_one() and ships.fill_one() and ships.fill_one() is None  # two a day at most
     assert set(ships.filled()) == {11, 12} and (tmp_path / "ships" / "filled.json").exists()
     assert ships.fill_status()["today"] == 2
+
+
+def test_fill_one_puts_nz_waters_first(tmp_path):
+    ships = _ships(tmp_path, openwaters_history_per_day=5)
+    t0 = int(time.time()) - 86400
+    ships._ow = FakeOW([(t0 + i * 900, 174.0 + i * 0.02, -41.0, 11.0, 90, 0) for i in range(20)])
+    ships.store.note(21, kind=72)  # a cargo ship far away, heard last
+    ships.store.note(22, kind=30)  # a fishing boat off Wellington: any kind counts in NZ waters
+    ships.store.note(23, kind=37)  # a yacht off Sydney: not filled in
+    ships.ships = {21: {"lon": 56.0, "lat": 26.0}, 22: {"lon": 174.8, "lat": -41.3}, 23: {"lon": 151.3, "lat": -33.9},
+                   24: {"lon": -176.5, "lat": -44.0}}
+    ships.store.note(24, kind=52)  # a tug at the Chathams (east of the date line)
+    assert ships.fill_one() and ships.fill_one() and set(ships.filled()) == {22, 24}  # NZ waters first
+    assert ships.fill_one()
+    assert set(ships.filled()) == {21, 22, 24} and ships.fill_one() is None
+    # NZ ships come round again after 3 days, others after a week
+    for m in ships.filled():
+        ships.filled()[m] -= 4 * 86400
+    assert ships.fill_one() and ships.fill_one() and ships.fill_one() is None

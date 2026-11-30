@@ -563,9 +563,10 @@ export default function SettingsPage() {
           note="Ships not heard for a while stay on the map, faded, for up to this long: moved on along their way by sea to the port they named at their last speed when that port is known, else where they were last heard. Their positions are estimates. 0: a ship leaves the map 20 minutes after it was last heard."
           save={(v) => save({ ships_quiet_days: v })} />
         <div id="keep-ships" />
-        <NumberField label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={400} step={1}
-          note="Older days of positions are deleted, and ships not seen in that time drop out of the table."
+        <NumberField label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={3650} step={1}
+          note="Older days of positions are deleted, and ships not seen in that time drop out of the table. Up to 3650 (ten years). Collecting the whole world all the time takes about 50 MB or more a day (18 GB or more a year), so a long keep counts against the storage limit; the estimate below uses the days saved so far."
           save={(v) => save({ ships_keep_days: v })} />
+        <ShipKeepEstimate keep={s.ships_keep_days} limitGb={s.disk_limit_gb} />
         <Toggle label="Ships from Open Waters AIS too" hint="Also take ships from Open Waters AIS (openwaters.io, free, no key), which merges the AISHub volunteer network, aisstream.io and the Norwegian and Finnish coast feeds. It fills areas aisstream hears badly: about 500 ships in the Persian Gulf against a handful from aisstream. Ships from both are merged by their MMSI (the newer report wins), and the map note credits Open Waters, as it asks. Works without an aisstream key too. Off: aisstream only, and Open Waters is never asked."
           on={s.openwaters_ships} set={(v) => save({ openwaters_ships: v })} />
         <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Ask Open Waters for{" "}
@@ -581,6 +582,8 @@ export default function SettingsPage() {
         <NumberField label="Fill in at most" unit="ships a day" value={s.openwaters_history_per_day} min={0} max={1440} step={10}
           note="One request each. 0: none in the background (a ship card's Past track still asks)."
           save={(v) => save({ openwaters_history_per_day: v })} />
+        <Toggle label="New Zealand waters first" hint="Ships of every kind last placed in New Zealand waters (fishing boats, ferries and tugs too, not only cargo ships and tankers) are filled in before the rest, and again every 3 days instead of every week, so gaps in their tracks around New Zealand get closed sooner. They count toward the ships a day above. Off: only cargo ships and tankers, newest heard first."
+          on={s.openwaters_history_nz} set={(v) => save({ openwaters_history_nz: v })} />
         <FillHistoryButton />
         <Toggle label="Size ships by length" hint="On the map, draw each ship's shape bigger the longer the ship (from the length it sends: boats up to about 60 m at the usual size, a 200 m ship one and a half times and a 400 m container ship twice as big). Ships that haven't sent their length are drawn at the usual size. Off: every ship the same size. Turn the Ships layer off and on again to see the change."
           on={s.ship_size_by_length} set={(v) => save({ ship_size_by_length: v })} />
@@ -1800,6 +1803,26 @@ function Libraries() {
 }
 
 // Fill in a few ships' history from Open Waters now, beside the slow background filling.
+// How much disk the kept days of ships come to, from the average saved day so far.
+function ShipKeepEstimate({ keep, limitGb }: { keep: number; limitGb: number }) {
+  const [st, setSt] = useState<{ days: number; bytes: number } | null>(null);
+  useEffect(() => { fetch("/api/v1/live/ships/status").then((r) => (r.ok ? r.json() : null)).then((b) => b && setSt(b)).catch(() => {}); }, []);
+  if (!st || !st.days || !st.bytes) return null;
+  const perDay = st.bytes / st.days;
+  const total = perDay * keep;
+  const gbOf = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
+  const share = limitGb > 0 ? total / (limitGb * 1024 ** 3) : 0;
+  return (
+    <p className="small" style={{ margin: "-4px 0 10px", color: share >= 0.5 ? "var(--bad)" : share >= 0.2 ? "var(--warn-ink)" : undefined }}>
+      <span className={share < 0.2 ? "muted" : undefined}>
+        Saved so far: {st.days} days, {gbOf(st.bytes)} (about {gbOf(perDay)} a day). Keeping {keep.toLocaleString()} days comes to about {gbOf(total)}
+        {limitGb > 0 && <>, {Math.round(share * 100)}% of the {limitGb} GB storage limit</>}.
+        {share >= 0.5 ? " That is a large part of the limit: raise the storage limit or keep fewer days." : ""}
+      </span>
+    </p>
+  );
+}
+
 function FillHistoryButton() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
