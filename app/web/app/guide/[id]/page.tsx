@@ -36,7 +36,7 @@ export default function GuideSourcePage() {
           {g.fetch.last_error && <> <span className="status warn" title={g.fetch.last_error}>last refresh failed</span></>}
         </p>
         <div className="tabs" role="tablist">
-          {TABS.filter(([t]) => t !== "sends" || g.profile.files).map(([t, label]) => <button key={t} role="tab" aria-pressed={tab === t} onClick={() => pick(t)}>{label}</button>)}
+          {TABS.filter(([t]) => (t !== "sends" || g.profile.files) && (g.how !== "live" || t === "about")).map(([t, label]) => <button key={t} role="tab" aria-pressed={tab === t} onClick={() => pick(t)}>{label}</button>)}
         </div>
       </div>
       {tab === "about" && <About g={g} />}
@@ -54,8 +54,8 @@ function About({ g }: { g: GuideSource }) {
   const facts: [string, string][] = [
     ["Updates", s.cadence],
     ["Key", g.api.env.length ? g.api.env.join(", ") : g.how === "file" ? "None (a file you save)" : "None"],
-    ["Fetched", c.fetch_every_days === undefined ? (g.how === "file" ? "from your file" : "on refresh") : c.fetch_every_days ? `when ${c.fetch_every_days} day${c.fetch_every_days === 1 ? "" : "s"} old` : c.manual ? "from your file" : c.frozen ? "once (an archive)" : "every refresh"],
-    ["Rows kept", g.rows.toLocaleString("en")],
+    ["Fetched", c.fetch_every_days === undefined ? (g.how === "file" ? "from your file" : g.how === "live" ? "live, while you look" : "on refresh") : c.fetch_every_days ? `when ${c.fetch_every_days} day${c.fetch_every_days === 1 ? "" : "s"} old` : c.manual ? "from your file" : c.frozen ? "once (an archive)" : "every refresh"],
+    ...(g.how === "live" ? [] : [["Rows kept", g.rows.toLocaleString("en")] as [string, string]]),
   ];
   return (
     <>
@@ -64,6 +64,11 @@ function About({ g }: { g: GuideSource }) {
           {facts.map(([k, v]) => <div key={k}><div className="small muted">{k}</div><b>{v}</b></div>)}
         </div>
       </div>
+      {g.unlocks && <div className="card">
+        <h3>What it powers</h3>
+        <p className="ink-2">{g.unlocks}</p>
+        {g.how === "live" && <p className="caption">A live feed: the app asks it while you use the page it feeds, so nothing from it is stored in the warehouse.</p>}
+      </div>}
       {c.description && <div className="card">
         <h3>What it is</h3>
         {c.description.split("\n\n").map((p, i) => <p key={i} className="ink-2">{p}</p>)}

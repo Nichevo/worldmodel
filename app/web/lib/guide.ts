@@ -1,7 +1,7 @@
 import type { GuideHow } from "@/lib/api";
 
 // Shared by the Source guide's list and source pages.
-export const HOW_CLASS: Record<GuideHow, string> = { download: "ok", key: "warn", pages: "critical", file: "off", computed: "off" };
+export const HOW_CLASS: Record<GuideHow, string> = { download: "ok", key: "warn", pages: "critical", file: "off", computed: "off", live: "ok" };
 
 export const ago = (iso: string | null | undefined) => {
   if (!iso) return "–";

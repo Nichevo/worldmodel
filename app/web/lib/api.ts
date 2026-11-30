@@ -188,7 +188,7 @@ export type Pyramid = {
 export type SearchHit = { kind: "entity" | "indicator"; id: string; name: string; detail: string };
 
 // The Source guide (Data > Source guide): /guide, /guide/<source>.
-export type GuideHow = "download" | "key" | "pages" | "file" | "computed";
+export type GuideHow = "download" | "key" | "pages" | "file" | "computed" | "live";
 export type GuideRow = { source_id: string; name: string; short_name: string; publisher: string; how: GuideHow; tables: string[];
   rows: number; fetched: string | null; cadence: string; licence: string; needs_key: boolean };
 export type GuideColumn = { name: string; type: string; meaning: string; unit: string; filled: number };
@@ -207,7 +207,7 @@ export type GuideCode = { module?: string; description?: string; urls?: string[]
 export type GuideSource = {
   source: { id: string; name: string; short_name: string; publisher: string; url: string; licence: string; licence_url: string;
     cadence: string; attribution: string; standing: number | null; docs_url: string };
-  how: GuideHow; how_label: string; manual_folder: string | null;
+  how: GuideHow; how_label: string; manual_folder: string | null; unlocks?: string | null;
   fetch: { can: string[]; method: string | null; last_error: string | null };
   api: { name: string | null; env: string[]; needs_key: boolean; signup: string | null; how_to_get: string | null; limits: string | null };
   addresses: string[]; code: GuideCode; profile: GuideProfile;
