@@ -32,6 +32,11 @@ cckp
     World Bank Climate Change Knowledge Portal: CMIP6 projections of each country's
     yearly mean temperature and rainfall to 2100 under four scenarios (SSP1-2.6 to
     SSP5-8.5), the median of the models with the 10th and 90th percentiles.
+cckp_normals
+    World Bank Climate Change Knowledge Portal API (cckpapi.worldbank.org, no key): each
+    country's 1991-2020 monthly climate normals from CRU (or ERA5 when CRU does not answer):
+    average temperature, daytime high and night-time low in °C and rainfall in mm, for the
+    "Weather through the year" chart. Sixty countries a request, once a year.
 net_zero_tracker
     Net Zero Tracker: each country's net zero target year and how firm it is (in law, in
     a policy document, a pledge). Saved by hand (the site's export).

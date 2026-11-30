@@ -103,6 +103,7 @@ class Source(BaseModel):
     # None: figures this app works out itself.
     standing: int | None = Field(default=None, ge=1, le=5)
     definition: Literal["standard", "established", "exploratory"] = "standard"  # the default for its indicators
+    docs_url: str = ""  # the official documentation of its API or download (the Source guide links it)
 
 
 class Entity(BaseModel):

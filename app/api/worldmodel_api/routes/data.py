@@ -719,3 +719,30 @@ def source_divergence(indicator: str | None = None, entity: str | None = None, f
                  unit=inds[f["indicator_id"]]["unit"], decimals=inds[f["indicator_id"]]["decimals"],
                  source_a_name=src.get(f["source_a"], f["source_a"]), source_b_name=src.get(f["source_b"], f["source_b"]))
     return found
+
+
+# ----------------------------------------------------------------------------- source guide
+@api.get("/guide")
+def guide_list():
+    """Every source: how it comes in, the tables it fills and how many rows, licence and cadence."""
+    from worldmodel_api import guide
+    return guide.listing(core)
+
+
+@api.get("/guide.md")
+def guide_markdown(source: str | None = None):
+    """The Source guide as one Markdown document (all sources, or ?source=<id>)."""
+    from worldmodel_api import guide
+    return Response(guide.markdown(core, source), media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="source-guide.md"'})
+
+
+@api.get("/guide/{source_id}")
+def guide_source(source_id: str):
+    """One source: what it is, its key and limits, the addresses it used, and each table it fills
+    with every column's meaning and unit and example rows."""
+    from worldmodel_api import guide
+    got = guide.detail(core, source_id)
+    if got is None:
+        raise HTTPException(404, f"No source {source_id}")
+    return got
