@@ -441,6 +441,11 @@ export type Settings = {
   ships_thin: boolean; // map: zoomed out, one ship per small square (the biggest)
   ships_quiet_days: number; // map: ships not heard lately drawn faded for up to this many days (0: not drawn)
   ships_keep_days: number; // days of saved ships kept
+  openwaters_ships: boolean; // also take ships from Open Waters AIS (no key)
+  openwaters_areas: "gaps" | "view"; // gaps: aisstream's weak areas every few minutes plus a small map view; view: the map view only
+  openwaters_every_minutes: number; // minutes between asks for the gap areas
+  openwaters_history: boolean; // fill in collected ships' past positions and port calls from Open Waters
+  openwaters_history_per_day: number; // ... at most this many ships a day
   ship_size_by_length: boolean; // map: ship shapes sized by the ship's length
   ship_schedules: boolean; // cargo ships: ETA history, port calls, on time or late
   port_lists_fetch: boolean; // read the ports' arrival lists hourly (NZ and Australia)

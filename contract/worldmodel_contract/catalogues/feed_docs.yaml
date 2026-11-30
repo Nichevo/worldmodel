@@ -1160,3 +1160,49 @@ live_radio:
         - ["url_resolved", "The stream address", "", "https://.../national.mp3"]
         - ["geo_lat / geo_long", "Where the station is", "degrees", "-41.29"]
         - ["hls", "1 when the stream is HLS (some browsers cannot play it)", "", "0"]
+
+live_openwaters:
+  name: Open Waters AIS (ships now, and ships' past tracks)
+  site: https://openwaters.io/ais/
+  unlocks: More ships on the map's "Ships now" layer where aisstream.io hears few (the Gulf, the Arabian Sea), a ship card's Past track (up to a year back), and filling in collected ships' past positions and port calls.
+  limits: Free for personal use, no account. Without a token a box may be at most 100 square degrees (about 10 x 10 degrees) and a track answer at most 1,000 positions. The app asks one box a second, the gap areas every 5 minutes, and fills in one ship's history a minute (at most 200 ships a day; Settings > Transport).
+  licence: Per source, credited on every answer (AISHub contributors; NLOD for the Norwegian feeds; CC BY 4.0 for Fintraffic; CC0/ODbL for Open Waters' own receivers)
+  explain: >-
+    Open Waters is an open-source project that gathers AIS from the AISHub volunteer network (about 40,000
+    ships, a minute or so behind), aisstream.io, the Norwegian and Finnish coast feeds and its own volunteer
+    receivers, and serves them as one. The app asks it for every ship in a box now (cut into 10-degree pieces),
+    for the areas aisstream hears badly and for a zoomed-in map view, and merges those ships with aisstream's
+    by their MMSI: whichever report is newer wins, and what a ship says about itself fills in what is missing.
+    Open Waters also keeps every ship's past positions, which the app asks for one ship at a time: a ship
+    card's Past track, and a slow background filling of cargo ships' and tankers' last 30 days (saved where
+    nothing was saved here, and stops near ports turned into port calls for the schedule figures).
+  ask: GET https://ais.openwaters.io/v1/vessels?bbox=23,48,30.5,57 (ships in a box, minLat,minLon,maxLat,maxLon) and https://ais.openwaters.io/v1/vessels/538012968/track?from=2026-11-01T00:00:00Z&to=2026-11-30T00:00:00Z&interval=44m&limit=1000 (one ship's past positions)
+  sign_in: No key; the app names itself in its User-Agent, as Open Waters asks every client to.
+  messages:
+    - name: Vessel (feature of /v1/vessels)
+      about: 'A GeoJSON FeatureCollection, one Point feature per ship, with "attribution" (one credit line per source) beside the features.'
+      sample: |
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [54.98, 25.01]},
+         "properties": {"mmsi": 470855000, "name": "MUTAWA NINE", "imo": 9349277, "callsign": "A6E3016", "flag": "AE",
+                        "type": 33, "kind": "vessel", "sog": 0.7, "cog": 303.5, "heading": 338, "nav_status": 0,
+                        "destination": "MUTAWA BASED", "eta": "09-06 13:00", "draught": 3, "length": 140, "beam": 30,
+                        "seen": "2026-11-30T08:08:19Z", "source": "aishub"}}
+      fields:
+        - ["mmsi", "The ship's radio number; the key both sources are merged on", "", "470855000"]
+        - ["seen", "When this report was heard; the newer of the two sources' reports is kept", "time (UTC)", "2026-11-30T08:08:19Z"]
+        - ["sog / heading / cog", "Speed over the ground, where the bow points, and the course over the ground", "knots / degrees", "0.7 / 338 / 303.5"]
+        - ["type", "AIS ship type code (70-79 cargo, 80-89 tanker)", "code", "33 (dredging)"]
+        - ["kind", "vessel for ships; aids to navigation, base stations and fishing gear are left out", "", "vessel"]
+        - ["eta", "When the crew says it will arrive, month-day hour:minute", "MM-DD HH:MM (UTC)", "09-06 13:00"]
+        - ["source", "Which network heard it (aishub, aisstream, barentswatch, a station id)", "", "aishub"]
+    - name: Track (/v1/vessels/{mmsi}/track)
+      about: 'One GeoJSON Feature: a LineString of positions with arrays of the same length for the times and readings.'
+      sample: |
+        {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[174.78, -36.84], [174.91, -36.80]]},
+         "properties": {"times": ["2026-11-29T01:00:00Z", "2026-11-29T01:44:00Z"], "sog": [0.1, 11.2],
+                        "heading": [51, 49], "nav_status": [5, 0], "interval": "44m"}}
+      fields:
+        - ["coordinates", "Where the ship was, longitude then latitude", "degrees", "174.78, -36.84"]
+        - ["times", "When it was at each position", "time (UTC)", "2026-11-29T01:00:00Z"]
+        - ["sog", "Speed at each position; under half a knot near a port counts as a port call", "knots", "0.1"]
+        - ["interval", "At most one position per this much time (widened so a long range fits in 1,000 positions)", "minutes", "44m"]

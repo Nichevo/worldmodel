@@ -190,6 +190,11 @@ SETTINGS: dict[str, object] = {
     "ships_thin": True,                  # map: zoomed out, one ship per small square (the biggest), every ship on zooming in
     "ships_quiet_days": 3,               # map: ships not heard lately drawn faded for up to this many days (0: not drawn)
     "ships_keep_days": 30,               # days of saved ship positions kept (older days deleted)
+    "openwaters_ships": True,            # also take ships from Open Waters AIS (no key): fills the Gulf, Arabian Sea and other gaps
+    "openwaters_areas": "gaps",          # gaps: the areas aisstream hears badly every few minutes, plus a small map view; view: the map view only
+    "openwaters_every_minutes": 5,       # minutes between asks for the gap areas (one request a second, about 12 each time)
+    "openwaters_history": True,          # fill in collected ships' past positions and port calls from Open Waters' history
+    "openwaters_history_per_day": 200,   # ... at most this many ships a day (one a minute)
     "ship_size_by_length": True,         # map: ship shapes drawn bigger for longer ships (their AIS length)
     "ship_schedules": True,              # cargo ships: keep each ETA and port call, and say whether a ship is on time (Live > Schedules)
     "port_lists_fetch": True,            # ... read the ports' arrival lists every hour (Auckland, Tauranga, NSW ports, Melbourne, Singapore with a key)
@@ -400,7 +405,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -428,7 +433,7 @@ LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
-RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 400), "ships_quiet_days": (0, 60), "schedules_keep_days": (7, 800), "routes_keep_days": (14, 3650), "planes_keep_days": (1, 400), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 400), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
+RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 400), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "schedules_keep_days": (7, 800), "routes_keep_days": (14, 3650), "planes_keep_days": (1, 400), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 400), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
           "history_event_min_links": (5, 200), "historic_min_links": (1, 200), "map_history_year": (-3400, 2024),
