@@ -13,6 +13,9 @@ live layers are on.
   for the box last asked for. Positions are kept for 20 minutes; the socket closes when no
   one has asked for five minutes. When the listener stops (bad key, blocked connection) the
   reason stays on show and it tries again after 30 seconds.
+- Ships also from Open Waters AIS (openwaters.py, no key): asked every few minutes for the areas
+  aisstream hears badly and for a small map view, merged with aisstream's ships by MMSI (the
+  newer report wins). Its history fills in a ship's past track, saved positions and port calls.
 """
 
 from __future__ import annotations
@@ -693,6 +696,9 @@ TIDY_EVERY = 3600.0    # seconds between turning finished days into Parquet and 
 WORLD_LISTEN = 10 * 60  # how long each whole-world snapshot listens
 WORLD_FIRST_AFTER = 30 * 60  # the first whole-world snapshot this long after the app starts
 DETAILS_EVERY = 300.0   # seconds between saves of the ships' details file
+HISTORY_EVERY = 60.0    # seconds between ships whose history is filled in from Open Waters
+HISTORY_DAYS = 30       # ... going back this many days (at most the days of positions kept)
+REFILL_DAYS = 7         # ... each ship again after this many days
 SHIP_MESSAGES = ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport", "ShipStaticData", "StaticDataReport"]
 # Where Ships are collected in the background (Settings > Transport). aisstream boxes are
 # [[lat, lon], [lat, lon]]; these are (west, south, east, north) like boxes().
@@ -776,6 +782,28 @@ class Ships:
         self.inbox: collections.deque = collections.deque()
         self.inbox_lost = 0          # reports let go because the inbox was full
         self.digester: threading.Thread | None = None
+        # Open Waters AIS (openwaters.py): its own thread, a second source beside aisstream.
+        self._ow = None
+        self.ow_thread: threading.Thread | None = None
+        self.ow_view: list | None = None     # the last small map view asked for, waiting to be read
+        self.ow_view_at: dict[tuple, float] = {}
+        self.ow_areas_at = 0.0
+        self.ow_history_at = 0.0
+        self.ow_got = 0                      # ships taken from Open Waters since the app started
+        self.ow_note: str | None = None
+        self._filled: dict | None = None     # mmsi -> when its history was last filled in
+
+    @property
+    def ow(self):
+        if self._ow is None:
+            from worldmodel_api.openwaters import OpenWaters
+
+            self._ow = OpenWaters()
+        return self._ow
+
+    def ow_on(self) -> bool:
+        s = self.settings()
+        return bool(s.get("live_ships", True)) and bool(s.get("openwaters_ships", True))
 
     @property
     def schedules(self):
@@ -808,7 +836,7 @@ class Ships:
 
     def collecting(self) -> bool:
         s = self.settings()
-        return bool(self.key()) and bool(s.get("live_ships", True)) and bool(s.get("ships_collect", True))
+        return (bool(self.key()) or self.ow_on()) and bool(s.get("live_ships", True)) and bool(s.get("ships_collect", True))
 
     def area(self) -> tuple[str, list]:
         return SHIP_AREAS.get(str(self.settings().get("ships_area") or "pacific"), SHIP_AREAS["pacific"])
@@ -822,7 +850,7 @@ class Ships:
             return list(self.box or [])
 
     def wanted(self) -> bool:
-        return self.collecting() or time.time() - self.asked < SHIP_IDLE
+        return bool(self.key()) and (self.collecting() or time.time() - self.asked < SHIP_IDLE)
 
     def world_every(self) -> float:
         """Seconds between whole-world snapshots (0: none). Only with the Pacific area collected."""
@@ -844,6 +872,7 @@ class Ships:
         self.keeper = threading.Thread(target=self._keep, daemon=True, name="aisstream-keeper")
         self.keeper.start()
         self.schedules.start(self.settings, self.followed_cargo)
+        self.ensure_ow()
 
     def followed_cargo(self, days: float = 2) -> list[dict]:
         """Cargo ships with an IMO number heard in the last `days`, newest first (whose lines' schedules are asked)."""
@@ -859,6 +888,7 @@ class Ships:
             try:
                 if self.collecting():
                     self.ensure()
+                self.ensure_ow()
                 every = self.world_every()
                 if every and not self.world_at:  # the first snapshot half an hour after the app starts
                     self.world_at = time.time() - max(0.0, every - WORLD_FIRST_AFTER)
@@ -903,9 +933,13 @@ class Ships:
         bx = boxes(west, south, east, north)
         if at is not None:
             return self._lean(self.saved_at(at, bx), zoom, banned)
-        if not self.key():
+        ow = self.ow_on()
+        if not self.key() and not ow:
             return {"type": "FeatureCollection", "features": [], "count": 0,
-                    "error": "Ships now needs a free aisstream.io key: add AISSTREAM_API_KEY in Settings > Keys (or .env)."}
+                    "error": "Ships now needs a free aisstream.io key (AISSTREAM_API_KEY in Settings > Keys), "
+                             "or Open Waters switched on in Settings > Transport."}
+        if ow:
+            self.ask_ow_view(bx)
         collecting = self.collecting()
         with self.lock:
             self.asked = time.time()
@@ -924,13 +958,16 @@ class Ships:
         with self.lock:
             # Still connecting, or the first reports only now arriving: the map shows what is known
             # (ships saved before, and the browser's own last copy) and asks again sooner.
-            updating = not self.connected or self.messages < 50
-            if self.connected and self.messages:
+            updating = bool(self.key()) and (not self.connected or self.messages < 50)
+            if not self.key():
+                note = "No aisstream.io key (add AISSTREAM_API_KEY in Settings > Keys for more ships)."
+            elif self.connected and self.messages:
                 note = f"{self.messages:,} reports read since connecting."
             elif self.connected:
                 note = "Connected to aisstream.io, waiting for the first reports (a few minutes for a new area)."
             else:
                 note = "Connecting to aisstream.io (it can take up to a minute)…"
+            from_ow = sum(1 for f in feats if f["properties"].get("via") == "openwaters")
         if collecting:
             label, area = self.area()
             note = f"Collecting ships for {label}. {note}"
@@ -938,8 +975,16 @@ class Ships:
                 note = f"Ships are collected for {label} only; change the area in Settings > Transport. {note}"
         if quiet:
             note = f"{note} Also {len(quiet):,} ships not heard lately, drawn faded (Settings > Transport)."
-        out = {"type": "FeatureCollection", "features": feats, "count": len(feats), "source": "aisstream.io", "note": note,
+        source = "aisstream.io"
+        if ow:
+            source = "aisstream.io + Open Waters AIS" if self.key() else "Open Waters AIS"
+            note = f"{note} {from_ow:,} ships here from {self.ow.credit()}." if from_ow else note
+            if self.ow_note:
+                note = f"{note} {self.ow_note}"
+        out = {"type": "FeatureCollection", "features": feats, "count": len(feats), "source": source, "note": note,
                "collecting": collecting, "quiet": len(quiet)}
+        if ow and self.ow.error:
+            out["warning"] = self.ow.error
         if updating and not self.error:
             out.update(updating=True, retry_in=10)
         if self.error:
@@ -961,7 +1006,7 @@ class Ships:
         feats = feats[:MAX_SHIPS]
         for f in feats:
             p = f["properties"]
-            for k in ("imo", "kind", "seen"):
+            for k in ("imo", "kind", "seen", "via"):
                 p.pop(k, None)
             if isinstance(p.get("speed_kn"), float):
                 p["speed_kn"] = round(p["speed_kn"], 1)
@@ -988,9 +1033,22 @@ class Ships:
         return {"type": "FeatureCollection", "features": feats, "count": len(feats), "source": "aisstream.io (saved)",
                 "note": f"Ships as saved at {when_txt}" + ("" if feats else ": none saved for this area and time"), "at": int(when)}
 
-    def track(self, mmsi: int, hours: float = 24, end: float | None = None) -> dict:
+    def track(self, mmsi: int, hours: float = 24, end: float | None = None, past: bool = False) -> dict:
+        """A ship's path over the hours before `end`: as saved here, or with `past` from Open Waters'
+        history (up to a year; saved here too, filling the gaps). With nothing saved, Open Waters is
+        asked anyway when it is switched on."""
         end = end or time.time()
-        pts = self.store.track(mmsi, end - hours * 3600, end)
+        pts = [] if past else self.store.track(mmsi, end - hours * 3600, end)
+        source, error = "saved", None
+        if (past or len(pts) < 2) and self.ow_on():
+            try:
+                got = self.past(mmsi, end - hours * 3600, end)
+                if len(got) >= 2 or past:
+                    pts, source = [(p[0], p[1], p[2], p[3]) for p in got], "openwaters"
+            except Exception as exc:  # noqa: BLE001 - said on the card, the saved path kept
+                error = str(exc)
+                if past:
+                    pts = self.store.track(mmsi, end - hours * 3600, end)
         live = self.ships.get(mmsi)
         if live and "lat" in live and (not pts or live["seen"] > pts[-1][0]) and live["seen"] <= end:
             pts.append((int(live["seen"]), live["lon"], live["lat"], live.get("speed_kn")))
@@ -1007,8 +1065,13 @@ class Ships:
         geom = None if not lines else {"type": "LineString", "coordinates": lines[0]} if len(lines) == 1 else {"type": "MultiLineString", "coordinates": lines}
         name = (live or {}).get("name") or self.store.names.get(mmsi)
         feats = [{"type": "Feature", "geometry": geom, "properties": {"id": mmsi, "name": name}}] if geom else []
-        return {"type": "FeatureCollection", "features": feats, "points": len(pts), "hours": hours,
-                "from": pts[0][0] if pts else None, "to": pts[-1][0] if pts else None}
+        out = {"type": "FeatureCollection", "features": feats, "points": len(pts), "hours": hours,
+               "from": pts[0][0] if pts else None, "to": pts[-1][0] if pts else None, "source": source}
+        if source == "openwaters":
+            out["credit"] = self.ow.credit()
+        if error:
+            out["error"] = error
+        return out
 
     def quiet_ships(self, bx: list, live_ids: set, now: float) -> list[dict]:
         """Ships not heard for a while (up to ships_quiet_days, 0: none), drawn faded: moved on along
@@ -1095,7 +1158,8 @@ class Ships:
                 "lat": live.get("lat", d.get("lat")), "lon": live.get("lon", d.get("lon")),
                 "first_seen": d.get("first_seen"), "last_seen": last,
                 "last_port": d.get("last_port"), "last_port_at": d.get("last_port_at"),
-                "from_typed": _typed_from(d.get("destination"))}
+                "from_typed": _typed_from(d.get("destination")),
+                "heard_via": "Open Waters AIS" if live.get("via") == "openwaters" else "aisstream.io" if live else None}
 
     def table(self, q: str = "", group: str = "", flag_code: str = "", sort: str = "last_seen", limit: int = 200,
               offset: int = 0, hours: float = 0, to: str = "", ports: dict | None = None, came: str = "",
@@ -1196,7 +1260,10 @@ class Ships:
         return {**st, "collecting": self.collecting(), "area": label, "connected": self.connected, "error": self.error,
                 "keep_days": int(self.settings().get("ships_keep_days") or 30), "in_memory": len(self.ships),
                 "world_every_hours": self.world_every() / 3600, "world_note": self.world_note,
-                "waiting": len(self.inbox), "let_go": self.inbox_lost}
+                "waiting": len(self.inbox), "let_go": self.inbox_lost,
+                "openwaters": {"on": self.ow_on(), "ships": self.ow_got, "requests": self.ow.asked if self._ow else 0,
+                               "error": self.ow.error if self._ow else None, "note": self.ow_note,
+                               "filled": len(self.filled()), "history_on": self.ow_history_on()}}
 
     # ------------------------------------------------------------------ whole-world snapshots
     # ------------------------------------------------------------------ the connection
@@ -1391,27 +1458,206 @@ class Ships:
             lat, lon = meta.get("latitude"), meta.get("longitude")
             if lat is None or lon is None:
                 return
-            s.update(lat=round(lat, 4), lon=round(lon, 4), seen=int(time.time()),
+            s.update(lat=round(lat, 4), lon=round(lon, 4), seen=int(time.time()), via="aisstream",
                      speed_kn=body.get("Sog"), heading=body.get("TrueHeading") if body.get("TrueHeading") not in (None, 511) else body.get("Cog"))
             ship = dict(s)
-        if self.collecting():
+        self._save_position(mmsi, ship, body.get("NavigationalStatus") if isinstance(body.get("NavigationalStatus"), int) else None)
+
+    def _save_position(self, mmsi: int, ship: dict, status: int | None, when: float | None = None) -> None:
+        """A ship's new position saved (while collecting), with the port it stopped in and its cargo schedule."""
+        if not self.collecting():
+            return
+        now = when or time.time()
+        try:
+            saved = self.store.add(mmsi, ship["lat"], ship["lon"], ship.get("speed_kn"), ship.get("heading"), ship.get("name"),
+                                   now=now, kind=ship.get("kind"))
+            sog = ship.get("speed_kn")
+            cargo = self.schedules_on() and _cargo(ship.get("kind"))
+            if saved and isinstance(sog, (int, float)) and sog < 0.5:  # stopped: in which port?
+                port = self.port_near(ship["lon"], ship["lat"])
+                if port:
+                    self.store.note(mmsi, now=now, last_port=port, last_port_at=int(now))
+                    if cargo:
+                        self.schedules.note_stop(mmsi, port, now=now)
+            elif cargo and isinstance(sog, (int, float)) and sog >= 3:
+                self.schedules.note_move(mmsi, now=now)
+            self.store.note(mmsi, now=now, name=ship.get("name"), lat=ship["lat"], lon=ship["lon"], speed_kn=ship.get("speed_kn"),
+                            heading=ship.get("heading"), status=status)
+        except OSError as exc:
+            log.warning("ship store: could not save: %s", exc)
+
+    # ------------------------------------------------------------------ Open Waters AIS
+    def ensure_ow(self) -> None:
+        """Start the Open Waters thread when it is switched on (and not already running)."""
+        if not self.ow_on():
+            return
+        with self.lock:
+            if not self.ow_thread or not self.ow_thread.is_alive():
+                self.ow_thread = threading.Thread(target=self._ow_loop, daemon=True, name="openwaters")
+                self.ow_thread.start()
+
+    def ask_ow_view(self, bx: list) -> None:
+        """The map's view, read from Open Waters in the background when small enough (VIEW_MOST pieces)."""
+        from worldmodel_api import openwaters
+
+        if len(openwaters.pieces(bx)) > openwaters.VIEW_MOST:
+            return
+        key = tuple(tuple(round(v, 1) for v in b) for b in bx)
+        if time.time() - self.ow_view_at.get(key, 0) < openwaters.VIEW_KEEP:
+            return
+        with self.lock:
+            self.ow_view = bx
+        self.ensure_ow()
+
+    def ow_every(self) -> float:
+        return max(1.0, float(self.settings().get("openwaters_every_minutes") or 5)) * 60
+
+    def ow_history_on(self) -> bool:
+        return self.ow_on() and self.collecting() and bool(self.settings().get("openwaters_history", True))
+
+    def _ow_loop(self) -> None:
+        from worldmodel_api import openwaters
+
+        while self.ow_on():
             try:
-                saved = self.store.add(mmsi, ship["lat"], ship["lon"], ship.get("speed_kn"), ship.get("heading"), ship.get("name"),
-                                       kind=ship.get("kind"))
-                sog = ship.get("speed_kn")
-                cargo = self.schedules_on() and _cargo(ship.get("kind"))
-                if saved and isinstance(sog, (int, float)) and sog < 0.5:  # stopped: in which port?
-                    port = self.port_near(ship["lon"], ship["lat"])
-                    if port:
-                        self.store.note(mmsi, last_port=port, last_port_at=int(time.time()))
-                        if cargo:
-                            self.schedules.note_stop(mmsi, port)
-                elif cargo and isinstance(sog, (int, float)) and sog >= 3:
-                    self.schedules.note_move(mmsi)
-                self.store.note(mmsi, name=ship.get("name"), lat=ship["lat"], lon=ship["lon"], speed_kn=ship.get("speed_kn"),
-                                heading=ship.get("heading"), status=(body.get("NavigationalStatus") if isinstance(body.get("NavigationalStatus"), int) else None))
+                with self.lock:
+                    view, self.ow_view = self.ow_view, None
+                if view and not self.ow.resting():
+                    self.ow_view_at[tuple(tuple(round(v, 1) for v in b) for b in view)] = time.time()
+                    for box in openwaters.pieces(view):
+                        self.take_ow(self.ow.vessels(box))
+                if (str(self.settings().get("openwaters_areas") or "gaps") == "gaps" and not self.ow.resting()
+                        and time.time() - self.ow_areas_at >= self.ow_every()):
+                    self.ow_areas_at = time.time()
+                    n = 0
+                    for box in openwaters.pieces(list(openwaters.GAP_AREAS.values())):
+                        n += self.take_ow(self.ow.vessels(box))
+                    self.ow_note = None
+                    log.info("Open Waters: %s ships in the gap areas", n)
+                if self.ow_history_on() and not self.ow.resting() and time.time() - self.ow_history_at >= HISTORY_EVERY:
+                    self.ow_history_at = time.time()
+                    self.fill_one()
+            except Exception as exc:  # noqa: BLE001 - said on the map, tried again later
+                self.ow_note = f"Open Waters: {exc}."
+                log.warning("Open Waters: %s", exc)
+            time.sleep(2)
+
+    def take_ow(self, vessels: list[dict]) -> int:
+        """Ships from Open Waters merged with those heard by aisstream (by MMSI; the newer report wins,
+        what a ship said about itself fills in what is missing). Returns how many had a position."""
+        n = 0
+        for v in vessels:
+            mmsi = v["id"]
+            static = {k: v[k] for k in ("name", "imo", "kind", "callsign", "destination", "eta", "draught_m", "length_m", "width_m") if v.get(k)}
+            with self.lock:
+                s = self.ships.get(mmsi)
+                newer = ("lat" in v and time.time() - v["seen"] <= SHIP_KEEP
+                         and (s is None or "lat" not in s or v["seen"] > s.get("seen", 0)))
+                if s is None and newer:
+                    s = self.ships.setdefault(mmsi, {"id": mmsi})
+                if s is not None:
+                    for k in ("name", "imo", "kind", "length_m"):
+                        if static.get(k) and not s.get(k):
+                            s[k] = static[k]
+                if newer:
+                    s.update(lat=v["lat"], lon=v["lon"], seen=v["seen"], speed_kn=v.get("speed_kn"), heading=v.get("heading"), via="openwaters")
+                    ship = dict(s)
+                    n += 1
+                    self.ow_got += 1
+            if static.get("kind"):
+                self.store.kinds[mmsi] = static["kind"]
+            if self.collecting() and static:
+                d = self.store.details.get(mmsi) or {}
+                missing = {k: x for k, x in static.items() if k not in d or k in ("destination", "eta", "draught_m")}
+                if missing:
+                    self.store.note(mmsi, now=max(v["seen"], d.get("last_seen") or 0), **missing)
+                if self.schedules_on() and _cargo(static.get("kind") or d.get("kind")) and ("eta" in static or "destination" in static):
+                    self.schedules.note_eta(mmsi, static.get("destination"), static.get("eta"))
+            if newer:
+                self._save_position(mmsi, ship, v.get("status"), when=v["seen"])
+        return n
+
+    def past(self, mmsi: int, start: float, end: float) -> list[tuple]:
+        """A ship's positions from Open Waters' history, oldest first; saved here where nothing is (and
+        its port calls from before kept, for cargo ships), while collecting."""
+        pts = self.ow.track(mmsi, start, end)
+        if pts and self.collecting():
+            try:
+                self.store.fill(mmsi, pts)
+                self.fill_calls(mmsi, pts)
             except OSError as exc:
-                log.warning("ship store: could not save: %s", exc)
+                log.warning("ship store: could not save filled-in positions: %s", exc)
+        return pts
+
+    def fill_calls(self, mmsi: int, pts: list[tuple]) -> int:
+        """Port calls found in a past track, kept where they come before the calls already known
+        (the live collector's calls are left as they are). Returns how many were added."""
+        from worldmodel_api import openwaters
+        from worldmodel_api.schedules import CALL_GAP
+
+        calls = openwaters.calls_from_track(pts, self.port_near, CALL_GAP)
+        if not calls:
+            return 0
+        d = self.store.details.get(mmsi)
+        if d is not None and not d.get("last_port"):
+            with self.store.lock:
+                d["last_port"], d["last_port_at"] = calls[-1]["port"], calls[-1]["last"]
+                self.store.details_dirty = True
+        if not (self.schedules_on() and _cargo((d or {}).get("kind") or self.store.kinds.get(mmsi))):
+            return 0
+        sch = self.schedules
+        with sch.lock:
+            known = sch.calls.get(mmsi) or []
+            first = min((c["arrived"] for c in known), default=float("inf"))
+            new = [c for c in calls if (c.get("left") or c["last"]) < first - 600]
+            if not new:
+                return 0
+            sch.calls[mmsi] = sorted(new + known, key=lambda c: c["arrived"])[-60:]
+            sch.dirty = True
+        return len(new)
+
+    def filled(self) -> dict:
+        """mmsi -> when its history was last filled in from Open Waters (kept in filled.json)."""
+        if self._filled is None:
+            try:
+                self._filled = {int(k): v for k, v in json.loads((self.store.folder / "filled.json").read_text(encoding="utf-8")).items()}
+            except (OSError, ValueError):
+                self._filled = {}
+        return self._filled
+
+    def _save_filled(self) -> None:
+        f = self.store.folder / "filled.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        cut = time.time() - 60 * 86400
+        data = {str(k): v for k, v in self.filled().items() if v >= cut}
+        f.with_suffix(".tmp").write_text(json.dumps(data), encoding="utf-8")
+        f.with_suffix(".tmp").replace(f)
+
+    def fill_one(self) -> int | None:
+        """Fill in one ship's history (positions and port calls) from Open Waters: cargo ships and
+        tankers heard in the last two days whose history was not filled in the last week, newest
+        first, at most openwaters_history_per_day ships a day. Returns positions saved, None if none due."""
+        per_day = int(self.settings().get("openwaters_history_per_day", 200) or 0)
+        done = self.filled()
+        if sum(1 for t in done.values() if time.time() - t < 86400) >= per_day:
+            return None
+        cut = time.time() - 2 * 86400
+        due = [(d.get("last_seen") or 0, m) for m, d in list(self.store.details.items())
+               if isinstance(d.get("kind"), int) and 70 <= d["kind"] <= 89 and (d.get("last_seen") or 0) >= cut
+               and time.time() - done.get(m, 0) >= REFILL_DAYS * 86400]
+        if not due:
+            return None
+        _, mmsi = max(due)
+        days = min(HISTORY_DAYS, int(self.settings().get("ships_keep_days") or 30))
+        done[mmsi] = int(time.time())
+        pts = self.past(mmsi, time.time() - days * 86400, time.time())
+        self._save_filled()
+        return len(pts)
+
+    def fill_status(self) -> dict:
+        done = self.filled()
+        return {"on": self.ow_history_on(), "ships_total": len(done), "today": sum(1 for t in done.values() if time.time() - t < 86400),
+                "per_day": int(self.settings().get("openwaters_history_per_day", 200) or 0)}
 
 
 NAV_STATUS = {0: "Under way (engine)", 1: "At anchor", 2: "Not under command", 3: "Restricted manoeuvrability",
@@ -1516,7 +1762,7 @@ def thin_ships(feats: list[dict], zoom: float) -> list[dict]:
 
 
 def _ship_feature(v: dict, details: dict | None = None) -> dict:
-    props = {k: v[k] for k in ("id", "name", "imo", "speed_kn", "heading", "seen", "kind", "length_m") if v.get(k) is not None}
+    props = {k: v[k] for k in ("id", "name", "imo", "speed_kn", "heading", "seen", "kind", "length_m", "via") if v.get(k) is not None}
     if "length_m" not in props and details is not None:  # its length from what it said before (saved details)
         length = (details.get(v.get("id")) or {}).get("length_m")
         if isinstance(length, (int, float)) and length > 0:

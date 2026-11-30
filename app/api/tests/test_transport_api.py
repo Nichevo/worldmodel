@@ -212,7 +212,8 @@ def test_live_planes_keep_last_after_limit(monkeypatch, tmp_path):
 def test_live_ships_need_a_key_and_read_messages(client, monkeypatch):
     monkeypatch.delenv("AISSTREAM_API_KEY", raising=False)
     r = client.get("/api/v1/live/ships", params={"west": 170, "south": -45, "east": 180, "north": -30}).json()
-    assert "AISSTREAM_API_KEY" in r["error"]
+    assert "AISSTREAM_API_KEY" in r["note"] and "error" not in r  # Open Waters still brings ships without a key
+    assert "AISSTREAM_API_KEY" in live.Ships(settings=lambda: {"openwaters_ships": False}).get(170, -45, 180, -30)["error"]
     ships = live.Ships()
     ships.take({"MessageType": "PositionReport", "MetaData": {"MMSI": 512000001, "ShipName": "AOTEAROA ", "latitude": -36.8, "longitude": 174.8},
                 "Message": {"PositionReport": {"Sog": 12.5, "TrueHeading": 511, "Cog": 80}}})

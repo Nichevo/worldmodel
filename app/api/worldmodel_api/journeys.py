@@ -130,8 +130,8 @@ def going_to(d: dict, index: dict, booking: dict | None = None, now: float | Non
     return out
 
 
-def ship_journey(q: Q, ships, mmsi: int, hours: float = 72) -> dict:
-    track = ships.track(mmsi, hours)
+def ship_journey(q: Q, ships, mmsi: int, hours: float = 72, past: bool = False) -> dict:
+    track = ships.track(mmsi, hours, past=past)
     detail = ships.detail(mmsi) or {}
     book = None
     try:
@@ -149,6 +149,7 @@ def ship_journey(q: Q, ships, mmsi: int, hours: float = 72) -> dict:
             "port_by": goes["by"], "left_typed": goes["stale"], "booked": {"port": book.get("port"), "arrival": book.get("arrival")} if book and goes["by"] == "booking" else None,
             "came_from": detail.get("last_port"), "came_from_at": detail.get("last_port_at"),
             "from_time": track.get("from"), "now": [detail.get("lon"), detail.get("lat")] if detail.get("lat") is not None else None,
+            "track_source": track.get("source"), "track_credit": track.get("credit"), "track_error": track.get("error"),
             "note": None if track.get("points") else "No saved path yet: paths are saved while ships are collected (Settings > Transport)."}
 
 

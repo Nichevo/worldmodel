@@ -62,3 +62,14 @@ def _no_congestion_collectors():
         mp.setattr(roads.COLLECTOR, "start", lambda *a, **k: None)
         mp.setattr(trains.TRAINS, "start", lambda *a, **k: None)
         yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_openwaters_thread():
+    """Open Waters (a second ship source) is asked from its own thread, started with the app and by the
+    map; in tests that thread would reach for the network, so it never starts. Tests call its parts directly."""
+    from worldmodel_api import live
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(live.Ships, "ensure_ow", lambda self: None)
+        yield

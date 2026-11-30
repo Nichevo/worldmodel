@@ -81,6 +81,7 @@ export type Journey = {
   // ships
   destination?: string | null; eta?: string | null; port?: Place | null; note?: string | null;
   port_by?: "typed" | "booking" | null; left_typed?: Place | null; booked?: { port: string | null; arrival: number | null } | null;
+  track_source?: "saved" | "openwaters" | null; track_credit?: string | null; track_error?: string | null;
   came_from?: { name: string | null; country: string | null } | null; came_from_at?: number | null;
   sea_path?: { coords: number[][]; nm: number; passages: string[] } | null; // ships: the way by sea to the port
   // planes
@@ -143,8 +144,10 @@ export function nowRows(n?: PlaneNow | null): [string, string][] {
   ] as [string, string][]).filter(([, x]) => x);
 }
 
-export function shipJourney(mmsi: string | number) {
-  return get<Journey>(`/live/ships/journey/${encodeURIComponent(String(mmsi))}`);
+// With `pastDays`, the path comes from Open Waters' history (up to a year) instead of what was saved here.
+export function shipJourney(mmsi: string | number, pastDays?: number) {
+  const q = pastDays ? `?past=true&hours=${pastDays * 24}` : "";
+  return get<Journey>(`/live/ships/journey/${encodeURIComponent(String(mmsi))}${q}`);
 }
 export function planeJourney(icao24: string, callsign?: string | null, lng?: number, lat?: number) {
   const q = new URLSearchParams();
@@ -250,9 +253,12 @@ export function journeyText(j: Journey, plane: boolean): string[] {
     else if (j.port_by === "booking" && j.port) out.push(`Going to: ${place(j.port)} (its next booking in the port's own list)`);
     if (j.sea_path?.nm) out.push(`By sea: ${j.sea_path.nm.toLocaleString()} nautical miles to go${j.sea_path.passages.length ? ` via ${j.sea_path.passages.map((p) => PASSAGE[p] ?? p).join(", ")}` : ""}`);
     else if (!j.destination && !j.port) out.push("No destination given");
-    if (j.track?.points) out.push(`Path saved from ${ago(j.track.from)} (${j.track.points} positions)`);
+    if (j.track?.points) out.push(j.track_source === "openwaters"
+      ? `Path from ${ago(j.track.from)} (${j.track.points} positions), from ${j.track_credit ?? "Open Waters AIS"}`
+      : `Path saved from ${ago(j.track.from)} (${j.track.points} positions)`);
+    if (j.track_error) out.push(`Open Waters: ${j.track_error}`);
   }
-  if (j.note) out.push(j.note);
+  if (j.note && !j.track?.points) out.push(j.note);
   return out;
 }
 

@@ -725,11 +725,12 @@ def live_ship_limits():
 
 
 @api.get("/live/ships/journey/{mmsi}")
-def live_ship_journey(mmsi: int, hours: float = Query(72, gt=0, le=24 * 400)):
-    """Where a ship has been (its saved path) and where it says it is going (its destination, matched to a port)."""
+def live_ship_journey(mmsi: int, hours: float = Query(72, gt=0, le=24 * 400), past: bool = False):
+    """Where a ship has been (its saved path, or with `past` its path from Open Waters' history, up to a
+    year) and where it says it is going (its destination, matched to a port)."""
     from worldmodel_api import journeys, live
 
-    return journeys.ship_journey(rows, live.SHIPS, mmsi, hours)
+    return journeys.ship_journey(rows, live.SHIPS, mmsi, hours, past=past)
 
 
 def _schedule_of(mmsi: int, ports: dict, now: float | None = None) -> dict | None:
@@ -980,11 +981,29 @@ def live_plane_logo(code: str):
 
 
 @api.get("/live/ships/track/{mmsi}")
-def live_ship_track(mmsi: int, hours: float = Query(24, gt=0, le=24 * 400), end: float | None = None):
-    """One ship's saved path over the hours before `end` (default now), as GeoJSON."""
+def live_ship_track(mmsi: int, hours: float = Query(24, gt=0, le=24 * 400), end: float | None = None, past: bool = False):
+    """One ship's saved path over the hours before `end` (default now), as GeoJSON; with `past`, from
+    Open Waters' history (up to a year back)."""
     from worldmodel_api import live
 
-    return live.SHIPS.track(mmsi, hours, end)
+    return live.SHIPS.track(mmsi, hours, end, past=past)
+
+
+@api.post("/live/ships/fill-history")
+def live_ship_fill_history(ships: int = Query(5, ge=1, le=50)):
+    """Fill in a few ships' history from Open Waters now (Settings > Transport), beside the slow
+    background filling (one ship a minute). Returns how many positions each brought."""
+    from worldmodel_api import live
+
+    if not live.SHIPS.ow_history_on():
+        raise HTTPException(400, "Filling in ship history needs Open Waters and Collect ships switched on (Settings > Transport).")
+    got = []
+    for _ in range(ships):
+        n = live.SHIPS.fill_one()
+        if n is None:
+            break
+        got.append(n)
+    return {"ships": len(got), "positions": sum(got), **live.SHIPS.fill_status()}
 
 
 @api.get("/live/military-planes")
