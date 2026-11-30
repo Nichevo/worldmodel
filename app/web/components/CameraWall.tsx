@@ -27,7 +27,7 @@ export default function CameraWall({ onGo, page = false }: { onGo?: (lng: number
         {!page && <button className="link small" onClick={() => setBig(!big)}>{big ? "Smaller" : "Fill the map"}</button>}
         {!page && <Link className="small" href="/cameras" target="_blank" title="The wall on a page of its own, in a new tab">Own page</Link>}
         {wall.length > 0 && <button className="link small" onClick={clearWall} title="Take every camera off the wall">Clear</button>}
-        {!page && <button className="link small" onClick={() => showCameraWall(false)} aria-label="Hide the camera wall">×</button>}
+        {!page && <button className="close-x" onClick={() => showCameraWall(false)} aria-label="Hide the camera wall" title="Hide the camera wall">×</button>}
       </div>
       {!wall.length ? (
         <p className="small">No cameras on the wall yet. On the map, turn on the Cameras layer, click a camera and press <b>Add to wall</b> (or ctrl-click it).

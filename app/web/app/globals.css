@@ -2139,3 +2139,24 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .radio-player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .radio-player button[aria-pressed="true"] { font-weight: 600; }
 table.passes tr.pass-visible td { font-weight: 600; }
+
+/* Bigger view for camera pictures and street photos */
+.expandable { position: relative; }
+.expandable .expand-btn { position: absolute; top: 4px; right: 4px; padding: 1px 6px; background: rgba(0,0,0,.55); color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+.expandable .expand-btn:hover { background: rgba(0,0,0,.8); }
+.media-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.media-overlay-box { background: var(--surface); color: var(--ink); border-radius: 8px; padding: 10px 12px; max-width: min(1600px, 100%); max-height: 100%; overflow: auto; }
+.media-overlay-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+.media-overlay .camera-media, .media-overlay img.media-big { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - 110px); min-width: min(900px, 100%); object-fit: contain; margin: 0 auto; }
+.media-overlay iframe.camera-media { width: min(1500px, calc(100vw - 60px)); max-height: calc(100vh - 110px); }
+
+/* Close buttons on popups and cards: bigger and easier to see */
+button.close-x, button.x.close-x {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 30px; height: 30px; padding: 0; margin-left: 6px;
+  font-size: 22px; line-height: 1; font-weight: 600; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+}
+button.close-x:hover, button.x.close-x:hover { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; }
+.media-overlay-head button.close-x { width: 36px; height: 36px; font-size: 26px; }

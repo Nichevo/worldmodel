@@ -176,7 +176,7 @@ export default function MixOverlay({ map, onShade }: { map: maplibregl.Map | nul
 
   const hoverCard = box && card ? createPortal(
     <div className="mix-card" onMouseDown={(e) => e.stopPropagation()}>
-      <div className="mix-key-head"><b>{card.name}, {card.year}</b>{pinned && <button className="small" onClick={() => setPinned(null)} aria-label="Close">×</button>}</div>
+      <div className="mix-key-head"><b>{card.name}, {card.year}</b>{pinned && <button className="close-x" onClick={() => setPinned(null)} aria-label="Close" title="Close">×</button>}</div>
       <span className="small">{Object.keys(ELEC_KINDS).filter((k) => (card.share[k] ?? 0) >= 0.5).sort((a, b) => card.share[b] - card.share[a])
         .map((k) => `${ELEC_KINDS[k].label} ${pct(card.share[k])}`).join(" · ")}</span>
       <span className="small muted">Low-carbon {pct(lowCarbon(card))}{card.level === "country" && lowRank.get(card.id) ? `, ${ordinal(lowRank.get(card.id)!)} of ${countries.length}` : ""} · {twh(card.twh)} TWh

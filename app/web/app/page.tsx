@@ -329,7 +329,7 @@ function Pinboard({ ws, byId, dispatch }: { ws: Workspace; byId: Map<string, Ind
         <b>Pinboard</b>
         <span className="spacer" />
         {ws.board.length > 0 && <button className="small link" onClick={() => dispatch({ type: "clearBoard" })}>Clear</button>}
-        <button className="x" aria-label="Hide the pinboard" onClick={() => dispatch({ type: "side", on: false })}>×</button>
+        <button className="x close-x" title="Hide the pinboard" aria-label="Hide the pinboard" onClick={() => dispatch({ type: "side", on: false })}>×</button>
       </div>
       {ws.board.length === 0 && (
         <p className="caption">Open a country&apos;s popup and press &quot;To side panel&quot; to keep its card here. Cards are saved with the layout.</p>

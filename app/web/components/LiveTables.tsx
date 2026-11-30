@@ -369,7 +369,7 @@ export function ShipCard({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div className="find-big-back" onClick={onClose}>
       <div className="find-big card" role="dialog" aria-modal="true" aria-label={s?.name ?? `Ship ${id}`} style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
-        <div className="row"><h2 style={{ margin: 0 }}>{s?.name ?? `Ship ${id}`}</h2><span className="spacer" /><button className="link" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="row"><h2 style={{ margin: 0 }}>{s?.name ?? `Ship ${id}`}</h2><span className="spacer" /><button className="close-x" onClick={onClose} aria-label="Close" title="Close">×</button></div>
         {err ? <p className="error">{err}</p> : !s ? <p className="muted">Loading…</p> : (
           <>
             {s.sanctioned && <p><b style={{ color: "#c92a2a" }}>On a sanctions list</b> (OpenSanctions); see <Link href="/sanctions">Sanctions now</Link>.</p>}
@@ -673,7 +673,7 @@ export function PlaneCard({ id, plane, onClose }: { id: string; plane?: Plane; o
   return (
     <div className="find-big-back" onClick={onClose}>
       <div className="find-big card" role="dialog" aria-modal="true" aria-label={plane?.callsign ?? id} style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
-        <div className="row"><h2 style={{ margin: 0 }}>{plane?.callsign ?? id}</h2><span className="spacer" /><button className="link" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="row"><h2 style={{ margin: 0 }}>{plane?.callsign ?? id}</h2><span className="spacer" /><button className="close-x" onClick={onClose} aria-label="Close" title="Close">×</button></div>
         {plane && <SpotMap lon={plane.lon} lat={plane.lat} label={plane.callsign ?? id}
           lines={j ? journeyLines(j, { lng: plane.lon, lat: plane.lat }, true) : null} />}
         {j && <PlanePhotos id={id} reg={a?.registration ?? plane?.reg ?? null} max={3} height={120} />}

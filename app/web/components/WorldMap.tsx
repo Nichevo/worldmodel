@@ -14,6 +14,7 @@ import { get, type Settings } from "@/lib/api";
 import { DETAIL_LAYERS, detailsHref, layerName } from "@/lib/layerDetails";
 import CameraView, { type CameraProps } from "@/components/CameraView";
 import RadioPlayer, { type RadioStation } from "@/components/RadioPlayer";
+import Expandable from "@/components/Expandable";
 import CameraWall from "@/components/CameraWall";
 import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import { toggleWall } from "@/lib/cameraWall";
@@ -1658,13 +1659,16 @@ export default function WorldMap({
           <div className="map-info" role="dialog" aria-label={info.title}>
             <div className="row"><b>{info.title}</b><span className="spacer" />
               {info.detail && <button className="small" onClick={() => setFull(info.detail ?? null)} title="Everything about it: size, containers, where it fits, schedule, owner, flights">Details</button>}
-              <button className="link small" onClick={() => setInfo(null)} aria-label="Close">×</button></div>
+              <button className="close-x" onClick={() => setInfo(null)} aria-label="Close" title="Close">×</button></div>
             {info.loading ? <p className="small muted">Loading…</p> : (
               <>
                 {info.camera && <CameraView key={String(info.camera.id)} cam={info.camera} wallButton />}
                 {info.image && (
                   <figure className="map-photo">
-                    <a href={info.image.href ?? info.image.src} target="_blank" rel="noreferrer"><img src={info.image.src} alt={info.title} loading="lazy" referrerPolicy="no-referrer" /></a>
+                    <Expandable title={info.title} extra={info.lines?.join(" · ")}>{(big) => (
+                      <a href={info.image!.href ?? info.image!.src} target="_blank" rel="noreferrer">
+                        <img className={big ? "media-big" : undefined} src={big ? info.image!.big ?? info.image!.src : info.image!.src} alt={info.title} loading="lazy" referrerPolicy="no-referrer" /></a>)}
+                    </Expandable>
                     {info.image.caption && <figcaption className="small muted">{info.image.caption}</figcaption>}
                   </figure>)}
                 {info.radio && <RadioPlayer key={info.radio.id} station={info.radio} />}
@@ -1938,7 +1942,7 @@ type FeatureInfo = {
   historic?: string; // a clicked castle or historic place: its own card
   route?: { a: string; b: string }; // a clicked route flown
   airport?: string; // a clicked airport on Routes flown: where its flights go
-  image?: { src: string; href?: string; caption?: string }; // a street photo or a wildlife sighting's picture
+  image?: { src: string; big?: string; href?: string; caption?: string }; // a street photo or a wildlife sighting's picture (big: a larger copy for the Bigger view)
   radio?: RadioStation; // a clicked radio station: its player (never plays by itself)
 };
 const pct = (v: number | null | undefined) => (typeof v === "number" ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : "…");

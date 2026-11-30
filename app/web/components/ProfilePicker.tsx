@@ -65,7 +65,7 @@ export default function ProfilePicker({ open, onClose, indicators, charts, defau
       <div className="profile-picker-head">
         <h3>Country page contents</h3>
         <span className="spacer" />
-        <button className="link" onClick={onClose} aria-label="Close">×</button>
+        <button className="close-x" onClick={onClose} aria-label="Close" title="Close">×</button>
       </div>
       <p className="small muted">Saved for every country page. A chart a country has no data for says so on its page.</p>
 
