@@ -81,7 +81,7 @@ export default function PopupCard({
         {shown?.region && <span className="muted small"> · {shown.region.name}</span>}
         <span className="spacer" />
         {pinned && <span className="pin-mark" title="Pinned">📌</span>}
-        <button className="x" onClick={onClose} aria-label={variant === "board" ? "Remove from the pinboard" : "Close"}>×</button>
+        <button className="x close-x" onClick={onClose} title="Close" aria-label={variant === "board" ? "Remove from the pinboard" : "Close"}>×</button>
       </div>
       {variant === "popup" && all.length > 1 && (
         <div className="popup-tabs" role="tablist">

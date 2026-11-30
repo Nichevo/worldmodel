@@ -143,7 +143,7 @@ export default function NewsPanel({ hit, start, end, onClose }: {
             <span className="small muted">{idx + 1} of {list.length}{more === null ? "…" : ""}</span>
             <button onClick={() => go(-1)} disabled={list.length < 2} aria-label="Previous article" title="Previous (←)">‹</button>
             <button onClick={() => go(1)} disabled={list.length < 2} aria-label="Next article" title="Next (→)">›</button>
-            <button onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
+            <button className="close-x" onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
           </div>
         </div>
         <h2 className="news-headline">

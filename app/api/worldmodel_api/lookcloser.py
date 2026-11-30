@@ -98,6 +98,7 @@ def panoramax_points(body: dict) -> list[dict]:
                                    "facing": p.get("view:azimuth"), "by": p.get("geovisio:producer"), "licence": p.get("license"),
                                    "thumb": (a.get("thumb") or {}).get("href") or p.get("geovisio:thumbnail"),
                                    "picture": (a.get("sd") or {}).get("href") or (a.get("hd") or {}).get("href"),
+                                   "big": (a.get("hd") or {}).get("href") or (a.get("sd") or {}).get("href"),
                                    "page": f"https://api.panoramax.xyz/#focus=pic&pic={f.get('id')}&map=17/{g['coordinates'][1]}/{g['coordinates'][0]}"}})
     return out
 
@@ -113,7 +114,7 @@ def mapillary_points(body: dict) -> list[dict]:
         out.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(g["coordinates"][0], 6), round(g["coordinates"][1], 6)]},
                     "properties": {"id": f"mly:{r.get('id')}", "source": "Mapillary", "taken": when, "facing": r.get("compass_angle"),
                                    "licence": "CC BY-SA 4.0", "thumb": r.get("thumb_256_url") or r.get("thumb_1024_url"),
-                                   "picture": r.get("thumb_1024_url"), "page": f"https://www.mapillary.com/app/?pKey={r.get('id')}"}})
+                                   "picture": r.get("thumb_1024_url"), "big": r.get("thumb_2048_url") or r.get("thumb_1024_url"), "page": f"https://www.mapillary.com/app/?pKey={r.get('id')}"}})
     return out
 
 
@@ -140,7 +141,7 @@ class StreetPhotos:
             if token:
                 try:
                     feats += mapillary_points(self.fetch_json(MAPILLARY, {"access_token": token, "bbox": f"{w},{s},{e},{n}", "limit": 400,
-                                                                          "fields": "id,geometry,captured_at,compass_angle,thumb_256_url,thumb_1024_url"}))  # type: ignore[arg-type]
+                                                                          "fields": "id,geometry,captured_at,compass_angle,thumb_256_url,thumb_1024_url,thumb_2048_url"}))  # type: ignore[arg-type]
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"Mapillary did not answer ({exc.__class__.__name__})")
         for f in feats:

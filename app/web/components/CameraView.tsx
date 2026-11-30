@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "@/lib/api";
 import { CAMERA_KIND, CAMERA_SOURCE } from "@/lib/layers";
 import { toggleWall, useCameraWall, WALL_MAX } from "@/lib/cameraWall";
+import Expandable from "@/components/Expandable";
 
 export type CameraProps = {
   id: string; name?: string; kind?: string; source?: string; about?: string; direction?: string; offline?: boolean;
@@ -81,7 +82,7 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
           )}
         </div>
       )}
-      {mode === "clip" && cam.video ? (
+      <Expandable title={cam.name ?? "Camera"}>{() => (mode === "clip" && cam.video ? (
         <video className="camera-media" src={cam.video} poster={cam.image} controls autoPlay muted loop playsInline />
       ) : mode === "live" && cam.stream ? (
         <LiveStream url={cam.stream} poster={cam.image} />
@@ -98,7 +99,7 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
           onError={() => setBroken(true)} />
       ) : (
         <p className="small">The picture did not load: the camera may be offline or its owner may be updating it. Try again in a minute.</p>
-      )}
+      ))}</Expandable>
       {pictures.length > 1 && mode === "picture" && (
         <div className="small" style={{ display: "flex", gap: 8, marginTop: 4 }}>View:{pictures.map((_, i) => (
           <button key={i} className={`link small${i === view ? " on" : ""}`} onClick={() => setView(i)}>{i + 1}</button>))}</div>

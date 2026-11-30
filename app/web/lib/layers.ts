@@ -896,12 +896,12 @@ const compass = (deg: number) => ["north", "north-east", "east", "south-east", "
 // The card a click on a "here" feature opens: a few lines about it and links to look closer.
 export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }):
   { title: string; lines: string[]; links: { label: string; href: string; hint: string }[];
-    image?: { src: string; href?: string; caption?: string }; radio?: { id: string; name: string; stream: string; hls?: boolean; homepage?: string | null; codec?: string | null; bitrate?: number | null } } {
+    image?: { src: string; big?: string; href?: string; caption?: string }; radio?: { id: string; name: string; stream: string; hls?: boolean; homepage?: string | null; codec?: string | null; bitrate?: number | null } } {
   if (layer === "street_photos") {
     const when = p.taken ? new Date(String(p.taken)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
     return { title: `Street photo${when ? `, ${when}` : ""}`,
       lines: [typeof p.facing === "number" ? `Facing ${compass(p.facing)} (${Math.round(p.facing)}°)` : "", `${p.source}${p.by ? `, by ${p.by}` : ""}${p.licence ? ` (${p.licence})` : ""}`].filter(Boolean),
-      image: p.picture || p.thumb ? { src: String(p.picture || p.thumb), href: String(p.page || p.picture), caption: "Click the picture to open it on the photo site, where you can step along the street." } : undefined,
+      image: p.picture || p.thumb ? { src: String(p.picture || p.thumb), big: p.big ? String(p.big) : undefined, href: String(p.page || p.picture), caption: "Click the picture to open it on the photo site, where you can step along the street." } : undefined,
       links: [{ label: `Open on ${p.source}`, hint: "The photo site: full size, and the next photos along the street", href: String(p.page ?? "") }].filter((l) => l.href) };
   }
   if (layer === "wildlife") {

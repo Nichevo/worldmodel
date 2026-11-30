@@ -28,7 +28,7 @@ export default function ForecastCard({ lat, lon, title, hours = 72, onClose }: {
     <div className="wx-forecast">
       <div className="wx-head">
         <b>{name}</b>
-        {onClose && <button className="small" onClick={onClose} aria-label="Close the forecast">×</button>}
+        {onClose && <button className="close-x" onClick={onClose} aria-label="Close the forecast" title="Close">×</button>}
       </div>
       {err && <p className="error small">{err} <button className="small" onClick={() => setTries((t) => t + 1)}>Try again</button></p>}
       {f?.error && <p className="error small">{f.error}</p>}

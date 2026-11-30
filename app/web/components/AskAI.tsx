@@ -157,7 +157,7 @@ export default function AskAI() {
         <b>Ask AI</b>
         <span className="muted small ask-about">about {req.title}</span>
         <Link href="/ai" className="small">AI notes</Link>
-        <button className="x" aria-label="Close" onClick={() => { abort.current?.abort(); setReq(null); }}>×</button>
+        <button className="x close-x" aria-label="Close" title="Close" onClick={() => { abort.current?.abort(); setReq(null); }}>×</button>
       </div>
       {statusError && (
         <p className="error small">
