@@ -45,3 +45,12 @@ def test_list_and_source(tmp_path, monkeypatch):
     assert c.get("/api/v1/guide/..%2Fsecret").status_code == 404
     md = c.get("/api/v1/guide.md", params={"source": "ioda"}).text
     assert md.startswith("# Source guide") and "| entity_id |" in md
+
+
+def test_live_feeds_are_listed(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    c = TestClient(main.app)
+    rows = {r["source_id"]: r for r in c.get("/api/v1/guide").json()["sources"]}
+    assert rows["live_ships"]["how"] == "live"
+    d = c.get("/api/v1/guide/live_ships").json()
+    assert d["api"]["env"] == ["AISSTREAM_API_KEY"] and d["unlocks"] and d["tables"] == []

@@ -90,7 +90,7 @@ def how(sid: str, state: dict, keys: dict) -> str:
 
 
 HOW_LABELS = {"download": "Download or open API", "key": "API with a key", "pages": "Reads web pages",
-              "file": "Your file", "computed": "Made by the app"}
+              "file": "Your file", "computed": "Made by the app", "live": "Live feed"}
 
 
 def listing(core) -> dict:
@@ -107,8 +107,35 @@ def listing(core) -> dict:
                     "how": how(sid, state, keys), "tables": sorted(rows, key=lambda t: -rows[t]), "rows": sum(rows.values()),
                     "fetched": str(latest[sid]) if sid in latest else None, "cadence": s.cadence, "licence": s.licence,
                     "needs_key": bool((keys.get(sid) or {}).get("needs_key"))})
+    out += [{"source_id": k["source"], "name": k["name"], "short_name": k["name"], "publisher": "", "how": "live",
+             "tables": [], "rows": 0, "fetched": None, "cadence": LIVE_CADENCE, "licence": "",
+             "needs_key": bool(k.get("needs_key"))} for k in live_feeds().values()]
     out.sort(key=lambda r: r["name"].lower())
     return {"labels": HOW_LABELS, "sources": out}
+
+
+LIVE_CADENCE = "Live: read while you use the page it feeds"
+
+
+def live_feeds() -> dict[str, dict]:
+    """Services the app asks while you use it (ships and planes now, cameras, schedules, the AI's
+    web search): in the API register but not the source list, since a refresh never downloads them."""
+    meta = catalogue.sources()
+    return {k["source"]: k for k in catalogue.api_keys() if k["source"] not in meta and k.get("status") == "active"}
+
+
+def _live_detail(k: dict) -> dict:
+    sid = k["source"]
+    return {
+        "source": {"id": sid, "name": k["name"], "short_name": k["name"], "publisher": "", "url": k.get("signup") or "",
+                   "licence": "", "licence_url": "", "cadence": LIVE_CADENCE, "attribution": "", "standing": None,
+                   "docs_url": k.get("docs_url") or ""},
+        "how": "live", "how_label": HOW_LABELS["live"], "manual_folder": None, "unlocks": k.get("unlocks"),
+        "fetch": {"can": [], "method": None, "last_error": None},
+        "api": {"name": k["name"], "env": k.get("env") or [], "needs_key": bool(k.get("needs_key")), "signup": k.get("signup"),
+                "how_to_get": k.get("how"), "limits": k.get("limits")},
+        "addresses": [], "code": {}, "profile": {}, "vintages": [], "tables": [], "rows": 0,
+    }
 
 
 def _columns(cur, table: str, sid: str) -> list[dict]:
@@ -142,7 +169,8 @@ def _examples(cur, table: str, sid: str, cols: list[str]) -> list[dict]:
 def detail(core, sid: str) -> dict | None:
     meta = catalogue.sources().get(sid)
     if meta is None:
-        return None
+        live = live_feeds().get(sid)
+        return _live_detail(live) if live else None
     state, keys = _state(), _keys()
     cur = core.warehouse.cursor()
     n = counts(core).get(sid, {})
@@ -171,6 +199,7 @@ def detail(core, sid: str) -> dict | None:
         "source": {k: getattr(meta, k) for k in ("id", "name", "short_name", "publisher", "url", "licence", "licence_url",
                                                   "cadence", "attribution", "standing", "docs_url")},
         "how": how(sid, state, keys), "how_label": HOW_LABELS[how(sid, state, keys)],
+        "unlocks": key.get("unlocks"),
         "manual_folder": f"var\\manual\\{sid}" if meta.manual or "file" in (e.get("can") or []) else None,
         "fetch": {"can": e.get("can") or [], "method": e.get("auto"), "last_error": e.get("last_error")},
         "api": {"name": key.get("name"), "env": key.get("env") or [], "needs_key": bool(key.get("needs_key")),
