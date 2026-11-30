@@ -158,3 +158,40 @@ def test_a_slow_opensky_answer_does_not_hold_other_views(tmp_path, monkeypatch):
     release.set()
     t.join(5)
     assert [f["properties"]["id"] for f in first[0]["features"]] == ["abc123"]
+
+
+def test_the_map_gets_known_planes_at_once_while_opensky_is_asked(tmp_path, monkeypatch):
+    """wait=False (the map): saved planes come back at once, marked updating; the new answer follows."""
+    import threading
+
+    monkeypatch.delenv("OPENSKY_CLIENT_ID", raising=False)
+    store = PlaneStore(tmp_path / "planes")
+    store.add_many([_plane("c81d90", 174.8, -36.9, "ANZ123")])
+    planes = live.Planes(store=store, settings=lambda: {"planes_collect": True, "planes_types": False})
+    monkeypatch.setattr(planes, "_save", lambda feats: None)
+    release = threading.Event()
+    state = ["abc123", "ANZ1 ", "New Zealand", 0, 0, 174.8, -36.9, 10000, False, 250, 90, 0, None, None, None, None, None, 4]
+
+    def slow(bx):
+        release.wait(5)
+        return [state], None
+
+    monkeypatch.setattr(planes, "_ask", slow)
+    started = time.time()
+    got = planes.get(170, -40, 178, -34, wait=False)
+    assert time.time() - started < 1
+    assert got["updating"] and got["retry_in"] > 0
+    assert [f["properties"]["id"] for f in got["features"]] == ["c81d90"] and got["features"][0]["properties"]["saved"]
+    again = planes.get(170, -40, 178, -34, wait=False)  # still asking: no second request, the same known planes
+    assert again["updating"] and len(again["features"]) == 1
+    release.set()
+    for _ in range(50):
+        if planes.last:
+            break
+        time.sleep(0.05)
+    for _ in range(50):
+        if not planes._fetching:
+            break
+        time.sleep(0.05)
+    now = planes.get(170, -40, 178, -34, wait=False)
+    assert not now.get("updating") and [f["properties"]["id"] for f in now["features"]] == ["abc123"]

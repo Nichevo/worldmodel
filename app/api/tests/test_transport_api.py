@@ -168,10 +168,10 @@ def test_live_planes(client, monkeypatch):
 
     monkeypatch.setattr(live.httpx, "Client", Client)
     live.PLANES.__init__()
-    p = client.get("/api/v1/live/planes", params={"west": 170, "south": -45, "east": 190, "north": -30}).json()
+    p = client.get("/api/v1/live/planes", params={"west": 170, "south": -45, "east": 190, "north": -30, "wait": True}).json()
     assert [f["properties"]["callsign"] for f in p["features"]] == ["ANZ1"]  # the one on the ground left out
     assert len(calls) == 1 and "lamin" not in calls[0]  # two big boxes cost more than the world: one world request
-    client.get("/api/v1/live/planes", params={"west": 172, "south": -40, "east": 176, "north": -35})
+    client.get("/api/v1/live/planes", params={"west": 172, "south": -40, "east": 176, "north": -35, "wait": True})
     assert len(calls) == 1  # inside the last box, within the minute: no new request
 
 
