@@ -2257,3 +2257,15 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .mc-call b { color: var(--series-7); font-size: 15px; }
 .mc-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
 .mc-next { margin-top: 6px; }
+.mc-years { display: flex; align-items: flex-end; gap: 3px; height: 74px; margin: 4px 0 2px; }
+.mc-years > div { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.mc-years i { display: block; width: 70%; max-width: 18px; background: var(--place-airport); border-radius: 2px 2px 0 0; }
+.mc-years b { font-size: 9.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.mc-years span { font-size: 10px; color: var(--muted); }
+/* Country popup extras (components/PopupExtras.tsx) */
+.popup-expect, .popup-coming { margin: 4px 0 0; }
+.popup-peers { margin-top: 5px; }
+.popup-peers .peer4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 2px; }
+.popup-peers .peer4 span { background: var(--surface-2); border-radius: 4px; padding: 2px 4px; font-size: 11px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.popup-peers .peer4 b { display: block; font-size: 12.5px; white-space: nowrap; }
+.popup-peers .me { outline: 1.5px solid var(--ink-2); }

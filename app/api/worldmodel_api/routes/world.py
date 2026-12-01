@@ -445,6 +445,17 @@ def transport_card_chokepoint(ident: str, name: str | None = None):
     return port_card.chokepoint(rows, ident, name)
 
 
+@api.get("/transport/card/airport")
+def transport_card_airport(code: str = Query(..., description="the airport's ICAO and IATA codes, comma-separated"),
+                           lat: float | None = None, lon: float | None = None):
+    """A clicked airport's map card in one answer: busy hours, where its flights go, passengers each year,
+    lateness of flights looked up here, and the weather model most right nearby."""
+    from worldmodel_api import live, place_cards
+
+    store = getattr(getattr(live, "PLANES", None), "store", None)
+    return place_cards.airport(rows, split(code), lat, lon, local.load_settings(), store)
+
+
 @api.get("/transport/pressure/{kind}/{ident}")
 def transport_pressure(kind: Literal["port", "chokepoint"], ident: str, start: int = Query(2019, ge=2019, le=2100),
                        event: str | None = Query(None, description="an impact_id: adds how the connected ports fared")):

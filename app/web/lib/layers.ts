@@ -793,7 +793,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     ? `<b>${esc(p.name)}</b><br/>Covered by its air traffic control${Array.isArray(p.firs) && p.firs.length ? `<br/><span class="muted">${esc((p.firs as string[]).slice(0, 6).join(", "))}${p.firs.length > 6 ? "…" : ""}</span>` : ""}`
     : `<b>${esc(p.name)}</b> (${esc(p.icao)})${p.country ? `<br/>${esc(p.country)}` : ""}<br/><span class="muted">Flight information region or sector (VATSIM)</span>`;
   if (layer === "shipping_lanes") return `<b>${esc(p.name)}</b>`;
-  if (layer === "towns") return `<b>${esc(p.name)}</b>${typeof p.population === "number" ? `<br/>${num(p.population)} people` : ""}<br/><span class="muted">Click for its city page</span>`;
+  if (layer === "towns") return `<b>${esc(p.name)}</b>${typeof p.population === "number" ? `<br/>${num(p.population)} people` : ""}<br/><span class="muted">Click for more</span>`;
   if (layer === "pop_grid") return `<b>${typeof p.people === "number" ? num(p.people) : "?"} people</b><br/>in this ${esc(p.deg)}° square (GHSL, 2025)`;
   if (layer === "ports") return `<b>${esc(p.name)}</b> (port)${typeof p.calls === "number" ? `<br/>${num(p.calls)} ship calls in ${esc(p.year)}` : ""}`
     + (p.top ? `<br/>Biggest trade: ${esc(p.top)}` : "");
@@ -869,11 +869,11 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   }
   if (layer === "major_cities") {
     const pop = typeof p.population === "number" ? `${(p.population / 1e6).toFixed(p.population >= 1e7 ? 0 : 1)} million people` : "";
-    return `<b>${esc(p.name)}</b>${p.capital ? " (capital)" : ""}<br/>${pop}<br/><span class="muted">Click for the city page</span>`;
+    return `<b>${esc(p.name)}</b>${p.capital ? " (capital)" : ""}<br/>${pop}<br/><span class="muted">Click for more</span>`;
   }
   if (layer === "city_stress") {
     return `<b>${esc(p.name)}</b>${p.country ? `, ${esc(p.country)}` : ""}<br/>City stress ${typeof p.score === "number" ? p.score.toFixed(1) : "–"} of 10`
-      + ` · ${esc(p.rank)} of ${esc(p.of)}${p.parts !== 5 ? ` (${esc(p.parts)} of 5 parts)` : ""}<br/><span class="muted">Click for the city page</span>`;
+      + ` · ${esc(p.rank)} of ${esc(p.of)}${p.parts !== 5 ? ` (${esc(p.parts)} of 5 parts)` : ""}<br/><span class="muted">Click for more</span>`;
   }
   if (layer === "storm_tracks") {
     const cat = typeof p.cat === "number" ? (p.cat > 0 ? `category ${p.cat}` : "tropical storm") : "";

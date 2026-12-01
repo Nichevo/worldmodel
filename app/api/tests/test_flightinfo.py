@@ -144,3 +144,7 @@ def test_answers_saved_to_history(monkeypatch, tmp_path):
     assert len(h["flights"]) == 1 and h["flights"][0]["late_leave_min"] == 35 and h["flights"][0]["from"] == "AKL"
     assert h["fares"][0]["cheapest"] == 300
     assert flightinfo.history(store, "anz103")["flights"]  # by callsign too
+    late = flightinfo.airport_lateness(store, ["AKL", "NZAA"])
+    assert late["departures"] == 1 and late["leave_avg_min"] == 35 and late["arrivals"] == 0
+    assert flightinfo.airport_lateness(store, ["SYD"])["arrivals"] == 1
+    assert flightinfo.airport_lateness(store, ["LHR"]) is None

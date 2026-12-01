@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import PlaceHistory from "@/components/PlaceHistory";
-import { get } from "@/lib/api";
+import { get, type CityDetail, type CityDistances } from "@/lib/api";
+import { placeForecast, type PlaceForecast } from "@/lib/weather";
 import { compact } from "@/lib/format";
 
 type Week = { week: string; value: number | null; normal?: number | null };
@@ -284,6 +285,165 @@ export function NextPortNote({ lat, lon, name, shipId }: { lat: number; lon: num
       </p>
       <a href={`/transport?tab=pressure&place=port:${encodeURIComponent(c.id)}`}>{c.name}: port pressure</a>
       {lv && <> · <a href={`/live?tab=ports&port=${encodeURIComponent(lv.id)}`}>Ports tab</a></>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Airports, cities and planes.
+
+type AirportCardData = {
+  codes: string[];
+  busy: { icao: string; per_day: number | null; peak_hour: number | null; peak_flights: number | null; record_hour: number | null;
+    hourly_limit: number | null; use: number | null; against: "limit" | "record" | null; curfew: string | null; days: number } | null;
+  routes: { days: number; departures_per_day: number; arrivals_per_day: number;
+    destinations: { icao: string; iata: string | null; name: string; country: string | null; per_day: number }[] } | null;
+  years: { year: number; passengers: number | null; freight_t: number | null }[];
+  lateness: { arrivals: number; arrive_avg_min: number | null; arrive_30: number; departures: number; leave_avg_min: number | null; leave_30: number } | null;
+  skill: { city: string; best_name: string; temp: number | null; n: number } | null;
+};
+
+function Bars({ rows, colour = "var(--series-1)" }: { rows: { key: string; label: string; v: number; text: string }[]; colour?: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  return (
+    <div className="mc-bars">{rows.map((r) => (
+      <div key={r.key} className="row"><span title={r.label}>{r.label}</span><i style={{ width: `${(100 * r.v) / max}%`, background: colour }} /><b>{r.text}</b></div>))}
+    </div>
+  );
+}
+
+function YearBars({ years, label }: { years: { year: number; v: number }[]; label: string }) {
+  const max = Math.max(1, ...years.map((y) => y.v));
+  return (
+    <div className="mc-years" role="img" aria-label={label}>
+      {years.map((y) => (
+        <div key={y.year}><b>{compact(y.v)}</b><i style={{ height: `${Math.max(3, (100 * y.v) / max)}%` }} /><span>{String(y.year).slice(2)}</span></div>))}
+    </div>
+  );
+}
+
+function Tomorrow({ lat, lon, skill }: { lat: number; lon: number; skill?: { best_name: string; city: string } | null }) {
+  const [f, setF] = useState<PlaceForecast | null>(null);
+  useEffect(() => { let live = true; placeForecast(lat, lon).then((d) => live && setF(d)).catch(() => {}); return () => { live = false; }; }, [lat, lon]);
+  const d = f?.daily?.[1];
+  if (!f || f.error || !d) return null;
+  return (
+    <p className="small" style={{ margin: "3px 0" }}><b>Tomorrow:</b> {d.high != null ? `${Math.round(d.high)}°` : ""}{d.low != null ? ` / ${Math.round(d.low)}°` : ""}
+      {d.words ? `, ${d.words.toLowerCase()}` : ""}{d.wind != null ? `, wind ${Math.round(d.wind)} km/h` : ""}
+      {skill ? <span className="muted"> · most right near {skill.city} lately: {skill.best_name}</span> : null}</p>
+  );
+}
+
+// A clicked airport: its busy hours, where its flights go, passengers each year, lateness and tomorrow's weather.
+export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: number; lat: number } }) {
+  const codes = [p.icao, p.iata, p.ident].filter((c): c is string => typeof c === "string" && !!c.trim());
+  const got = useCard<AirportCardData>(codes.length ? "/transport/card/airport" : null, { code: codes.join(","), lat: at.lat, lon: at.lng });
+  if (!codes.length) return <p className="small muted">This airport has no code to look its figures up by.</p>;
+  if (!got) return <p className="small muted">Gathering what is kept about this airport…</p>;
+  const c = got.data;
+  if (!c) return <p className="small error">Could not ask the server about this airport{got.error ? `: ${got.error}` : ""}.</p>;
+  const b = c.busy, r = c.routes, ys = c.years.filter((y) => typeof y.passengers === "number") as { year: number; passengers: number }[];
+  const last = ys[ys.length - 1], prev = ys[ys.length - 2];
+  const perDay = b?.per_day ?? (r ? r.departures_per_day + r.arrivals_per_day : null);
+  const name = String(p.name ?? codes[0]);
+  const missing: string[] = [];
+  if (!b) missing.push("busy hours (only airports on the busy-hours list)");
+  if (!r) missing.push("routes (Routes flown has no flights counted here)");
+  if (!ys.length) missing.push("passengers each year");
+  return (
+    <div className="mc">
+      <div className="mc-head"><span className="muted small">{codes.join(" · ")}{p.city ? `, ${String(p.city)}` : ""}</span>
+        {b?.use != null && <span className={`mc-badge ${b.use >= 90 ? "bad" : "plain"}`}>busiest hour {b.use}% of its {b.against === "limit" ? "limit" : "record"}</span>}</div>
+      <div className="mc-tiles">
+        {perDay != null && <div><b>{n0(perDay)}</b><span>flights a day{b ? ", last 4 weeks" : r ? `, last ${r.days} days` : ""}</span></div>}
+        {b?.peak_flights != null && <div><b>{n0(b.peak_flights)}</b><span>at its busiest hour{b.peak_hour != null ? `, ${String(b.peak_hour).padStart(2, "0")}:00` : ""}</span></div>}
+        {last && <div><b>{compact(last.passengers)}</b><span>passengers {last.year}{prev && prev.passengers ? <>, <span className={tone(100 * (last.passengers / prev.passengers - 1))}>{pct(100 * (last.passengers / prev.passengers - 1))}</span></> : null}</span></div>}
+        {b && <div><b>{b.curfew ? "Yes" : "None"}</b><span>{b.curfew ? `curfew ${b.curfew}` : "curfew"}</span></div>}
+      </div>
+      {ys.length > 1 && <YearBars years={ys.map((y) => ({ year: y.year, v: y.passengers }))} label={`${name}: passengers each year`} />}
+      {r && r.destinations.length > 0 && (
+        <Fold title="Where its flights go" side="flights a day" open>
+          <Bars colour="var(--place-airport)" rows={r.destinations.map((d) => ({ key: d.icao, label: d.name, v: d.per_day, text: d.per_day.toFixed(d.per_day < 10 ? 1 : 0) }))} />
+        </Fold>
+      )}
+      {c.lateness && (
+        <p className="small" style={{ margin: "4px 0" }}><b>Flights you looked up here:</b>{" "}
+          {c.lateness.arrivals > 0 && <>arrived {c.lateness.arrive_avg_min! > 0 ? <span className="down">{c.lateness.arrive_avg_min} min late</span> : "on time"} on average ({c.lateness.arrive_30} of {c.lateness.arrivals} over 30 min)</>}
+          {c.lateness.arrivals > 0 && c.lateness.departures > 0 ? "; " : ""}
+          {c.lateness.departures > 0 && <>left {c.lateness.leave_avg_min! > 0 ? <span className="down">{c.lateness.leave_avg_min} min late</span> : "on time"} on average ({c.lateness.leave_30} of {c.lateness.departures} over 30 min)</>}.</p>
+      )}
+      <Tomorrow lat={at.lat} lon={at.lng} skill={c.skill} />
+      {missing.length > 0 && <p className="small muted" style={{ margin: "4px 0 0" }}>Not kept here: {missing.join("; ")}.</p>}
+      <div className="mc-links small">
+        {b && <a href={`/transport?tab=congestion&part=airports&airport=${encodeURIComponent(b.icao)}`}>Busy hours</a>}
+        <a href={`/transport?tab=routes&airport=${encodeURIComponent(String(p.icao ?? codes[0]))}`}>Routes flown</a>
+        {typeof p.country === "string" && /^[A-Z]{3}$/.test(p.country) && <a href={`/layers/airports?country=${p.country}`}>All airports in {p.country}</a>}
+        <AskButton title={`${name} (airport)`} parts={() => [{ key: "airport", kind: "data", label: `${name} airport card`, text: [
+          perDay != null ? `${name}: ${perDay} flights a day` : name, b?.use != null ? `Busiest hour ${b.peak_flights} flights, ${b.use}% of its ${b.against}` : "",
+          last ? `Passengers ${last.year}: ${last.passengers}` : "", r ? `Top routes: ${r.destinations.map((d) => `${d.name} ${d.per_day}/day`).join(", ")}` : ""].filter(Boolean).join("\n") }]} />
+      </div>
+    </div>
+  );
+}
+
+// A clicked city: a short card before its page (Settings > Map page: "City dots open").
+export function CityCard({ id }: { id: string }) {
+  const got = useCard<CityDetail>(`/cities/${encodeURIComponent(id)}`);
+  const dist = useCard<CityDistances>(`/cities/${encodeURIComponent(id)}/distances`, { near: 0 });
+  const [f, setF] = useState<PlaceForecast | null>(null);
+  const c = got?.data?.city;
+  useEffect(() => { if (!c) return; let live = true; placeForecast(c.lat, c.lon).then((d) => live && setF(d)).catch(() => {}); return () => { live = false; }; }, [c?.city_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!got) return <p className="small muted">Gathering what is kept about this city…</p>;
+  if (!c) return <p className="small error">Could not ask the server about this city{got.error ? `: ${got.error}` : ""}.</p>;
+  const popS = got.data!.series.find((s) => s.indicator_id === "city_population");
+  const pts = (popS?.points ?? []).filter((x) => x.status !== "P" && x.year <= new Date().getFullYear());
+  const a = pts[pts.length - 1], b0 = pts.find((x) => a && x.year >= a.year - 10);
+  const growth = a && b0 && a.year > b0.year && b0.value ? 100 * ((a.value / b0.value) ** (1 / (a.year - b0.year)) - 1) : null;
+  const stress = got.data!.scores?.find((s) => s.id === "stress") ?? got.data!.scores?.[0];
+  const now = f?.now, today = f?.daily?.[0];
+  const pop = c.population ?? c.geonames_population;
+  return (
+    <div className="mc">
+      <div className="mc-head"><span className="muted small">{[c.admin1, c.country].filter(Boolean).join(", ")}{c.capital === "national" ? " · capital" : ""}</span></div>
+      <div className="mc-tiles">
+        {pop != null && <div><b>{compact(pop)}</b><span>people{growth != null ? <>, <span className={tone(growth * 5)}>{growth > 0 ? "+" : ""}{growth.toFixed(1)}%</span> a year</> : ""}</span></div>}
+        {now?.temp != null && <div><b>{Math.round(now.temp)}°</b><span>now{now.words ? `, ${now.words.toLowerCase()}` : ""}{today?.high != null ? `; high ${Math.round(today.high)}°` : ""}</span></div>}
+        {stress && <div><b>{stress.score.toFixed(1)}<small>/10</small></b><span>{stress.name.toLowerCase()}, {ordinalOf(stress.rank)} of {stress.of}</span></div>}
+        {c.numbeo_cost_index != null && <div><b>{Math.round(c.numbeo_cost_index)}</b><span>cost of living (New York = 100)</span></div>}
+      </div>
+      {stress && stress.parts.length > 0 && (
+        <Fold title={`${stress.name} parts`} side="0 calm to 10 stressed" open>
+          <Bars colour="var(--series-2)" rows={stress.parts.map((x) => ({ key: x.indicator, label: x.name, v: x.points, text: x.points.toFixed(1) }))} />
+        </Fold>
+      )}
+      {dist?.data && dist.data.key.length > 0 && (
+        <p className="small" style={{ margin: "4px 0" }}><b>Distance to</b> {dist.data.key.slice(0, 4).map((k) => `${k.name} ${n0(k.km)} km`).join(" · ")}</p>)}
+      <div className="mc-links small">
+        <a href={`/city/${encodeURIComponent(c.city_id)}`}><b>Open city page</b></a>
+        <a href={`/stress`}>City stress</a>
+        <AskButton title={c.name} entity={c.country_id} parts={() => [{ key: "city", kind: "data", label: `${c.name} city card`, text: [
+          `${c.name}, ${c.country ?? c.country_id}: ${pop ?? "?"} people`, stress ? `${stress.name} ${stress.score} (${stress.rank} of ${stress.of}): ${stress.parts.map((x) => `${x.name} ${x.points}`).join(", ")}` : "",
+          now?.temp != null ? `Now ${now.temp}°` : ""].filter(Boolean).join("\n") }]} />
+      </div>
+    </div>
+  );
+}
+
+const ordinalOf = (n: number) => { const t = n % 100; return `${n}${t >= 11 && t <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`; };
+
+// Under a clicked plane: how late this flight was when looked up before, and the weather where it lands.
+export function PlaneNote({ callsign, dest }: { callsign: string | null; dest: { lat: number; lon: number; name: string | null } | null }) {
+  const got = useCard<{ flights: { date: string; late_arrive_min: number | null; late_leave_min: number | null }[] }>(callsign ? "/live/planes/flight-history" : null, { number: callsign ?? "" });
+  const [f, setF] = useState<PlaceForecast | null>(null);
+  useEffect(() => { if (!dest) return; let live = true; placeForecast(dest.lat, dest.lon).then((d) => live && setF(d)).catch(() => {}); return () => { live = false; }; }, [dest?.lat, dest?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const late = (got?.data?.flights ?? []).map((x) => x.late_arrive_min).filter((m): m is number => typeof m === "number");
+  const avg = late.length ? Math.round(late.reduce((a, b) => a + b, 0) / late.length) : null;
+  const now = f?.now;
+  if (avg == null && now?.temp == null) return null;
+  return (
+    <div className="mc-sec mc-next small">
+      {avg != null && <p style={{ margin: "2px 0" }}><b>This flight before:</b> arrived {avg > 0 ? <span style={{ color: "var(--div-neg-3)" }}>{avg} min late</span> : "on time"} on average ({late.length} lookup{late.length === 1 ? "" : "s"}).</p>}
+      {now?.temp != null && dest && <p style={{ margin: "2px 0" }}><b>{dest.name ?? "Where it lands"} now:</b> {Math.round(now.temp)}°{now.words ? `, ${now.words.toLowerCase()}` : ""}{now.wind != null ? `, wind ${Math.round(now.wind)} km/h` : ""}{now.gust != null && now.gust >= 60 ? <span style={{ color: "var(--div-neg-3)" }}> (gusts {Math.round(now.gust)})</span> : null}</p>}
     </div>
   );
 }

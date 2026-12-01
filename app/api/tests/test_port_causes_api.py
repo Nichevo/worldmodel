@@ -180,3 +180,9 @@ def test_port_card_live_part():
     got = port_card.live_part(hist)
     assert got["on_time_pct"] == 60 and got["due_count"] == 2 and got["due_late"] == 1 and got["due"][0]["ship"] == "A"
     assert port_card.live_part({"port": None}) is None
+
+
+def test_airport_card_answers_with_what_is_kept(client):
+    got = client.get("/api/v1/transport/card/airport", params={"code": "NZAA,AKL", "lat": -37.0, "lon": 174.8}).json()
+    assert got["codes"] == ["NZAA", "AKL"] and set(got) >= {"busy", "routes", "years", "lateness", "skill"}
+    assert got["routes"] is None and got["lateness"] is None  # nothing counted or looked up here

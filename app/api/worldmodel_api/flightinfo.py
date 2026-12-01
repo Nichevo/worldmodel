@@ -128,6 +128,32 @@ def _read_history(store, kind: str, since: float):
                 yield row
 
 
+def airport_lateness(store, codes: list[str], days: float = 365) -> dict | None:
+    """How late flights looked up from plane cards arrived at (and left) one airport, by any of its
+    codes: one flight a date, its last saved answer. None when none were looked up."""
+    want = {c.strip().upper() for c in codes if c and c.strip()}
+    if not want:
+        return None
+    since = time.time() - days * 86400
+    last: dict[str, dict] = {}
+    for row in _read_history(store, "schedules", since):
+        f = row.get("flight") or {}
+        dep, arr = f.get("departure") or {}, f.get("arrival") or {}
+        day = str((dep.get("scheduled") or {}).get("local") or "")[:10] or str(row.get("at"))
+        last[f"{f.get('number')}|{day}"] = f | {"_dep": dep, "_arr": arr}
+
+    def codes_of(side: dict) -> set[str]:
+        a = side.get("airport") or {}
+        return {str(a.get(k) or "").upper() for k in ("iata", "icao")} - {""}
+    into = [f["_arr"].get("late_min") for f in last.values() if codes_of(f["_arr"]) & want and isinstance(f["_arr"].get("late_min"), (int, float))]
+    out = [f["_dep"].get("late_min") for f in last.values() if codes_of(f["_dep"]) & want and isinstance(f["_dep"].get("late_min"), (int, float))]
+    if not into and not out:
+        return None
+    avg = lambda xs: round(sum(xs) / len(xs)) if xs else None  # noqa: E731
+    return {"arrivals": len(into), "arrive_avg_min": avg(into), "arrive_30": sum(1 for m in into if m > 30),
+            "departures": len(out), "leave_avg_min": avg(out), "leave_30": sum(1 for m in out if m > 30), "days": days}
+
+
 def history(store, number: str | None = None, frm: str | None = None, to: str | None = None, days: float = 365) -> dict:
     """Saved schedules for a flight number (or callsign), and saved fares for a route, oldest first.
     Schedules give one row per flight date (the last answer saved for it)."""

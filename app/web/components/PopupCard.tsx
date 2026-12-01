@@ -4,6 +4,7 @@ import Flag from "@/components/Flag";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import EChart from "@/components/EChart";
+import PopupExtras, { RecordBadge } from "@/components/PopupExtras";
 import SectorPopup from "@/components/SectorPopup";
 import { api, type Indicator, type Popup } from "@/lib/api";
 import { miniOption } from "@/lib/charts";
@@ -98,6 +99,7 @@ export default function PopupCard({
           <div className="popup-value">
             <b>{formatValue(shown.value, ind.unit, ind.decimals)}</b>
             {shown.status === "P" && <span className="chip" title="The source's projection">proj.</span>}
+            {variant === "popup" && shown.status !== "P" && <RecordBadge points={shown.series.entity.filter((pt) => pt[0] <= shown.year && pt[2] !== "P").map(([year, value]) => ({ year, value }))} />}
           </div>
           <div className="popup-facts small">
             {shown.rank !== null && <span>{ordinal(shown.rank)} of {shown.of}</span>}
@@ -120,6 +122,7 @@ export default function PopupCard({
           )}
         </>
       )}
+      {variant === "popup" && shown && <PopupExtras entity={entity} indicator={ind.indicator_id} unit={ind.unit} decimals={ind.decimals} lastYear={shown.year} />}
       {ind.sector && <SectorPopup indicator={ind} entity={entity} small={variant === "board"} />}
       <div className="popup-actions">
         {onPin && <button className="small" onClick={() => onPin(ind.indicator_id)}>{pinned ? "Unpin" : "Pin"}</button>}
