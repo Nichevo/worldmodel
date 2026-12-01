@@ -19,8 +19,9 @@ function statusText(s: RoutesStatus | null): string {
   const have = s.days ? `${s.days} day${s.days === 1 ? "" : "s"} saved (${s.first} to ${s.last})` : "No days saved yet";
   const busy = s.busy ? ", fetching a day now" : "";
   const left = s.credits_left != null ? `, ${s.credits_left.toLocaleString()} OpenSky flight credits left today` : "";
+  const now = s.long_now ? ` Asking airports for ${s.long_now.day}'s long flights: ${s.long_now.asked} of ${s.long_now.of} asks done.` : "";
   const long = s.long_of && (s.long_days ?? 0) < s.long_of
-    ? ` Long flights (over two hours, most international ones) added for ${s.long_days ?? 0} of the last ${s.long_of} days; the rest are being filled in.` : "";
+    ? ` Long flights (over two hours, most international ones) added for ${s.long_days ?? 0} of the last ${s.long_of} days${now ? "." : "; the rest are filled in day by day."}${now}` : "";
   return `${have}${busy}${left}.${long}${s.error ? ` ${s.error}` : ""}`;
 }
 
@@ -39,7 +40,12 @@ export function ScopeButtons({ value, onChange }: { value: RouteScope; onChange:
 
 function useStatus(): RoutesStatus | null {
   const [s, setS] = useState<RoutesStatus | null>(null);
-  useEffect(() => { routesStatus().then(setS).catch(() => setS(null)); }, []);
+  useEffect(() => {
+    const ask = () => routesStatus().then(setS).catch(() => setS(null));
+    ask();
+    const t = setInterval(ask, 60_000); // the long flights fill in over a few hours: keep the note current
+    return () => clearInterval(t);
+  }, []);
   return s;
 }
 

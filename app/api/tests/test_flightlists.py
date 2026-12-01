@@ -295,3 +295,12 @@ def test_busy_hours_wait_for_long_flights_then_count_again(monkeypatch):
     store = json.loads((airbusy.root() / "NZAA.json").read_text())
     assert sum(sum(v["arr"]) for v in store["parts"][d].values()) == 2 and store["with_long"] == [d]
     assert c.count_from_lists(todo, now, {}) == 0
+
+
+def test_long_flights_say_why_when_no_airports(monkeypatch):
+    flightlists.save_day("2026-11-19", [])
+    c = flightlists.Collector()
+    monkeypatch.setattr(c, "listed", lambda s: [])
+    msg = c.fill_long_days(None, {}, ts("2026-11-21", 12), 730)
+    assert msg and "no airports" in msg
+    assert c.status()["long_now"] is None and c.status()["long_of"] == 1
