@@ -17,12 +17,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import math
 import threading
 import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Callable
+
+log = logging.getLogger(__name__)
 
 FIRMS = {"24h": "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv",
          "7d": "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_7d.csv"}
@@ -159,9 +162,37 @@ def fires(window: str = "24h", enabled: bool = True, fetch: Callable[[str], str]
             feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(c["lon"], 3), round(c["lat"], 3)]},
                           "properties": {"n": c["n"], "frp": c["frp"], "date": c["date"], **({"country": iso} if iso else {})}})
         top = sorted(by.items(), key=lambda kv: -kv[1])
+        if window == "24h" and not fetch:
+            keep_fire_counts(dict(top))
         return {"type": "FeatureCollection", "features": feats, "window": window, "fires": sum(c["n"] for c in cells),
                 "countries": dict(top), "fetched": time.strftime("%Y-%m-%d %H:%M")}
     return _cached(f"fires:{window}", make)
+
+
+FIRE_COUNTS = "fire_counts.json"  # in the user folder: {day: {country: fires in the 24 hours before}}
+FIRE_KEEP_DAYS = 800
+
+
+def keep_fire_counts(by_country: dict[str, int], day: str | None = None) -> None:
+    """Keep each country's fires of the last 24 hours, one entry a day (the latest look wins), so a
+    fire's card can say how this week compares with the same week a year before once a year is kept."""
+    from datetime import date as _date
+    from datetime import timedelta as _td
+
+    from worldmodel_api import userdata
+    day = day or time.strftime("%Y-%m-%d", time.gmtime())
+    try:
+        kept = userdata._read_json(FIRE_COUNTS, {})
+        kept[day] = by_country
+        cut = (_date.fromisoformat(day) - _td(days=FIRE_KEEP_DAYS)).isoformat()
+        userdata._write_json(FIRE_COUNTS, {d: v for d, v in sorted(kept.items()) if d >= cut})
+    except Exception as exc:  # noqa: BLE001 - keeping is a bonus; the layer still shows
+        log.warning("fire counts not kept: %s", exc)
+
+
+def fire_counts() -> dict[str, dict[str, int]]:
+    from worldmodel_api import userdata
+    return userdata._read_json(FIRE_COUNTS, {})
 
 
 # ----------------------------------------------------------------------------- heat

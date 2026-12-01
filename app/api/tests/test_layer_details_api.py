@@ -39,6 +39,10 @@ def client(tmp_path, monkeypatch):
                 [json.dumps({"length": "15,840 km", "owners": ["Spark", "Telstra"], "rfs": 2022})])
     con.execute("""INSERT INTO geo_features VALUES ('power_sites', 'w11', 'Huntly', 2, '{"fuel": "Coal", "mw": 953}', 'NZL',
                    175.1, -37.6, 175.2, -37.5, '{"type":"Polygon","coordinates":[]}', 'osm_power_sites', 'v1')""")
+    con.execute("""INSERT INTO geo_features VALUES ('pop_grid', '3:174.0:-41.0', '', 3, '{"people": 12000}', '',
+                   174.0, -41.0, 174.0, -41.0, '{"type":"Point","coordinates":[174.0,-41.0]}', 'ghsl_pop', 'v1')""")
+    con.execute("""INSERT INTO history_events (event_id, kind, title, year, lat, lon, deaths, size, source_id, vintage)
+                   VALUES ('h1', 'earthquake', 'Wairarapa earthquake', 1855, -41.3, 175.2, 9, 8.2, 'noaa_hazel', 'v1')""")
     con.close()
     layer_details._cache.clear()
     core.warehouse = Warehouse(str(db))
@@ -195,3 +199,54 @@ def test_power_sites_status(client, tmp_path):
         {"source_id": "osm_power_sites", "status": "error", "error": "osm_power_sites: nothing read this time (the Overpass servers were all busy)"}]}) + "\n")
     got = client.get("/api/v1/power-sites/status").json()
     assert got["state"] == "stuck" and "busy" in got["say"] and got["tries"][0]["status"] == "error"
+
+
+def test_dot_card_power_plant_in_its_country(client):
+    got = client.get("/api/v1/map/card/power_plants", params={"lat": -37.5, "lon": 175.1, "name": "Huntly"}).json()
+    assert got["found"] and got["name"] == "Huntly" and got["country"]["id"] == "NZL"
+    c = got["in_country"]
+    assert c["count"] == 3 and c["size_rank"] == 1 and c["size_of"] == 3
+    assert c["size_share"] == round(100 * 953 / (850 + 953 + 161), 1)
+    mix = c["mix"]
+    assert mix["by"] == "MW" and mix["rows"][0]["name"] == "Coal" and mix["rows"][0]["mine"]
+    assert got["grid_now"] == "NZL"
+    assert client.get("/api/v1/map/card/power_plants", params={"lat": 0, "lon": 0}).json()["found"] is False
+
+
+def test_dot_card_quake_people_history_and_since(client):
+    got = client.get("/api/v1/map/card/earthquakes", params={"lat": -41, "lon": 174, "name": "M 7.8 - Kaikoura"}).json()
+    h = got["hazard"]
+    assert got["name"] == "M 7.8 - Kaikoura"
+    assert h["people"]["count"] == [12000, 12000]
+    assert h["since"]["count"] == 2 and h["since"]["biggest"]["size"] == 5.1
+    assert h["big_near"]["count"] == 1
+    assert h["history"]["count"] == 1 and h["history"]["worst"][0]["year"] == 1855
+    assert "in_country" not in got
+
+
+def test_fire_counts_kept_a_day_at_a_time(client):
+    from worldmodel_api import hazards
+    hazards.keep_fire_counts({"AUS": 10}, "2026-01-01")
+    hazards.keep_fire_counts({"AUS": 12, "NZL": 1}, "2026-01-01")
+    hazards.keep_fire_counts({"AUS": 3}, "2026-01-02")
+    assert hazards.fire_counts() == {"2026-01-01": {"AUS": 12, "NZL": 1}, "2026-01-02": {"AUS": 3}}
+
+
+def test_cable_card_says_what_is_left_if_cut(client):
+    got = client.get("/api/v1/geo/cables/scn").json()
+    assert {r["id"] for r in got["cut"]} == {"AUS", "NZL", "USA"} and all(r["left"] == 0 for r in got["cut"])
+
+
+def test_fire_card_week_against_a_year_before():
+    from datetime import date, timedelta
+
+    from worldmodel_api import dot_card
+    last = date(2027, 2, 10)
+    kept = {(last - timedelta(days=n)).isoformat(): {"AUS": 5} for n in range(7)}
+    kept |= {(last - timedelta(days=365 + n)).isoformat(): {"AUS": 2} for n in range(7)}
+    me = {"lat": -30.0, "lon": 140.0, "entity_id": "AUS"}
+    week = {"countries": {"BRA": 900, "AUS": 300}}
+    got = dot_card._fire_extra(lambda sql, p=None: [], me, week, kept)
+    assert got["week"] == {"count": 300, "rank": 2, "of": 2}
+    assert got["kept"]["this_week"] == 35 and got["kept"]["year_before"] == 14
+    assert dot_card._fire_extra(lambda sql, p=None: [], me, None, {"2027-02-10": {"AUS": 5}})["kept"]["year_before"] is None

@@ -2249,6 +2249,13 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .mc-bars .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-bars .row i { display: block; height: 9px; border-radius: 2px; background: var(--series-1); min-width: 2px; }
 .mc-bars .row b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+.mc-mix .row { display: grid; grid-template-columns: minmax(70px, 38%) minmax(0, 1fr) max-content; gap: 6px; align-items: center; font-size: 12.5px; margin: 2px 0; }
+.mc-mix .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.mc-mix .row i { display: block; height: 9px; border-radius: 2px; background: color-mix(in srgb, var(--series-1) 35%, transparent); min-width: 2px; }
+.mc-mix .row b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+.mc-mix .row.mine span { color: inherit; font-weight: 600; }
+.mc-mix .row.mine i { background: var(--series-1); }
+.mc-mix .row.mine b { font-weight: 700; }
 .mc-rows { width: 100%; font-size: 12.5px; border-collapse: collapse; margin-top: 3px; }
 .mc-rows td, .mc-rows th { padding: 1px 6px 1px 0; text-align: left; }
 .mc-rows .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -89,6 +89,18 @@ def layer_details_items(layer_id: str, country: str | None = Query(None, descrip
                                  min_size=min_size, date_from=date_from, date_to=date_to, box=box, category=category)
 
 
+@api.get("/map/card/{layer_id}")
+def map_dot_card(layer_id: str, lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-540, le=540),
+                 name: str | None = Query(None, description="The dot's name, to pick it among close ones")):
+    """A clicked dot's card on the main map: its country's count and rank, per million people, its size
+    rank and share, the country's mix, others within 10 km; for earthquakes, volcanoes and fires the
+    people nearby and what happened here before. found is false when no item sits at the dot."""
+    from worldmodel_api import dot_card
+
+    lon = ((lon + 180) % 360) - 180
+    return dot_card.card(rows, _layer_key(), layer_id, lat, lon, name, _live_layer, hazards.country_of, hazards.fire_counts)
+
+
 @api.get("/weather/status")
 def weather_status(waves: bool = False):
     """The forecast run the weather layers draw (its steps, colours and keys), and a look for a newer

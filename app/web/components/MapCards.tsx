@@ -447,3 +447,119 @@ export function PlaneNote({ callsign, dest }: { callsign: string | null; dest: {
     </div>
   );
 }
+
+// ----------------------------------------------------------------------------- any counted dot
+type HistoryNear = { count: number; deaths: number; first: number | null;
+  worst: { year: number | null; title: string; deaths: number | null; size: number | null; km: number }[] } | null;
+type DotCardData = {
+  layer: string; found: boolean; one?: string; many?: string; name?: string; size?: number | null; category?: string | null;
+  size_label?: string | null; unit?: string | null; decimals?: number; as_of?: number | null;
+  country?: { id: string; name: string } | null;
+  in_country?: {
+    count: number; rank: number; of: number; per_m: number | null; per_m_mid: number | null; per_m_rank: number | null; per_m_of: number;
+    size_rank?: number; size_of?: number; size_share?: number | null; size_total?: number;
+    mix?: { label: string; by: string; kinds: number; rows: { name: string; count: number; size: number | null; share: number | null; mine: boolean }[] };
+    same_kind?: { count: number; built_mid: number };
+  } | null;
+  nearby?: { km: number; count: number; rows: { name: string; km: number; size: number | null }[] } | null;
+  hazard?: {
+    people?: { km: number[]; count: (number | null)[] };
+    since?: { count: number; km: number; from: string; biggest: { name: string; size: number | null; date: string } | null } | null;
+    big_near?: { count: number; km: number; min: number };
+    quakes_lately?: { count: number; km: number; days: number; biggest: number | null };
+    history?: HistoryNear;
+    week?: { count: number | null; rank: number | null; of: number };
+    kept?: { from: string; days: number; this_week: number | null; year_before: number | null; year_from: string };
+    fighting?: { count: number; km: number; days: number };
+  };
+  grid_now?: string;
+};
+
+const one = (v: number | null | undefined, d = 1) => (typeof v === "number" ? v.toFixed(v >= 10 ? 0 : d) : "–");
+
+// The card under a clicked dot of any counted layer (hospitals, power plants, earthquakes, fires...):
+// where it stands in its country, the country's mix, others close by, and for hazards the people
+// nearby and what happened here before (/map/card/{layer}).
+export function DotCard({ layer, at, name, built }: { layer: string; at: { lng: number; lat: number }; name?: string; built?: unknown }) {
+  const got = useCard<DotCardData>(`/map/card/${encodeURIComponent(layer)}`, { lat: at.lat, lon: at.lng, name });
+  if (!got) return <p className="small muted">Gathering more about it…</p>;
+  const c = got.data;
+  if (!c || !c.found) return got.error ? <p className="small muted">More about it could not be fetched: {got.error}</p> : null;
+  const ic = c.in_country, h = c.hazard, cn = c.country?.name ?? "its country";
+  const unit = c.unit ? ` ${c.unit}` : "";
+  const by = ic?.mix?.by === "count" ? "" : ic?.mix?.by ?? "";
+  const year = typeof built === "number" ? built : typeof built === "string" ? parseInt(built.slice(0, 4), 10) : NaN;
+  const text = () => [
+    `${c.name} (${c.one}${c.country ? `, ${cn}` : ""})`,
+    ic ? `${cn} has ${ic.count} ${c.many}, ${ordinalOf(ic.rank)} of ${ic.of} countries; ${one(ic.per_m)} per million people (middle country ${one(ic.per_m_mid)})` : "",
+    ic?.size_rank ? `${c.size_label}: ${c.size}${unit}, ${ordinalOf(ic.size_rank)} of ${ic.size_of} in ${cn}${ic.size_share != null ? `, ${ic.size_share}% of the listed total` : ""}` : "",
+    ic?.mix ? `${ic.mix.label} in ${cn}: ${ic.mix.rows.map((r) => `${r.name} ${r.share}%`).join(", ")}` : "",
+    h?.people ? `People nearby: ${h.people.km.map((k, i) => `${h.people!.count[i] ?? "?"} within ${k} km`).join(", ")}` : "",
+    h?.history ? `Past events within reach: ${h.history.count}, ${h.history.deaths} deaths; worst ${h.history.worst.map((w) => `${w.year} ${w.title} (${w.deaths ?? 0} deaths)`).join("; ")}` : "",
+  ].filter(Boolean).join("\n");
+  return (
+    <div className="mc mc-dot">
+      {ic && (
+        <div className="mc-tiles">
+          <div><b>{n0(ic.count)}</b><span>{c.many} in {cn}, {ordinalOf(ic.rank)} of {ic.of} countries</span></div>
+          {ic.per_m != null && <div><b>{one(ic.per_m)}</b><span>per million people{ic.per_m_mid != null ? `; middle country ${one(ic.per_m_mid)}` : ""}</span></div>}
+          {ic.size_rank != null && c.size != null && <div><b>{c.size.toLocaleString(undefined, { maximumFractionDigits: c.decimals ?? 0 })}<small>{unit}</small></b>
+            <span>{(c.size_label ?? "size").toLowerCase()}, {ordinalOf(ic.size_rank)} of {ic.size_of} in {cn}{ic.size_share != null ? `; ${ic.size_share}% of its total` : ""}</span></div>}
+          {ic.same_kind && Number.isFinite(year) && <div><b>{year}</b><span>built; most {c.category?.toLowerCase()} {c.many} in {cn} date from about {ic.same_kind.built_mid}</span></div>}
+        </div>
+      )}
+      {ic?.mix && ic.mix.rows.length > 1 && (
+        <Fold title={`By ${ic.mix.label.toLowerCase()} in ${cn}`} side={`${by ? `share of ${by}` : "share of the count"}; bold: this one`} open>
+          <div className="mc-mix">
+            {ic.mix.rows.map((r) => (
+              <div key={r.name} className={r.mine ? "row mine" : "row"}><span title={r.mine ? `${r.name}: this one's kind` : r.name}>{r.name}</span>
+                <i style={{ width: `${Math.max(1, r.share ?? 0)}%` }} /><b>{r.share != null ? `${r.share}%` : "–"}</b></div>))}
+          </div>
+          {ic.mix.kinds > ic.mix.rows.length && <p className="small muted" style={{ margin: "2px 0 0" }}>{ic.mix.kinds - ic.mix.rows.length} smaller {ic.mix.kinds - ic.mix.rows.length === 1 ? "kind" : "kinds"} not shown.</p>}
+        </Fold>
+      )}
+      {h?.people && h.people.count.some((x) => x != null) && (
+        <p className="small" style={{ margin: "4px 0" }}><b>People nearby:</b>{" "}
+          {h.people.km.map((k, i) => `${h.people!.count[i] != null ? compact(h.people!.count[i]!) : "?"} within ${k} km`).join(", ")}
+          <span className="muted"> (population grid, 2025)</span></p>
+      )}
+      {h?.week && h.week.count != null && (
+        <p className="small" style={{ margin: "4px 0" }}><b>{cn} this week:</b> {n0(h.week.count)} fires seen, {ordinalOf(h.week.rank ?? 0)} most of {h.week.of} countries
+          {h.kept && h.kept.this_week != null && h.kept.year_before != null && h.kept.year_before > 0 && (
+            <> · <span className={tone(100 * (h.kept.this_week / h.kept.year_before - 1))}>{pct(100 * (h.kept.this_week / h.kept.year_before - 1))}</span> against the same week last year</>)}.</p>
+      )}
+      {h?.kept && (h.kept.year_before == null) && (
+        <p className="small muted" style={{ margin: "2px 0" }}>Daily fire counts kept since {h.kept.from}; against last year from {h.kept.year_from}.</p>
+      )}
+      {h?.fighting && (
+        <p className="small" style={{ margin: "4px 0" }}><span className="mc-badge bad">fighting nearby</span> {h.fighting.count} events of fighting or unrest within {h.fighting.km} km in the last {h.fighting.days} days: it may not be a wildfire.</p>
+      )}
+      {h?.quakes_lately && (
+        <p className="small" style={{ margin: "4px 0" }}><b>Quakes within {h.quakes_lately.km} km, last {h.quakes_lately.days} days:</b>{" "}
+          {h.quakes_lately.count ? `${h.quakes_lately.count}, biggest magnitude ${one(h.quakes_lately.biggest)}` : "none in the list"}.</p>
+      )}
+      {h?.since && (
+        <p className="small" style={{ margin: "4px 0" }}><b>Since then within {h.since.km} km:</b>{" "}
+          {h.since.count ? <>{n0(h.since.count)} quakes in the list{h.since.biggest ? `, biggest magnitude ${one(h.since.biggest.size)} on ${h.since.biggest.date}` : ""}</> : "none in the list"}.</p>
+      )}
+      {h?.big_near && <p className="small" style={{ margin: "4px 0" }}><b>Magnitude {h.big_near.min} or more within {h.big_near.km} km since 1900:</b> {n0(h.big_near.count)}.</p>}
+      {h?.history && (
+        <Fold title={layer === "volcanoes" ? "Eruptions here before" : "Deadly quakes near here before"}
+          side={`${n0(h.history.count)} kept${h.history.first != null ? ` since ${h.history.first}` : ""}, ${n0(h.history.deaths)} deaths`} open>
+          <table className="mc-rows"><tbody>{h.history.worst.map((w, i) => (
+            <tr key={i}><td className="muted">{w.year ?? "?"}</td><td>{w.title}{layer !== "volcanoes" ? <span className="muted"> {w.km} km away</span> : ""}</td>
+              <td className="n"><b>{w.deaths ? `${n0(w.deaths)} deaths` : w.size != null ? (layer === "volcanoes" ? `VEI ${w.size}` : `M ${w.size}`) : ""}</b></td></tr>))}</tbody></table>
+        </Fold>
+      )}
+      {c.nearby && (
+        <p className="small" style={{ margin: "4px 0" }}><b>{c.nearby.count} more within {c.nearby.km} km:</b>{" "}
+          {c.nearby.rows.map((r) => `${r.name} (${r.km} km)`).join(", ")}{c.nearby.count > c.nearby.rows.length ? "…" : ""}</p>
+      )}
+      {c.as_of && <p className="small muted" style={{ margin: "2px 0" }}>The list was last brought up to date in {c.as_of}: newer ones are missing.</p>}
+      <div className="mc-links small">
+        {c.grid_now && <a href={`/entity/${c.grid_now}#grid_now`}>Grid now in {cn}</a>}
+        <AskButton title={`${c.name} (${c.one})`} entity={c.country?.id} parts={() => [{ key: "dot", kind: "data", label: `${c.name} map card`, text: text() }]} />
+      </div>
+    </div>
+  );
+}
