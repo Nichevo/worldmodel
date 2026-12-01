@@ -2225,3 +2225,35 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .brief-calls-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 6px; }
 .brief-due-list { margin: 4px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; }
 .entity-coming { margin-top: 12px; }
+
+/* Richer map cards (components/MapCards.tsx): a port, a chokepoint, a ship's next port. */
+.map-info:has(.mc) { width: min(400px, calc(100% - 20px)); max-height: 85%; }
+.mc { font-size: 13px; line-height: 1.4; }
+.mc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 2px 0 4px; }
+.mc-badge { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.mc-badge.bad { background: color-mix(in srgb, var(--div-neg-3) 14%, transparent); color: var(--div-neg-3); }
+.mc-badge.good { background: color-mix(in srgb, #2b8a3e 14%, transparent); color: #2b8a3e; }
+.mc-badge.plain { background: var(--surface-2); color: var(--ink-2); }
+.mc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 5px; margin: 5px 0; }
+.mc-tiles > div { background: var(--surface-2); border-radius: 6px; padding: 4px 7px; display: flex; flex-direction: column; }
+.mc-tiles b { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.15; }
+.mc-tiles b small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.mc-tiles span { font-size: 11.5px; color: var(--ink-2); line-height: 1.25; }
+.mc-chart { display: block; width: 100%; height: 70px; margin-top: 4px; }
+.mc-cap { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.mc-cap i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 3px 0 6px; opacity: .6; }
+.mc-sec { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 5px; }
+.mc-sec > summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.mc-sec > summary .muted { margin-left: auto; font-size: 12px; text-align: right; }
+.mc-bars .row { display: grid; grid-template-columns: minmax(70px, 38%) minmax(0, 1fr) max-content; gap: 6px; align-items: center; font-size: 12.5px; margin: 2px 0; }
+.mc-bars .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-bars .row i { display: block; height: 9px; border-radius: 2px; background: var(--series-1); min-width: 2px; }
+.mc-bars .row b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+.mc-rows { width: 100%; font-size: 12.5px; border-collapse: collapse; margin-top: 3px; }
+.mc-rows td, .mc-rows th { padding: 1px 6px 1px 0; text-align: left; }
+.mc-rows .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc .down { color: var(--div-neg-3); } .mc .up { color: #2b8a3e; }
+.mc-call { display: flex; gap: 8px; align-items: center; background: color-mix(in srgb, var(--series-7) 9%, transparent); border-radius: 6px; padding: 4px 7px; margin: 4px 0; }
+.mc-call b { color: var(--series-7); font-size: 15px; }
+.mc-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.mc-next { margin-top: 6px; }

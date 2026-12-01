@@ -133,3 +133,50 @@ def test_ship_days(client):
     assert g["gale"] == {**g["gale"], "calls": 1, "late_pct": 100.0, "stay_median_h": 40.0}
     assert g["strike"]["calls"] == 1 and g["calm"]["calls"] == 1 and g["calm"]["late_pct"] == 0.0
     assert port_causes.ship_days(main.rows, 0.0, 0.0, calls) is None  # no PortWatch port near
+
+
+def test_port_and_chokepoint_cards(client, tmp_path):
+    con = duckdb.connect(str(tmp_path / "w.duckdb"))
+    today = date.today()
+    start = today - timedelta(days=today.weekday() + 7 * 60)
+    weeks = []
+    for i in range(60):
+        w = start + timedelta(days=7 * i)
+        v = 100.0 if i < 56 else 80.0  # the last four weeks 20% down
+        weeks.append(("port", "port1", "CAN", w, v, None, 100.0, v / 100))
+    con.executemany("INSERT INTO traffic_weekly VALUES (?, ?, ?, ?, ?, ?, ?, ?)", weeks)
+    con.execute("INSERT INTO port_cause_weeks VALUES ('port1', 'CAN', ?, 80, 100, 20, 0, 0, 2, 0, 0, 0, 'weather')",
+                [start + timedelta(days=7 * 58)])
+    con.execute("INSERT INTO port_links VALUES ('port1', 'port2', 2.0, 9000, 0.2, 'portwatch', 'v1')")
+    con.executemany("INSERT INTO chokepoint_traffic VALUES ('chokepoint9', 'Test Strait', ?, ?, ?, 0, 0, 0, 1000, 'portwatch', 'v1')",
+                    [(today - timedelta(days=d), 40.0 if d < 300 else 80.0, 10.0 if d < 300 else 20.0) for d in range(0, 420)])
+    con.close()
+    predictions.save({"question": "Will BC ports strike?", "kind": "binary", "chance": 0.3, "who_kind": "app",
+                      "due": "2027-09-30", "strike_key": "ca_ilwu_bcmea"})
+    c = client.get("/api/v1/transport/card/port/port1").json()
+    assert c["name"] == "Vancouver (BC)" and c["now"]["vs_normal"] == -20.0 and len(c["weeks"]) == 48
+    assert c["why"]["days"] == {"wind": 2} and c["bands"][-1]["cause"] == "weather"
+    assert c["links"][0]["name"] == "Prince Rupert" and c["links"][0]["share"] == 20.0
+    assert c["strike"]["id"] == "ca_ilwu_bcmea" and c["strike"]["call"]["chance"] == 0.3
+    assert c["goods"] is None and c["live"] is None  # nothing kept for these: left out
+    near = client.get("/api/v1/transport/card/near", params={"lat": 49.3, "lon": -123.11}).json()
+    assert near["id"] == "port1" and near["km"] < 2
+    assert client.get("/api/v1/transport/card/near", params={"lat": 0, "lon": 0}).json() is None
+    k = client.get("/api/v1/transport/card/chokepoint/chokepoint9", params={"name": "Test Strait"}).json()
+    assert k["name"] == "Test Strait" and k["now"]["now"] == 40.0 and k["now"]["change"] == -50.0
+    assert {r["kind"] for r in k["by_kind"]} == {"container", "tankers", "dry_bulk", "cargo", "capacity"}
+    assert k["weeks"] and k["leans"] == []
+
+
+def test_port_card_live_part():
+    import time
+
+    from worldmodel_api import port_card
+    now = time.time()
+    hist = {"port": {"id": "NZTRG", "name": "Tauranga", "list": True}, "days": 90,
+            "summary": {"arrivals": 10, "arr_late": 3, "arr_early": 1, "stay_median_h": 38.0, "in_port_now": 2},
+            "coming": [{"ship": "A", "arr_now": now + 3600, "arr_late_h": 5}, {"ship": "B", "arr_now": now + 7200, "arr_late_h": 0},
+                       {"ship": "C", "arr_now": now + 5 * 86400}]}
+    got = port_card.live_part(hist)
+    assert got["on_time_pct"] == 60 and got["due_count"] == 2 and got["due_late"] == 1 and got["due"][0]["ship"] == "A"
+    assert port_card.live_part({"port": None}) is None
