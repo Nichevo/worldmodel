@@ -413,3 +413,15 @@ def test_towns_biggest_first_and_more_closer_in(client):
     assert near["features"][1]["properties"]["capital"] == "national"
     far = client.get("/api/v1/geo/towns", params={"zoom": 1}).json()
     assert far["least"] == 300_000 and [f["properties"]["name"] for f in far["features"]] == ["Auckland"]
+
+
+def test_chokepoints_for_ship_coverage(client, monkeypatch):
+    from worldmodel_api import journeys, main
+
+    feat = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [32.4, 30.6]},
+            "properties": {"id": "chokepoint1", "name": "Suez Canal", "daily": 70.0}}
+    monkeypatch.setattr(journeys, "_layer", lambda q, layer_id: [feat] if layer_id == "chokepoints" else [])
+    journeys._index.pop("chokepoints", None)
+    got = journeys.chokepoints(main.rows)
+    assert got[0]["name"] == "Suez Canal" and got[0]["daily"] == 30.0 and got[0]["as_of"]  # the last 30 days, not the yearly figure
+    journeys._index.pop("chokepoints", None)

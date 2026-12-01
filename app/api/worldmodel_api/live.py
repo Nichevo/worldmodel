@@ -53,6 +53,8 @@ PLANE_EVERY_ANON = 180.0  # without one: anonymous users get about 400 credits a
 SHIP_KEEP = 20 * 60    # seconds a ship's last position is shown
 SHIP_IDLE = 5 * 60     # the socket closes after this long without a request
 MAX_SHIPS = 4000
+COVER_EVERY = 300.0    # seconds between checks of how many ships are heard near each chokepoint
+QUIET_EVERY = 60.0     # seconds between workings-out of where the quiet (faded) ships are
 
 
 def _lon(v: float) -> float:
@@ -796,6 +798,10 @@ class Ships:
         self.ow_got = 0                      # ships taken from Open Waters since the app started
         self.ow_note: str | None = None
         self._filled: dict | None = None     # mmsi -> when its history was last filled in
+        self._quiet: tuple | None = None     # (when, days, [(mmsi, last seen, feature)]): quiet ships, whole world
+        self._quiet_busy = False
+        self.chokepoints_fn = None   # () -> chokepoints with ships a day (journeys.chokepoints), set by the API at start
+        self._cover: tuple[float, list] | None = None
 
     @property
     def ow(self):
@@ -979,6 +985,9 @@ class Ships:
                 note = f"Ships are collected for {label} only; change the area in Settings > Transport. {note}"
         if quiet:
             note = f"{note} Also {len(quiet):,} ships not heard lately, drawn faded (Settings > Transport)."
+        thin = [c for c in self.coverage(now) if c["thin"] and inside(c["lon"], c["lat"], bx)]
+        if thin:
+            note = f"{note} {coverage_words(thin)}"
         source = "aisstream.io"
         if ow:
             source = "aisstream.io + Open Waters AIS" if self.key() else "Open Waters AIS"
@@ -987,6 +996,8 @@ class Ships:
                 note = f"{note} {self.ow_note}"
         out = {"type": "FeatureCollection", "features": feats, "count": len(feats), "source": source, "note": note,
                "collecting": collecting, "quiet": len(quiet)}
+        if thin:
+            out["coverage"] = thin
         if ow and self.ow.error:
             out["warning"] = self.ow.error
         if updating and not self.error:
@@ -1007,7 +1018,7 @@ class Ships:
         total = len(feats)
         if zoom is not None and self.settings().get("ships_thin", True):
             feats = thin_ships(feats, zoom)
-        feats = feats[:MAX_SHIPS]
+        feats = even_cap(feats, MAX_SHIPS)
         for f in feats:
             p = f["properties"]
             for k in ("imo", "kind", "seen", "via"):
@@ -1032,7 +1043,7 @@ class Ships:
             found = self.store.at(when, bx, self.area()[1] if every else None, every + WORLD_LISTEN if every else 0)
         except Exception as exc:  # noqa: BLE001 - shown on the map
             return {"type": "FeatureCollection", "features": [], "count": 0, "error": f"Could not read saved ships ({exc.__class__.__name__})."}
-        feats = [_ship_feature(v, self.store.details) for v in found][:MAX_SHIPS]
+        feats = even_cap([_ship_feature(v, self.store.details) for v in found], MAX_SHIPS)
         when_txt = time.strftime("%d %b %Y %H:%M", time.localtime(when))
         return {"type": "FeatureCollection", "features": feats, "count": len(feats), "source": "aisstream.io (saved)",
                 "note": f"Ships as saved at {when_txt}" + ("" if feats else ": none saved for this area and time"), "at": int(when)}
@@ -1077,44 +1088,109 @@ class Ships:
             out["error"] = error
         return out
 
+    def coverage(self, now: float) -> list[dict]:
+        """How well ships are heard at each shipping chokepoint: IMF PortWatch's ships a day through it
+        (counted from satellite AIS, which this app has no free source for) against the ships this app
+        heard within about a degree (100 km) of it over the last day. Under half: `thin`, most ships
+        there are missing from the map because no free receiver hears them, not because none sail.
+        Worked out at most every COVER_EVERY."""
+        if self.chokepoints_fn is None:
+            return []
+        if self._cover and 0 <= now - self._cover[0] < COVER_EVERY:
+            return self._cover[1]
+        try:
+            points = self.chokepoints_fn() or []
+        except Exception:  # noqa: BLE001 - no chokepoints loaded yet
+            points = []
+        cells: collections.Counter = collections.Counter()
+        with self.lock:
+            for d in self.store.details.values():
+                lat, lon = d.get("lat"), d.get("lon")
+                if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and (d.get("last_seen") or 0) >= now - 86400:
+                    cells[(math.floor(lat), math.floor(lon))] += 1
+            for v in self.ships.values():  # heard lately but not yet in the saved details (not collecting)
+                if "lat" in v and v.get("id") not in self.store.details and now - v.get("seen", 0) <= 86400:
+                    cells[(math.floor(v["lat"]), math.floor(v["lon"]))] += 1
+        out = []
+        for c in points:
+            la, lo = math.floor(c["lat"]), math.floor(c["lon"])
+            heard = sum(cells[(la + i, lo + j)] for i in (-1, 0, 1) for j in (-1, 0, 1))
+            out.append({**c, "heard_day": heard, "thin": heard < 0.5 * c["daily"]})
+        self._cover = (now, out)
+        return out
+
     def quiet_ships(self, bx: list, live_ids: set, now: float) -> list[dict]:
         """Ships not heard for a while (up to ships_quiet_days, 0: none), drawn faded: moved on along
         the way by sea to the port they named, at their last speed, when that port and way are known;
-        else at the last spot heard. Properties quiet (hours since heard) and estimated."""
+        else at the last spot heard. Properties quiet (hours since heard) and estimated.
+
+        Where every quiet ship is is worked out for the whole world at most once a QUIET_EVERY (in
+        the background after the first time), and each map answer only picks those in its window:
+        working it out on every answer took seconds with tens of thousands of saved ships, and a map
+        moved several times in a row stacked those answers up behind each other."""
         days = float(self.settings().get("ships_quiet_days", 3) or 0)
         if days <= 0:
             return []
-        index = {}
-        if self.ports_fn is not None:
-            try:
-                index = self.ports_fn()
-            except Exception:  # noqa: BLE001 - no ports loaded yet: last spots only
-                index = {}
-        from worldmodel_api.journeys import going_to
-        from worldmodel_api.seapath import sea_path_soon
-
-        cut = now - days * 86400
         with self.lock:
-            olds = [(m, d) for m, d in self.store.details.items()
-                    if m not in live_ids and isinstance(d.get("lat"), (int, float)) and isinstance(d.get("lon"), (int, float)) and cut <= (d.get("last_seen") or 0) <= now - SHIP_KEEP]
+            got = self._quiet
+            fresh = got is not None and got[1] == days and now - got[0] < QUIET_EVERY and now >= got[0]
+            start = not fresh and not self._quiet_busy and got is not None and got[1] == days
+            if start:
+                self._quiet_busy = True
+        if got is None or got[1] != days:
+            got = self._quiet_work(days, now)
+        elif start:
+            threading.Thread(target=self._quiet_work, args=(days, now), daemon=True, name="quiet-ships").start()
         out = []
-        for mmsi, d in olds:
-            lon, lat, est, there = d["lon"], d["lat"], False, False
-            sog, hours = d.get("speed_kn"), (now - d["last_seen"]) / 3600
-            port = going_to(d, index, None, now)["port"] if index and d.get("destination") else None
-            if port and port.get("lon") is not None and isinstance(sog, (int, float)) and sog >= 2:
-                sea = sea_path_soon(lon, lat, port["lon"], port["lat"])
-                if sea and len(sea["coords"]) >= 2:
-                    lon, lat, there = along(sea["coords"], sog * hours)
-                    est = True
-            if not inside(lon, lat, bx):
+        for mmsi, last_seen, f in got[2]:
+            lon, lat = f["geometry"]["coordinates"]
+            if mmsi in live_ids or not now - days * 86400 <= last_seen <= now - SHIP_KEEP or not inside(lon, lat, bx):
                 continue
-            f = _ship_feature({"id": mmsi, "lat": round(lat, 4), "lon": round(lon, 4), "name": d.get("name"), "imo": d.get("imo"),
-                               "kind": d.get("kind"), "seen": d["last_seen"], "length_m": d.get("length_m"),
-                               "speed_kn": sog, "heading": d.get("heading")})
-            f["properties"].update(quiet=round(hours, 1), estimated=est, at_port=there)
-            out.append(f)
+            g = {"type": "Feature", "geometry": f["geometry"], "properties": dict(f["properties"])}
+            g["properties"]["quiet"] = round((now - last_seen) / 3600, 1)
+            out.append(g)
         return out
+
+    def _quiet_work(self, days: float, now: float) -> tuple:
+        """Every quiet ship's spot now (see quiet_ships), kept as (when, days, [(mmsi, last seen, feature)])."""
+        try:
+            index = {}
+            if self.ports_fn is not None:
+                try:
+                    index = self.ports_fn()
+                except Exception:  # noqa: BLE001 - no ports loaded yet: last spots only
+                    index = {}
+            from worldmodel_api.journeys import going_to
+            from worldmodel_api.seapath import sea_path_soon
+
+            cut = now - days * 86400
+            with self.lock:
+                olds = [(m, dict(d)) for m, d in self.store.details.items()
+                        if isinstance(d.get("lat"), (int, float)) and isinstance(d.get("lon"), (int, float)) and cut <= (d.get("last_seen") or 0) <= now - SHIP_KEEP / 2]
+            feats = []
+            for mmsi, d in olds:
+                lon, lat, est, there = d["lon"], d["lat"], False, False
+                sog, hours = d.get("speed_kn"), (now - d["last_seen"]) / 3600
+                port = None
+                if index and d.get("destination") and isinstance(sog, (int, float)) and sog >= 2:
+                    port = going_to(d, index, None, now)["port"]
+                if port and port.get("lon") is not None:
+                    sea = sea_path_soon(lon, lat, port["lon"], port["lat"])
+                    if sea and len(sea["coords"]) >= 2:
+                        lon, lat, there = along(sea["coords"], sog * hours)
+                        est = True
+                f = _ship_feature({"id": mmsi, "lat": round(lat, 4), "lon": round(lon, 4), "name": d.get("name"), "imo": d.get("imo"),
+                                   "kind": d.get("kind"), "seen": d["last_seen"], "length_m": d.get("length_m"),
+                                   "speed_kn": sog, "heading": d.get("heading")})
+                f["properties"].update(estimated=est, at_port=there)
+                feats.append((mmsi, d["last_seen"], f))
+            got = (now, days, feats)
+            with self.lock:
+                self._quiet = got
+            return got
+        finally:
+            with self.lock:
+                self._quiet_busy = False
 
     def port_near(self, lon: float, lat: float, within_km: float = 15) -> dict | None:
         """The World Port Index port nearest a stopped ship, if one is within_km (ports_fn is set by
@@ -1777,6 +1853,42 @@ def thin_ships(feats: list[dict], zoom: float) -> list[dict]:
         if k not in best or rank(f["properties"]) > rank(best[k]["properties"]):
             best[k] = f
     return list(best.values())
+
+
+def coverage_words(thin: list[dict]) -> str:
+    """The map's words for chokepoints where far fewer ships are heard than sail through."""
+    parts = []
+    for c in thin[:3]:
+        when = f" in the 30 days to {c['as_of'][:10]}" if c.get("as_of") else ""
+        parts.append(f"{c['name']}: about {round(c['daily']):,} ships a day pass{when} (IMF PortWatch), "
+                     f"but only {c['heard_day']:,} were heard near it in the last day")
+    return ("Few ships heard here. " + "; ".join(parts) + ". Free AIS receivers (aisstream.io, Open Waters) barely "
+            "reach these waters, so most ships there are missing from the map, not missing from the sea. "
+            "The Radar ship spots layer shows ships seen from space (some days old).")
+
+
+def even_cap(feats: list[dict], most: int, cell: float = 5.0) -> list[dict]:
+    """At most `most` ships, taken in turn from each square of `cell` degrees, so that when there are
+    too many a quiet sea (one ship in the Red Sea) keeps its ships and a busy one (thousands off
+    China) gives up some. Before, the first `most` were kept, and ships from the areas read last
+    (Open Waters' gap areas, the faded ones) were the ones left out."""
+    if len(feats) <= most:
+        return feats
+    groups: dict[tuple, list[dict]] = {}
+    for f in feats:
+        lon, lat = f["geometry"]["coordinates"]
+        groups.setdefault((int((lon + 180) // cell), int((lat + 90) // cell)), []).append(f)
+    out: list[dict] = []
+    lists = list(groups.values())
+    i = 0
+    while len(out) < most:
+        lists = [g for g in lists if len(g) > i]
+        if not lists:
+            break
+        for g in lists[: most - len(out)]:
+            out.append(g[i])
+        i += 1
+    return out
 
 
 def _ship_feature(v: dict, details: dict | None = None) -> dict:

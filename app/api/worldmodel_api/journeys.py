@@ -78,6 +78,27 @@ def ports(q: Q) -> dict:
     return _cached("ports", build)
 
 
+def chokepoints(q: Q) -> list[dict]:
+    """Shipping chokepoints (IMF PortWatch) with where they are and ships through them a day over the
+    last 30 days, for the Ships layer's check of how well this app hears ships there."""
+    def build() -> dict:
+        from worldmodel_api import transport
+
+        try:
+            recent = {c["id"]: c for c in transport.chokepoints(q)}
+        except Exception:  # noqa: BLE001 - no traffic table yet: the layer's yearly figure
+            recent = {}
+        out = []
+        for f in _layer(q, "chokepoints"):
+            p, (lon, lat) = f.get("properties") or {}, f["geometry"]["coordinates"]
+            r = recent.get(p.get("id")) or {}
+            daily = r.get("now") or p.get("daily")
+            if daily:
+                out.append({"id": p.get("id"), "name": p.get("name"), "lon": lon, "lat": lat, "daily": daily, "as_of": r.get("as_of")})
+        return {"list": out}
+    return _cached("chokepoints", build)["list"]
+
+
 def match_port(dest: str | None, index: dict) -> dict | None:
     """The port a ship's typed destination names, if one can be told: the part after the last
     '>' (some crews type FROM>TO), as a UN/LOCODE or a port name."""

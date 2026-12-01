@@ -61,6 +61,7 @@ async def lifespan(_app: FastAPI):
         from worldmodel_api import journeys, live, osint
 
         live.SHIPS.ports_fn = lambda: journeys.ports(rows)
+        live.SHIPS.chokepoints_fn = lambda: journeys.chokepoints(rows)
         live.SHIPS.start()
         live.PLANES.start()
 

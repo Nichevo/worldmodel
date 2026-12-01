@@ -44,8 +44,12 @@ TRACK_POINTS = 1000  # most positions Open Waters gives in one track answer
 GAP_AREAS = {
     "Persian Gulf": (48.0, 23.0, 57.0, 30.5),
     "Gulf of Oman and Arabian Sea": (55.0, 17.0, 65.0, 26.0),
-    "Red Sea and Suez": (32.0, 20.0, 40.0, 30.0),
-    "Gulf of Aden and Bab el-Mandeb": (40.0, 10.0, 50.0, 17.0),
+    # The Red Sea end to end: before, 17-20 N (Port Sudan, Massawa) and the Bab el-Mandeb side of the
+    # southern Red Sea west of 40 E were in no area, and the canal's north end only in the Mediterranean one.
+    "Suez Canal and Gulf of Suez": (31.8, 27.5, 34.0, 31.7),
+    "Red Sea north and Gulf of Aqaba": (33.5, 20.0, 40.0, 29.7),
+    "Red Sea south and Bab el-Mandeb": (37.0, 12.0, 43.6, 20.0),
+    "Gulf of Aden": (43.0, 10.0, 52.0, 16.0),
     "Eastern Mediterranean": (28.0, 30.0, 36.0, 37.0),
 }
 

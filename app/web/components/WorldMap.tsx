@@ -44,6 +44,17 @@ import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 if (typeof window !== "undefined") maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
 
 type Value = { entity_id: string; value: number; status: string };
+
+// Ships: chokepoints in view where far fewer ships are heard than IMF PortWatch counts passing
+// (free AIS receivers barely reach the Red Sea, for one), said so the gap isn't read as an empty sea.
+type Coverage = { name: string; daily: number; heard_day: number };
+function coverageNote(fc: GeoJSON.FeatureCollection): string {
+  const cov = (fc as { coverage?: Coverage[] }).coverage;
+  if (!cov?.length) return "";
+  const parts = cov.slice(0, 3).map((c) => `${c.name} about ${Math.round(c.daily).toLocaleString()} a day pass, ${c.heard_day.toLocaleString()} heard in the last day`);
+  return `. Few ships heard here (${parts.join("; ")}): free AIS receivers barely reach these waters, so most ships are missing from the map, not from the sea. Radar ship spots shows ships seen from space.`;
+}
+
 export type PickEvent = { shift: boolean; double: boolean; lngLat: [number, number] };
 // Caps a popup card's height to the room between its point and the map's edge (at least 140px).
 // A layer's filter (hidden kinds); a plane layer's flag-and-logo badges follow it too.
@@ -1125,7 +1136,7 @@ export default function WorldMap({
             error: fc.error ? String(fc.error) : !fc.features.length && fc.note ? String(fc.note) : undefined } }));
           const legend = LAYER_STYLE[id].legend;
           const note = fc.error ? `${legend}: ${fc.error}`
-            : style.fetch === "live" ? `${legend}: ${fc.features.length.toLocaleString()} in view${fc.thinned ? ` (${fc.thinned.toLocaleString()} more close together left out while zoomed out: zoom in to see them, or Settings > Transport)` : ""}${!fc.features.length && fc.note ? ` (${fc.note})` : ""}`
+            : style.fetch === "live" ? `${legend}: ${fc.features.length.toLocaleString()} in view${fc.thinned ? ` (${fc.thinned.toLocaleString()} more close together left out while zoomed out: zoom in to see them, or Settings > Transport)` : ""}${!fc.features.length && fc.note ? ` (${fc.note})` : coverageNote(fc)}`
             : id === "port_pressure" ? (fc.features.length ? `Ports against normal: ${asOf?.from ?? ""} to ${asOf?.as_of ?? ""}` : "Ports against normal: none stored yet (a refresh and rebuild fill it)")
             : style.timed ? `Fighting and unrest: ${fc.features.length.toLocaleString()}${fc.capped ? " biggest" : ""} in view${fc.note ? ` (${fc.note})` : ""}`
             : fc.loaded === false && fc.note ? `${legend}: ${fc.note}` : "";
