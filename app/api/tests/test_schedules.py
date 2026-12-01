@@ -136,6 +136,10 @@ def test_ships_table_gets_on_time(tmp_path, monkeypatch):
     board = c.get("/api/v1/live/schedules").json()
     assert board["rows"][0]["name"] == "CAPE SERRAT" and board["rows"][0]["id"] == 111 and board["rows"][0]["port"] == "Tauranga"
     assert c.get("/api/v1/live/schedules/reliability").json()["lines"] == []
+    assert [p["id"] for p in c.get("/api/v1/live/ports").json()["ports"]] == ["NZTRG"]
+    port = c.get("/api/v1/live/ports/NZTRG").json()
+    assert port["port"]["name"] == "Tauranga" and port["coming"][0]["ship"] == "CAPE SERRAT" and port["summary"]["calls"] == 0
+    assert c.get("/api/v1/live/ports/NZXXX").status_code == 404 and c.get("/api/v1/live/ports/a%20b").status_code == 400
 
 
 def test_australian_port_lists_parse():
@@ -281,3 +285,44 @@ def test_voyage_over_once_seen_arriving_and_leaving(tmp_path):
     assert st["voyage_done"]["port"] == "Auckland" and st["measured_by"] is None and st["estimate"] is None
     s.note_eta(5, "NZ TRG", "01/12 07:30 UTC", now=arr + 33 * 3600)  # a new destination: a new voyage
     assert s.status(5, {"imo": 9300001, "name": "X"}, {}, None, now=arr + 34 * 3600)["voyage_done"] is None
+
+
+def test_port_history_late_on_time_and_time_in_port(tmp_path):
+    """Auckland: one ship booked and seen arriving 30 h late, leaving 20 h late (stayed 14 h); one
+    booked and on time, stayed a day; one with no booking, seen only over AIS, came from Tauranga.
+    Summary, weeks, lines and where they came from add up; the coming call is kept apart."""
+    s = Schedules(tmp_path)
+    akl = {"name": "Auckland", "country": "New Zealand", "locode": "NZ AKL"}
+    trg = {"name": "Tauranga", "country": "New Zealand", "locode": "NZTRG"}
+    a1, d1 = NOW - 10 * 86400, NOW - 9 * 86400 - 12 * 3600
+    s.record_bookings("auckland", [{"name": "MAERSK ONE", "imo": 1000001, "arrival": a1, "departs": d1, "state": "expected"}], now=a1 - 3 * 86400)
+    s.note_stop(1, akl, now=a1 + 30 * 3600)
+    s.note_move(1, now=d1 + 20 * 3600)
+    a2, d2 = NOW - 5 * 86400, NOW - 4 * 86400
+    s.record_bookings("auckland", [{"name": "SWIRE TWO", "imo": 1000002, "arrival": a2, "departs": d2, "state": "expected"}], now=a2 - 3 * 86400)
+    s.note_stop(2, akl, now=a2 + 3600)
+    s.note_move(2, now=d2 + 3600)
+    s.note_stop(3, trg, now=NOW - 4 * 86400)
+    s.note_move(3, now=NOW - 3.5 * 86400)
+    s.note_stop(3, akl, now=NOW - 3 * 86400)
+    s.note_move(3, now=NOW - 2 * 86400)
+    s.record_bookings("auckland", [{"name": "MAERSK ONE", "imo": 1000001, "arrival": NOW + 2 * 86400, "departs": NOW + 3 * 86400,
+                                    "state": "expected"}], now=NOW - 3600)
+    ships = {1: {"name": "MAERSK ONE", "imo": 1000001}, 2: {"name": "SWIRE TWO", "imo": 1000002}, 3: {"name": "PLAIN THREE", "imo": None}}
+    h = s.port_history("NZAKL", 30, ships, now=NOW)
+    assert h["port"]["id"] == "NZAKL" and h["port"]["list"]
+    sm = h["summary"]
+    assert sm["calls"] == 3 and sm["ships"] == 3 and sm["arrivals"] == 2 and sm["arr_late"] == 1 and sm["arr_by_port"] == 2
+    assert sm["departures"] == 2 and sm["dep_late"] == 0 and sm["late_in"] == 1 and sm["late_in_late_out"] == 0
+    assert sm["stays"] == 3 and sm["stay_median_h"] == 24 and sm["stay_max_h"] == 24
+    assert [r["ship"] for r in h["calls"]] == ["PLAIN THREE", "SWIRE TWO", "MAERSK ONE"]
+    assert h["calls"][0]["came_from"] == "Tauranga" and h["calls"][0]["arr_late_h"] is None
+    assert [r["ship"] for r in h["coming"]] == ["MAERSK ONE"]
+    assert sum(w["calls"] for w in h["weeks"]) == 3 and sum(w["late"] for w in h["weeks"]) == 1
+    lines = {x["name"]: x for x in h["lines"]}
+    assert lines["Maersk"]["late"] == 1 and lines["Swire"]["on_time"] == 1 and lines["Other or not told"]["measured"] == 0
+    # a shorter window keeps only the latest calls; the port list counts its arrivals
+    assert s.port_history("NZAKL", 4, ships, now=NOW)["summary"]["calls"] == 1
+    seen = {p["id"]: p for p in s.ports_seen(30, now=NOW)}
+    assert seen["NZAKL"]["calls"] == 3 and seen["NZAKL"]["list"] and seen["NZTRG"]["calls"] == 1
+    assert s.port_history("NZXXX", 30, ships, now=NOW)["port"] is None

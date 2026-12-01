@@ -960,12 +960,22 @@ class Schedules:
         without a list are measured on arrival only, against the ship's own first ETA there (there is
         no booked departure to compare). Late or early means more than a day either way, as for arrivals."""
         now = now or time.time()
+        rows = self._call_rows(mmsi, imo, name, now)
+        return {"calls": rows[-20:], "summary": _punctuality_summary(rows), "now": _now_line(rows, now)}
+
+    def _call_rows(self, mmsi: int | None, imo: int | None, name: str | None, now: float,
+                   by_ship: dict[str, list[str]] | None = None) -> list[dict]:
+        """Every call of one ship, oldest first, with its arrival and departure against the booking
+        (see punctuality). by_ship (ship id -> booking keys) skips the search through every port's list."""
         rows: list[dict] = []
         used: set[int] = set()
-        for key, calls in self.bookings.items():
-            if key.split("|", 1)[1] not in ({str(imo)} if imo else set()) | ({_key(name)} if name else set()):
-                continue
-            for b in calls:
+        idents = ({str(imo)} if imo else set()) | ({_key(name)} if name else set())
+        if by_ship is None:
+            keys = [k for k in self.bookings if k.split("|", 1)[1] in idents]
+        else:
+            keys = sorted({k for i in idents for k in by_ship.get(i, ())})
+        for key in keys:
+            for b in self.bookings.get(key, []):
                 vers = b.get("versions") or []
                 arr_first = vers[0][1] if vers else b["first"][1]
                 dep_first = next((v[2] for v in vers if len(v) > 2 and v[2]), None) or b.get("departs")
@@ -1020,7 +1030,115 @@ class Schedules:
             r["dep_state"] = _late_state(r["dep_late_h"]) if r["dep_at"] else ("expected_" + _late_state(r["dep_late_h"]) if r["dep_late_h"] is not None else None)
             # time made up (negative) or lost (positive) in port: how much later it left than it arrived, against the booking
             r["in_port_h"] = _h((r["dep_late_h"] - r["arr_late_h"]) * 3600) if r["dep_late_h"] is not None and r["arr_late_h"] is not None and r["arr_at"] else None
-        return {"calls": rows[-20:], "summary": _punctuality_summary(rows), "now": _now_line(rows, now)}
+        return rows
+
+    # ------------------------------------------------------------------ one port's history
+    def ports_seen(self, days: float = 400, now: float | None = None) -> list[dict]:
+        """Every port where we saw a cargo ship stop or a port list booked one, busiest first."""
+        now = now or time.time()
+        cut = now - days * DAY
+        out: dict[str, dict] = {}
+        with self.lock:
+            seen = [(m, c) for m, calls in self.calls.items() for c in calls]
+            booked = [b for calls in self.bookings.values() for b in calls]
+        for m, c in seen:
+            if c["arrived"] < cut:
+                continue
+            pid = port_id(c["port"])
+            if not pid:
+                continue
+            p = out.setdefault(pid, {"id": pid, "name": c["port"].get("name"), "country": c["port"].get("country"),
+                                     "locode": c["port"].get("locode"), "calls": 0, "ships": set(), "last": 0, "list": False})
+            p["calls"] += 1
+            p["ships"].add(m)
+            p["last"] = max(p["last"], c["arrived"])
+        lists = {_key(x["locode"]): x for x in PORT_LISTS.values()}
+        listed: dict[str, int] = {}
+        for b in booked:
+            pid = _key(b["locode"])
+            x = lists.get(pid, {})
+            p = out.setdefault(pid, {"id": pid, "name": b["port"], "country": x.get("country"), "locode": b["locode"],
+                                     "calls": 0, "ships": set(), "last": 0, "list": True})
+            p["list"], p["name"] = True, b["port"]  # the port's own name over the World Port Index's
+            got = b.get("arrived_at")
+            if got and cut <= got <= now:
+                listed[pid] = listed.get(pid, 0) + 1
+                p["last"] = max(p["last"], got)
+        # a port with a list: its own count of arrivals when that is more than we saw over AIS
+        rows = [{**p, "ships": len(p["ships"]), "calls": max(p["calls"], listed.get(p["id"], 0))} for p in out.values()]
+        return sorted(rows, key=lambda p: (-p["calls"], p["name"] or ""))
+
+    def port_history(self, pid: str, days: float = 90, ships: dict[int, dict] | None = None, now: float | None = None) -> dict:
+        """One port's calls by the cargo ships we followed there, each arrival and departure against
+        what was first booked (the port's own list where it has one, else the ship's first ETA, which
+        measures arrivals only), with how long each stayed, and what that adds up to: late against on
+        time, time in port, week by week, by line and by where the ships came from."""
+        now = now or time.time()
+        ships = ships or {}
+        pid = _key(pid)
+        cut = now - days * DAY
+        by_imo = {d.get("imo"): m for m, d in ships.items() if d.get("imo")}
+        with self.lock:
+            calls = {m: list(v) for m, v in self.calls.items()}
+            bookings = {k: list(v) for k, v in self.bookings.items()}
+        by_ship: dict[str, list[str]] = {}
+        for k in bookings:
+            by_ship.setdefault(k.split("|", 1)[1], []).append(k)
+        # the ships to look at: seen stopping here, or booked in this port's list
+        who: dict[str, tuple[int | None, int | None, str | None]] = {}
+        port = None
+        for m, cs in calls.items():
+            here = [c for c in cs if port_id(c["port"]) == pid]
+            if here:
+                port = port or here[-1]["port"]
+                d = ships.get(m, {})
+                who[f"m{m}"] = (m, d.get("imo"), d.get("name"))
+        for k, bs in bookings.items():
+            if _key(k.split("|", 1)[0]) != pid or not bs:
+                continue
+            b = bs[-1]
+            port = {"name": b["port"], "locode": b["locode"], "country": next((x["country"] for x in PORT_LISTS.values() if x["locode"] == b["locode"]), None)}
+            m = by_imo.get(b.get("imo"))
+            ident = f"m{m}" if m else f"i{b.get('imo') or _key(b['name'])}"
+            if ident not in who:
+                who[ident] = (m, b.get("imo"), (ships.get(m) or {}).get("name") if m else b["name"])
+        if port is None:
+            return {"port": None, "days": days, "calls": [], "coming": [], "summary": _port_summary([]), "weeks": [], "lines": [], "came_from": []}
+        rows, coming, done = [], [], set()
+        for m, imo, name in who.values():
+            for r in self._call_rows(m, imo, name, now, by_ship):
+                if port_id({"locode": r.get("locode"), "name": r["port"]}) != pid:
+                    continue
+                at = r["arr_at"] or r["arr_now"] or 0
+                tag = (m or imo or name, round(at / 3600))
+                if tag in done:
+                    continue
+                done.add(tag)
+                d = ships.get(m, {}) if m else {}
+                ln = line_of(name or d.get("name"))
+                r = {**r, "ship": name or d.get("name") or (str(m) if m else None), "id": m, "imo": imo or d.get("imo"),
+                     "line": ln[0] if ln else None, "came_from": r.get("prev") or self._came_from(calls.get(m, []), r["arr_at"], pid),
+                     "went_to": r.get("next") if r.get("dep_at") else None}
+                if r["stage"] == "coming":
+                    if at <= now + 14 * DAY:
+                        coming.append(r)
+                elif at >= cut:
+                    rows.append(r)
+        rows.sort(key=lambda r: -(r["arr_at"] or r["arr_now"] or 0))
+        coming.sort(key=lambda r: r["arr_now"] or 0)
+        return {"port": {"id": pid, "name": port.get("name"), "country": port.get("country"), "locode": port.get("locode"),
+                         "list": any(_key(x["locode"]) == pid for x in PORT_LISTS.values())},
+                "days": days, "since": min((r["arr_at"] or r["arr_now"] for r in rows), default=None),
+                "summary": _port_summary(rows), "weeks": _port_weeks(rows), "lines": _port_groups(rows, "line", "Other or not told"),
+                "came_from": _port_groups(rows, "came_from", "Not seen"), "calls": rows[:400], "coming": coming[:60]}
+
+    @staticmethod
+    def _came_from(cs: list[dict], arrived: float | None, pid: str) -> str | None:
+        """The port a ship called at before a call here, from the calls we saw."""
+        if not arrived:
+            return None
+        before = [c for c in cs if c["arrived"] < arrived - 3600 and port_id(c["port"]) != pid]
+        return (before[-1]["port"].get("name") or before[-1]["port"].get("locode")) if before else None
 
     def _voyage_done(self, mmsi: int, v: dict | None, now: float) -> dict | None:
         """The call that ended this voyage: the ship stopped at the port its destination names (the
@@ -1074,6 +1192,89 @@ def _punctuality_summary(rows: list[dict]) -> dict:
         "late_in": len(late_in), "late_in_late_out": sum(1 for r in late_in if r["dep_late_h"] > ON_TIME_H),
         "in_port_avg_h": avg(stays),
     }
+
+
+def port_id(port: dict) -> str:
+    """A port's id: its UN/LOCODE without spaces, else its name in capitals (letters and digits)."""
+    return _key(port.get("locode")) or (f"N{_key(port.get('name'))}" if _key(port.get("name")) else "")
+
+
+def _median(xs: list[float]) -> float | None:
+    if not xs:
+        return None
+    xs = sorted(xs)
+    n = len(xs)
+    return round(xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2, 1)
+
+
+def _pct(xs: list[float], q: float) -> float | None:
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return round(xs[min(len(xs) - 1, int(q * len(xs)))], 1)
+
+
+def _port_summary(rows: list[dict]) -> dict:
+    """A port's calls added up: arrivals and departures late, on time or early, and time in port."""
+    arr = [r for r in rows if r["arr_at"] and r["arr_late_h"] is not None]
+    dep = [r for r in rows if r["dep_at"] and r["dep_late_h"] is not None]
+    both = [r for r in arr if r["dep_at"] and r["dep_late_h"] is not None]
+    late_in = [r for r in both if r["arr_late_h"] > ON_TIME_H]
+    stays = [r["stay_h"] for r in rows if r.get("stay_h") is not None and r["stay_h"] >= 0]
+    booked = [r["stay_booked_h"] for r in rows if r.get("stay_booked_h") is not None and r["stay_booked_h"] > 0]
+    made = [r["in_port_h"] for r in rows if r.get("in_port_h") is not None]
+    avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else None  # noqa: E731
+    count = lambda rs, k, f: sum(1 for r in rs if f(r[k]))  # noqa: E731
+    return {
+        "calls": len(rows), "ships": len({r["id"] or r["imo"] or r["ship"] for r in rows}),
+        "in_port_now": sum(1 for r in rows if r["stage"] == "in_port"), "missed": sum(1 for r in rows if r["stage"] == "missed"),
+        "arrivals": len(arr), "arr_late": count(arr, "arr_late_h", lambda h: h > ON_TIME_H), "arr_early": count(arr, "arr_late_h", lambda h: h < -ON_TIME_H),
+        "arr_avg_h": avg([r["arr_late_h"] for r in arr]), "arr_median_h": _median([r["arr_late_h"] for r in arr]),
+        "arr_by_port": sum(1 for r in arr if r["by"] == "port"), "arr_by_ship": sum(1 for r in arr if r["by"] == "ship"),
+        "departures": len(dep), "dep_late": count(dep, "dep_late_h", lambda h: h > ON_TIME_H), "dep_early": count(dep, "dep_late_h", lambda h: h < -ON_TIME_H),
+        "dep_avg_h": avg([r["dep_late_h"] for r in dep]), "dep_median_h": _median([r["dep_late_h"] for r in dep]),
+        "stays": len(stays), "stay_avg_h": avg(stays), "stay_median_h": _median(stays), "stay_p90_h": _pct(stays, 0.9),
+        "stay_max_h": max(stays) if stays else None, "stay_booked_avg_h": avg(booked), "in_port_avg_h": avg(made),
+        "late_in": len(late_in), "late_in_late_out": sum(1 for r in late_in if r["dep_late_h"] > ON_TIME_H),
+    }
+
+
+def _port_weeks(rows: list[dict]) -> list[dict]:
+    """Calls by week (weeks start Monday, UTC): how many arrived late, on time or early, how many
+    could not be measured, and the median time in port."""
+    weeks: dict[int, dict] = {}
+    for r in rows:
+        at = r["arr_at"] or r["arr_now"]
+        if not at:
+            continue
+        d = datetime.fromtimestamp(at, timezone.utc)
+        start = int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp() - d.weekday() * DAY)
+        w = weeks.setdefault(start, {"week": start, "calls": 0, "late": 0, "on_time": 0, "early": 0, "unmeasured": 0, "stays": []})
+        w["calls"] += 1
+        st = _late_state(r["arr_late_h"]) if r["arr_at"] else None
+        w[st or "unmeasured"] += 1
+        if r.get("stay_h") is not None and r["stay_h"] >= 0:
+            w["stays"].append(r["stay_h"])
+    out = []
+    for k in sorted(weeks):
+        w = weeks[k]
+        out.append({**{x: w[x] for x in w if x != "stays"}, "stay_median_h": _median(w["stays"])})
+    return out
+
+
+def _port_groups(rows: list[dict], field: str, other: str) -> list[dict]:
+    """Calls grouped by line or by the port before: how many, on time on arrival, average late, median stay."""
+    g: dict[str, list[dict]] = {}
+    for r in rows:
+        g.setdefault(r.get(field) or other, []).append(r)
+    out = []
+    for name, rs in g.items():
+        arr = [r["arr_late_h"] for r in rs if r["arr_at"] and r["arr_late_h"] is not None]
+        stays = [r["stay_h"] for r in rs if r.get("stay_h") is not None and r["stay_h"] >= 0]
+        out.append({"name": name, "calls": len(rs), "measured": len(arr), "on_time": sum(1 for h in arr if abs(h) <= ON_TIME_H),
+                    "late": sum(1 for h in arr if h > ON_TIME_H), "avg_late_h": round(sum(arr) / len(arr), 1) if arr else None,
+                    "stay_median_h": _median(stays)})
+    return sorted(out, key=lambda x: (-x["calls"], x["name"]))[:30]
 
 
 def _now_line(rows: list[dict], now: float) -> dict | None:
