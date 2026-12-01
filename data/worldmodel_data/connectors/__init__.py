@@ -63,6 +63,7 @@ from worldmodel_data.connectors.renewables import GlobalRenewablesWatch
 from worldmodel_data.connectors.power import Gridfinder, OSMPowerSites, WRIPowerPlants
 from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
 from worldmodel_data.connectors.weapons import SeshatMilitary
+from worldmodel_data.connectors.port_weather import PortWeather
 from worldmodel_data.connectors.sectors import BACI, FAOSTAT, IEAEV, ANZCommodityPrices, FAOFoodPrices, PinkSheet, USGSMinerals, WorldMiningData
 from worldmodel_data.connectors.wellbeing import ILOHours, NatixisGRI, RemoteLifeWork, WalkFreeGSI, WIDGender
 from worldmodel_data.connectors.cycles import CyclesCurated
@@ -87,7 +88,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     CLDRLanguages, Glottolog, COWReligion, PewReligion, CrisisHistory, IEAData,
     Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards, WikidataHeritage, OSMHistoricSites, SeshatMilitary,
     KoppenBeck, BerkeleyEarth, PSMSL, UNSDG, NDGAIN, GRIIS, IUCNRedList, EPPOPests, WAHISOutbreaks, WDPA, NatureCurated,
-    PortWatch, NYFedGSCPI, UNCTADPortCalls, StatsNZPortTrade, EurostatPortGoods, DfTPortFreight, CensusPortTrade,
+    PortWatch, PortWeather, NYFedGSCPI, UNCTADPortCalls, StatsNZPortTrade, EurostatPortGoods, DfTPortFreight, CensusPortTrade,
     BITRESeaFreight, WorldPortIndex, ShippingLanes, OurAirports, AirportTraffic, EurostatWaterways,
     TAICInquiries, TransportCurated,
     UNESCOHeritage, UNTourism, WEFTTDI, NZTourism, HydroSHEDS, Waterways, SubmarineCables, GEMInfrastructure, NERailways, NFDHRailFreight,

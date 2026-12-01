@@ -1,5 +1,5 @@
 """Transport and networks tables: geo_features, port_traffic, port_daily, port_links,
-port_disruptions, chokepoint_traffic and airport_traffic, made by the build from src.raw_<table> (the latest vintage of each
+port_disruptions, port_weather, chokepoint_traffic and airport_traffic, made by the build from src.raw_<table> (the latest vintage of each
 source; see connectors/transport.py and networks.py). Country codes become entity ids."""
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ DDL = {
     "port_goods": ("port_key VARCHAR, port_name VARCHAR, port_id VARCHAR, kind VARCHAR, entity_id VARCHAR, period DATE, "
                    "freq VARCHAR, direction VARCHAR, goods VARCHAR, goods_name VARCHAR, partner_id VARCHAR, tonnes DOUBLE, "
                    "value DOUBLE, currency VARCHAR, source_id VARCHAR, vintage VARCHAR"),
+    "port_weather": "port_id VARCHAR, day DATE, gust_kmh DOUBLE, rain_mm DOUBLE, wave_m DOUBLE, source_id VARCHAR, vintage VARCHAR",
     "airport_traffic": ("airport VARCHAR, name VARCHAR, entity_id VARCHAR, year INTEGER, passengers DOUBLE, freight_t DOUBLE, "
                         "source_id VARCHAR, vintage VARCHAR"),
 }
@@ -72,6 +73,10 @@ def compute(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
         SELECT a.airport, a.name, c.entity_id, a.year, a.passengers, a.freight_t, a.source_id, a.vintage
         FROM src.raw_airport_traffic a LEFT JOIN {ISO3} c ON c.iso3 = a.country_code
         QUALIFY row_number() OVER (PARTITION BY a.airport, a.year ORDER BY a.vintage DESC) = 1""")
+    con.execute("""INSERT INTO port_weather
+        SELECT port_id, day, gust_kmh, rain_mm, wave_m, source_id, vintage FROM src.raw_port_weather
+        WHERE port_id IS NOT NULL AND day IS NOT NULL
+        QUALIFY row_number() OVER (PARTITION BY port_id, day ORDER BY vintage DESC) = 1""")
     _port_goods(con)
     return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in DDL}
 

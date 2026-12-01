@@ -23,7 +23,7 @@ import duckdb
 from worldmodel_contract import SCHEMA_VERSION, catalogue
 from worldmodel_contract.schema import TABLES
 from worldmodel_data import (__version__, cities, crowd_tables, episodes, gates, history, hospitals, layer_tables, nature_tables, network_tables,
-                             osint_tables, port_pressure, stepcache)
+                             osint_tables, port_causes, port_pressure, stepcache)
 from worldmodel_data.config import Paths
 from worldmodel_data.vintage_store import (CITY_COLUMNS, CITY_VALUE_COLUMNS, EVENT_COLUMNS, HISTORY_COLUMNS, LAYER_COLUMNS, PLACE_COLUMNS, TEXT_COLUMNS,
                                           VintageStore, now_utc)
@@ -169,6 +169,19 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"OSINT detail: {osn['conflict_events']:,} located events, {osn['war_losses']:,} loss "
                                               f"totals, {osn['war_areas']:,} front-line days, {osn['sanction_listings']:,} sanctions "
                                               f"listings, {osn['military_strength']:,} military figures, {osn['arms_deals']:,} arms deals"))
+                try:
+                    pc = port_causes.compute(con)
+                except Exception as exc:  # noqa: BLE001 -- a slip here must not stop the build
+                    log.warning("port slowdown causes left out of this build: %s", exc)
+                    for t in ("port_strikes", "port_cause_weeks"):
+                        con.execute(f"DROP TABLE IF EXISTS {t}")
+                    con.execute(port_causes.STRIKES_DDL)
+                    con.execute(port_causes.WEEKS_DDL)
+                    pc = {}
+                if any(pc.values()):
+                    checks.append(gates.Check("port_causes:computed", "networks", "info",
+                                              f"Port slowdowns: {pc['port_strikes']:,} port strikes ({pc['strike_impacts']:,} measured), "
+                                              f"{pc['port_cause_weeks']:,} port weeks set beside strikes, storms, weather and holidays"))
                 lay = layer_tables.compute(con)
                 if lay:
                     checks.append(gates.Check("layer_items:loaded", "map layers", "info",

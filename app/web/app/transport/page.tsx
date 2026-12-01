@@ -15,21 +15,24 @@ import { RoutesTable } from "@/components/Routes";
 import CongestionView from "@/components/Congestion";
 import { GoodsView } from "@/components/GoodsByPort";
 import { BiggestHits, Patterns, PressureMapWeeks, PressureView } from "@/components/PortPressure";
+import { CausesCard, StrikeWatchView } from "@/components/PortCauses";
 import { ChokeBars, HeadStrip, PortMultiples, useKeys } from "@/components/PageLook";
 import { api, type ChokepointSeries, type HeadTileData, type TransportPage } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { useSettings } from "@/lib/settings";
 
 // Transport and trade routes: sea (ports, chokepoints, lanes), air, rail and rivers, the
 // networks under it all (undersea cables, pipelines), accidents, and one country.
 
-type Tab = "sea" | "pressure" | "goods" | "air" | "routes" | "congestion" | "rivers" | "rail" | "networks" | "whatif" | "accidents" | "country";
-const TABS: [Tab, string][] = [["sea", "Sea"], ["pressure", "Port pressure"], ["goods", "Goods by port"], ["air", "Air"], ["routes", "Routes flown"], ["congestion", "Congestion"], ["rivers", "Rivers and canals"], ["rail", "Rail"], ["networks", "Cables and pipelines"], ["whatif", "What if it's cut"],
+type Tab = "sea" | "pressure" | "strikes" | "goods" | "air" | "routes" | "congestion" | "rivers" | "rail" | "networks" | "whatif" | "accidents" | "country";
+const TABS: [Tab, string][] = [["sea", "Sea"], ["pressure", "Port pressure"], ["strikes", "Strike watch"], ["goods", "Goods by port"], ["air", "Air"], ["routes", "Routes flown"], ["congestion", "Congestion"], ["rivers", "Rivers and canals"], ["rail", "Rail"], ["networks", "Cables and pipelines"], ["whatif", "What if it's cut"],
   ["accidents", "Accidents"], ["country", "One country"]];
 const INTRO: Record<Exclude<Tab, "country">, string> = {
   sea: "About 80% of world trade by volume goes by sea, and much of it through a few straits and canals. When one is blocked (the Ever Given in Suez in 2021, Houthi attacks in the Red Sea from late 2023, drought at Panama in 2023) ships take weeks longer and freight costs jump everywhere.",
   pressure: "How busy each port and strait is against its own normal for that time of year, week by week since 2019 (IMF PortWatch ship calls from satellite tracking). Storms, quakes, strikes and wars show as dips; the backlog is the ships that did not come, and recovery is when calls get back to 90% of normal. PortWatch has no queue or waiting times, so time in port comes from UNCTAD (yearly, by country).",
+  strikes: "When port workers' agreements run out, and how likely a strike or lockout is. Port strikes are rarer than storms but cost far more: the 2024 US East and Gulf Coast strike stopped three days of calls at 14 ports, and British Columbia's 13-day strike in 2023 held up about C$10 billion of trade by one business group's estimate. Most come when an agreement has run out and bargaining has stalled, so the end dates give fair warning.",
   goods: "What goes in and out of each port: the kinds of goods and the countries they come from or go to, from national statistics. New Zealand (Stats NZ, monthly, value and tonnes, sea ports and airports), Europe's main ports (Eurostat, quarterly tonnes by type of cargo), the UK's major ports (Department for Transport, yearly), US ports (Census Bureau, monthly, by ship) and Australia's ten biggest ports (BITRE, yearly totals only).",
   air: "Air carries few goods by weight but about a third of world trade by value, and most long trips by people. Passengers and freight by country, and the busiest airports where their figures are stored.",
   routes: "Every route flown between airports, from OpenSky's list of every flight its receivers heard (asked once a day for the day before, kept two years). Lines are thicker for more flights a day; click an airport to see where its flights go, or a route for its airlines, planes and how it has changed. The table lists the busiest routes, or country pairs, against the weeks before or a year ago.",
@@ -41,7 +44,7 @@ const INTRO: Record<Exclude<Tab, "country">, string> = {
   accidents: "Air, sea and rail accidents (from Wikidata; New Zealand's TAIC inquiries where saved) and road deaths per person. Settings > Transport sets how many deaths an accident needs to be listed.",
 };
 const MAP_LAYERS: Record<string, string[]> = {
-  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
+  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], strikes: [], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
   networks: ["cables", "cable_landings", "gas_pipelines", "oil_pipelines", "lng_terminals"], accidents: [],
 };
 
@@ -72,6 +75,7 @@ function ChokepointChart({ id, name }: { id: string; name: string }) {
 function TransportView() {
   const router = useRouter();
   const params = useSearchParams();
+  const settings = useSettings();
   // "land" was the old combined Rivers and rail tab; old links open Rivers and canals.
   const [tab, setTab] = useState<Tab>(params.get("tab") === "land" ? "rivers" : (params.get("tab") as Tab) || "sea");
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
@@ -93,7 +97,7 @@ function TransportView() {
   const loaded = (ids: string[]) => ids.filter((i) => p.loaded[i]).length;
   const notLoaded = <p>Nothing stored for this yet. It comes with <code>.\refresh.bat</code> (switches in <Link href="/settings#transport">Settings: Transport</Link>);
     files saved by hand are listed on <Link href="/data">Data status</Link>.</p>;
-  const ids = tab === "networks" || tab === "whatif" || tab === "country" || tab === "pressure" || tab === "goods" || tab === "congestion" || tab === "routes" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
+  const ids = tab === "networks" || tab === "whatif" || tab === "country" || tab === "pressure" || tab === "strikes" || tab === "goods" || tab === "congestion" || tab === "routes" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
   const cp = p.chokepoints.find((c) => c.id === choke);
   return (
     <div className="grid sector-page">
@@ -146,6 +150,7 @@ function TransportView() {
           {tab === "pressure" ? (
             <>
               <PressureView initial={params.get("place") ?? undefined} />
+              <CausesCard focus={params.get("place")?.startsWith("port:") ? params.get("place")!.slice(5) : undefined} />
               <BiggestHits />
               <Patterns />
             </>
@@ -153,6 +158,8 @@ function TransportView() {
           {tab === "congestion" ? <CongestionView part={params.get("part") ?? undefined} airport={params.get("airport") ?? undefined}
             site={params.get("site") ?? undefined} feed={params.get("feed") ?? undefined} /> : null}
           {tab === "routes" ? <RoutesTable /> : null}
+          {tab === "strikes" ? (settings.strike_watch ? <StrikeWatchView />
+            : <div className="card"><p className="small">Strike watch is off in <Link href="/settings">Settings</Link> &gt; Transport.</p></div>) : null}
           {tab === "goods" ? <GoodsView initial={params.get("port") ?? undefined} /> : null}
           {tab === "air" && p.airports.length ? (
             <div className="card"><h3>Busiest airports stored</h3><table className="small"><thead><tr><th>Airport</th><th className="num">Passengers</th><th className="num">Freight (t)</th><th className="num">Year</th></tr></thead>
@@ -170,7 +177,7 @@ function TransportView() {
           {tab === "accidents" ? (
             <div className="card"><h3>Air, sea and rail accidents ({p.min_deaths}+ deaths)</h3><AccidentList rows={p.accidents} limit={300} /></div>
           ) : null}
-          {ids.length || !["networks", "whatif", "pressure", "goods", "congestion"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
+          {ids.length || !["networks", "whatif", "pressure", "strikes", "goods", "congestion"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
         </>
       )}
     </div>

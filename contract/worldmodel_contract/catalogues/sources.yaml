@@ -2116,6 +2116,21 @@
   standing: 5
   definition: exploratory
 
+- id: port_weather
+  name: Weather at ports (daily gusts, rain and waves since 2019)
+  short_name: Open-Meteo port weather
+  publisher: Open-Meteo (ERA5 reanalysis from ECMWF Copernicus; marine archive)
+  url: https://open-meteo.com/en/docs/historical-weather-api
+  licence: CC BY 4.0 (Open-Meteo data); free for non-commercial use
+  licence_url: https://open-meteo.com/en/license
+  commercial_use: false
+  cadence: Read daily in small parts (a port's year at a time, newest first) until every port is filled, then topped up
+  attribution: "Weather data by Open-Meteo.com (CC BY 4.0), from ERA5 (Copernicus Climate Change Service)."
+  status: active
+  default_rank: 5
+  standing: 4
+  definition: exploratory
+
 - id: nyfed_gscpi
   name: Global Supply Chain Pressure Index (Federal Reserve Bank of New York)
   short_name: NY Fed supply chain pressure

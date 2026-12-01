@@ -114,11 +114,15 @@ def _col(header: list, *names: str, exact: bool = False) -> int | None:
 NAGER = "https://date.nager.at/api/v3"
 
 
+PAST_FROM = 2019
+
+
 class NagerHolidays(Connector):
     source_id = "nager_holidays"
     switch = "holidays_fetch"
     keeps_files = True
     fetch_every_days = 90
+    fetch_version = 2  # past years from 2019 too
     pause_seconds = 0.4
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -133,9 +137,12 @@ class NagerHolidays(Connector):
             raise ConnectorError(f"nager_holidays: the country list answered HTTP {r.status_code}")
         codes = [c.get("countryCode") for c in r.json() if c.get("countryCode")]
         this = date.today().year
+        prev = self.last_vintage_dir(raw_dir)
+        kept = {p.name for p in prev.glob("holidays_*.json")} if prev else set()
         got = 0
         for i, cc in enumerate(codes):
-            for y in (this, this + 1):
+            # past years from 2019 once (kept with the files), for setting port weeks beside holidays
+            for y in [*(y for y in range(PAST_FROM, this) if f"holidays_{y}_{cc}.json" not in kept), this, this + 1]:
                 if got:
                     time.sleep(self.pause_seconds)
                 try:

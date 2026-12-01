@@ -14,6 +14,26 @@ import { cssVar } from "@/lib/colors";
 // stayed, and what that adds up to: late against on time week by week, time in port, by line
 // and by the port the ships came from. Our own sample, not the port's official figures.
 
+// Ships that arrived on gale or big-swell days, or during a strike, against calmer days (the port's
+// weather from Port pressure's PortWatch port nearest it). Shown once there are calls on rough days.
+function WeatherDays({ h }: { h: History }) {
+  const w = h.weather;
+  if (!w || !w.weather_days) return null;
+  const g = Object.fromEntries(w.groups.map((x) => [x.kind, x]));
+  if (!(g.gale?.calls || g.strike?.calls)) return null;
+  return (
+    <div style={{ marginTop: 8 }}>
+      <h3 className="small" style={{ margin: "8px 0 2px" }}>On rough days and strike days</h3>
+      <table className="small"><thead><tr><th>Arrived on</th><th className="num">Calls</th><th className="num">Arrived late</th><th className="num">Median time in port</th></tr></thead>
+        <tbody>{w.groups.filter((x) => x.calls).map((x) => (
+          <tr key={x.kind}><td>{x.name}</td><td className="num">{x.calls}</td><td className="num">{x.late_pct == null ? "—" : `${Math.round(x.late_pct)}%`}</td>
+            <td className="num">{dur(x.stay_median_h)}</td></tr>))}</tbody></table>
+      <p className="caption">The day each ship arrived (UTC) against the weather at {w.port.name} kept for Port pressure (Open-Meteo, {w.port.km} km away) and the strikes kept there.
+        Late is more than a day after booked. Few calls on rough days make a shaky comparison.</p>
+    </div>
+  );
+}
+
 export type PortSeen = { id: string; name: string | null; country: string | null; locode: string | null; calls: number; ships: number; last: number; list: boolean };
 type HCall = {
   ship: string | null; id: number | null; imo: number | null; line: string | null; came_from: string | null; went_to: string | null;
@@ -36,6 +56,8 @@ type History = {
   days: number; since: number | null; summary: Summary; on: boolean;
   weeks: { week: number; calls: number; late: number; on_time: number; early: number; unmeasured: number; stay_median_h: number | null }[];
   lines: Group[]; came_from: Group[]; calls: HCall[]; coming: HCall[];
+  weather?: { port: { id: string; name: string | null; km: number }; weather_days: number;
+    groups: { kind: "strike" | "gale" | "calm"; name: string; calls: number; late_pct: number | null; stay_median_h: number | null }[] } | null;
 };
 
 const PERIODS: [number, string][] = [[30, "30 days"], [90, "90 days"], [365, "a year"], [3650, "all kept"]];
@@ -225,6 +247,7 @@ export default function PortHistory({ openShip, initial = "" }: { openShip: (id:
             <GroupTable title="By line" note="Line" rows={h.lines} />
           </div>
           <GroupTable title="By the port they came from" note="Came from" rows={h.came_from} />
+          <WeatherDays h={h} />
           {h.coming.length > 0 && (
             <details className="small" style={{ marginTop: 8 }}><summary>Booked in the next 2 weeks ({h.coming.length})</summary>
               <table className="small"><thead><tr><th>Ship</th><th>Due</th><th>Booking so far</th><th>Leaves</th><th>From</th></tr></thead>

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.18.0"
+SCHEMA_VERSION = "1.19.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -363,6 +363,34 @@ TABLES: dict[str, Table] = {
             "counts to the first of two weeks back within 10% (empty if not within 26 weeks), catchup_pct is the "
             "busiest week after. clear is false when the place is too small (under 20 calls a week) or the fall is "
             "under 20%. curve is JSON: the ratio to expected for weeks -4 to +16. Absent before 1.16.0."),
+        Table("port_weather", {
+            "port_id": "VARCHAR", "day": "DATE", "gust_kmh": "DOUBLE", "rain_mm": "DOUBLE", "wave_m": "DOUBLE",
+            "source_id": "VARCHAR", "vintage": "VARCHAR",
+        }, ("port_id", "day"),
+            "Weather at each port a day (source port_weather, Open-Meteo's history from ERA5 and its marine "
+            "archive): the highest wind gust (km/h), the rain (mm) and the highest wave height (m, empty inland or "
+            "where the marine archive has none). For your key countries' ports and the world's busiest, from 2019. "
+            "port_id is the IMF PortWatch port. Absent before 1.19.0."),
+        Table("port_strikes", {
+            "strike_id": "VARCHAR", "origin": "VARCHAR", "port_id": "VARCHAR", "port_name": "VARCHAR",
+            "entity_id": "VARCHAR", "start_date": "DATE", "end_date": "DATE", "kind": "VARCHAR", "title": "VARCHAR",
+            "approx": "BOOLEAN", "ref": "VARCHAR",
+        }, ("strike_id", "port_id"),
+            "Made by the build: port strikes and lockouts, one row per port reached. origin is list (typed in, "
+            "port_labour.yaml) or acled (strikes and protests by dock and port workers within 20 km of the port, "
+            "days a week or less apart joined into one). kind is strike, partial or lockout. port_id is the IMF "
+            "PortWatch port. Absent before 1.19.0."),
+        Table("port_cause_weeks", {
+            "port_id": "VARCHAR", "entity_id": "VARCHAR", "week": "DATE", "value": "DOUBLE", "normal": "DOUBLE",
+            "lost": "DOUBLE", "strike_days": "INTEGER", "storm_days": "INTEGER", "wind_days": "INTEGER",
+            "swell_days": "INTEGER", "rain_days": "INTEGER", "holiday_days": "INTEGER", "cause": "VARCHAR",
+        }, ("port_id", "week"),
+            "Made by the build: each port's week (from traffic_weekly) with what was going on there: days of strike "
+            "or lockout (port_strikes), of a storm, quake or flood PortWatch tracked (port_disruptions), of gusts of "
+            "60 km/h or more, waves of 4 m or more and rain of 50 mm or more (port_weather), and of national public "
+            "holidays. lost is the calls short of normal (0 when at or above). cause is the first of strike, storm, "
+            "weather, holiday that applies, else none. A description of what coincided, not proof of cause. Absent "
+            "before 1.19.0."),
         Table("airport_traffic", {
             "airport": "VARCHAR", "name": "VARCHAR", "entity_id": "VARCHAR", "year": "INTEGER", "passengers": "DOUBLE",
             "freight_t": "DOUBLE", "source_id": "VARCHAR", "vintage": "VARCHAR",

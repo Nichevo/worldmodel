@@ -298,6 +298,43 @@ def weapons() -> dict:
 
 
 @lru_cache
+def port_labour() -> dict:
+    """Port strikes and port labour agreements typed in from news (port_labour.yaml): {kinds,
+    strikes: [{id, title, country, kind, start, end, approx, ports, ref}], agreements: [{id, name,
+    employer, union, country, ports, end (date text or None), status, past: [{ended, strike}], ref,
+    search}]}. Dates come back as YYYY-MM-DD text."""
+    data = _yaml("port_labour.yaml") or {}
+    kinds = dict(data.get("kinds") or {})
+    strikes = []
+    for s in data.get("strikes", []):
+        s = dict(s)
+        if s["kind"] not in kinds:
+            raise ValueError(f"port_labour.yaml: strike {s['id']} has unknown kind {s['kind']}")
+        s["start"], s["end"] = str(s["start"]), str(s.get("end") or s["start"])
+        if s["end"] < s["start"]:
+            raise ValueError(f"port_labour.yaml: strike {s['id']} ends before it starts")
+        s["approx"] = bool(s.get("approx", False))
+        s["ports"] = [str(p) for p in s.get("ports") or []]
+        strikes.append(s)
+    statuses = {"settled", "bargaining", "ballot", "notice", "expired"}
+    agreements = []
+    for a in data.get("agreements", []):
+        a = dict(a)
+        if a.get("status", "settled") not in statuses:
+            raise ValueError(f"port_labour.yaml: agreement {a['id']} has unknown status {a['status']}")
+        a["status"] = a.get("status") or "settled"
+        a["end"] = str(a["end"]) if a.get("end") else None
+        a["ports"] = [str(p) for p in a.get("ports") or []]
+        a["past"] = [{**p, "ended": str(p["ended"]), "strike": bool(p.get("strike"))} for p in a.get("past") or []]
+        agreements.append(a)
+    ids = [x["id"] for x in strikes + agreements]
+    if len(ids) != len(set(ids)):
+        raise ValueError("port_labour.yaml: ids must be unique")
+    return {"kinds": kinds, "strikes": sorted(strikes, key=lambda s: s["start"]),
+            "agreements": sorted(agreements, key=lambda a: a["end"] or "9999")}
+
+
+@lru_cache
 def eras() -> dict:
     """Era names for the map's history mode by region (eras.yaml): {"eras": {region: [{from, to,
     name}]}, "boxes": {region: [[west, south, east, north]]}} for regions picked before history.yaml's."""

@@ -19,7 +19,7 @@ from worldmodel_data.port_pressure import impact, normal_series
 from worldmodel_data.vintage_store import VintageStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SOURCES = ("un_wpp", "portwatch", "nyfed_gscpi", "unctad_port_calls", "world_port_index", "shipping_lanes", "ourairports", "airport_traffic",
+SOURCES = ("un_wpp", "portwatch", "port_weather", "nyfed_gscpi", "unctad_port_calls", "world_port_index", "shipping_lanes", "ourairports", "airport_traffic",
            "eurostat_waterways", "taic_inquiries", "unesco_heritage", "un_tourism", "wef_ttdi", "nz_tourism",
            "hydrosheds", "waterways", "submarine_cables", "gem_infrastructure", "ne_railways", "nfdh_rail_freight")
 
@@ -420,3 +420,17 @@ def test_port_pressure_impacts_redone_when_only_events_change(tmp_path):
     got = port_pressure.compute(c, cache)
     assert cache.reused == ["port_pressure_weeks"] and got["traffic_impacts"] == 2
     assert got["traffic_weekly"] == first["traffic_weekly"]
+
+
+def test_port_weather_and_causes(built):
+    _, con = built
+    w = dict(((r[0].isoformat()), r[1:]) for r in con.execute(
+        "SELECT day, gust_kmh, rain_mm, wave_m FROM port_weather WHERE port_id = 'port2'").fetchall())
+    assert len(w) == 366 and w["2024-06-14"] == (95.0, 72.0, 5.2)
+    wk = {r[0].isoformat(): r[1:] for r in con.execute(
+        "SELECT week, wind_days, swell_days, rain_days, storm_days, cause, lost FROM port_cause_weeks WHERE port_id = 'port2'").fetchall()}
+    # the cyclone week: three gusty days, two of big waves, one of heavy rain, and four days of PortWatch's cyclone (storm wins)
+    assert wk["2024-06-10"][:5] == (3, 2, 1, 4, "storm")
+    assert wk["2024-09-02"][0] == 1 and wk["2024-09-02"][4] == "weather"
+    assert all(v[5] >= 0 for v in wk.values())
+    assert con.execute("SELECT count(*) FROM port_strikes").fetchone()[0] == 0  # none typed in for these ports

@@ -203,6 +203,11 @@ TABLE_NOTES: dict[str, dict[str, tuple[str, str]]] = {
         "cargo": ("Other cargo ships", "ships"),
         "capacity": ("Capacity of the ships through", "tonnes"),
     },
+    "port_weather": {
+        "gust_kmh": ("Strongest wind gust", "km/h, ERA5 reanalysis"),
+        "rain_mm": ("Rain", "mm a day"),
+        "wave_m": ("Highest waves", "m, significant wave height"),
+    },
     "port_daily": {
         "general_cargo": ("General cargo ships", "calls"),
         "roro": ("Ro-ro ships", "calls"),
