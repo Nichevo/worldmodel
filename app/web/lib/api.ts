@@ -388,6 +388,7 @@ export type Settings = {
   map_quake_min: number; // the Earthquakes map layer shows quakes of at least this magnitude
   map_hospitals_unsized: boolean; // ... and well-known hospitals with no bed count
   map_hospitals_all: boolean; // the Hospitals layer shows every hospital from every list (the two above apply when off)
+  map_city_card: boolean; // a city dot on the main map opens a short card first (else straight to the city page)
   map_place_icons: boolean; // a symbol in each port, airport, hospital ... dot once zoomed in a little
   map_site_outlines: boolean; // zoomed in, those places' grounds from the map detail tinted in the layer's colour
   map_real_size: boolean; // zoomed in close, those places drawn about their real size over the site

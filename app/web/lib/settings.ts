@@ -122,6 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   map_hospitals_unsized: false,
   map_hospitals_all: true,
   map_place_icons: true,
+  map_city_card: true,
   map_real_size: false,
   map_site_outlines: true,
   map_hospital_sources: "wikidata,osm,overture,national",

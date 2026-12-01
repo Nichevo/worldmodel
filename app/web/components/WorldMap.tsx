@@ -32,6 +32,7 @@ import { PlanePhotos } from "./PlanePhotos";
 import HistoricCard from "./HistoricCard";
 import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
 import { AirportRoutesCard, RouteCard, RoutesBar } from "@/components/Routes";
+import { AirportCard, ChokepointCard, CityCard, DotCard, NextPortNote, PlaneNote, PortCard } from "@/components/MapCards";
 import { setRoutesOpts } from "@/lib/routes";
 import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
@@ -373,7 +374,11 @@ export default function WorldMap({
       ask.then((j) => {
         drawJourney.current(journeyLines(j, at, plane));
         setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, ...journeyText(j, plane), ...(plane ? nowText(j.now) : [])],
-          ...(plane ? { photo: { id: String(p.id), reg: j.aircraft?.registration ?? (p.reg ? String(p.reg) : null) } } : {}) } : cur));
+          ...(plane ? { photo: { id: String(p.id), reg: j.aircraft?.registration ?? (p.reg ? String(p.reg) : null) } } : {}),
+          ...(plane ? { planeNote: { callsign: p.callsign ? String(p.callsign).trim() : null,
+            dest: (() => { const r = j.route?.airports ?? []; const d = r.length >= 2 ? r[r.length - 1] : null; return d ? { lat: d.lat, lon: d.lon, name: d.city ?? d.name } : null; })() } } : {}),
+          ...(!plane && j.port && typeof j.port.lat === "number" && typeof j.port.lon === "number"
+            ? { nextPort: { lat: j.port.lat, lon: j.port.lon, name: j.port.name, ship: String(p.id) } } : {}) } : cur));
         if (!plane) shipSize(String(p.id)).then((sz) => setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...cur.lines ?? [], ...sizeText(sz)] } : cur))).catch(() => {});
       }).catch(() => setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, "Could not find where from and to."] } : cur)));
       return;
@@ -404,11 +409,11 @@ export default function WorldMap({
       return;
     }
     if (st?.click === "chokepoint") {
-      setInfo({ layer, title: String(p.name ?? "Chokepoint"), loading: true });
+      const choke = { id: String(p.id ?? p.name ?? ""), name: String(p.name ?? "Chokepoint") };
+      setInfo({ layer, title: choke.name, chokepoint: choke });
       get<{ countries: { id: string; name: string }[]; note?: string }>(`/depends/chokepoints/${encodeURIComponent(String(p.name ?? ""))}`)
-        .then((d) => setInfo({ layer, title: String(p.name), countries: d.countries, lines: [d.note ?? ""],
-          links: [{ label: "What if it closed?", hint: "Transport > What if it's cut: who trades through it", href: `/transport?tab=whatif&kind=chokepoint&id=${encodeURIComponent(String(p.name ?? ""))}` }] }))
-        .catch(() => setInfo(null));
+        .then((d) => setInfo((cur) => (cur && cur.title === choke.name ? { ...cur, countries: d.countries } : cur)))
+        .catch(() => {});
       return;
     }
     setInfo({ layer, title: String(p.name ?? "…"), loading: true });
@@ -584,6 +589,11 @@ export default function WorldMap({
       const id = f?.properties?.city;
       return typeof id === "string" ? id : null;
     };
+    const cityName = (pt: maplibregl.Point): string | null => {
+      const ids = ["ov-points", "ov-major_cities", "ov-city_stress", "ov-towns"].filter((id) => m.getLayer(id));
+      const f = ids.length ? m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0] : undefined;
+      return typeof f?.properties?.name === "string" ? f.properties.name : null;
+    };
     // The cartogram circle under the pointer, if any: its country.
     const cartoAt = (pt: maplibregl.Point): string | null => {
       if (!m.getLayer("ov-carto")) return null;
@@ -671,9 +681,12 @@ export default function WorldMap({
           const p = f.properties as Record<string, unknown>;
           const g = f.geometry;
           const at = g.type === "Point" ? { lng: g.coordinates[0], lat: g.coordinates[1] } : { lng: e.lngLat.lng, lat: e.lngLat.lat };
+          if (PORT_LAYERS.has(layer)) { setInfo({ layer, title: String(p.name ?? "Port"), port: { p, at } }); return; } // one card for every port layer
+          if (layer === "airports") { setInfo({ layer, title: String(p.name ?? "Airport"), airportCard: { p, at } }); return; }
           setInfo({ layer, title: String(p.name ?? layerName(layer)), lines: hoverLines(layerLabel(layer, p)).slice(1),
             links: DOT_DETAILS.has(layer) ? detailLinks(layer, p) : [],
-            history: HISTORY_LAYERS.has(layer) ? { p, at } : undefined }); // ports and airports: a chart of their history
+            history: HISTORY_LAYERS.has(layer) ? { p, at } : undefined, // airports: a chart of their history
+            dot: DOT_DETAILS.has(layer) ? { at, name: typeof p.name === "string" ? p.name : undefined, built: p.year ?? p.commissioning_year } : undefined });
           return;
         }
       }
@@ -698,6 +711,7 @@ export default function WorldMap({
         return;
       }
       if (cityPick.current) cityPick.current(id);
+      else if (readSettings().map_city_card !== false) { drawJourney.current(null); setInfo({ layer: "city", title: cityName(e.point) ?? "City", city: id }); }
       else window.location.assign(`/city/${encodeURIComponent(id)}`);
     });
     let onOverlay = false;
@@ -1676,9 +1690,16 @@ export default function WorldMap({
                 {info.route && <RouteCard a={info.route.a} b={info.route.b} />}
                 {info.airport && <AirportRoutesCard code={info.airport}
                   onRoute={(a, b, title) => setInfo({ layer: "routes_flown", title, route: { a, b } })} />}
+                {info.port && <PortCard key={`${info.layer}:${String(info.port.p.id ?? info.title)}`} layer={info.layer} p={info.port.p} at={info.port.at} />}
+                {info.airportCard && <AirportCard key={String(info.airportCard.p.icao ?? info.title)} p={info.airportCard.p} at={info.airportCard.at} />}
+                {info.city && <CityCard key={info.city} id={info.city} />}
+                {info.chokepoint && <ChokepointCard key={info.chokepoint.id} id={info.chokepoint.id} name={info.chokepoint.name} />}
                 {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
+                {info.dot && <DotCard key={`${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
+                {info.planeNote && <PlaneNote key={info.title} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
+                {info.nextPort && <NextPortNote key={info.title} lat={info.nextPort.lat} lon={info.nextPort.lon} name={info.nextPort.name} shipId={info.nextPort.ship} />}
                 {info.split?.length ? (
                   <table className="small"><thead><tr><th>Country</th><th>Of the basin</th><th>Of the country</th><th>People (rough)</th></tr></thead>
                     <tbody>{info.split.map((x) => (
@@ -1896,11 +1917,13 @@ function Legend({ scale, unit }: { scale: Scale; unit: string }) {
 type GeoCard = {
   layer: string; id: string; name: string | null; props: Record<string, unknown>; countries: { id: string; name: string }[];
   split?: { id: string; name: string; share: number; of_country: number | null; people: number | null }[]; people?: number | null;
+  cut?: { id: string; name: string; left: number }[] | null; // cables and pipelines: what each country has left if it were cut
 };
 // Dot layers whose click opens a small card with links to the layer's Details page (cities keep
 // their click through to the city page).
 const DOT_DETAILS = new Set([...DETAIL_LAYERS].filter((k) => !["major_cities", "city_stress", "conflict_events", "chokepoints", "cables",
   "gas_pipelines", "oil_pipelines", "street_trees"].includes(k) && !LAYER_STYLE[k]?.click));
+const PORT_LAYERS = new Set(["ports", "port_pressure", "ports_all"]);
 const hoverLines = (html: string) => html.split(/<br\s*\/?>/i).map((x) => x.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).trim())
   .filter(Boolean);
 function detailLinks(layer: string, p: Record<string, unknown>): { label: string; href: string; hint: string }[] {
@@ -1937,6 +1960,13 @@ type FeatureInfo = {
   layer: string; title: string; loading?: boolean; lines?: string[]; countries?: { id: string; name: string }[];
   split?: GeoCard["split"]; links?: { label: string; href: string; hint: string }[]; camera?: CameraProps;
   history?: { p: Record<string, unknown>; at: { lng: number; lat: number } };
+  port?: { p: Record<string, unknown>; at: { lng: number; lat: number } }; // a clicked port: its full card (MapCards)
+  chokepoint?: { id: string; name: string }; // a clicked chokepoint: its card
+  airportCard?: { p: Record<string, unknown>; at: { lng: number; lat: number } }; // a clicked airport (Airports layer): its card
+  dot?: { at: { lng: number; lat: number }; name?: string; built?: unknown }; // a clicked dot of a counted layer: its place in its country (DotCard)
+  city?: string; // a clicked city dot: its short card (Settings: City dots open a short card)
+  planeNote?: { callsign: string | null; dest: { lat: number; lon: number; name: string | null } | null }; // a clicked plane: lateness before, weather where it lands
+  nextPort?: { lat: number; lon: number; name: string | null; ship: string }; // a clicked ship: the port it is heading to
   detail?: { kind: "ship" | "plane"; id: string; plane?: Plane }; // the Details button opens the full card
   photo?: { id: string; reg?: string | null }; // a clicked plane's photos
   historic?: string; // a clicked castle or historic place: its own card
@@ -1973,6 +2003,16 @@ function cardOf(layer: string, d: GeoCard): FeatureInfo {
     if (p.to) lines.push(`Ships use it as far as ${p.to}.`);
     if (p.cemt) lines.push(`European class ${p.cemt} (V and up take big barges and push convoys).`);
     if (p.source) lines.push(`From ${p.source}.`);
+  }
+  if ((layer === "cables" || layer === "gas_pipelines" || layer === "oil_pipelines") && d.cut?.length) {
+    const thing = layer === "cables" ? "cables" : "pipelines of this kind";
+    const none = d.cut.filter((c) => c.left === 0).map((c) => c.name), some = d.cut.filter((c) => c.left > 0);
+    if (layer === "cables") {
+      const age = typeof p.rfs === "number" || typeof p.rfs === "string" ? new Date().getFullYear() - parseInt(String(p.rfs).slice(0, 4), 10) : NaN;
+      if (Number.isFinite(age) && age > 0) lines.push(`${age} years in service; cables are built to last about 25.`);
+    }
+    lines.push(`If it were cut: ${none.length ? `${none.join(", ")} would have no other ${thing}` : `every country it reaches has other ${thing}`}${
+      some.length ? `; ${some.slice(0, 5).map((c) => `${c.name} ${c.left} left`).join(", ")}${some.length > 5 ? "…" : ""}` : ""}.`);
   }
   const title = layer === "rivers" ? (d.name ? `${d.name} (river)` : "River") : d.name ?? (layer === "basins" ? "River basin" : "Feature");
   const cut = layer === "cables" || layer === "gas_pipelines" || layer === "oil_pipelines"

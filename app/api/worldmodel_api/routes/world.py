@@ -393,6 +393,69 @@ def transport_strike_watch():
     return port_causes.strike_watch(rows)
 
 
+def _port_live(card: dict) -> dict | None:
+    """The live part of a port's card: the port list or AIS calls kept for it (matched by UN/LOCODE)."""
+    from worldmodel_api import live, port_card, schedules
+
+    lat, lon = card.get("lat"), card.get("lon")
+    loc = None
+    if lat is not None and lon is not None:
+        near = [x for x in schedules.PORT_LISTS.values() if port_card._km(lat, lon, x["lat"], x["lon"]) <= 15]
+        if near:
+            loc = near[0]["locode"]
+    loc = loc or (card.get("limits") or {}).get("locode")
+    if not loc:
+        return None
+    try:
+        ships = {m: {"name": d.get("name"), "imo": d.get("imo"), "kind": d.get("kind")} for m, d in list(live.SHIPS.store.details.items())}
+        return port_card.live_part(live.SHIPS.schedules.port_history(schedules._key(loc), 90, ships))
+    except Exception:  # noqa: BLE001 - live ships off or not started: the card shows without it
+        return None
+
+
+@api.get("/transport/card/port/{ident}")
+def transport_card_port(ident: str):
+    """A clicked port's map card in one answer: against normal, causes, goods, ships due, strike watch, size limits."""
+    from worldmodel_api import port_card
+
+    card = port_card.port(rows, ident)
+    card["live"] = _port_live(card)
+    return card
+
+
+@api.get("/transport/card/near")
+def transport_card_near(lat: float, lon: float, km: float = Query(8.0, gt=0, le=50)):
+    """The map card of the PortWatch port nearest a place (a World Port Index dot, or where a ship is going);
+    null when none is within km."""
+    from worldmodel_api import port_card
+
+    n = ports.near(rows, lat, lon, km)
+    if not n:
+        return None
+    card = port_card.port(rows, n["id"])
+    card["live"] = _port_live(card)
+    return {**card, "km": n["km"]}
+
+
+@api.get("/transport/card/chokepoint/{ident}")
+def transport_card_chokepoint(ident: str, name: str | None = None):
+    """A clicked chokepoint's map card: ships a day by kind against a year before, biggest hit, who leans on it."""
+    from worldmodel_api import port_card
+
+    return port_card.chokepoint(rows, ident, name)
+
+
+@api.get("/transport/card/airport")
+def transport_card_airport(code: str = Query(..., description="the airport's ICAO and IATA codes, comma-separated"),
+                           lat: float | None = None, lon: float | None = None):
+    """A clicked airport's map card in one answer: busy hours, where its flights go, passengers each year,
+    lateness of flights looked up here, and the weather model most right nearby."""
+    from worldmodel_api import live, place_cards
+
+    store = getattr(getattr(live, "PLANES", None), "store", None)
+    return place_cards.airport(rows, split(code), lat, lon, local.load_settings(), store)
+
+
 @api.get("/transport/pressure/{kind}/{ident}")
 def transport_pressure(kind: Literal["port", "chokepoint"], ident: str, start: int = Query(2019, ge=2019, le=2100),
                        event: str | None = Query(None, description="an impact_id: adds how the connected ports fared")):

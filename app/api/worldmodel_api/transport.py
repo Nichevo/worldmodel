@@ -232,6 +232,13 @@ def feature(q: Q, layer: str, feature_id: str) -> dict | None:
                           "people": round(people) if people is not None else None})
         out["split"] = split
         out["people"] = round(sum(s["people"] for s in split if s["people"])) or None
+    if layer in ("cables", "gas_pipelines", "oil_pipelines"):
+        from worldmodel_api import whatif
+        try:  # if it were cut: what each country it reaches has left (the What if page's answer, inline)
+            cut = whatif.network_cut(q, layer, feature_id)
+            out["cut"] = [{"id": r["entity_id"], "name": r["name"], "left": r["left"]} for r in cut.get("rows") or []]
+        except Exception:  # noqa: BLE001 - the card still shows without it
+            out["cut"] = None
     return out
 
 
