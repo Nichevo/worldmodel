@@ -1,0 +1,635 @@
+"""Every prediction in one list: the app's own forecasts, your log (yours, experts', crowd chances you
+noted) and crowd questions on your key countries, in one shape, each with what came of it.
+
+Where they come from
+    model   the app's forecasts saved after each refresh (forecast_scores.py: <data>/forecasts/log.sqlite):
+            flu and RSV weeks ahead, yearly figures, this quarter's GDP, recession odds. Each is saved
+            once, the first time it is made from a set of figures, with the reasons at the time.
+    log     your predictions log (predictions.py: <user>/predictions.json)
+    crowd   Polymarket, Metaculus and Manifold yes/no questions on your key countries or that you
+            follow: open ones for Coming up, resolved ones (their chance 7 days before closing) for
+            Look back
+
+Each call has
+    the question in words, the call (a chance, or a number with its 80% range), the usual (the simple
+    guess it has to beat: same as last time, usual for the time of year, the base rate), when it is
+    made and due, why it was made (the reasons kept at the time), and once settled, what came, right
+    or wrong, and how big a surprise it was.
+
+Right or wrong
+    chance   right when the side given 50% or more happened
+    number   right when what came fell inside the 80% range; without a range, when it was nearer
+             than the usual
+    date     right within the window given (30 days)
+Surprise (sorts Look back)
+    chance   4 x (chance - outcome)^2: 0 spot on, 1 a coin toss, 4 sure and wrong
+    number   (miss / half the 80% range)^2: 1 at the edge of the range
+Grade (from the record, never the model's own confidence)
+    Proven   beat the simple guess by 10% or more over 20 or more scored calls
+    Mixed    beat it, but by less than 10%
+    New      fewer than 20 scored calls
+    Weak     no better than the simple guess ("No better than a guess"; hidden by default)
+    The app's models are graded on their own running record once it has 20 scored calls, before
+    that on their back-test (each made again from the past with only the figures there were then).
+    People and crowd sites, on chance calls: skill against a coin toss (1 - Brier / 0.25).
+
+Your lesson notes are kept in <user>/call_notes.json, by call id.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import threading
+from collections import Counter, defaultdict
+from collections.abc import Callable
+from datetime import date, datetime, timedelta, timezone
+
+from worldmodel_contract import crowd as crowd_terms
+from worldmodel_contract import disease as D
+from worldmodel_contract import local
+
+from worldmodel_api import forecast_scores as FS
+from worldmodel_api import predictions as P
+
+Q = Callable[..., list[dict]]
+_lock = threading.Lock()
+
+LANES = (("48h", "Next 48 hours", 2), ("week", "This week", 7), ("month", "This month", 31), ("later", "Further ahead", None))
+TOPICS = {"economics": "Economy", "people": "People", "science": "Health and science", "geopolitics": "Conflict and geopolitics",
+          "politics": "Politics", "climate": "Climate and nature", "other": "Other"}
+PEOPLE = {"pop_total", "life_expectancy", "tfr", "net_migration", "pop_growth", "median_age", "urban_pct"}
+WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd"}
+FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly forecast", "nowcast": "App · nowcast",
+              "recession": "App · recession odds"}
+USUAL_LABEL = {"usual": "usual for the week", "last": "last week", "naive": "last figure", "prev": "last quarter",
+               "rate": "base rate"}
+MIN_GRADED = 20
+GRADE_TEXT = {"proven": "Proven", "mixed": "Mixed", "new": "New", "weak": "No better than a guess"}
+
+
+def cid(*parts) -> str:
+    return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:12]
+
+
+def _d(s) -> date | None:
+    try:
+        return date.fromisoformat(str(s)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def due_for(family: str, target: str) -> date | None:
+    """When the figure a model call is about should be out (roughly: a model call is checked whenever it is)."""
+    try:
+        if family == "disease":
+            return date.fromisoformat(target) + timedelta(days=10)
+        if family == "stat":
+            return date(int(target) + 1, 7, 1)
+        if family == "nowcast":
+            y, qn = int(target[:4]), int(target[-1])
+            end = date(y + (qn == 4), 1 if qn == 4 else 3 * qn + 1, 1)
+            return end + timedelta(days=60)
+        if family == "recession":
+            y, m = (int(x) for x in target.split("-"))
+            return date(y + (m + 4 > 12), (m + 4 - 1) % 12 + 1, 1)
+    except (ValueError, IndexError):
+        return None
+    return None
+
+
+# ----------------------------------------------------------------------------- scoring one call
+def settle(c: dict) -> dict:
+    """Fill result, beat_usual and surprise from c['actual'] (in place; returns c)."""
+    a = c.get("actual")
+    if a is None:
+        return c
+    if c["kind"] == "chance":
+        yes = 1.0 if a else 0.0
+        c["result"] = "right" if (c["value"] >= 0.5) == bool(a) else "wrong"
+        c["surprise"] = round(4 * (c["value"] - yes) ** 2, 3)
+        if c.get("usual") is not None:
+            c["beat_usual"] = (c["value"] - yes) ** 2 < (c["usual"] - yes) ** 2
+    elif c["kind"] == "number":
+        miss = abs(a - c["value"])
+        if c.get("lo") is not None and c.get("hi") is not None:
+            c["result"] = "right" if c["lo"] <= a <= c["hi"] else "wrong"
+            half = max((c["hi"] - c["lo"]) / 2, 1e-9)
+            c["surprise"] = round(min((miss / half) ** 2, 25.0), 3)
+        elif c.get("usual") is not None:
+            c["result"] = "right" if miss <= abs(a - c["usual"]) else "wrong"
+            c["surprise"] = round(min((miss / max(abs(a - c["usual"]), abs(a) * 0.01, 1e-9)) ** 2, 25.0), 3)
+        if c.get("usual") is not None:
+            c["beat_usual"] = miss < abs(a - c["usual"])
+        c["miss"] = a - c["value"]
+    else:  # date
+        days = (date.fromisoformat(a) - date.fromisoformat(c["value"])).days
+        c["result"] = "right" if abs(days) <= (c.get("window_days") or 30) else "wrong"
+        c["surprise"] = round(min((days / (c.get("window_days") or 30)) ** 2, 25.0), 3)
+        c["miss"] = days
+    return c
+
+
+def news(c: dict) -> float:
+    """How far an open call is from the usual: 1 or more means the usual lies outside its likely range."""
+    u = c.get("usual")
+    if u is None or c["kind"] == "date":
+        return 0.0
+    if c["kind"] == "chance":
+        return round(abs(c["value"] - u) / 0.15, 3)
+    if c.get("lo") is not None and c.get("hi") is not None:
+        return round(abs(c["value"] - u) / max((c["hi"] - c["lo"]) / 2, 1e-9), 3)
+    return round(abs(c["value"] - u) / max(abs(u) * 0.1, 1e-9), 3)
+
+
+# ----------------------------------------------------------------------------- the three sources
+def _question(family: str, label: str, name: str, target: str, origin: str) -> str:
+    if family == "disease":
+        d = _d(target)
+        return f"{label}, {name}, week of {d.day} {d:%b %Y}" if d else f"{label}, {name}"
+    if family == "stat":
+        return f"{label}, {name}, {target}"
+    if family == "nowcast":
+        return f"GDP growth in {target}, {name} (before the official figure)"
+    return f"A recession starts in {name} within 12 months of {origin}"
+
+
+def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | None = None) -> list[dict]:
+    made = FS.kept() if made is None else made
+    by: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in made:
+        by[(r["family"], r["measure"])].append(r)
+    out = []
+    for (family, m), rs in by.items():
+        try:
+            actual = FS.actuals(q, version, family, m, rs)
+        except Exception:  # noqa: BLE001 - a measure gone from the warehouse leaves its calls waiting
+            actual = {}
+        about = _about(q, family, m)
+        for r in rs:
+            base = json.loads(r.get("bases") or "{}")
+            pick = next((k for k in ("usual", "naive", "prev", "rate", "last") if base.get(k) is not None), None)
+            due = due_for(family, r["target"])
+            c = {"id": "m" + cid(family, m, r["entity"], r["origin"], r["target"]), "src": "model", "family": family,
+                 "measure": m, "group": f"{family}:{m}", "entity": r["entity"], "who_kind": "app", "who": FAMILY_WHO[family],
+                 "question": _question(family, about["label"], names.get(r["entity"], r["entity"]), r["target"], r["origin"]),
+                 "topic": about["topic"], "kind": "chance" if family == "recession" else "number",
+                 "value": r["value"], "lo": r["lo"], "hi": r["hi"], "unit": about.get("unit"), "decimals": about.get("decimals"),
+                 "usual": base.get(pick) if pick else None, "usual_label": USUAL_LABEL.get(pick or "", ""),
+                 "made": str(r["made_at"])[:10], "origin": r["origin"], "target": r["target"], "horizon": r["horizon"],
+                 "due": due.isoformat() if due else None, "why": json.loads(r["why"]) if r.get("why") else [],
+                 "href": _href(family, m, r["entity"]), "actual": actual.get((r["entity"], r["target"]))}
+            if c["actual"] is not None and family == "recession":
+                c["actual"] = bool(c["actual"])
+            out.append(settle(c))
+    return out
+
+
+def _about(q: Q, family: str, m: str) -> dict:
+    a = FS._about(q, family, m)
+    if family == "disease":
+        a["topic"] = "science"
+    elif family == "stat":
+        a["topic"] = "people" if m in PEOPLE else "economics"
+    else:
+        a["topic"] = "economics"
+    return a
+
+
+def _href(family: str, m: str, e: str) -> str:
+    if family == "disease":
+        return f"/disease?country={e}&measure={m}"
+    if family == "stat":
+        return f"/indicator/{m}?country={e}"
+    if family == "nowcast":
+        return f"/outlook?tab=nowcast&country={e}"
+    return f"/outlook?country={e}"
+
+
+def log_calls(names: dict[str, str]) -> list[dict]:
+    out = []
+    for p in P.items():
+        kind = {"binary": "chance", "number": "number", "date": "date"}[p["kind"]]
+        o = p.get("outcome")
+        c = {"id": "p" + p["id"], "src": "log", "family": "log", "measure": p.get("indicator"), "log_id": p["id"],
+             "group": f"who:{p['who_kind']}:{p['who']}", "entity": p.get("entity"), "who_kind": p["who_kind"],
+             "who": p["who"] if p["who_kind"] != "you" else "You", "question": p["question"],
+             "topic": p.get("category") if p.get("category") in TOPICS else "other", "kind": kind,
+             "value": p.get("chance") if kind == "chance" else p.get("value") if kind == "number" else p.get("date_call"),
+             "lo": p.get("low"), "hi": p.get("high"), "unit": p.get("unit"), "window_days": p.get("window_days"),
+             "usual": None, "usual_label": "", "made": p["made"], "due": p["due"], "why": [p["why"]] if p.get("why") else [],
+             "href": p.get("link") or "/predictions?tab=log", "actual": o["actual"] if o else None,
+             "crowd_key": p.get("crowd_key")}
+        out.append(settle(c) if c["value"] is not None else c)
+    return out
+
+
+def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_days: int = 7) -> list[dict]:
+    """Open yes/no crowd questions closing within a year, and ones resolved in the last two years, on key countries or followed."""
+    try:
+        got = q(f"""SELECT q.question_key, q.site, q.title, q.url, q.category, q.countries, q.created, q.closes, q.status,
+                q.resolution, q.chance, q.volume,
+                (SELECT p.chance FROM crowd_points p WHERE p.question_key = q.question_key
+                   AND p.at_time <= coalesce(q.closes, q.resolved_at) - INTERVAL {int(score_days)} DAY
+                 ORDER BY p.at_time DESC LIMIT 1) AS before_close
+            FROM crowd_questions q
+            WHERE q.kind = 'binary' AND (q.question_key IN (SELECT unnest(?))
+              OR len(list_intersect(string_split(coalesce(q.countries, ''), ','), ?)) > 0)
+              AND ((q.status = 'open' AND q.closes <= ?) OR (q.resolution IN ('yes', 'no') AND q.closes >= ?))
+            ORDER BY q.volume DESC NULLS LAST LIMIT 600""",
+                [follow, keys, (today + timedelta(days=366)).isoformat(), (today - timedelta(days=730)).isoformat()])
+    except Exception:  # noqa: BLE001 - warehouses before 1.11.0 have no crowd tables
+        return []
+    out = []
+    for r in got:
+        resolved = r["resolution"] in ("yes", "no")
+        chance = r["before_close"] if resolved else r["chance"]
+        if chance is None:
+            continue
+        ents = [e for e in (r["countries"] or "").split(",") if e]
+        closes = _d(r["closes"])
+        c = {"id": "c" + cid(r["question_key"]), "src": "crowd", "family": "crowd", "measure": None,
+             "group": f"crowd:{r['site']}", "entity": next((e for e in ents if e in keys), ents[0] if ents else None),
+             "who_kind": "crowd", "who": crowd_terms.SITES.get(r["site"], r["site"]), "question": r["title"],
+             "topic": r["category"] if r["category"] in TOPICS else "other", "kind": "chance", "value": chance,
+             "lo": None, "hi": None, "unit": None, "usual": None, "usual_label": "",
+             "made": (closes - timedelta(days=score_days)).isoformat() if resolved and closes else str(r["created"] or "")[:10] or None,
+             "due": closes.isoformat() if closes else None, "why": [f"{crowd_terms.SITES.get(r['site'], r['site'])} traders' chance"
+                                                                     + (f" {score_days} days before it closed" if resolved else " now")],
+             "href": f"/crowd/question?key={r['question_key']}", "actual": (r["resolution"] == "yes") if resolved else None,
+             "crowd_key": r["question_key"]}
+        out.append(settle(c))
+    return out
+
+
+# ----------------------------------------------------------------------------- grades and patterns
+def _skill_numbers(cs: list[dict]) -> float | None:
+    got = [c for c in cs if c.get("usual") is not None and c["kind"] == "number"]
+    if not got:
+        return None
+    base = sum(abs(c["actual"] - c["usual"]) for c in got)
+    return (1 - sum(abs(c["actual"] - c["value"]) for c in got) / base) if base > 0 else None
+
+
+def _skill_chances(cs: list[dict], against_coin: bool) -> float | None:
+    got = [c for c in cs if c["kind"] == "chance"]
+    if not got:
+        return None
+    br = sum((c["value"] - (1.0 if c["actual"] else 0.0)) ** 2 for c in got)
+    if against_coin:
+        return 1 - br / (0.25 * len(got))
+    usual = [c for c in got if c.get("usual") is not None]
+    if len(usual) < len(got):
+        return None
+    base = sum((c["usual"] - (1.0 if c["actual"] else 0.0)) ** 2 for c in got)
+    return (1 - br / base) if base > 0 else None
+
+
+def grade_of(n: int, skill: float | None) -> str:
+    if n < MIN_GRADED or skill is None:
+        return "new"
+    return "proven" if skill >= 0.10 else "mixed" if skill > 0 else "weak"
+
+
+def _backtest(done: dict, family: str, m: str) -> tuple[int, float | None]:
+    """A model's back-test from the Scores worker: scored pairs and their pooled skill (weighted by n)."""
+    try:
+        if family == "disease":
+            r = done["disease"]["result"][m]
+        elif family == "stat":
+            r = done[f"stat:{m}"]["result"]
+        else:
+            r = done[family]["result"]
+    except (KeyError, TypeError):
+        return 0, None
+    rows_ = [p for p in (r or {}).get("pooled", []) if p.get("group") == "all" and p.get("skill") is not None]
+    n = sum(p["n"] for p in rows_)
+    return n, (sum(p["skill"] * p["n"] for p in rows_) / n if n else None)
+
+
+def grades(calls: list[dict], done: dict | None = None) -> dict[str, dict]:
+    """Each group's grade (a model, or a forecaster): from its record, else (models) its back-test."""
+    by: dict[str, list[dict]] = defaultdict(list)
+    for c in calls:
+        by[c["group"]].append(c)
+    out = {}
+    for g, cs in by.items():
+        settled = sorted([c for c in cs if c.get("result")], key=lambda c: (c.get("due") or "", c["id"]))
+        model = cs[0]["src"] == "model"
+        if model:
+            skill = _skill_chances(settled, False) if cs[0]["kind"] == "chance" else _skill_numbers(settled)
+        else:
+            skill = _skill_chances(settled, True)
+            if skill is None and settled:  # number and date calls: right four times in five or more counts as skill
+                skill = sum(c["result"] == "right" for c in settled) / len(settled) - 0.6
+        n, src = len(settled), "record"
+        if model and n < MIN_GRADED and done:
+            bn, bs = _backtest(done, cs[0]["family"], cs[0]["measure"])
+            if bn >= MIN_GRADED:
+                n, skill, src = bn, bs, "back-test"
+        key = grade_of(n, skill)
+        right = sum(c["result"] == "right" for c in settled)
+        if key == "new":
+            text = f"{len(settled)} scored so far; graded from {MIN_GRADED}"
+        elif model or cs[0]["kind"] != "chance":
+            text = (f"{'Beat' if (skill or 0) > 0 else 'Did no better than'} the simple guess"
+                    f"{f' by {round(100 * skill)}%' if (skill or 0) > 0 else ''} over {n:,} scored calls ({src})")
+        else:
+            text = f"Brier skill {round(100 * skill)}% against a coin toss over {n:,} calls"
+        out[g] = {"key": key, "label": GRADE_TEXT[key], "n": n, "skill": None if skill is None else round(skill, 3),
+                  "from": src, "text": text, "right": right, "settled": len(settled),
+                  "last5": [c["result"] for c in settled[-5:]]}
+    return out
+
+
+def patterns(calls: list[dict], names: dict[str, str]) -> list[dict]:
+    """Patterns in the misses, by model or forecaster: which way they miss, further ahead, time of year,
+    place, ranges too narrow or wide, chances too sure."""
+    by: dict[str, list[dict]] = defaultdict(list)
+    for c in calls:
+        if c.get("result"):
+            by[c["group"]].append(c)
+    out = []
+    for g, cs in by.items():
+        if len(cs) < 8:
+            continue
+        who = _group_name(cs[0])
+        rate = sum(c["result"] == "right" for c in cs) / len(cs)
+        wrong = [c for c in cs if c["result"] == "wrong" and c["kind"] == "number"]
+        if len(wrong) >= 5:
+            high = sum(c["value"] > c["actual"] for c in wrong)
+            for n, word in ((high, "high"), (len(wrong) - high, "low")):
+                if n / len(wrong) >= 0.7:
+                    out.append({"group": g, "who": who, "kind": "direction", "weight": n,
+                                "text": f"Runs {word}: {n} of its {len(wrong)} misses were too {word}"})
+        hs: dict[int, list] = defaultdict(list)
+        for c in cs:
+            if c.get("horizon") is not None:
+                hs[c["horizon"]].append(c["result"] == "right")
+        hs = {h: v for h, v in hs.items() if len(v) >= 4}
+        if len(hs) >= 2:
+            near, far = min(hs), max(hs)
+            rn, rf = sum(hs[near]) / len(hs[near]), sum(hs[far]) / len(hs[far])
+            if rn - rf >= 0.25:
+                unit = FS.HORIZON_UNIT.get(cs[0]["family"], "")
+                out.append({"group": g, "who": who, "kind": "horizon", "weight": len(hs[far]),
+                            "text": f"Weaker further ahead: right {round(100 * rn)}% at {near} {unit}, {round(100 * rf)}% at {far} {unit}"})
+        ms: dict[int, list] = defaultdict(list)
+        for c in cs:
+            d = _d(c.get("target") if c["family"] == "disease" else c.get("due"))
+            if d and c["family"] not in ("stat",):
+                ms[d.month].append(c["result"] == "right")
+        for mo, v in ms.items():
+            if len(v) >= 4 and rate - sum(v) / len(v) >= 0.3:
+                out.append({"group": g, "who": who, "kind": "season", "weight": len(v),
+                            "text": f"Misses bunch in {date(2000, mo, 1):%B}: right {round(100 * sum(v) / len(v))}% then, {round(100 * rate)}% overall"})
+        es: dict[str, list] = defaultdict(list)
+        for c in cs:
+            if c.get("entity"):
+                es[c["entity"]].append(c["result"] == "right")
+        for e, v in sorted(es.items(), key=lambda x: -len(x[1])):
+            if len(v) >= 5 and rate - sum(v) / len(v) >= 0.3:
+                out.append({"group": g, "who": who, "kind": "place", "weight": len(v), "entity": e,
+                            "text": f"Weak for {names.get(e, e)}: right {round(100 * sum(v) / len(v))}% there, {round(100 * rate)}% overall"})
+        ranged = [c for c in cs if c["kind"] == "number" and c.get("lo") is not None]
+        if len(ranged) >= 10:
+            inside = sum(c["result"] == "right" for c in ranged) / len(ranged)
+            if inside < 0.65:
+                out.append({"group": g, "who": who, "kind": "ranges", "weight": len(ranged),
+                            "text": f"Ranges too narrow: {round(100 * inside)}% landed inside, where about 80% should"})
+            elif inside > 0.95:
+                out.append({"group": g, "who": who, "kind": "ranges", "weight": len(ranged),
+                            "text": f"Ranges wider than needed: {round(100 * inside)}% landed inside, where about 80% should"})
+        sure = [c for c in cs if c["kind"] == "chance" and abs(c["value"] - 0.5) >= 0.2]
+        if len(sure) >= 8:
+            hit = sum(c["result"] == "right" for c in sure) / len(sure)
+            said = sum(max(c["value"], 1 - c["value"]) for c in sure) / len(sure)
+            if said - hit >= 0.15:
+                out.append({"group": g, "who": who, "kind": "sure", "weight": len(sure),
+                            "text": f"Too sure: said about {round(100 * said)}% on its firm calls, right {round(100 * hit)}% of the time"})
+    out.sort(key=lambda p: -p["weight"])
+    return out
+
+
+def _group_name(c: dict) -> str:
+    if c["src"] == "model":
+        return c["question"].split(",")[0] if c["family"] in ("disease", "stat") else FAMILY_WHO[c["family"]].split("· ")[-1].capitalize()
+    return c["who"]
+
+
+# ----------------------------------------------------------------------------- notes
+def notes() -> dict[str, dict]:
+    try:
+        d = json.loads((local.user_dir() / "call_notes.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def set_note(call_id: str, text: str) -> dict:
+    text = str(text or "").strip()[:2000]
+    with _lock:
+        d = notes()
+        if text:
+            d[call_id] = {"note": text, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        else:
+            d.pop(call_id, None)
+        p = local.user_dir() / "call_notes.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
+    return d.get(call_id) or {"note": ""}
+
+
+# ----------------------------------------------------------------------------- everything, and the views
+def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follow: list[str], done: dict | None,
+               today: date | None = None) -> dict:
+    """All calls, each with its state, lane, grade and note; plus the grades and patterns."""
+    today = today or date.today()
+    calls = model_calls(q, version, names) + log_calls(names) + crowd_calls(q, keys, follow, today)
+    g = grades(calls, done)
+    nts = notes()
+    t = today.isoformat()
+    for c in calls:
+        c["state"] = "settled" if c.get("result") else "waiting" if (c.get("due") or "9999") <= t else "open"
+        c["lane"] = lane(c.get("due"), today) if c["state"] == "open" else None
+        c["grade"] = {k: v for k, v in g[c["group"]].items()}
+        c["note"] = (nts.get(c["id"]) or {}).get("note")
+        c["news"] = news(c) if c["state"] == "open" else None
+    return {"calls": calls, "grades": g, "patterns": patterns(calls, names)}
+
+
+def lane(due: str | None, today: date) -> str:
+    d = _d(due)
+    if d is None:
+        return "later"
+    days = (d - today).days
+    for key, _label, upto in LANES:
+        if upto is not None and days <= upto:
+            return key
+    return "later"
+
+
+def _place_ok(c: dict, place: str, keys: list[str]) -> bool:
+    if place == "all":
+        return True
+    if place == "key":
+        return c.get("entity") in keys or (c["src"] == "log" and not c.get("entity"))
+    return c.get("entity") == place
+
+
+def coming(calls: list[dict], *, place: str, keys: list[str], topic: str | None, who: str | None, hide_weak: bool,
+           per_lane: int = 12) -> dict:
+    """Open calls in time lanes, the latest call on each question only, furthest from usual first."""
+    latest: dict[tuple, dict] = {}
+    for c in calls:
+        if c["state"] != "open" or not _place_ok(c, place, keys):
+            continue
+        if topic and c["topic"] != topic or who and c["who_kind"] != who:
+            continue
+        k = (c["group"], c.get("entity"), c.get("target")) if c["src"] == "model" else (c["id"],)
+        if k not in latest or (c.get("origin") or "") > (latest[k].get("origin") or ""):
+            latest[k] = c
+    hidden = 0
+    lanes = {k: [] for k, _l, _u in LANES}
+    for c in latest.values():
+        if hide_weak and c["grade"]["key"] == "weak":
+            hidden += 1
+            continue
+        lanes[c["lane"]].append(c)
+    out = []
+    for key, label, _u in LANES:
+        cs = mix(lanes[key])
+        out.append({"key": key, "label": label, "total": len(cs), "calls": cs[:per_lane]})
+    return {"lanes": out, "hidden_weak": hidden}
+
+
+def mix(cs: list[dict]) -> list[dict]:
+    """Furthest from usual first, taking turns between models and forecasters so one (say, population, which
+    always grows past its last figure) cannot fill a lane."""
+    by: dict[str, list[dict]] = defaultdict(list)
+    for c in sorted(cs, key=lambda c: (-(c.get("news") or 0), c.get("due") or "", c["id"])):
+        by[c["group"]].append(c)
+    ranked = sorted(((i, -(c.get("news") or 0), c.get("due") or "", c["id"]), c) for g in by.values() for i, c in enumerate(g))
+    return [c for _k, c in ranked]
+
+
+def look_back(calls: list[dict], *, place: str, keys: list[str], topic: str | None, who: str | None, outcome: str | None,
+              days: int | None, sort: str, today: date, limit: int = 200) -> dict:
+    """Calls that came due: what we thought, what happened, right or wrong, why, and your lesson."""
+    since = (today - timedelta(days=days)).isoformat() if days else ""
+    t = today.isoformat()
+    sel, pool = [], []
+    for c in calls:
+        if c["state"] == "open" or not _place_ok(c, place, keys) or (c.get("due") or "") < since or (c.get("due") or "") > t:
+            continue
+        if topic and c["topic"] != topic or who and c["who_kind"] != who:
+            continue
+        pool.append(c)
+        if outcome == "waiting" and c["state"] != "waiting" or outcome in ("right", "wrong") and c.get("result") != outcome \
+                or outcome == "settled" and c["state"] != "settled":
+            continue
+        sel.append(c)
+    count = Counter(c.get("result") or "waiting" for c in pool)  # the tally ignores the outcome filter
+    if sort == "newest":
+        sel.sort(key=lambda c: (c.get("due") or "", c["id"]), reverse=True)
+    elif sort == "noted":
+        sel.sort(key=lambda c: (not c.get("note"), -(c.get("surprise") or 0)))
+    else:  # biggest surprise first; waiting ones last
+        sel.sort(key=lambda c: (c.get("surprise") is None, -(c.get("surprise") or 0), c.get("due") or ""))
+    beat = [c["beat_usual"] for c in pool if c.get("beat_usual") is not None]
+    return {"total": len(pool), "shown": len(sel), "right": count["right"], "wrong": count["wrong"], "waiting": count["waiting"],
+            "beat_usual": (sum(beat) / len(beat)) if beat else None, "beat_n": len(beat), "calls": sel[:limit]}
+
+
+def briefing(calls: list[dict], keys: list[str], hide_weak: bool, today: date) -> dict:
+    """The Briefing: the five open calls within a month furthest from usual, and what came due in the last week."""
+    pool = coming(calls, place="key" if keys else "all", keys=keys, topic=None, who="app", hide_weak=hide_weak, per_lane=50)
+    soon = mix([c for ln in pool["lanes"] if ln["key"] != "later" for c in ln["calls"] if (c.get("news") or 0) > 0])
+    back = look_back(calls, place="key" if keys else "all", keys=keys, topic=None, who=None, outcome=None, days=7,
+                     sort="surprise", today=today, limit=6)
+    return {"expects": soon[:5], "came_due": back}
+
+
+def then_and_now(q: Q, version: str, c: dict) -> dict:
+    """The figures around a call: before it was made (what it knew), and since; with the call and its range."""
+    from worldmodel_api import outlook
+    from worldmodel_api.disease import weekly
+
+    e, fam = c.get("entity"), c["family"]
+    out = {"unit": c.get("unit"), "decimals": c.get("decimals"), "points": [], "split": c.get("origin"), "target": c.get("target"),
+           "note": "Figures as they stand today, so any revisions since the call are already in."}
+    try:
+        if fam == "stat" or (fam == "log" and c.get("measure") and e):
+            _, by = FS._yearly(q, c["measure"])
+            out["points"] = [[str(y), v] for y, v in by.get(e, [])]
+            if fam == "log":
+                out["split"] = c["made"][:4]
+                out["target"] = c.get("due", "")[:4]
+        elif fam == "disease":
+            pts = weekly(q, c["measure"], [e]).get(e, [])
+            lo, hi = _d(c["origin"]) - timedelta(weeks=26), _d(c["target"]) + timedelta(weeks=8)
+            out["points"] = [[d.isoformat(), v] for d, v in pts if lo <= d <= hi]
+        elif fam == "nowcast":
+            F = outlook.fit(q, version)
+            g = F["gdp"].get(e, {})
+            ks = sorted(g)[-24:]
+            out["points"] = [[outlook.qlabel(k), g[k]] for k in ks]
+        elif fam == "recession":
+            got = outlook.recession_odds(q, [e], version)["countries"][0]
+            out["points"] = [[m, v / 100] for m, v in got["history"][-120:]]
+            out["recessions"] = got["recessions"]
+            out["unit"] = "chance"
+        elif fam in ("crowd", "log") and c.get("crowd_key"):
+            got = q("SELECT strftime(at_time, '%Y-%m-%d') AS d, avg(chance) AS v FROM crowd_points WHERE question_key = ? GROUP BY 1 ORDER BY 1",
+                    [c["crowd_key"]])
+            out["points"] = [[r["d"], r["v"]] for r in got if r["v"] is not None]
+            out["unit"] = "chance"
+            out["split"] = c.get("made")
+            out["target"] = c.get("due")
+    except Exception as exc:  # noqa: BLE001 - say why there is no chart
+        out["error"] = f"{type(exc).__name__}: {exc}"
+    return out
+
+
+def cached(key: tuple, fn: Callable[[], dict]) -> dict:
+    """One result per key (the build, the files' times and the day): the list is worked out once, not per request."""
+    with _lock:
+        if _cache.get("key") == key:
+            return _cache["value"]
+    v = fn()
+    with _lock:
+        _cache.update(key=key, value=v)
+    return v
+
+
+_cache: dict = {}
+
+
+def stamp() -> tuple:
+    """When the files behind the list last changed."""
+    out = []
+    for p in (local.home() / "forecasts" / "log.sqlite", local.user_dir() / "predictions.json", local.user_dir() / "call_notes.json"):
+        try:
+            out.append(p.stat().st_mtime_ns)
+        except OSError:
+            out.append(0)
+    return tuple(out)
+
+
+def fmt_value(c: dict) -> str:
+    """The call in a few words, for Ask AI and the CSV."""
+    v = c["value"]
+    if c["kind"] == "chance":
+        return f"{round(100 * v)}%"
+    if c["kind"] == "date":
+        return str(v)
+    d = c.get("decimals")
+    s = f"{v:,.{d}f}" if isinstance(d, int) else f"{v:,.3g}" if abs(v) < 1000 else f"{v:,.0f}"
+    return s + ("%" if c.get("unit") in ("%", "percent") else f" {c['unit']}" if c.get("unit") else "")
+
+
+def isfinite(v) -> bool:
+    return isinstance(v, (int, float)) and math.isfinite(v)

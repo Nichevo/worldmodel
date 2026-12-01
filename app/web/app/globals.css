@@ -2181,3 +2181,47 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .region-tile.on { outline: 2px solid var(--accent, #2563eb); }
 .region-tile h4 { margin: 0 0 2px; }
 @media (prefers-color-scheme: dark) { .check-agrees { color: #69db7c; } .check-differs { color: #ffa94d; } }
+
+/* Predictions: one card everywhere (components/calls), lanes for Coming up, Look back rows */
+.call-lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; margin-top: 10px; }
+@media (max-width: 1100px) { .call-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .call-lanes { grid-template-columns: minmax(0, 1fr); } }
+.call-lane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.call-lane h3 { font-size: 0.95rem; margin: 0; padding-bottom: 4px; border-bottom: 2px solid var(--ink); }
+.call-card { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; color: inherit; text-decoration: none; min-width: 0; }
+.call-card:hover { border-color: var(--accent); }
+.call-card.other { border-style: dashed; }
+.call-card.weak { border-color: var(--div-neg-3); }
+.call-q { font-size: 0.86rem; font-weight: 600; line-height: 1.3; }
+.call-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.call-big { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+.call-card.compact .call-big { font-size: 1.1rem; }
+.call-foot { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); align-items: center; }
+.call-range { position: relative; height: 10px; background: var(--surface-2); border-radius: 5px; margin: 6px 0 4px; }
+.call-range .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--series-1) 32%, transparent); border-radius: 5px; }
+.call-range u { position: absolute; top: -3px; width: 3px; height: 16px; margin-left: -1px; background: var(--series-1); border-radius: 1px; }
+.call-range s { position: absolute; top: -3px; width: 2px; height: 16px; margin-left: -1px; background: var(--muted); }
+.call-range b { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; background: var(--ink); border-radius: 50%; }
+.grade-chip { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+.grade-chip.proven { background: color-mix(in srgb, var(--div-pos-3) 16%, transparent); color: var(--div-pos-3); }
+.grade-chip.mixed { background: color-mix(in srgb, var(--warn-ink) 16%, transparent); color: var(--warn-ink); }
+.grade-chip.new { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+.grade-chip.weak { background: color-mix(in srgb, var(--div-neg-3) 14%, transparent); color: var(--div-neg-3); }
+.last5 { display: inline-flex; gap: 2px; font-size: 0.72rem; }
+.last5 i { font-style: normal; font-weight: 700; }
+.last5 i.right { color: var(--div-pos-3); }
+.last5 i.wrong { color: var(--div-neg-3); }
+.call-tally { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; margin: 10px 0; background: var(--surface-2); border-radius: 8px; font-size: 0.9rem; }
+.call-patterns h3 { margin: 0 0 4px; font-size: 0.95rem; }
+.call-patterns ul { margin: 0; padding-left: 18px; }
+.call-back td { vertical-align: top; }
+.call-row.open td { background: var(--surface-2); }
+.call-detail-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; padding: 6px 0; }
+.call-detail-grid h4 { margin: 0 0 6px; font-size: 0.9rem; }
+@media (max-width: 800px) { .call-detail-grid { grid-template-columns: minmax(0, 1fr); } }
+.brief-calls { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; margin: 8px 0 12px; }
+@media (max-width: 900px) { .brief-calls { grid-template-columns: minmax(0, 1fr); } }
+.brief-calls-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 6px; }
+.brief-due-list { margin: 4px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; }
+.entity-coming { margin-top: 12px; }

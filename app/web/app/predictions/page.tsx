@@ -5,10 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import ComingUp from "@/components/calls/ComingUp";
+import LookBack from "@/components/calls/LookBack";
 import EChart from "@/components/EChart";
+import ForecastScores from "@/components/ForecastScores";
 import Flag from "@/components/Flag";
 import PredictDialog from "@/components/PredictDialog";
 import { toast } from "@/lib/ai";
+import { api } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 import {
   type BaseRate, calibrationOption, callText, CATEGORY_TEXT, outcomeText, pct, pred, type Prediction, type Preset, type ScoreRow,
@@ -16,14 +20,18 @@ import {
 } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
 
-// Predictions: your log of calls (yours, experts', the app's, the crowd's), checked and scored
-// when they come due; the scorecard; how often things have happened before; and the watchlist.
+// Predictions: every call in one place. Coming up (open calls by when they are due, on one card with a
+// grade from the record), Look back (what we thought against what happened, with reasons and lessons),
+// Track record (the app's models scored against simple guesses, and each forecaster), your log, how
+// often things have happened before, and the watchlist.
 
-type Tab = "log" | "scorecard" | "base" | "watchlist";
-const TABS: [Tab, string][] = [["log", "Log"], ["scorecard", "Scorecard"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
+type Tab = "coming" | "back" | "record" | "log" | "base" | "watchlist";
+const TABS: [Tab, string][] = [["coming", "Coming up"], ["back", "Look back"], ["record", "Track record"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
 const INTRO: Record<Tab, string> = {
+  coming: "Every prediction still open: the app's own forecasts, your log and crowd sites' chances on your key countries, sorted into when they are due. Each card shows the call against the usual, and a grade earned from its record.",
+  back: "Every prediction that came due, beside what happened. Nothing is thrown away: each keeps the reasons it was made for, so you can see what was missed. Add a lesson to any of them.",
+  record: "How good each model and forecaster has been. The app's models: made again from the past with only the figures there were then, and the running record since. Forecasters: you, experts and crowd sites, by hit rate and Brier score.",
   log: "Every prediction you add: your own, an expert's, the app's forecasts and crowd sites'. When one comes due the app fills in the outcome where it can see it (an indicator's figure, a crowd question's resolution); otherwise you mark it.",
-  scorecard: "Who has been right: hit rate, Brier score (0 is perfect, 0.25 is a coin toss) and typical miss for you, each expert, the app and each crowd site, and how well calibrated each is.",
   base: "Before guessing, how often has it happened before? Coups, recessions, wars, new leaders and crises per country-year, or your own rule on any indicator.",
   watchlist: "Lines to watch: an indicator crossing a level, a crowd question moving fast, an IMF forecast being revised. Alerts show on the Briefing.",
 };
@@ -31,7 +39,8 @@ const INTRO: Record<Tab, string> = {
 function PredictionsView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "log");
+  const asked = params.get("tab");
+  const [tab, setTab] = useState<Tab>(asked === "scorecard" ? "record" : TABS.some((t) => t[0] === asked) ? (asked as Tab) : "coming");
   const go = (t: Tab) => { setTab(t); router.replace(`/predictions?tab=${t}`, { scroll: false }); };
   useEffect(() => { logHistory({ kind: "page", title: "Predictions", url: "/predictions", detail: "page" }); }, []);
   return (
@@ -46,11 +55,37 @@ function PredictionsView() {
         <span className="spacer" /><Link href="/crowd" className="small">Crowd forecasts</Link></div>
       <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+      {tab === "coming" && <ComingUp />}
+      {tab === "back" && <LookBack />}
+      {tab === "record" && <RecordTab who={asked === "scorecard" ? "people" : "app"} />}
       {tab === "log" && <LogTab />}
-      {tab === "scorecard" && <ScoreTab />}
       {tab === "base" && <BaseTab />}
       {tab === "watchlist" && <WatchTab />}
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------- track record
+const SCORECARD_INTRO = "Who has been right: hit rate, Brier score (0 is perfect, 0.25 is a coin toss) and typical miss for you, each expert, the app and each crowd site, and how well calibrated each is.";
+
+function RecordTab({ who: first }: { who: "app" | "people" }) {
+  const params = useSearchParams();
+  const [who, setWho] = useState(first);
+  const [entity, setEntity] = useState(params.get("e") ?? "NZL");
+  const [name, setName] = useState(entity);
+  useEffect(() => { api.entity(entity).then((e) => setName(e.short_name || entity)).catch(() => setName(entity)); }, [entity]);
+  return (
+    <>
+      <div className="chips-row small">
+        <div className="seg" role="group" aria-label="Whose record">
+          <button className={who === "app" ? "on" : ""} aria-pressed={who === "app"} onClick={() => setWho("app")}>The app&apos;s models</button>
+          <button className={who === "people" ? "on" : ""} aria-pressed={who === "people"} onClick={() => setWho("people")}>Forecasters</button>
+        </div>
+        {who === "app" && <CountryChoice value={entity} onChange={setEntity} />}
+      </div>
+      {who === "app" ? <ForecastScores entity={entity} name={name} />
+        : <><p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{SCORECARD_INTRO}</p><ScoreTab /></>}
+    </>
   );
 }
 

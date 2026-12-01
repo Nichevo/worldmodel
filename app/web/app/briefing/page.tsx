@@ -6,6 +6,7 @@ import BriefCard, { CardGroup } from "@/components/BriefCard";
 import Flag from "@/components/Flag";
 import WeekDigest from "@/components/WeekDigest";
 import WorthALook from "@/components/WorthALook";
+import AppExpects from "@/components/calls/AppExpects";
 import { BriefComingUp, BriefMostRead } from "@/components/outlook/OutlookParts";
 import { api, type BriefCard as Card, type Briefing } from "@/lib/api";
 import { BRIEFING_SEEN, monthName } from "@/lib/briefing";
@@ -91,6 +92,7 @@ export default function BriefingPage() {
       </div>
       {weekView ? <WeekDigest /> : <>
       <WorthALook />
+      <AppExpects />
       {nothing && <p className="muted">Nothing new yet. Run <code>.\refresh.bat</code>, or open Discover &gt; News to fetch the news.</p>}
       <div className="brief-lanes">
         <section className="brief-lane" aria-label="Happening">

@@ -375,6 +375,8 @@ def _db() -> sqlite3.Connection:
         family TEXT, measure TEXT, entity TEXT, origin TEXT, target TEXT, horizon INTEGER,
         value REAL, lo REAL, hi REAL, scale REAL, bases TEXT, made_at TEXT, build TEXT,
         PRIMARY KEY (family, measure, entity, origin, target))""")
+    if "why" not in {r[1] for r in con.execute("PRAGMA table_info(made)")}:
+        con.execute("ALTER TABLE made ADD COLUMN why TEXT")  # the reasons at the time (kept from December 2026)
     return con
 
 
@@ -386,9 +388,11 @@ def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) ->
     con = con or _db()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     before = con.total_changes
-    con.executemany("INSERT OR IGNORE INTO made VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    con.executemany("""INSERT OR IGNORE INTO made (family, measure, entity, origin, target, horizon, value, lo, hi, scale,
+                       bases, made_at, build, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     [(r["family"], r["measure"], r["e"], r["o"], r["t"], r["h"], r["f"], r.get("lo"), r.get("hi"),
-                      r.get("scale", 1.0), json.dumps(r.get("base", {})), now, build) for r in rows])
+                      r.get("scale", 1.0), json.dumps(r.get("base", {})), now, build,
+                      json.dumps(r["why"]) if r.get("why") else None) for r in rows])
     con.commit()
     n = con.total_changes - before
     if own:
@@ -399,12 +403,20 @@ def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) ->
 def kept(con: sqlite3.Connection | None = None) -> list[dict]:
     own = con is None
     con = con or _db()
-    cur = con.execute("SELECT family, measure, entity, origin, target, horizon, value, lo, hi, scale, bases, made_at FROM made")
+    cur = con.execute("SELECT family, measure, entity, origin, target, horizon, value, lo, hi, scale, bases, made_at, why FROM made")
     cols = [c[0] for c in cur.description]
     out = [dict(zip(cols, r)) for r in cur.fetchall()]
     if own:
         con.close()
     return out
+
+
+def _fmt(v, d: int = 3) -> str:
+    """A figure in a reason: a few significant digits."""
+    if v is None:
+        return "–"
+    v = float(v)
+    return f"{v:,.0f}" if abs(v) >= 1000 else f"{float(f'{v:.{d}g}'):g}"
 
 
 def disease_now(q: Q, measure: str, today: date) -> list[dict]:
@@ -421,13 +433,18 @@ def disease_now(q: Q, measure: str, today: date) -> list[dict]:
         if not f:
             continue
         fc = {p[1]: p for p in f["points"]}
+        why = [f"Latest week {_fmt(pts[-1][1])}", f"Usual peak {_fmt(f['normal_peak'])}" if f.get("normal_peak") else None,
+               f"Peak expected about {_fmt(f['vs_normal'], 2)} times the usual" if f.get("vs_normal") else None,
+               f"Other hemisphere's last season counted as {f['signal_used']} times usual" if f.get("signal_used") else None,
+               f"{f['weeks_seen']} weeks of this season seen" if f.get("weeks_seen") else "Season not started yet",
+               f"Built from seasons {', '.join(f['from_seasons'][-4:])}" if f.get("from_seasons") else None]
         for h in HORIZONS["disease"]:
             t = d0 + timedelta(weeks=h)
             p = fc.get(t.isoformat())
             if p:
                 out.append({"family": "disease", "measure": measure, "e": e, "h": h, "o": d0.isoformat(), "t": t.isoformat(),
                             "f": p[2], "lo": p[3], "hi": p[4], "scale": f["normal_peak"] or 1.0,
-                            "base": {"last": pts[-1][1], "usual": usual_for_week(pts, t)}})
+                            "base": {"last": pts[-1][1], "usual": usual_for_week(pts, t)}, "why": [w for w in why if w]})
     return out
 
 
@@ -443,12 +460,14 @@ def stat_now(q: Q, indicator: str) -> list[dict]:
         except ValueError:
             continue
         log_scale = statforecast.use_log(vs, meta["unit"])
+        why = [f"Latest figure {_fmt(vs[-1])} ({ys[-1]})", f"Method: {f.get('model_name') or f.get('model')}, the best of several tried on the past",
+               f"Figures from {ys[0]} to {ys[-1]}"]
         for p in f["points"]:
             h = p["year"] - ys[-1]
             if h in HORIZONS["stat"]:
                 out.append({"family": "stat", "measure": indicator, "e": e, "h": h, "o": str(ys[-1]), "t": str(p["year"]),
                             "f": p["mean"], "lo": p["lo80"], "hi": p["hi80"], "scale": abs(vs[-1]) if log_scale else 1.0,
-                            "base": {"naive": vs[-1]}})
+                            "base": {"naive": vs[-1]}, "why": why})
     return out
 
 
@@ -460,7 +479,8 @@ def nowcast_now(q: Q, version: str) -> list[dict]:
         if n.get("estimate") is None or n.get("official") is not None:
             continue
         out.append({"family": "nowcast", "measure": "gdp_growth_q", "e": e, "h": 0, "o": n["last_quarter"], "t": n["quarter"],
-                    "f": n["estimate"], "lo": n.get("low"), "hi": n.get("high"), "scale": 1.0, "base": {"prev": n["last_actual"]}})
+                    "f": n["estimate"], "lo": n.get("low"), "hi": n.get("high"), "scale": 1.0, "base": {"prev": n["last_actual"]},
+                    "why": [f"Last quarter ({n['last_quarter']}) grew {_fmt(n['last_actual'], 2)}%", n.get("note")]})
     return out
 
 
@@ -474,9 +494,37 @@ def recession_now(q: Q, version: str) -> list[dict]:
             continue
         y, mo = (int(x) for x in c["month"].split("-"))
         t = outlook.md(y * 12 + mo - 1 + 12).isoformat()[:7]
+        why = [f"{d.get('about') or d.get('feature')}: {_fmt(d.get('value'), 2)}{d.get('unit') or ''}"
+               f" ({'raises' if (d.get('push') or 0) > 0 else 'lowers'} the odds)" for d in (c.get("drivers") or [])[:4]]
+        if base.get(c["model"]) is not None:
+            why.append(f"Base rate {round(100 * base[c['model']])}% of months")
         out.append({"family": "recession", "measure": "recession_12m", "e": c["entity"], "h": 12, "o": c["month"], "t": t,
-                    "f": c["odds"] / 100, "scale": 1.0, "base": {"rate": base.get(c["model"])}})
+                    "f": c["odds"] / 100, "scale": 1.0, "base": {"rate": base.get(c["model"])}, "why": why})
     return out
+
+
+def actuals(q: Q, version: str, family: str, m: str, rs: list[dict]) -> dict:
+    """What came, for kept forecasts of one measure: {(entity, target): figure (or 0/1 for recession odds)}."""
+    actual: dict = {}
+    if family == "disease":
+        actual = {(e, d.isoformat()): v for e, pts in weekly(q, m, sorted({r["entity"] for r in rs})).items() for d, v in pts}
+    elif family == "stat":
+        _, by = _yearly(q, m)
+        actual = {(e, str(y)): v for e, s in by.items() for y, v in s}
+    elif family == "nowcast":
+        F = outlook.fit(q, version)
+        actual = {(e, outlook.qlabel(k)): v for e, g in F["gdp"].items() for k, v in g.items()}
+    elif family == "recession":
+        F = outlook.fit(q, version)
+        for e, g in F["gdp"].items():
+            recs, lq = F["recs"].get(e, []), max(g)
+            for r in rs:
+                if r["entity"] == e:
+                    y, mo = (int(x) for x in r["origin"].split("-"))
+                    lab = outlook._label(y * 12 + mo - 1, recs, lq)
+                    if lab is not None:
+                        actual[(e, r["target"])] = lab
+    return actual
 
 
 def score_kept(q: Q, version: str, made: list[dict], names: dict[str, str]) -> dict:
@@ -488,25 +536,7 @@ def score_kept(q: Q, version: str, made: list[dict], names: dict[str, str]) -> d
     for family, by_m in fam.items():
         res = {}
         for m, rs in by_m.items():
-            actual: dict = {}
-            if family == "disease":
-                actual = {(e, d.isoformat()): v for e, pts in weekly(q, m, sorted({r["entity"] for r in rs})).items() for d, v in pts}
-            elif family == "stat":
-                _, by = _yearly(q, m)
-                actual = {(e, str(y)): v for e, s in by.items() for y, v in s}
-            elif family == "nowcast":
-                F = outlook.fit(q, version)
-                actual = {(e, outlook.qlabel(k)): v for e, g in F["gdp"].items() for k, v in g.items()}
-            elif family == "recession":
-                F = outlook.fit(q, version)
-                for e, g in F["gdp"].items():
-                    recs, lq = F["recs"].get(e, []), max(g)
-                    for r in rs:
-                        if r["entity"] == e:
-                            y, mo = (int(x) for x in r["origin"].split("-"))
-                            lab = outlook._label(y * 12 + mo - 1, recs, lq)
-                            if lab is not None:
-                                actual[(e, r["target"])] = lab
+            actual = actuals(q, version, family, m, rs)
             pairs, waiting = [], 0
             for r in rs:
                 a = actual.get((r["entity"], r["target"]))
