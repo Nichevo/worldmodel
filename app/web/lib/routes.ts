@@ -45,7 +45,7 @@ export type AirportRoutes = {
 export type RouteRow = { a: string; b: string; a_name: string; b_name: string; per_day: number; before: number | null; change_pct: number | null; top_airline: string | null; intl?: boolean | null };
 export type RouteTable = { rows: RouteRow[]; days: number; from?: string; to?: string; compare?: string; compare_days?: number; by?: string; scope?: RouteScope; long?: number; status?: RoutesStatus };
 export type RoutesStatus = { days: number; first: string | null; last: string | null; busy: boolean; error?: string | null; credits_left?: number | null; round_ended?: number;
-  long_days?: number; long_of?: number };
+  long_days?: number; long_of?: number; long_now?: { day: string; asked: number; of: number } | null };
 
 // The words for each scope, and the colours of domestic and international route lines.
 export const SCOPE_WORDS: Record<RouteScope, string> = { all: "domestic and international", domestic: "domestic only", international: "international only" };

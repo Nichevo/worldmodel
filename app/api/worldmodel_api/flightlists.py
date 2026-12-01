@@ -245,13 +245,14 @@ class Collector:
         self.state: dict = {}
         self.remaining: int | None = None
         self.q = None
+        self.progress: dict | None = None
 
     def status(self) -> dict:
         st = _read(root() / "status.json", {})
         days = days_saved()
         recent = days[-BACKFILL_DAYS:]
         return {**st, "busy": self.busy, "days": len(days), "first": days[0] if days else None, "last": days[-1] if days else None,
-                "credits_left": self.remaining, "long_days": sum(1 for d in recent if has_long(d)), "long_of": len(recent)}
+                "credits_left": self.remaining, "long_now": self.progress, "long_days": sum(1 for d in recent if has_long(d)), "long_of": len(recent)}
 
     def _save_state(self, **kw) -> None:
         st = _read(root() / "status.json", {})
@@ -267,13 +268,17 @@ class Collector:
             time.sleep(90)
             while True:
                 s = settings_fn() or {}
+                wait = ROUND_EVERY
                 try:
                     if s.get("routes_flown", True):
-                        self.round(s)
+                        st = self.round(s)
+                        err = str(st.get("error") or "")
+                        if st.get("long_days", 0) < st.get("long_of", 0) and "refused" not in err and "allowance" not in err:
+                            wait = 15 * 60  # long flights still to fill in and OpenSky has not said stop: carry on soon
                 except Exception as exc:  # noqa: BLE001 - tried again next round
                     log.warning("routes flown: %s", exc)
                     self._save_state(error=str(exc)[:300])
-                time.sleep(ROUND_EVERY)
+                time.sleep(wait)
 
         self.thread = threading.Thread(target=run, daemon=True, name="routes-flown")
         self.thread.start()
@@ -381,9 +386,15 @@ class Collector:
         return [a["icao"] for a in airbusy.airports(self.q, s)]
 
     def fill_long_days(self, client: httpx.Client, s: dict, now: float, keep: int) -> str | None:
-        codes = self.listed(s)
-        if not codes:
+        if not self.long_wanted(now, keep):
             return None
+        try:
+            codes = self.listed(s)
+        except Exception as exc:  # noqa: BLE001 - said in the status
+            return f"Long flights not added: the airport list could not be read ({str(exc)[:120]})."
+        if not codes:
+            return ("Long flights not added: no airports to ask (the airports map layer is not loaded, or the app's "
+                    "data was not ready when the collector started; tried again in 15 minutes).")
         for i, d in enumerate(self.long_wanted(now, keep)):
             if i > 0 and self.remaining is not None and self.remaining < LOW_CREDITS:
                 return f"Long flights for older days wait: OpenSky's flights allowance is down to {self.remaining} for today."
@@ -417,6 +428,7 @@ class Collector:
         y, m, dd = (int(x) for x in d.split("-"))
         start = int(datetime(y, m, dd, tzinfo=UTC).timestamp())
         n = 0
+        self.progress = {"day": d, "asked": len(asked), "of": 2 * len(codes)}
         try:
             for code in codes:
                 for kind in LONG_KINDS:
@@ -437,10 +449,12 @@ class Collector:
                     state["asked"].append(key)
                     asked.add(key)
                     n += 1
+                    self.progress["asked"] = len(asked)
                     if n % 20 == 0:
                         keep_state()
                     time.sleep(ASK_GAP)
         finally:
+            self.progress = None
             if n:
                 keep_state()
         rows = add_long(load_day(d) or [], state, start, set(codes))
