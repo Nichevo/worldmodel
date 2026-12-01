@@ -19,13 +19,19 @@ const PILL: Record<OnTime, { label: string; color: string }> = {
 };
 export const ON_TIME_STATES = Object.entries(PILL).filter(([id]) => id !== "not_tracked").map(([id, p]) => ({ id: id as OnTime, label: p.label }));
 
-const hrs = (h?: number | null) => {
+export const hrs = (h?: number | null) => {
   if (typeof h !== "number") return "";
   const a = Math.round(Math.abs(h)), sign = h < 0 ? "−" : "+";  // whole hours first, so 119.6 h is 5 d, not 4 d 24 h
   if (a < 1) return "on the hour";
   return a >= 24 ? `${sign}${Math.floor(a / 24)} d${a % 24 ? ` ${a % 24} h` : ""}` : `${sign}${a} h`;
 };
 const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+/** A port's id as the API keeps it (its UN/LOCODE without spaces, else N and its name), and the link to its history. */
+export const portId = (locode?: string | null, name?: string | null) => {
+  const k = (t?: string | null) => (t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return k(locode) || (k(name) ? `N${k(name)}` : "");
+};
+export const portHref = (locode?: string | null, name?: string | null) => `/live?tab=ports&port=${portId(locode, name)}`;
 const BY: Record<string, string> = { line: "against the line's schedule", port: "against the port's booking", ship: "against its own first ETA" };
 
 export function OnTimePill({ state, late, by }: { state?: OnTime | null; late?: number | null; by?: string | null }) {
@@ -56,7 +62,7 @@ type Schedule = {
   route: { ports: string[]; loop: string[] | null; times: number; round_days: number | null };
   punctuality?: Punctuality;
 };
-type Late = "late" | "early" | "on_time";
+export type Late = "late" | "early" | "on_time";
 type PCall = { port: string; locode: string | null; by: "port" | "ship" | null; voyage?: string | null; prev?: string | null; next?: string | null;
   arr_booked: number | null; arr_now: number | null; arr_at: number | null; arr_late_h: number | null;
   dep_booked: number | null; dep_now: number | null; dep_at: number | null; dep_late_h: number | null;
@@ -153,7 +159,7 @@ export function SchedulePart({ id }: { id: string }) {
 }
 
 // A late/early word for one arrival or departure, coloured like the pills; "expected" ones (not happened yet) are outlined.
-function LateWord({ state, h }: { state: PCall["arr_state"]; h: number | null }) {
+export function LateWord({ state, h }: { state: PCall["arr_state"]; h: number | null }) {
   if (!state || h == null) return <span className="muted">—</span>;
   const coming = state.startsWith("expected_");
   const k = state.replace("expected_", "") as Late;
@@ -210,7 +216,7 @@ function PunctualityPart({ p }: { p: Punctuality }) {
             <thead><tr><th>Port</th><th>Arrived (vs booked)</th><th>Left (vs booked)</th><th title="Hours made up or lost between arriving and leaving, against the booking">In port</th></tr></thead>
             <tbody>{[...p.calls].reverse().map((c) => (c === firstComing ? { ...c, next: true } : c)).map((c) => (
               <tr key={`${c.port}${c.arr_booked ?? c.arr_at}`} style={{ opacity: c.stage === "coming" ? 0.75 : 1 }}>
-                <td>{c.port}{c.stage === "coming" ? <span className="muted"> {"next" in c ? "(next)" : "(booked later)"}</span> : c.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}</td>
+                <td><Link href={portHref(c.locode, c.port)} title={`${c.port}: every ship we saw call there, late or on time, and time in port`}>{c.port}</Link>{c.stage === "coming" ? <span className="muted"> {"next" in c ? "(next)" : "(booked later)"}</span> : c.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}</td>
                 <td><span style={{ whiteSpace: "nowrap" }}>{c.arr_at ? short(c.arr_at) : c.arr_now ? <span className="muted">due {short(c.arr_now)}</span> : ""}</span><br />
                   {c.by === null ? <span className="muted" title="No booking or ETA for this port">no booking</span> : <LateWord state={c.arr_state} h={c.arr_late_h} />}</td>
                 <td><span style={{ whiteSpace: "nowrap" }}>{c.dep_at ? short(c.dep_at) : c.dep_now ? <span className="muted">due {short(c.dep_now)}</span> : c.stage === "in_port" ? <span className="muted">still there</span> : ""}</span><br />

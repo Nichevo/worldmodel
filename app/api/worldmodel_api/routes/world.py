@@ -842,6 +842,30 @@ def live_schedules_reliability(days: float = Query(30, gt=0, le=400)):
     return {"days": days, "lines": part("line"), "ports": part("port")}
 
 
+@api.get("/live/ports")
+def live_ports(days: float = Query(400, gt=0, le=3650)):
+    """The ports where we saw cargo ships stop, or a port's own list booked them, busiest first."""
+    from worldmodel_api import live
+
+    return {"ports": live.SHIPS.schedules.ports_seen(days), "on": live.SHIPS.schedules_on()}
+
+
+@api.get("/live/ports/{pid}")
+def live_port_history(pid: str, days: float = Query(90, gt=0, le=3650)):
+    """One port's history from the cargo ships we followed there: each call's arrival and departure
+    against what was first booked, how long it stayed, and late against on time week by week, by line
+    and by the port before."""
+    from worldmodel_api import live
+
+    if not re.fullmatch(r"[A-Za-z0-9]{2,40}", pid):
+        raise HTTPException(400, "a port id is its UN/LOCODE (like NZAKL), or N and its name")
+    ships = {m: {"name": d.get("name"), "imo": d.get("imo"), "kind": d.get("kind")} for m, d in list(live.SHIPS.store.details.items())}
+    got = live.SHIPS.schedules.port_history(pid, days, ships)
+    if got["port"] is None:
+        raise HTTPException(404, "no calls kept for that port")
+    return {**got, "on": live.SHIPS.schedules_on()}
+
+
 @api.get("/live/planes/journey/{icao24}")
 def live_plane_journey(icao24: str, callsign: str | None = None, lat: float | None = None, lon: float | None = None):
     """A plane's path this flight (OpenSky), its route by callsign and its registration and type (adsb.lol)."""

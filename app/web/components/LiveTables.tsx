@@ -8,6 +8,7 @@ import { get } from "@/lib/api";
 import { PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIcons";
 import { journeyLines, journeyText, nowRows, planeJourney, shipJourney, shipSize, useShipStatus, type Journey, type ShipSize } from "@/lib/ships";
 import { PlanePhotos } from "@/components/PlanePhotos";
+import PortHistory from "@/components/PortHistory";
 import SpotMap from "@/components/SpotMap";
 import FlightInfo from "@/components/FlightInfo";
 import { PlaneRecentFlights } from "@/components/Routes";
@@ -729,7 +730,7 @@ export function PlaneCard({ id, plane, onClose }: { id: string; plane?: Plane; o
   );
 }
 
-const LIVE_LABEL: Record<LiveTab, string> = { ships: "Ships", planes: "Planes", "ship-counts": "Ship counts", "plane-counts": "Plane counts", schedules: "Schedules" };
+const LIVE_LABEL: Record<LiveTab, string> = { ships: "Ships", planes: "Planes", "ship-counts": "Ship counts", "plane-counts": "Plane counts", schedules: "Schedules", ports: "Ports" };
 
 // A map page panel showing one of the Ships and planes tables; a counts row opens the list with that filter.
 export function LivePanel({ tab, setTab, cameraBus }: { tab: LiveTab; setTab: (t: LiveTab) => void; cameraBus?: CameraBus }) {
@@ -751,7 +752,7 @@ export function LivePanel({ tab, setTab, cameraBus }: { tab: LiveTab; setTab: (t
           <button key={t} className={t === tab ? "on" : ""} aria-pressed={t === tab} onClick={() => go(t)}>{LIVE_LABEL[t]}</button>
         ))}
         <Link className="small" href={`/live?tab=${tab}`} style={{ marginLeft: 8 }}>Open full page</Link>
-        {cameraBus && tab !== "schedules" && (
+        {cameraBus && tab !== "schedules" && tab !== "ports" && (
           <label className="small" style={{ marginLeft: 10 }} title="List and count only the ships or planes inside the area the map shows (the map you moved last); they follow the map as you pan and zoom">
             <input type="checkbox" checked={inView} onChange={(e) => keepInView(e.target.checked)} /> Only what&apos;s in the map view
           </label>
@@ -762,6 +763,7 @@ export function LivePanel({ tab, setTab, cameraBus }: { tab: LiveTab; setTab: (t
       {tab === "ship-counts" && <Counts what="ships" drill={(t, f) => go(t, f)} box={area} />}
       {tab === "plane-counts" && <Counts what="planes" drill={(t, f) => go(t, f)} box={area} />}
       {tab === "schedules" && <><SchedulesBoard openShip={setOpen} />{open && <ShipCard id={open} onClose={() => setOpen(null)} />}</>}
+      {tab === "ports" && <><PortHistory openShip={setOpen} />{open && <ShipCard id={open} onClose={() => setOpen(null)} />}</>}
     </div>
   );
 }

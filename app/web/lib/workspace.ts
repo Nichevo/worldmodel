@@ -10,7 +10,7 @@ import { SPIKES, spikeLettersOk } from "@/lib/spikes";
 
 export type View = "map" | "chart" | "table" | "pyramid" | "scatter" | "ranks" | "bands" | "shares" | "live" | "places";
 // What a "live" panel shows (the Ships and planes page's tabs).
-export const LIVE_TABS = ["ships", "planes", "ship-counts", "plane-counts", "schedules"] as const;
+export const LIVE_TABS = ["ships", "planes", "ship-counts", "plane-counts", "schedules", "ports"] as const;
 export type LiveTab = (typeof LIVE_TABS)[number];
 export type Layout = "1" | "2h" | "2v" | "3" | "3h" | "4" | "5" | "6";
 export type Group = "A" | "B";
