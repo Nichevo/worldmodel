@@ -140,3 +140,52 @@ def test_quiet_ships_skip_details_without_a_full_position(tmp_path, monkeypatch)
     assert [f["properties"]["id"] for f in got] == [2]
     ships.store.note(3, lat=0.0, lon=0.0)  # a 0 position is kept (only empty values are skipped)
     assert ships.store.details[3]["lon"] == 0.0
+
+
+def test_quiet_ships_worked_out_once_then_picked_by_window(tmp_path, monkeypatch):
+    import time as _t
+
+    from worldmodel_api import live, shipstore
+
+    ships = live.Ships(store=shipstore.ShipStore(tmp_path), settings=lambda: {"ships_quiet_days": 3})
+    now = _t.time()
+    ships.store.details = {1: {"lat": -36.8, "lon": 174.8, "last_seen": now - 7200}, 2: {"lat": 20.0, "lon": 38.0, "last_seen": now - 7200}}
+    calls = []
+    real = ships._quiet_work
+    monkeypatch.setattr(ships, "_quiet_work", lambda d, n: calls.append(n) or real(d, n))
+    nz = ships.quiet_ships(live.boxes(170, -40, 180, -30), set(), now)
+    red = ships.quiet_ships(live.boxes(32, 12, 44, 30), set(), now + 1)
+    assert [f["properties"]["id"] for f in nz] == [1] and [f["properties"]["id"] for f in red] == [2]
+    assert len(calls) == 1  # the second window used the same working-out
+    assert ships.quiet_ships(live.boxes(32, 12, 44, 30), {2}, now + 2) == []  # heard again: not faded
+
+
+def test_even_cap_keeps_ships_in_quiet_seas():
+    from worldmodel_api import live
+
+    def f(i, lon, lat):
+        return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": {"id": i}}
+    busy = [f(i, 120.0 + (i % 10) * 0.01, 30.0) for i in range(100)]
+    feats = busy + [f(1000, 38.0, 20.0), f(1001, 43.3, 12.6)]
+    kept = live.even_cap(feats, 10)
+    ids = {x["properties"]["id"] for x in kept}
+    assert len(kept) == 10 and {1000, 1001} <= ids
+    assert live.even_cap(feats[:5], 10) == feats[:5]
+
+
+def test_coverage_flags_chokepoints_heard_badly(tmp_path):
+    import time as _t
+
+    from worldmodel_api import live, shipstore
+
+    ships = live.Ships(store=shipstore.ShipStore(tmp_path), settings=dict)
+    now = _t.time()
+    ships.chokepoints_fn = lambda: [{"id": "c1", "name": "Suez Canal", "lon": 32.4, "lat": 30.6, "daily": 45.0, "as_of": "2026-11-22"},
+                                    {"id": "c5", "name": "Malacca Strait", "lon": 101.0, "lat": 2.5, "daily": 4.0, "as_of": "2026-11-22"}]
+    ships.store.details = {i: {"lat": 2.5, "lon": 101.2, "last_seen": now - 600} for i in range(5)}
+    ships.store.details[99] = {"lat": 30.1, "lon": 32.5, "last_seen": now - 600}
+    got = {c["name"]: c for c in ships.coverage(now)}
+    assert got["Suez Canal"]["thin"] and got["Suez Canal"]["heard_day"] == 1
+    assert not got["Malacca Strait"]["thin"]
+    words = live.coverage_words([got["Suez Canal"]])
+    assert "45 ships a day" in words and "only 1 were heard" in words and "Radar ship spots" in words
