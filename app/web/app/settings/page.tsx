@@ -155,11 +155,15 @@ export default function SettingsPage() {
         </Field>
         <Toggle label="Forecasters' own projections" hint="With Forecast on, single-country charts also draw the IMF's, OECD's and World Bank's latest forecasts."
           on={s.forecast_official} set={(v) => save({ forecast_official: v })} />
-        <Toggle label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds) and score each once its figure comes in, on Forecasts > Scores. A few MB a year. Off: nothing new is saved; what was saved is still scored."
+        <Toggle label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds) and score each once its figure comes in, on Predictions > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
           on={s.forecast_scores_keep} set={(v) => save({ forecast_scores_keep: v })} />
+        <Toggle label="Hide predictions no better than a guess" hint="Predictions > Coming up and the Briefing leave out calls from a model or forecaster whose record is no better than the simple guess (same as last time, the usual for the time of year, a coin toss). Off: they show, marked in red. They are still saved and scored either way."
+          on={s.calls_hide_weak} set={(v) => save({ calls_hide_weak: v })} />
+        <Toggle label="Predictions on the Briefing" hint="The Briefing shows the five calls this month furthest from usual, and what came due in the last week with each hit and miss. Off: the Briefing leaves them out; Predictions still has them."
+          on={s.calls_briefing} set={(v) => save({ calls_briefing: v })} />
         <NumberField label="Flu and RSV back-test" unit="years" value={s.forecast_backtest_years} min={1} max={8} step={1}
           save={(v) => save({ forecast_backtest_years: v })} />
-        <p className="small ink-2">How many past years of weekly flu and RSV forecasts are made again and scored on Forecasts &gt; Scores. More years take longer to work out after each refresh (about a minute a year).</p>
+        <p className="small ink-2">How many past years of weekly flu and RSV forecasts are made again and scored on Predictions &gt; Track record. More years take longer to work out after each refresh (about a minute a year).</p>
       </section>
 
       <AISettings s={s} save={save} />

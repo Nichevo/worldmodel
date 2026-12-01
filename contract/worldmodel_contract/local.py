@@ -75,7 +75,9 @@ SETTINGS: dict[str, object] = {
     "forecast_horizon": 10,          # years the Forecast button on charts looks ahead
     "forecast_ranges": "80+95",      # ranges drawn around a forecast: "80+95", "80" or "none"
     "forecast_official": True,       # with Forecast on, also draw each forecaster's own projections (IMF, OECD, World Bank)
-    "forecast_scores_keep": True,    # after each refresh, save the app's forecasts of the moment and score them as figures come in (Forecasts > Scores)
+    "forecast_scores_keep": True,    # after each refresh, save the app's forecasts of the moment and score them as figures come in (Predictions > Track record)
+    "calls_hide_weak": True,         # Predictions > Coming up and the Briefing leave out calls graded no better than a simple guess
+    "calls_briefing": True,          # the Briefing shows what the app expects this month and what came due this week
     "forecast_backtest_years": 3,    # Forecasts > Scores: years of weekly flu and RSV forecasts made again from the past and scored
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)
     "map_hospital_beds": 200,        # the Hospitals map layer shows hospitals with at least this many beds

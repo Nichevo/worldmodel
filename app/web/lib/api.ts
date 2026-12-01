@@ -364,7 +364,9 @@ export type Settings = {
   forecast_ranges: "80+95" | "80" | "none";
   forecast_official: boolean; // also draw the IMF's, OECD's and World Bank's own projections
   forecast_scores_keep: boolean; // save each refresh's forecasts and score them as figures come in
-  forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Forecasts > Scores
+  forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Predictions > Track record
+  calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
+  calls_briefing: boolean; // the Briefing shows what the app expects and what came due
   base_map: "online" | "local" | "plain"; // map detail under the colours
   map_centre: "pacific" | "atlantic"; // where world maps open centred
   quality_show: QualityShow; // indicator drop-downs list grades up to this (starred ones always)

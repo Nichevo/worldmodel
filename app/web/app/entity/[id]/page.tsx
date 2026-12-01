@@ -57,6 +57,7 @@ import { AttentionCard, OutlookCard } from "@/components/outlook/OutlookParts";
 import { DebtCycleCard } from "@/components/cycles/BigCycles";
 import Flag from "@/components/Flag";
 import LatestOn from "@/components/LatestOn";
+import EntityComingUp from "@/components/calls/EntityComingUp";
 import Timeline from "@/components/Timeline";
 import Pyramid from "@/components/Pyramid";
 import HeadlineTile from "@/components/HeadlineTile";
@@ -255,6 +256,7 @@ export default function EntityPage() {
       </div>
 
       {!isGroup && settings.profile_cards_hidden.split(",").indexOf("latest") < 0 && <LatestOn entity={entity.entity_id} name={entity.short_name} />}
+      {!isGroup && settings.profile_cards_hidden.split(",").indexOf("coming") < 0 && <EntityComingUp entity={entity.entity_id} name={entity.short_name} />}
 
       <CountryAbout entity={entity.entity_id} />
 

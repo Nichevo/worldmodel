@@ -7,7 +7,7 @@ import io
 import re
 from typing import Literal
 
-from fastapi import Body, HTTPException, Query
+from fastapi import Body, HTTPException, Path, Query
 from fastapi.responses import Response
 import httpx
 
@@ -411,3 +411,146 @@ def forecast_scores_state():
     fs = _scores()
     return {**fs.SCORES.state(), "defaults": list(fs.PARTS_DEFAULT), "stat_default": list(fs.STAT_DEFAULT),
             "horizons": fs.HORIZONS, "horizon_unit": fs.HORIZON_UNIT, "baselines": fs.BASE_NAMES}
+
+
+# ----------------------------------------------------------------------------- every prediction in one list (Coming up, Look back)
+def _calls() -> tuple[dict, list[str], dict]:
+    """All calls (the app's saved forecasts, your log, crowd questions on key countries), worked out once per
+    build, file change and day."""
+    from datetime import date as _date
+
+    from worldmodel_api import calls as C
+
+    _pred_check()
+    s = userdata.settings()
+    keys = [k for k in (s.get("discover_key_countries") or "").split(",") if k]
+    follow = crowd_terms.load_follow()["follow"]
+    fs = _scores()
+    done = dict(fs.SCORES.done)
+    key = (_build_id(), C.stamp(), _date.today().isoformat(), tuple(keys), len(follow), tuple(sorted(done)))
+
+    def work() -> dict:
+        names = {r["e"]: r["n"] for r in rows("SELECT entity_id AS e, coalesce(short_name, name) AS n FROM entities")}
+        return {**C.everything(rows, _wh_version(), names, keys, follow, done), "names": names}
+    return C.cached(key, work), keys, s
+
+
+def _place(place: str) -> str:
+    if place not in ("key", "all") and not re.fullmatch(r"[A-Z0-9_-]{2,20}", place):
+        raise HTTPException(422, "place is key, all or a country id")
+    return place
+
+
+@api.get("/calls/coming")
+def calls_coming(place: str = Query("key", description="key (your key countries), all, or a country id"),
+                 topic: str | None = None, who: Literal["app", "crowd", "expert", "you"] | None = None,
+                 hide_weak: bool | None = Query(None, description="default: Settings > Forecasts"),
+                 per_lane: int = Query(12, ge=1, le=200)):
+    """Predictions > Coming up: every open call in four lanes (next 48 hours, this week, this month, further ahead),
+    the latest call on each question only, furthest from the usual first, each with its grade."""
+    from worldmodel_api import calls as C
+
+    got, keys, s = _calls()
+    hw = s.get("calls_hide_weak", True) if hide_weak is None else hide_weak
+    out = C.coming(got["calls"], place=_place(place), keys=keys, topic=topic, who=who, hide_weak=hw, per_lane=per_lane)
+    return {**out, "keys": keys, "topics": C.TOPICS, "names": got["names"], "hide_weak": hw}
+
+
+@api.get("/calls/back")
+def calls_back(place: str = Query("key"), topic: str | None = None, who: Literal["app", "crowd", "expert", "you"] | None = None,
+               outcome: Literal["right", "wrong", "waiting", "settled"] | None = None, days: int | None = Query(90, ge=1, le=36500),
+               sort: Literal["surprise", "newest", "noted"] = "surprise", limit: int = Query(200, ge=1, le=2000)):
+    """Predictions > Look back: calls that came due, with what was thought, what happened, right or wrong, the
+    reasons kept at the time and your lesson note. Biggest surprise first (confident and wrong)."""
+    from datetime import date as _date
+
+    from worldmodel_api import calls as C
+
+    got, keys, _s = _calls()
+    out = C.look_back(got["calls"], place=_place(place), keys=keys, topic=topic, who=who, outcome=outcome, days=days,
+                      sort=sort, today=_date.today(), limit=limit)
+    groups = {c["group"] for c in got["calls"] if _place_ok_any(c, place, keys)}
+    pats = [p for p in got["patterns"] if p["group"] in groups]
+    return {**out, "patterns": pats[:12], "topics": C.TOPICS, "names": got["names"], "keys": keys}
+
+
+def _place_ok_any(c: dict, place: str, keys: list[str]) -> bool:
+    from worldmodel_api import calls as C
+    return C._place_ok(c, place, keys)
+
+
+@api.get("/calls/briefing")
+def calls_briefing():
+    """The Briefing's prediction block: the app's five calls this month furthest from usual, and what came due in
+    the last seven days (right, wrong, waiting)."""
+    from datetime import date as _date
+
+    from worldmodel_api import calls as C
+
+    got, keys, s = _calls()
+    if not s.get("calls_briefing", True):
+        return {"off": True}
+    return {**C.briefing(got["calls"], keys, s.get("calls_hide_weak", True), _date.today()), "names": got["names"]}
+
+
+@api.get("/calls/entity/{entity_id}")
+def calls_entity(entity_id: str, limit: int = Query(8, ge=1, le=50)):
+    """A country page's Coming up strip: its open calls across every topic, furthest from usual first, and its
+    record (calls that came due, right and wrong)."""
+    from datetime import date as _date
+
+    from worldmodel_api import calls as C
+
+    got, keys, s = _calls()
+    c = C.coming(got["calls"], place=_place(entity_id), keys=keys, topic=None, who=None,
+                 hide_weak=s.get("calls_hide_weak", True), per_lane=limit)
+    opened = sorted((x for ln in c["lanes"] for x in ln["calls"]), key=lambda x: (x.get("due") or ""))
+    opened.sort(key=lambda x: -(x.get("news") or 0))
+    back = C.look_back(got["calls"], place=entity_id, keys=keys, topic=None, who=None, outcome=None, days=None,
+                       sort="newest", today=_date.today(), limit=5)
+    return {"entity_id": entity_id, "calls": opened[:limit], "hidden_weak": c["hidden_weak"],
+            "record": {k: back[k] for k in ("total", "right", "wrong", "waiting")}, "recent": back["calls"]}
+
+
+@api.get("/calls/series")
+def calls_series(indicator: str = Query(..., pattern=r"^[a-z0-9_]{1,80}$"), entity: str = Query(..., pattern=r"^[A-Z0-9_-]{2,20}$")):
+    """The app's saved yearly forecasts of one figure for one country (chart rings: past calls against what came),
+    the latest call on each year from each year it was made, and the forecast's grade."""
+    got, _keys, _s = _calls()
+    cs = [c for c in got["calls"] if c["src"] == "model" and c["family"] == "stat" and c["measure"] == indicator
+          and c["entity"] == entity]
+    g = got["grades"].get(f"stat:{indicator}")
+    return {"calls": [{k: c.get(k) for k in ("id", "origin", "target", "horizon", "value", "lo", "hi", "actual", "result", "made")}
+                      for c in cs], "grade": g}
+
+
+def _call(call_id: str) -> dict:
+    got, _keys, _s = _calls()
+    c = next((c for c in got["calls"] if c["id"] == call_id), None)
+    if c is None:
+        raise HTTPException(404, f"no call {call_id}")
+    return c
+
+
+@api.get("/calls/{call_id}")
+def calls_one(call_id: str = Path(..., pattern=r"^[mpc][0-9a-f]{6,20}$")):
+    """One call with its grade, reasons, outcome and note."""
+    return _call(call_id)
+
+
+@api.get("/calls/{call_id}/then")
+def calls_then(call_id: str = Path(..., pattern=r"^[mpc][0-9a-f]{6,20}$")):
+    """Then and now: the figures around a call (up to when it was made, and since) with the call and its range."""
+    from worldmodel_api import calls as C
+
+    c = _call(call_id)
+    return {"call": c, **C.then_and_now(rows, _wh_version(), c)}
+
+
+@api.put("/calls/{call_id}/note")
+def calls_note(call_id: str = Path(..., pattern=r"^[mpc][0-9a-f]{6,20}$"), body: dict = Body(..., examples=[{"note": "Missed the port strike"}])):
+    """Your lesson note on a call (an empty note removes it). Kept in call_notes.json in your user folder."""
+    from worldmodel_api import calls as C
+
+    _call(call_id)
+    return C.set_note(call_id, body.get("note", ""))

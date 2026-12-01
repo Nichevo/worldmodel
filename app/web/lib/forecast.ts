@@ -8,11 +8,15 @@ import type { CustomSeriesRenderItemAPI, CustomSeriesRenderItemParams, EChartsOp
 import { entityColors } from "@/lib/look";
 import { useEffect, useState } from "react";
 import { api, type Forecast } from "@/lib/api";
+import { calls, type Grade } from "@/lib/calls";
 import { seriesColor } from "@/lib/colors";
 import { formatValue } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 
-export type ForecastSet = { byEntity: Map<string, Forecast>; errors: Map<string, string> };
+// past: the app's saved forecasts of this figure for one country (a chart of one country only), drawn as
+// rings against the line so you can see how its calls turned out, and the forecast's grade from its record.
+export type PastCall = { target?: string; origin?: string; horizon?: number; value: number | string; actual: number | boolean | string | null; result?: string };
+export type ForecastSet = { byEntity: Map<string, Forecast>; errors: Map<string, string>; past?: { entity: string; calls: PastCall[]; grade: Grade | null } };
 
 // Fetches forecasts for up to eight entities while `on`; null while off or loading.
 export function useForecasts(indicator: string | null, entities: string[], on: boolean): ForecastSet | null {
@@ -34,14 +38,15 @@ export function useForecastsFor(indicators: string[], entities: string[], on: bo
     const indList = inds.split(",");
     // The forecasters' own projections only for one country and one indicator (as before).
     const official = s.forecast_official && list.length === 1 && indList.length === 1;
-    Promise.all(indList.map((ind) => Promise.all(list.map((e, i) => api.forecast(ind, e, s.forecast_horizon, official && i === 0)
-      .then((f) => [e, f] as const).catch((err) => [e, String(err.message || err)] as const)))
-      .then((res) => {
+    Promise.all(indList.map((ind) => Promise.all([Promise.all(list.map((e, i) => api.forecast(ind, e, s.forecast_horizon, official && i === 0)
+      .then((f) => [e, f] as const).catch((err) => [e, String(err.message || err)] as const))),
+      list.length === 1 ? calls.series(ind, list[0]).catch(() => null) : Promise.resolve(null)])
+      .then(([res, past]) => {
         const byEntity = new Map<string, Forecast>(), errors = new Map<string, string>();
         for (const [e, r] of res) {
           if (typeof r === "string") errors.set(e, r); else byEntity.set(e, r);
         }
-        return [ind, { byEntity, errors }] as const;
+        return [ind, { byEntity, errors, past: past ? { entity: list[0], calls: past.calls, grade: past.grade } : undefined }] as const;
       })))
       .then((all) => { if (live) setSets(new Map(all)); });
     return () => { live = false; };
@@ -102,6 +107,18 @@ export function withForecast(o: EChartsOption, set: ForecastSet | null, entities
     });
     extra.push({ type: "line", id: key, name: key, showSymbol: false, color, z: 3, yAxisIndex,
       lineStyle: { width: 2, type: [2, 4] as unknown as "dotted" }, data: [[start[0], start[1]], ...f.points.map((p) => [p.year, p.mean])] });
+    // Past calls a year ahead, as rings: how the app's earlier forecasts of this line turned out.
+    if (set.past && set.past.entity === e.id) {
+      const rings = set.past.calls.filter((c) => c.horizon === 1 && typeof c.value === "number" && c.target)
+        .map((c) => [Number(c.target), c.value as number, c.origin ?? "", c.actual, c.result ?? ""]);
+      if (rings.length) {
+        const pk = `fc:${tag}${e.id}:past`;
+        labels.set(pk, "Called a year before");
+        fmt.set(pk, (v) => `<b>${show(v)}</b>`);
+        extra.push({ type: "scatter", id: pk, name: pk, z: 4, yAxisIndex, symbolSize: 9, data: rings,
+          itemStyle: { color: "transparent", borderColor: color, borderWidth: 1.5 } } as SeriesOption);
+      }
+    }
     if (entities.length === 1) {
       f.official.filter((x) => x.source_id !== skipSource).forEach((x, j) => {
         const k = `fc:${tag}off:${x.source_id}`;
@@ -152,6 +169,9 @@ export function forecastCaption(set: ForecastSet | null, entities: { id: string;
   }
   const bands = ranges === "none" ? "" : ranges === "80" || entities.length > 1
     ? " The band is the range it fell inside 80% of the time." : " Bands are the ranges it fell inside 80% and 95% of the time.";
-  if (indicatorName) return parts.length ? `${indicatorName}: ${parts.join("; ")}.` : "";
-  return parts.length ? `Forecast (dotted): ${parts.join("; ")}.${bands}` : "";
+  const g = set.past?.grade;
+  const past = set.past?.calls.some((c) => c.horizon === 1) ? " Rings: what the app called a year before, saved after each refresh." : "";
+  const record = g ? ` Its record: ${g.label} (${g.text}).` : "";
+  if (indicatorName) return parts.length ? `${indicatorName}: ${parts.join("; ")}.${record}` : "";
+  return parts.length ? `Forecast (dotted): ${parts.join("; ")}.${bands}${past}${record}` : "";
 }
