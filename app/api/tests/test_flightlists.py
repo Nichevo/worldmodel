@@ -177,7 +177,7 @@ def test_busy_hours_from_the_daily_list(monkeypatch):
     now = ts("2026-11-03", 12)
     monkeypatch.setattr(airbusy, "BACKFILL_DAYS", 3)
     todo = [{"icao": "NZAA", "tz": "Pacific/Auckland"}, {"icao": "NZWN", "tz": "Pacific/Auckland"}]
-    got = airbusy.Collector().count_from_lists(todo, now)
+    got = airbusy.Collector().count_from_lists(todo, now, {"routes_long_flights": False})
     assert got == 1  # only 1 Nov is saved (2 Nov is not complete yet)
     store = json.loads((airbusy.root() / "NZWN.json").read_text())
     assert store["done"] == ["2026-11-01"]
@@ -193,3 +193,105 @@ def test_collector_waits_on_low_allowance(monkeypatch):
     now = ts("2026-11-20", 12)
     out = c.round({}, client=object(), now=now)
     assert len(asked) == 1 and "Older days wait" in (out.get("error") or "")
+
+
+def test_long_flights_added_once(monkeypatch):
+    """/flights/all never holds a flight over two hours: each listed airport's departures and arrivals add
+    them, without counting a flight twice or on two days."""
+    monkeypatch.setattr(flightlists, "ASK_GAP", 0)
+    monkeypatch.setattr(flightlists, "_type_of", lambda: None)
+    day = "2026-11-20"
+    flightlists.save_day(day, flightlists.compact([flight("c80001", "ANZ401", "NZWN", "NZAA", day, 6)]))
+    assert flightlists.has_day(day) and not flightlists.has_long(day)
+    assert not flightlists.day_ready(day) and flightlists.day_ready(day, {"routes_long_flights": False})
+    long_haul = {"icao24": "c81e05", "callsign": "ANZ6", "estDepartureAirport": "NZAA", "estArrivalAirport": "KLAX",
+                 "firstSeen": ts(day, 3), "lastSeen": ts(day, 15)}
+    from_before = {"icao24": "7c0001", "callsign": "QFA143", "estDepartureAirport": "YSSY", "estArrivalAirport": "NZAA",
+                   "firstSeen": ts(day, 0) - 3600, "lastSeen": ts(day, 2)}  # left the day before from a listed airport
+    from_unlisted = {"icao24": "c00001", "callsign": "FJI411", "estDepartureAirport": "NFFN", "estArrivalAirport": "NZAA",
+                     "firstSeen": ts(day, 0) - 3600, "lastSeen": ts(day, 2)}
+
+    def answer(params):
+        kind = "departure" if "departure" in params.get("_url", "") else "arrival"
+        if params["airport"] == "NZAA" and kind == "departure":
+            return Resp(200, [long_haul, flight("c80001", "ANZ401", "NZWN", "NZAA", day, 6)], left=2000)
+        if params["airport"] == "NZAA":
+            return Resp(200, [from_before, from_unlisted, flight("c80001", "ANZ401", "NZWN", "NZAA", day, 6)])
+        if params["airport"] == "KLAX" and kind == "arrival":
+            return Resp(200, [long_haul])
+        return Resp(404)
+
+    class UrlClient(Client):
+        def get(self, url, headers=None, params=None):
+            return super().get(url, headers, {**params, "_url": url})
+
+    c = flightlists.Collector()
+    cl = UrlClient(answer)
+    c.fill_long(cl, day, ["NZAA", "YSSY", "KLAX"])
+    assert len(cl.asked) == 6 and c.remaining == 2000
+    rows = flightlists.load_day(day)
+    assert sorted(r[1] for r in rows) == ["ANZ401", "ANZ6", "FJI411"]  # QFA143 belongs to the day before
+    assert flightlists.has_long(day) and flightlists.day_ready(day) and not flightlists.long_path(day).exists()
+
+
+def test_long_flights_resume_after_refusal(monkeypatch):
+    monkeypatch.setattr(flightlists, "ASK_GAP", 0)
+    monkeypatch.setattr(flightlists, "_type_of", lambda: None)
+    day = "2026-11-20"
+    flightlists.save_day(day, [])
+    state = {"n": 0}
+
+    def answer(params):
+        state["n"] += 1
+        return Resp(429) if state["n"] == 3 else Resp(404)
+
+    c = flightlists.Collector()
+    with pytest.raises(flightlists.Refused):
+        c.fill_long(Client(answer), day, ["NZAA", "YSSY"])
+    assert flightlists.long_path(day).exists() and not flightlists.has_long(day)
+    again = Client(answer)
+    c.fill_long(again, day, ["NZAA", "YSSY"])
+    assert len(again.asked) == 2 and flightlists.has_long(day)
+
+
+def test_domestic_and_international_apart():
+    d = "2026-11-20"
+    rows = flightlists.compact([flight(f"c8{i:04x}", f"ANZ{i}", "NZAA", "NZWN", d, i % 24) for i in range(20)]
+                               + [flight("c81e05", "ANZ103", "NZAA", "YSSY", d, 8), flight("c81e06", "ANZ6", "NZAA", "KLAX", d, 3)])
+    flightlists.save_day(d, rows)
+    m = flightlists.map_routes(q, days=1, min_per_day=0, limit=1)
+    lines = {(f["properties"]["a"], f["properties"]["b"]): f["properties"]["intl"] for f in m["features"] if f["properties"]["kind"] == "route"}
+    # limit 1 of each kind: the busiest domestic route does not crowd out the international ones
+    assert lines == {("NZAA", "NZWN"): False, ("NZAA", "YSSY"): True} and "(1 international)" in m["note"]
+    mi = flightlists.map_routes(q, days=1, min_per_day=0, scope="international")
+    assert {f["properties"]["intl"] for f in mi["features"] if f["properties"]["kind"] == "route"} == {True}
+    akl = next(f["properties"] for f in mi["features"] if f["properties"].get("icao") == "NZAA")
+    assert akl["intl_per_day"] == 2 and akl["dom_per_day"] == 0
+
+    a = flightlists.airport(q, "AKL", days=1)
+    assert a["domestic_per_day"] == 20 and a["international_per_day"] == 2
+    assert [r["icao"] for r in a["top_international"]] == ["YSSY", "KLAX"] or [r["icao"] for r in a["top_international"]] == ["KLAX", "YSSY"]
+    assert [r["icao"] for r in a["top_domestic"]] == ["NZWN"]
+    ai = flightlists.airport(q, "AKL", days=1, scope="international")
+    assert {r["icao"] for r in ai["destinations"]} == {"YSSY", "KLAX"}
+
+    t = flightlists.table(q, days=1, scope="domestic")
+    assert [(r["a"], r["b"]) for r in t["rows"]] == [("NZAA", "NZWN")] and t["rows"][0]["intl"] is False
+    tc = flightlists.table(q, days=1, by="country", scope="international")
+    assert {(r["a"], r["b"]) for r in tc["rows"]} == {("AUS", "NZL"), ("NZL", "USA")}
+
+
+def test_busy_hours_wait_for_long_flights_then_count_again(monkeypatch):
+    monkeypatch.setattr(airbusy, "BACKFILL_DAYS", 3)
+    d = "2026-11-01"
+    flightlists.save_day(d, flightlists.compact([flight("c80001", "ANZ401", "NZWN", "NZAA", d, 6)]))
+    todo = [{"icao": "NZAA", "tz": "Pacific/Auckland"}]
+    c, now = airbusy.Collector(), ts("2026-11-03", 12)
+    assert c.count_from_lists(todo, now, {}) == 0  # long flights not in yet: waits
+    assert c.count_from_lists(todo, now, {"routes_long_flights": False}) == 1  # counted without them
+    flightlists.save_day(d, flightlists.compact([flight("c80001", "ANZ401", "NZWN", "NZAA", d, 6),
+                                                 flight("c81e05", "ANZ6", "KLAX", "NZAA", d, 1)]), long=True)
+    assert c.count_from_lists(todo, now, {}) == 1  # counted again with them
+    store = json.loads((airbusy.root() / "NZAA.json").read_text())
+    assert sum(sum(v["arr"]) for v in store["parts"][d].values()) == 2 and store["with_long"] == [d]
+    assert c.count_from_lists(todo, now, {}) == 0

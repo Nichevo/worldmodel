@@ -8,7 +8,7 @@ import { groupColor, planeColour, PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIco
 import { shipsAtQuery, shipsTooBigQuery } from "@/lib/ships";
 import { get, getAbortable } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
-import { routesQuery } from "@/lib/routes";
+import { ROUTE_DOMESTIC, ROUTE_INTL, routesQuery } from "@/lib/routes";
 import { cssVar } from "@/lib/colors";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
 import { EVENT_KIND, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
@@ -574,10 +574,10 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "fill-color": "#c92a2a", "fill-opacity": 0.22, "fill-outline-color": "#8a1c1c" }),
   },
   routes_flown: {
-    legend: "Routes flown between airports (OpenSky's daily list of every flight), wider for more flights a day; orange: the picked airport's",
-    swatch: () => "#1864ab", fetch: "window", click: "route", filter: () => ["==", ["get", "kind"], "route"],
+    legend: "Routes flown between airports (OpenSky's daily list of every flight), wider for more flights a day; blue: domestic, purple: international, orange: the picked airport's",
+    swatch: () => ROUTE_DOMESTIC, fetch: "window", click: "route", filter: () => ["==", ["get", "kind"], "route"],
     paint: () => ({
-      "line-color": ["case", ["boolean", ["get", "focus"], false], "#e8590c", "#1864ab"] as unknown as ExpressionSpecification,
+      "line-color": ["case", ["boolean", ["get", "focus"], false], "#e8590c", ["boolean", ["get", "intl"], false], ROUTE_INTL, ROUTE_DOMESTIC] as unknown as ExpressionSpecification,
       "line-opacity": ["case", ["boolean", ["get", "focus"], false], 0.85, 0.35] as unknown as ExpressionSpecification,
       "line-width": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "per_day"], 1]], 1, 0.8, 3, 2.5, 8, 6] as unknown as ExpressionSpecification,
     }),
@@ -778,8 +778,8 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     return `<b>${esc(p.name)}</b><br/>${esc(HISTORIC_WORDS[String(p.kind)] ?? "Historic place")} · ${when}${state ? ` · ${state}` : ""}`
       + "<br/><span class=\"muted\">Click for photos then and now, and visiting</span>";
   }
-  if (layer === "routes_flown") return `<b>${esc(p.a_name)} – ${esc(p.b_name)}</b><br/>${num(p.per_day, Number(p.per_day) < 10 ? 1 : 0)} flights a day, both ways<br/><span class="muted">Click for the route: airlines, plane types, over time</span>`;
-  if (layer === "routes_airports") return `<b>${esc(p.name)}</b>${p.iata ? ` (${esc(p.iata)})` : ""}<br/>${num(p.per_day, 0)} flights a day on these routes${typeof p.to_focus === "number" ? `<br/>${num(p.to_focus, p.to_focus < 10 ? 1 : 0)} a day with the picked airport` : ""}<br/><span class="muted">Click to pick it and see where its flights go</span>`;
+  if (layer === "routes_flown") return `<b>${esc(p.a_name)} – ${esc(p.b_name)}</b> <span class="muted">${p.intl ? "international" : "domestic"}</span><br/>${num(p.per_day, Number(p.per_day) < 10 ? 1 : 0)} flights a day, both ways<br/><span class="muted">Click for the route: airlines, plane types, over time</span>`;
+  if (layer === "routes_airports") return `<b>${esc(p.name)}</b>${p.iata ? ` (${esc(p.iata)})` : ""}<br/>${num(p.per_day, 0)} flights a day on these routes${typeof p.intl_per_day === "number" && typeof p.dom_per_day === "number" ? ` (${num(p.dom_per_day, Number(p.dom_per_day) < 10 ? 1 : 0)} domestic, ${num(p.intl_per_day, Number(p.intl_per_day) < 10 ? 1 : 0)} international)` : ""}${typeof p.to_focus === "number" ? `<br/>${num(p.to_focus, p.to_focus < 10 ? 1 : 0)} a day with the picked airport` : ""}<br/><span class="muted">Click to pick it and see where its flights go</span>`;
   if (layer === "rivers") return `${p.name ? `<b>${esc(p.name)}</b> (river)` : "<b>River</b>"}${typeof p.flow === "number" ? `<br/>${num(p.flow, p.flow < 10 ? 1 : 0)} m³/s at the end of this stretch` : ""}${typeof p.length === "number" ? ` · ${num(p.length)} km` : ""}`;
   if (layer === "basins") return `<b>${esc(p.name ?? "River basin")}</b><br/>${num(p.area)} km²${typeof p.flow === "number" ? ` · ${num(p.flow)} m³/s` : ""}`
     + `${p.transboundary ? "<br/>Shared by several countries" : ""}<br/><span class="muted">Click for its countries and people</span>`;

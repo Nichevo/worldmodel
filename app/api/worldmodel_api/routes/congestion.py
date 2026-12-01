@@ -26,11 +26,12 @@ def _s() -> dict:
 
 # ----------------------------------------------------------------------------- routes flown
 _ICAO = r"^[A-Za-z0-9]{3,4}$"
+_SCOPE = "^(all|domestic|international)$"
 
 
 @api.get("/routes/map")
 def routes_map(days: int = Query(7, ge=1, le=400), airport: str | None = Query(None, pattern=_ICAO),
-               min_per_day: float = Query(0.5, ge=0, le=500)):
+               min_per_day: float = Query(0.5, ge=0, le=500), scope: str = Query("all", pattern=_SCOPE)):
     """Routes flown between airports (OpenSky's daily list of every flight) as map lines, thicker for more
     flights a day, averaged over the last `days` saved days; with `airport`, all of its routes too."""
     return flightlists.map_routes(rows, days, airport, min_per_day)
@@ -44,19 +45,20 @@ def routes_pair(a: str = Query(..., pattern=_ICAO), b: str = Query(..., pattern=
 
 
 @api.get("/routes/airport/{code}")
-def routes_airport(code: str, days: int = Query(7, ge=1, le=400)):
-    """Where flights from an airport (ICAO or IATA code) go: flights a day to each airport and country."""
+def routes_airport(code: str, days: int = Query(7, ge=1, le=400), scope: str = Query("all", pattern=_SCOPE)):
+    """Where flights from an airport (ICAO or IATA code) go: flights a day to each airport and country,
+    domestic and international apart."""
     if not re.fullmatch(_ICAO, code):
         raise HTTPException(400, "code is an airport's ICAO (NZAA) or IATA (AKL) code")
-    return flightlists.airport(rows, code, days)
+    return flightlists.airport(rows, code, days, scope)
 
 
 @api.get("/routes/table")
 def routes_table(country: str | None = Query(None, pattern=r"^[A-Za-z]{3}$"), days: int = Query(7, ge=1, le=400),
                  compare: str = Query("4w", pattern="^(4w|1y)$"), by: str = Query("route", pattern="^(route|country)$"),
-                 limit: int = Query(200, ge=1, le=2000)):
+                 limit: int = Query(200, ge=1, le=2000), scope: str = Query("all", pattern=_SCOPE)):
     """Busiest routes (or country pairs), flights a day against the 4 weeks before or a year ago."""
-    return flightlists.table(rows, country, days, compare, limit, by)
+    return flightlists.table(rows, country, days, compare, limit, by, scope)
 
 
 @api.get("/routes/airports")

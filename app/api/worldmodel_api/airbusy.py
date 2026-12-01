@@ -455,7 +455,7 @@ class Collector:
             self._save_state(airports=len(todo), round_started=now)
             err = None
             if s.get("routes_flown", True):
-                done = self.count_from_lists(todo, now)  # no asks: from the daily list of all flights
+                done = self.count_from_lists(todo, now, s)  # no asks: from the daily list of all flights
             else:
                 for a in todo:
                     try:
@@ -481,9 +481,10 @@ class Collector:
         except Exception:  # noqa: BLE001 - asked without an account
             return {}
 
-    def count_from_lists(self, todo: list[dict], now: float) -> int:
+    def count_from_lists(self, todo: list[dict], now: float, settings: dict | None = None) -> int:
         """The airports' complete UTC days not counted yet, from the day's list of every flight saved by
-        flightlists.py (Routes flown), day by day. A day not saved yet waits for it."""
+        flightlists.py (Routes flown), day by day. A day not saved yet, or whose long flights are not
+        added yet, waits for it; a day counted before its long flights were added is counted again."""
         from worldmodel_api import flightlists
 
         today = datetime.fromtimestamp(now, UTC).date()
@@ -493,8 +494,10 @@ class Collector:
         got = 0
         for d in days:
             start = datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp()
-            need = [a for a in todo if d not in set(stores[a["icao"]].get("done") or [])]
-            if now - start < READY_AFTER or not need or not flightlists.has_day(d):
+            with_long = flightlists.has_long(d)
+            need = [a for a in todo if d not in set(stores[a["icao"]].get("done") or [])
+                    or (with_long and d not in set(stores[a["icao"]].get("with_long") or []))]
+            if now - start < READY_AFTER or not need or not flightlists.day_ready(d, settings):
                 continue
             index = flightlists.day_index(d)
             if index is None:
@@ -502,6 +505,10 @@ class Collector:
             for a in need:
                 arr, dep = index.get(a["icao"], ([], []))
                 merge_counts(stores[a["icao"]], d, count_flights(arr, dep, _tz(a["tz"])))
+                if with_long:
+                    wl = stores[a["icao"]].setdefault("with_long", [])
+                    if d not in wl:
+                        wl.append(d)
                 changed.add(a["icao"])
             got += 1
         cut = (today - timedelta(days=KEEP_DAYS)).isoformat()
@@ -510,6 +517,7 @@ class Collector:
                 store = stores[a["icao"]]
                 store["parts"] = {k: v for k, v in (store.get("parts") or {}).items() if k >= cut}
                 store["done"] = [k for k in store.get("done") or [] if k >= cut]
+                store["with_long"] = [k for k in store.get("with_long") or [] if k >= cut]
                 store.update(icao=a["icao"], tz=a["tz"], updated=now)
                 _write(root() / f"{a['icao']}.json", store)
         return got

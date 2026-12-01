@@ -40,7 +40,10 @@ def airport(q: Q, codes: list[str], lat: float | None, lon: float | None, settin
         if not r.get("destinations"):
             return None
         return {"days": r["days"], "departures_per_day": r["departures_per_day"], "arrivals_per_day": r["arrivals_per_day"],
-                "destinations": r["destinations"][:5], "countries": r["countries"][:4]}
+                "destinations": r["destinations"][:5], "countries": r["countries"][:4],
+                "domestic": r["top_domestic"][:5], "international": r["top_international"][:5],
+                "domestic_per_day": r["domestic_per_day"], "international_per_day": r["international_per_day"],
+                "long": r["long"]}
 
     years = _safe(lambda: transport.airport(q, codes), {"years": []})
     ys = [y for y in years.get("years") or [] if y.get("passengers")]

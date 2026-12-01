@@ -10,6 +10,14 @@ client). Each flight has the airport OpenSky guesses it left and the one it land
   airlines, plane types and departure hours (UTC), and flights per airport (map, route cards,
   Transport > Routes).
 
+OpenSky's /flights/all only gives flights that began and ended inside the two hours asked, so a
+flight longer than two hours (nearly every long international flight) or one that crosses an even
+UTC hour is never in it. Those are filled in from each listed airport's departures and arrivals
+for the whole day (/flights/departure and /flights/arrival, two asks per airport: the airports of
+the busy-hours list, airbusy.airports), kept in <home>/live/flights/days/YYYY-MM-DD.long.json.gz
+until every airport is asked, then added to the day (Settings > Transport: "Long flights",
+routes_long_flights). Each route is marked domestic or international from its airports' countries.
+
 The same daily list feeds the airport busy-hours counts (airbusy.py), instead of two asks per
 airport per day. Settings > Transport: "Routes flown" (routes_flown) and "Keep routes flown for"
 (routes_keep_days). A piece OpenSky refuses (its limit, a bad key) is asked again a few hours later.
@@ -33,6 +41,7 @@ from worldmodel_contract import local
 log = logging.getLogger(__name__)
 
 OPENSKY_ALL = "https://opensky-network.org/api/flights/all"
+OPENSKY_AIRPORT = "https://opensky-network.org/api/flights/{kind}"
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 DAY = 86400
 WINDOW = 7200             # OpenSky allows at most two hours a request
@@ -42,6 +51,10 @@ ASK_GAP = 2.0             # seconds between asks
 ROUND_EVERY = 3 * 3600    # the collector looks for a new day this often
 KEEP_DEFAULT = 730
 LOW_CREDITS = 300         # older days are not filled in when OpenSky's flights allowance has less than this left
+
+LONG_KINDS = ("departure", "arrival")
+SAME_FLIGHT = 600         # seconds: two rows of one plane first seen this close together are one flight
+SCOPES = ("all", "domestic", "international")
 
 _lock = threading.Lock()
 _route_cache: dict[str, tuple[float, dict]] = {}
@@ -125,13 +138,14 @@ def routes_path(d: str) -> Path:
     return root() / "routes" / f"{d}.json"
 
 
-def save_day(d: str, rows: list[list], type_of=None) -> None:
+def save_day(d: str, rows: list[list], type_of=None, long: bool = False) -> None:
+    """Saves a day's flights and its routes; long: the long flights from the listed airports are in it."""
     path = day_path(d)
     tmp = path.with_suffix(".tmp")
     with gzip.open(tmp, "wt", encoding="utf-8") as fh:
         json.dump(rows, fh, separators=(",", ":"))
     tmp.replace(path)
-    _write(routes_path(d), summarise(rows, type_of))
+    _write(routes_path(d), {**summarise(rows, type_of), "long": bool(long)})
 
 
 def load_day(d: str) -> list[list] | None:
@@ -163,6 +177,48 @@ def has_day(d: str) -> bool:
     return routes_path(d).exists() and day_path(d).exists()
 
 
+def has_long(d: str) -> bool:
+    """The day's long flights (from each listed airport's departures and arrivals) are in it."""
+    return bool(_read(routes_path(d), {}).get("long"))
+
+
+def day_ready(d: str, settings: dict | None = None) -> bool:
+    """A day is complete for counting: saved, and its long flights added (unless Long flights is off)."""
+    if not has_day(d):
+        return False
+    s = settings or {}
+    return has_long(d) or not (s.get("routes_flown", True) and s.get("routes_long_flights", True))
+
+
+def long_path(d: str) -> Path:
+    return root() / "days" / f"{d}.long.json.gz"
+
+
+def add_long(rows: list[list], got: dict[str, list[list]], day_start: int, listed: set[str]) -> list[list]:
+    """The day's list with the long flights from the listed airports' departures and arrivals added.
+    got: {"departure": rows, "arrival": rows} (compact). A flight already in the list (same plane,
+    first seen within SAME_FLIGHT) is not added twice. Each flight belongs to the UTC day it left:
+    an arrival first seen the day before is left to that day's departures, unless it left an
+    airport not on the list (so no departure ask would have it)."""
+    out = list(rows)
+    seen: dict[str, list[int]] = defaultdict(list)
+    for r in out:
+        seen[r[0]].append(r[4])
+    end = day_start + DAY
+    for kind in LONG_KINDS:
+        for r in got.get(kind) or []:
+            first = r[4]
+            if first >= end:
+                continue
+            if first < day_start and (kind == "departure" or (r[2] and r[2] in listed)):
+                continue
+            if any(abs(first - f) <= SAME_FLIGHT for f in seen[r[0]]):
+                continue
+            seen[r[0]].append(first)
+            out.append(r)
+    return out
+
+
 def day_index(d: str) -> dict[str, tuple[list[dict], list[dict]]] | None:
     """A saved day's arrivals and departures by airport, shaped like OpenSky's (for the busy-hours counts)."""
     rows = load_day(d)
@@ -188,19 +244,22 @@ class Collector:
         self.busy = False
         self.state: dict = {}
         self.remaining: int | None = None
+        self.q = None
 
     def status(self) -> dict:
         st = _read(root() / "status.json", {})
         days = days_saved()
+        recent = days[-BACKFILL_DAYS:]
         return {**st, "busy": self.busy, "days": len(days), "first": days[0] if days else None, "last": days[-1] if days else None,
-                "credits_left": self.remaining}
+                "credits_left": self.remaining, "long_days": sum(1 for d in recent if has_long(d)), "long_of": len(recent)}
 
     def _save_state(self, **kw) -> None:
         st = _read(root() / "status.json", {})
         st.update(kw)
         _write(root() / "status.json", st)
 
-    def start(self, settings_fn) -> None:
+    def start(self, settings_fn, q=None) -> None:
+        self.q = q or self.q
         if self.thread and self.thread.is_alive():
             return
 
@@ -251,6 +310,8 @@ class Collector:
                 except (httpx.HTTPError, ValueError) as exc:  # OpenSky busy or slow: the pieces got are kept
                     err = f"OpenSky did not give the flight list for {d} ({str(exc)[:120]}); asked again in a few hours."
                     break
+            if s.get("routes_long_flights", True) and not (err and "refused" in err):
+                err = self.fill_long_days(client, s, now, keep) or err
             self.tidy(keep, now)
             self._save_state(round_ended=time.time(), days_fetched=got, error=err)
         finally:
@@ -303,6 +364,91 @@ class Collector:
         part_path.unlink(missing_ok=True)
         with _lock:
             _route_cache.clear()
+        return len(rows)
+
+    def long_wanted(self, now: float, keep_days: int) -> list[str]:
+        """Saved days in the last BACKFILL_DAYS whose long flights are not in yet, newest first."""
+        today = datetime.fromtimestamp(now, UTC).date()
+        cut = (today - timedelta(days=min(BACKFILL_DAYS, keep_days) + 1)).isoformat()
+        return [d for d in reversed(days_saved()) if d >= cut and has_day(d) and not has_long(d)]
+
+    def listed(self, s: dict) -> list[str]:
+        """The airports asked for their long flights: the busy-hours list (NZ, the large airports of
+        Australia and the UK, the world's busiest)."""
+        if self.q is None:
+            return []
+        from worldmodel_api import airbusy
+        return [a["icao"] for a in airbusy.airports(self.q, s)]
+
+    def fill_long_days(self, client: httpx.Client, s: dict, now: float, keep: int) -> str | None:
+        codes = self.listed(s)
+        if not codes:
+            return None
+        for i, d in enumerate(self.long_wanted(now, keep)):
+            if i > 0 and self.remaining is not None and self.remaining < LOW_CREDITS:
+                return f"Long flights for older days wait: OpenSky's flights allowance is down to {self.remaining} for today."
+            try:
+                self.fill_long(client, d, codes)
+            except Refused as exc:
+                return str(exc)
+            except (httpx.HTTPError, ValueError) as exc:
+                return f"OpenSky did not give an airport's flights for {d} ({str(exc)[:120]}); asked again in a few hours."
+        return None
+
+    def fill_long(self, client: httpx.Client, d: str, codes: list[str]) -> int:
+        """Each listed airport's departures and arrivals for one UTC day (two asks an airport), kept as
+        they come so a refusal or restart does not ask again; when all are in, added to the day."""
+        path = long_path(d)
+        state: dict = {"asked": [], "departure": [], "arrival": []}
+        if path.exists():
+            try:
+                with gzip.open(path, "rt", encoding="utf-8") as fh:
+                    state = {**state, **json.load(fh)}
+            except (OSError, ValueError):
+                pass
+        asked = set(state["asked"])
+
+        def keep_state():
+            tmp = path.with_suffix(".tmp")
+            with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+                json.dump(state, fh, separators=(",", ":"))
+            tmp.replace(path)
+
+        y, m, dd = (int(x) for x in d.split("-"))
+        start = int(datetime(y, m, dd, tzinfo=UTC).timestamp())
+        n = 0
+        try:
+            for code in codes:
+                for kind in LONG_KINDS:
+                    key = f"{code}:{kind}"
+                    if key in asked:
+                        continue
+                    r = client.get(OPENSKY_AIRPORT.format(kind=kind), headers=self._headers(client),
+                                   params={"airport": code, "begin": start, "end": start + DAY - 1})
+                    left = r.headers.get("X-Rate-Limit-Remaining") if hasattr(r, "headers") else None
+                    if left is not None and str(left).isdigit():
+                        self.remaining = int(left)
+                    if r.status_code in (401, 403, 429):
+                        why = "its daily limit is used up" if r.status_code == 429 else "the API client was refused"
+                        raise Refused(f"OpenSky refused an airport's flights ({r.status_code}: {why}); the long flights are asked again in a few hours.")
+                    if r.status_code != 404:  # 404: no flights
+                        r.raise_for_status()
+                        state[kind].extend(compact(r.json() or []))
+                    state["asked"].append(key)
+                    asked.add(key)
+                    n += 1
+                    if n % 20 == 0:
+                        keep_state()
+                    time.sleep(ASK_GAP)
+        finally:
+            if n:
+                keep_state()
+        rows = add_long(load_day(d) or [], state, start, set(codes))
+        save_day(d, rows, _type_of(), long=True)
+        path.unlink(missing_ok=True)
+        with _lock:
+            _route_cache.clear()
+            _day_cache.pop(d, None)
         return len(rows)
 
     def tidy(self, keep_days: int, now: float) -> None:
@@ -406,8 +552,21 @@ def _name(ap: dict | None, code: str) -> str:
     return (ap or {}).get("city") or (ap or {}).get("name") or code
 
 
-def map_routes(q, days: int = 7, airport: str | None = None, min_per_day: float = 0.5, limit: int = 2500) -> dict:
-    """Routes as map lines (thicker for more flights a day) and airports as points."""
+def is_intl(aps: dict, a: str, b: str) -> bool | None:
+    """True when a route's airports are in different countries, False when in the same, None when not known."""
+    ca, cb = (aps.get(a) or {}).get("country"), (aps.get(b) or {}).get("country")
+    return None if not ca or not cb else ca != cb
+
+
+def in_scope(intl: bool | None, scope: str) -> bool:
+    return scope == "all" or (scope == "international" and intl is True) or (scope == "domestic" and intl is False)
+
+
+def map_routes(q, days: int = 7, airport: str | None = None, min_per_day: float = 0.5, limit: int = 2500,
+               scope: str = "all") -> dict:
+    """Routes as map lines (thicker for more flights a day) and airports as points. scope: all,
+    domestic or international routes; with all, the busiest `limit` of each are shown, so the many
+    short domestic routes do not crowd out the international ones."""
     span = period(days)
     if not span:
         return {"type": "FeatureCollection", "features": [], "days": 0, "status": COLLECTOR.status(),
@@ -423,33 +582,43 @@ def map_routes(q, days: int = 7, airport: str | None = None, min_per_day: float 
             continue
         if a not in aps or b not in aps:
             continue
-        rows.append((per, a, b, v))
+        intl = is_intl(aps, a, b)
+        if not in_scope(intl, scope):
+            continue
+        rows.append((per, a, b, v, bool(intl)))
     rows.sort(key=lambda r: -r[0])
-    if focus:
-        rows = [r for r in rows if focus in (r[1], r[2])] + [r for r in rows if focus not in (r[1], r[2])][:limit]
-    else:
-        rows = rows[:limit]
-    feats, used = [], Counter()
-    for per, a, b, v in rows:
+    mine = [r for r in rows if focus and focus in (r[1], r[2])]
+    rest = [r for r in rows if not (focus and focus in (r[1], r[2]))]
+    rows = mine + [r for r in rest if not r[4]][:limit] + [r for r in rest if r[4]][:limit]
+    feats, used, used_intl = [], Counter(), Counter()
+    for per, a, b, v, intl in rows:
         pa, pb = aps[a], aps[b]
         start, end = (a, b) if not focus or a == focus else (b, a)
         ps, pe = aps[start], aps[end]
         feats.append({"type": "Feature", "geometry": {"type": "LineString", "coordinates": great_circle((ps["lon"], ps["lat"]), (pe["lon"], pe["lat"]))},
                       "properties": {"id": k_of(a, b), "kind": "route", "a": a, "b": b, "a_name": _name(pa, a), "b_name": _name(pb, b),
-                                     "per_day": round(per, 1), "flights": v["n"], "focus": bool(focus and focus in (a, b))}})
+                                     "per_day": round(per, 1), "flights": v["n"], "intl": intl, "focus": bool(focus and focus in (a, b))}})
         used[a] += v["n"]
         used[b] += v["n"]
+        if intl:
+            used_intl[a] += v["n"]
+            used_intl[b] += v["n"]
     for code, n in used.items():
         ap = aps[code]
         props = {"id": code, "kind": "airport", "icao": code, "iata": ap.get("iata"), "name": _name(ap, code),
-                 "per_day": round(n / n_days, 1), "focus": code == focus}
+                 "per_day": round(n / n_days, 1), "intl_per_day": round(used_intl[code] / n_days, 1),
+                 "dom_per_day": round((n - used_intl[code]) / n_days, 1), "focus": code == focus}
         if focus and code != focus and pair_key(code, focus) in got["pairs"]:
             props["to_focus"] = round(got["pairs"][pair_key(code, focus)]["n"] / n_days, 1)
             props["label"] = f"{_name(ap, code)} {props['to_focus']:g}"
         feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [ap["lon"], ap["lat"]]}, "properties": props})
+    n_intl = sum(1 for r in rows if r[4])
+    what = {"domestic": "domestic routes", "international": "international routes"}.get(scope, "routes")
     return {"type": "FeatureCollection", "features": feats, "days": n_days, "from": span[0], "to": span[-1],
-            "flights": got["flights"], "no_airport": got["no_airport"], "airport": focus,
-            "note": f"{len(rows):,} routes, {got['flights'] / n_days:,.0f} flights a day ({span[0]} to {span[-1]}, UTC days)"}
+            "flights": got["flights"], "no_airport": got["no_airport"], "airport": focus, "scope": scope,
+            "long": sum(1 for d in span if has_long(d)),
+            "note": (f"{len(rows):,} {what}" + (f" ({n_intl:,} international)" if scope == "all" else "")
+                     + f", {got['flights'] / n_days:,.0f} flights a day ({span[0]} to {span[-1]}, UTC days)")}
 
 
 def k_of(a: str, b: str) -> str:
@@ -489,8 +658,9 @@ def pair(q, a: str, b: str, days: int = 7, history: int = 90) -> dict:
             "series": series, "airlines": airlines, "types": types, "hours_utc": v["hours"]}
 
 
-def airport(q, code: str, days: int = 7) -> dict:
-    """Where flights from one airport go: flights a day to each airport and to each country."""
+def airport(q, code: str, days: int = 7, scope: str = "all") -> dict:
+    """Where flights from one airport go: flights a day to each airport and to each country, domestic
+    and international apart (top_domestic, top_international) and together (destinations, by scope)."""
     code = code.upper()
     aps = _airports(q)
     if code not in aps:  # an IATA code
@@ -498,6 +668,7 @@ def airport(q, code: str, days: int = 7) -> dict:
     span = period(days)
     got = merged(span) if span else {"pairs": {}, "airports": {}}
     rows, by_country = [], Counter()
+    split = {"domestic": 0.0, "international": 0.0}
     for k, v in got["pairs"].items():
         a, b = k.split("|")
         if code not in (a, b):
@@ -505,19 +676,33 @@ def airport(q, code: str, days: int = 7) -> dict:
         other = b if a == code else a
         ap = aps.get(other) or {}
         per = v["n"] / max(1, len(span))
-        rows.append({"icao": other, "iata": ap.get("iata"), "name": _name(ap, other), "country": ap.get("country"), "per_day": round(per, 1)})
+        intl = is_intl(aps, code, other)
+        if intl is not None:
+            split["international" if intl else "domestic"] += per
+        if not in_scope(intl, scope):
+            continue
+        rows.append({"icao": other, "iata": ap.get("iata"), "name": _name(ap, other), "country": ap.get("country"),
+                     "per_day": round(per, 1), "intl": intl})
         by_country[ap.get("country") or "?"] += per
     rows.sort(key=lambda r: -r["per_day"])
     total = sum(by_country.values()) or 1
     counts = got["airports"].get(code) or {}
-    return {"icao": code, "name": _name(aps.get(code), code), "days": len(span), "destinations": rows[:60],
+    every = rows if scope == "all" else []
+    return {"icao": code, "name": _name(aps.get(code), code), "country": (aps.get(code) or {}).get("country"), "days": len(span),
+            "scope": scope, "destinations": rows[:60],
+            "top_domestic": [r for r in every if r["intl"] is False][:10], "top_international": [r for r in every if r["intl"]][:10],
+            "domestic_per_day": round(split["domestic"], 1), "international_per_day": round(split["international"], 1),
+            "domestic_routes": sum(1 for r in every if r["intl"] is False), "international_routes": sum(1 for r in every if r["intl"]),
             "countries": [{"country": c, "per_day": round(n, 1), "share": round(n / total, 3)} for c, n in by_country.most_common(12)],
             "departures_per_day": round((counts.get("dep") or 0) / max(1, len(span)), 1),
-            "arrivals_per_day": round((counts.get("arr") or 0) / max(1, len(span)), 1)}
+            "arrivals_per_day": round((counts.get("arr") or 0) / max(1, len(span)), 1),
+            "long": sum(1 for d in span if has_long(d))}
 
 
-def table(q, country: str | None = None, days: int = 7, compare: str = "4w", limit: int = 200, by: str = "route") -> dict:
-    """Busiest routes (or country pairs), flights a day now against before: the 4 weeks before, or a year ago."""
+def table(q, country: str | None = None, days: int = 7, compare: str = "4w", limit: int = 200, by: str = "route",
+          scope: str = "all") -> dict:
+    """Busiest routes (or country pairs), flights a day now against before: the 4 weeks before, or a year ago.
+    scope: all, domestic (both ends in one country) or international."""
     aps = _airports(q)
     span = period(days)
     if not span:
@@ -550,19 +735,21 @@ def table(q, country: str | None = None, days: int = 7, compare: str = "4w", lim
     rows = []
     for k, per in now_k.items():
         a, b = k.split("|")
-        if want:
-            ca = a if by == "country" else (aps.get(a) or {}).get("country")
-            cb = b if by == "country" else (aps.get(b) or {}).get("country")
-            if want not in (ca, cb):
-                continue
+        ca = a if by == "country" else (aps.get(a) or {}).get("country")
+        cb = b if by == "country" else (aps.get(b) or {}).get("country")
+        intl = None if not ca or not cb else ca != cb
+        if not in_scope(intl, scope):
+            continue
+        if want and want not in (ca, cb):
+            continue
         v = now_m["pairs"].get(k) if by == "route" else None
         top = Counter(v["airlines"]).most_common(1)[0][0] if v and v["airlines"] else None
         rows.append({"a": a, "b": b, "a_name": a if by == "country" else _name(aps.get(a), a), "b_name": b if by == "country" else _name(aps.get(b), b),
                      "per_day": round(per, 1), "before": round(old_k.get(k, 0), 1) if old else None,
-                     "change_pct": _pct(per, old_k.get(k, 0)) if old else None, "top_airline": top})
+                     "change_pct": _pct(per, old_k.get(k, 0)) if old else None, "top_airline": top, "intl": intl})
     rows.sort(key=lambda r: -r["per_day"])
     return {"rows": rows[:limit], "days": len(span), "from": span[0], "to": span[-1], "compare": compare,
-            "compare_days": len(old), "by": by}
+            "compare_days": len(old), "by": by, "scope": scope, "long": sum(1 for d in span if has_long(d))}
 
 
 def plane_flights(q, icao24: str, days: int = 14) -> dict:

@@ -10,6 +10,7 @@ import PlaceHistory from "@/components/PlaceHistory";
 import { get, type CityDetail, type CityDistances } from "@/lib/api";
 import { placeForecast, type PlaceForecast } from "@/lib/weather";
 import { compact } from "@/lib/format";
+import { ROUTE_DOMESTIC, ROUTE_INTL } from "@/lib/routes";
 
 type Week = { week: string; value: number | null; normal?: number | null };
 type Live = {
@@ -292,12 +293,14 @@ export function NextPortNote({ lat, lon, name, shipId }: { lat: number; lon: num
 // ---------------------------------------------------------------------------------------------
 // Airports, cities and planes.
 
+type RouteDest = { icao: string; iata: string | null; name: string; country: string | null; per_day: number; intl?: boolean | null };
 type AirportCardData = {
   codes: string[];
   busy: { icao: string; per_day: number | null; peak_hour: number | null; peak_flights: number | null; record_hour: number | null;
     hourly_limit: number | null; use: number | null; against: "limit" | "record" | null; curfew: string | null; days: number } | null;
   routes: { days: number; departures_per_day: number; arrivals_per_day: number;
-    destinations: { icao: string; iata: string | null; name: string; country: string | null; per_day: number }[] } | null;
+    destinations: RouteDest[]; domestic?: RouteDest[]; international?: RouteDest[];
+    domestic_per_day?: number; international_per_day?: number; long?: number } | null;
   years: { year: number; passengers: number | null; freight_t: number | null }[];
   lateness: { arrivals: number; arrive_avg_min: number | null; arrive_30: number; departures: number; leave_avg_min: number | null; leave_30: number } | null;
   skill: { city: string; best_name: string; temp: number | null; n: number } | null;
@@ -361,11 +364,21 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
         {b && <div><b>{b.curfew ? "Yes" : "None"}</b><span>{b.curfew ? `curfew ${b.curfew}` : "curfew"}</span></div>}
       </div>
       {ys.length > 1 && <YearBars years={ys.map((y) => ({ year: y.year, v: y.passengers }))} label={`${name}: passengers each year`} />}
-      {r && r.destinations.length > 0 && (
-        <Fold title="Where its flights go" side="flights a day" open>
-          <Bars colour="var(--place-airport)" rows={r.destinations.map((d) => ({ key: d.icao, label: d.name, v: d.per_day, text: d.per_day.toFixed(d.per_day < 10 ? 1 : 0) }))} />
-        </Fold>
-      )}
+      {r && r.destinations.length > 0 && (() => {
+        const rows = (list: RouteDest[]) => list.map((d) => ({ key: d.icao, label: d.name, v: d.per_day, text: d.per_day.toFixed(d.per_day < 10 ? 1 : 0) }));
+        const apart = !!(r.domestic?.length || r.international?.length);
+        if (!apart) return (
+          <Fold title="Where its flights go" side="flights a day" open>
+            <Bars colour="var(--place-airport)" rows={rows(r.destinations)} />
+          </Fold>);
+        return (<>
+          {!!r.international?.length && <Fold title="International" side={`${(r.international_per_day ?? 0).toFixed(r.international_per_day! < 10 ? 1 : 0)} flights a day`} open>
+            <Bars colour={ROUTE_INTL} rows={rows(r.international)} /></Fold>}
+          {!!r.domestic?.length && <Fold title="Domestic" side={`${(r.domestic_per_day ?? 0).toFixed(r.domestic_per_day! < 10 ? 1 : 0)} flights a day`} open>
+            <Bars colour={ROUTE_DOMESTIC} rows={rows(r.domestic)} /></Fold>}
+          {r.long != null && r.long < r.days && <p className="caption" style={{ margin: "2px 0" }}>Long flights (over two hours) are in {r.long} of the {r.days} days so far.</p>}
+        </>);
+      })()}
       {c.lateness && (
         <p className="small" style={{ margin: "4px 0" }}><b>Flights you looked up here:</b>{" "}
           {c.lateness.arrivals > 0 && <>arrived {c.lateness.arrive_avg_min! > 0 ? <span className="down">{c.lateness.arrive_avg_min} min late</span> : "on time"} on average ({c.lateness.arrive_30} of {c.lateness.arrivals} over 30 min)</>}
@@ -380,7 +393,9 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
         {typeof p.country === "string" && /^[A-Z]{3}$/.test(p.country) && <a href={`/layers/airports?country=${p.country}`}>All airports in {p.country}</a>}
         <AskButton title={`${name} (airport)`} parts={() => [{ key: "airport", kind: "data", label: `${name} airport card`, text: [
           perDay != null ? `${name}: ${perDay} flights a day` : name, b?.use != null ? `Busiest hour ${b.peak_flights} flights, ${b.use}% of its ${b.against}` : "",
-          last ? `Passengers ${last.year}: ${last.passengers}` : "", r ? `Top routes: ${r.destinations.map((d) => `${d.name} ${d.per_day}/day`).join(", ")}` : ""].filter(Boolean).join("\n") }]} />
+          last ? `Passengers ${last.year}: ${last.passengers}` : "", r ? `Top routes: ${r.destinations.map((d) => `${d.name} ${d.per_day}/day`).join(", ")}` : "",
+          r?.international?.length ? `Top international routes: ${r.international.map((d) => `${d.name} ${d.per_day}/day`).join(", ")}` : "",
+          r?.domestic_per_day != null ? `Domestic ${r.domestic_per_day}/day, international ${r.international_per_day}/day` : ""].filter(Boolean).join("\n") }]} />
       </div>
     </div>
   );
