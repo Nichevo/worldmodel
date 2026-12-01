@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import BriefCard, { CardGroup } from "@/components/BriefCard";
 import Flag from "@/components/Flag";
 import WeekDigest from "@/components/WeekDigest";
+import WorthALook from "@/components/WorthALook";
 import { BriefComingUp, BriefMostRead } from "@/components/outlook/OutlookParts";
 import { api, type BriefCard as Card, type Briefing } from "@/lib/api";
 import { BRIEFING_SEEN, monthName } from "@/lib/briefing";
@@ -89,6 +90,7 @@ export default function BriefingPage() {
         <Link href="/settings#briefing" className="small muted" title="What the app opens on, how far back, watch words">Settings</Link>
       </div>
       {weekView ? <WeekDigest /> : <>
+      <WorthALook />
       {nothing && <p className="muted">Nothing new yet. Run <code>.\refresh.bat</code>, or open Discover &gt; News to fetch the news.</p>}
       <div className="brief-lanes">
         <section className="brief-lane" aria-label="Happening">

@@ -110,6 +110,12 @@ async def lifespan(_app: FastAPI):
         fieldwatch.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Field watch tab says what is wrong
         pass
+    try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Spotting)
+        from worldmodel_api import regionwatch
+
+        regionwatch.start(local.load_settings)
+    except Exception:  # noqa: BLE001 - the Regions tab says what is wrong
+        pass
     try:
         spotting.recover()  # a scan left running when the app stopped waits, paused
     except Exception:  # noqa: BLE001 - shown on the Spotting page

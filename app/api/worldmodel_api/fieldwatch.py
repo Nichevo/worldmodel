@@ -216,16 +216,20 @@ def readings(fid: str) -> dict:
         return {"rows": {}, "checked": None}
 
 
-def check_field(f: dict, post: Post | None = None, today: date | None = None, pause: float = 0.2) -> dict:
-    """Reads the pictures not read before (this year every one, past years one per ten days)."""
+def check_field(f: dict, post: Post | None = None, today: date | None = None, pause: float = 0.2,
+                this_bin: int | None = None, past_bin: int = BIN_DAYS) -> dict:
+    """Reads the pictures not read before (this year every one, or one per `this_bin` days; past years one
+    per `past_bin` days)."""
     today = today or date.today()
     data = readings(f["id"])
     rows: dict = data.setdefault("rows", {})
     this_from = today - timedelta(days=365)
     want = scenes(f["geometry"], this_from, today, post)
+    if this_bin:
+        want = thin(want, this_bin)
     for k in range(1, PAST_YEARS + 1):
         a = this_from.replace(year=this_from.year - k) if not (this_from.month == 2 and this_from.day == 29) else this_from - timedelta(days=365 * k)
-        want += thin(scenes(f["geometry"], a, a + timedelta(days=365), post))
+        want += thin(scenes(f["geometry"], a, a + timedelta(days=365), post), past_bin)
     new = [s for s in want if s["id"] not in rows]
     for i, s in enumerate(new):
         if i and pause:

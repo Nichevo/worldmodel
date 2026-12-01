@@ -7,7 +7,7 @@ from fastapi.responses import Response
 
 from worldmodel_contract import local
 
-from worldmodel_api import darkships, disasters, fieldwatch, landwatch
+from worldmodel_api import darkships, disasters, fieldwatch, landwatch, regionwatch, worthwatch
 from worldmodel_api.core import api
 from worldmodel_api.routes.events import _BLANK_PNG
 
@@ -39,7 +39,7 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
                                port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
 
 
-MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field")
+MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official")
 
 
 @api.get("/watch/marks")
@@ -251,3 +251,89 @@ def watch_fields_layer():
             "flag": fl["label"] if fl else None, "confidence": fl["confidence"] if fl else None,
             "colour": "#e8590c" if fl and fl["flag"] in ("bare", "drop") else "#2b8a3e" if fl else "#868e96"}})
     return {"type": "FeatureCollection", "features": feats}
+
+
+# ----------------------------------------------------------------------------- worth a look
+@api.get("/watch/worth-a-look")
+def watch_worth_a_look(visit: bool = False, count: int | None = Query(None, ge=0, le=50)):
+    """The best few new finds from every watch (Briefing card), with the quiet rules behind them.
+    visit=true records a Briefing visit (finds older than the last visit and a week stop counting as new)."""
+    return worthwatch.worth_a_look(count=count, visit=visit)
+
+
+@api.post("/watch/worth-a-look/not-now")
+def watch_not_now(body: dict = Body(...)):
+    """Hides one find for a month: {id, size?}. It comes back sooner only if it grows by half."""
+    fid = str(body.get("id") or "")
+    if not fid or len(fid) > 300:
+        raise HTTPException(422, "id is needed")
+    size = body.get("size")
+    return worthwatch.not_now(fid, float(size) if isinstance(size, (int, float)) else None)
+
+
+@api.get("/watch/rules")
+def watch_rules():
+    """How loud each watch is: your checks, hit rates and what comes through to Worth a look."""
+    return {"rules": worthwatch.rules(), "levels": list(worthwatch.LEVELS)}
+
+
+@api.post("/watch/rules")
+def watch_rule_set(body: dict = Body(...)):
+    """Sets one watch by hand: {watch, level} with level auto, all, medium, high or off."""
+    try:
+        return worthwatch.set_level(str(body.get("watch") or ""), str(body.get("level") or ""))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@api.get("/watch/week-count")
+def watch_week_count():
+    """New finds this week that pass the quiet rules (for the Spotting menu item)."""
+    if int(_s().get("worth_a_look_count", 5) or 0) <= 0:
+        return {"count": 0}
+    return {"count": worthwatch.week_count()}
+
+
+# ----------------------------------------------------------------------------- regional field signals
+@api.get("/watch/regions")
+def watch_regions():
+    """Every farming region's greenness against usual, with the rain and soil moisture check."""
+    if not _s().get("watch_regions", True):
+        return {"regions": [], "note": "Region signals are switched off (Settings > Spotting)."}
+    return regionwatch.overview()
+
+
+@api.get("/watch/regions/{rid}")
+def watch_region(rid: str):
+    if rid not in regionwatch.REGION_IDS:
+        raise HTTPException(404, "no such region")
+    return regionwatch.detail(rid)
+
+
+@api.delete("/watch/regions/{rid}/samples/{fid}")
+def watch_region_drop(rid: str, fid: str):
+    """Takes a sample field out; another is picked on the next round."""
+    if rid not in regionwatch.REGION_IDS or not fieldwatch.valid_id(fid):
+        raise HTTPException(404, "no such sample field")
+    try:
+        regionwatch.drop_sample(rid, fid)
+    except KeyError:
+        raise HTTPException(404, "no such sample field")
+    regionwatch.run_now(_s)
+    return {"ok": True}
+
+
+@api.post("/watch/regions/run")
+def watch_regions_run():
+    """Starts a round now: picks missing sample fields, reads due ones, refreshes rain, consents and growth areas."""
+    if not _s().get("watch_regions", True):
+        raise HTTPException(409, "Region signals are switched off (Settings > Spotting).")
+    return {"started": regionwatch.run_now(_s), "working": regionwatch._STATE.get("working")}
+
+
+@api.get("/watch/official")
+def watch_official():
+    """Built-up land added in NZ growth areas against homes consented in the district (Stats NZ)."""
+    if not _s().get("watch_consents", True):
+        return {"rows": [], "note": "The homes consented check is switched off (Settings > Spotting)."}
+    return regionwatch.consents_check()

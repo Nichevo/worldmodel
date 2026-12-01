@@ -78,8 +78,9 @@ def _no_openwaters_thread():
 @pytest.fixture(autouse=True, scope="session")
 def _no_field_watch_loop():
     """The same for the field watch timer, which reads fields' pictures a few minutes after the app starts."""
-    from worldmodel_api import fieldwatch
+    from worldmodel_api import fieldwatch, regionwatch
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(fieldwatch, "start", lambda *a, **k: None)
+        mp.setattr(regionwatch, "start", lambda *a, **k: None)
         yield

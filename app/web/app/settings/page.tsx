@@ -1131,6 +1131,12 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         note="Each field reads about 200 pictures the first time (a few minutes), then only new ones." save={(v) => save({ watch_fields_max: v })} />
       <NumberField label="Read fields again every" unit="days" value={s.watch_fields_days} min={1} max={60} step={1}
         note="Sentinel-2 passes every 2 to 5 days; reading more often finds nothing new." save={(v) => save({ watch_fields_days: v })} />
+      <NumberField label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}
+        note="The best few new finds from every watch, at most two from one watch. 0 switches the card off. How loud each watch is follows your checks (Spotting > Regions and checks)." save={(v) => save({ worth_a_look_count: v })} />
+      <Toggle label="Region signals" hint="12 sample fields in each of 8 NZ farming regions and 4 overseas, read once a week from Sentinel-2 (Planetary Computer), rolled into one greener or browner than usual line per region and checked against rain and soil moisture (Open-Meteo, no key). The first reading takes several hours in the background. Off: nothing is read and the Regions tab is empty."
+        on={s.watch_regions} set={(v) => save({ watch_regions: v })} />
+      <Toggle label="Homes consented check" hint="Built-up land added in 10 NZ growth areas against new homes consented in the district (Stats NZ's monthly download, about 25 MB, no key). Off: not downloaded, and the check is empty."
+        on={s.watch_consents} set={(v) => save({ watch_consents: v })} />
       <Toggle label="Forest loss layers" hint="Map layers Ò (plant loss alerts, last 90 days) and Ó (tree cover lost each year), drawn from Global Forest Watch's map tiles. Off: both layers stay empty."
         on={s.watch_forest_alerts} set={(v) => save({ watch_forest_alerts: v })} />
       <Toggle label="Solar farms and wind turbines" hint="A refresh reads Global Renewables Watch (about 450 MB, twice a year): every commercial solar farm and onshore wind turbine found in satellite pictures since 2017, for map layer Ô and two figures per country. Off: not read."
