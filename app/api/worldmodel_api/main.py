@@ -80,7 +80,7 @@ async def lifespan(_app: FastAPI):
         airbusy.COLLECTOR.start(rows, local.load_settings)
         from worldmodel_api import flightlists
 
-        flightlists.COLLECTOR.start(local.load_settings)
+        flightlists.COLLECTOR.start(local.load_settings, rows)
         roads.COLLECTOR.start(local.load_settings)
         trains.TRAINS.start(local.load_settings)
         from worldmodel_api import gpsjam

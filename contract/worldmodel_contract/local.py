@@ -211,6 +211,7 @@ SETTINGS: dict[str, object] = {
     "schedules_keep_days": 90,           # days of ETA history, port calls and bookings kept
     "planes_collect": True,              # save every plane OpenSky sends the map (var/live/planes) for the time slider, tracks and table
     "routes_flown": True,                # once a day, OpenSky's list of every flight the day before (12 asks; needs its API client for the full list): routes on the map, a plane's recent flights, airport busy hours
+    "routes_long_flights": True,         # also ask each busy-hours airport for its day's departures and arrivals (2 asks an airport a day): flights over two hours, nearly all international ones, are not in OpenSky's list of every flight
     "routes_keep_days": 730,             # days of routes flown kept (about 1-2 MB a day)
     "plane_colour_by": "kind",           # map: planes coloured by kind, height, speed or climb (climbing, level, descending)
     "plane_path_by_height": True,        # map: a clicked plane's path coloured by its height along the way

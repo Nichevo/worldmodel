@@ -479,6 +479,7 @@ export type Settings = {
   planes_collect: boolean; // save the planes OpenSky sends the map (var/live/planes)
   planes_world: boolean; // background whole-world plane requests
   routes_flown: boolean; // daily OpenSky list of every flight: routes, plane recent flights, airport busy hours
+  routes_long_flights: boolean; // also each busy-hours airport's departures and arrivals (flights over two hours)
   routes_keep_days: number;
   plane_colour_by: "kind" | "height" | "speed" | "climb"; // map: what the planes' colour shows
   plane_path_by_height: boolean; // map: a clicked plane's path coloured by height

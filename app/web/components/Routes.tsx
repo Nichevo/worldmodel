@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
 import { get } from "@/lib/api";
 import {
-  airportRoutes, planeFlights, routePair, routeTable, routesStatus, setRoutesOpts, useRoutesOpts,
-  type AirportRoutes, type PlaneFlights, type RoutePair, type RouteTable, type RoutesStatus,
+  airportRoutes, planeFlights, ROUTE_DOMESTIC, ROUTE_INTL, routePair, routeTable, routesStatus, SCOPE_WORDS, setRoutesOpts, useRoutesOpts,
+  type AirportRoutes, type PlaneFlights, type RoutePair, type RouteScope, type RouteTable, type RoutesStatus,
 } from "@/lib/routes";
 
 const n1 = (v: number) => (v >= 10 ? Math.round(v).toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: 1 }));
@@ -19,7 +19,22 @@ function statusText(s: RoutesStatus | null): string {
   const have = s.days ? `${s.days} day${s.days === 1 ? "" : "s"} saved (${s.first} to ${s.last})` : "No days saved yet";
   const busy = s.busy ? ", fetching a day now" : "";
   const left = s.credits_left != null ? `, ${s.credits_left.toLocaleString()} OpenSky flight credits left today` : "";
-  return `${have}${busy}${left}.${s.error ? ` ${s.error}` : ""}`;
+  const long = s.long_of && (s.long_days ?? 0) < s.long_of
+    ? ` Long flights (over two hours, most international ones) added for ${s.long_days ?? 0} of the last ${s.long_of} days; the rest are being filled in.` : "";
+  return `${have}${busy}${left}.${long}${s.error ? ` ${s.error}` : ""}`;
+}
+
+// Domestic and international together, or one of them: a small row of buttons.
+export function ScopeButtons({ value, onChange }: { value: RouteScope; onChange: (v: RouteScope) => void }) {
+  return (
+    <span className="chips-row small" role="group" aria-label="Which routes" style={{ display: "inline-flex", gap: 4, margin: "2px 0" }}>
+      {(["all", "domestic", "international"] as RouteScope[]).map((k) => (
+        <button key={k} type="button" className={`chip${k === "all" ? "" : " kind"}${value === k ? "" : " off"}`} aria-pressed={value === k} onClick={() => onChange(k)}
+          style={k === "all" ? undefined : { borderColor: k === "domestic" ? ROUTE_DOMESTIC : ROUTE_INTL }}>
+          {k !== "all" && <i style={{ background: k === "domestic" ? ROUTE_DOMESTIC : ROUTE_INTL }} />}
+          {k === "all" ? "Both" : k === "domestic" ? "Domestic" : "International"}</button>))}
+    </span>
+  );
 }
 
 function useStatus(): RoutesStatus | null {
@@ -29,7 +44,7 @@ function useStatus(): RoutesStatus | null {
 }
 
 // Small bars with the value at the end (share of the whole).
-function Bars({ rows, onPick }: { rows: { key: string; label: string; value: number; text: string }[]; onPick?: (key: string) => void }) {
+function Bars({ rows, onPick, colour = "var(--series-1)" }: { rows: { key: string; label: string; value: number; text: string }[]; onPick?: (key: string) => void; colour?: string }) {
   const top = Math.max(...rows.map((r) => r.value), 1e-9);
   return (
     <div className="small" style={{ display: "grid", gap: 2 }}>
@@ -39,7 +54,7 @@ function Bars({ rows, onPick }: { rows: { key: string; label: string; value: num
             title={`Show ${r.label}'s routes`} onClick={() => onPick(r.key)}>{r.label}</button>
             : <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.label}>{r.label}</span>}
           <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ height: 8, width: `${Math.max(2, (r.value / top) * 75)}%`, background: "var(--series-1)", borderRadius: 2 }} />
+            <span style={{ height: 8, width: `${Math.max(2, (r.value / top) * 75)}%`, background: colour, borderRadius: 2 }} />
             <span>{r.text}</span></span>
         </div>))}
     </div>
@@ -93,32 +108,53 @@ export function RouteCard({ a, b }: { a: string; b: string }) {
   );
 }
 
-// Where flights from one airport go: to each airport (click one for that route) and to each country.
+// Where flights from one airport go: to each airport (click one for that route) and to each country,
+// domestic and international together or apart.
 export function AirportRoutesCard({ code, onRoute }: { code: string; onRoute?: (a: string, b: string, title: string) => void }) {
-  const { days } = useRoutesOpts();
+  const { days, scope: mapScope } = useRoutesOpts();
+  const [scope, setScope] = useState<RouteScope>(mapScope);
+  useEffect(() => setScope(mapScope), [mapScope]);
   const [d, setD] = useState<AirportRoutes | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
     setD(null); setErr(null);
-    airportRoutes(code, days).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
+    airportRoutes(code, days, scope).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
-  }, [code, days]);
+  }, [code, days, scope]);
   if (err) return <p className="small error">{err}</p>;
   if (!d) return <p className="small muted">Loading…</p>;
-  if (!d.destinations.length) return <p className="small muted">No flights to or from {d.name} in the days saved.</p>;
+  const pick = onRoute ? (k: string) => onRoute(d.icao, k, `${d.name} – ${d.destinations.find((x) => x.icao === k)?.name ?? k}`) : undefined;
+  const bars = (list: AirportRoutes["destinations"]) => list.map((x) => ({ key: x.icao, label: `${x.name}${x.iata ? ` (${x.iata})` : ""}`, value: x.per_day, text: n1(x.per_day) }));
+  const colour = scope === "international" ? ROUTE_INTL : scope === "domestic" ? ROUTE_DOMESTIC : "var(--series-1)";
   const list = all ? d.destinations : d.destinations.slice(0, 10);
+  const split = d.domestic_per_day != null && d.international_per_day != null;
   return (
     <div className="small">
-      <p style={{ margin: "2px 0" }}>{n1(d.departures_per_day)} departures and {n1(d.arrivals_per_day)} arrivals a day, to and from {d.destinations.length}{d.destinations.length >= 60 ? "+" : ""} airports
-        (last {d.days} day{d.days === 1 ? "" : "s"}).</p>
-      <b>Flights a day, both ways</b>
-      <Bars rows={list.map((x) => ({ key: x.icao, label: `${x.name}${x.iata ? ` (${x.iata})` : ""}`, value: x.per_day, text: n1(x.per_day) }))}
-        onPick={onRoute ? (k) => onRoute(d.icao, k, `${d.name} – ${d.destinations.find((x) => x.icao === k)?.name ?? k}`) : undefined} />
-      {d.destinations.length > 10 && <button type="button" className="link small" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${d.destinations.length}`}</button>}
+      <p style={{ margin: "2px 0" }}>{n1(d.departures_per_day)} departures and {n1(d.arrivals_per_day)} arrivals a day
+        {split && <>: <b style={{ color: ROUTE_DOMESTIC }}>{n1(d.domestic_per_day!)}</b> domestic and <b style={{ color: ROUTE_INTL }}>{n1(d.international_per_day!)}</b> international flights a day</>}
+        {" "}(last {d.days} day{d.days === 1 ? "" : "s"}).</p>
+      <ScopeButtons value={scope} onChange={(v) => { setScope(v); setAll(false); }} />
+      {!d.destinations.length ? <p className="small muted">No {scope === "all" ? "" : `${scope} `}flights to or from {d.name} in the days saved.</p>
+        : scope === "all" && (d.top_domestic?.length || d.top_international?.length) && !all ? (
+          <>
+            {!!d.top_international?.length && <><b>International, flights a day both ways</b> <span className="muted">({d.international_routes} routes)</span>
+              <Bars colour={ROUTE_INTL} rows={bars(d.top_international)} onPick={pick} /></>}
+            {!!d.top_domestic?.length && <><b>Domestic, flights a day both ways</b> <span className="muted">({d.domestic_routes} routes)</span>
+              <Bars colour={ROUTE_DOMESTIC} rows={bars(d.top_domestic)} onPick={pick} /></>}
+            {d.destinations.length > 10 && <button type="button" className="link small" onClick={() => setAll(true)}>All {d.destinations.length} together</button>}
+          </>
+        ) : (
+          <>
+            <b>Flights a day, both ways</b>
+            <Bars colour={colour} rows={bars(list)} onPick={pick} />
+            {d.destinations.length > 10 && <button type="button" className="link small" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${d.destinations.length}`}</button>}
+          </>
+        )}
       {d.countries.length > 1 && <><br /><b>By country</b>
-        <Bars rows={d.countries.slice(0, 8).map((c) => ({ key: c.country, label: c.country, value: c.share, text: `${Math.round(c.share * 100)}%` }))} /></>}
+        <Bars colour={colour} rows={d.countries.slice(0, 8).map((c) => ({ key: c.country, label: c.country, value: c.share, text: `${Math.round(c.share * 100)}%` }))} /></>}
+      {d.long != null && d.long < d.days && <p className="caption" style={{ margin: "4px 0 0" }}>Long flights (over two hours, most international ones) are in {d.long} of these {d.days} days so far; the rest are being filled in.</p>}
     </div>
   );
 }
@@ -150,8 +186,11 @@ export function RoutesBar() {
         onKeyDown={(e) => { if (e.key === "Enter") pick(text); }} onBlur={() => pick(text)} />
       <datalist id="wm-route-airports">{choices.map((c) => <option key={c.icao} value={`${c.name} (${c.iata ?? c.icao})`}>{c.country ?? ""} · {n1(c.per_day)} a day</option>)}</datalist>
       {o.airport && <button type="button" className="link small" onClick={() => setRoutesOpts({ airport: "" })}>All airports</button>}
+      <select value={o.scope ?? "all"} onChange={(e) => setRoutesOpts({ scope: e.target.value as RouteScope })} aria-label="Which routes">
+        {(Object.keys(SCOPE_WORDS) as RouteScope[]).map((k) => <option key={k} value={k}>{SCOPE_WORDS[k]}</option>)}
+      </select>
       <select value={o.min} onChange={(e) => setRoutesOpts({ min: +e.target.value })} aria-label="Smallest route shown">
-        <option value={0}>every route</option><option value={0.5}>1 flight in 2 days or more</option><option value={2}>2 a day or more</option>
+        <option value={0}>every route</option><option value={0.15}>1 flight a week or more</option><option value={0.5}>1 flight in 2 days or more</option><option value={2}>2 a day or more</option>
         <option value={5}>5 a day or more</option><option value={10}>10 a day or more</option>
       </select>
       {status && <span className="muted" title="OpenSky's list of every flight, asked once a day for the day before">{statusText(status)}</span>}
@@ -165,6 +204,7 @@ export function RoutesTable() {
   const [by, setBy] = useState<"route" | "country">("route");
   const [compare, setCompare] = useState<"4w" | "1y">("4w");
   const [days, setDays] = useState(7);
+  const [scope, setScope] = useState<RouteScope>("all");
   const [d, setD] = useState<RouteTable | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -172,9 +212,9 @@ export function RoutesTable() {
   useEffect(() => {
     let live = true;
     setD(null); setErr(null);
-    routeTable({ country, days, compare, by }).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
+    routeTable({ country, days, compare, by, scope }).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
-  }, [country, days, compare, by]);
+  }, [country, days, compare, by, scope]);
   return (
     <div className="card">
       <h3>Busiest routes</h3>
@@ -185,6 +225,7 @@ export function RoutesTable() {
           <option value={7}>last 7 days</option><option value={30}>last 30 days</option><option value={90}>last 90 days</option></select>
         <select value={compare} onChange={(e) => setCompare(e.target.value as typeof compare)} aria-label="Against">
           <option value="4w">against the 4 weeks before</option><option value="1y">against a year before</option></select>
+        <ScopeButtons value={scope} onChange={setScope} />
         {country ? <><CountryChoice value={country} onChange={setCountry} /><button className="link small" onClick={() => setCountry("")}>All countries</button></>
           : <button className="link small" onClick={() => setCountry("NZL")}>Only one country…</button>}
       </div>
@@ -202,7 +243,9 @@ export function RoutesTable() {
                 return [
                   <tr key={k} style={by === "route" ? { cursor: "pointer" } : undefined} onClick={by === "route" ? () => setOpen(open === k ? null : k) : undefined}
                     title={by === "route" ? "Click for the route's airlines, planes and days" : undefined}>
-                    <td>{r.a_name} – {r.b_name} <span className="muted">{by === "route" ? `${r.a}–${r.b}` : ""}</span></td>
+                    <td><span title={r.intl ? "International" : r.intl === false ? "Domestic" : undefined}
+                      style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, marginRight: 4, background: r.intl ? ROUTE_INTL : r.intl === false ? ROUTE_DOMESTIC : "transparent" }} />
+                      {r.a_name} – {r.b_name} <span className="muted">{by === "route" ? `${r.a}–${r.b}` : ""}</span></td>
                     <td className="num">{n1(r.per_day)}</td><td className="num">{r.before != null ? n1(r.before) : ""}</td>
                     <td className="num" style={{ color: changeColour(r.change_pct) }}>{change(r.change_pct)}</td>
                     {by === "route" && <td>{r.top_airline ?? ""}</td>}
@@ -214,6 +257,8 @@ export function RoutesTable() {
           </div>
           <p className="caption">Flights a day both ways, {d.from} to {d.to} (UTC days), from OpenSky&apos;s list of every flight its receivers heard.
             {d.compare_days ? ` Compared with ${d.compare === "1y" ? "the same days a year before" : `the ${d.compare_days} days before`}.` : " Nothing older saved to compare with yet."}
+            {" "}Blue dot: domestic (both airports in one country); purple: international.
+            {d.long != null && d.long < d.days ? ` Long flights (over two hours, most international ones) are in ${d.long} of these ${d.days} days so far; the rest are being filled in.` : ""}
             {" "}Flights with no airport worked out at either end (gliders, short hops, places with few receivers) are left out.</p>
         </>
       )}
