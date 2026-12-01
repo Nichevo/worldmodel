@@ -2166,3 +2166,18 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .chip-conf.conf-high { background: #e8590c; }
 .chip-conf.conf-medium { background: #f08c00; }
 .chip-conf.conf-low { background: #fcc419; color: #3b2f00; }
+
+/* Worth a look (Briefing) and Regions and checks (Spotting) */
+.worth { margin-bottom: 16px; }
+.worth-item { border-top: 1px solid var(--line, #e5e3dc); padding: 8px 0; }
+.worth-item:first-of-type { border-top: 0; }
+.worth-done { opacity: 0.6; }
+.worth-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.check-agrees { color: #2b8a3e; }
+.check-differs { color: #c2410c; font-weight: 600; }
+.check-unclear { color: var(--ink-2); }
+.region-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.region-tile { border: 1px solid var(--line, #e5e3dc); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
+.region-tile.on { outline: 2px solid var(--accent, #2563eb); }
+.region-tile h4 { margin: 0 0 2px; }
+@media (prefers-color-scheme: dark) { .check-agrees { color: #69db7c; } .check-differs { color: #ffa94d; } }

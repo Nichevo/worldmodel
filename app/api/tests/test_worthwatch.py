@@ -1,0 +1,288 @@
+"""Worth a look (the short list of finds), the quiet rules from your checks, regional field signals,
+the rain check and built-up land against homes consented."""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from datetime import UTC, date, datetime, timedelta
+
+import numpy as np
+import pytest
+
+from worldmodel_api import fieldwatch, regionwatch, worthwatch
+from worldmodel_contract.spotting import KINDS
+
+G, C, B, W = KINDS.index("grass"), KINDS.index("crops"), KINDS.index("built"), KINDS.index("water")
+TODAY = date(2026, 11, 30)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    monkeypatch.delenv("WORLDMODEL_USER_DIR", raising=False)
+    return tmp_path
+
+
+# ----------------------------------------------------------------------------- sample fields
+def test_farm_spot():
+    st = np.full((9, 256, 256), G, dtype=np.int16)
+    st[:, 100:156, :] = B  # a town across the middle
+    got = regionwatch.farm_spot(st)
+    assert got is not None
+    r, c, kind = got
+    assert kind == "grass" and not (90 <= r <= 166)
+    st2 = np.full((9, 256, 256), G, dtype=np.int16)
+    st2[::2, ::10, ::10] = W  # water dotted everywhere in some years
+    assert regionwatch.farm_spot(st2) is None
+    st3 = np.full((9, 64, 64), C, dtype=np.int16)
+    assert regionwatch.farm_spot(st3)[2] == "crops"
+
+
+def test_pick_and_drop_samples(home):
+    st = np.full((9, 256, 256), G, dtype=np.int16)
+    d = regionwatch.pick_samples("canterbury", stack_for=lambda z, x, y: st)
+    assert len(d["fields"]) == regionwatch.SAMPLES
+    f = d["fields"][0]
+    assert fieldwatch.valid_id(f["id"]) and f["geometry"]["type"] == "Polygon"
+    w, s, e, n = regionwatch.region("canterbury")["box"]
+    assert all(w - 0.1 <= g["lon"] <= e + 0.1 and s - 0.1 <= g["lat"] <= n + 0.1 for g in d["fields"])
+    d2 = regionwatch.drop_sample("canterbury", f["id"])
+    assert len(d2["fields"]) == regionwatch.SAMPLES - 1 and d2["dropped"]
+    d3 = regionwatch.pick_samples("canterbury", stack_for=lambda z, x, y: st)
+    assert len(d3["fields"]) == regionwatch.SAMPLES and all(g["id"] != f["id"] for g in d3["fields"])
+    with pytest.raises(KeyError):
+        regionwatch.drop_sample("canterbury", "0000000000")
+
+
+def _rows(shift: float, today: date = TODAY) -> dict:
+    """A year of readings every 10 days for this year and three past years; this year shifted by `shift`."""
+    rows = {}
+    for yr_back in range(0, 4):
+        for k in range(0, 365, 10):
+            d = today - timedelta(days=k + 365 * yr_back)
+            v = 0.7 + 0.05 * ((k // 10) % 3)
+            if yr_back == 0 and k <= 60:
+                v += shift
+            rows[f"{yr_back}-{k}"] = {"day": d.isoformat(), "ndvi": round(v, 3), "clear": 1.0}
+    return {"rows": rows}
+
+
+def test_signal_browner_and_usual(home):
+    st = np.full((9, 256, 256), G, dtype=np.int16)
+    regionwatch.pick_samples("canterbury", stack_for=lambda z, x, y: st)
+    sig = regionwatch.signal("canterbury", TODAY, readings_of=lambda fid: _rows(-0.25))
+    assert sig["verdict"] == "browner" and sig["below"] == regionwatch.SAMPLES and sig["confidence"] == "high"
+    assert any(p["ndvi"] is not None and p["low"] is not None for p in sig["line"])
+    sig2 = regionwatch.signal("canterbury", TODAY, readings_of=lambda fid: _rows(0.0))
+    assert sig2["verdict"] == "usual"
+    assert regionwatch.signal("waikato", TODAY)["label"] == "Sample fields not picked yet"
+
+
+def _weather(rain_now: float, rain_normal: float, soil_now: float) -> dict:
+    n_days = (date(2020, 12, 31) - date(1991, 1, 1)).days + 1
+    start = date(2015, 1, 1)
+    n_recent = (TODAY - start).days + 1
+    soil = [0.3] * n_recent
+    soil[-14:] = [soil_now] * 14
+    rain = [rain_normal] * n_recent
+    rain[-60:] = [rain_now] * 60
+    return {"normal": {"start": "1991-01-01", "rain": [rain_normal] * n_days}, "recent": {"start": "2015-01-01", "rain": rain, "soil": soil}}
+
+
+def test_weather_check_and_judge():
+    w = regionwatch.weather_check("canterbury", _weather(1.0, 2.0, 0.1))
+    assert w["rain_pct"] == 50 and w["rain_mm"] == 60 and w["normal_mm"] == 120
+    assert "driest" in w["soil_words"]
+    assert regionwatch.judge_against_rain({"verdict": "browner"}, w)["check"] == "agrees"
+    wet = regionwatch.weather_check("canterbury", _weather(2.0, 2.0, 0.3))
+    assert wet["rain_pct"] == 100
+    j = regionwatch.judge_against_rain({"verdict": "browner"}, wet)
+    assert j["check"] == "differs" and j["check_words"].startswith("Differs")
+    assert regionwatch.judge_against_rain({"verdict": "off_season"}, wet)["check"] is None
+
+
+def test_weather_refresh_asks_only_new_days(home):
+    asked = []
+
+    class R:
+        status_code = 200
+
+        def __init__(self, body):
+            self.body = body
+
+        def json(self):
+            return self.body
+
+    def get(url, params):
+        asked.append(params)
+        a, b = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
+        n = (b - a).days + 1
+        daily = {"time": [str(a + timedelta(days=i)) for i in range(n)], "precipitation_sum": [1.0] * n}
+        if "soil" in params["daily"]:
+            daily["soil_moisture_0_to_7cm_mean"] = [0.2] * n
+        return R({"daily": daily})
+
+    d = regionwatch.weather_refresh("canterbury", get=get, today=TODAY)
+    assert len(asked) == 2 and asked[0]["start_date"] == "1991-01-01"
+    assert len(d["recent"]["rain"]) == (TODAY - date(2015, 1, 1)).days + 1
+    regionwatch.weather_refresh("canterbury", get=get, today=TODAY + timedelta(days=7), force=True)
+    assert len(asked) == 3 and date.fromisoformat(asked[2]["start_date"]) >= TODAY - timedelta(days=31)
+    assert regionwatch.weather_check("canterbury")["rain_pct"] == 100
+
+
+# ----------------------------------------------------------------------------- homes consented
+HEAD = "Series_reference,Period,Data_value,Suppressed,Status,Units,Magnitude,Subject,Group,Series_title_1,Series_title_2,Series_title_3,Series_title_4,Series_title_5"
+
+
+def _consents_zip() -> bytes:
+    lines = [HEAD]
+    for yr in (2023, 2024, 2025):
+        for m in range(1, 13):
+            lines.append(f"BLDM.X,{yr}.{m:02d},10,n,F,Number,0,Building Consents - BLD,Building consents by territorial authority,Selwyn District,Dwelling units,New,Number,")
+            lines.append(f"BLDM.Y,{yr}.{m:02d},999,n,F,Dollars,0,Building Consents - BLD,Building consents by territorial authority,Selwyn District,Dwelling units,New,Value,")
+            lines.append(f"BLDM.Z,{yr}.{m:02d},40,n,F,Number,0,Building Consents - BLD,Building consents by territorial authority,Hamilton City,Dwelling units,New,Number,")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_BZIP2) as z:
+        z.writestr("Building consents by territorial authority (Monthly).csv", "\n".join(lines))
+        z.writestr("Building consents by region (Monthly).csv", HEAD)
+    return buf.getvalue()
+
+
+def test_read_consents_zip():
+    got = regionwatch.read_consents_zip(_consents_zip())
+    assert got["Selwyn District"]["2024-05"] == 10 and len(got["Selwyn District"]) == 36
+    assert got["Hamilton City"]["2025-12"] == 40
+
+
+def test_consents_refresh_and_check(home):
+    class R:
+        def __init__(self, code, text="", content=b""):
+            self.status_code, self.text, self.content = code, text, content
+
+    def get(url, params):
+        if url.endswith(".zip"):
+            return R(200, content=_consents_zip())
+        if "october-2026" in url:
+            return R(200, '{&quot;DocumentLink&quot;:&quot;\\/assets\\/Uploads\\/x\\/Download-data\\/building-consents-issued-october-2026.zip&quot;}')
+        return R(404)
+
+    d = regionwatch.consents_refresh(get=get, today=TODAY)
+    assert d["release"] == "October 2026" and d["dwellings"]["Selwyn District"]["2023-01"] == 10
+    assert d["url"] == "https://www.stats.govt.nz/assets/Uploads/x/Download-data/building-consents-issued-october-2026.zip"
+    years = [{"year": y, "built_ha": 100 + (y - 2017) * 20} for y in range(2017, 2026)]
+    small = [{"year": y, "built_ha": 100.0} for y in range(2017, 2026)]
+    regionwatch._write(regionwatch._growth_file(), {"Selwyn District": {"years": years, "last_year": 2025},
+                                                   "Hamilton City": {"years": small, "last_year": 2025}})
+    rows = {r["district"]: r for r in regionwatch.consents_check()["rows"]}
+    s = rows["Selwyn District"]
+    assert s["built_added_ha"] == 40 and s["homes"] == 240 and s["m2_per_home"] == 1667 and s["check"] == "agrees"
+    h = rows["Hamilton City"]
+    assert h["check"] == "differs" and h["m2_per_home"] == 0
+    assert rows["Nelson City"]["check"] is None
+
+
+# ----------------------------------------------------------------------------- quiet rules and the short list
+def _rates(**by):
+    out = []
+    for key, (yes, no) in by.items():
+        kind, conf = key.split("_")
+        out.append({"kind": kind, "confidence": conf, "yes": yes, "no": no})
+    return out
+
+
+def test_rules():
+    r = {x["watch"]: x for x in worthwatch.rules(_rates(field_medium=(1, 1)), {})}
+    assert r["field"]["lets"] == "medium" and "fewer than 5" in r["field"]["why"]
+    r = {x["watch"]: x for x in worthwatch.rules(_rates(built_medium=(2, 4), built_high=(4, 1)), {})}
+    assert r["built"]["lets"] == "high" and r["built"]["right_medium"] == 33
+    r = {x["watch"]: x for x in worthwatch.rules(_rates(bare_medium=(1, 4), bare_high=(1, 3)), {})}
+    assert r["bare"]["lets"] == "off"
+    r = {x["watch"]: x for x in worthwatch.rules(_rates(radar_low=(5, 1)), {})}
+    assert r["radar"]["lets"] == "all"
+    r = {x["watch"]: x for x in worthwatch.rules(_rates(radar_low=(5, 1)), {"radar": "high"})}
+    assert r["radar"]["auto"] == "all" and r["radar"]["lets"] == "high"
+    assert worthwatch.lets_through("medium", "medium") and not worthwatch.lets_through("medium", "low")
+    assert not worthwatch.lets_through("off", "high")
+
+
+def _find(i, watch="field", conf="medium", check=None, place=0, size=1.0):
+    return {"id": f"{watch}:{i}", "watch": watch, "confidence": conf, "check": check, "place": place, "size": size, "title": str(i)}
+
+
+def test_pick_order_cap_and_hiding(home, monkeypatch):
+    monkeypatch.setattr(worthwatch.darkships, "marks", lambda: {"built|built:9": {"mark": "yes"}})
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    finds = [_find(1, "field", "high"), _find(2, "field", "high"), _find(3, "field", "high"),
+             _find(4, "region", "medium", check="differs"), _find(5, "region", "medium"), _find(6, "region", "medium", check="agrees", place=2),
+             _find(7, "radar", "low"), _find(8, "event", "high", place=2), _find(9, "built", "high")]
+    st = {"seen": {}, "hidden": {}, "visits": [], "levels": {}}
+    levels = {w: "medium" for w in worthwatch.WATCHES}
+    got = worthwatch.pick(finds, st, levels, 5, now)
+    ids = [f["id"] for f in got["items"]]
+    assert ids[0] == "event:8"                       # high, NZ first among highs
+    assert ids.count("field:1") + ids.count("field:2") + ids.count("field:3") == 2   # at most two from one watch
+    assert ids[3] == "region:4"                       # differs from the official figures before the rest
+    assert "radar:7" not in ids and got["held_back"] == 1
+    assert "built:9" not in ids                        # already marked
+    st["hidden"]["event:8"] = {"until": (now + timedelta(days=30)).isoformat(), "size": 1}
+    assert "event:8" not in [f["id"] for f in worthwatch.pick(finds, st, levels, 5, now)["items"]]
+    finds[7]["size"] = 2.0                             # it grew by half: back
+    assert "event:8" in [f["id"] for f in worthwatch.pick(finds, st, levels, 5, now)["items"]]
+    later = now + timedelta(days=10)                   # seen ten days ago and visited since: no longer new
+    st["visits"] = [(now + timedelta(days=1)).isoformat()]
+    assert worthwatch.pick(finds, st, levels, 5, later)["items"] == []
+
+
+def test_routes(home, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from worldmodel_api.main import app
+
+    monkeypatch.setattr(regionwatch, "run_now", lambda settings: True)
+    c = TestClient(app)
+    r = c.get("/api/v1/watch/worth-a-look", params={"visit": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == [] and len(r.json()["rules"]) == len(worthwatch.WATCHES)
+    assert c.post("/api/v1/watch/worth-a-look/not-now", json={"id": "field:x:bare", "size": 2}).status_code == 200
+    assert "field:x:bare" in worthwatch.state()["hidden"]
+    assert c.post("/api/v1/watch/rules", json={"watch": "bare", "level": "off"}).json()["lets"] == "off"
+    assert c.post("/api/v1/watch/rules", json={"watch": "bare", "level": "loud"}).status_code == 422
+    assert next(x for x in c.get("/api/v1/watch/rules").json()["rules"] if x["watch"] == "bare")["set"] == "off"
+    regs = c.get("/api/v1/watch/regions").json()["regions"]
+    assert len(regs) == len(regionwatch.REGIONS) and regs[0]["label"] == "Sample fields not picked yet"
+    assert c.get("/api/v1/watch/regions/nowhere").status_code == 404
+    assert c.get("/api/v1/watch/regions/canterbury").json()["samples"] == []
+    assert c.delete("/api/v1/watch/regions/canterbury/samples/0123456789").status_code == 404
+    assert c.post("/api/v1/watch/regions/run").json()["started"] is True
+    assert len(c.get("/api/v1/watch/official").json()["rows"]) == len(regionwatch.GROWTH)
+    assert c.get("/api/v1/watch/week-count").json()["count"] == 0
+    assert c.post("/api/v1/watch/marks", json={"kind": "region", "id": "region:canterbury:browner:2026-11", "mark": "yes",
+                                                "confidence": "high"}).status_code == 200
+
+
+def test_pool_reads_kept_finds(home, monkeypatch):
+    """Finds from the watches' kept answers: a worked-out land area and a field with a flag."""
+    from worldmodel_api import landwatch
+
+    last = landwatch._years()[-1]
+    d = home / "live" / "landwatch"
+    d.mkdir(parents=True)
+    (d / "a.json").write_text(json.dumps({"patches": [
+        {"id": "built-13-1-2-172.4-43.6", "kind": "built", "label": "Possible new built-up land", "lon": 172.4, "lat": -43.6, "ha": 41.0,
+         "year": last - 1, "years_held": 2, "was": "grass", "confidence": "high", "reasons": "held"},
+        {"id": "old", "kind": "built", "label": "x", "lon": 172.4, "lat": -43.6, "ha": 3.0, "year": last - 5, "confidence": "high", "reasons": ""}]}))
+    f = fieldwatch.add_field("Home paddock", lon=172.0, lat=-43.7, metres=100)
+    rows = {k: v for k, v in _rows(0.0)["rows"].items() if not k.startswith("0-") or int(k[2:]) > 12}
+    rows["drop1"] = {"day": (TODAY - timedelta(days=12)).isoformat(), "ndvi": 0.75, "clear": 1}
+    rows["drop2"] = {"day": (TODAY - timedelta(days=2)).isoformat(), "ndvi": 0.3, "clear": 1}
+    fieldwatch._readings_file(f["id"]).write_text(json.dumps({"rows": rows}))
+    finds = worthwatch.pool(TODAY)
+    ids = {x["id"]: x for x in finds}
+    assert "land:built-13-1-2-172.4-43.6" in ids and "land:old" not in ids
+    assert ids["land:built-13-1-2-172.4-43.6"]["place"] == 2
+    drop = next(x for x in finds if x["watch"] == "field")
+    assert drop["title"].startswith('Your field "Home paddock"')
+    got = worthwatch.worth_a_look(count=5)
+    assert got["shown"] >= 1 and got["total"] == len(finds)

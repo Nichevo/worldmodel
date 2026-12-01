@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { useDensity } from "@/lib/density";
 import { freshProblems } from "@/components/Problems";
 import { useSettings } from "@/lib/settings";
+import { weekCount } from "@/lib/watches";
 
 // The menu in five groups. Each group opens a short list; the group holding the page
 // you are on is marked. The Map link always opens the map (the start page setting
@@ -96,6 +97,9 @@ export default function Nav() {
   // How many things on the To do list need you, shown on the Data menu (asked again on each page change).
   const [todo, setTodo] = useState(0);
   useEffect(() => { api.todo().then((d) => setTodo(d.count)).catch(() => {}); }, [path]);
+  // New satellite finds this week that pass your quiet rules, as a small number on Spotting (asked once a session).
+  const [finds, setFinds] = useState(0);
+  useEffect(() => { if ((s.worth_a_look_count ?? 5) > 0) weekCount().then((d) => setFinds(d.count)).catch(() => {}); else setFinds(0); }, [s.worth_a_look_count]);
   // On the compact map page a new refresh problem shows once as a notice, then as a dot on Data.
   const density = useDensity();
   const folded = path === "/" && density === "compact" && s.problem_banner;
@@ -141,6 +145,7 @@ export default function Nav() {
                 {g.links.filter((l) => (l.href !== "/shapes" || s.map_true_size) && (l.href !== "/console" || s.data_console) && (l.href !== "/find" || s.find_data)).map((l) => (
                   <Link key={l.href} href={l.href} role="menuitem" className={isOn(path, l.href) ? "active" : ""} title={l.hint}>
                     {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
+                    {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
                   </Link>
                 ))}
               </div>

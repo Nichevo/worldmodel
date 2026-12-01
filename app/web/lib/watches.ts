@@ -22,7 +22,7 @@ const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3]
 export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
 export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
 export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
-export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field";
+export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official";
 export const setWatchMark = (kind: MarkKind, id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
   send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
 
@@ -121,3 +121,33 @@ export const removeField = (id: string) => send<{ removed: string }>("DELETE", `
 // Words for a confidence.
 export const CONF_LABEL: Record<Confidence, string> = { high: "High", medium: "Medium", low: "Low" };
 export const confClass = (c: Confidence | null | undefined) => (c === "high" ? "conf-high" : c === "medium" ? "conf-medium" : "conf-low");
+
+// ----------------------------------------------------------------------------- Worth a look, quiet rules, region signals
+export type WorthFind = { id: string; watch: string; group: string; title: string; confidence: Confidence | null; why: string;
+  check: "agrees" | "differs" | "unclear" | "usual" | null; check_words: string | null; lon: number | null; lat: number | null; size: number;
+  open: string; open_label: string; mark_kind?: string; mark_id?: string };
+export type WatchRule = { watch: string; label: string; group: string; checks: number; right_high: number | null; right_medium: number | null;
+  right_low: number | null; auto: string; why: string; set: string; lets: string };
+export type Worth = { items: WorthFind[]; shown?: number; new?: number; total?: number; notes?: string[]; rules?: WatchRule[]; count?: number; off?: boolean; note?: string };
+export const worthALook = (visit = false) => get<Worth>("/watch/worth-a-look", visit ? { visit: "true" } : {});
+export const notNow = (id: string, size?: number) => send<{ until: string }>("POST", "/watch/worth-a-look/not-now", { id, size });
+export const watchRules = () => get<{ rules: WatchRule[]; levels: string[] }>("/watch/rules");
+export const setWatchRule = (watch: string, level: string) => send<WatchRule>("POST", "/watch/rules", { watch, level });
+export const weekCount = () => get<{ count: number }>("/watch/week-count");
+export const LEVEL_LABEL: Record<string, string> = { auto: "Follow my checks", all: "Low, medium and high", medium: "Medium and high", high: "High only", off: "Quiet" };
+
+export type RegionPoint = { day: string; ndvi: number | null; n: number; low: number | null; high: number | null };
+export type RegionWeather = { to: string; rain_mm: number; normal_mm: number | null; rain_pct: number | null; soil?: number; soil_words?: string };
+export type RegionSignal = { id: string; name: string; country: string; box: number[]; fields: number; fields_read: number; line: RegionPoint[];
+  note: string | null; verdict: "browner" | "greener" | "usual" | "off_season" | null; label: string | null; confidence: Confidence | null;
+  diff: number | null; below: number; above: number; pictures: number; weather: RegionWeather | null;
+  check: "agrees" | "differs" | "unclear" | null; check_words: string | null };
+export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;
+  latest: { day: string; ndvi: number; usual: number | null } | null; clear: number };
+export const regionList = () => get<{ regions: RegionSignal[]; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
+export const regionDetail = (id: string) => get<RegionSignal & { samples: RegionSample[]; attribution: string }>(`/watch/regions/${encodeURIComponent(id)}`);
+export const dropSample = (rid: string, fid: string) => send<{ ok: boolean }>("DELETE", `/watch/regions/${encodeURIComponent(rid)}/samples/${encodeURIComponent(fid)}`);
+export const runRegions = () => send<{ started: boolean; working: string | null }>("POST", "/watch/regions/run");
+export type OfficialRow = { district: string; area: string; box: number[]; check: "agrees" | "differs" | null; built_from?: number; built_to?: number;
+  built_added_ha?: number; homes?: number; homes_from?: number; homes_to?: number; m2_per_home?: number; words?: string };
+export const officialCheck = () => get<{ rows: OfficialRow[]; release?: string | null; fetched?: string | null; attribution?: string; note?: string }>("/watch/official");

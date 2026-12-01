@@ -1,0 +1,713 @@
+"""Regional field signals: a dozen sample fields per farming region rolled into one line, checked
+against rain and soil moisture, plus built-up land against homes consented in NZ growth areas.
+
+Sample fields are picked once per region from the yearly 10 m land cover maps (Esri, Impact
+Observatory and Microsoft): squares that were crops or grassland in every year since 2017, with no
+built-up land or water close by. Their greenness comes from Sentinel-2 through Planetary Computer,
+read the same way as Field watch (fieldwatch.py), but thinner: one picture per ten days this year
+and one per fifteen days in the three years before.
+
+Rain and soil moisture come from Open-Meteo's historical weather service (ERA5 reanalysis, no
+key): the last 60 days of rain against the same 60 days in 1991-2020, and the topsoil moisture of
+the last two weeks against the same weeks since 2015.
+
+Homes consented come from Stats NZ's monthly "Building consents issued" CSV download (no key),
+new dwelling units per territorial authority; built-up land from the yearly maps in a box around
+each district's main growth area.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import logging
+import re
+import threading
+import time
+import zipfile
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from statistics import median
+from typing import Callable
+
+from worldmodel_contract import local
+from worldmodel_contract.spotting import KINDS
+
+from worldmodel_api import fieldwatch
+
+log = logging.getLogger(__name__)
+
+UA = {"User-Agent": "worldmodel (personal research tool)"}
+ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+STATSNZ_RELEASE = "https://www.stats.govt.nz/information-releases/building-consents-issued-{month}-{year}/"
+STATSNZ_SITE = "https://www.stats.govt.nz"
+SAMPLES = 12              # sample fields per region
+SAMPLE_METRES = 200       # each sample is a square this wide
+THIS_BIN, PAST_BIN = 10, 15
+CHECK_DAYS = 7            # sample fields are read again after this many days
+RECENT_DAYS = 45          # the verdict looks at this many days back
+OFF_DIFF = 0.15           # a field this far from its usual greenness counts as off
+OFF_SEASON = 0.3          # usual greenness under this: off season, not judged
+RAIN_DAYS, SOIL_DAYS = 60, 14
+NORMAL_YEARS = (1991, 2020)
+SOIL_FROM = 2015
+WEATHER_EVERY = 6 * 86400
+ATTRIBUTION = ("Greenness: Copernicus Sentinel-2 via Planetary Computer; sample fields picked from Esri/Impact Observatory 10 m land cover; "
+               "rain and soil moisture: Open-Meteo (ERA5, Copernicus Climate Change Service)")
+
+Post = Callable[[str, dict, "dict | None"], object]
+Get = Callable[[str, "dict | None"], object]
+
+# id, name, country, box [west, south, east, north], weather point (lon, lat)
+REGIONS: list[dict] = [
+    {"id": "northland", "name": "Northland", "country": "NZL", "box": [173.3, -36.3, 174.4, -35.1], "point": [173.9, -35.7]},
+    {"id": "waikato", "name": "Waikato", "country": "NZL", "box": [175.0, -38.3, 175.9, -37.3], "point": [175.45, -37.85]},
+    {"id": "taranaki", "name": "Taranaki", "country": "NZL", "box": [173.9, -39.7, 174.7, -39.1], "point": [174.25, -39.45]},
+    {"id": "manawatu", "name": "Manawatū-Whanganui", "country": "NZL", "box": [175.2, -40.5, 176.0, -39.8], "point": [175.6, -40.25]},
+    {"id": "hawkes_bay", "name": "Hawke's Bay", "country": "NZL", "box": [176.4, -40.0, 177.1, -39.3], "point": [176.8, -39.65]},
+    {"id": "canterbury", "name": "Canterbury", "country": "NZL", "box": [171.4, -44.2, 172.6, -43.2], "point": [172.0, -43.7]},
+    {"id": "otago", "name": "Otago", "country": "NZL", "box": [169.8, -46.3, 170.9, -45.0], "point": [170.3, -45.8]},
+    {"id": "southland", "name": "Southland", "country": "NZL", "box": [167.9, -46.5, 169.3, -45.9], "point": [168.5, -46.2]},
+    {"id": "murray_darling", "name": "Murray-Darling", "country": "AUS", "box": [144.0, -36.5, 148.5, -33.0], "point": [146.0, -34.8]},
+    {"id": "us_corn_belt", "name": "US Corn Belt", "country": "USA", "box": [-95.5, 40.5, -88.0, 43.0], "point": [-92.0, 41.8]},
+    {"id": "ukraine", "name": "Ukraine grain belt", "country": "UKR", "box": [30.0, 47.0, 36.0, 50.0], "point": [33.0, 48.5]},
+    {"id": "punjab", "name": "Punjab (India)", "country": "IND", "box": [74.0, 29.8, 76.5, 31.8], "point": [75.3, 30.8]},
+]
+REGION_IDS = {r["id"] for r in REGIONS}
+
+# NZ districts with most new building in one area: district (as Stats NZ names it), area, box
+GROWTH: list[dict] = [
+    {"district": "Selwyn District", "area": "Rolleston and Lincoln", "box": [172.33, -43.68, 172.53, -43.56]},
+    {"district": "Waimakariri District", "area": "Rangiora, Kaiapoi and Pegasus", "box": [172.55, -43.40, 172.73, -43.28]},
+    {"district": "Christchurch City", "area": "Christchurch", "box": [172.52, -43.58, 172.72, -43.47]},
+    {"district": "Hamilton City", "area": "Hamilton", "box": [175.20, -37.85, 175.36, -37.73]},
+    {"district": "Tauranga City", "area": "Tauranga and Pāpāmoa", "box": [176.10, -37.75, 176.30, -37.64]},
+    {"district": "Palmerston North City", "area": "Palmerston North", "box": [175.55, -40.40, 175.70, -40.31]},
+    {"district": "Nelson City", "area": "Nelson", "box": [173.20, -41.33, 173.36, -41.24]},
+    {"district": "Kapiti Coast District", "area": "Paraparaumu to Waikanae", "box": [174.96, -40.94, 175.10, -40.85]},
+    {"district": "Whangarei District", "area": "Whangārei", "box": [174.26, -35.78, 174.40, -35.69]},
+    {"district": "Invercargill City", "area": "Invercargill", "box": [168.30, -46.45, 168.43, -46.37]},
+]
+HOME_M2 = (300, 2500)     # built-up land per new home, in m², that counts as agreeing
+
+
+def _dir() -> Path:
+    d = local.home() / "live" / "regions"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _read(p: Path, default):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _write(p: Path, data) -> None:
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    tmp.replace(p)
+
+
+def region(rid: str) -> dict:
+    r = next((r for r in REGIONS if r["id"] == rid), None)
+    if not r:
+        raise KeyError(rid)
+    return r
+
+
+# ----------------------------------------------------------------------------- sample fields
+def _samples_file() -> Path:
+    return _dir() / "samples.json"
+
+
+def samples() -> dict:
+    """{region id: {"fields": [...], "dropped": [[lon, lat], ...], "tried": n, "note": str|None}}"""
+    return _read(_samples_file(), {})
+
+
+def _save_samples(d: dict) -> None:
+    _write(_samples_file(), d)
+
+
+def _sample_id(rid: str, lon: float, lat: float) -> str:
+    return hashlib.sha1(f"region|{rid}|{lon:.5f}|{lat:.5f}".encode()).hexdigest()[:10]
+
+
+def candidates(box: list[float], n: int = 49) -> list[tuple[float, float]]:
+    """Points spread over a box (a 7 x 7 grid with a fixed jitter), centre first."""
+    w, s, e, nn = box
+    k = int(round(n ** 0.5))
+    pts = []
+    for i in range(k):
+        for j in range(k):
+            jx = ((i * 7 + j * 3) % 5 - 2) * 0.04
+            jy = ((i * 3 + j * 7) % 5 - 2) * 0.04
+            pts.append((w + (e - w) * (i + 0.5 + jx) / k, s + (nn - s) * (j + 0.5 + jy) / k))
+    cx, cy = (w + e) / 2, (s + nn) / 2
+    return sorted(pts, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
+
+
+def farm_spot(stack, block: int = 12, margin: int = 8):
+    """In one tile's yearly kinds (years x H x W), the centre pixel (row, col) of the block nearest the
+    middle that was crops or grassland in every year, with no built-up land or water within `margin`
+    pixels. None if there is none. Returns (row, col, kind) with kind 'crops' or 'grass'."""
+    import numpy as np
+
+    crops, grass = KINDS.index("crops"), KINDS.index("grass")
+    built, water = KINDS.index("built"), KINDS.index("water")
+    farm = ((stack == crops) | (stack == grass)).all(axis=0)
+    bad = ((stack == built) | (stack == water)).any(axis=0)
+    h, w = farm.shape
+
+    def box_sum(a, size):
+        c = np.pad(a.astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        return c[size:, size:] - c[:-size, size:] - c[size:, :-size] + c[:-size, :-size]
+
+    big = block + 2 * margin
+    if h < big or w < big:
+        return None
+    ok_farm = box_sum(farm, block)[margin:h - block - margin + 1, margin:w - block - margin + 1] == block * block
+    no_bad = box_sum(bad, big) == 0
+    good = ok_farm[: no_bad.shape[0], : no_bad.shape[1]] & no_bad[: ok_farm.shape[0], : ok_farm.shape[1]]
+    ys, xs = np.nonzero(good)
+    if not len(ys):
+        return None
+    cy, cx = (h - big) / 2, (w - big) / 2
+    i = int(((ys - cy) ** 2 + (xs - cx) ** 2).argmin())
+    r, c = int(ys[i]) + margin + block // 2, int(xs[i]) + margin + block // 2
+    yrs = stack[:, r - block // 2: r + block // 2, c - block // 2: c + block // 2]
+    kind = "crops" if (yrs[-1] == crops).mean() >= 0.5 else "grass"
+    return r, c, kind
+
+
+def pick_samples(rid: str, stack_for=None, want: int = SAMPLES, max_tries: int = 40) -> dict:
+    """Fills a region up to `want` sample fields, trying grid points not tried before."""
+    from worldmodel_api import landwatch, spotting, tiles
+
+    r = region(rid)
+    stack_for = stack_for or (lambda z, x, y: landwatch.year_stack(z, x, y))
+    all_ = samples()
+    d = all_.setdefault(rid, {"fields": [], "dropped": [], "tried": 0, "note": None})
+    have = d["fields"]
+    tried = 0
+    pts = candidates(r["box"])
+    for lon, lat in pts[d.get("tried", 0):]:
+        if len(have) >= want or tried >= max_tries:
+            break
+        tried += 1
+        d["tried"] = d.get("tried", 0) + 1
+        x, y = tiles.tile_of(lon, lat, landwatch.ZOOM)
+        st = stack_for(landwatch.ZOOM, x, y)
+        if st is None:
+            continue
+        spot = farm_spot(st)
+        if not spot:
+            continue
+        row, col, kind = spot
+        lon_g, lat_g = spotting._pixel_lonlat(landwatch.ZOOM, x, y, st.shape[1])
+        plon, plat = round(float(lon_g[row, col]), 5), round(float(lat_g[row, col]), 5)
+        if any(abs(plon - a) < 0.01 and abs(plat - b) < 0.01 for a, b in d.get("dropped", [])):
+            continue
+        if any(abs(plon - f["lon"]) < 0.01 and abs(plat - f["lat"]) < 0.01 for f in have):
+            continue
+        have.append({"id": _sample_id(rid, plon, plat), "name": f"{r['name']} sample {len(have) + 1}", "lon": plon, "lat": plat,
+                     "kind": kind, "geometry": {"type": "Polygon", "coordinates": fieldwatch.box_around(plon, plat, SAMPLE_METRES / 2)},
+                     "picked": date.today().isoformat()})
+    if len(have) < want and d.get("tried", 0) >= len(pts):
+        d["note"] = f"Only {len(have)} places in this region were crops or grassland in every yearly map with nothing built or wet near."
+    all_[rid] = d
+    _save_samples(all_)
+    return d
+
+
+def drop_sample(rid: str, fid: str) -> dict:
+    """Takes one sample field out (it will not be picked again); a new one is picked next time."""
+    all_ = samples()
+    d = all_.get(rid) or {}
+    f = next((f for f in d.get("fields", []) if f["id"] == fid), None)
+    if not f:
+        raise KeyError(fid)
+    d["fields"] = [g for g in d["fields"] if g["id"] != fid]
+    d.setdefault("dropped", []).append([f["lon"], f["lat"]])
+    all_[rid] = d
+    _save_samples(all_)
+    try:
+        fieldwatch._readings_file(fid).unlink(missing_ok=True)
+    except OSError:
+        pass
+    return d
+
+
+# ----------------------------------------------------------------------------- the regional line
+def _doy(day: str) -> int:
+    return date.fromisoformat(day).timetuple().tm_yday
+
+
+def _near_doy(a: int, b: int, window: int) -> bool:
+    d = abs(a - b)
+    return min(d, 365 - d) <= window
+
+
+def _pct(vals: list[float], q: float) -> float:
+    v = sorted(vals)
+    if not v:
+        return float("nan")
+    k = (len(v) - 1) * q
+    lo, hi = int(k), min(int(k) + 1, len(v) - 1)
+    return v[lo] + (v[hi] - v[lo]) * (k - lo)
+
+
+def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
+    """This season's greenness across a region's sample fields against the past years, and a verdict."""
+    today = today or date.today()
+    readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
+    r = region(rid)
+    d = samples().get(rid) or {}
+    cut = today - timedelta(days=365)
+    recent_cut = (today - timedelta(days=RECENT_DAYS)).isoformat()
+    per_field, past_all, now_all = [], [], []
+    for f in d.get("fields", []):
+        rows = list((readings_of(f["id"]) or {}).get("rows", {}).values())
+        fl = fieldwatch.flags(rows, today)
+        now_all += [(p["day"], p["ndvi"], p["usual"]) for p in fl["line"]]
+        past_all += [(p["day"], p["ndvi"]) for p in fl["past"]]
+        rec = [p for p in fl["line"] if p["day"] >= recent_cut and p["usual"] is not None]
+        if rec:
+            per_field.append({"id": f["id"], "diff": sum(p["ndvi"] - p["usual"] for p in rec) / len(rec),
+                              "usual": sum(p["usual"] for p in rec) / len(rec), "pictures": len(rec)})
+    # the line: ten-day steps over the last year
+    line = []
+    start = cut.toordinal() // THIS_BIN
+    for k in range(start, today.toordinal() // THIS_BIN + 1):
+        a, b = date.fromordinal(k * THIS_BIN), date.fromordinal(k * THIS_BIN + THIS_BIN - 1)
+        vals = [v for dd, v, _ in now_all if a.isoformat() <= dd <= b.isoformat()]
+        mid = a + timedelta(days=THIS_BIN // 2)
+        past = [v for dd, v in past_all if _near_doy(_doy(dd), mid.timetuple().tm_yday, 12)]
+        line.append({"day": mid.isoformat(), "ndvi": round(median(vals), 3) if vals else None, "n": len(vals),
+                     "low": round(_pct(past, 0.25), 3) if len(past) >= 4 else None,
+                     "high": round(_pct(past, 0.75), 3) if len(past) >= 4 else None})
+    out = {"id": rid, "name": r["name"], "country": r["country"], "box": r["box"], "fields": len(d.get("fields", [])),
+           "fields_read": len(per_field), "line": line, "note": d.get("note"), "verdict": None, "label": None, "confidence": None,
+           "diff": None, "below": 0, "above": 0, "pictures": sum(p["pictures"] for p in per_field)}
+    if len(per_field) < 4:
+        out["label"] = "Not enough clear pictures yet" if d.get("fields") else "Sample fields not picked yet"
+        return out
+    diff = median(p["diff"] for p in per_field)
+    usual = median(p["usual"] for p in per_field)
+    below = sum(1 for p in per_field if p["diff"] <= -OFF_DIFF)
+    above = sum(1 for p in per_field if p["diff"] >= OFF_DIFF)
+    n = len(per_field)
+    out.update(diff=round(diff, 3), below=below, above=above, usual=round(usual, 3))
+    if usual < OFF_SEASON:
+        out.update(verdict="off_season", label="Off season: fields bare as usual, not judged")
+        return out
+    need = max(4, (n + 1) // 2)
+
+    def conf(k: int) -> str:
+        return "high" if k >= 8 and out["pictures"] >= 12 else "medium" if k >= 6 else "low"
+
+    if below >= need:
+        out.update(verdict="browner", confidence=conf(below), label=f"Browner than usual: {below} of {n} sample fields below their usual greenness")
+    elif above >= need:
+        out.update(verdict="greener", confidence=conf(above), label=f"Greener than usual: {above} of {n} sample fields above their usual greenness")
+    else:
+        out.update(verdict="usual", label="Usual for the date" if abs(diff) < 0.08 else
+                   ("A little below usual" if diff < 0 else "A little greener than usual"))
+    return out
+
+
+# ----------------------------------------------------------------------------- rain and soil moisture
+def _get(url: str, params: dict | None = None, timeout: float = 90):
+    import httpx
+
+    with httpx.Client(timeout=timeout, headers=UA, follow_redirects=True) as c:
+        return c.get(url, params=params)
+
+
+def _daily(lon: float, lat: float, start: date, end: date, fields: str, get: Get) -> dict:
+    r = get(ARCHIVE, {"latitude": lat, "longitude": lon, "start_date": start.isoformat(), "end_date": end.isoformat(),
+                      "daily": fields, "timezone": "GMT"})
+    if getattr(r, "status_code", 0) != 200:
+        raise RuntimeError(f"Open-Meteo answered {getattr(r, 'status_code', '?')}")
+    return r.json().get("daily") or {}
+
+
+def _weather_file(rid: str) -> Path:
+    return _dir() / f"weather-{rid}.json"
+
+
+def weather_refresh(rid: str, get: Get | None = None, today: date | None = None, force: bool = False) -> dict:
+    """Keeps a region's daily rain since 1991 and topsoil moisture since 2015 (only the newest days are asked again)."""
+    get = get or _get
+    today = today or date.today()
+    r = region(rid)
+    f = _weather_file(rid)
+    data = _read(f, {})
+    lon, lat = r["point"]
+    if "normal" not in data:
+        dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "precipitation_sum", get)
+        data["normal"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "rain": dd.get("precipitation_sum") or []}
+    fetched = data.get("fetched")
+    if force or not fetched or time.time() - datetime.fromisoformat(fetched).timestamp() >= WEATHER_EVERY or "recent" not in data:
+        rec = data.get("recent") or {"start": f"{SOIL_FROM}-01-01", "rain": [], "soil": []}
+        have_to = date.fromisoformat(rec["start"]) + timedelta(days=len(rec["rain"]) - 1)
+        ask_from = max(date.fromisoformat(rec["start"]), have_to - timedelta(days=30))  # the last weeks are revised
+        dd = _daily(lon, lat, ask_from, today, "precipitation_sum,soil_moisture_0_to_7cm_mean", get)
+        keep = (ask_from - date.fromisoformat(rec["start"])).days
+        rain, soil = rec["rain"][:keep], rec["soil"][:keep]
+        rain += dd.get("precipitation_sum") or []
+        soil += dd.get("soil_moisture_0_to_7cm_mean") or []
+        while rain and rain[-1] is None and (not soil or soil[-1] is None):  # days not in yet
+            rain.pop()
+            soil.pop()
+        data["recent"] = {"start": rec["start"], "rain": rain, "soil": soil}
+        data["fetched"] = datetime.now(UTC).isoformat(timespec="seconds")
+    _write(f, data)
+    return data
+
+
+def _series(block: dict, key: str) -> dict[date, float]:
+    s = date.fromisoformat(block["start"])
+    return {s + timedelta(days=i): v for i, v in enumerate(block.get(key) or []) if v is not None}
+
+
+def weather_check(rid: str, data: dict | None = None) -> dict | None:
+    """Rain in the last 60 days against 1991-2020, and topsoil moisture against the same weeks since 2015."""
+    data = data if data is not None else _read(_weather_file(rid), {})
+    if not data.get("recent") or not data.get("normal"):
+        return None
+    rain_now = _series(data["recent"], "rain")
+    soil = _series(data["recent"], "soil")
+    if not rain_now:
+        return None
+    last = max(rain_now)
+    win = [last - timedelta(days=i) for i in range(RAIN_DAYS)]
+    got = [rain_now[d] for d in win if d in rain_now]
+    if len(got) < RAIN_DAYS * 0.9:
+        return None
+    total = sum(got)
+    normal = _series(data["normal"], "rain")
+    sums = []
+    for yr in range(NORMAL_YEARS[0], NORMAL_YEARS[1] + 1):
+        vals = []
+        for d in win:
+            try:
+                dd = d.replace(year=yr - (last.year - d.year))
+            except ValueError:  # 29 February
+                dd = (d - timedelta(days=1)).replace(year=yr - (last.year - d.year))
+            if dd in normal:
+                vals.append(normal[dd])
+        if len(vals) >= RAIN_DAYS * 0.9:
+            sums.append(sum(vals) * RAIN_DAYS / len(vals))
+    out = {"to": last.isoformat(), "rain_mm": round(total), "normal_mm": round(sum(sums) / len(sums)) if sums else None}
+    out["rain_pct"] = round(total / out["normal_mm"] * 100) if out["normal_mm"] else None
+    # soil moisture: the last two weeks against the same two weeks each year since 2015
+    swin = [last - timedelta(days=i) for i in range(SOIL_DAYS)]
+    now_vals = [soil[d] for d in swin if d in soil]
+    if len(now_vals) >= SOIL_DAYS // 2:
+        now_mean = sum(now_vals) / len(now_vals)
+        past = {}
+        for yr in range(SOIL_FROM, last.year):
+            vals = []
+            for d in swin:
+                try:
+                    dd = d.replace(year=yr - (last.year - d.year))
+                except ValueError:
+                    continue
+                if dd in soil:
+                    vals.append(soil[dd])
+            if len(vals) >= SOIL_DAYS // 2:
+                past[yr] = sum(vals) / len(vals)
+        out["soil"] = round(now_mean, 3)
+        if past:
+            lower = [y for y, v in past.items() if v <= now_mean]
+            higher = [y for y, v in past.items() if v >= now_mean]
+            if not lower:
+                out["soil_words"] = f"topsoil the driest for the date since at least {SOIL_FROM}"
+            elif not higher:
+                out["soil_words"] = f"topsoil the wettest for the date since at least {SOIL_FROM}"
+            else:
+                out["soil_words"] = (f"topsoil drier than {len(higher)} of the {len(past)} years since {SOIL_FROM} at this date"
+                                     if len(higher) > len(past) / 2 else
+                                     f"topsoil wetter than {len(lower)} of the {len(past)} years since {SOIL_FROM} at this date")
+    return out
+
+
+def judge_against_rain(sig: dict, w: dict | None) -> dict:
+    """Agrees, differs or can't say: browning with little rain agrees; browning with normal rain differs."""
+    if not w or w.get("rain_pct") is None or sig.get("verdict") not in ("browner", "greener", "usual"):
+        return {"check": None, "check_words": None}
+    p = w["rain_pct"]
+    rain = f"rain in the last {RAIN_DAYS} days was {p}% of normal ({w['rain_mm']} mm against {w['normal_mm']} mm in 1991-2020)"
+    soil = f"; {w['soil_words']}" if w.get("soil_words") else ""
+    v = sig["verdict"]
+    if v == "browner":
+        verdict = "agrees" if p < 80 else "differs" if p >= 90 else "unclear"
+        why = {"agrees": "Agrees: ", "differs": "Differs: browning although ", "unclear": "Unclear: "}[verdict]
+    elif v == "greener":
+        verdict = "agrees" if p > 120 else "differs" if p <= 80 else "unclear"
+        why = {"agrees": "Agrees: ", "differs": "Differs: greener although ", "unclear": "Unclear: "}[verdict]
+    else:
+        verdict = "differs" if p < 50 else "agrees"
+        why = "Differs: fields look usual although " if verdict == "differs" else "Agrees: "
+    return {"check": verdict, "check_words": f"{why}{rain}{soil}."}
+
+
+def overview(today: date | None = None) -> dict:
+    """Every region's signal with its rain check, as the Regions tab shows them."""
+    rows = []
+    for r in REGIONS:
+        sig = signal(r["id"], today)
+        w = weather_check(r["id"])
+        rows.append({**sig, "weather": w, **judge_against_rain(sig, w)})
+    return {"regions": rows, "working": _STATE.get("working"), "attribution": ATTRIBUTION}
+
+
+def detail(rid: str) -> dict:
+    d = samples().get(rid) or {}
+    sig = signal(rid)
+    w = weather_check(rid)
+    fields = []
+    for f in d.get("fields", []):
+        fl = fieldwatch.flags(list(fieldwatch.readings(f["id"]).get("rows", {}).values()))
+        fields.append({k: f[k] for k in ("id", "name", "lon", "lat", "kind", "picked")} | {"geometry": f["geometry"],
+                      "latest": fl["line"][-1] if fl["line"] else None, "clear": fl["clear"]})
+    return {**sig, "weather": w, **judge_against_rain(sig, w), "samples": fields, "attribution": ATTRIBUTION}
+
+
+# ----------------------------------------------------------------------------- homes consented (Stats NZ)
+MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+
+
+def _consents_file() -> Path:
+    return _dir() / "consents.json"
+
+
+def consents() -> dict:
+    """{"release": "September 2026", "fetched": ..., "dwellings": {district: {"YYYY-MM": n}}}"""
+    return _read(_consents_file(), {})
+
+
+def latest_release_zip(get: Get | None = None, today: date | None = None) -> tuple[str, str] | None:
+    """(month name and year, zip URL) of the newest Building consents issued release found."""
+    get = get or _get
+    today = today or date.today()
+    y, m = today.year, today.month
+    for _ in range(5):
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+        r = get(STATSNZ_RELEASE.format(month=MONTHS[m - 1], year=y), None)
+        if getattr(r, "status_code", 0) != 200:
+            continue
+        text = r.text.replace("\\/", "/")  # the links sit in the page's JSON as well as (sometimes) in plain links
+        hrefs = re.findall(r'((?:https://www\.stats\.govt\.nz)?/assets/[^"&\s]*?/building-consents-issued-[a-z]+-\d{4}\.zip)', text, flags=re.I)
+        u = hrefs[0] if hrefs else (f"/assets/Uploads/Building-consents-issued/Building-consents-issued-{MONTHS[m - 1].title()}-{y}/Download-data/"
+                                    f"building-consents-issued-{MONTHS[m - 1]}-{y}.zip")
+        return f"{MONTHS[m - 1].title()} {y}", (u if u.startswith("http") else STATSNZ_SITE + u)
+    return None
+
+
+DWELLINGS = re.compile(r",Dwelling units,New,Number,")
+
+
+def read_consents_zip(raw: bytes) -> dict[str, dict[str, int]]:
+    """New dwelling units consented per territorial authority per month from the release zip."""
+    out: dict[str, dict[str, int]] = {}
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        name = next((n for n in z.namelist() if "territorial authority" in n.lower() and "monthly" in n.lower()), None)
+        if not name:
+            raise ValueError("no 'Building consents by territorial authority (Monthly)' file in the download")
+        with z.open(name) as f:
+            text = io.TextIOWrapper(f, encoding="utf-8-sig", newline="")
+            head = next(csv.reader([text.readline()]))
+            col = {h.strip(): i for i, h in enumerate(head)}
+            need = ("Period", "Data_value", "Series_title_1", "Series_title_2", "Series_title_3", "Series_title_4")
+            if any(k not in col for k in need):
+                raise ValueError(f"unexpected columns in {name}: {', '.join(head[:14])}")
+            for line in text:
+                if not DWELLINGS.search(line):
+                    continue
+                row = next(csv.reader([line]))
+                if row[col["Series_title_2"]] != "Dwelling units" or row[col["Series_title_3"]] != "New" or row[col["Series_title_4"]] != "Number":
+                    continue
+                per = row[col["Period"]]
+                try:
+                    yr, mo = per.split(".")
+                    v = float(row[col["Data_value"]])
+                except ValueError:
+                    continue
+                out.setdefault(row[col["Series_title_1"]], {})[f"{yr}-{int(mo):02d}"] = int(round(v))
+    return out
+
+
+def consents_refresh(get: Get | None = None, today: date | None = None) -> dict:
+    """Downloads the newest Stats NZ release (about 25 MB) when it is newer than the one kept."""
+    get = get or _get
+    have = consents()
+    found = latest_release_zip(get, today)
+    if not found:
+        raise RuntimeError("no Building consents issued release found on stats.govt.nz in the last five months")
+    release, url = found
+    if have.get("release") == release:
+        return have
+    r = get(url, None)
+    if getattr(r, "status_code", 0) != 200:
+        raise RuntimeError(f"Stats NZ answered {getattr(r, 'status_code', '?')} for the consents download")
+    data = {"release": release, "url": url, "fetched": datetime.now(UTC).isoformat(timespec="seconds"),
+            "dwellings": read_consents_zip(r.content)}
+    _write(_consents_file(), data)
+    return data
+
+
+def _growth_file() -> Path:
+    return _dir() / "growth.json"
+
+
+def growth_refresh(area_fn=None) -> dict:
+    """Built-up hectares per year in each growth area (from the yearly maps; slow the first time)."""
+    from worldmodel_api import landwatch
+
+    area_fn = area_fn or landwatch.area
+    out = _read(_growth_file(), {})
+    for g in GROWTH:
+        key = g["district"]
+        if key in out and out[key].get("last_year") == landwatch._years()[-1]:
+            continue
+        try:
+            res = area_fn(*g["box"])
+        except Exception as exc:  # noqa: BLE001 - the next area goes on
+            log.warning("regionwatch: growth %s: %s", key, exc)
+            continue
+        out[key] = {"years": res["years"], "last_year": res["years"][-1]["year"], "worked_out": res.get("worked_out")}
+        try:  # also kept where Buildings and land keeps its areas, so the patches show on the map
+            p = landwatch._result_path([round(v, 3) for v in g["box"]])
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(res), encoding="utf-8")
+        except OSError:
+            pass
+        _write(_growth_file(), out)
+    return out
+
+
+def consents_check() -> dict:
+    """Each growth area: built-up land added in the last two yearly maps against new homes consented
+    in the district in the two years before the last map."""
+    cons = consents()
+    growth = _read(_growth_file(), {})
+    rows = []
+    for g in GROWTH:
+        gr = growth.get(g["district"])
+        dw = (cons.get("dwellings") or {}).get(g["district"])
+        row = {"district": g["district"], "area": g["area"], "box": g["box"], "check": None}
+        if gr and len(gr["years"]) >= 3:
+            ys = gr["years"]
+            a, b = ys[-3], ys[-1]
+            row.update(built_from=a["year"], built_to=b["year"], built_added_ha=round(b["built_ha"] - a["built_ha"], 1))
+            if dw:
+                y0, y1 = a["year"], b["year"] - 1
+                n = sum(v for k, v in dw.items() if y0 <= int(k[:4]) <= y1)
+                months = sum(1 for k in dw if y0 <= int(k[:4]) <= y1)
+                row.update(homes=n, homes_from=y0, homes_to=y1, months=months)
+                if n > 0 and months >= 20:
+                    m2 = row["built_added_ha"] * 10_000 / n
+                    row["m2_per_home"] = round(m2)
+                    lo, hi = HOME_M2
+                    if lo <= m2 <= hi:
+                        row.update(check="agrees", words=f"About {round(m2):,} m² of new built-up land per home consented, within the usual {lo:,} to {hi:,} m².")
+                    elif m2 > hi:
+                        row.update(check="differs", words=f"{round(m2):,} m² of new built-up land per home consented: more land built on than the homes explain "
+                                                         "(big sheds, warehouses, roads, or a subdivision not yet consented?).")
+                    else:
+                        row.update(check="differs", words=f"Only {max(0, round(m2)):,} m² of new built-up land per home consented: homes without new land "
+                                                         "(infill and apartments, building elsewhere in the district, or the maps missed it?).")
+        rows.append(row)
+    return {"rows": rows, "release": cons.get("release"), "fetched": cons.get("fetched"),
+            "attribution": "Homes consented: Stats NZ Building consents issued (CC BY 4.0); built-up land: Esri, Impact Observatory and Microsoft 10 m land cover"}
+
+
+# ----------------------------------------------------------------------------- the background work
+_BUSY = threading.Lock()
+_STATE: dict = {"working": None}
+
+
+def due_samples(every_days: float = CHECK_DAYS) -> list[tuple[str, dict]]:
+    out = []
+    for rid, d in samples().items():
+        for f in d.get("fields", []):
+            if fieldwatch.due(f, every_days=every_days):
+                out.append((rid, f))
+    return out
+
+
+def work_once(settings: dict, pause: float = 0.3) -> None:
+    """One pass: pick missing samples, read due sample fields, refresh weather, consents and growth areas."""
+    if not settings.get("watch_regions", True):
+        return
+    for r in REGIONS:
+        d = samples().get(r["id"]) or {}
+        if len(d.get("fields", [])) < SAMPLES and d.get("tried", 0) < len(candidates(r["box"])):
+            _STATE["working"] = f"picking sample fields in {r['name']}"
+            try:
+                pick_samples(r["id"])
+            except Exception as exc:  # noqa: BLE001
+                log.warning("regionwatch: picking %s: %s", r["id"], exc)
+    for rid, f in due_samples():
+        _STATE["working"] = f"reading {f['name']}"
+        try:
+            fieldwatch.check_field(f, pause=pause, this_bin=THIS_BIN, past_bin=PAST_BIN)
+        except Exception as exc:  # noqa: BLE001 - the next field goes on
+            log.warning("regionwatch: %s: %s", f["name"], exc)
+            data = fieldwatch.readings(f["id"])
+            data["error"] = str(exc)[:200]
+            data["checked"] = datetime.now(UTC).isoformat(timespec="seconds")  # tried again next round, not straight away
+            fieldwatch._readings_file(f["id"]).write_text(json.dumps(data), encoding="utf-8")
+    for r in REGIONS:
+        _STATE["working"] = f"rain and soil moisture for {r['name']}"
+        try:
+            weather_refresh(r["id"])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: weather %s: %s", r["id"], exc)
+        time.sleep(pause)
+    if settings.get("watch_consents", True):
+        _STATE["working"] = "homes consented (Stats NZ)"
+        try:
+            consents_refresh()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: consents: %s", exc)
+        if settings.get("watch_buildings", True):
+            _STATE["working"] = "built-up land in growth areas"
+            growth_refresh()
+
+
+def run_now(settings: Callable[[], dict]) -> bool:
+    if not _BUSY.acquire(blocking=False):
+        return False
+
+    def work() -> None:
+        try:
+            work_once(settings())
+        finally:
+            _STATE["working"] = None
+            _BUSY.release()
+
+    threading.Thread(target=work, daemon=True, name="regionwatch").start()
+    return True
+
+
+def start(settings: Callable[[], dict], first_wait: float = 600, every: float = 6 * 3600) -> None:
+    """Works through the regions every few hours while the app runs."""
+    def loop() -> None:
+        time.sleep(first_wait)
+        while True:
+            try:
+                run_now(settings)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("regionwatch: %s", exc)
+            time.sleep(every)
+
+    threading.Thread(target=loop, daemon=True, name="regionwatch-timer").start()

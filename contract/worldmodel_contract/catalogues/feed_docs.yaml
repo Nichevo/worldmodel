@@ -1304,6 +1304,42 @@ watch_fields:
   fields:
     - [properties.statistics.SCL_b1.histogram, "counts of pixels per scene class (4 plants, 5 bare soil, 6 water, 8-10 cloud)", count, "[[19, 321, 182], [2, 4, 5]]"]
     - [properties.statistics.<expression>.mean, "mean greenness (NDVI) over the field", ratio, "0.62"]
+watch_regions:
+  name: Open-Meteo historical weather (ERA5 rain and topsoil moisture)
+  site: https://open-meteo.com/en/docs/historical-weather-api
+  unlocks: Spotting > Regions and checks (the rain check on each region's greenness) and the Briefing's Worth a look card.
+  limits: No key. One request per region for 1991-2020 rain the first time, then one small request per region a week.
+  licence: CC BY 4.0 (Open-Meteo; ERA5 from the Copernicus Climate Change Service)
+  explain: >-
+    For one point in each farming region the app keeps the daily rain since 1991 and the daily mean moisture of the top
+    7 cm of soil since 2015. The rain of the last 60 days is set against the same 60 days in each year 1991-2020, and the
+    soil moisture of the last two weeks against the same two weeks in each year since 2015.
+  ask: >-
+    GET https://archive-api.open-meteo.com/v1/archive?latitude=-43.7&longitude=172.0&start_date=2015-01-01&end_date=<today>
+    &daily=precipitation_sum,soil_moisture_0_to_7cm_mean&timezone=GMT
+  sign_in: No key.
+  fields:
+    - [daily.precipitation_sum, "rain each day", mm, "16.8"]
+    - [daily.soil_moisture_0_to_7cm_mean, "mean moisture of the top 7 cm of soil each day", m³/m³, "0.187"]
+watch_consents:
+  name: Stats NZ Building consents issued (monthly CSV download)
+  site: https://www.stats.govt.nz/information-releases/?filters=Building%20consents
+  unlocks: Spotting > Regions and checks (built-up land against homes consented) and the Briefing's Worth a look card.
+  limits: No key. One zip of about 25 MB a month, only when a newer release is out.
+  licence: CC BY 4.0 (Stats NZ)
+  explain: >-
+    The app opens the newest "Building consents issued" release page, downloads its CSV zip and reads
+    "Building consents by territorial authority (Monthly).csv": new dwelling units consented per district per month.
+    These are set against the built-up land added in each district's main growth area in the yearly 10 m land cover maps.
+  ask: >-
+    GET https://www.stats.govt.nz/information-releases/building-consents-issued-<month>-<year>/ then the
+    building-consents-issued-<month>-<year>.zip linked from it.
+  sign_in: No key.
+  fields:
+    - [Series_title_1, "district (territorial authority)", text, "Selwyn District"]
+    - [Series_title_2 / 3 / 4, "Dwelling units / New / Number", text, "Dwelling units"]
+    - [Period, "year and month", text, "2026.09"]
+    - [Data_value, "new dwelling units consented that month", count, "112"]
 watch_forest:
   name: Global Forest Watch map tiles (plant loss alerts, tree cover loss)
   site: https://www.globalforestwatch.org/map/
