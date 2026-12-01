@@ -494,6 +494,14 @@ export default function SettingsPage() {
           on={s.transport_ports_fetch} set={(v) => save({ transport_ports_fetch: v })} />
         <Toggle label="Goods by port" hint="What goes through each port, by kind of goods and partner country: Stats NZ (about 28 MB a year, cut down as it arrives), Eurostat for Europe's main ports, the UK's PORT0499 table, US ports from the Census API (needs CENSUS_API_KEY) and Australia's top ten ports (BITRE). Checked once a month. Off: no Goods by port tab."
           on={s.port_goods_fetch} set={(v) => save({ port_goods_fetch: v })} />
+        <Toggle label="Weather at ports" hint="Each port's daily strongest gust, rain and highest waves since 2019 from Open-Meteo's history (free, no key), to set slow weeks beside the weather. Your key countries' ports first, then the world's busiest. Open-Meteo allows about 10,000 calls a day, so a refresh uses up to 3,000 and the first fill back to 2019 takes about two weeks of daily refreshes. Off: Port pressure puts no weeks down to gales, swell or rain."
+          on={s.port_weather_fetch} set={(v) => save({ port_weather_fetch: v })} />
+        <NumberField label="Ports with weather" unit="ports" value={s.port_weather_ports} min={0} max={400} step={10}
+          note="A refresh fills about 55 port-years, so 100 ports take about two weeks to fill back to 2019; each port keeps about 150 KB." save={(v) => save({ port_weather_ports: v })} />
+        <Toggle label="Port strikes from ACLED" hint="Besides the big strikes typed in, find port workers' strikes in ACLED's protests within 20 km of a port. Needs ACLED on. Off: only the typed-in list."
+          on={s.port_strikes_acled} set={(v) => save({ port_strikes_acled: v })} />
+        <Toggle label="Strike watch" hint="Transport > Strike watch: port labour agreements, when they end and a rough strike chance. Off: the tab says it is off; nothing is fetched for it either way."
+          on={s.strike_watch} set={(v) => save({ strike_watch: v })} />
         <Toggle label="Airports and airport traffic" hint="OurAirports (one 12 MB file every three months) and Eurostat passengers and freight by airport. Off: no airports layer and no busiest airports; files you save by hand still load."
           on={s.transport_air_fetch} set={(v) => save({ transport_air_fetch: v })} />
         <Toggle label="Inland waterways and river freight" hint="The US National Waterway Network and OpenStreetMap (Europe's classed waterways and about 30 big rivers, one query at a time, ten seconds apart, once a year), and Eurostat river freight. Off: no waterways layer and no river freight figures."

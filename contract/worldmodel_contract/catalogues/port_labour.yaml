@@ -1,0 +1,266 @@
+# Port strikes and port labour agreements, typed in from news reports.
+#
+# strikes: big port strikes and lockouts since 2019, used as events on Port pressure (each is
+#   measured like a storm: calls against normal, backlog, days to recover). ACLED adds smaller
+#   ones found near ports. ports are names as IMF PortWatch spells them (matched by name within
+#   the country); kind is strike (work stopped), partial (rolling stoppages, bans, part of the
+#   workforce) or lockout. approx: true when the dates are known only roughly.
+# agreements: port labour agreements and when they end, for Strike watch. end is the nominal end
+#   date (empty when not yet found: the page links to where to look). status: settled, bargaining,
+#   ballot (a strike ballot or protected action approved), notice (strike notice given), expired.
+#   past: earlier rounds and whether each ended in a strike or lockout.
+#
+# Add a strike or agreement by adding an entry; nothing else has to change.
+
+kinds:
+  strike: Strike (work stopped)
+  partial: Rolling stoppages or bans
+  lockout: Lockout
+
+strikes:
+  - id: us_ila_2024
+    title: US East and Gulf Coast dockworkers' strike (ILA)
+    country: USA
+    kind: strike
+    start: 2024-10-01
+    end: 2024-10-03
+    ports: [New York-New Jersey, Savannah, Charleston, Norfolk, Baltimore, Houston, Philadelphia, Boston, Miami,
+            Jacksonville, Mobile, New Orleans, Wilmington, Port Everglades]
+    ref: https://en.wikipedia.org/wiki/2024_United_States_port_strike
+  - id: ca_ilwu_2023a
+    title: British Columbia port strike (ILWU Canada)
+    country: CAN
+    kind: strike
+    start: 2023-07-01
+    end: 2023-07-13
+    ports: [Vancouver, Prince Rupert]
+    ref: https://en.wikipedia.org/wiki/2023_British_Columbia_port_strike
+  - id: ca_ilwu_2023b
+    title: British Columbia port strike resumes for a day (ILWU Canada)
+    country: CAN
+    kind: strike
+    start: 2023-07-18
+    end: 2023-07-19
+    ports: [Vancouver, Prince Rupert]
+    ref: https://en.wikipedia.org/wiki/2023_British_Columbia_port_strike
+  - id: ca_bc_2024
+    title: British Columbia ports lockout (foremen, ILWU Local 514)
+    country: CAN
+    kind: lockout
+    start: 2024-11-04
+    end: 2024-11-13
+    ports: [Vancouver, Prince Rupert]
+  - id: ca_montreal_2020
+    title: Port of Montreal longshore strike
+    country: CAN
+    kind: strike
+    start: 2020-08-10
+    end: 2020-08-21
+    ports: [Montreal]
+  - id: ca_montreal_2024
+    title: Port of Montreal strikes and lockout
+    country: CAN
+    kind: lockout
+    start: 2024-10-31
+    end: 2024-11-14
+    approx: true
+    ports: [Montreal]
+  - id: uk_felixstowe_2022a
+    title: Felixstowe dockworkers' strike (Unite)
+    country: GBR
+    kind: strike
+    start: 2022-08-21
+    end: 2022-08-29
+    ports: [Felixstowe]
+  - id: uk_felixstowe_2022b
+    title: Felixstowe dockworkers' second strike (Unite)
+    country: GBR
+    kind: strike
+    start: 2022-09-27
+    end: 2022-10-05
+    ports: [Felixstowe]
+  - id: uk_liverpool_2022a
+    title: Port of Liverpool dockworkers' strike (Unite)
+    country: GBR
+    kind: strike
+    start: 2022-09-19
+    end: 2022-10-03
+    ports: [Liverpool]
+  - id: uk_liverpool_2022b
+    title: Port of Liverpool dockworkers' second strike (Unite)
+    country: GBR
+    kind: strike
+    start: 2022-10-11
+    end: 2022-10-24
+    approx: true
+    ports: [Liverpool]
+  - id: de_ports_2022
+    title: German seaports 48-hour warning strike (ver.di)
+    country: DEU
+    kind: strike
+    start: 2022-07-14
+    end: 2022-07-16
+    ports: [Hamburg, Bremerhaven, Wilhelmshaven, Emden, Bremen]
+  - id: kr_truckers_2022a
+    title: South Korea cargo truckers' strike (not dockworkers)
+    country: KOR
+    kind: partial
+    start: 2022-06-07
+    end: 2022-06-14
+    ports: [Busan, Incheon, Gwangyang, Ulsan, Pyeongtaek]
+  - id: kr_truckers_2022b
+    title: South Korea cargo truckers' second strike (not dockworkers)
+    country: KOR
+    kind: partial
+    start: 2022-11-24
+    end: 2022-12-09
+    ports: [Busan, Incheon, Gwangyang, Ulsan, Pyeongtaek]
+  - id: za_transnet_2022
+    title: Transnet strike, South African ports
+    country: ZAF
+    kind: strike
+    start: 2022-10-06
+    end: 2022-11-11
+    approx: true
+    ports: [Durban, Cape Town, Port Elizabeth, Ngqura, Richards Bay]
+  - id: au_dpw_2023
+    title: DP World Australia rolling stoppages (MUA)
+    country: AUS
+    kind: partial
+    start: 2023-10-10
+    end: 2024-02-02
+    approx: true
+    ports: [Sydney, Melbourne, Brisbane, Fremantle]
+
+agreements:
+  - id: us_ila_usmx
+    name: ILA–USMX master contract
+    employer: United States Maritime Alliance (USMX)
+    union: International Longshoremen's Association (ILA)
+    country: USA
+    ports: [New York-New Jersey, Savannah, Charleston, Norfolk, Baltimore, Houston, Philadelphia, Boston, Miami,
+            Jacksonville, Mobile, New Orleans, Wilmington, Port Everglades]
+    end: 2030-09-30
+    status: settled
+    past:
+      - {ended: 2018-09-30, strike: false}
+      - {ended: 2024-09-30, strike: true}
+    ref: https://en.wikipedia.org/wiki/2024_United_States_port_strike
+  - id: us_ilwu_pma
+    name: ILWU–PMA longshore contract (US West Coast)
+    employer: Pacific Maritime Association (PMA)
+    union: International Longshore and Warehouse Union (ILWU)
+    country: USA
+    ports: [Los Angeles, Long Beach, Oakland, Seattle, Tacoma, Portland]
+    end: 2028-07-01
+    status: settled
+    past:
+      - {ended: 2014-07-01, strike: false, note: "Months of slowdowns before a deal in 2015"}
+      - {ended: 2022-07-01, strike: false, note: "A year without a contract before a deal in 2023"}
+  - id: ca_ilwu_bcmea
+    name: ILWU Canada–BCMEA longshore agreement
+    employer: British Columbia Maritime Employers Association (BCMEA)
+    union: ILWU Canada
+    country: CAN
+    ports: [Vancouver, Prince Rupert]
+    end: 2027-03-31
+    status: settled
+    past:
+      - {ended: 2018-03-31, strike: false}
+      - {ended: 2023-03-31, strike: true}
+    ref: https://en.wikipedia.org/wiki/2023_British_Columbia_port_strike
+  - id: ca_montreal
+    name: Port of Montreal longshore agreement
+    employer: Maritime Employers Association
+    union: CUPE Local 375
+    country: CAN
+    ports: [Montreal]
+    end:
+    status: settled
+    past:
+      - {ended: 2018-12-31, strike: true}
+      - {ended: 2023-12-31, strike: true}
+    search: https://www.google.com/search?q=Port+of+Montreal+longshore+collective+agreement+expiry
+  - id: au_dpw_mua
+    name: DP World Australia – MUA enterprise agreement
+    employer: DP World Australia
+    union: Maritime Union of Australia (MUA, part of the CFMEU/MEU)
+    country: AUS
+    ports: [Sydney, Melbourne, Brisbane, Fremantle]
+    end:
+    status: settled
+    past:
+      - {ended: 2023-03-31, strike: true}
+    search: https://www.fwc.gov.au/work-conditions/enterprise-agreements/find-enterprise-agreement
+  - id: au_patrick_mua
+    name: Patrick Terminals – MUA enterprise agreement
+    employer: Patrick Terminals
+    union: Maritime Union of Australia
+    country: AUS
+    ports: [Sydney, Melbourne, Brisbane, Fremantle]
+    end:
+    status: settled
+    past: []
+    search: https://www.fwc.gov.au/work-conditions/enterprise-agreements/find-enterprise-agreement
+  - id: au_qube_mua
+    name: Qube Ports – MUA enterprise agreements
+    employer: Qube Ports
+    union: Maritime Union of Australia
+    country: AUS
+    ports: [Sydney, Melbourne, Brisbane, Fremantle, Newcastle, Port Kembla]
+    end:
+    status: settled
+    past: []
+    search: https://www.fwc.gov.au/work-conditions/enterprise-agreements/find-enterprise-agreement
+  - id: nz_poal_mua
+    name: Port of Auckland – Maritime Union collective agreement
+    employer: Port of Auckland
+    union: Maritime Union of New Zealand
+    country: NZL
+    ports: [Auckland]
+    end:
+    status: settled
+    past: []
+    search: https://www.google.com/search?q=Port+of+Auckland+Maritime+Union+collective+agreement
+  - id: nz_tauranga_unions
+    name: Port of Tauranga – union collective agreements
+    employer: Port of Tauranga
+    union: Maritime Union of New Zealand, Rail and Maritime Transport Union
+    country: NZL
+    ports: [Tauranga]
+    end:
+    status: settled
+    past: []
+    search: https://www.google.com/search?q=Port+of+Tauranga+collective+agreement+union
+  - id: nz_lpc_unions
+    name: Lyttelton Port Company – union collective agreements
+    employer: Lyttelton Port Company
+    union: Maritime Union of New Zealand, Rail and Maritime Transport Union
+    country: NZL
+    ports: [Lyttelton]
+    end:
+    status: settled
+    past: []
+    search: https://www.google.com/search?q=Lyttelton+Port+Company+collective+agreement+union
+  - id: uk_felixstowe_unite
+    name: Port of Felixstowe – Unite pay agreement
+    employer: Felixstowe Dock and Railway Company (Hutchison Ports)
+    union: Unite
+    country: GBR
+    ports: [Felixstowe]
+    end:
+    status: settled
+    past:
+      - {ended: 2022-01-01, strike: true}
+    search: https://www.google.com/search?q=Felixstowe+Unite+pay+deal
+  - id: de_verdi_zds
+    name: German seaports collective agreement (ver.di–ZDS)
+    employer: Central Association of German Seaport Companies (ZDS)
+    union: ver.di
+    country: DEU
+    ports: [Hamburg, Bremerhaven, Wilhelmshaven, Emden, Bremen]
+    end:
+    status: settled
+    past:
+      - {ended: 2022-05-31, strike: true}
+    search: https://www.google.com/search?q=ver.di+ZDS+Hafen+Tarifvertrag+Laufzeit

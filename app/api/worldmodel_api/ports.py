@@ -18,7 +18,8 @@ TYPES = ("container", "dry_bulk", "general_cargo", "roro", "tanker")
 TYPE_NAMES = {"container": "Container", "dry_bulk": "Dry bulk", "general_cargo": "General cargo", "roro": "Ro-ro (vehicles)",
               "tanker": "Tanker"}
 HAZARD_NAMES = {"cyclone": "Cyclones", "earthquake": "Earthquakes", "flood": "Floods", "drought": "Droughts",
-                "volcano": "Volcanoes", "wildfire": "Wildfires", "tsunami": "Tsunamis", "other": "Other disasters"}
+                "volcano": "Volcanoes", "wildfire": "Wildfires", "tsunami": "Tsunamis", "strike": "Strikes and lockouts",
+                "other": "Other disasters"}
 BEFORE = 4  # the curve starts 4 weeks before an event
 
 
@@ -135,6 +136,9 @@ def place(q: Q, kind: str, ident: str, start: int = 2019, event: str | None = No
         out["disruptions"] = [{**d, "start_date": d["start_date"].isoformat(), "end_date": d["end_date"].isoformat() if d["end_date"] else None}
                               for d in q("""SELECT event_id, name, hazard, alert, severity, start_date, end_date, distance_km
                                             FROM port_disruptions WHERE port_id = ? ORDER BY start_date""", [ident])]
+    if kind == "port":
+        from worldmodel_api.port_causes import cause_weeks
+        out["cause_weeks"] = cause_weeks(q, ident, start)
     if event:
         out["knock_on"] = knock_on(q, kind, ident, event)
     out["expect"] = expect_now(q, out)

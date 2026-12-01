@@ -228,6 +228,15 @@ HISTORY_COLUMNS = {
 }
 
 HISTORY_COLUMNS.update({
+    # Weather at ports a day (connectors/port_weather.py, Open-Meteo): highest gust (km/h), rain (mm),
+    # highest wave height (m); port_id is the IMF PortWatch port.
+    "port_weather": {
+        "source_id": "VARCHAR", "vintage": "VARCHAR", "port_id": "VARCHAR", "day": "DATE", "gust_kmh": "DOUBLE",
+        "rain_mm": "DOUBLE", "wave_m": "DOUBLE",
+    },
+})
+
+HISTORY_COLUMNS.update({
     # Military technologies by state (connectors/weapons.py, Seshat): polity is Seshat's own id,
     # as in polities.seshat_id; value is present, absent, unknown...; sure is recorded,
     # inferred or suspected; year_from/year_to narrow it to part of the state's life.

@@ -21,7 +21,7 @@ const ask = (title: string, label: string, text: string) => openAsk({ title, par
 const pct = (v: number | null | undefined, d = 0) => (v == null ? "" : `${v > 0 ? "+" : ""}${v.toFixed(d)}%`);
 const tone = (v: number | null | undefined) => (v == null ? "" : v <= -10 ? "tone-bad" : v >= 10 ? "tone-good" : "");
 const HAZARD_LABEL: Record<string, string> = { cyclone: "Cyclone", earthquake: "Earthquake", flood: "Flood", drought: "Drought",
-  volcano: "Volcano", wildfire: "Wildfire", tsunami: "Tsunami", other: "Other" };
+  volcano: "Volcano", wildfire: "Wildfire", tsunami: "Tsunami", strike: "Strike or lockout", other: "Other" };
 const hz = (h: string) => HAZARD_LABEL[h] ?? h.charAt(0).toUpperCase() + h.slice(1);
 const days = (d: number | null) => (d == null ? "not within 6 months" : d === 0 ? "same week" : `${d} days`);
 
@@ -52,7 +52,23 @@ function PlacePicker({ places, value, onChange }: { places: PressurePlace[]; val
   );
 }
 
-function PressureChart({ d, picked, onPick, showEvents }: { d: PressureDetail; picked: string | null; onPick: (id: string) => void; showEvents: boolean }) {
+// Weeks with a strike, a storm or rough weather at the port, as bands (claret: strike or lockout,
+// teal: storm, gales, swell or heavy rain). Next to each other, weeks of the same cause join up.
+function causeBands(d: PressureDetail) {
+  const out: [string, string, string][] = [];
+  for (const w of d.cause_weeks ?? []) {
+    if (!["strike", "storm", "weather"].includes(w.cause)) continue;
+    const end = new Date(Date.parse(w.week) + 7 * 864e5).toISOString().slice(0, 10);
+    const last = out.at(-1);
+    if (last && last[2] === w.cause && last[1] === w.week) last[1] = end;
+    else out.push([w.week, end, w.cause]);
+  }
+  const name: Record<string, string> = { strike: "Strike or lockout", storm: "Storm, quake or flood", weather: "Gales, big swell or heavy rain" };
+  return out.map(([a, b, c]) => [{ name: `${name[c]} (week of ${a})`, xAxis: a,
+    itemStyle: { color: cssVar(c === "strike" ? "--series-8" : "--series-3"), opacity: c === "strike" ? 0.3 : 0.16 } }, { xAxis: b }]);
+}
+
+function PressureChart({ d, picked, onPick, showEvents, showCauses }: { d: PressureDetail; picked: string | null; onPick: (id: string) => void; showEvents: boolean; showCauses: boolean }) {
   const unit = d.kind === "port" ? "ship calls a week" : "ships a week";
   const option = useMemo(() => () => {
     const lo = d.weeks.map((w) => [w.week, w.normal == null ? null : w.normal * 0.9]);
@@ -76,12 +92,13 @@ function PressureChart({ d, picked, onPick, showEvents }: { d: PressureDetail; p
           areaStyle: { color: cssVar("--ink-2"), opacity: 0.16 }, itemStyle: { color: cssVar("--ink-2") }, tooltip: { show: false } },
         { type: "line", name: "Ships", data: d.weeks.map((w) => [w.week, w.value]), showSymbol: false, lineStyle: { width: 1.8, color: cssVar("--series-1") },
           itemStyle: { color: cssVar("--series-1") }, markArea: { silent: false, data: events, label: { show: false } } },
-        { type: "scatter", name: "Below normal", data: below, symbolSize: 5, itemStyle: { color: cssVar("--div-neg-3") } },
+        { type: "scatter", name: "Below normal", data: below, symbolSize: 5, itemStyle: { color: cssVar("--div-neg-3") },
+          markArea: { silent: true, data: showCauses ? causeBands(d) : [], label: { show: false } } },
         ...(d.expect ? [{ type: "line", name: "What usually happens next", data: d.expect.weeks.map((w) => [w.week, w.value]), showSymbol: false,
           lineStyle: { type: "dashed", width: 1.6, color: cssVar("--series-2") }, itemStyle: { color: cssVar("--series-2") } }] : []),
       ],
     } as never;
-  }, [d, picked, showEvents, unit]);
+  }, [d, picked, showEvents, showCauses, unit]);
   return <EChart height={320} label={`${d.name}: ${unit} against normal`} option={option}
     onReady={(c) => c.on("click", (p: { componentType?: string; name?: string }) => {
       if (p.componentType !== "markArea") return;
@@ -112,6 +129,7 @@ export function PressureView({ initial }: { initial?: string }) {
   const [d, setD] = useState<PressureDetail | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [showEvents, setShowEvents] = useState(true);
+  const [showCauses, setShowCauses] = useState(true);
   const home = useKeys().split(",")[0] || "NZL";
   useEffect(() => {
     api.pressurePlaces().then((ps) => {
@@ -134,7 +152,8 @@ export function PressureView({ initial }: { initial?: string }) {
   return (
     <>
       <div className="chips-row small"><PlacePicker places={places} value={key} onChange={pick} />
-        <label className="small"><input type="checkbox" checked={showEvents} onChange={(e) => setShowEvents(e.target.checked)} /> Events on chart</label></div>
+        <label className="small"><input type="checkbox" checked={showEvents} onChange={(e) => setShowEvents(e.target.checked)} /> Events on chart</label>
+        <label className="small"><input type="checkbox" checked={showCauses} onChange={(e) => setShowCauses(e.target.checked)} /> Strike and weather weeks</label></div>
       {!d ? <p className="muted">Loading…</p> : (
         <div className="grid two">
           <div className="card" style={{ gridColumn: "1 / -1" }}>
@@ -142,9 +161,10 @@ export function PressureView({ initial }: { initial?: string }) {
               <CardAsk onAsk={() => ask(`${d.name} against normal`, "Week, ships, normal",
                 d.weeks.map((w) => `${w.week}\t${w.value}\t${w.normal ?? ""}`).join("\n") + "\nEvents:\n" + d.impacts.map((i) => `${i.start_date} ${i.title}: worst ${i.worst_pct}%, back in ${days(i.recover_days)}`).join("\n"))} /></div>
             {d.fact ? <p className="small" style={{ margin: "0 0 4px" }}>{d.fact}{d.top ? `. Main trade: ${d.top}` : ""}.</p> : null}
-            {d.weeks.length ? <PressureChart d={d} picked={picked} onPick={setPicked} showEvents={showEvents} /> : <p className="small muted">No weekly figures for {d.name}.</p>}
+            {d.weeks.length ? <PressureChart d={d} picked={picked} onPick={setPicked} showEvents={showEvents} showCauses={showCauses} /> : <p className="small muted">No weekly figures for {d.name}.</p>}
             <p className="caption">Normal is the same weeks of up to three years before, scaled by how busy {d.name} was in the eight weeks before (IMF PortWatch,
               from satellite ship tracking). A long disruption slowly becomes its own normal on this chart; the impacts below hold the level from before each event.
+              {d.cause_weeks?.some((w) => w.cause !== "holiday") ? " Shaded weeks: claret for a strike or lockout, teal for a storm, gusts of 60 km/h or more, waves of 4 m or more or 50 mm of rain in a day." : ""}
               {d.expect ? ` Dashed: what usually followed ${d.expect.n} other ${hz(d.expect.hazard).toLowerCase()}s, scaled to this place.` : ""}</p>
           </div>
           <div className="card">

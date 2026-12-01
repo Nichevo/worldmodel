@@ -375,6 +375,24 @@ def transport_pressure_places(entity: str | None = None):
     return ports.places(rows, entity)
 
 
+@api.get("/transport/pressure/causes")
+def transport_pressure_causes(ports_: list[str] | None = Query(None, alias="port", description="PortWatch port ids"),
+                              entity: str | None = None, years: int = Query(3, ge=1, le=8)):
+    """Calls lost against normal by cause (strike, storm, weather, holiday, not explained) for each port,
+    and what a day of each cause usually costs."""
+    from worldmodel_api import port_causes
+
+    return {**port_causes.causes(rows, ports_, entity, years), "costs": port_causes.costs(rows)}
+
+
+@api.get("/transport/strike-watch")
+def transport_strike_watch():
+    """Port labour agreements soonest-ending first, signs of trouble and a rough strike chance, and past port strikes."""
+    from worldmodel_api import port_causes
+
+    return port_causes.strike_watch(rows)
+
+
 @api.get("/transport/pressure/{kind}/{ident}")
 def transport_pressure(kind: Literal["port", "chokepoint"], ident: str, start: int = Query(2019, ge=2019, le=2100),
                        event: str | None = Query(None, description="an impact_id: adds how the connected ports fared")):
@@ -863,7 +881,24 @@ def live_port_history(pid: str, days: float = Query(90, gt=0, le=3650)):
     got = live.SHIPS.schedules.port_history(pid, days, ships)
     if got["port"] is None:
         raise HTTPException(404, "no calls kept for that port")
-    return {**got, "on": live.SHIPS.schedules_on()}
+    return {**got, "on": live.SHIPS.schedules_on(), "weather": _port_ship_weather(got)}
+
+
+def _port_ship_weather(got: dict) -> dict | None:
+    """Ships at this port on gale and strike days against calmer days (port_causes.ship_days)."""
+    from worldmodel_api import journeys, port_causes, schedules
+
+    try:
+        p = got["port"]
+        place = next((x for x in schedules.PORT_LISTS.values() if x["locode"] == p.get("locode")), None)
+        if not place:
+            idx = journeys.ports(rows)
+            place = idx["code"].get(journeys._key(p.get("locode"))) or idx["name"].get(journeys._key(p.get("name")))
+        if not place:
+            return None
+        return port_causes.ship_days(rows, place.get("lat"), place.get("lon"), got["calls"], schedules.ON_TIME_H)
+    except Exception:  # noqa: BLE001 - warehouses before 1.19.0, or no ports layer
+        return None
 
 
 @api.get("/live/planes/journey/{icao24}")

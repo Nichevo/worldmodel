@@ -163,6 +163,10 @@ SETTINGS: dict[str, object] = {
     # Transport, tourism and networks (connectors/transport.py, tourism.py, networks.py)
     "transport_ports_fetch": True,       # IMF PortWatch ports, chokepoints and port calls (weekly), World Port Index, shipping lanes
     "port_goods_fetch": True,            # goods by port: Stats NZ, Eurostat, UK DfT, US Census (key), Australia BITRE (monthly)
+    "port_weather_fetch": True,          # daily gusts, rain and waves at ports from 2019 (Open-Meteo history; filled a few years of ports a day)
+    "port_weather_ports": 100,           # how many ports get weather: your key countries' ports first, then the world's busiest
+    "port_strikes_acled": True,          # port strikes found in ACLED (dock and port workers' strikes and protests near a port)
+    "strike_watch": True,                # Port pressure > Strike watch: port labour agreements ending and a rough chance of a strike
     "transport_air_fetch": True,         # OurAirports and Eurostat airport passengers and freight
     "transport_waterways_fetch": True,   # inland waterways (US network, OpenStreetMap for Europe and big rivers) and Eurostat river freight
     "tourism_fetch": True,               # UNESCO World Heritage sites
@@ -450,7 +454,7 @@ PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower 
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
 RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "routes_keep_days": (14, 3650), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
-          "basemap_world_zoom": (4, 15), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
+          "basemap_world_zoom": (4, 15), "port_weather_ports": (0, 400), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
           "history_event_min_links": (5, 200), "historic_min_links": (1, 200), "map_history_year": (-3400, 2024),
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),

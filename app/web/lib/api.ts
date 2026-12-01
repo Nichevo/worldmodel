@@ -409,6 +409,10 @@ export type Settings = {
   nature_protected_fetch: boolean; // WDPA protected areas
   transport_ports_fetch: boolean; // PortWatch, World Port Index, shipping lanes
   port_goods_fetch: boolean; // goods by port (NZ, Europe, UK, US, Australia)
+  port_weather_fetch: boolean; // daily gusts, rain and waves at ports (Open-Meteo history)
+  port_weather_ports: number; // how many ports get weather
+  port_strikes_acled: boolean; // port strikes found in ACLED as well as the typed-in list
+  strike_watch: boolean; // Transport > Strike watch tab
   transport_air_fetch: boolean; // OurAirports, Eurostat airport traffic
   transport_waterways_fetch: boolean; // inland waterways and river freight
   tourism_fetch: boolean; // UNESCO World Heritage sites
@@ -1257,7 +1261,25 @@ export type PressureDetail = { kind: "port" | "chokepoint"; id: string; name: st
   year_calls?: number; year_import_t?: number; year_export_t?: number;
   disruptions: { event_id: string; name: string; hazard: string; alert: string | null; severity: string | null; start_date: string;
     end_date: string | null; distance_km: number | null }[];
-  knock_on?: PortLink[]; expect?: { title: string; hazard: string; n: number; weeks: { week: string; value: number | null }[] } | null };
+  knock_on?: PortLink[]; expect?: { title: string; hazard: string; n: number; weeks: { week: string; value: number | null }[] } | null;
+  cause_weeks?: CauseWeek[] };
+export type CauseKey = "strike" | "storm" | "weather" | "holiday" | "none";
+export type DayKind = "strike" | "storm" | "wind" | "swell" | "rain" | "holiday";
+export type CauseWeek = { week: string; cause: CauseKey } & Partial<Record<DayKind, number>>;
+export type CausePort = { id: string; name: string; entity_id: string | null; normal: number; lost: number; lost_pct: number | null;
+  by: Record<CauseKey, number | null>; days: Record<DayKind, number>; weather: boolean };
+export type CauseCost = { cause: DayKind; name: string; weeks: number; per_day_pct: number | null; recover_days: number | null;
+  worst_pct: number | null; events: number };
+export type PortCauses = { ports: CausePort[]; years: number; since?: string; weather_ports: number; names?: Record<CauseKey, string>;
+  costs: { rows: CauseCost[]; ordinary_pct: number | null; years?: number } };
+export type PortStrike = { strike_id: string; origin: string; title: string; kind: string; start_date: string; end_date: string;
+  approx: boolean; ref: string | null; ports: string[]; entity_id: string | null; lost_calls: number | null; worst_pct: number | null;
+  recover_days: number | null };
+export type LabourAgreement = { id: string; name: string; employer: string | null; union: string | null; country: string; ports: string[];
+  port_ids: string[]; missing_ports: string[]; end: string | null; days_to_end: number | null; status: string; status_name: string;
+  past: { ended: string; strike: boolean; note?: string }[]; ref: string | null; search: string | null;
+  signals: { recent_strikes: number; protests: number }; chance: number; level: "low" | "medium" | "high"; why: string[] };
+export type StrikeWatch = { agreements: LabourAgreement[]; past_rounds: number; past_struck: number; today: string; strikes: PortStrike[] };
 export type PressurePatterns = { weeks_before: number;
   curves: { hazard: string; name: string; n: number; worst_median: number | null; recover_median: number | null; not_recovered: number;
     mean: (number | null)[]; p25: (number | null)[]; p75: (number | null)[] }[];
@@ -1780,6 +1802,14 @@ export const api = {
   goodsFor: (portId: string) => get<string[]>(`/transport/goods/for/${encodeURIComponent(portId)}`),
   goodsPort: (key: string) => get<GoodsPortDetail>(`/transport/goods/port/${encodeURIComponent(key)}`),
   pressureSpan: () => get<{ span: { first: string | null; last: string | null } }>("/transport/pressure/map", { weeks: 1 }).then((d) => d.span),
+  portCauses: (o: { ports?: string[]; entity?: string; years?: number } = {}) => {
+    const q = new URLSearchParams();
+    (o.ports ?? []).forEach((p) => q.append("port", p));
+    if (o.entity) q.set("entity", o.entity);
+    if (o.years) q.set("years", String(o.years));
+    return get<PortCauses>(`/transport/pressure/causes${q.toString() ? `?${q}` : ""}`);
+  },
+  strikeWatch: () => get<StrikeWatch>("/transport/strike-watch"),
   pressureCountry: (entity: string) => get<PressureCountry>(`/transport/pressure-country/${encodeURIComponent(entity)}`),
   chokepoint: (id: string, start?: number) => get<ChokepointSeries>(`/transport/chokepoint/${encodeURIComponent(id)}${start ? `?start=${start}` : ""}`),
   tourism: () => get<TourismPage>("/tourism"),

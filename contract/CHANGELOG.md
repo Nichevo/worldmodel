@@ -3,6 +3,18 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.19.0 (2026-12-01)
+
+- New table `port_weather`: daily highest gust, rain and wave height at ports (new source
+  port_weather, Open-Meteo history).
+- New tables made by the build: `port_strikes` (port strikes and lockouts from the new catalogue
+  `port_labour.yaml` and from ACLED) and `port_cause_weeks` (each port's week with the strike,
+  storm, wind, swell, rain and holiday days it held and the calls short of normal).
+- `traffic_impacts` gains rows with origin `strikes` and hazard `strike` (no column change).
+- New catalogue `port_labour.yaml`: port strikes since 2019 and port labour agreements with
+  their end dates, for Strike watch.
+- Absent before 1.19.0; readers should treat them as empty.
+
 ## 1.18.0 (2026-11-29)
 
 - `polities` gains `seshat_id`: Seshat's id for the state, from Cliopatria (several

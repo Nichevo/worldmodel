@@ -107,7 +107,8 @@ def clean(data: dict, old: dict | None = None) -> dict:
         "why": _text(d.get("why")) or None,
         "indicator": _text(d.get("indicator"), 80) or None, "entity": _text(d.get("entity"), 40) or None,
         "year": int(d["year"]) if d.get("year") not in (None, "") else None,
-        "crowd_key": _text(d.get("crowd_key"), 80) or None, "unit": _text(d.get("unit"), 40) or None,
+        "crowd_key": _text(d.get("crowd_key"), 80) or None, "strike_key": _text(d.get("strike_key"), 80) or None,
+        "unit": _text(d.get("unit"), 40) or None,
         "created_at": (old or {}).get("created_at") or now(), "outcome": (old or {}).get("outcome"),
     }
     if out["who_kind"] != "you" and not out["who"]:
@@ -223,6 +224,17 @@ def check(rows: Rows, today: date | None = None) -> list[dict]:
                 res = got[0]["resolution"] if got else None
                 if res in ("yes", "no"):
                     p["outcome"] = {"actual": res == "yes", "at": now(), "by": "auto"}
+                    settled.append(p)
+            elif p["kind"] == "binary" and p.get("strike_key"):
+                # a strike call on a port labour agreement: yes as soon as a strike is kept at its
+                # ports after the call was made, no once the due date passes without one
+                from worldmodel_api import port_causes
+                try:
+                    hit = port_causes.strike_happened(rows, p["strike_key"], str(p["created_at"])[:10], p["due"])
+                except Exception:  # noqa: BLE001 - warehouses before 1.19.0 have no strike tables
+                    hit = None
+                if hit or (hit is False and p["due"] < today.isoformat()):
+                    p["outcome"] = {"actual": bool(hit), "at": now(), "by": "auto"}
                     settled.append(p)
         if settled:
             _write("predictions.json", all_)
