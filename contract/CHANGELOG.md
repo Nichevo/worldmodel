@@ -3,6 +3,12 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## Unreleased (no schema change)
+
+- `transport.yaml` gains `lane_watch`: the main sea lanes, the way round each one and words that
+  match crowd questions, for Sea lane watch.
+- New settings `risk_watch` and `risk_watch_forecast` (Port watch and Sea lane watch).
+
 ## 1.19.0 (2026-12-01)
 
 - New table `port_weather`: daily highest gust, rain and wave height at ports (new source

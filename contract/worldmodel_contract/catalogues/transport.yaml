@@ -129,3 +129,26 @@ events:
      detail: "The Port of Baltimore was closed to most ships for about ten weeks.", url: "https://en.wikipedia.org/wiki/Francis_Scott_Key_Bridge_collapse"}
   - {subkind: port, title: Container ship queues at Los Angeles and Long Beach peak, start: 2021-09, end: 2022-02, countries: [USA],
      detail: "More than 100 ships waited off southern California during the pandemic shipping jam.", url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_global_supply_chain_crisis"}
+
+# Sea lane watch (Transport > Sea): the lanes shown first, the way round when each is shut
+# and words that find a matching crowd question (Polymarket, Metaculus, Manifold). Names are
+# matched like the chokepoint list above. Detours are rough, from shipping press and the
+# usual alternative routes; extra days are for a typical container ship.
+lane_watch:
+  main: [Bab el-Mandeb Strait, Strait of Hormuz, Suez Canal, Panama Canal, Taiwan Strait, Malacca Strait]
+  lanes:
+    Bab el-Mandeb Strait: {detour: "Round the Cape of Good Hope, about 10 to 14 days more Asia to Europe", crowd: [red sea, houthi, bab el-mandeb]}
+    Suez Canal: {detour: "Round the Cape of Good Hope, about 10 to 14 days more Asia to Europe", crowd: [suez]}
+    Strait of Hormuz: {detour: "No sea way round; pipelines to Fujairah and the Red Sea carry under a third of the oil", crowd: [hormuz]}
+    Panama Canal: {detour: "Via Suez or the Cape, or US land bridge by rail; about 1 to 3 weeks more", crowd: [panama canal]}
+    Taiwan Strait: {detour: "East of Taiwan, about a day more; insurance and war-risk cover rise", crowd: [taiwan blockade, blockade of taiwan, taiwan strait]}
+    Malacca Strait: {detour: "Via the Sunda or Lombok straits, about 2 to 3 days more", crowd: [malacca]}
+    Bosporus Strait: {detour: "No sea way round; Black Sea ports cut off", crowd: [bosporus, black sea]}
+    Gibraltar Strait: {detour: "No sea way round into the Mediterranean except Suez", crowd: [gibraltar]}
+    Dover Strait: {detour: "North of Scotland, about 1 to 2 days more", crowd: []}
+    Cape of Good Hope: {detour: "Through Suez and the Red Sea when they are open", crowd: []}
+    Lombok Strait: {detour: "Via Malacca or Makassar, about a day more", crowd: []}
+    Korea Strait: {detour: "East of Japan, about 1 to 2 days more", crowd: []}
+    Kerch Strait: {detour: "No sea way round; Sea of Azov ports cut off", crowd: [kerch]}
+    Cook Strait: {detour: "Round the north or south of the North and South Islands, about a day more", crowd: []}
+    Torres Strait: {detour: "North of New Guinea, about 1 to 2 days more", crowd: []}

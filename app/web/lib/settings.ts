@@ -149,6 +149,8 @@ export const DEFAULT_SETTINGS: Settings = {
   port_weather_ports: 100,
   port_strikes_acled: true,
   strike_watch: true,
+  risk_watch: true,
+  risk_watch_forecast: true,
   transport_air_fetch: true,
   transport_waterways_fetch: true,
   tourism_fetch: true,

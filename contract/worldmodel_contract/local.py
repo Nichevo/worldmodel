@@ -169,6 +169,8 @@ SETTINGS: dict[str, object] = {
     "port_weather_fetch": True,          # daily gusts, rain and waves at ports from 2019 (Open-Meteo history; filled a few years of ports a day)
     "port_weather_ports": 100,           # how many ports get weather: your key countries' ports first, then the world's busiest
     "port_strikes_acled": True,          # port strikes found in ACLED (dock and port workers' strikes and protests near a port)
+    "risk_watch": True,                  # Transport > Sea and Port pressure: Sea lane watch and Port watch (status, 30-day chance, impact)
+    "risk_watch_forecast": True,         # Port watch reads Open-Meteo's 7-day forecast for ports with weather history (a few calls, kept 3 hours)
     "strike_watch": True,                # Port pressure > Strike watch: port labour agreements ending and a rough chance of a strike
     "transport_air_fetch": True,         # OurAirports and Eurostat airport passengers and freight
     "transport_waterways_fetch": True,   # inland waterways (US network, OpenStreetMap for Europe and big rivers) and Eurostat river freight
