@@ -373,3 +373,15 @@ def test_airport_card_airlines_and_weeks(monkeypatch):
     assert len(r["weekly"]) == 3 and r["weekly"][-1]["per_day"] == 11  # 10 to or from AKL plus the WLG flight
     assert r["international"][0]["icao"] == "YSSY" and r["domestic"][0]["icao"] == "NZWN"
     assert card["delays"] is None
+
+
+def test_airport_day_lists_each_flight(monkeypatch):
+    monkeypatch.setattr(airbusy, "airports", lambda q, s=None: [{"icao": "NZAA", "tz": "Pacific/Auckland"}])
+    d = "2026-11-20"
+    flightlists.save_day(d, flightlists.compact([flight("c80001", "ANZ401", "NZWN", "NZAA", d, 6),
+                                                 flight("c81e05", "ANZ103", "NZAA", "YSSY", d, 8)]))
+    got = flightlists.airport_day(q, "AKL")
+    assert got["day"] == d and got["tz"] == "Pacific/Auckland" and got["departures"] == 1 and got["arrivals"] == 1
+    assert [(f["kind"], f["callsign"], f["other"], f["intl"]) for f in got["flights"]] == [
+        ("departure", "ANZ103", "YSSY", True), ("arrival", "ANZ401", "NZWN", False)]
+    assert got["flights"][0]["time"] == ts(d, 8) and got["flights"][1]["time"] == ts(d, 9)  # landing time

@@ -376,6 +376,54 @@ function WeekBars({ weeks }: { weeks: { from: string; per_day: number; complete:
   );
 }
 
+// Every flight that left or landed on one day, in time order: shut until clicked, and asked for only then.
+type AirportDay = { day: string | null; days: string[]; tz: string | null; departures: number; arrivals: number; complete: boolean;
+  flights: { time: number; kind: "departure" | "arrival"; callsign: string | null; airline: string | null; plane: string; other: string | null;
+    other_name: string | null; other_iata: string | null; intl: boolean | null }[] };
+function AirportDayList({ code }: { code: string }) {
+  const [open, setOpen] = useState(false);
+  const [day, setDay] = useState<string | null>(null);
+  const [d, setD] = useState<AirportDay | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setErr(null);
+    get<AirportDay>(`/routes/airport/${encodeURIComponent(code)}/day`, { day: day ?? undefined })
+      .then((x) => live && setD(x)).catch((e) => live && setErr(String(e?.message ?? e)));
+    return () => { live = false; };
+  }, [open, day, code]);
+  const tz = d?.tz ?? undefined;
+  const t = (s: number) => new Date(s * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz });
+  return (
+    <details className="mc-sec" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><b>Every flight on a day</b><span className="muted">click to show</span></summary>
+      {!open ? null : err ? <p className="small error">{err}</p> : !d ? <p className="small muted">Reading the day&apos;s list…</p> : (
+        <>
+          <div className="small" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", margin: "3px 0" }}>
+            <select value={d.day ?? ""} onChange={(e) => setDay(e.target.value)} aria-label="Day (UTC)">
+              {d.days.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+            <span className="muted">{d.departures} take-offs, {d.arrivals} landings · times {tz ? `local (${tz.split("/").pop()?.replace("_", " ")})` : "in your time zone"} · UTC day</span>
+          </div>
+          {!d.complete && <p className="caption" style={{ margin: "0 0 3px" }}>This day is not fully filled in yet: some flights may be missing.</p>}
+          {!d.flights.length ? <p className="small muted">No flights here on this day.</p> : (
+            <div style={{ maxHeight: 260, overflowY: "auto" }}>
+              <table className="small">
+                <thead><tr><th>Time</th><th></th><th>Flight</th><th>From / to</th><th>Plane</th></tr></thead>
+                <tbody>{d.flights.map((f) => (
+                  <tr key={`${f.plane}${f.time}${f.kind}`}>
+                    <td style={{ whiteSpace: "nowrap" }}>{t(f.time)}</td><td style={{ whiteSpace: "nowrap" }} title={f.kind === "departure" ? "Took off" : "Landed"}>{f.kind === "departure" ? "↑ out" : "↓ in"}</td>
+                    <td title={f.airline ?? undefined}>{f.callsign ?? <span className="muted">no callsign</span>}</td>
+                    <td style={{ color: f.intl ? ROUTE_INTL : undefined }}>{f.other_name ? `${f.kind === "departure" ? "to" : "from"} ${f.other_name}` : <span className="muted">not known</span>}</td>
+                    <td className="muted" title="The plane's transponder code: the same code twice is one plane flying twice">{f.plane}</td>
+                  </tr>))}</tbody>
+              </table>
+            </div>)}
+        </>)}
+    </details>
+  );
+}
+
 // A clicked airport: its busy hours, where its flights go, passengers each year, lateness and tomorrow's weather.
 export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: number; lat: number } }) {
   const codes = [p.icao, p.iata, p.ident].filter((c): c is string => typeof c === "string" && !!c.trim());
@@ -441,6 +489,7 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
             {r.long != null && r.long < r.days ? ` ${r.long} of these days are fully filled in so far.` : ""}</p>
         </>);
       })()}
+      {r && <AirportDayList code={String(p.icao ?? codes[0])} />}
       {!!r?.airlines?.length && (
         <Fold title="Airlines" side="take-offs and landings a day, by flight number" open>
           <Bars rows={r.airlines.map((a) => ({ key: a.code, label: a.code === "-" ? a.name : `${a.name} (${a.code})`, v: a.per_day, text: a.per_day.toFixed(a.per_day < 10 ? 1 : 0) }))} />

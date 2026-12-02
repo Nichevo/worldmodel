@@ -854,6 +854,38 @@ def table(q, country: str | None = None, days: int = 7, compare: str = "4w", lim
             "compare_days": len(old), "by": by, "scope": scope, "long": sum(1 for d in span if has_long(d))}
 
 
+def airport_day(q, code: str, day: str | None = None) -> dict:
+    """Every flight that left or landed at an airport on one saved UTC day (the latest when none is given),
+    in time order: take-off time for departures, landing time for arrivals, callsign, airline, plane
+    (its hex code, so one plane's flights can be followed) and the airport at the other end."""
+    from worldmodel_api.airlines import airline
+
+    code = resolve(q, code) or code.upper()
+    aps = _airports(q)
+    saved = days_saved()
+    day = day if day in saved else (saved[-1] if saved else None)
+    tz = None
+    try:
+        from worldmodel_api import airbusy
+        tz = next((a.get("tz") for a in airbusy.airports(q) if a["icao"] == code), None)
+    except Exception:  # noqa: BLE001 - shown in the browser's own time then
+        tz = None
+    rows = []
+    for r in (load_day(day) or []) if day else []:
+        for kind, here, other, t in (("departure", r[2], r[3], r[4]), ("arrival", r[3], r[2], r[5])):
+            if here != code or (kind == "arrival" and r[2] == code and r[3] == code and t == r[4]):
+                continue
+            al = airline(r[1])
+            ap = aps.get(other or "") or {}
+            rows.append({"time": t, "kind": kind, "callsign": r[1], "airline": al["name"] if al else None, "plane": r[0],
+                         "other": other, "other_name": _name(ap, other) if other else None,
+                         "other_iata": ap.get("iata"), "intl": is_intl(aps, code, other) if other else None})
+    rows.sort(key=lambda x: x["time"])
+    return {"icao": code, "name": _name(aps.get(code), code), "day": day, "days": saved[-60:][::-1], "tz": tz,
+            "departures": sum(1 for x in rows if x["kind"] == "departure"), "arrivals": sum(1 for x in rows if x["kind"] == "arrival"),
+            "flights": rows, "complete": has_long(day) if day else False}
+
+
 def plane_flights(q, icao24: str, days: int = 14) -> dict:
     """One plane's flights on the saved days, newest first, with the airports' names."""
     icao24 = icao24.lower()

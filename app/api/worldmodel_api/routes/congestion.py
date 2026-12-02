@@ -44,6 +44,14 @@ def routes_pair(a: str = Query(..., pattern=_ICAO), b: str = Query(..., pattern=
     return flightlists.pair(rows, a, b, days)
 
 
+@api.get("/routes/airport/{code}/day")
+def routes_airport_day(code: str, day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$")):
+    """Every flight that left or landed at an airport on one saved UTC day (default the latest), in time order."""
+    if not re.fullmatch(_ICAO, code):
+        raise HTTPException(400, "code is an airport's ICAO (NZAA) or IATA (AKL) code")
+    return flightlists.airport_day(rows, code, day)
+
+
 @api.get("/routes/airport/{code}")
 def routes_airport(code: str, days: int = Query(7, ge=1, le=400), scope: str = Query("all", pattern=_SCOPE)):
     """Where flights from an airport (ICAO or IATA code) go: flights a day to each airport and country,
