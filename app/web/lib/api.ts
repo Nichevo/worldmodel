@@ -416,6 +416,8 @@ export type Settings = {
   port_weather_ports: number; // how many ports get weather
   port_strikes_acled: boolean; // port strikes found in ACLED as well as the typed-in list
   strike_watch: boolean; // Transport > Strike watch tab
+  risk_watch: boolean; // Transport > Sea lane watch and Port watch tables
+  risk_watch_forecast: boolean; // Port watch reads Open-Meteo's 7-day forecast
   transport_air_fetch: boolean; // OurAirports, Eurostat airport traffic
   transport_waterways_fetch: boolean; // inland waterways and river freight
   tourism_fetch: boolean; // UNESCO World Heritage sites
@@ -1286,6 +1288,18 @@ export type LabourAgreement = { id: string; name: string; employer: string | nul
   port_ids: string[]; missing_ports: string[]; end: string | null; days_to_end: number | null; status: string; status_name: string;
   past: { ended: string; strike: boolean; note?: string }[]; ref: string | null; search: string | null;
   signals: { recent_strikes: number; protests: number }; chance: number; level: "low" | "medium" | "high"; why: string[] };
+export type WatchPart = { part: "base" | "weather" | "storm" | "strike" | "conflict" | "falling"; p: number; label: string };
+export type WatchCrowd = { key: string; site: string; title: string; url: string | null; chance: number; closes: string | null };
+export type WatchRow = { kind: "port" | "chokepoint"; id: string; name: string; entity_id: string | null; lat: number | null; lon: number | null;
+  weekly: number | null; now_weekly: number | null; normal_weekly: number | null; usual_weekly: number | null; vs_normal: number | null; vs_usual: number | null;
+  basis: "normal" | "usual"; status: "normal" | "below" | "disrupted" | null; as_of: string; parts: WatchPart[]; tags: string[];
+  region: string | null; chance: number | null; level: "low" | "medium" | "high" | null; note?: string; score: number;
+  impact: { lost: number; days: number | null; share: number | null; level: string | null; text: string; basis: string; lines: string[] } | null;
+  key?: string; main?: boolean; shores?: string[]; detour?: string | null; crowd?: WatchCrowd[];
+  trade?: { year: number | null; world_usd: number; keys: { id: string; name: string; share: number }[] } | null };
+export type RiskWatch = { rows: WatchRow[]; count: number; notes: string[]; as_of: string | null; today: string; forecast_ports: number; alerts: number;
+  tiles: { total: number; disrupted: number; below: number; normal: number; high: number; medium: number; storms: number };
+  regions: { id: string; name: string }[]; key_countries: string[] };
 export type StrikeWatch = { agreements: LabourAgreement[]; past_rounds: number; past_struck: number; today: string; strikes: PortStrike[] };
 export type PressurePatterns = { weeks_before: number;
   curves: { hazard: string; name: string; n: number; worst_median: number | null; recover_median: number | null; not_recovered: number;
@@ -1817,6 +1831,7 @@ export const api = {
     return get<PortCauses>(`/transport/pressure/causes${q.toString() ? `?${q}` : ""}`);
   },
   strikeWatch: () => get<StrikeWatch>("/transport/strike-watch"),
+  riskWatch: (q: Record<string, string | number | undefined>) => get<RiskWatch>("/transport/watch", q),
   pressureCountry: (entity: string) => get<PressureCountry>(`/transport/pressure-country/${encodeURIComponent(entity)}`),
   chokepoint: (id: string, start?: number) => get<ChokepointSeries>(`/transport/chokepoint/${encodeURIComponent(id)}${start ? `?start=${start}` : ""}`),
   tourism: () => get<TourismPage>("/tourism"),

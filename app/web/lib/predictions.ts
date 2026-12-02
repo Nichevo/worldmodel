@@ -13,7 +13,7 @@ export type Score = { hit?: boolean | null; brier?: number; miss?: number; rel_m
 export type Prediction = {
   id: string; question: string; kind: PredKind; who_kind: WhoKind; who: string; link: string | null; made: string; due: string;
   category: string | null; tags: string[]; why: string | null; indicator: string | null; entity: string | null; year: number | null;
-  crowd_key: string | null; strike_key?: string | null; unit: string | null; chance?: number; value?: number | null; low?: number | null; high?: number | null;
+  crowd_key: string | null; strike_key?: string | null; disrupt_key?: string | null; unit: string | null; chance?: number; value?: number | null; low?: number | null; high?: number | null;
   date_call?: string; window_days?: number; outcome: Outcome | null; state?: "open" | "due" | "settled"; score?: Score;
 };
 export type PredictionDraft = Partial<Prediction> & { model?: string };
