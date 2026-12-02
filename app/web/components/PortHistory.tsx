@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import { LateWord, hrs, type Late } from "@/components/ShipSchedule";
+import { PortServices, type PortServ } from "@/components/ShipServices";
 import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
@@ -58,6 +59,7 @@ type History = {
   lines: Group[]; came_from: Group[]; calls: HCall[]; coming: HCall[];
   weather?: { port: { id: string; name: string | null; km: number }; weather_days: number;
     groups: { kind: "strike" | "gale" | "calm"; name: string; calls: number; late_pct: number | null; stay_median_h: number | null }[] } | null;
+  services?: PortServ | null;
 };
 
 const PERIODS: [number, string][] = [[30, "30 days"], [90, "90 days"], [365, "a year"], [3650, "all kept"]];
@@ -247,6 +249,7 @@ export default function PortHistory({ openShip, initial = "" }: { openShip: (id:
             <GroupTable title="By line" note="Line" rows={h.lines} />
           </div>
           <GroupTable title="By the port they came from" note="Came from" rows={h.came_from} />
+          <PortServices sv={h.services} openShip={openShip} />
           <WeatherDays h={h} />
           {h.coming.length > 0 && (
             <details className="small" style={{ marginTop: 8 }}><summary>Booked in the next 2 weeks ({h.coming.length})</summary>

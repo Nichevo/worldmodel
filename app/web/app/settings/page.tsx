@@ -619,6 +619,11 @@ export default function SettingsPage() {
         <NumberField label="Keep schedules for" unit="days" value={s.schedules_keep_days} min={7} max={800} step={1}
           note="ETA history, port calls (the learned routes need a few months) and port bookings older than this are dropped."
           save={(v) => save({ schedules_keep_days: v })} />
+        <Toggle label="Learn shipping services" hint="From the port calls kept above, learn each container line's loop of ports (the same ports in the same order, a ship every week or so) once a ship has sailed every leg of it twice, every 6 hours. Then fill the gaps free AIS leaves: calls a ship probably made where it wasn't heard, its likely next calls, and the likely way by sea across gaps in its track, all marked estimated with a chance (Live › Services, a ship's card, a port's history, the map). It grows slowly as more calls are seen. Off: nothing is learned and no estimates are shown; what was learned is kept."
+          on={s.ship_services} set={(v) => save({ ship_services: v })} />
+        <NumberField label="Keep port calls for learning services for" unit="days" value={s.services_keep_days} min={90} max={3650} step={1}
+          note="A small file (about 30 bytes a call). Longer means more rounds seen and firmer services; services no ship has sailed for this long are dropped."
+          save={(v) => save({ services_keep_days: v })} />
         <Toggle label="Save planes" hint="Every plane OpenSky sends the map is saved (a position every 4 minutes each, in var\live\planes), so the time slider, plane paths and the Planes table keep planes that have landed or left the view; what was looked up about a plane (route, aircraft, path) is kept too and not asked again. Planes are only fetched while the Planes layer is open, so it grows only then: a whole-world view open all day is roughly 150 MB that day, about 30 MB once compacted overnight. Off: only the last answer is shown."
           on={s.planes_collect} set={(v) => save({ planes_collect: v })} />
         <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Colour planes on the map by{" "}

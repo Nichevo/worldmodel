@@ -211,6 +211,8 @@ SETTINGS: dict[str, object] = {
     "port_lists_fetch": True,            # ... read the ports' arrival lists every hour (Auckland, Tauranga, NSW ports, Melbourne, Singapore with a key)
     "carrier_schedules": True,           # ... ask the lines' schedules (Maersk, Hapag-Lloyd, CMA CGM) when their free keys are set
     "schedules_keep_days": 90,           # days of ETA history, port calls and bookings kept
+    "ship_services": True,               # cargo ships: learn liner services (loops of ports) from the port calls seen, and fill gaps with estimates (Live > Services)
+    "services_keep_days": 1095,          # days of port calls kept for learning services (much longer than the schedules)
     "planes_collect": True,              # save every plane OpenSky sends the map (var/live/planes) for the time slider, tracks and table
     "routes_flown": True,                # once a day, OpenSky's list of every flight the day before (12 asks; needs its API client for the full list): routes on the map, a plane's recent flights, airport busy hours
     "routes_long_flights": True,         # also ask each busy-hours airport for its day's departures and arrivals (2 asks an airport a day): flights over two hours, nearly all international ones, are not in OpenSky's list of every flight
@@ -462,7 +464,7 @@ LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
-RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "routes_keep_days": (14, 3650), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
+RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "port_weather_ports": (0, 400), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
           "history_event_min_links": (5, 200), "historic_min_links": (1, 200), "map_history_year": (-3400, 2024),

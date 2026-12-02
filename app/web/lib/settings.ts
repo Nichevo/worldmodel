@@ -211,6 +211,8 @@ export const DEFAULT_SETTINGS: Settings = {
   port_lists_fetch: true,
   carrier_schedules: true,
   schedules_keep_days: 90,
+  ship_services: true,
+  services_keep_days: 1095,
   planes_collect: true,
   planes_world: true,
   routes_flown: true,

@@ -166,12 +166,33 @@ def ship_journey(q: Q, ships, mmsi: int, hours: float = 72, past: bool = False) 
     if port and port.get("lon") is not None and detail.get("lat") is not None:
         from worldmodel_api.seapath import sea_path
         sea = sea_path(detail["lon"], detail["lat"], port["lon"], port["lat"])
-    return {"track": track, "sea_path": sea, "destination": detail.get("destination"), "eta": detail.get("eta"), "port": port,
+    guess = _guessed_gaps(ships, mmsi, track)
+    return {"track": track, "sea_path": sea, "guess": guess, "destination": detail.get("destination"), "eta": detail.get("eta"), "port": port,
             "port_by": goes["by"], "left_typed": goes["stale"], "booked": {"port": book.get("port"), "arrival": book.get("arrival")} if book and goes["by"] == "booking" else None,
             "came_from": detail.get("last_port"), "came_from_at": detail.get("last_port_at"),
             "from_time": track.get("from"), "now": [detail.get("lon"), detail.get("lat")] if detail.get("lat") is not None else None,
             "track_source": track.get("source"), "track_credit": track.get("credit"), "track_error": track.get("error"),
             "note": None if track.get("points") else "No saved path yet: paths are saved while ships are collected (Settings > Transport)."}
+
+
+def _guessed_gaps(ships, mmsi: int, track: dict) -> list[dict]:
+    """The likely way across gaps in a ship's track (shipservices.gap_paths), through calls it
+    probably made where we didn't hear it. Estimates; empty when there is nothing to fill."""
+    try:
+        from worldmodel_api import shipservices
+        from worldmodel_api.seapath import sea_path
+
+        if not track.get("points") or not ships.settings().get("ship_services", True):
+            return []
+        start = track.get("from") or 0
+        pts = ships.store.track(mmsi, start, (track.get("to") or time.time()) + 1)  # Open Waters' points are saved there too
+        if len(pts) < 2:
+            return []
+        book = ships.services
+        return shipservices.gap_paths(pts, book.missed_calls(mmsi, since=start - 86400), book.ports, sea_path)[-20:]
+    except Exception as exc:  # noqa: BLE001 - the track without guesses
+        log.info("ship gaps %s: %s", mmsi, exc)
+        return []
 
 
 # ----------------------------------------------------------------------------- planes

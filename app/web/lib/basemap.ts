@@ -13,6 +13,10 @@ import { get } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
 import { refreshFill } from "@/lib/maplook";
 
+// MapLibre's worker file (copied to public/ at install). Set here too, not only in WorldMap, so the
+// small maps in cards (SpotMap) work on pages without the big map, such as Ships and planes.
+if (typeof window !== "undefined") maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
+
 export type BaseMap = "online" | "local" | "plain";
 export type BaseMapFile = { name: string; region: string; bytes: number; made: string | null; build: string | null; maxzoom: number | null };
 export type BaseMapJob = { state: "idle" | "running" | "done" | "failed"; step?: string; error?: string; started?: string; finished?: string };

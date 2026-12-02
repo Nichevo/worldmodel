@@ -85,6 +85,8 @@ export type Journey = {
   track_source?: "saved" | "openwaters" | null; track_credit?: string | null; track_error?: string | null;
   came_from?: { name: string | null; country: string | null } | null; came_from_at?: number | null;
   sea_path?: { coords: number[][]; nm: number; passages: string[] } | null; // ships: the way by sea to the port
+  // ships: the likely way across gaps in the saved track (estimated), through calls it probably made unheard
+  guess?: { coords: number[][]; from: number; to: number; via: { name: string; arrived: number; chance: number }[] }[] | null;
   // planes
   route?: { codes: string; plausible: boolean; airports: Place[] } | null; from_airport?: Place | null;
   airline?: { code: string; name: string; country: string; iata: string } | null;
@@ -209,6 +211,9 @@ export function journeyLines(j: Journey, at: { lng: number; lat: number }, plane
         geometry: { type: "LineString", coordinates: [run[i], pt] } })));
     } else feats.push({ ...f, properties: { part: "path" } });
   }
+  for (const g of plane ? [] : j.guess ?? []) {
+    if (g.coords.length >= 2) feats.push({ type: "Feature", properties: { part: "guess" }, geometry: { type: "LineString", coordinates: unwrap(g.coords) } });
+  }
   const to = plane ? j.route?.airports?.[j.route.airports.length - 1] : j.port;
   if (to && typeof to.lon === "number") {
     const sea = !plane && j.sea_path?.coords && j.sea_path.coords.length >= 2 ? unwrap(j.sea_path.coords) : null;
@@ -258,6 +263,11 @@ export function journeyText(j: Journey, plane: boolean): string[] {
       ? `Path from ${ago(j.track.from)} (${j.track.points} positions), from ${j.track_credit ?? "Open Waters AIS"}`
       : `Path saved from ${ago(j.track.from)} (${j.track.points} positions)`);
     if (j.track_error) out.push(`Open Waters: ${j.track_error}`);
+    const gs = j.guess ?? [];
+    if (gs.length) {
+      const via = gs.flatMap((g) => g.via).map((v) => `${v.name} (${Math.round(v.chance * 100)}%)`);
+      out.push(`Dotted: the likely way across ${gs.length} gap${gs.length > 1 ? "s" : ""} where it wasn't heard (estimated)${via.length ? `, through ${via.join(", ")}, by its usual loop` : ""}`);
+    }
   }
   if (j.note && !j.track?.points) out.push(j.note);
   return out;

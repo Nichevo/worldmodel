@@ -1315,7 +1315,7 @@ export default function WorldMap({
     const m = map.current;
     if (!m || !m.getStyle()) return;
     if (!fc) {
-      for (const id of ["journey-ahead", "journey-path", "journey-ends"]) if (m.getLayer(id)) m.removeLayer(id);
+      for (const id of ["journey-ahead", "journey-guess", "journey-path", "journey-ends"]) if (m.getLayer(id)) m.removeLayer(id);
       if (m.getSource("journey")) m.removeSource("journey");
       return;
     }
@@ -1328,6 +1328,8 @@ export default function WorldMap({
       layout: { "line-cap": "round", "line-join": "round" } }, before);
     m.addLayer({ id: "journey-ahead", type: "line", source: "journey", filter: ["==", ["get", "part"], "ahead"],
       paint: { "line-color": "#f08c00", "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } }, before);
+    m.addLayer({ id: "journey-guess", type: "line", source: "journey", filter: ["==", ["get", "part"], "guess"],
+      paint: { "line-color": "#f08c00", "line-width": 2, "line-dasharray": [0.6, 2.2], "line-opacity": 0.65 }, layout: { "line-cap": "round" } }, before);
     m.addLayer({ id: "journey-ends", type: "circle", source: "journey", filter: ["==", ["get", "part"], "end"],
       paint: { "circle-radius": 5, "circle-color": cssVar("--surface"), "circle-stroke-color": "#f08c00", "circle-stroke-width": 2.5 } }, before);
   };
