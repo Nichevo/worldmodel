@@ -485,6 +485,9 @@ export type Settings = {
   routes_flown: boolean; // daily OpenSky list of every flight: routes, plane recent flights, airport busy hours
   routes_long_flights: boolean; // also each busy-hours airport's departures and arrivals (flights over two hours)
   routes_keep_days: number;
+  inferred_schedules: boolean; // work out timetables from flights seen (airport card)
+  inferred_countries: string; // countries whose airports are learned, three-letter codes
+  inferred_asks_day: number; // extra OpenSky asks a day for them
   plane_colour_by: "kind" | "height" | "speed" | "climb"; // map: what the planes' colour shows
   plane_path_by_height: boolean; // map: a clicked plane's path coloured by height
   plane_photos: boolean; // a clicked plane's photos (planespotters.net, Commons)

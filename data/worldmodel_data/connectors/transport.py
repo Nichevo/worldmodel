@@ -1060,11 +1060,42 @@ def eu_entity(code: str) -> str | None:
     return entity_for("iso3", EU_GEO[code]) if code in EU_GEO else entity_for("iso2", code)
 
 
+def airport_label(label: str | None) -> str | None:
+    """Eurostat's airport label tidied: "PARIS-CHARLES DE GAULLE airport" -> "Paris-Charles de Gaulle"."""
+    if not label:
+        return None
+    s = re.sub(r"\s+airport\s*$", "", str(label).strip(), flags=re.I)
+    small = {"de", "du", "del", "la", "le", "les", "di", "da", "am", "an", "der", "y", "e", "i", "of", "and"}
+    words = re.split(r"([ /\-()])", s.lower())
+    out = []
+    for i, w in enumerate(words):
+        out.append(w if (w in small and i) else w[:1].upper() + w[1:])
+    return "".join(out).strip() or None
+
+
+# Eurostat asks: (table, query, which field each transport coverage fills). The tables split every
+# figure by type of schedule and by transport coverage (national, international, EU, outside EU);
+# only the totals and the international part are asked for and kept.
+EUROSTAT_AIR = (
+    ("avia_paoa", {"freq": "A", "unit": "PAS", "tra_meas": "PAS_CRD", "schedule": "TOTAL", "tra_cov": ["TOTAL", "INTL"]},
+     {"TOTAL": "passengers", "INTL": "intl_passengers"}),
+    ("avia_gooa", {"freq": "A", "unit": "T", "tra_meas": "FRM_LD_NLD", "schedule": "TOTAL", "tra_cov": "TOTAL"},
+     {"TOTAL": "freight_t"}),
+    ("avia_paoa_flights", {"freq": "A", "unit": "FLIGHT", "tra_meas": "CAF_PAS", "schedule": "TOTAL", "tra_cov": "TOTAL"},
+     {"TOTAL": "flights"}),
+)
+APT_FIELDS = ("airport", "name", "country_code", "year", "passengers", "freight_t", "intl_passengers", "flights")
+
+
 class AirportTraffic(Connector):
     source_id = "airport_traffic"
     switch = "transport_air_fetch"
     fetch_every_days = 90
     keeps_files = True  # files saved by hand for NZ, Australia, the UK and the US stay beside Eurostat's
+    # 2: only the all-schedules, all-coverage total (each cell used to overwrite the last, leaving the
+    #    'unknown schedule' cell, nearly always 0), airport names from Eurostat's labels, international
+    #    passengers and passenger flights a year
+    stage_version = 2
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -1073,26 +1104,16 @@ class AirportTraffic(Connector):
         return None
 
     def download(self, raw_dir: Path, release: str) -> str:
-        for code, query in (("avia_paoa", {"freq": "A", "unit": "PAS", "tra_meas": "PAS_CRD"}),
-                            ("avia_gooa", {"freq": "A", "unit": "T", "tra_meas": "FRM_LD_NLD"})):
-            url = EUROSTAT.format(code=code, query=urlencode({"format": "JSON", "lang": "EN", **query, "sinceTimePeriod": "2005"}))
-            self.get(url, raw_dir / f"eurostat_{code}.json")
+        for name, query, _ in EUROSTAT_AIR:
+            code = name.split("_flights")[0]
+            url = EUROSTAT.format(code=code, query=urlencode({"format": "JSON", "lang": "EN", **query, "sinceTimePeriod": "2005"},
+                                                             doseq=True))
+            self.get(url, raw_dir / f"eurostat_{name}.json")
             time.sleep(1)
         return EUROSTAT.format(code="avia_paoa", query="...")
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
-        rows: dict[tuple[str, int], list] = {}
-        for code, field in (("avia_paoa", 4), ("avia_gooa", 5)):
-            p = raw_dir / f"eurostat_{code}.json"
-            if not p.exists():
-                continue
-            for cell, v in jsonstat_rows(json.loads(p.read_text(encoding="utf-8"))):
-                airp, year = cell.get("rep_airp") or "", num(cell.get("time"))
-                m = re.fullmatch(r"([A-Z]{2})_([A-Z0-9]{4})", airp)
-                if not m or year is None:
-                    continue
-                r = rows.setdefault((m[2], int(year)), [m[2], None, eu_entity(m[1]), int(year), None, None])
-                r[field] = v
+        rows = eurostat_airports(raw_dir)
         for p in sorted(raw_dir.iterdir()):
             if p.name.startswith("eurostat_") or p.suffix.lower() not in (".csv", ".xlsx", ".xlsm", ".txt"):
                 continue
@@ -1102,17 +1123,43 @@ class AirportTraffic(Connector):
                 if not code or year is None or pax is None:
                     continue
                 k = (code.upper() if re.fullmatch(r"[A-Za-z0-9]{3,4}", code) else code, int(year))
-                rows[k] = [k[0], pick(r, "airportname", "name"), iso3_of(pick(r, "country")), int(year), pax,
-                           num(pick(r, "freight", "freighttonnes", "cargo"))]
+                rows[k] = {"airport": k[0], "name": pick(r, "airportname", "name"), "country_code": iso3_of(pick(r, "country")),
+                           "year": int(year), "passengers": pax, "freight_t": num(pick(r, "freight", "freighttonnes", "cargo")),
+                           "intl_passengers": num(pick(r, "internationalpassengers", "international", "intlpassengers")),
+                           "flights": num(pick(r, "flights", "movements", "aircraftmovements", "passengerflights"))}
         con.execute("CREATE TABLE apt (airport VARCHAR, name VARCHAR, country_code VARCHAR, year INTEGER, passengers DOUBLE, "
-                    "freight_t DOUBLE)")
-        if rows:
-            con.executemany("INSERT INTO apt VALUES (?, ?, ?, ?, ?, ?)", [tuple(r) for r in rows.values()])
-        else:
+                    "freight_t DOUBLE, intl_passengers DOUBLE, flights DOUBLE)")
+        if not rows:
             raise ConnectorError(f"airport_traffic: no airport figures in {raw_dir}")
+        con.executemany("INSERT INTO apt VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [tuple(r.get(f) for f in APT_FIELDS) for r in rows.values()])
         self.history_queries = {"airport_traffic": "SELECT * FROM apt"}
         log.info("airport_traffic: %s airport-years", len(rows))
         return NO_ROWS
+
+
+def eurostat_airports(raw_dir: Path) -> dict[tuple[str, int], dict]:
+    """(ICAO, year) -> figures from the Eurostat files saved. Only the total over all types of
+    schedule is read (older downloads held every split; the 'unknown schedule' part is nearly
+    always 0 and used to win). Airports with no passenger total are left out."""
+    rows: dict[tuple[str, int], dict] = {}
+    for name, _, fields in EUROSTAT_AIR:
+        p = raw_dir / f"eurostat_{name}.json"
+        if not p.exists():
+            continue
+        body = json.loads(p.read_text(encoding="utf-8"))
+        labels = ((body.get("dimension") or {}).get("rep_airp") or {}).get("category", {}).get("label") or {}
+        for cell, v in jsonstat_rows(body):
+            if cell.get("schedule") not in (None, "TOTAL"):
+                continue
+            field = fields.get(cell.get("tra_cov") or "TOTAL")
+            airp, year = cell.get("rep_airp") or "", num(cell.get("time"))
+            m = re.fullmatch(r"([A-Z]{2})_([A-Z0-9]{4})", airp)
+            if not field or not m or year is None:
+                continue
+            r = rows.setdefault((m[2], int(year)), {"airport": m[2], "name": airport_label(labels.get(airp)),
+                                                    "country_code": eu_entity(m[1]), "year": int(year)})
+            r[field] = v
+    return {k: r for k, r in rows.items() if r.get("passengers") is not None}
 
 
 class EurostatWaterways(Connector):

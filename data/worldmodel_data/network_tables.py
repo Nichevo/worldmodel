@@ -29,7 +29,7 @@ DDL = {
                    "value DOUBLE, currency VARCHAR, source_id VARCHAR, vintage VARCHAR"),
     "port_weather": "port_id VARCHAR, day DATE, gust_kmh DOUBLE, rain_mm DOUBLE, wave_m DOUBLE, source_id VARCHAR, vintage VARCHAR",
     "airport_traffic": ("airport VARCHAR, name VARCHAR, entity_id VARCHAR, year INTEGER, passengers DOUBLE, freight_t DOUBLE, "
-                        "source_id VARCHAR, vintage VARCHAR"),
+                        "intl_passengers DOUBLE, flights DOUBLE, source_id VARCHAR, vintage VARCHAR"),
 }
 ISO3 = "(SELECT iso3, min(entity_id) AS entity_id FROM src.entities WHERE iso3 IS NOT NULL GROUP BY iso3)"
 LATEST = "(SELECT source_id, max(vintage) AS vintage FROM src.raw_{t} GROUP BY source_id)"
@@ -70,7 +70,8 @@ def compute(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
         FROM src.raw_chokepoint_traffic
         QUALIFY row_number() OVER (PARTITION BY chokepoint_id, day ORDER BY vintage DESC) = 1""")
     con.execute(f"""INSERT INTO airport_traffic
-        SELECT a.airport, a.name, c.entity_id, a.year, a.passengers, a.freight_t, a.source_id, a.vintage
+        SELECT a.airport, a.name, c.entity_id, a.year, a.passengers, a.freight_t, a.intl_passengers, a.flights,
+               a.source_id, a.vintage
         FROM src.raw_airport_traffic a LEFT JOIN {ISO3} c ON c.iso3 = a.country_code
         QUALIFY row_number() OVER (PARTITION BY a.airport, a.year ORDER BY a.vintage DESC) = 1""")
     con.execute("""INSERT INTO port_weather

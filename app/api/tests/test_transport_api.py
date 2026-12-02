@@ -52,7 +52,11 @@ def client(tmp_path, monkeypatch):
     con.executemany("INSERT INTO chokepoint_traffic VALUES (?, ?, ?, ?, 10, 10, 5, 5, 1e6, 'portwatch', 'v1')", days)
     con.executemany("INSERT INTO port_traffic VALUES ('port1', 'NZL', 2024, ?, 100, 1000, 2000, 'portwatch', 'v1')",
                     [(m,) for m in range(1, 13)])
-    con.execute("INSERT INTO airport_traffic VALUES ('NZAA', 'Auckland', 'NZL', 2024, 18500000, 140000, 'airport_traffic', 'v1')")
+    con.execute("""INSERT INTO airport_traffic VALUES ('NZAA', 'Auckland', 'NZL', 2024, 18500000, 140000, 6000000, 120000, 'airport_traffic', 'v1'),
+                   ('NZAA', 'Auckland', 'NZL', 2023, 17000000, 130000, NULL, NULL, 'airport_traffic', 'v1'),
+                   ('NZWN', 'Wellington', 'NZL', 2024, 5300000, NULL, NULL, NULL, 'airport_traffic', 'v1'),
+                   ('LFPG', 'Paris', 'FRA', 2019, 76000000, NULL, NULL, NULL, 'airport_traffic', 'v1'),
+                   ('LFPG', 'Paris', 'FRA', 2024, 70300000, NULL, NULL, NULL, 'airport_traffic', 'v1')""")
     con.execute("""INSERT INTO events (event_id, source_id, vintage, entity_id, kind, subkind, title, start_date, precision, deaths)
                    VALUES ('wikidata:a1', 'wikidata', 'v1', 'NZL', 'transport', 'air', 'Air New Zealand Flight 901', '1979-11-28', 'day', 257),
                           ('wikidata:a2', 'wikidata', 'v1', 'NZL', 'transport', 'sea', 'Small boat', '2001-01-01', 'day', 3)""")
@@ -108,7 +112,7 @@ def test_transport_page_and_country(client):
     t = client.get("/api/v1/transport").json()
     suez = t["chokepoints"][0]
     assert suez["name"] == "Suez Canal" and suez["now"] == 30 and suez["change"] < -50
-    assert t["ports"][0]["calls"] == 1200 and t["airports"][0]["airport"] == "NZAA"
+    assert t["ports"][0]["calls"] == 1200 and t["airports"][0]["airport"] == "LFPG"
     assert [a["title"] for a in t["accidents"]] == ["Air New Zealand Flight 901"]  # the 3-death one is under 10
     assert any(e["subkind"] == "pipeline" for e in t["infrastructure"]) or t["infrastructure"] == []
     assert t["loaded"]["rivers"] == 4
@@ -334,11 +338,26 @@ def test_airport_years_and_port_near(client, tmp_path):
     con.close()
     # by ICAO, IATA or both (any case); unknown codes give no years
     a = client.get("/api/v1/transport/airport", params=[("code", "nzaa"), ("code", "AKL")]).json()
-    assert a["years"] == [{"year": 2024, "passengers": 18500000, "freight_t": 140000}] and a["name"] == "Auckland"
+    assert a["years"][-1] == {"year": 2024, "passengers": 18500000, "freight_t": 140000} and a["name"] == "Auckland"
     assert client.get("/api/v1/transport/airport", params={"code": "XXXX"}).json()["years"] == []
     got = client.get("/api/v1/transport/port-near", params={"lat": -36.85, "lon": 174.77}).json()
     assert got["id"] == "port1" and got["km"] < 2
     assert client.get("/api/v1/transport/port-near", params={"lat": -41.3, "lon": 174.8}).json() is None
+
+
+def test_busiest_airports_filters(client):
+    t = client.get("/api/v1/transport/airports").json()
+    assert [r["airport"] for r in t["rows"]] == ["LFPG", "NZAA", "NZWN"] and t["total"] == 3 and t["years"][0] == 2024
+    nzaa = next(r for r in t["rows"] if r["airport"] == "NZAA")
+    assert round(nzaa["change"], 3) == round(18.5 / 17 - 1, 3) and round(nzaa["intl_share"], 3) == round(6 / 18.5, 3)
+    assert round(nzaa["flights_day"]) == round(120000 / 365) and round(nzaa["per_flight"]) == round(18500000 / 120000)
+    paris = t["rows"][0]
+    assert round(paris["vs_2019"], 3) == round(70.3 / 76 - 1, 3)
+    assert [r["airport"] for r in client.get("/api/v1/transport/airports", params={"place": "NZL"}).json()["rows"]] == ["NZAA", "NZWN"]
+    assert [r["airport"] for r in client.get("/api/v1/transport/airports", params={"size": "10m", "sort": "growth"}).json()["rows"]] == \
+        ["NZAA", "LFPG"]
+    assert [r["airport"] for r in client.get("/api/v1/transport/airports", params={"year": 2019}).json()["rows"]] == ["LFPG"]
+    assert any(p["id"] == "NZL" and p["n"] == 2 for p in t["places"])
 
 
 def test_opensky_credits_and_pacing(monkeypatch, tmp_path):
