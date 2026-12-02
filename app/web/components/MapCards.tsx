@@ -310,6 +310,7 @@ type AirportCardData = {
   years: { year: number; passengers: number | null; freight_t: number | null }[];
   lateness: { arrivals: number; arrive_avg_min: number | null; arrive_30: number; departures: number; leave_avg_min: number | null; leave_30: number } | null;
   skill: { city: string; best_name: string; temp: number | null; n: number } | null;
+  timetable?: { services: number; high: number; medium: number; arrivals?: number; seats_per_day: number | null; covered_days: number; first: string | null; last: string | null } | null;
 };
 
 function Bars({ rows, colour = "var(--series-1)" }: { rows: { key: string; label: string; v: number; text: string }[]; colour?: string }) {
@@ -424,6 +425,79 @@ function AirportDayList({ code }: { code: string }) {
   );
 }
 
+// A timetable worked out from flights seen (not a published one): shut until clicked, and asked for only then.
+type Service = { callsign: string; flight: string; airline: string | null; cargo: boolean; other: string | null; other_name: string | null;
+  other_iata: string | null; intl: boolean | null; time: string; spread_min: number; days: boolean[]; irregular: boolean; per_week: number;
+  seen: number; expected: number; regularity: number; first: string; last: string; status: "new" | "not seen lately" | null;
+  type: string | null; seats: number | null; duration_min: number | null; confidence: "high" | "medium" | "low" };
+type Timetable = { icao: string; tz: string; direction: "out" | "in"; learned: boolean; days: number; asked_days: number; covered_days: number;
+  first: string | null; last: string | null; once: number; services: Service[]; learning_since: string | null; note: string | null;
+  summary: { services: number; high: number; medium: number; seats_per_day: number | null } };
+const SURE: Record<Service["confidence"], { dots: string; word: string }> = {
+  high: { dots: "●●●", word: "sure" }, medium: { dots: "●●○", word: "fairly sure" }, low: { dots: "●○○", word: "unsure" } };
+const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
+const WEEK_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function AirportTimetable({ code, known }: { code: string; known?: AirportCardData["timetable"] }) {
+  const [open, setOpen] = useState(false);
+  const [dir, setDir] = useState<"out" | "in">("out");
+  const [all, setAll] = useState(false);
+  const [d, setD] = useState<Timetable | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setErr(null);
+    get<Timetable>(`/routes/airport/${encodeURIComponent(code)}/timetable`, { dir })
+      .then((x) => live && setD(x)).catch((e) => live && setErr(String(e?.message ?? e)));
+    return () => { live = false; };
+  }, [open, dir, code]);
+  const shown = (d?.services ?? []).filter((x) => all || x.confidence !== "low");
+  const hidden = (d?.services.length ?? 0) - shown.length;
+  const side = known ? `${known.services} regular flights leaving worked out (${known.high} sure), from ${known.covered_days} days seen` : "click to work out from flights seen";
+  const zone = d?.tz ? d.tz.split("/").pop()?.replace("_", " ") : null;
+  return (
+    <details className="mc-sec" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><b>Worked-out timetable</b><span className="muted">{side}</span></summary>
+      {!open ? null : err ? <p className="small error">{err}</p> : !d ? <p className="small muted">Working it out from the flights seen…</p> : (
+        <>
+          <div className="small" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", margin: "3px 0" }}>
+            <span role="group" aria-label="Leaving or landing" style={{ display: "inline-flex", gap: 2 }}>
+              {(["out", "in"] as const).map((k) => (
+                <button key={k} type="button" className={`chip${dir === k ? "" : " off"}`} aria-pressed={dir === k} style={{ fontWeight: dir === k ? 700 : 400 }} onClick={() => setDir(k)}>
+                  {k === "out" ? "Leaving" : "Landing"}</button>))}
+            </span>
+            <label><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> unsure ones too</label>
+            <span className="muted">{d.summary.services} worked out · {d.summary.high} sure · times local{zone ? ` (${zone})` : ""}</span>
+          </div>
+          {d.summary.seats_per_day ? <p className="small" style={{ margin: "2px 0" }}>About <b>{n0(d.summary.seats_per_day)}</b> seats a day {dir === "out" ? "leaving" : "landing"} on the sure and fairly sure services (rough: usual seats for each plane type; freight flights left out).</p> : null}
+          {!shown.length ? <p className="small muted">{d.note ?? (hidden ? `Only unsure ones so far (${hidden}): tick "unsure ones too".` : "Nothing worked out yet.")}</p> : (
+            <div style={{ maxHeight: 300, overflowY: "auto" }}>
+              <table className="small">
+                <thead><tr><th>Time</th><th>Flight</th><th>{dir === "out" ? "To" : "From"}</th><th>Days</th><th title="How sure: days seen, how much the time wanders, how often it was seen of the days it should have been">Sure</th></tr></thead>
+                <tbody>{shown.map((x) => (
+                  <tr key={x.callsign} style={{ opacity: x.confidence === "low" ? 0.6 : 1 }}>
+                    <td style={{ whiteSpace: "nowrap" }} title={x.spread_min ? `Usually within ${x.spread_min} min of this` : "The same minute each time"}>{x.time}{x.spread_min > 15 ? <span className="muted"> ±{x.spread_min}</span> : null}</td>
+                    <td style={{ whiteSpace: "nowrap" }} title={`${x.airline ?? ""} · callsign ${x.callsign}${x.cargo ? " · freight" : ""}`}>{x.flight}{x.cargo ? <span className="muted"> freight</span> : null}
+                      {x.status && <span className={x.status === "new" ? "up" : "down"} style={{ fontSize: 10 }}> {x.status}</span>}
+                      <div className="muted" style={{ fontSize: 10 }} title="Usual plane type, and its usual seats (rough)">{x.type ?? "plane ?"}{x.seats ? ` · ~${x.seats} seats` : ""}</div></td>
+                    <td style={{ color: x.intl ? ROUTE_INTL : undefined }} title={x.duration_min ? `About ${Math.floor(x.duration_min / 60)} h ${x.duration_min % 60} min in the air` : undefined}>{x.other_name ?? <span className="muted">not known</span>}</td>
+                    <td style={{ whiteSpace: "nowrap", fontFamily: "var(--mono, monospace)" }}
+                      title={x.irregular ? `No set weekdays: about ${x.per_week} a week` : `Flies on ${x.days.map((on, i) => on ? WEEK_NAMES[i] : null).filter(Boolean).join(", ")}`}>
+                      {x.irregular ? <span className="muted">~{x.per_week}/wk</span> : x.days.map((on, i) => <span key={i} style={{ opacity: on ? 1 : 0.25, fontWeight: on ? 700 : 400 }}>{WEEK[i]}</span>)}</td>
+                    <td style={{ whiteSpace: "nowrap" }} title={`${SURE[x.confidence].word}: seen on ${x.seen} of the ${x.expected} days it should have been, first ${x.first}, last ${x.last}`}>
+                      <span aria-label={SURE[x.confidence].word}>{SURE[x.confidence].dots}</span></td>
+                  </tr>))}</tbody>
+              </table>
+            </div>)}
+          <p className="caption" style={{ margin: "3px 0 0" }}>Worked out from flights seen, not a published timetable: a flight number seen at about the same time on two or more days.
+            Times are when the plane was first seen in the air (leaving) or last seen (landing); where receivers are few they read late, and some flights are never seen.
+            {d.covered_days ? ` Flights seen here on ${d.covered_days} days, ${d.first} to ${d.last}.` : ""}{d.once ? ` ${d.once} flight numbers seen only once are left out.` : ""}
+            {d.learned ? ` Learning this airport${d.learning_since ? ` since ${d.learning_since}` : ""}${d.asked_days ? `, ${d.asked_days} of its days asked directly` : ""}: it grows as days come in.` : " From the saved days of every flight (the last four weeks)."}</p>
+        </>)}
+    </details>
+  );
+}
+
 // A clicked airport: its busy hours, where its flights go, passengers each year, lateness and tomorrow's weather.
 export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: number; lat: number } }) {
   const codes = [p.icao, p.iata, p.ident].filter((c): c is string => typeof c === "string" && !!c.trim());
@@ -490,6 +564,7 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
         </>);
       })()}
       {r && <AirportDayList code={String(p.icao ?? codes[0])} />}
+      {typeof p.icao === "string" && p.icao && <AirportTimetable code={p.icao} known={c.timetable} />}
       {!!r?.airlines?.length && (
         <Fold title="Airlines" side="take-offs and landings a day, by flight number" open>
           <Bars rows={r.airlines.map((a) => ({ key: a.code, label: a.code === "-" ? a.name : `${a.name} (${a.code})`, v: a.per_day, text: a.per_day.toFixed(a.per_day < 10 ? 1 : 0) }))} />
@@ -522,6 +597,7 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
           r?.domestic_per_day != null ? `Domestic ${r.domestic_per_day}/day, international ${r.international_per_day}/day` : "",
           r?.airlines?.length ? `Airlines: ${r.airlines.map((a) => `${a.name} ${a.per_day}/day`).join(", ")}` : "",
           b?.hours ? `Weekday flights by local hour: ${b.hours.map((h) => h ?? 0).join(", ")}` : "",
+          c.timetable ? `Worked-out timetable (from flights seen): ${c.timetable.services} regular flights leaving, ${c.timetable.high} sure, about ${c.timetable.seats_per_day ?? "?"} seats a day` : "",
           wk.length ? `Flights a day by week: ${wk.map((w) => `${w.from} ${w.per_day}`).join(", ")}` : "",
           c.delays?.europe ? `EUROCONTROL ${c.delays.europe.month}: arrival delay ${c.delays.europe.arr_delay_min} min` : ""].filter(Boolean).join("\n") }]} />
       </div>

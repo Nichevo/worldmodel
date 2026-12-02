@@ -19,7 +19,7 @@ def _safe(fn, default=None):
 
 
 def airport(q: Q, codes: list[str], lat: float | None, lon: float | None, settings: dict | None = None, plane_store=None) -> dict:
-    from worldmodel_api import airbusy, flightinfo, flightlists, forecast_skill, transport
+    from worldmodel_api import airbusy, flightinfo, flightlists, flightpatterns, forecast_skill, transport
 
     codes = [c.strip().upper() for c in codes if c and c.strip()]
     icao = next((c for c in codes if len(c) == 4), codes[0] if codes else "")
@@ -78,4 +78,5 @@ def airport(q: Q, codes: list[str], lat: float | None, lon: float | None, settin
         "codes": codes, "busy": _safe(busy), "routes": _safe(routes), "years": ys[-8:], "delays": _safe(delays),
         "lateness": _safe(lambda: flightinfo.airport_lateness(plane_store, codes) if plane_store is not None else None),
         "skill": skill if skill and skill.get("best") else None,
+        "timetable": _safe(lambda: flightpatterns.card_summary(icao) if icao else None),
     }
