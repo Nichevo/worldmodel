@@ -34,7 +34,7 @@ def routes_map(days: int = Query(7, ge=1, le=400), airport: str | None = Query(N
                min_per_day: float = Query(0.5, ge=0, le=500), scope: str = Query("all", pattern=_SCOPE)):
     """Routes flown between airports (OpenSky's daily list of every flight) as map lines, thicker for more
     flights a day, averaged over the last `days` saved days; with `airport`, all of its routes too."""
-    return flightlists.map_routes(rows, days, airport, min_per_day)
+    return flightlists.map_routes(rows, days, airport, min_per_day, scope=scope)
 
 
 @api.get("/routes/pair")
