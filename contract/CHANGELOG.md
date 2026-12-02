@@ -11,6 +11,9 @@ External tools that read the API or the warehouse should check this file.
 - airport_traffic stage_version 2: Eurostat figures are now the total over all types of
   schedule (each airport-year used to keep the 'unknown schedule' cell, nearly always 0), and
   `name` is filled from Eurostat's airport labels.
+- `transport.yaml` gains `lane_watch`: the main sea lanes, the way round each one and words that
+  match crowd questions, for Sea lane watch.
+- New settings `risk_watch` and `risk_watch_forecast` (Port watch and Sea lane watch).
 
 ## 1.19.0 (2026-12-01)
 

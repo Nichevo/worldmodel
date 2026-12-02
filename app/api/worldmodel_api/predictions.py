@@ -108,6 +108,7 @@ def clean(data: dict, old: dict | None = None) -> dict:
         "indicator": _text(d.get("indicator"), 80) or None, "entity": _text(d.get("entity"), 40) or None,
         "year": int(d["year"]) if d.get("year") not in (None, "") else None,
         "crowd_key": _text(d.get("crowd_key"), 80) or None, "strike_key": _text(d.get("strike_key"), 80) or None,
+        "disrupt_key": _text(d.get("disrupt_key"), 120) or None,
         "unit": _text(d.get("unit"), 40) or None,
         "created_at": (old or {}).get("created_at") or now(), "outcome": (old or {}).get("outcome"),
     }
@@ -224,6 +225,19 @@ def check(rows: Rows, today: date | None = None) -> list[dict]:
                 res = got[0]["resolution"] if got else None
                 if res in ("yes", "no"):
                     p["outcome"] = {"actual": res == "yes", "at": now(), "by": "auto"}
+                    settled.append(p)
+            elif p["kind"] == "binary" and p.get("disrupt_key"):
+                # a Port watch or Sea lane watch call, "port:<id>:hit" or "chokepoint:<id>:still": settles
+                # once the weekly figures reach the due date (hit: yes as soon as a disrupted week shows)
+                from worldmodel_api import risk_watch
+                kind_, _, rest = p["disrupt_key"].partition(":")
+                ident, _, mode = rest.rpartition(":")
+                try:
+                    hit = risk_watch.disrupted_between(rows, kind_, ident, str(p["created_at"])[:10], p["due"], mode or "hit")
+                except Exception:  # noqa: BLE001 - warehouses before 1.16.0 have no weekly figures
+                    hit = None
+                if hit is not None:
+                    p["outcome"] = {"actual": bool(hit), "at": now(), "by": "auto"}
                     settled.append(p)
             elif p["kind"] == "binary" and p.get("strike_key"):
                 # a strike call on a port labour agreement: yes as soon as a strike is kept at its

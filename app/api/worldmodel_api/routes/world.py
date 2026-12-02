@@ -406,6 +406,19 @@ def transport_pressure_causes(ports_: list[str] | None = Query(None, alias="port
     return {**port_causes.causes(rows, ports_, entity, years), "costs": port_causes.costs(rows)}
 
 
+@api.get("/transport/watch")
+def transport_watch(kind: Literal["port", "chokepoint"] = "port",
+                    view: Literal["top", "mine", "below", "risky", "main", "all"] = "top",
+                    region: str | None = None, size: int | None = Query(None, ge=1, le=5000),
+                    limit: int = Query(10, ge=1, le=5000), offset: int = Query(0, ge=0)):
+    """Port watch (kind port) and Sea lane watch (kind chokepoint): where each stands now, a rough
+    chance of a disrupted week (ships 25% under normal) in the next 30 days with the parts it is
+    made of, and what one would likely cost. Forecasts and storm alerts are read live and kept a while."""
+    from worldmodel_api import risk_watch
+
+    return risk_watch.watch(rows, kind, view, region, size, limit, offset, local.load_settings(), build=_build_id())
+
+
 @api.get("/transport/strike-watch")
 def transport_strike_watch():
     """Port labour agreements soonest-ending first, signs of trouble and a rough strike chance, and past port strikes."""

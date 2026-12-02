@@ -17,6 +17,7 @@ import BusiestAirports from "@/components/BusiestAirports";
 import { GoodsView } from "@/components/GoodsByPort";
 import { BiggestHits, Patterns, PressureMapWeeks, PressureView } from "@/components/PortPressure";
 import { CausesCard, StrikeWatchView } from "@/components/PortCauses";
+import { RiskWatchCard } from "@/components/RiskWatch";
 import { ChokeBars, HeadStrip, PortMultiples, useKeys } from "@/components/PageLook";
 import { api, type ChokepointSeries, type HeadTileData, type TransportPage } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
@@ -130,6 +131,7 @@ function TransportView() {
                 with planes and ships now.</p>
             </div>
           ) : null}
+          {tab === "sea" && settings.risk_watch ? <RiskWatchCard kind="chokepoint" /> : null}
           {tab === "sea" ? (
             <div className="grid two">
               {p.chokepoints.length ? <ChokeBars rows={p.chokepoints} finding={p.choke_finding ?? ""} picked={choke} onPick={setChoke} />
@@ -150,6 +152,7 @@ function TransportView() {
           ) : null}
           {tab === "pressure" ? (
             <>
+              {settings.risk_watch ? <RiskWatchCard kind="port" /> : null}
               <PressureView initial={params.get("place") ?? undefined} />
               <CausesCard focus={params.get("place")?.startsWith("port:") ? params.get("place")!.slice(5) : undefined} />
               <BiggestHits />

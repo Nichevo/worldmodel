@@ -508,6 +508,10 @@ export default function SettingsPage() {
           on={s.port_strikes_acled} set={(v) => save({ port_strikes_acled: v })} />
         <Toggle label="Strike watch" hint="Transport > Strike watch: port labour agreements, when they end and a rough strike chance. Off: the tab says it is off; nothing is fetched for it either way."
           on={s.strike_watch} set={(v) => save({ strike_watch: v })} />
+        <Toggle label="Port watch and Sea lane watch" hint="Transport > Port pressure and Sea: where each port and lane stands, a rough chance of a disrupted week (ships 25% under normal) in the next 30 days and its likely impact, worked out from what is stored. Off: the tables are hidden."
+          on={s.risk_watch} set={(v) => save({ risk_watch: v })} />
+        <Toggle label="Weather forecast in Port watch" hint="Reads Open-Meteo's free 7-day forecast (gusts, rain and waves) for the ports that have weather history, a few calls at a time, kept 3 hours. Off: forecast weather is left out of the chance."
+          on={s.risk_watch_forecast} set={(v) => save({ risk_watch_forecast: v })} />
         <Toggle label="Airports and airport traffic" hint="OurAirports (one 12 MB file every three months) and Eurostat passengers and freight by airport. Off: no airports layer and no busiest airports; files you save by hand still load."
           on={s.transport_air_fetch} set={(v) => save({ transport_air_fetch: v })} />
         <Toggle label="Inland waterways and river freight" hint="The US National Waterway Network and OpenStreetMap (Europe's classed waterways and about 30 big rivers, one query at a time, ten seconds apart, once a year), and Eurostat river freight. Off: no waterways layer and no river freight figures."
