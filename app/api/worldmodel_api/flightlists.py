@@ -555,7 +555,8 @@ def _airports(q) -> dict[str, dict]:
             p, (lon, lat) = f.get("properties") or {}, f["geometry"]["coordinates"]
             if p.get("icao"):
                 out[str(p["icao"]).upper()] = {"icao": str(p["icao"]).upper(), "iata": p.get("iata"), "name": p.get("name"),
-                                               "city": p.get("city"), "country": p.get("country"), "lon": lon, "lat": lat}
+                                               "city": p.get("city"), "country": p.get("country"), "size": p.get("size"),
+                                               "lon": lon, "lat": lat}
         return out
     return _cached("airports_by_icao", build)
 

@@ -9,7 +9,7 @@ from fastapi import HTTPException, Query
 from fastapi.responses import Response
 from worldmodel_contract import local
 
-from worldmodel_api import airbusy, flightlists, roads, trains
+from worldmodel_api import airbusy, flightlists, flightpatterns, roads, trains
 from worldmodel_api.core import api, rows
 
 _BLANK_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=")  # 1x1, see-through
@@ -50,6 +50,21 @@ def routes_airport_day(code: str, day: str | None = Query(None, pattern=r"^\d{4}
     if not re.fullmatch(_ICAO, code):
         raise HTTPException(400, "code is an airport's ICAO (NZAA) or IATA (AKL) code")
     return flightlists.airport_day(rows, code, day)
+
+
+@api.get("/routes/airport/{code}/timetable")
+def routes_airport_timetable(code: str, dir: str = Query("out", pattern="^(out|in)$"), weeks: int = Query(8, ge=1, le=52)):
+    """An airport's timetable worked out from flights seen (not a published one): each regular flight
+    number's usual local time, weekdays, other end, airline, plane, rough seats and how sure that is."""
+    if not re.fullmatch(_ICAO, code):
+        raise HTTPException(400, "code is an airport's ICAO (NZAA) or IATA (AKL) code")
+    return flightpatterns.timetable(rows, code, dir, weeks, _s())
+
+
+@api.get("/routes/timetables/status")
+def routes_timetables_status():
+    """The worked-out timetables: countries learned, days kept, extra asks today, services known, growth."""
+    return flightpatterns.LEARNER.status(_s())
 
 
 @api.get("/routes/airport/{code}")

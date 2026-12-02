@@ -24,6 +24,11 @@ country_time_zones:
   GBR: Europe/London
   USA: America/New_York
   IRL: Europe/Dublin
+  CHN: Asia/Shanghai
+  HKG: Asia/Hong_Kong
+  MAC: Asia/Macau
+  PRK: Asia/Pyongyang
+  IRN: Asia/Tehran
 
 # Published limits. hourly_limit: flights (take-offs plus landings) an hour; annual_limit:
 # flights a year; curfew: local hours with no (or very few) flights; slot_level: IATA

@@ -82,6 +82,9 @@ async def lifespan(_app: FastAPI):
         from worldmodel_api import flightlists
 
         flightlists.COLLECTOR.start(local.load_settings, rows)
+        from worldmodel_api import flightpatterns
+
+        flightpatterns.LEARNER.start(local.load_settings, rows)
         roads.COLLECTOR.start(local.load_settings)
         trains.TRAINS.start(local.load_settings)
         from worldmodel_api import gpsjam
