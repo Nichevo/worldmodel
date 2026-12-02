@@ -227,10 +227,13 @@ def test_long_flights_added_once(monkeypatch):
 
     c = flightlists.Collector()
     cl = UrlClient(answer)
-    c.fill_long(cl, day, ["NZAA", "YSSY", "KLAX"])
-    assert len(cl.asked) == 6 and c.remaining == 2000
+    aps = [{"icao": "NZAA", "country": "NZL"}, {"icao": "YSSY", "country": "AUS"}, {"icao": "KLAX", "country": "USA"}]
+    asks = c.asks(aps)
+    assert asks == ["NZAA:departure", "NZAA:arrival", "YSSY:departure", "YSSY:arrival", "KLAX:departure"]
+    c.fill_long(cl, day, aps)
+    assert len(cl.asked) == 5 and c.remaining == 2000
     rows = flightlists.load_day(day)
-    assert sorted(r[1] for r in rows) == ["ANZ401", "ANZ6", "FJI411"]  # QFA143 belongs to the day before
+    assert sorted(r[1] for r in rows) == ["ANZ401", "ANZ6", "FJI411"]  # QFA143 belongs to the day before (YSSY departures)
     assert flightlists.has_long(day) and flightlists.day_ready(day) and not flightlists.long_path(day).exists()
 
 
@@ -245,13 +248,48 @@ def test_long_flights_resume_after_refusal(monkeypatch):
         state["n"] += 1
         return Resp(429) if state["n"] == 3 else Resp(404)
 
+    asks = ["NZAA:departure", "NZAA:arrival", "YSSY:departure", "YSSY:arrival"]
     c = flightlists.Collector()
     with pytest.raises(flightlists.Refused):
-        c.fill_long(Client(answer), day, ["NZAA", "YSSY"])
+        c.fill_long(Client(answer), day, asks)
     assert flightlists.long_path(day).exists() and not flightlists.has_long(day)
     again = Client(answer)
-    c.fill_long(again, day, ["NZAA", "YSSY"])
+    c.fill_long(again, day, asks)
     assert len(again.asked) == 2 and flightlists.has_long(day)
+
+
+def test_long_flights_show_before_the_list_is_done(monkeypatch):
+    """What came in before OpenSky stopped is added to the day at once, and kept answers from an
+    older run are added on the next round without asking again."""
+    monkeypatch.setattr(flightlists, "ASK_GAP", 0)
+    monkeypatch.setattr(flightlists, "_type_of", lambda: None)
+    day = "2026-11-20"
+    base = flightlists.compact([flight("c80001", "ANZ401", "NZWN", "NZAA", day, 6)])
+    flightlists.save_day(day, base)
+    akl_syd = {"icao24": "c81e05", "callsign": "ANZ103", "estDepartureAirport": "NZAA", "estArrivalAirport": "YSSY",
+               "firstSeen": ts(day, 3), "lastSeen": ts(day, 6)}
+
+    def answer(params):
+        return Resp(200, [akl_syd]) if params["airport"] == "NZAA" else Resp(429)
+
+    asks = ["NZAA:departure", "YSSY:departure", "KLAX:departure"]
+    c = flightlists.Collector()
+    with pytest.raises(flightlists.Refused):
+        c.fill_long(Client(answer), day, asks)
+    assert sorted(r[1] for r in flightlists.load_day(day)) == ["ANZ103", "ANZ401"] and not flightlists.has_long(day)
+    m = flightlists.map_routes(q, days=1, min_per_day=0, scope="international")
+    assert [(f["properties"]["a"], f["properties"]["b"]) for f in m["features"] if f["properties"]["kind"] == "route"] == [("NZAA", "YSSY")]
+    # a state kept by an older run (asked, never added): added without asking
+    import gzip as gz
+    with gz.open(flightlists.long_path(day), "rt") as fh:
+        st = json.load(fh)
+    st.pop("merged"), st.pop("base")
+    flightlists.save_day(day, base)
+    with gz.open(flightlists.long_path(day), "wt") as fh:
+        json.dump(st, fh)
+    none = Client(lambda p: Resp(429))
+    assert c.fill_long(none, day, asks, upto=1) == 0 and not none.asked
+    assert sorted(r[1] for r in flightlists.load_day(day)) == ["ANZ103", "ANZ401"]
 
 
 def test_domestic_and_international_apart():
@@ -304,3 +342,34 @@ def test_long_flights_say_why_when_no_airports(monkeypatch):
     msg = c.fill_long_days(None, {}, ts("2026-11-21", 12), 730)
     assert msg and "no airports" in msg
     assert c.status()["long_now"] is None and c.status()["long_of"] == 1
+
+
+def test_routes_map_endpoint_passes_scope(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from worldmodel_api import main
+
+    aps = {"NZAA": {"icao": "NZAA", "country": "NZL", "lon": 174.8, "lat": -37.0},
+           "NZWN": {"icao": "NZWN", "country": "NZL", "lon": 174.8, "lat": -41.3},
+           "YSSY": {"icao": "YSSY", "country": "AUS", "lon": 151.2, "lat": -33.9}}
+    monkeypatch.setattr(flightlists, "_airports", lambda q: aps)
+    d = "2026-11-20"
+    flightlists.save_day(d, flightlists.compact([flight("c80001", "ANZ401", "NZWN", "NZAA", d, 6),
+                                                 flight("c81e05", "ANZ103", "NZAA", "YSSY", d, 8)]))
+    tc = TestClient(main.app)
+    for scope, want in (("international", [True]), ("domestic", [False]), ("all", [False, True])):
+        got = tc.get(f"/api/v1/routes/map?days=7&min_per_day=0&scope={scope}").json()
+        assert sorted(f["properties"]["intl"] for f in got["features"] if f["properties"]["kind"] == "route") == want
+
+
+def test_airport_card_airlines_and_weeks(monkeypatch):
+    from worldmodel_api import place_cards
+
+    monkeypatch.setattr(airbusy, "airports", lambda q, s=None: [])
+    seed({f"2026-11-{d:02d}": 10 for d in range(1, 22)})
+    card = place_cards.airport(q, ["NZAA", "AKL"], -37.0, 174.8, {"airport_delays_fetch": False})
+    r = card["routes"]
+    assert r["airlines"][0]["code"] == "ANZ" and r["airlines"][0]["per_day"] > 0
+    assert len(r["weekly"]) == 3 and r["weekly"][-1]["per_day"] == 11  # 10 to or from AKL plus the WLG flight
+    assert r["international"][0]["icao"] == "YSSY" and r["domestic"][0]["icao"] == "NZWN"
+    assert card["delays"] is None

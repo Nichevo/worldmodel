@@ -19,13 +19,13 @@ import type { LiveTab } from "@/lib/workspace";
 import type { CameraBus } from "@/lib/camera";
 
 // A plane's flag (from the country that issued its transponder address) and its airline's logo.
-function PlaneFlag({ code, title }: { code?: string | null; title?: string | null }) {
+export function PlaneFlag({ code, title }: { code?: string | null; title?: string | null }) {
   const [bad, setBad] = useState(false);
   if (!code || bad) return null;
   return <img className="flag" src={`/flags/${code.toLowerCase()}.svg`} width={16} height={12} alt="" title={title ?? code} onError={() => setBad(true)}
     style={{ marginRight: 4, verticalAlign: "-1px" }} />;
 }
-function AirlineLogo({ code, size = 18 }: { code?: string | null; size?: number }) {
+export function AirlineLogo({ code, size = 18 }: { code?: string | null; size?: number }) {
   const { planes_logos: on } = useSettings();
   const [bad, setBad] = useState(false);
   if (!code || bad || on === false) return null;

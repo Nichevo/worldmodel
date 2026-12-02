@@ -218,3 +218,14 @@ def test_map_view_box_across_the_date_line():
     assert in_box(10, 10, parse_box("-200,-80,200,80")) and parse_box("bad") is None and in_box(1, 1, None)
     planes = [{"id": "a", "lon": 174.8, "lat": -36.8}, {"id": "b", "lon": 0.0, "lat": 51.5}]
     assert [p["id"] for p in filter_planes(planes, box="150,-50,200,-10")] == ["a"]
+
+
+def test_profile_from_path():
+    from worldmodel_api import journeys
+
+    # one point a minute, 0.15° of latitude a minute (about 1,000 km/h), climbing 300 m a minute
+    path = [[1000 + 60 * i, -37.0 + 0.15 * i, 174.8, 300 * i, 180, False] for i in range(10)]
+    got = journeys.profile_from_path(path)
+    assert len(got) == 10 and got[0][2] is None and got[3][1] == 900
+    assert 950 < got[5][2] < 1050
+    assert len(journeys.thin(list(range(1000)), 150)) == 150 and journeys.thin(list(range(1000)), 150)[-1] == 999

@@ -55,6 +55,10 @@ LOW_CREDITS = 300         # older days are not filled in when OpenSky's flights 
 LONG_KINDS = ("departure", "arrival")
 SAME_FLIGHT = 600         # seconds: two rows of one plane first seen this close together are one flight
 SCOPES = ("all", "domestic", "international")
+# Asked first, for every day waiting, before the rest of the list: the main international gateways of
+# New Zealand and Australia, so their international routes show after a few dozen asks.
+HUBS = ("NZAA", "NZCH", "NZWN", "NZQN", "YSSY", "YMML", "YBBN", "YPPH", "YBCG", "YPAD", "YBCS", "YPDN")
+BOTH_WAYS_COUNTRIES = ("NZL", "AUS")  # airports here are asked for arrivals as well as departures
 
 _lock = threading.Lock()
 _route_cache: dict[str, tuple[float, dict]] = {}
@@ -238,6 +242,16 @@ class Refused(Exception):
     pass
 
 
+def _retry_after(r) -> float | None:
+    """Seconds OpenSky says to wait after refusing (X-Rate-Limit-Retry-After-Seconds), when it says."""
+    h = getattr(r, "headers", None) or {}
+    v = h.get("X-Rate-Limit-Retry-After-Seconds") or h.get("Retry-After")
+    try:
+        return float(v) if v is not None else None
+    except ValueError:
+        return None
+
+
 class Collector:
     def __init__(self) -> None:
         self.thread: threading.Thread | None = None
@@ -246,6 +260,7 @@ class Collector:
         self.remaining: int | None = None
         self.q = None
         self.progress: dict | None = None
+        self.retry_after: float | None = None
 
     def status(self) -> dict:
         st = _read(root() / "status.json", {})
@@ -269,12 +284,15 @@ class Collector:
             while True:
                 s = settings_fn() or {}
                 wait = ROUND_EVERY
+                self.retry_after = None
                 try:
                     if s.get("routes_flown", True):
                         st = self.round(s)
                         err = str(st.get("error") or "")
                         if st.get("long_days", 0) < st.get("long_of", 0) and "refused" not in err and "allowance" not in err:
                             wait = 15 * 60  # long flights still to fill in and OpenSky has not said stop: carry on soon
+                        elif self.retry_after:
+                            wait = min(ROUND_EVERY, max(300, self.retry_after + 60))  # when OpenSky said the allowance comes back
                 except Exception as exc:  # noqa: BLE001 - tried again next round
                     log.warning("routes flown: %s", exc)
                     self._save_state(error=str(exc)[:300])
@@ -377,38 +395,62 @@ class Collector:
         cut = (today - timedelta(days=min(BACKFILL_DAYS, keep_days) + 1)).isoformat()
         return [d for d in reversed(days_saved()) if d >= cut and has_day(d) and not has_long(d)]
 
-    def listed(self, s: dict) -> list[str]:
+    def listed(self, s: dict) -> list[dict]:
         """The airports asked for their long flights: the busy-hours list (NZ, the large airports of
-        Australia and the UK, the world's busiest)."""
+        Australia and the UK, the world's busiest), the NZ and Australian gateways first."""
         if self.q is None:
             return []
         from worldmodel_api import airbusy
-        return [a["icao"] for a in airbusy.airports(self.q, s)]
+        got = list(airbusy.airports(self.q, s))
+        rank = {c: i for i, c in enumerate(HUBS)}
+        return sorted(got, key=lambda a: rank.get(a["icao"], len(HUBS)))
+
+    @staticmethod
+    def asks(airports: list[dict]) -> list[str]:
+        """The asks for a day, in order: departures from every airport (a long flight between two listed
+        airports is caught where it leaves), and arrivals at NZ and Australian airports too (flights from
+        airports not on the list, such as the Pacific islands)."""
+        out = []
+        for a in airports:
+            out.append(f"{a['icao']}:departure")
+            if a.get("country") in BOTH_WAYS_COUNTRIES or a["icao"] in HUBS:
+                out.append(f"{a['icao']}:arrival")
+        return out
 
     def fill_long_days(self, client: httpx.Client, s: dict, now: float, keep: int) -> str | None:
         if not self.long_wanted(now, keep):
             return None
         try:
-            codes = self.listed(s)
+            airports = self.listed(s)
         except Exception as exc:  # noqa: BLE001 - said in the status
             return f"Long flights not added: the airport list could not be read ({str(exc)[:120]})."
-        if not codes:
+        if not airports:
             return ("Long flights not added: no airports to ask (the airports map layer is not loaded, or the app's "
                     "data was not ready when the collector started; tried again in 15 minutes).")
-        for i, d in enumerate(self.long_wanted(now, keep)):
-            if i > 0 and self.remaining is not None and self.remaining < LOW_CREDITS:
-                return f"Long flights for older days wait: OpenSky's flights allowance is down to {self.remaining} for today."
-            try:
-                self.fill_long(client, d, codes)
-            except Refused as exc:
-                return str(exc)
-            except (httpx.HTTPError, ValueError) as exc:
-                return f"OpenSky did not give an airport's flights for {d} ({str(exc)[:120]}); asked again in a few hours."
+        every = self.asks(airports)
+        hubs = [k for k in every if k.split(":")[0] in HUBS]
+        # first the gateways for every day waiting (newest first), then the rest of the list day by day
+        for upto in (len(hubs), len(every)):
+            for i, d in enumerate(self.long_wanted(now, keep)):
+                if (upto == len(every) and i > 0 and self.remaining is not None and self.remaining < LOW_CREDITS):
+                    return f"Long flights for older days wait: OpenSky's flights allowance is down to {self.remaining} for today."
+                try:
+                    self.fill_long(client, d, every, upto)
+                except Refused as exc:
+                    return str(exc)
+                except (httpx.HTTPError, ValueError) as exc:
+                    return f"OpenSky did not give an airport's flights for {d} ({str(exc)[:120]}); asked again in a few hours."
         return None
 
-    def fill_long(self, client: httpx.Client, d: str, codes: list[str]) -> int:
-        """Each listed airport's departures and arrivals for one UTC day (two asks an airport), kept as
-        they come so a refusal or restart does not ask again; when all are in, added to the day."""
+    def fill_long(self, client: httpx.Client, d: str, every: list[str] | list[dict], upto: int | None = None) -> int:
+        """Asks for one UTC day's departures or arrivals at listed airports ("NZAA:departure", the whole
+        day in one ask), the first `upto` of `every` (all when None). Answers are kept as they come, so a
+        refusal or restart does not ask again, and added to the day after each round (and on a refusal),
+        so what is in shows at once; the day is marked complete when every ask is in."""
+        if every and isinstance(every[0], dict):
+            every = self.asks(every)  # type: ignore[arg-type]
+        every = list(every)  # type: ignore[assignment]
+        upto = len(every) if upto is None else upto
         path = long_path(d)
         state: dict = {"asked": [], "departure": [], "arrival": []}
         if path.exists():
@@ -417,6 +459,8 @@ class Collector:
                     state = {**state, **json.load(fh)}
             except (OSError, ValueError):
                 pass
+        if "base" not in state:  # the day's list before any long flight was added
+            state["base"] = load_day(d) or []
         asked = set(state["asked"])
 
         def keep_state():
@@ -427,43 +471,58 @@ class Collector:
 
         y, m, dd = (int(x) for x in d.split("-"))
         start = int(datetime(y, m, dd, tzinfo=UTC).timestamp())
+        listed = {k.split(":")[0] for k in every if k.endswith(":departure")}
         n = 0
-        self.progress = {"day": d, "asked": len(asked), "of": 2 * len(codes)}
+        self.progress = {"day": d, "asked": len(asked & set(every)), "of": len(every)}
+
+        def merge():
+            done = set(every) <= asked
+            rows = add_long(state["base"], state, start, listed)
+            save_day(d, rows, _type_of(), long=done)
+            state["merged"] = len(state["asked"])
+            if done:
+                path.unlink(missing_ok=True)
+            else:
+                keep_state()
+            with _lock:
+                _route_cache.clear()
+                _day_cache.pop(d, None)
+            return len(rows)
+
         try:
-            for code in codes:
-                for kind in LONG_KINDS:
-                    key = f"{code}:{kind}"
-                    if key in asked:
-                        continue
-                    r = client.get(OPENSKY_AIRPORT.format(kind=kind), headers=self._headers(client),
-                                   params={"airport": code, "begin": start, "end": start + DAY - 1})
-                    left = r.headers.get("X-Rate-Limit-Remaining") if hasattr(r, "headers") else None
-                    if left is not None and str(left).isdigit():
-                        self.remaining = int(left)
-                    if r.status_code in (401, 403, 429):
-                        why = "its daily limit is used up" if r.status_code == 429 else "the API client was refused"
-                        raise Refused(f"OpenSky refused an airport's flights ({r.status_code}: {why}); the long flights are asked again in a few hours.")
-                    if r.status_code != 404:  # 404: no flights
-                        r.raise_for_status()
-                        state[kind].extend(compact(r.json() or []))
-                    state["asked"].append(key)
-                    asked.add(key)
-                    n += 1
-                    self.progress["asked"] = len(asked)
-                    if n % 20 == 0:
-                        keep_state()
-                    time.sleep(ASK_GAP)
+            for key in every[:upto]:
+                if key in asked:
+                    continue
+                code, kind = key.split(":")
+                r = client.get(OPENSKY_AIRPORT.format(kind=kind), headers=self._headers(client),
+                               params={"airport": code, "begin": start, "end": start + DAY - 1})
+                left = r.headers.get("X-Rate-Limit-Remaining") if hasattr(r, "headers") else None
+                if left is not None and str(left).isdigit():
+                    self.remaining = int(left)
+                if r.status_code in (401, 403, 429):
+                    why = "its daily limit is used up" if r.status_code == 429 else "the API client was refused"
+                    wait = _retry_after(r)
+                    self.retry_after = wait
+                    when = f"in about {max(1, round(wait / 60))} min" if wait and wait < 6 * 3600 else "in a few hours"
+                    raise Refused(f"OpenSky refused an airport's flights ({r.status_code}: {why}); the long flights are asked again {when}.")
+                if r.status_code != 404:  # 404: no flights
+                    r.raise_for_status()
+                    state[kind].extend(compact(r.json() or []))
+                state["asked"].append(key)
+                asked.add(key)
+                n += 1
+                self.progress["asked"] = len(asked & set(every))
+                if n % 20 == 0:
+                    keep_state()
+                time.sleep(ASK_GAP)
         finally:
             self.progress = None
             if n:
                 keep_state()
-        rows = add_long(load_day(d) or [], state, start, set(codes))
-        save_day(d, rows, _type_of(), long=True)
-        path.unlink(missing_ok=True)
-        with _lock:
-            _route_cache.clear()
-            _day_cache.pop(d, None)
-        return len(rows)
+                merge()  # what came in shows now, even when OpenSky stopped part way
+        if not n and state["asked"] and state.get("merged") != len(state["asked"]):
+            merge()  # asks kept from before (a refusal, a restart) that were never added to the day
+        return n
 
     def tidy(self, keep_days: int, now: float) -> None:
         cut = (datetime.fromtimestamp(now, UTC).date() - timedelta(days=keep_days)).isoformat()
@@ -711,6 +770,35 @@ def airport(q, code: str, days: int = 7, scope: str = "all") -> dict:
             "departures_per_day": round((counts.get("dep") or 0) / max(1, len(span)), 1),
             "arrivals_per_day": round((counts.get("arr") or 0) / max(1, len(span)), 1),
             "long": sum(1 for d in span if has_long(d))}
+
+
+def airport_more(code: str, days: int = 7, weeks: int = 12) -> dict:
+    """An airport's airlines (by flight number, over the last `days` saved days) and its flights a day
+    week by week (departures plus arrivals in the daily lists, last `weeks` weeks of saved days)."""
+    from worldmodel_api.airlines import AIRLINES
+
+    code = code.upper()
+    span = period(days)
+    got = merged(span) if span else {"pairs": {}}
+    al: Counter = Counter()
+    for k, v in got["pairs"].items():
+        if code in k.split("|"):
+            al.update(v.get("airlines") or {})
+    total = sum(al.values()) or 1
+    n_days = max(1, len(span))
+    airlines = [{"code": c, "name": (AIRLINES.get(c) or [None])[0] or ("Private and other flights" if c == "-" else c),
+                 "per_day": round(n / n_days, 1), "share": round(n / total, 3)} for c, n in al.most_common(10)]
+    daily = []
+    for d in period(weeks * 7):
+        c = (_read(routes_path(d), {}).get("airports") or {}).get(code) or {}
+        daily.append((d, (c.get("dep") or 0) + (c.get("arr") or 0), has_long(d)))
+    weekly = []
+    for i in range(0, len(daily) - len(daily) % 7 if len(daily) >= 7 else len(daily), 7):
+        chunk = daily[len(daily) % 7 + i: len(daily) % 7 + i + 7] if len(daily) >= 7 else daily
+        if chunk:
+            weekly.append({"from": chunk[0][0], "to": chunk[-1][0], "per_day": round(sum(x[1] for x in chunk) / len(chunk), 1),
+                           "complete": all(x[2] for x in chunk)})
+    return {"airlines": airlines, "weekly": weekly}
 
 
 def table(q, country: str | None = None, days: int = 7, compare: str = "4w", limit: int = 200, by: str = "route",
