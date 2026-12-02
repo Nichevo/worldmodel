@@ -781,6 +781,7 @@ class Ships:
         self._port_grid: tuple[float, dict] | None = None
         self.world_note: str | None = None
         self._schedules = None
+        self._services = None
         # Reports read off the connection wait here for the _digest thread. Reading and taking in are
         # apart so slow moments here (saving, a big map or table answer) never stop the reading: when
         # they did, aisstream's pong waited behind unread reports ("1011 keepalive ping timeout") or
@@ -823,6 +824,40 @@ class Ships:
 
             self._schedules = Schedules(self.store.folder)
         return self._schedules
+
+    @property
+    def services(self):
+        """Liner services learned from cargo ships' port calls, and gaps filled in (shipservices.py)."""
+        if self._services is None:
+            from worldmodel_api.shipservices import ServiceBook
+
+            self._services = ServiceBook(self.store.folder)
+        return self._services
+
+    def port_xy(self, port: dict) -> dict | None:
+        """Where a port is (the World Port Index), by its UN/LOCODE or name."""
+        if self.ports_fn is None:
+            return None
+        try:
+            index = self.ports_fn()
+        except Exception:  # noqa: BLE001 - no ports loaded yet
+            return None
+        from worldmodel_api.schedules import _key
+
+        return (index.get("code") or {}).get(_key(port.get("locode"))) or (index.get("name") or {}).get(_key(port.get("name")))
+
+    def start_services(self) -> None:
+        sch = self.schedules
+
+        def calls():
+            with sch.lock:
+                return {m: [dict(c) for c in v] for m, v in sch.calls.items()}
+
+        def details():
+            return {m: {"name": d.get("name"), "imo": d.get("imo")} for m, d in list(self.store.details.items())
+                    if 70 <= (d.get("kind") or 0) <= 79 or m in sch.calls}
+
+        self.services.start(self.settings, lambda: calls() if self.schedules_on() else {}, details, lambda: dict(sch.carrier), self.port_xy)
 
     def schedules_on(self) -> bool:
         return self.collecting() and bool(self.settings().get("ship_schedules", True))
@@ -882,6 +917,7 @@ class Ships:
         self.keeper = threading.Thread(target=self._keep, daemon=True, name="aisstream-keeper")
         self.keeper.start()
         self.schedules.start(self.settings, self.followed_cargo)
+        self.start_services()
         self.ensure_ow()
 
     def followed_cargo(self, days: float = 2) -> list[dict]:

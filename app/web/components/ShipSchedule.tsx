@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
+import { ServicePart } from "@/components/ShipServices";
 
 export type OnTime = "on_time" | "early" | "slipping" | "late" | "none" | "not_tracked";
 const PILL: Record<OnTime, { label: string; color: string }> = {
@@ -149,6 +150,7 @@ export function SchedulePart({ id }: { id: string }) {
           : r.ports.length ? <>{r.ports.join(" → ")} <span className="muted">(learning: the loop shows once the same ports come round twice)</span></>
           : <span className="muted">no port calls seen yet</span>}
       </p>
+      <ServicePart id={id} />
       {s.calls.length > 0 && <details className="small"><summary>Port calls we saw ({s.calls.length})</summary>
         <table className="small"><tbody>{[...s.calls].reverse().map((c) => <tr key={`${c.arrived}`}><td>{[c.port.name, c.port.country].filter(Boolean).join(", ")}</td>
           <td className="muted">{when(c.arrived)} to {c.left ? when(c.left) : "now"}</td></tr>)}</tbody></table></details>}

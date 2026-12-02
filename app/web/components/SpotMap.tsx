@@ -91,6 +91,8 @@ export default function SpotMap({ lon, lat, lines, label, height = 240 }: {
         paint: { "line-color": ["case", ["has", "height_m"], heightColour, ORANGE] as unknown as maplibregl.ExpressionSpecification, "line-width": 2.5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "spot-ahead", type: "line", source: "spot", filter: ["==", ["get", "part"], "ahead"],
         paint: { "line-color": ORANGE, "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } });
+      m.addLayer({ id: "spot-guess", type: "line", source: "spot", filter: ["==", ["get", "part"], "guess"],
+        paint: { "line-color": ORANGE, "line-width": 2, "line-dasharray": [0.6, 2.2], "line-opacity": 0.65 }, layout: { "line-cap": "round" } });
       m.addLayer({ id: "spot-ends", type: "circle", source: "spot", filter: ["==", ["get", "part"], "end"],
         paint: { "circle-radius": 5, "circle-color": cssVar("--surface"), "circle-stroke-color": ORANGE, "circle-stroke-width": 2.5 } });
       m.addLayer({ id: "spot-now", type: "circle", source: "spot", filter: ["==", ["get", "part"], "now"],

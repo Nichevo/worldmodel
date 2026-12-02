@@ -478,6 +478,8 @@ export type Settings = {
   port_lists_fetch: boolean; // read the ports' arrival lists hourly (NZ and Australia)
   carrier_schedules: boolean; // ask Maersk, Hapag-Lloyd and CMA CGM schedules (with their keys)
   schedules_keep_days: number; // days of schedules kept
+  ship_services: boolean; // learn liner services from port calls, fill gaps with estimates
+  services_keep_days: number; // days of port calls kept for learning services
   planes_collect: boolean; // save the planes OpenSky sends the map (var/live/planes)
   planes_world: boolean; // background whole-world plane requests
   routes_flown: boolean; // daily OpenSky list of every flight: routes, plane recent flights, airport busy hours

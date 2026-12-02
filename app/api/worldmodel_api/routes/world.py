@@ -978,7 +978,74 @@ def live_port_history(pid: str, days: float = Query(90, gt=0, le=3650)):
     got = live.SHIPS.schedules.port_history(pid, days, ships)
     if got["port"] is None:
         raise HTTPException(404, "no calls kept for that port")
-    return {**got, "on": live.SHIPS.schedules_on(), "weather": _port_ship_weather(got)}
+    sv = live.SHIPS.services.at_port(got["port"]["id"]) if live.SHIPS.services.services else None
+    return {**got, "on": live.SHIPS.schedules_on(), "weather": _port_ship_weather(got), "services": sv}
+
+
+def _services_on() -> bool:
+    from worldmodel_api import live
+
+    return live.SHIPS.schedules_on() and bool(live.SHIPS.settings().get("ship_services", True))
+
+
+@api.get("/live/services")
+def live_services(q: str = "", grade: Literal["", "Weak", "Fair", "Strong"] = "", old: bool = False):
+    """The liner services learned from the port calls we saw (shipservices.py): each loop of ports in
+    order, how often a ship comes, the typical stay in each port and days between them, the ships on
+    it and a strict grade (Strong, Fair, Weak). `grade` keeps that grade and better; `old` adds the
+    services no ship has sailed lately."""
+    from worldmodel_api import live
+
+    return {**live.SHIPS.services.table(q, grade, old), "on": _services_on()}
+
+
+@api.get("/live/services/{sid}")
+def live_service(sid: str):
+    """One learned service, with the way by sea round its loop for the map."""
+    from worldmodel_api import live
+    from worldmodel_api.seapath import sea_path
+
+    if not re.fullmatch(r"S[0-9A-F]{8}", sid):
+        raise HTTPException(400, "a service id is S and 8 letters or digits")
+    book = live.SHIPS.services
+    s = book.services.get(sid)
+    if not s:
+        raise HTTPException(404, "no such service learned (yet)")
+    out = book.public(s)
+    lines = []
+    ps = [p for p in out["ports"] if p.get("lon") is not None]
+    for a, b in zip(ps, ps[1:] + ps[:1]):
+        sp = sea_path(a["lon"], a["lat"], b["lon"], b["lat"]) if a is not b else None
+        lines.append(sp["coords"] if sp else [[a["lon"], a["lat"]], [b["lon"], b["lat"]]])
+    return {**out, "lines": lines}
+
+
+@api.get("/live/ships/services/{mmsi}")
+def live_ship_services(mmsi: int):
+    """A cargo ship's learned service, the calls it probably made where we didn't hear it, and its
+    likely next calls: all estimated, each with a chance."""
+    from worldmodel_api import live
+
+    return {**live.SHIPS.services.ship(mmsi), "on": _services_on()}
+
+
+@api.post("/live/services/learn")
+def live_services_learn():
+    """Learn the services again now from the calls kept (it runs by itself every 6 hours)."""
+    from worldmodel_api import live
+
+    if not _services_on():
+        raise HTTPException(409, "Ship services are off, or ships or schedules aren't being kept (Settings > Transport).")
+    sh = live.SHIPS
+    book = sh.services
+    with sh.schedules.lock:
+        calls = {m: [dict(c) for c in v] for m, v in sh.schedules.calls.items()}
+    added = book.take_calls(calls, sh.port_xy)
+    book.forget_old(int(sh.settings().get("services_keep_days") or 1095))
+    details = {m: {"name": d.get("name"), "imo": d.get("imo")} for m, d in list(sh.store.details.items()) if m in book.log}
+    got = book.learn(details, dict(sh.schedules.carrier))
+    book.save()
+    return {**got, "added": added}
 
 
 def _port_ship_weather(got: dict) -> dict | None:
