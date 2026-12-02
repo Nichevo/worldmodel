@@ -331,17 +331,111 @@ def _port_names(q: Q) -> dict[str, str]:
     return {f["properties"].get("id"): f["properties"].get("name") for f in json.loads(row[0]["geojson"])["features"]}
 
 
+def _airport_names(q: Q) -> dict[str, dict]:
+    """OurAirports' name, IATA code and city by ICAO code (the airports map layer); empty when not loaded."""
+    try:
+        from worldmodel_api.flightlists import _airports
+        return _airports(q)
+    except Exception:  # noqa: BLE001 - no airports layer: Eurostat's own names are used
+        return {}
+
+
 def top_airports(q: Q, entity: str | None = None, limit: int = 15) -> list[dict]:
     if not _has(q, "airport_traffic"):
         return []
-    where, params = "passengers IS NOT NULL", []
+    where, params = "passengers > 0", []
     if entity:
         where += " AND entity_id = ?"
         params.append(entity)
     got = q(f"""SELECT airport, any_value(name) AS name, any_value(entity_id) AS entity_id, max(year) AS year,
                        arg_max(passengers, year) AS passengers, arg_max(freight_t, year) AS freight_t
-                FROM airport_traffic WHERE {where} GROUP BY 1 ORDER BY passengers DESC LIMIT {int(limit)}""", params)
+                FROM airport_traffic WHERE {where} GROUP BY 1 ORDER BY 5 DESC LIMIT {int(limit)}""", params)
+    names = _airport_names(q)
+    for r in got:
+        ap = names.get(str(r["airport"]).upper())
+        if ap and ap.get("name"):
+            r["name"] = ap["name"]
     return got
+
+
+AIRPORT_SORTS = {"passengers": "passengers", "freight": "freight_t", "flights": "flights", "growth": "change",
+                 "recovery": "vs_2019", "international": "intl_share"}
+AIRPORT_SIZES = {"any": 0, "1m": 1e6, "5m": 5e6, "10m": 1e7, "25m": 2.5e7, "50m": 5e7}
+
+
+def _place_members(q: Q, place: str) -> list[str]:
+    """A country, or the countries in a group (continent, region, bloc...), as entity ids."""
+    got = q("""WITH RECURSIVE m(id, depth) AS (SELECT ?::VARCHAR, 0
+                 UNION SELECT s.member_id, m.depth + 1 FROM memberships s JOIN m ON s.group_id = m.id
+                 WHERE s.valid_to IS NULL AND m.depth < 3)
+               SELECT DISTINCT id FROM m""", [place]) if _has(q, "memberships") else [{"id": place}]
+    return [r["id"] for r in got]
+
+
+def airports_table(q: Q, place: str | None = None, year: int | None = None, sort: str = "passengers",
+                   size: str = "any", limit: int = 50, flights_now: Callable[[], dict[str, float]] | None = None) -> dict:
+    """The busiest airports, with filters: a country or group (place), one year or each airport's
+    latest (year), what to rank by (sort: passengers, freight, flights, growth on the year before,
+    recovery against 2019, international share), a smallest size in passengers a year (size).
+    Each row: name, IATA, city, country, year, passengers, change on the year before and on 2019,
+    international share, freight, passenger flights a day and passengers a flight (where the
+    source gives flights), and flights a day now from OpenSky's daily lists (flights_now)."""
+    empty = {"rows": [], "years": [], "places": [], "total": 0, "sort": sort, "size": size, "year": year, "place": place,
+             "has": {}}
+    if not _has(q, "airport_traffic"):
+        return empty
+    where, params = ["passengers > 0"], []
+    if place:
+        members = _place_members(q, place)
+        where.append(f"entity_id IN ({', '.join('?' * len(members))})")
+        params += members
+    if year:
+        where.append("year = ?")
+        params.append(int(year))
+    min_pax = AIRPORT_SIZES.get(size, 0)
+    order = AIRPORT_SORTS.get(sort, "passengers")
+    base = f"""WITH t AS (SELECT * FROM airport_traffic WHERE passengers > 0),
+        pick AS (SELECT * FROM t WHERE {' AND '.join(where)}
+                 QUALIFY row_number() OVER (PARTITION BY airport ORDER BY year DESC) = 1),
+        r AS (SELECT p.airport, p.name, p.entity_id, p.year, p.passengers, p.freight_t, p.flights,
+                     p.intl_passengers / p.passengers AS intl_share,
+                     p.passengers / b.passengers - 1 AS change, p.passengers / c.passengers - 1 AS vs_2019
+              FROM pick p
+              LEFT JOIN t b ON b.airport = p.airport AND b.year = p.year - 1
+              LEFT JOIN t c ON c.airport = p.airport AND c.year = 2019 AND p.year > 2019
+              WHERE p.passengers >= ?)"""
+    got = q(f"""{base} SELECT r.*, e.short_name AS country, count(*) OVER () AS total FROM r
+                LEFT JOIN entities e ON e.entity_id = r.entity_id
+                ORDER BY {order} DESC NULLS LAST, passengers DESC LIMIT {int(limit)}""", params + [min_pax])
+    names = _airport_names(q)
+    now = {}
+    if flights_now:
+        try:
+            now = flights_now() or {}
+        except Exception:  # noqa: BLE001 - no OpenSky lists saved
+            now = {}
+    rows = []
+    for r in got:
+        ap = names.get(str(r["airport"]).upper()) or {}
+        fl = r["flights"]
+        rows.append({"airport": r["airport"], "iata": ap.get("iata"), "name": ap.get("name") or r["name"] or r["airport"],
+                     "city": ap.get("city"), "entity_id": r["entity_id"], "country": r["country"], "year": r["year"],
+                     "passengers": r["passengers"], "change": r["change"], "vs_2019": r["vs_2019"], "intl_share": r["intl_share"],
+                     "freight_t": r["freight_t"], "flights_day": fl / 365 if fl else None,
+                     "per_flight": r["passengers"] / fl if fl else None,
+                     "now_day": now.get(str(r["airport"]).upper())})
+    years = [r["year"] for r in q("SELECT DISTINCT year FROM airport_traffic WHERE passengers > 0 ORDER BY year DESC", [])]
+    places = q("""WITH c AS (SELECT entity_id, count(DISTINCT airport) AS n FROM airport_traffic
+                             WHERE passengers > 0 AND entity_id IS NOT NULL GROUP BY 1)
+                  SELECT c.entity_id AS id, e.short_name AS name, 'country' AS type, c.n FROM c JOIN entities e USING (entity_id)
+                  UNION ALL
+                  SELECT m.group_id, any_value(g.short_name), any_value(g.type), sum(c.n) FROM c
+                  JOIN memberships m ON m.member_id = c.entity_id AND m.valid_to IS NULL
+                  JOIN entities g ON g.entity_id = m.group_id AND g.type IN ('continent', 'subregion', 'intermediate_region', 'bloc', 'alliance', 'group')
+                  GROUP BY 1 ORDER BY 3, 2""", []) if _has(q, "memberships") else []
+    has = {k: any(r[k] is not None for r in rows) for k in ("freight_t", "flights_day", "intl_share", "change", "vs_2019", "now_day")}
+    return {"rows": rows, "years": years, "places": places, "total": got[0]["total"] if got else 0, "sort": sort,
+            "size": size, "year": year, "place": place, "has": has}
 
 
 def _geo_counts(q: Q) -> dict[str, int]:
