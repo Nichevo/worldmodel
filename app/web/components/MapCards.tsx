@@ -369,7 +369,7 @@ function WeekBars({ weeks }: { weeks: { from: string; per_day: number; complete:
   return (
     <div className="mc-years" role="img" aria-label="Flights a day, week by week" style={{ height: 60 }}>
       {weeks.map((w) => (
-        <div key={w.from} title={`Week from ${w.from}: ${w.per_day} flights a day${w.complete ? "" : " (long flights not all in yet)"}`}>
+        <div key={w.from} title={`Week from ${w.from}: ${w.per_day} take-offs and landings a day${w.complete ? "" : " (not all filled in yet: reads low)"}`}>
           <b>{Math.round(w.per_day)}</b><i style={{ height: `${Math.max(3, (100 * w.per_day) / top)}%`, opacity: w.complete ? 1 : 0.45 }} />
           <span>{w.from.slice(8)}/{w.from.slice(5, 7)}</span></div>))}
     </div>
@@ -386,7 +386,9 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
   if (!c) return <p className="small error">Could not ask the server about this airport{got.error ? `: ${got.error}` : ""}.</p>;
   const b = c.busy, r = c.routes, ys = c.years.filter((y) => typeof y.passengers === "number") as { year: number; passengers: number }[];
   const last = ys[ys.length - 1], prev = ys[ys.length - 2];
-  const perDay = b?.per_day ?? (r ? r.departures_per_day + r.arrivals_per_day : null);
+  // Take-offs plus landings a day: from the routes flown over the last 7 days when kept (the fullest count),
+  // else the busy-hours count over 4 weeks. Every figure on the card counts both, so they add up.
+  const perDay = r ? r.departures_per_day + r.arrivals_per_day : b?.per_day ?? null;
   const wk = r?.weekly ?? [];
   const weekChange = wk.length >= 5 && wk[wk.length - 5].per_day > 0 && wk[wk.length - 1].complete === wk[wk.length - 5].complete
     ? 100 * (wk[wk.length - 1].per_day / (wk.slice(-5, -1).reduce((t, w) => t + w.per_day, 0) / 4) - 1) : null;
@@ -400,26 +402,26 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
       <div className="mc-head"><span className="muted small">{codes.join(" · ")}{p.city ? `, ${String(p.city)}` : ""}</span>
         {b?.use != null && <span className={`mc-badge ${b.use >= 90 ? "bad" : "plain"}`}>busiest hour {b.use}% of its {b.against === "limit" ? "limit" : "record"}</span>}</div>
       <div className="mc-tiles">
-        {perDay != null && <div><b>{n0(perDay)}</b><span>flights a day{b ? ", last 4 weeks" : r ? `, last ${r.days} days` : ""}
+        {perDay != null && <div><b>{n0(perDay)}</b><span>take-offs and landings a day{r ? ` (${n0(r.departures_per_day)} leaving), last ${r.days} days` : ", last 4 weeks"}
           {weekChange != null && <>, <span className={tone(weekChange)}>{pct(weekChange)}</span> on 4 weeks before</>}</span></div>}
         {r?.international_per_day != null && r.domestic_per_day != null && (r.international_per_day + r.domestic_per_day) > 0 && (
           <div><b style={{ color: ROUTE_INTL }}>{Math.round((100 * r.international_per_day) / (r.international_per_day + r.domestic_per_day))}%</b>
-            <span>international ({n0(r.international_per_day)} a day, {r.international_routes ?? 0} routes)</span></div>)}
-        {b?.peak_flights != null && <div><b>{n0(b.peak_flights)}</b><span>at its busiest hour{b.peak_hour != null ? `, ${String(b.peak_hour).padStart(2, "0")}:00` : ""}</span></div>}
+            <span>international ({n0(r.international_per_day)} take-offs and landings a day, {r.international_routes ?? 0} routes)</span></div>)}
+        {b?.peak_flights != null && <div><b>{n0(b.peak_flights)}</b><span>take-offs and landings at its busiest hour{b.peak_hour != null ? `, ${String(b.peak_hour).padStart(2, "0")}:00` : ""}</span></div>}
         {last && <div><b>{compact(last.passengers)}</b><span>passengers {last.year}{prev && prev.passengers ? <>, <span className={tone(100 * (last.passengers / prev.passengers - 1))}>{pct(100 * (last.passengers / prev.passengers - 1))}</span></> : null}</span></div>}
         {b && <div><b>{b.curfew ? "Yes" : "None"}</b><span>{b.curfew ? `curfew ${b.curfew}` : "curfew"}</span></div>}
         {b && (b.gates || b.stands) ? <div><b>{n0(b.gates ?? null)}{b.stands ? <small>/ {n0(b.stands)}</small> : null}</b><span>gates / stands (OpenStreetMap)</span></div> : null}
       </div>
       {b?.hours && b.hours.some((h) => (h ?? 0) > 0) && (
-        <Fold title="Busy hours" side={`weekdays, local time${b.hourly_limit ? `, limit ${b.hourly_limit} an hour` : b.record_hour ? `, record ${b.record_hour} an hour` : ""}`} open>
+        <Fold title="Busy hours" side={`take-offs and landings each hour, weekdays, last 4 weeks, local time${b.hourly_limit ? `, limit ${b.hourly_limit} an hour` : b.record_hour ? `, record ${b.record_hour} an hour` : ""}`} open>
           <HourStrip hours={b.hours} curfew={b.curfew_hours} limit={b.hourly_limit} peak={b.peak_hour} />
           {(b.slot_level || b.annual_limit) && <p className="caption" style={{ margin: "2px 0 0" }}>
             {b.slot_level ? `Slot level ${b.slot_level}` : ""}{b.slot_level && b.annual_limit ? " · " : ""}{b.annual_limit ? `cap ${compact(b.annual_limit)} a year` : ""}</p>}
         </Fold>)}
       {r?.weekly && r.weekly.length > 1 && (
-        <Fold title="Week by week" side="flights a day" open>
+        <Fold title="Week by week" side="take-offs and landings a day" open>
           <WeekBars weeks={r.weekly} />
-          {r.weekly.some((w) => !w.complete) && <p className="caption" style={{ margin: 0 }}>Paler weeks: long flights (over two hours) not all added yet.</p>}
+          {r.weekly.some((w) => !w.complete) && <p className="caption" style={{ margin: 0 }}>Paler weeks: not all filled in yet, so they miss flights over two hours and some that crossed an even hour (UTC), and read low.</p>}
         </Fold>)}
       {ys.length > 1 && <Fold title="Passengers each year" side={last ? `${compact(last.passengers)} in ${last.year}` : undefined}>
         <YearBars years={ys.map((y) => ({ year: y.year, v: y.passengers }))} label={`${name}: passengers each year`} /></Fold>}
@@ -431,15 +433,16 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
             <Bars colour="var(--place-airport)" rows={rows(r.destinations)} />
           </Fold>);
         return (<>
-          {!!r.international?.length && <Fold title="International" side={`${(r.international_per_day ?? 0).toFixed(r.international_per_day! < 10 ? 1 : 0)} flights a day`} open>
+          {!!r.international?.length && <Fold title="International" side={`${(r.international_per_day ?? 0).toFixed(r.international_per_day! < 10 ? 1 : 0)} take-offs and landings a day`} open>
             <Bars colour={ROUTE_INTL} rows={rows(r.international)} /></Fold>}
-          {!!r.domestic?.length && <Fold title="Domestic" side={`${(r.domestic_per_day ?? 0).toFixed(r.domestic_per_day! < 10 ? 1 : 0)} flights a day`} open>
+          {!!r.domestic?.length && <Fold title="Domestic" side={`${(r.domestic_per_day ?? 0).toFixed(r.domestic_per_day! < 10 ? 1 : 0)} take-offs and landings a day`} open>
             <Bars colour={ROUTE_DOMESTIC} rows={rows(r.domestic)} /></Fold>}
-          {r.long != null && r.long < r.days && <p className="caption" style={{ margin: "2px 0" }}>Long flights (over two hours) are in {r.long} of the {r.days} days so far.</p>}
+          <p className="caption" style={{ margin: "2px 0" }}>Both ways: a flight out to a place and one back count as two. Last {r.days} days.
+            {r.long != null && r.long < r.days ? ` ${r.long} of these days are fully filled in so far.` : ""}</p>
         </>);
       })()}
       {!!r?.airlines?.length && (
-        <Fold title="Airlines" side="flights a day, by flight number" open>
+        <Fold title="Airlines" side="take-offs and landings a day, by flight number" open>
           <Bars rows={r.airlines.map((a) => ({ key: a.code, label: a.code === "-" ? a.name : `${a.name} (${a.code})`, v: a.per_day, text: a.per_day.toFixed(a.per_day < 10 ? 1 : 0) }))} />
         </Fold>)}
       {c.delays?.europe && (
@@ -464,7 +467,7 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
         <a href={`/transport?tab=routes&airport=${encodeURIComponent(String(p.icao ?? codes[0]))}`}>Routes flown</a>
         {typeof p.country === "string" && /^[A-Z]{3}$/.test(p.country) && <a href={`/layers/airports?country=${p.country}`}>All airports in {p.country}</a>}
         <AskButton title={`${name} (airport)`} parts={() => [{ key: "airport", kind: "data", label: `${name} airport card`, text: [
-          perDay != null ? `${name}: ${perDay} flights a day` : name, b?.use != null ? `Busiest hour ${b.peak_flights} flights, ${b.use}% of its ${b.against}` : "",
+          perDay != null ? `${name}: ${perDay} take-offs and landings a day` : name, b?.use != null ? `Busiest hour ${b.peak_flights} flights, ${b.use}% of its ${b.against}` : "",
           last ? `Passengers ${last.year}: ${last.passengers}` : "", r ? `Top routes: ${r.destinations.map((d) => `${d.name} ${d.per_day}/day`).join(", ")}` : "",
           r?.international?.length ? `Top international routes: ${r.international.map((d) => `${d.name} ${d.per_day}/day`).join(", ")}` : "",
           r?.domestic_per_day != null ? `Domestic ${r.domestic_per_day}/day, international ${r.international_per_day}/day` : "",
