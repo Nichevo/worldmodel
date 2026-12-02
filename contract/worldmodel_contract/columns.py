@@ -242,6 +242,8 @@ TABLE_NOTES: dict[str, dict[str, tuple[str, str]]] = {
         "airport": ("Airport", "ICAO code where known"),
         "passengers": ("Passengers a year", "people"),
         "freight_t": ("Freight and mail a year", "tonnes"),
+        "intl_passengers": ("Passengers on international flights a year", "people"),
+        "flights": ("Commercial passenger flights a year (take-offs and landings)", "flights"),
     },
     "crowd_questions": {
         "site": ("polymarket, metaculus or manifold", ""),

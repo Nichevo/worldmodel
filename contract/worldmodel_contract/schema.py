@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.19.0"
+SCHEMA_VERSION = "1.20.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -393,10 +393,12 @@ TABLES: dict[str, Table] = {
             "before 1.19.0."),
         Table("airport_traffic", {
             "airport": "VARCHAR", "name": "VARCHAR", "entity_id": "VARCHAR", "year": "INTEGER", "passengers": "DOUBLE",
-            "freight_t": "DOUBLE", "source_id": "VARCHAR", "vintage": "VARCHAR",
+            "freight_t": "DOUBLE", "intl_passengers": "DOUBLE", "flights": "DOUBLE", "source_id": "VARCHAR", "vintage": "VARCHAR",
         }, ("airport", "year"),
             "Passengers and freight a year at each airport (Eurostat; files saved by hand for other countries). "
-            "airport is the ICAO code where known. Absent before 1.10.0."),
+            "airport is the ICAO code where known. intl_passengers is the passengers on international flights and "
+            "flights the commercial passenger flights (take-offs and landings) a year; both empty before 1.20.0. "
+            "Absent before 1.10.0."),
         Table("crowd_questions", {
             "question_key": "VARCHAR", "site": "VARCHAR", "site_id": "VARCHAR", "title": "VARCHAR", "url": "VARCHAR",
             "kind": "VARCHAR", "category": "VARCHAR", "countries": "VARCHAR", "indicator_id": "VARCHAR",

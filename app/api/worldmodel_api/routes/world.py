@@ -357,6 +357,27 @@ def transport_pressure_map(end: date | None = Query(None, description="look back
     return Response(json.dumps(data, separators=(",", ":"), default=str), media_type="application/geo+json")
 
 
+def _flights_now() -> dict[str, float]:
+    """Flights a day (take-offs and landings) at each airport over the last 7 days saved from OpenSky."""
+    from worldmodel_api import flightlists
+    span = flightlists.period(7)
+    if not span:
+        return {}
+    got = flightlists.merged(span)["airports"]
+    return {k: round(((c.get("dep") or 0) + (c.get("arr") or 0)) / len(span), 1) for k, c in got.items()}
+
+
+@api.get("/transport/airports")
+def transport_airports(place: str | None = Query(None, description="a country or group entity id"),
+                       year: int | None = Query(None, description="one year; empty for each airport's latest"),
+                       sort: Literal["passengers", "freight", "flights", "growth", "recovery", "international"] = "passengers",
+                       size: Literal["any", "1m", "5m", "10m", "25m", "50m"] = "any",
+                       limit: int = Query(50, ge=1, le=500)):
+    """The busiest airports with filters: passengers, change on the year before and on 2019,
+    international share, freight, passenger flights a day, and flights a day now (OpenSky)."""
+    return transport.airports_table(rows, place, year, sort, size, limit, _flights_now)
+
+
 @api.get("/transport/airport")
 def transport_airport(code: list[str] = Query(..., description="the airport's ICAO and IATA codes")):
     """One airport's passengers and freight each year (for the map's airport card)."""

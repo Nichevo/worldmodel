@@ -223,7 +223,7 @@ HISTORY_COLUMNS = {
     },
     "airport_traffic": {
         "source_id": "VARCHAR", "vintage": "VARCHAR", "airport": "VARCHAR", "name": "VARCHAR", "country_code": "VARCHAR",
-        "year": "INTEGER", "passengers": "DOUBLE", "freight_t": "DOUBLE",
+        "year": "INTEGER", "passengers": "DOUBLE", "freight_t": "DOUBLE", "intl_passengers": "DOUBLE", "flights": "DOUBLE",
     },
 }
 

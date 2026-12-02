@@ -3,8 +3,14 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
-## Unreleased (no schema change)
+## 1.20.0 (2026-12-02)
 
+- `airport_traffic` gains `intl_passengers` (passengers on international flights) and `flights`
+  (commercial passenger flights a year, take-offs and landings), from Eurostat and from files
+  saved by hand that have them; empty in warehouses built before 1.20.0.
+- airport_traffic stage_version 2: Eurostat figures are now the total over all types of
+  schedule (each airport-year used to keep the 'unknown schedule' cell, nearly always 0), and
+  `name` is filled from Eurostat's airport labels.
 - `transport.yaml` gains `lane_watch`: the main sea lanes, the way round each one and words that
   match crowd questions, for Sea lane watch.
 - New settings `risk_watch` and `risk_watch_forecast` (Port watch and Sea lane watch).

@@ -13,6 +13,7 @@ import TransportCard, { AccidentList } from "@/components/TransportCard";
 import WorldMap from "@/components/WorldMap";
 import { RoutesTable } from "@/components/Routes";
 import CongestionView from "@/components/Congestion";
+import BusiestAirports from "@/components/BusiestAirports";
 import { GoodsView } from "@/components/GoodsByPort";
 import { BiggestHits, Patterns, PressureMapWeeks, PressureView } from "@/components/PortPressure";
 import { CausesCard, StrikeWatchView } from "@/components/PortCauses";
@@ -164,13 +165,7 @@ function TransportView() {
           {tab === "strikes" ? (settings.strike_watch ? <StrikeWatchView />
             : <div className="card"><p className="small">Strike watch is off in <Link href="/settings">Settings</Link> &gt; Transport.</p></div>) : null}
           {tab === "goods" ? <GoodsView initial={params.get("port") ?? undefined} /> : null}
-          {tab === "air" && p.airports.length ? (
-            <div className="card"><h3>Busiest airports stored</h3><table className="small"><thead><tr><th>Airport</th><th className="num">Passengers</th><th className="num">Freight (t)</th><th className="num">Year</th></tr></thead>
-              <tbody>{p.airports.map((a) => (
-                <tr key={a.airport}><td>{a.name ?? a.airport} <span className="muted">{a.airport}</span></td><td className="num">{a.passengers ? compact(a.passengers) : ""}</td>
-                  <td className="num">{a.freight_t ? compact(a.freight_t) : ""}</td><td className="num muted">{a.year}</td></tr>))}</tbody></table>
-              <p className="caption">Eurostat for Europe; other countries from files saved by hand (Australia BITRE, UK CAA, US BTS, New Zealand airports).</p></div>
-          ) : null}
+          {tab === "air" ? <BusiestAirports /> : null}
           {tab === "networks" ? (
             <div className="card"><h3>Cables and pipelines cut</h3><NatureEvents events={p.infrastructure.filter((e) => ["cable", "power_cable", "pipeline", "oil", "gas"].includes(e.subkind ?? ""))} />
               <p className="caption">Loaded: {p.loaded.cables ?? 0} cables, {p.loaded.gas_pipelines ?? 0} gas and {p.loaded.oil_pipelines ?? 0} oil pipeline routes,

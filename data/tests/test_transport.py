@@ -164,7 +164,11 @@ def test_airport_and_river_traffic(built):
     _, con = built
     at = {(r[0], r[1]): (r[2], r[3], r[4]) for r in con.execute(
         "SELECT airport, year, entity_id, passengers, freight_t FROM airport_traffic").fetchall()}
-    assert at[("EDDF", 2024)] == ("DEU", 61600000, 2000000)
+    assert at[("EDDF", 2024)] == ("DEU", 61600000, 2000000)  # the all-schedules total, not the 'unknown schedule' 0
+    more = {(r[0], r[1]): r[2:] for r in con.execute(
+        "SELECT airport, year, name, intl_passengers, flights FROM airport_traffic").fetchall()}
+    assert more[("LFPG", 2024)] == ("Paris-Charles de Gaulle", 63270000, 434000)
+    assert more[("EDDF", 2023)] == ("Frankfurt/Main", 53460000, None)
     assert at[("NZAA", 2024)][:2] == ("NZL", 18500000)
     assert _vals(con, "inland_waterway_freight", "DEU")[2023] == 172000 * 1000
     assert _vals(con, "inland_waterway_freight", "NLD")[2023] == 340000 * 1000
