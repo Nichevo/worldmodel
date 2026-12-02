@@ -772,6 +772,35 @@ def airport(q, code: str, days: int = 7, scope: str = "all") -> dict:
             "long": sum(1 for d in span if has_long(d))}
 
 
+def airport_more(code: str, days: int = 7, weeks: int = 12) -> dict:
+    """An airport's airlines (by flight number, over the last `days` saved days) and its flights a day
+    week by week (departures plus arrivals in the daily lists, last `weeks` weeks of saved days)."""
+    from worldmodel_api.airlines import AIRLINES
+
+    code = code.upper()
+    span = period(days)
+    got = merged(span) if span else {"pairs": {}}
+    al: Counter = Counter()
+    for k, v in got["pairs"].items():
+        if code in k.split("|"):
+            al.update(v.get("airlines") or {})
+    total = sum(al.values()) or 1
+    n_days = max(1, len(span))
+    airlines = [{"code": c, "name": (AIRLINES.get(c) or [None])[0] or ("Private and other flights" if c == "-" else c),
+                 "per_day": round(n / n_days, 1), "share": round(n / total, 3)} for c, n in al.most_common(10)]
+    daily = []
+    for d in period(weeks * 7):
+        c = (_read(routes_path(d), {}).get("airports") or {}).get(code) or {}
+        daily.append((d, (c.get("dep") or 0) + (c.get("arr") or 0), has_long(d)))
+    weekly = []
+    for i in range(0, len(daily) - len(daily) % 7 if len(daily) >= 7 else len(daily), 7):
+        chunk = daily[len(daily) % 7 + i: len(daily) % 7 + i + 7] if len(daily) >= 7 else daily
+        if chunk:
+            weekly.append({"from": chunk[0][0], "to": chunk[-1][0], "per_day": round(sum(x[1] for x in chunk) / len(chunk), 1),
+                           "complete": all(x[2] for x in chunk)})
+    return {"airlines": airlines, "weekly": weekly}
+
+
 def table(q, country: str | None = None, days: int = 7, compare: str = "4w", limit: int = 200, by: str = "route",
           scope: str = "all") -> dict:
     """Busiest routes (or country pairs), flights a day now against before: the 4 weeks before, or a year ago.

@@ -30,7 +30,8 @@ import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipsAtQ
 import { LIVE_CACHE_MAX_AGE_MS, readLast, saveLast, withLast } from "@/lib/liveCache";
 import { PlanePhotos } from "./PlanePhotos";
 import HistoricCard from "./HistoricCard";
-import { PlaneCard, ShipCard, type Plane } from "@/components/LiveTables";
+import { AirlineLogo, PlaneCard, PlaneFlag, ShipCard, type Plane } from "@/components/LiveTables";
+import FlightProfile from "@/components/FlightProfile";
 import { AirportRoutesCard, RouteCard, RoutesBar } from "@/components/Routes";
 import { AirportCard, ChokepointCard, CityCard, DotCard, NextPortNote, PlaneNote, PortCard } from "@/components/MapCards";
 import { setRoutesOpts } from "@/lib/routes";
@@ -380,12 +381,16 @@ export default function WorldMap({
       const detail = plane
         ? { kind: "plane" as const, id: String(p.id), plane: { ...p, id: String(p.id), lat: at.lat, lon: at.lng } as unknown as Plane }
         : { kind: "ship" as const, id: String(p.id) };
-      setInfo({ layer, title, lines: [...head, "Finding where from and to…"], links, detail });
+      setInfo({ layer, title, lines: [...head, "Finding where from and to…"], links, detail,
+        ...(plane ? { badges: { flag: p.flag ? String(p.flag) : null, country: p.country ? String(p.country) : null,
+          airline: p.airline_code ? String(p.airline_code) : null, airlineName: p.airline ? String(p.airline) : null } } : {}) });
       const ask = plane ? planeJourney(String(p.id), p.callsign ? String(p.callsign) : null, at.lng, at.lat) : shipJourney(String(p.id));
       ask.then((j) => {
         drawJourney.current(journeyLines(j, at, plane));
         setInfo((cur) => (cur && cur.title === title ? { ...cur, lines: [...head, ...journeyText(j, plane), ...(plane ? nowText(j.now) : [])],
           ...(plane ? { photo: { id: String(p.id), reg: j.aircraft?.registration ?? (p.reg ? String(p.reg) : null) } } : {}),
+          ...(plane && j.profile?.length ? { profile: { rows: j.profile, from: j.profile_from ?? null } } : {}),
+          ...(plane && j.airline && !cur.badges?.airline ? { badges: { ...cur.badges, airline: j.airline.code, airlineName: j.airline.name } } : {}),
           ...(plane ? { planeNote: { callsign: p.callsign ? String(p.callsign).trim() : null,
             dest: (() => { const r = j.route?.airports ?? []; const d = r.length >= 2 ? r[r.length - 1] : null; return d ? { lat: d.lat, lon: d.lon, name: d.city ?? d.name } : null; })() } } : {}),
           ...(!plane && j.port && typeof j.port.lat === "number" && typeof j.port.lon === "number"
@@ -1682,7 +1687,9 @@ export default function WorldMap({
         {full?.kind === "plane" && <PlaneCard id={full.id} plane={full.plane} onClose={() => setFull(null)} />}
         {info && (
           <div className="map-info" role="dialog" aria-label={info.title}>
-            <div className="row"><b>{info.title}</b><span className="spacer" />
+            <div className="row">{info.badges && <span style={{ display: "inline-flex", alignItems: "center" }}>
+                <PlaneFlag code={info.badges.flag} title={info.badges.country} /><AirlineLogo code={info.badges.airline} size={22} /></span>}
+              <b>{info.title}</b><span className="spacer" />
               {info.detail && <button className="small" onClick={() => setFull(info.detail ?? null)} title="Everything about it: size, containers, where it fits, schedule, owner, flights">Details</button>}
               <button className="close-x" onClick={() => setInfo(null)} aria-label="Close" title="Close">×</button></div>
             {info.loading ? <p className="small muted">Loading…</p> : (
@@ -1707,6 +1714,7 @@ export default function WorldMap({
                 {info.chokepoint && <ChokepointCard key={info.chokepoint.id} id={info.chokepoint.id} name={info.chokepoint.name} />}
                 {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
+                {info.profile && <FlightProfile rows={info.profile.rows} from={info.profile.from} />}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
                 {info.dot && <DotCard key={`${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
                 {info.planeNote && <PlaneNote key={info.title} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
@@ -1980,6 +1988,8 @@ type FeatureInfo = {
   nextPort?: { lat: number; lon: number; name: string | null; ship: string }; // a clicked ship: the port it is heading to
   detail?: { kind: "ship" | "plane"; id: string; plane?: Plane }; // the Details button opens the full card
   photo?: { id: string; reg?: string | null }; // a clicked plane's photos
+  badges?: { flag?: string | null; country?: string | null; airline?: string | null; airlineName?: string | null }; // a plane's flag and airline logo
+  profile?: { rows: [number, number | null, number | null][]; from?: string | null }; // a plane's height and speed this journey
   historic?: string; // a clicked castle or historic place: its own card
   route?: { a: string; b: string }; // a clicked route flown
   airport?: string; // a clicked airport on Routes flown: where its flights go

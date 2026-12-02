@@ -78,6 +78,7 @@ export function usePlaneStatus(on: boolean): PlaneStatus | null {
 type Place = { name: string | null; lon: number; lat: number; iata?: string | null; icao?: string | null; city?: string | null; country?: string | null; locode?: string | null };
 export type Journey = {
   track: (GeoJSON.FeatureCollection & { from?: number | null; points?: number }) | null;
+  profile?: [number, number | null, number | null][] | null; profile_from?: "saved" | null; // a plane: [time, height m, speed km/h]
   // ships
   destination?: string | null; eta?: string | null; port?: Place | null; note?: string | null;
   port_by?: "typed" | "booking" | null; left_typed?: Place | null; booked?: { port: string | null; arrival: number | null } | null;

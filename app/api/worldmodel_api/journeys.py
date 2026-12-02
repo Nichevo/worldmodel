@@ -297,6 +297,16 @@ def plane_journey(q: Q, auth: Callable[[httpx.Client], dict], icao24: str, calls
         if saved:
             out["track"] = saved
             out["note"] = ((out.get("note") or "") + " The path drawn is from the positions saved here.").strip()
+    if store is not None:  # the positions saved here carry the speed the plane reported: used when there are enough
+        try:
+            since = (out.get("track") or {}).get("from") or time.time() - 6 * 3600
+            saved_p = [[t, None if a is None else round(a), None if v is None else round(v)]
+                       for t, a, v in store.profile(icao24, since, time.time())]
+            if len(saved_p) >= 5:
+                out["profile"] = thin(saved_p)
+                out["profile_from"] = "saved"
+        except Exception as exc:  # noqa: BLE001 - the OpenSky track's profile then
+            log.info("saved plane profile %s: %s", icao24, exc)
     if callsign:
         from worldmodel_api.airlines import airline
 
@@ -380,6 +390,46 @@ def _saved_track(store, icao24: str, hours: float = 18) -> dict | None:
             "from": run[0][0], "points": len(run)}
 
 
+PROFILE_POINTS = 150
+
+
+def thin(rows: list, n: int = PROFILE_POINTS) -> list:
+    """At most n rows, evenly spread, the last kept."""
+    if len(rows) <= n:
+        return rows
+    step = len(rows) / n
+    out = [rows[int(i * step)] for i in range(n)]
+    if out[-1] is not rows[-1]:
+        out[-1] = rows[-1]
+    return out
+
+
+def profile_from_path(path: list) -> list[list]:
+    """[time, height m, speed km/h] along an OpenSky track ([time, lat, lon, baro altitude, track, on ground]):
+    the speed over the ground worked out between points at least a minute apart."""
+    out: list[list] = []
+    prev = None
+    for p in path:
+        if not p or p[1] is None or p[2] is None or p[0] is None:
+            continue
+        alt = round(p[3]) if len(p) > 3 and isinstance(p[3], (int, float)) else None
+        spd = None
+        if prev and p[0] - prev[0] >= 60:
+            spd = round(_km(prev[1], prev[2], p[1], p[2]) / ((p[0] - prev[0]) / 3600))
+            if spd > 1300:  # a jump in the track, not a speed
+                spd = None
+        if prev is None or p[0] - prev[0] >= 60:
+            prev = p
+        out.append([int(p[0]), alt, spd])
+    return thin(out)
+
+
+def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    import math
+    a = math.sin(math.radians(lat2 - lat1) / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 6371 * 2 * math.asin(min(1, math.sqrt(a)))
+
+
 def _track(q: Q, auth: Callable[[httpx.Client], dict], icao24: str) -> dict:
     """The plane's path this flight from OpenSky; kept_ok marks an answer worth keeping (a path, or no flight)."""
     out: dict = {"track": None, "route": None, "from_airport": None, "note": None}
@@ -416,6 +466,7 @@ def _track(q: Q, auth: Callable[[httpx.Client], dict], icao24: str) -> dict:
                     out["track"] = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": geom,
                                                                                 "properties": {"id": icao24, "heights_m": heights}}],
                                     "from": path[0][0], "points": len(path)}
+                    out["profile"] = profile_from_path(path)
                     start = lines[0][0]
                     out["from_airport"] = _nearest_airport(airports(q), start[0], start[1])
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:

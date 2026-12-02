@@ -360,3 +360,16 @@ def test_routes_map_endpoint_passes_scope(monkeypatch):
     for scope, want in (("international", [True]), ("domestic", [False]), ("all", [False, True])):
         got = tc.get(f"/api/v1/routes/map?days=7&min_per_day=0&scope={scope}").json()
         assert sorted(f["properties"]["intl"] for f in got["features"] if f["properties"]["kind"] == "route") == want
+
+
+def test_airport_card_airlines_and_weeks(monkeypatch):
+    from worldmodel_api import place_cards
+
+    monkeypatch.setattr(airbusy, "airports", lambda q, s=None: [])
+    seed({f"2026-11-{d:02d}": 10 for d in range(1, 22)})
+    card = place_cards.airport(q, ["NZAA", "AKL"], -37.0, 174.8, {"airport_delays_fetch": False})
+    r = card["routes"]
+    assert r["airlines"][0]["code"] == "ANZ" and r["airlines"][0]["per_day"] > 0
+    assert len(r["weekly"]) == 3 and r["weekly"][-1]["per_day"] == 11  # 10 to or from AKL plus the WLG flight
+    assert r["international"][0]["icao"] == "YSSY" and r["domestic"][0]["icao"] == "NZWN"
+    assert card["delays"] is None

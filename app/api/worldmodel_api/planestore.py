@@ -130,6 +130,11 @@ class PlaneStore:
         return [(int(r[0]), r[1], r[2]) for r in self._query(
             start, end, "SELECT ts, lon, lat FROM p WHERE icao = ? AND ts BETWEEN ? AND ? ORDER BY ts", [icao, start, end])]
 
+    def profile(self, icao: str, start: float, end: float) -> list[tuple[int, float | None, float | None]]:
+        """One plane's saved height (m) and speed over the ground (km/h) between two times, oldest first."""
+        return [(int(r[0]), r[1], r[2]) for r in self._query(
+            start, end, "SELECT ts, alt, speed FROM p WHERE icao = ? AND ts BETWEEN ? AND ? ORDER BY ts", [icao, start, end])]
+
     def flights(self, start: float, end: float, icao: str | None = None, callsign: str | None = None) -> list[dict]:
         """Saved positions of one aircraft (or every aircraft that flew a callsign) cut into flights,
         newest first. A new flight starts when the callsign changes, after a gap of more than
