@@ -89,8 +89,7 @@ class ShipStore:
                 for r in rows:
                     by_day.setdefault(_day(r[0]), []).append(r)
                 for day, part in by_day.items():
-                    with (self.folder / f"{day}.csv").open("a", newline="", encoding="utf-8") as f:
-                        csv.writer(f).writerows(part)
+                    append_rows(self.folder / f"{day}.csv", part)
             except OSError:
                 self.pending = rows + self.pending  # kept for the next try
                 raise
@@ -125,8 +124,7 @@ class ShipStore:
         with self.lock:
             self.folder.mkdir(parents=True, exist_ok=True)
             for day, part in by_day.items():
-                with (self.folder / f"{day}.fill.csv").open("a", newline="", encoding="utf-8") as f:
-                    csv.writer(f).writerows(part)
+                append_rows(self.folder / f"{day}.fill.csv", part)
         return len(rows)
 
     def tidy(self, keep_days: int, now: float | None = None) -> None:
@@ -146,7 +144,7 @@ class ShipStore:
             out, tmp = f.with_suffix(".parquet"), f.with_suffix(".parquet.tmp")
             try:
                 con = duckdb.connect()
-                con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, columns={_cols()}, ignore_errors=true) ORDER BY mmsi, ts) "
+                con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, columns={_cols()}, {CSV_READ}) ORDER BY mmsi, ts) "
                             f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
                 con.close()
                 with self.lock:
@@ -164,7 +162,7 @@ class ShipStore:
             try:
                 con = duckdb.connect()
                 old = f"SELECT * FROM read_parquet('{_q(pq)}') UNION ALL " if pq.exists() else ""
-                con.execute(f"COPY ({old}SELECT * FROM read_csv(?, header=false, columns={_cols()}, ignore_errors=true) ORDER BY mmsi, ts) "
+                con.execute(f"COPY ({old}SELECT * FROM read_csv(?, header=false, columns={_cols()}, {CSV_READ}) ORDER BY mmsi, ts) "
                             f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
                 con.close()
                 with self.lock:
@@ -239,7 +237,7 @@ class ShipStore:
         pqs = [f for f in files if f.endswith(".parquet")]
         parts = []
         if csvs:
-            parts.append(f"SELECT * FROM read_csv({_list(csvs)}, header=false, columns={_cols()}, ignore_errors=true)")
+            parts.append(f"SELECT * FROM read_csv({_list(csvs)}, header=false, columns={_cols()}, {CSV_READ})")
         if pqs:
             parts.append(f"SELECT * FROM read_parquet({_list(pqs)})")
         con = duckdb.connect()
@@ -296,6 +294,27 @@ class ShipStore:
 
 def _in(cond: str) -> str:
     return f"({cond})"
+
+
+# How the day files are read. The dialect is given, not guessed: guessing fails outright on an
+# empty file (a day file made just as the app was closed), which stopped the map filling at start.
+# A cut-off last line (the app closed mid-write) is skipped by ignore_errors.
+CSV_READ = "ignore_errors=true, auto_detect=false, delim=',', quote='\"', escape='\"'"
+
+
+def append_rows(path: Path, rows: list) -> None:
+    """Add rows to a day file, starting on a new line if the file ends part-way through one (the app
+    was closed mid-write), so the next row is not run into the cut-off one."""
+    if path.exists() and path.stat().st_size:
+        with path.open("rb") as f:
+            f.seek(-1, 2)
+            torn = f.read(1) not in (b"\n", b"\r")
+    else:
+        torn = False
+    with path.open("a", newline="", encoding="utf-8") as f:
+        if torn:
+            f.write("\n")
+        csv.writer(f).writerows(rows)
 
 
 def _cols() -> str:

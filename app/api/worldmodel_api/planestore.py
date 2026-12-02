@@ -9,14 +9,13 @@ Each plane is written at most once every SAVE_EVERY seconds. Look-ups go in look
 
 from __future__ import annotations
 
-import csv
 import json
 import logging
 import threading
 import time
 from pathlib import Path
 
-from worldmodel_api.shipstore import _day, _list, _q
+from worldmodel_api.shipstore import CSV_READ, _day, _list, _q, append_rows
 
 log = logging.getLogger(__name__)
 
@@ -58,8 +57,7 @@ class PlaneStore:
             return 0
         with self.lock:
             self.folder.mkdir(parents=True, exist_ok=True)
-            with (self.folder / f"{_day(now)}.csv").open("a", newline="", encoding="utf-8") as fh:
-                csv.writer(fh).writerows(rows)
+            append_rows(self.folder / f"{_day(now)}.csv", rows)
             if len(self.written) > 200_000:  # forget planes not seen for a day
                 self.written = {k: v for k, v in self.written.items() if now - v < 86400}
         return len(rows)
@@ -78,7 +76,7 @@ class PlaneStore:
             tmp = f.with_suffix(".parquet.tmp")
             try:
                 con = duckdb.connect()
-                con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, columns={_cols()}, ignore_errors=true) ORDER BY icao, ts) "
+                con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, columns={_cols()}, {CSV_READ}) ORDER BY icao, ts) "
                             f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
                 con.close()
                 with self.lock:
@@ -105,7 +103,7 @@ class PlaneStore:
         parts = []
         csvs, pqs = [f for f in files if f.endswith(".csv")], [f for f in files if f.endswith(".parquet")]
         if csvs:
-            parts.append(f"SELECT * FROM read_csv({_list(csvs)}, header=false, columns={_cols()}, ignore_errors=true)")
+            parts.append(f"SELECT * FROM read_csv({_list(csvs)}, header=false, columns={_cols()}, {CSV_READ})")
         if pqs:
             parts.append(f"SELECT * FROM read_parquet({_list(pqs)})")
         con = duckdb.connect()

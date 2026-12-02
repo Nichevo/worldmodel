@@ -147,3 +147,22 @@ def test_reading_is_apart_from_taking_in(tmp_path, monkeypatch):
     assert len(ships.ships) == 500 and ships.status()["let_go"] == 0
     ships.hand_in(json.dumps({"error": "Api Key Is Not Valid"}))  # a refusal is said at once, not queued
     assert ships.error.startswith("aisstream.io refused")
+
+
+def test_empty_or_cut_off_day_file_still_read(tmp_path):
+    import time as _t
+
+    from worldmodel_api.shipstore import ShipStore, _day
+
+    now = _t.time()
+    store = ShipStore(tmp_path)
+    tmp_path.mkdir(exist_ok=True)
+    day = tmp_path / f"{_day(now)}.csv"
+    day.write_text("")  # made as the app closed: guessing its layout used to fail and stop every read
+    assert store.recent(3600, now) == []
+    day.write_text(f'{int(now) - 60},5,-36.8,174.8,12,90,"A, B",70\n{int(now)}')  # cut off mid-row
+    store.add(6, -36.9, 174.9, 0.0, None, now=now, name="NEXT")
+    store.flush()
+    assert day.read_text().splitlines()[-2] == str(int(now))  # the next row starts on its own line
+    got = {s["id"]: s for s in store.recent(3600, now + 1)}
+    assert set(got) == {5, 6} and got[5]["name"] == "A, B"
