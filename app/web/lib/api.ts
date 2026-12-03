@@ -366,6 +366,7 @@ export type Settings = {
   forecast_scores_keep: boolean; // save each refresh's forecasts and score them as figures come in
   forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Predictions > Track record
   calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
+  event_forecasts_live: boolean; // read fires and quakes daily for the fire and aftershock forecasts
   calls_briefing: boolean; // the Briefing shows what the app expects and what came due
   base_map: "online" | "local" | "plain"; // map detail under the colours
   map_centre: "pacific" | "atlantic"; // where world maps open centred
@@ -1610,7 +1611,7 @@ export type ScoreRow = {
 };
 export type ScoreTable = {
   pooled: ScoreRow[]; countries: ScoreRow[]; from: string | null; to: string | null; n: number;
-  label?: string; unit?: string; decimals?: number; rel_is_share?: boolean; years?: number; origins?: number;
+  label?: string; unit?: string; decimals?: number; rel_is_share?: boolean; years?: number; origins?: number; months?: number;
   indicator?: string; waiting?: number; first?: string;
 };
 export type LiveScores = {

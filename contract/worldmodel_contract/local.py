@@ -77,6 +77,7 @@ SETTINGS: dict[str, object] = {
     "forecast_official": True,       # with Forecast on, also draw each forecaster's own projections (IMF, OECD, World Bank)
     "forecast_scores_keep": True,    # after each refresh, save the app's forecasts of the moment and score them as figures come in (Predictions > Track record)
     "calls_hide_weak": True,         # Predictions > Coming up and the Briefing leave out calls graded no better than a simple guess
+    "event_forecasts_live": True,    # once a day while the app runs, read NASA's fires and USGS's quakes for the fire and aftershock forecasts (off: those two stop)
     "calls_briefing": True,          # the Briefing shows what the app expects this month and what came due this week
     "forecast_backtest_years": 3,    # Forecasts > Scores: years of weekly flu and RSV forecasts made again from the past and scored
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)

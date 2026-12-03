@@ -3,8 +3,10 @@ noted) and crowd questions on your key countries, in one shape, each with what c
 
 Where they come from
     model   the app's forecasts saved after each refresh (forecast_scores.py: <data>/forecasts/log.sqlite):
-            flu and RSV weeks ahead, yearly figures, this quarter's GDP, recession odds. Each is saved
-            once, the first time it is made from a set of figures, with the reasons at the time.
+            flu and RSV weeks ahead, yearly figures, this quarter's GDP, recession odds, and (event_models.py)
+            deaths in fighting next month, coup chances, fires next week, aftershock chances after a big
+            quake and commodity prices in three months. Each is saved once, the first time it is made from
+            a set of figures, with the reasons at the time.
     log     your predictions log (predictions.py: <user>/predictions.json)
     crowd   Polymarket, Metaculus and Manifold yes/no questions on your key countries or that you
             follow: open ones for Coming up, resolved ones (their chance 7 days before closing) for
@@ -62,9 +64,13 @@ TOPICS = {"economics": "Economy", "people": "People", "science": "Health and sci
 PEOPLE = {"pop_total", "life_expectancy", "tfr", "net_migration", "pop_growth", "median_age", "urban_pct"}
 WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd"}
 FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly forecast", "nowcast": "App · nowcast",
-              "recession": "App · recession odds"}
+              "recession": "App · recession odds", "fighting": "App · fighting model", "coup": "App · coup risk model",
+              "aftershock": "App · aftershock model", "fires": "App · fire model", "price": "App · price model"}
 USUAL_LABEL = {"usual": "usual for the week", "last": "last week", "naive": "last figure", "prev": "last quarter",
                "rate": "base rate"}
+FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week"}, "price": {"naive": "no change"},
+                "aftershock": {"rate": "a usual week there"}}
+TOPIC_OF = {"fighting": "geopolitics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics"}
 MIN_GRADED = 20
 GRADE_TEXT = {"proven": "Proven", "mixed": "Mixed", "new": "New", "weak": "No better than a guess"}
 
@@ -91,9 +97,13 @@ def due_for(family: str, target: str) -> date | None:
             y, qn = int(target[:4]), int(target[-1])
             end = date(y + (qn == 4), 1 if qn == 4 else 3 * qn + 1, 1)
             return end + timedelta(days=60)
-        if family == "recession":
+        if family in ("recession", "fighting", "coup", "price"):
             y, m = (int(x) for x in target.split("-"))
-            return date(y + (m + 4 > 12), (m + 4 - 1) % 12 + 1, 1)
+            later = {"recession": 4, "fighting": 1, "coup": 0, "price": 1}[family]  # months after the target month starts
+            d = date(y + (m + later - 1) // 12, (m + later - 1) % 12 + 1, 1)
+            return d + timedelta(days={"fighting": 20, "price": 10}.get(family, 0))
+        if family in ("fires", "aftershock"):
+            return date.fromisoformat(target[:10]) + timedelta(days=1)
     except (ValueError, IndexError):
         return None
     return None
@@ -144,7 +154,27 @@ def news(c: dict) -> float:
 
 
 # ----------------------------------------------------------------------------- the three sources
-def _question(family: str, label: str, name: str, target: str, origin: str) -> str:
+def _when(ym_: str) -> str:
+    d = _d(ym_ + "-01") if len(ym_) == 7 else _d(ym_)
+    return f"{d:%B %Y}" if d else ym_
+
+
+def _question(family: str, label: str, name: str, target: str, origin: str, base: dict | None = None) -> str:
+    base = base or {}
+    if family == "fighting":
+        return f"Deaths in fighting in {name}, {_when(target)}"
+    if family == "coup":
+        return f"A coup attempt in {name} before {_when(target)}"
+    if family == "aftershock":
+        t, quake = _d(target), str(base.get("quake") or "")
+        place = quake.split(" - ", 1)[-1] if " - " in quake else name
+        mag = f"M{base['mag']:.1f} " if isinstance(base.get("mag"), (int, float)) else ""
+        return f"{label.split(' within')[0]} by {t.day} {t:%b} after the {mag}quake {place}" if t else label
+    if family == "fires":
+        d = _d(target)
+        return f"Fires seen in {name}, the 7 days to {d.day} {d:%b %Y}" if d else f"Fires seen in {name}"
+    if family == "price":
+        return f"{label}, {_when(target)}"
     if family == "disease":
         d = _d(target)
         return f"{label}, {name}, week of {d.day} {d:%b %Y}" if d else f"{label}, {name}"
@@ -171,16 +201,21 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
             base = json.loads(r.get("bases") or "{}")
             pick = next((k for k in ("usual", "naive", "prev", "rate", "last") if base.get(k) is not None), None)
             due = due_for(family, r["target"])
+            # one group per model (graded and mixed as one), except flu/RSV and yearly figures, one per measure
+            group = (f"aftershock:{m.split('|')[0]}" if family == "aftershock" else "price:all" if family == "price"
+                     else f"{family}:{m}")
             c = {"id": "m" + cid(family, m, r["entity"], r["origin"], r["target"]), "src": "model", "family": family,
-                 "measure": m, "group": f"{family}:{m}", "entity": r["entity"], "who_kind": "app", "who": FAMILY_WHO[family],
-                 "question": _question(family, about["label"], names.get(r["entity"], r["entity"]), r["target"], r["origin"]),
-                 "topic": about["topic"], "kind": "chance" if family == "recession" else "number",
+                 "measure": m, "group": group, "entity": None if r["entity"] == "world" and family == "aftershock" else r["entity"],
+                 "who_kind": "app", "who": FAMILY_WHO.get(family, "App"),
+                 "question": _question(family, about["label"], names.get(r["entity"], r["entity"]), r["target"], r["origin"], base),
+                 "topic": about["topic"], "kind": "chance" if family in FS.ODDS else "number",
                  "value": r["value"], "lo": r["lo"], "hi": r["hi"], "unit": about.get("unit"), "decimals": about.get("decimals"),
-                 "usual": base.get(pick) if pick else None, "usual_label": USUAL_LABEL.get(pick or "", ""),
+                 "usual": base.get(pick) if pick else None,
+                 "usual_label": FAMILY_USUAL.get(family, {}).get(pick or "") or USUAL_LABEL.get(pick or "", ""),
                  "made": str(r["made_at"])[:10], "origin": r["origin"], "target": r["target"], "horizon": r["horizon"],
                  "due": due.isoformat() if due else None, "why": json.loads(r["why"]) if r.get("why") else [],
-                 "href": _href(family, m, r["entity"]), "actual": actual.get((r["entity"], r["target"]))}
-            if c["actual"] is not None and family == "recession":
+                 "href": _href(family, m, r["entity"], base), "actual": actual.get((r["entity"], r["target"]))}
+            if c["actual"] is not None and family in FS.ODDS:
                 c["actual"] = bool(c["actual"])
             out.append(settle(c))
     return out
@@ -188,7 +223,9 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
 
 def _about(q: Q, family: str, m: str) -> dict:
     a = FS._about(q, family, m)
-    if family == "disease":
+    if family in TOPIC_OF:
+        a["topic"] = TOPIC_OF[family]
+    elif family == "disease":
         a["topic"] = "science"
     elif family == "stat":
         a["topic"] = "people" if m in PEOPLE else "economics"
@@ -197,13 +234,22 @@ def _about(q: Q, family: str, m: str) -> dict:
     return a
 
 
-def _href(family: str, m: str, e: str) -> str:
+def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
     if family == "disease":
         return f"/disease?country={e}&measure={m}"
     if family == "stat":
         return f"/indicator/{m}?country={e}"
     if family == "nowcast":
         return f"/outlook?tab=nowcast&country={e}"
+    if family in ("fighting", "coup"):
+        return f"/entity/{e}"
+    if family == "price":
+        return f"/indicator/{m}"
+    if family == "fires":
+        return "/?show=fires_week"
+    if family == "aftershock":
+        b = base or {}
+        return f"/?at={b['lon']},{b['lat']},7&show=earthquakes" if b.get("lat") is not None and b.get("lon") is not None else "/?show=earthquakes"
     return f"/outlook?country={e}"
 
 
@@ -299,9 +345,11 @@ def _backtest(done: dict, family: str, m: str) -> tuple[int, float | None]:
             r = done["disease"]["result"][m]
         elif family == "stat":
             r = done[f"stat:{m}"]["result"]
+        elif family == "price":  # every price pooled
+            r = {"pooled": [p for t in done["price"]["result"].values() for p in t.get("pooled", [])]}
         else:
             r = done[family]["result"]
-    except (KeyError, TypeError):
+    except (KeyError, TypeError, AttributeError):
         return 0, None
     rows_ = [p for p in (r or {}).get("pooled", []) if p.get("group") == "all" and p.get("skill") is not None]
     n = sum(p["n"] for p in rows_)
@@ -414,7 +462,11 @@ def patterns(calls: list[dict], names: dict[str, str]) -> list[dict]:
 
 def _group_name(c: dict) -> str:
     if c["src"] == "model":
-        return c["question"].split(",")[0] if c["family"] in ("disease", "stat") else FAMILY_WHO[c["family"]].split("· ")[-1].capitalize()
+        if c["family"] in ("disease", "stat"):
+            return c["question"].split(",")[0]
+        if c["family"] == "aftershock":
+            return f"Aftershock model ({c['question'].split(' by ')[0].lower().replace('aftershock of ', '')})"
+        return FAMILY_WHO.get(c["family"], "App").split("· ")[-1].capitalize()
     return c["who"]
 
 
@@ -582,6 +634,20 @@ def then_and_now(q: Q, version: str, c: dict) -> dict:
             out["points"] = [[m, v / 100] for m, v in got["history"][-120:]]
             out["recessions"] = got["recessions"]
             out["unit"] = "chance"
+        elif fam == "fighting":
+            from worldmodel_api import event_models as EM
+            by, _ = EM.monthly_deaths(q)
+            s = by.get(e, {})
+            ks = sorted(s)[-36:]
+            out["points"] = [[EM.ym(k), s[k]] for k in ks]
+        elif fam == "price":
+            from worldmodel_api import sectors
+            pts = sectors._monthly(q, [c["measure"]]).get(c["measure"], [])
+            out["points"] = [[d, v] for d, v in pts[-60:]]
+        elif fam == "fires":
+            from worldmodel_api import event_models as EM
+            kept = EM._read(EM.FIRES_FILE, {})
+            out["points"] = [[d, v.get(e, 0)] for d, v in sorted(kept.items())[-120:]]
         elif fam in ("crowd", "log") and c.get("crowd_key"):
             got = q("SELECT strftime(at_time, '%Y-%m-%d') AS d, avg(chance) AS v FROM crowd_points WHERE question_key = ? GROUP BY 1 ORDER BY 1",
                     [c["crowd_key"]])
@@ -611,7 +677,8 @@ _cache: dict = {}
 def stamp() -> tuple:
     """When the files behind the list last changed."""
     out = []
-    for p in (local.home() / "forecasts" / "log.sqlite", local.user_dir() / "predictions.json", local.user_dir() / "call_notes.json"):
+    for p in (local.home() / "forecasts" / "log.sqlite", local.user_dir() / "predictions.json", local.user_dir() / "call_notes.json",
+              local.home() / "forecasts" / "fire_weeks.json", local.home() / "forecasts" / "quakes.json"):
         try:
             out.append(p.stat().st_mtime_ns)
         except OSError:

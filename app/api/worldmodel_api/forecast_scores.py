@@ -7,6 +7,10 @@ Four kinds of forecast are scored:
                contract forecast.py), 1, 2, 3 and 5 years ahead
     nowcast    this quarter's GDP growth before the official figure (outlook.py)
     recession  the odds of a recession starting within twelve months (outlook.py)
+    fighting, coup, aftershock, fires, price
+               deaths in fighting next month, coup attempts within 12 months, aftershocks within 7
+               days of a big quake, fires next week and commodity prices in 3 months (event_models.py,
+               which says how each is made and back-tested)
 
 Back-test ("rolling origin")
     The forecast is made again at each past point using only the figures there were then, and set
@@ -60,21 +64,23 @@ from worldmodel_contract import forecast as statforecast
 from worldmodel_contract import local
 
 from worldmodel_api import disease_forecast as DF
+from worldmodel_api import event_models as EM
 from worldmodel_api import outlook
 from worldmodel_api.disease import split_week, usual_for_week, weekly
 
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
-HORIZONS = {"disease": (1, 2, 4, 8), "stat": (1, 2, 3, 5), "nowcast": (0,), "recession": (12,)}
-HORIZON_UNIT = {"disease": "weeks", "stat": "years", "nowcast": "quarters", "recession": "months"}
+HORIZONS = {"disease": (1, 2, 4, 8), "stat": (1, 2, 3, 5), "nowcast": (0,), "recession": (12,), **EM.HORIZONS}
+HORIZON_UNIT = {"disease": "weeks", "stat": "years", "nowcast": "quarters", "recession": "months", **EM.HORIZON_UNIT}
+ODDS = {"recession", *EM.ODDS}  # forecasts that are chances, scored by Brier score
 STAT_DEFAULT = ("gdp_growth", "inflation", "unemployment", "pop_total", "life_expectancy", "tfr", "govt_debt_gdp",
                 "gdp_per_capita_usd")
 STAT_ORIGINS = 10        # yearly figures: forecasts made from each of the last ten years
 RECESSION_YEARS = 15     # recession odds: origins over the last fifteen years ...
 RECESSION_STEP = 3       # ... every third month
 KEY = D.KEY
-PARTS_DEFAULT = ("disease", "nowcast", "recession", *(f"stat:{i}" for i in STAT_DEFAULT), "live")
+PARTS_DEFAULT = ("disease", "nowcast", "recession", *(f"stat:{i}" for i in STAT_DEFAULT), *EM.FAMILIES, "live")
 BASE_NAMES = {"last": "Same as last time", "usual": "Usual for the time of year", "naive": "Last value carries on",
               "prev": "Last quarter's growth again", "rate": "Base rate"}
 
@@ -506,6 +512,8 @@ def recession_now(q: Q, version: str) -> list[dict]:
 def actuals(q: Q, version: str, family: str, m: str, rs: list[dict]) -> dict:
     """What came, for kept forecasts of one measure: {(entity, target): figure (or 0/1 for recession odds)}."""
     actual: dict = {}
+    if family in EM.FAMILIES:
+        return EM.actuals(q, family, m, rs)
     if family == "disease":
         actual = {(e, d.isoformat()): v for e, pts in weekly(q, m, sorted({r["entity"] for r in rs})).items() for d, v in pts}
     elif family == "stat":
@@ -544,21 +552,23 @@ def score_kept(q: Q, version: str, made: list[dict], names: dict[str, str]) -> d
                     waiting += 1
                     continue
                 base = json.loads(r["bases"] or "{}")
-                if family == "recession":
+                if family in ODDS:
                     pairs.append({"e": r["entity"], "h": r["horizon"], "t": r["target"], "p": r["value"], "a": a,
                                   "base": base.get("rate") if base.get("rate") is not None else 0.1})
                 else:
                     pairs.append({"e": r["entity"], "h": r["horizon"], "t": r["target"], "f": r["value"], "lo": r["lo"],
                                   "hi": r["hi"], "a": a, "scale": r["scale"] or 1.0, "base": base})
-            bases = {"disease": ("last", "usual"), "stat": ("naive",), "nowcast": ("prev",), "recession": ()}[family]
+            bases = {"disease": ("last", "usual"), "stat": ("naive",), "nowcast": ("prev",), "recession": (), **EM.BASES}[family]
             res[m] = {"waiting": waiting, "first": min(r["made_at"] for r in rs), **_about(q, family, m),
-                      **table(pairs, HORIZONS[family], bases, names, odds=family == "recession")}
+                      **table(pairs, HORIZONS[family], bases, names, odds=family in ODDS)}
         out["families"][family] = res
     return out
 
 
 def _about(q: Q, family: str, m: str) -> dict:
     """Label and units of a kept forecast's measure, for the page."""
+    if family in EM.FAMILIES:
+        return EM.about(q, family, m)
     if family == "disease":
         meta = D.MEASURE.get(m, {"label": m, "unit": ""})
         return {"label": meta["label"], "unit": meta.get("unit", "")}
@@ -586,6 +596,7 @@ def live(q: Q, version: str, build: str, names: dict[str, str], keep: bool) -> d
                 added += save(stat_now(q, ind), build, con)
             added += save(nowcast_now(q, version), build, con)
             added += save(recession_now(q, version), build, con)
+            added += save(EM.now_rows(q), build, con)
         out = score_kept(q, version, kept(con), names)
         out.update(added=added, keeping=keep)
         return out
@@ -710,12 +721,35 @@ class Scores:
             return nowcast_backtest(q, version, names)
         if part == "recession":
             return recession_backtest(q, version, names)
+        if part in EM.FAMILIES:
+            return EM.backtest(q, part, names, table)
         if part == "live":
             return live(q, version, self.build or "", names, bool(s.get("forecast_scores_keep", True)))
         raise ValueError(f"no part {part}")
 
 
 SCORES = Scores()
+
+
+def _fires_7d() -> dict:
+    from worldmodel_api import hazards
+    return hazards.fires("7d")
+
+
+def _quakes_month() -> dict:
+    from worldmodel_api import hazards
+    return {**json.loads(hazards._get(EM.USGS_FEED, timeout=60)), "days": 30}
+
+
+def daily_events() -> int:
+    """Fire counts and quakes for the fire and aftershock forecasts: read about once a day (quakes every
+    six hours) while the app runs, the forecasts made from them saved."""
+    q, settings = SCORES.q, SCORES.settings() if SCORES.settings else {}
+    if q is None or not settings.get("forecast_scores_keep", True) or not settings.get("event_forecasts_live", True):
+        return 0
+    from worldmodel_api import hazards
+    rows = EM.daily(q, settings, fires_fn=_fires_7d, quakes_fn=_quakes_month, country_of=hazards.country_of, keys=tuple(KEY))
+    return save(rows, SCORES.build or "", None) if rows else 0
 
 
 def start(q: Q, build_id: Callable[[], str], version: Callable[[], str], settings: Callable[[], dict], every: int = 600) -> None:
@@ -729,6 +763,10 @@ def start(q: Q, build_id: Callable[[], str], version: Callable[[], str], setting
                 SCORES.kick()
             except Exception as exc:  # noqa: BLE001 - no warehouse yet, say
                 log.info("forecast scores waiting: %s", exc)
+            try:
+                daily_events()
+            except Exception as exc:  # noqa: BLE001
+                log.info("event forecasts waiting: %s", exc)
             time.sleep(every)
 
     threading.Thread(target=loop, name="forecast-scores-timer", daemon=True).start()
