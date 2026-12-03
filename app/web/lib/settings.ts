@@ -164,6 +164,7 @@ export const DEFAULT_SETTINGS: Settings = {
   energy_infrastructure_fetch: true,
   live_planes: true,
   plane_emergencies: true,
+  emergency_checks: true,
   gps_jamming: true,
   street_photos: true,
   wildlife_live: true,

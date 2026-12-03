@@ -432,6 +432,7 @@ export type Settings = {
   live_planes: boolean; // the map's Planes now layer
   gps_jamming: boolean; // count planes reporting poor GPS accuracy (adsb.lol) every half hour
   plane_emergencies: boolean; // ring planes squawking 7700/7600/7500 and log them
+  emergency_checks: boolean; // second opinion (adsb.lol), routes, OpenSky records, Aviation Herald headlines
   street_photos: boolean; // the map's Street photos layer (Panoramax, Mapillary with a token)
   wildlife_live: boolean; // the map's Wildlife seen lately layer (iNaturalist)
   wildlife_plants: boolean; // ...plants and fungi too
@@ -843,8 +844,17 @@ export type AdvisoryWorld = { on: boolean; updating: boolean; registers: Advisor
   countries: Record<string, Partial<Record<"nz" | "au" | "gb" | "us", AdvisoryRow>> & { strictest?: { level: number; by: string[] } | null }> };
 export type AdvisoryCountry = { entity: string; updating: boolean; registers: AdvisoryRegister[]; levels: Record<string, string>;
   rows: AdvisoryWorld["countries"][string]; changes: AdvisoryChange[] };
+export type EmergencyOutcome = { kind: "planned" | "returned" | "diverted" | "landed" | "landed_unlisted" | "flying" | "lost" | "unknown";
+  label: string; basis: "estimated" | "record"; how?: string | null; also?: string | null; record?: string | null; cleared?: string | null;
+  planned?: { from: string | null; to: string | null } | null; after_min?: number | null };
 export type PlaneEmergency = { at: number; id: string; code: string; what: string; callsign: string | null; airline: string | null;
-  model: string | null; reg: string | null; country: string | null; altitude_m: number | null; lon: number; lat: number; source: string };
+  airline_code?: string | null; model: string | null; type?: string | null; reg: string | null; country: string | null; altitude_m: number | null;
+  lon: number; lat: number; source: string; sources?: string[]; last?: number | null; hits?: number | null; cleared?: number | null;
+  check?: { state: "confirmed" | "repeated" | "contradicted" | "once"; label: string; note: string | null };
+  over?: { iso3: string | null; name: string };
+  outcome?: EmergencyOutcome;
+  report?: { title: string; url: string; kind: string; source: string; match: "likely" | "possible"; how: string } | null;
+  links?: { label: string; href: string }[] };
 export type BeyondOther = { entity_id: string; short_name: string; name: string; type: "organisation" | "bloc" | "alliance" | "armed_group";
   description: string | null; valid_from: string | null; valid_to: string | null; sanctions_on: number; first_year: number | null;
   most_imposed: number | null; events: number };
@@ -1773,7 +1783,8 @@ export const api = {
   crisiswatch: (month?: string) => get<CrisisWatchMonth>("/crisiswatch", { month }),
   advisories: () => get<AdvisoryWorld>("/advisories"),
   advisory: (entity: string) => get<AdvisoryCountry>(`/advisories/${encodeURIComponent(entity)}`),
-  emergencies: (days = 7) => get<{ on: boolean; days: number; codes: Record<string, string>; rows: PlaneEmergency[] }>("/live/emergencies", { days }),
+  emergencies: (days = 7) => get<{ on: boolean; checks_on: boolean; days: number; codes: Record<string, string>; rows: PlaneEmergency[];
+    check_error: string | null; reports_error: string | null; reports_read_at: number | null; opensky_client: boolean }>("/live/emergencies", { days }),
   religion: (year?: number, group?: string, since?: number) => get<Religion>("/religion", { year, group, since }),
   entityReligion: (id: string) => get<EntityReligion>(`/entities/${encodeURIComponent(id)}/religion`),
   languages: (lang?: string, top?: number) => get<Languages>("/languages", { lang, top }),

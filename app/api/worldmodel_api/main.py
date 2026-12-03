@@ -90,6 +90,12 @@ async def lifespan(_app: FastAPI):
         from worldmodel_api import gpsjam
 
         gpsjam.JAM.start(local.load_settings)
+        from worldmodel_api import emergencies, emergency_outcomes
+
+        emergencies.CHECKER.follow = lambda: emergency_outcomes.follow_up(
+            lambda: emergencies.LOG.recent(14), live.PLANES.store, live.PLANES._auth, local.load_settings)
+        emergencies.CHECKER.reports = emergency_outcomes.REPORTS.fetch
+        emergencies.CHECKER.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Congestion tab says what is wrong
         pass
     starter = threading.Timer(30, _tiles_starter)  # the starter map copies, once, after the app is up

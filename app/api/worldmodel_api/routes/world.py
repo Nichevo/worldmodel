@@ -1265,12 +1265,27 @@ def live_warnings(west: float, south: float, east: float, north: float):
 
 
 @api.get("/live/emergencies")
-def live_emergencies(days: float = Query(7, gt=0, le=60)):
-    """Planes heard squawking 7700, 7600 or 7500 in the last days (each plane and code once), newest first."""
-    from worldmodel_api import emergencies
+def live_emergencies(days: float = Query(7, gt=0, le=400)):
+    """Planes heard squawking 7700, 7600 or 7500 in the last days (each plane and code once), newest
+    first, each with its second-opinion check, the country it was over, what became of it (marked
+    estimated, record or report) and links to look it up."""
+    import os
 
-    return {"on": bool(local.load_settings().get("plane_emergencies", True)), "days": days,
-            "codes": emergencies.CODES, "rows": emergencies.LOG.recent(days)}
+    from worldmodel_api import emergencies, emergency_outcomes, journeys, live
+
+    s = local.load_settings()
+    store = getattr(getattr(live, "PLANES", None), "store", None)
+
+    def type_of(icao: str):
+        return (live.PLANES.aircraft.find(icao) or {}).get("type")
+
+    found = emergency_outcomes.build(emergencies.LOG.recent(days), store, journeys.airports(rows), type_of)
+    ck = emergencies.CHECKER
+    return {"on": bool(s.get("plane_emergencies", True)), "checks_on": bool(s.get("emergency_checks", True)), "days": days,
+            "codes": emergencies.CODES, "rows": found,
+            "check_error": ck.error, "reports_error": emergency_outcomes.REPORTS.error,
+            "reports_read_at": emergency_outcomes.REPORTS.read_at,
+            "opensky_client": bool(os.environ.get("OPENSKY_CLIENT_ID") and os.environ.get("OPENSKY_CLIENT_SECRET"))}
 
 
 @api.get("/live/gpsjam")

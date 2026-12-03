@@ -236,6 +236,7 @@ SETTINGS: dict[str, object] = {
     "live_cameras": True,                # the map's Cameras layer reads road agencies' public camera lists (and Windy's, with WINDY_WEBCAMS_API_KEY)
     "live_military_planes": True,        # Planes now can show military planes only, from adsb.lol's volunteer receivers (no key)
     "plane_emergencies": True,           # planes squawking 7700, 7600 or 7500 ringed in red on the map and written to var/live/emergencies.jsonl
+    "emergency_checks": True,            # ...each one checked with adsb.lol, adsb.lol's emergency lists read every 3 min, routes (adsbdb), OpenSky flight records (API client) and Aviation Herald's front page every 6 h
     "gps_jamming": True,                 # count planes reporting poor GPS accuracy (adsb.lol, every half hour) for the GPS interference layer
     "street_photos": True,               # the map's Street photos layer asks Panoramax (and Mapillary with MAPILLARY_TOKEN) for the small area in view
     "wildlife_live": True,               # the map's Wildlife seen lately layer asks iNaturalist for the area in view (last 48 hours; whales 7 days)
