@@ -189,7 +189,8 @@ def test_singapore_api_rows_merge():
     rows = schedules.merge_sg([schedules.parse_sg(due, "expected"), schedules.parse_sg(arrived, "in_port"),
                                schedules.parse_sg(leaving, "leaving")])
     by = {r["name"]: r for r in rows}
-    assert set(by) == {"MAERSK KOWLOON", "EVER GIVEN"}
+    assert set(by) == {"MAERSK KOWLOON", "EVER GIVEN", "NO ARRIVAL KNOWN"}
+    assert by["NO ARRIVAL KNOWN"]["arrival"] is None  # kept for the call it arrived for on an earlier day
     k = by["MAERSK KOWLOON"]
     assert k["imo"] == 9784270 and k["state"] == "in_port" and k["prev"] == "PORT KLANG" and k["next"] == "JAKARTA"
     assert k["arrival"] == datetime(2026, 11, 27, 7, 10, tzinfo=timezone.utc).timestamp()  # 15:10 Singapore time
@@ -326,3 +327,44 @@ def test_port_history_late_on_time_and_time_in_port(tmp_path):
     seen = {p["id"]: p for p in s.ports_seen(30, now=NOW)}
     assert seen["NZAKL"]["calls"] == 3 and seen["NZAKL"]["list"] and seen["NZTRG"]["calls"] == 1
     assert s.port_history("NZXXX", 30, ships, now=NOW)["port"] is None
+
+
+def test_singapore_departure_ends_a_call_from_an_earlier_day(tmp_path):
+    """Departures (due and done) for a ship that arrived on an earlier day reach that call, so
+    Singapore gets departures and time in port; the departures API is parsed as departed."""
+    s = Schedules(tmp_path)
+    h = 3600
+    s.record_bookings("singapore", [{"name": "MAERSK KOWLOON", "imo": 9784270, "arrival": NOW, "departs": None, "state": "expected"}], now=NOW - 20 * h)
+    s.record_bookings("singapore", [{"name": "MAERSK KOWLOON", "imo": 9784270, "arrival": NOW + 2 * h, "departs": None, "state": "in_port"}], now=NOW + 3 * h)
+    # next day: only in due to depart (no arrival in that day's lists), then in departures
+    due = schedules.merge_sg([schedules.parse_sg([{"vesselParticulars": {"vesselName": "MAERSK KOWLOON", "imoNumber": "9784270"},
+                                                   "duetoDepartTime": "2026-11-28 08:00:00"}], "leaving")])
+    assert due and due[0]["arrival"] is None and due[0]["departs"]
+    s.record_bookings("singapore", due, now=NOW + 26 * h)
+    done = schedules.merge_sg([schedules.parse_sg([{"vesselParticulars": {"vesselName": "MAERSK KOWLOON", "imoNumber": "9784270"},
+                                                    "departedTime": "2026-11-28 11:00:00", "nextPort": "JAKARTA"}], "departed")])
+    assert done[0]["state"] == "departed"
+    s.record_bookings("singapore", done, now=NOW + 30 * h)
+    b = s.bookings["SGSIN|9784270"][0]
+    assert b["departed_at"] == datetime(2026, 11, 28, 3, 0, tzinfo=timezone.utc).timestamp() and b["next"] == "JAKARTA"
+    hist = s.port_history("SGSIN", 30, {563000001: {"imo": 9784270, "name": "MAERSK KOWLOON"}}, now=NOW + 31 * h)
+    r = hist["calls"][0]
+    assert r["stage"] == "left" and r["stay_h"] == 25.0 and r["dep_late_h"] == 3.0  # booked 08:00, left 11:00 Singapore time
+    assert hist["summary"]["departures"] == 1 and hist["summary"]["in_port_now"] == 0
+
+
+def test_call_the_lists_stopped_showing_is_not_in_port_forever(tmp_path):
+    s = Schedules(tmp_path)
+    s.record_bookings("singapore", [{"name": "EVER GIVEN", "imo": 9811000, "arrival": NOW, "departs": None, "state": "in_port"}], now=NOW)
+    ships = {563000002: {"imo": 9811000, "name": "EVER GIVEN"}}
+    assert s.port_history("SGSIN", 30, ships, now=NOW + 86400)["summary"]["in_port_now"] == 1
+    later = s.port_history("SGSIN", 30, ships, now=NOW + 5 * 86400)
+    assert later["summary"]["in_port_now"] == 0 and later["summary"]["gone"] == 1 and later["calls"][0]["stage"] == "gone"
+
+
+def test_port_history_by_day_fills_empty_days(tmp_path):
+    s = Schedules(tmp_path)
+    for i, d in enumerate((0, 3)):
+        s.record_bookings("singapore", [{"name": f"SHIP {i}", "imo": 9000010 + i, "arrival": NOW + d * 86400, "departs": None, "state": "in_port"}], now=NOW + d * 86400)
+    days = s.port_history("SGSIN", 30, {}, now=NOW + 4 * 86400)["by_day"]
+    assert [x["calls"] for x in days] == [1, 0, 0, 1, 0]

@@ -81,12 +81,16 @@ PORT_LISTS = {
 }
 
 # MPA's vessel movement APIs. Each address can be changed in .env (SG_DUE_TO_ARRIVE_URL,
-# SG_ARRIVALS_URL, SG_DUE_TO_DEPART_URL) to the one shown on the API's page in OCEANS-X; {date} is
-# filled with yyyy-MM-dd. Four asks an hour against a quota of 10 a minute.
+# SG_ARRIVALS_URL, SG_DUE_TO_DEPART_URL, SG_DEPARTURES_URL) to the one shown on the API's page in
+# OCEANS-X; {date} is filled with yyyy-MM-dd. Six asks an hour against a quota of 10 a minute.
+# Departures (actual, yesterday and today) give the time each ship left, for "Left on time" and
+# "Time in port"; without them a Singapore call never ends.
 SG_BASE = "https://oceans-x.mpa.gov.sg/api/v1/vessel"
 SG_ASKS = [("SG_DUE_TO_ARRIVE_URL", SG_BASE + "/duetoarrive/1.0.0/date/{date}", "expected", (0, 1)),
            ("SG_ARRIVALS_URL", SG_BASE + "/arrivals/1.0.0/date/{date}", "in_port", (0,)),
-           ("SG_DUE_TO_DEPART_URL", SG_BASE + "/duetodepart/1.0.0/date/{date}", "leaving", (0,))]
+           ("SG_DUE_TO_DEPART_URL", SG_BASE + "/duetodepart/1.0.0/date/{date}", "leaving", (0,)),
+           ("SG_DEPARTURES_URL", SG_BASE + "/departures/1.0.0/date/{date}", "departed", (-1, 0))]
+GONE_AFTER = 3 * DAY  # a call the port's lists stopped showing this long ago, with no departure seen, has ended
 
 # Which line runs a ship, by its name, for asking that line's schedule and for the reliability table.
 LINES = [("MAERSK", "Maersk", "maersk"), ("SEALAND", "Maersk", "maersk"), ("CMA CGM", "CMA CGM", "cmacgm"),
@@ -334,9 +338,9 @@ def parse_sg(body, state: str) -> list[dict]:
                "departs": None, "cargo": None, "prev": None, "next": None, "state": state}
         # locationTo on arrivals is a berth or anchorage in Singapore, not the next port: not kept
         place = _find(r, "last", "port") or _find(r, "location", "from")
-        if state == "leaving":
+        if state in ("leaving", "departed"):
             dest = _find(r, "next", "port") or _find(r, "location", "to")
-            row.update(departs=t, next=dest or None, state="in_port")
+            row.update(departs=t, next=dest or None, state="in_port" if state == "leaving" else "departed")
         else:
             row.update(arrival=t, prev=place or None)
         out.append(row)
@@ -344,9 +348,9 @@ def parse_sg(body, state: str) -> list[dict]:
 
 
 def merge_sg(parts: list[list[dict]]) -> list[dict]:
-    """Due to arrive, arrived and due to depart joined into one booking per ship; a departure with
-    no arrival in the lists is kept only when the ship's arrival is already booked (record_bookings
-    then keeps the earlier arrival)."""
+    """Due to arrive, arrived, due to depart and departed joined into one booking per ship. A
+    departure (due or done) with no arrival in today's lists is kept with no arrival: record_bookings
+    then fills it into the call the ship arrived for on an earlier day."""
     ships: dict[str, dict] = {}
     for rows in parts:
         for r in rows:
@@ -356,11 +360,11 @@ def merge_sg(parts: list[list[dict]]) -> list[dict]:
                 continue
             s = ships[k]
             for k in ("arrival", "departs", "prev", "next"):
-                if r[k] and not (k == "arrival" and s["state"] == "in_port" and s["arrival"]):
+                if r[k] and not (k == "arrival" and s["state"] in ("in_port", "departed") and s["arrival"]):
                     s[k] = r[k]
-            if r["state"] == "in_port":
-                s["state"] = "in_port"
-    return [s for s in ships.values() if s["arrival"]]
+            if r["state"] == "departed" or (r["state"] == "in_port" and s["state"] != "departed"):
+                s["state"] = r["state"]
+    return [s for s in ships.values() if s["arrival"] or (s["departs"] and s["state"] in ("in_port", "departed"))]
 
 
 OTAGO_SKIP = {"FISH", "CRUISE"}  # fishing boats and cruise ships: not cargo
@@ -479,7 +483,8 @@ def merge_hk(parts: list[list[dict]]) -> list[dict]:
     out = []
     for s in ships.values():
         s.pop("callsign", None)
-        if s["arrival"]:
+        # a departure whose arrival fell out of the 36-hour list: record_bookings ends the earlier call
+        if s["arrival"] or (s["state"] == "departed" and s.get("departs")):
             out.append(s)
     return out
 
@@ -649,6 +654,7 @@ class Schedules:
         with self.lock:
             for r in rows:
                 if not r.get("arrival"):
+                    n += self._departure_only(port, r, now)
                     continue
                 key = f"{port['locode']}|{r.get('imo') or _key(r['name'])}"
                 calls = self.bookings.setdefault(key, [])
@@ -669,6 +675,12 @@ class Schedules:
                     last["arrived_at"] = arr
                     if r["state"] == "departed" and dep:
                         last["departed_at"] = dep
+                if r["state"] == "in_port" and dep and dep != last["departs"] and last["versions"]:
+                    # a booked departure given once the ship is in (Singapore's due to depart): kept as
+                    # a change, so the first one booked is what departures are measured against
+                    last["versions"].append([now, last["arrival"] or arr, dep])
+                    del last["versions"][:-50]
+                    last["departs"] = dep
                 if last["arrival"] != arr or last["departs"] != dep:
                     if r["state"] == "expected" or not last["versions"]:
                         last["versions"].append([now, arr, dep])
@@ -682,14 +694,40 @@ class Schedules:
             self.dirty = True
         return n
 
+    def _departure_only(self, port: dict, r: dict, now: int) -> int:
+        """A departure (booked, or done) for a ship whose arrival is no longer in the port's lists:
+        filled into its latest call there that began before it, within 30 days, and has not ended.
+        Called with the lock held."""
+        dep = int(r["departs"]) if r.get("departs") else None
+        if not dep:
+            return 0
+        calls = self.bookings.get(f"{port['locode']}|{r.get('imo') or _key(r['name'])}") or []
+        open_calls = [c for c in calls if not c.get("departed_at") and (c.get("arrived_at") or _booked(c)) <= dep
+                      and dep - (c.get("arrived_at") or _booked(c)) < 30 * DAY]
+        if not open_calls:
+            return 0
+        c = max(open_calls, key=lambda c: c.get("arrived_at") or _booked(c))
+        if r["state"] == "departed":
+            c["departed_at"] = dep
+            c["state"] = "departed"
+        elif dep != c.get("departs"):
+            c.setdefault("versions", []).append([now, c.get("arrival") or _booked(c), dep])
+            del c["versions"][:-50]
+            c["departs"] = dep
+        if r.get("next"):
+            c["next"] = r["next"]
+        c["seen"] = now
+        return 1
+
     def fetch_ports(self, client: httpx.Client) -> None:
         for where, port in PORT_LISTS.items():
             if port.get("env") and not os.environ.get(port["env"]):
                 self.notes[where] = f"{port['name']}: needs a free key ({port['env']} in Settings > Keys)."
                 continue
             try:
+                missing: list[str] = []
                 if where == "singapore":
-                    rows = self.ask_singapore(client)
+                    rows = self.ask_singapore(client, missing=missing)
                 elif where == "otago":
                     rows = self.ask_otago(client)
                 elif where == "hongkong":
@@ -699,7 +737,8 @@ class Schedules:
                     r.raise_for_status()
                     rows = PARSERS[where](r.text)
                 n = self.record_bookings(where, rows)
-                self.notes[where] = f"{port['name']}: {n} ships in the list at {time.strftime('%H:%M')}."
+                self.notes[where] = f"{port['name']}: {n} ships in the list at {time.strftime('%H:%M')}." + \
+                    (f" Not found: {', '.join(missing)} (set the address from OCEANS-X in .env)." if missing else "")
                 if not rows:
                     self.notes[where] = f"{port['name']}: the list came back empty at {time.strftime('%H:%M')} (has the page changed?)."
             except (httpx.HTTPError, ValueError) as exc:
@@ -728,12 +767,14 @@ class Schedules:
         return merge_hk(parts)
 
     @staticmethod
-    def ask_singapore(client: httpx.Client, now: float | None = None) -> list[dict]:
-        """MPA's due to arrive (today and tomorrow), arrivals and due to depart (today), in Singapore dates."""
+    def ask_singapore(client: httpx.Client, now: float | None = None, missing: list[str] | None = None) -> list[dict]:
+        """MPA's due to arrive (today and tomorrow), arrivals and due to depart (today) and departures
+        (yesterday and today), in Singapore dates. Addresses that answer 404 every time go in missing."""
         now = now or time.time()
         head = {"apikey": os.environ["SG_OCEANSX_API_KEY"], "Accept": "application/json"}
         parts = []
         for env, default, state, days in SG_ASKS:
+            found = False
             for d in days:
                 date = datetime.fromtimestamp(now + d * DAY, SINGAPORE).strftime("%Y-%m-%d")
                 r = client.get((os.environ.get(env) or default).replace("{date}", date), headers=head)
@@ -742,8 +783,11 @@ class Schedules:
                 if r.status_code == 404:
                     continue  # nothing for that day, or the address moved (see SG_*_URL)
                 r.raise_for_status()
+                found = True
                 parts.append(parse_sg(r.json(), state))
                 time.sleep(1)
+            if not found and missing is not None:
+                missing.append(env)
         return merge_sg(parts)
 
     # ------------------------------------------------------------------ carriers
@@ -989,6 +1033,8 @@ class Schedules:
                 arr_now, dep_now = b.get("arrival") or arr_first, b.get("departs") or dep_first
                 if dep_at:
                     stage = "left"
+                elif (arr_at or b.get("state") == "in_port") and b.get("seen", now) < now - GONE_AFTER and not (c and not c.get("left") and (c.get("last") or 0) > now - GONE_AFTER):
+                    stage = "gone"  # the port's lists stopped showing it and no departure was seen: it has left, time unknown
                 elif arr_at or b.get("state") == "in_port":
                     stage = "in_port"
                 elif arr_now < now - 2 * DAY:
@@ -1022,7 +1068,7 @@ class Schedules:
                 "arr_booked": eta, "arr_now": eta, "arr_at": c["arrived"], "arr_late_h": _h(c["arrived"] - eta) if eta else None,
                 "dep_booked": None, "dep_now": None, "dep_at": left, "dep_late_h": None,
                 "stay_h": _h(left - c["arrived"]) if left else None, "stay_booked_h": None,
-                "stage": "left" if left else "in_port", "changes": 0, "seen_by": "ais",
+                "stage": "left" if left else "gone" if (c.get("last") or c["arrived"]) < now - GONE_AFTER else "in_port", "changes": 0, "seen_by": "ais",
             })
         rows.sort(key=lambda r: r["arr_at"] or r["arr_now"] or 0)
         for r in rows:
@@ -1129,7 +1175,7 @@ class Schedules:
         return {"port": {"id": pid, "name": port.get("name"), "country": port.get("country"), "locode": port.get("locode"),
                          "list": any(_key(x["locode"]) == pid for x in PORT_LISTS.values())},
                 "days": days, "since": min((r["arr_at"] or r["arr_now"] for r in rows), default=None),
-                "summary": _port_summary(rows), "weeks": _port_weeks(rows), "lines": _port_groups(rows, "line", "Other or not told"),
+                "summary": _port_summary(rows), "weeks": _port_weeks(rows), "by_day": _port_days(rows, cut, now), "lines": _port_groups(rows, "line", "Other or not told"),
                 "came_from": _port_groups(rows, "came_from", "Not seen"), "calls": rows[:400], "coming": coming[:60]}
 
     @staticmethod
@@ -1228,6 +1274,7 @@ def _port_summary(rows: list[dict]) -> dict:
     return {
         "calls": len(rows), "ships": len({r["id"] or r["imo"] or r["ship"] for r in rows}),
         "in_port_now": sum(1 for r in rows if r["stage"] == "in_port"), "missed": sum(1 for r in rows if r["stage"] == "missed"),
+        "gone": sum(1 for r in rows if r["stage"] == "gone"),
         "arrivals": len(arr), "arr_late": count(arr, "arr_late_h", lambda h: h > ON_TIME_H), "arr_early": count(arr, "arr_late_h", lambda h: h < -ON_TIME_H),
         "arr_avg_h": avg([r["arr_late_h"] for r in arr]), "arr_median_h": _median([r["arr_late_h"] for r in arr]),
         "arr_by_port": sum(1 for r in arr if r["by"] == "port"), "arr_by_ship": sum(1 for r in arr if r["by"] == "ship"),
@@ -1259,6 +1306,32 @@ def _port_weeks(rows: list[dict]) -> list[dict]:
     for k in sorted(weeks):
         w = weeks[k]
         out.append({**{x: w[x] for x in w if x != "stays"}, "stay_median_h": _median(w["stays"])})
+    return out
+
+
+def _port_days(rows: list[dict], cut: float, now: float) -> list[dict]:
+    """Calls by day (UTC), late, on time, early or not measured, and the median time in port, with
+    every day from the first call kept (or the period's start, if later) to today, so a day with no
+    calls shows as none rather than being skipped."""
+    days: dict[int, dict] = {}
+    for r in rows:
+        at = r["arr_at"] or r["arr_now"]
+        if not at:
+            continue
+        d = int(at // DAY * DAY)
+        w = days.setdefault(d, {"day": d, "calls": 0, "late": 0, "on_time": 0, "early": 0, "unmeasured": 0, "stays": []})
+        w["calls"] += 1
+        w[(_late_state(r["arr_late_h"]) if r["arr_at"] else None) or "unmeasured"] += 1
+        if r.get("stay_h") is not None and r["stay_h"] >= 0:
+            w["stays"].append(r["stay_h"])
+    if not days:
+        return []
+    out = []
+    d, last = max(min(days), int(cut // DAY * DAY)), int(now // DAY * DAY)
+    while d <= last:
+        w = days.get(d) or {"day": d, "calls": 0, "late": 0, "on_time": 0, "early": 0, "unmeasured": 0, "stays": []}
+        out.append({**{x: w[x] for x in w if x != "stays"}, "stay_median_h": _median(w["stays"])})
+        d += DAY
     return out
 
 

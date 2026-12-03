@@ -41,12 +41,12 @@ type HCall = {
   port: string; by: "port" | "ship" | null; arr_booked: number | null; arr_now: number | null; arr_at: number | null; arr_late_h: number | null;
   dep_booked: number | null; dep_now: number | null; dep_at: number | null; dep_late_h: number | null;
   stay_h: number | null; stay_booked_h: number | null; in_port_h: number | null; changes: number;
-  stage: "left" | "in_port" | "coming" | "missed"; seen_by: "port" | "ais" | null;
+  stage: "left" | "in_port" | "coming" | "missed" | "gone"; seen_by: "port" | "ais" | null;
   arr_state: Late | `expected_${Late}` | null; dep_state: Late | `expected_${Late}` | null;
 };
 type Group = { name: string; calls: number; measured: number; on_time: number; late: number; avg_late_h: number | null; stay_median_h: number | null };
 type Summary = {
-  calls: number; ships: number; in_port_now: number; missed: number;
+  calls: number; ships: number; in_port_now: number; missed: number; gone?: number;
   arrivals: number; arr_late: number; arr_early: number; arr_avg_h: number | null; arr_median_h: number | null; arr_by_port: number; arr_by_ship: number;
   departures: number; dep_late: number; dep_early: number; dep_avg_h: number | null; dep_median_h: number | null;
   stays: number; stay_avg_h: number | null; stay_median_h: number | null; stay_p90_h: number | null; stay_max_h: number | null;
@@ -56,6 +56,7 @@ type History = {
   port: { id: string; name: string | null; country: string | null; locode: string | null; list: boolean };
   days: number; since: number | null; summary: Summary; on: boolean;
   weeks: { week: number; calls: number; late: number; on_time: number; early: number; unmeasured: number; stay_median_h: number | null }[];
+  by_day?: { day: number; calls: number; late: number; on_time: number; early: number; unmeasured: number; stay_median_h: number | null }[];
   lines: Group[]; came_from: Group[]; calls: HCall[]; coming: HCall[];
   weather?: { port: { id: string; name: string | null; km: number }; weather_days: number;
     groups: { kind: "strike" | "gale" | "calm"; name: string; calls: number; late_pct: number | null; stay_median_h: number | null }[] } | null;
@@ -93,31 +94,47 @@ function PortPicker({ ports, value, onChange }: { ports: PortSeen[]; value: stri
   );
 }
 
+// Calls a day for 30 and 90 days, a week beyond that. Every day (or week) in the span gets a slot,
+// so a day with no calls shows as an empty slot, and bars sit on their own date rather than on a
+// time axis where a week's bar is a thin stick at its Monday.
 function WeeksChart({ h }: { h: History }) {
+  const daily = h.days <= 90 && !!h.by_day?.length;
   const option = useMemo(() => () => {
-    const w = h.weeks;
+    const w = daily ? h.by_day!.map((x) => ({ ...x, at: x.day })) : fillWeeks(h.weeks);
+    const fmt = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
     const bar = (key: keyof typeof COLOURS, name: string) => ({
-      type: "bar" as const, name, stack: "calls", data: w.map((x) => [x.week * 1000, x[key]]), barMaxWidth: 26, itemStyle: { color: COLOURS[key] },
+      type: "bar" as const, name, stack: "calls", data: w.map((x) => x[key]), barMaxWidth: 26, itemStyle: { color: COLOURS[key] },
     });
     return {
       tooltip: { trigger: "axis" as const },
       legend: { top: 0, textStyle: { color: cssVar("--ink-2") } },
-      grid: { left: 44, right: 52, top: 48, bottom: w.length > 20 ? 60 : 28 },
-      xAxis: { type: "time" as const, axisLabel: { color: cssVar("--ink-2") } },
+      grid: { left: 44, right: 52, top: 48, bottom: w.length > 45 ? 60 : 28 },
+      xAxis: { type: "category" as const, data: w.map((x) => (daily ? fmt(x.at) : `w/c ${fmt(x.at)}`)), axisLabel: { color: cssVar("--ink-2") } },
       yAxis: [
-        { type: "value" as const, name: "calls a week", minInterval: 1, axisLabel: { color: cssVar("--ink-2") }, splitLine: { lineStyle: { color: cssVar("--border") } } },
+        { type: "value" as const, name: daily ? "calls a day" : "calls a week", minInterval: 1, axisLabel: { color: cssVar("--ink-2") }, splitLine: { lineStyle: { color: cssVar("--border") } } },
         { type: "value" as const, name: "hours in port", axisLabel: { color: cssVar("--ink-2") }, splitLine: { show: false } },
       ],
-      ...(w.length > 20 ? { dataZoom: [{ type: "slider" as const, bottom: 8, height: 18 }, { type: "inside" as const, zoomOnMouseWheel: "shift" as const }] } : {}),
+      ...(w.length > 45 ? { dataZoom: [{ type: "slider" as const, bottom: 8, height: 18 }, { type: "inside" as const, zoomOnMouseWheel: "shift" as const }] } : {}),
       series: [
         bar("late", "Arrived late"), bar("on_time", "On time"), bar("early", "Early"), bar("unmeasured", "No booking or ETA"),
-        { type: "line" as const, name: "Median time in port", yAxisIndex: 1, data: w.map((x) => [x.week * 1000, x.stay_median_h]), connectNulls: true,
+        { type: "line" as const, name: "Median time in port", yAxisIndex: 1, data: w.map((x) => x.stay_median_h), connectNulls: true,
           symbolSize: 5, lineStyle: { width: 2, color: cssVar("--ink") }, itemStyle: { color: cssVar("--ink") } },
       ],
     };
-  }, [h]);
+  }, [h, daily]);
   if (!h.weeks.length) return null;
-  return <EChart option={option} height={260} label={`Calls at ${h.port.name} each week, late or on time, and the median time in port`} />;
+  return <EChart option={option} height={260} label={`Calls at ${h.port.name} each ${daily ? "day" : "week"}, late or on time, and the median time in port`} />;
+}
+
+// Weeks with no calls between the first and the last kept get an empty slot.
+function fillWeeks(weeks: History["weeks"]) {
+  if (!weeks.length) return [];
+  const by = new Map(weeks.map((x) => [x.week, x]));
+  const out = [];
+  for (let t = weeks[0].week; t <= weeks[weeks.length - 1].week; t += 7 * 86400) {
+    out.push({ ...(by.get(t) ?? { week: t, calls: 0, late: 0, on_time: 0, early: 0, unmeasured: 0, stay_median_h: null }), at: t });
+  }
+  return out;
 }
 
 function StayChart({ calls }: { calls: HCall[] }) {
@@ -279,7 +296,7 @@ export default function PortHistory({ openShip, initial = "" }: { openShip: (id:
                   <thead><tr><th>Ship</th><th>Arrived (vs booked)</th><th>Left (vs booked)</th><th>In port</th><th>Came from</th></tr></thead>
                   <tbody>{rows.map((r) => (
                     <tr key={`${r.id ?? r.ship}${r.arr_at ?? r.arr_now}`} onClick={() => r.id && openShip(String(r.id))} style={{ cursor: r.id ? "pointer" : undefined }}>
-                      <td>{r.ship}{r.line ? <span className="muted"> · {r.line}</span> : null}{r.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}</td>
+                      <td>{r.ship}{r.line ? <span className="muted"> · {r.line}</span> : null}{r.stage === "missed" ? <span className="muted" title="Booked but never seen there"> (not seen)</span> : null}{r.stage === "gone" ? <span className="muted" title="The port's lists stopped showing it and no departure was seen"> (left, time not seen)</span> : null}</td>
                       <td><span style={{ whiteSpace: "nowrap" }}>{short(r.arr_at ?? r.arr_now)}</span><br />
                         {r.by === null ? <span className="muted" title="No booking or ETA for this call">no booking</span> : <LateWord state={r.arr_state} h={r.arr_late_h} />}
                         {r.by === "ship" ? <span className="muted" title="Against the ship's own first ETA"> (ETA)</span> : null}</td>
