@@ -11,19 +11,34 @@ import IndicatorSelect from "@/components/IndicatorSelect";
 import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 
-type Family = "disease" | "stat" | "nowcast" | "recession" | "live";
+type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "coup" | "aftershock" | "fires" | "price" | "live";
 const FAMILIES: [Family, string][] = [
   ["disease", "Flu and RSV"], ["stat", "Yearly figures"], ["nowcast", "Nowcasts"], ["recession", "Recession odds"],
+  ["fighting", "Fighting"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
   ["live", "Running record"],
 ];
+const ODDS = ["recession", "coup", "aftershock"];
+const FAMILY_BASES: Record<string, string[]> = {
+  disease: ["last", "usual"], stat: ["naive"], nowcast: ["prev"], fighting: ["last", "views"], fires: ["last"], price: ["naive"],
+};
+const EVENTS: Record<string, [string, string]> = { // column, and "mean chance before ..."
+  recession: ["Recessions", "a recession"], coup: ["Coup attempts", "an attempt"], aftershock: ["Aftershocks", "an aftershock"],
+};
 const STAT_DEFAULT = ["gdp_growth", "inflation", "unemployment", "pop_total", "life_expectancy", "tfr", "govt_debt_gdp", "gdp_per_capita_usd"];
 const BASES: Record<string, string> = {
   last: "Same as last week", usual: "Usual for the week", naive: "Last value carries on", prev: "Last quarter's growth again",
+  views: "ViEWS forecast",
 };
-const UNIT: Record<string, [string, string]> = { disease: ["week", "weeks"], stat: ["year", "years"], nowcast: ["", ""], recession: ["month", "months"] };
+const baseName = (fam: string, b: string) =>
+  fam === "fighting" && b === "last" ? "Same as last month" : fam === "fires" && b === "last" ? "Same as this week"
+    : fam === "price" && b === "naive" ? "No change" : BASES[b] ?? b;
+const UNIT: Record<string, [string, string]> = {
+  disease: ["week", "weeks"], stat: ["year", "years"], nowcast: ["", ""], recession: ["month", "months"], fighting: ["month", "months"],
+  coup: ["month", "months"], aftershock: ["day", "days"], fires: ["day", "days"], price: ["month", "months"],
+};
 
 const pct = (v: number | null | undefined, d = 0) => (v === null || v === undefined ? "–" : `${(100 * v).toFixed(d)}%`);
-const ahead = (fam: string, h: number) => (fam === "nowcast" ? "This quarter" : `${h} ${h === 1 ? UNIT[fam][0] : UNIT[fam][1]} ahead`);
+const ahead = (fam: string, h: number) => (fam === "nowcast" ? "This quarter" : `${h} ${h === 1 ? (UNIT[fam] ?? ["", ""])[0] : (UNIT[fam] ?? ["", ""])[1]} ahead`);
 
 function Skill({ v }: { v: number | null | undefined }) {
   if (v === null || v === undefined) return <>–</>;
@@ -98,6 +113,7 @@ export default function ForecastScores({ entity, name }: { entity: string; name:
       {fam === "stat" && <StatPicker value={indicator} onChange={setIndicator} />}
       {got?.status !== "ready" ? <Waiting got={got} err={err} />
         : fam === "disease" ? <DiseaseScores res={got.result as Record<string, ScoreTable>} entity={entity} at={got.computed_at} />
+        : fam === "price" ? <DiseaseScores fam="price" res={got.result as Record<string, ScoreTable>} entity={entity} at={got.computed_at} />
         : fam === "live" ? <LiveView res={got.result as LiveScores} entity={entity} />
         : !got.result ? <p className="muted">No figures to back-test this with.</p>
         : <Scores fam={fam} t={got.result as ScoreTable} entity={entity} at={got.computed_at} />}
@@ -122,11 +138,12 @@ function StatPicker({ value, onChange }: { value: string; onChange: (id: string)
   );
 }
 
-function DiseaseScores({ res, entity, at }: { res: Record<string, ScoreTable>; entity: string; at?: string }) {
+function DiseaseScores({ res, entity, at, fam = "disease" }: { res: Record<string, ScoreTable>; entity: string; at?: string; fam?: string }) {
   const ids = Object.keys(res || {});
   const [m, setM] = useState<string>(ids[0] ?? "");
   useEffect(() => { if (!ids.includes(m) && ids.length) setM(ids[0]); }, [ids.join(","), m]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!ids.length) return <p className="muted">No weekly flu or RSV figures with enough past seasons to back-test.</p>;
+  if (!ids.length) return <p className="muted">{fam === "price" ? "No monthly prices with enough years to back-test (the World Bank Pink Sheet comes with refresh)."
+    : "No weekly flu or RSV figures with enough past seasons to back-test."}</p>;
   const t = res[m] ?? res[ids[0]];
   return (
     <>
@@ -135,7 +152,7 @@ function DiseaseScores({ res, entity, at }: { res: Record<string, ScoreTable>; e
           {ids.map((id) => <option key={id} value={id}>{res[id].label}</option>)}
         </select>
       </div>
-      <Scores fam="disease" t={t} entity={entity} at={at} />
+      <Scores fam={fam} t={t} entity={entity} at={at} />
     </>
   );
 }
@@ -155,16 +172,18 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
   const hs = useMemo(() => Array.from(new Set(t.pooled.map((r) => r.h))).sort((a, b) => a - b), [t]);
   const [h, setH] = useState<number>(hs[0] ?? 1);
   const [filter, setFilter] = useState("");
-  const odds = fam === "recession";
-  const bases = fam === "disease" ? ["last", "usual"] : fam === "stat" ? ["naive"] : fam === "nowcast" ? ["prev"] : [];
+  const odds = ODDS.includes(fam);
+  const bases = FAMILY_BASES[fam] ?? [];
+  const [evCol, evWord] = EVENTS[fam] ?? ["Events", "one"];
   const cH = hs.includes(h) ? h : hs[0];
   const rows = t.countries.filter((r) => r.h === cH && (!filter || (r.name ?? r.e ?? "").toLowerCase().includes(filter.toLowerCase())))
     .sort((a, b) => (b.e === entity ? 1 : 0) - (a.e === entity ? 1 : 0));
   const span = t.from && t.to ? `${t.from} to ${t.to}` : "";
   const head = odds
-    ? <tr><th>{live ? "" : "Who"}</th><th className="num">Checked</th><th className="num">Recessions</th><th className="num">Brier score</th>
-        <th className="num">Base rate&apos;s</th><th className="num">Skill</th><th className="num">Mean chance before a recession</th><th className="num">… before none</th></tr>
-    : <tr><th></th><th className="num">Checked</th><th className="num">Typical miss</th>{bases.map((b) => <th key={b} className="num">{BASES[b]}</th>)}
+    ? <tr><th>{live ? "" : "Who"}</th><th className="num">Checked</th><th className="num">{evCol}</th><th className="num">Brier score</th>
+        <th className="num">{fam === "aftershock" ? "Usual week's" : "Base rate's"}</th><th className="num">Skill</th>
+        <th className="num">Mean chance before {evWord}</th><th className="num">… before none</th></tr>
+    : <tr><th></th><th className="num">Checked</th><th className="num">Typical miss</th>{bases.map((b) => <th key={b} className="num">{baseName(fam, b)}</th>)}
         <th className="num">Skill</th><th className="num">Inside 80% range</th>{fam === "stat" && <th className="num">Inside 95%</th>}</tr>;
   const cells = (r: ScoreRow) => odds
     ? <><td className="num">{r.n}</td><td className="num">{r.events}</td><td className="num">{r.brier?.toFixed(3)}</td>
@@ -183,6 +202,11 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
             : fam === "disease" ? `Forecasts made after every week of the last ${t.years} years (${span}), each from the weeks before it only.`
             : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).`
             : fam === "nowcast" ? `Each of the last 20 quarters estimated from the quarters before it (${span}). The 80% range uses the misses before each quarter only.`
+            : fam === "fighting" ? `Deaths in fighting forecast for each of the last ${t.months ?? 48} months from the months before it, in every country with fighting (${span}). Counted from UCDP and ACLED; ViEWS's own forecasts are scored only in the running record.`
+            : fam === "coup" ? `The model refitted for each of the last ${t.years} years on the years before it, and its chance of a coup attempt that year in every country (${span}).`
+            : fam === "aftershock" ? `Every quake of magnitude 6 or more since 2016 on the map (5.5 or more around New Zealand), its chance of an aftershock in the week from a day after it, against the usual chance of such a quake there in any week. Rows are by size of aftershock.`
+            : fam === "fires" ? `Fire counts kept once a day while the app runs, each day's forecast for the week after set against what came (${span}). It learns the time of year once a year of counts is kept.`
+            : fam === "price" ? `Each price forecast three months ahead from each of the last ten years' months, using only the months before (${span}).`
             : `The model refitted every third month of the last ${t.years} years on the recessions known by then, and its odds of a recession starting within a year (to ${span.split(" to ")[1] ?? ""}).`}
           {!live && at ? ` Worked out ${at.slice(0, 16).replace("T", " ")} UTC.` : ""}
         </p>
@@ -193,7 +217,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
               <tbody>
                 {t.pooled.map((r) => (
                   <tr key={`${r.h}-${r.group}`}>
-                    <td>{hs.length > 1 ? `${ahead(fam, r.h)}, ` : ""}{r.group === "all" ? "all countries" : "NZ, Australia, UK, US"}</td>
+                    <td>{hs.length > 1 ? `${ahead(fam, r.h)}, ` : ""}{r.group === "all" ? (fam === "aftershock" ? "all quakes" : fam === "price" ? "this price" : "all countries") : "NZ, Australia, UK, US"}</td>
                     {cells(r)}
                   </tr>
                 ))}
@@ -238,7 +262,8 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
   );
 }
 
-const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds" };
+const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds",
+  fighting: "Fighting", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices" };
 
 function LiveView({ res, entity }: { res: LiveScores; entity: string }) {
   const list = useMemo(() => Object.entries(res?.families ?? {}).flatMap(([f, ms]) => Object.entries(ms).map(([m, t]) => ({ f, m, t }))), [res]);
@@ -252,7 +277,7 @@ function LiveView({ res, entity }: { res: LiveScores; entity: string }) {
           {res.saved ? `${res.saved.toLocaleString()} forecasts saved${res.first ? ` since ${res.first.slice(0, 10)}` : ""}` : "No forecasts saved yet"}
           {res.keeping ? `; ${res.added.toLocaleString()} new after the latest refresh.` : ". Saving is off in Settings > Forecasts."}{" "}
           Only the first forecast made from each set of figures is kept, so a refresh that brings nothing new adds nothing.
-          Weekly flu and RSV forecasts are scored within weeks; yearly figures, nowcasts and recession odds take months to years.
+          Weekly flu and RSV, fires and aftershocks are scored within days or weeks; fighting and prices within months; yearly figures, nowcasts, recession and coup odds take months to years.
         </p>
       </section>
       {cur && (

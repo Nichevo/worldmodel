@@ -157,8 +157,10 @@ export default function SettingsPage() {
         </Field>
         <Toggle label="Forecasters' own projections" hint="With Forecast on, single-country charts also draw the IMF's, OECD's and World Bank's latest forecasts."
           on={s.forecast_official} set={(v) => save({ forecast_official: v })} />
-        <Toggle label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds) and score each once its figure comes in, on Predictions > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
+        <Toggle label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds, fighting, coups, commodity prices) and score each once its figure comes in, on Predictions > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
           on={s.forecast_scores_keep} set={(v) => save({ forecast_scores_keep: v })} />
+        <Toggle label="Fire and aftershock forecasts" hint="Once a day while the app runs, read NASA's fires of the last 7 days (about 10 MB) and every six hours USGS's quakes of the last month (under 1 MB), keep the counts, and forecast next week's fires and the chance of aftershocks after a big quake. Off: those two forecasts stop and nothing is read; the others go on."
+          on={s.event_forecasts_live} set={(v) => save({ event_forecasts_live: v })} />
         <Toggle label="Hide predictions no better than a guess" hint="Predictions > Coming up and the Briefing leave out calls from a model or forecaster whose record is no better than the simple guess (same as last time, the usual for the time of year, a coin toss). Off: they show, marked in red. They are still saved and scored either way."
           on={s.calls_hide_weak} set={(v) => save({ calls_hide_weak: v })} />
         <Toggle label="Predictions on the Briefing" hint="The Briefing shows the five calls this month furthest from usual, and what came due in the last week with each hit and miss. Off: the Briefing leaves them out; Predictions still has them."

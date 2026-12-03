@@ -390,7 +390,8 @@ def _scores():
 
 
 @api.get("/forecast-scores")
-def forecast_scores_part(part: str = Query("disease", description="disease, stat:<indicator>, nowcast, recession or live")):
+def forecast_scores_part(part: str = Query("disease", description="disease, stat:<indicator>, nowcast, recession, fighting, coup, "
+                                                                 "aftershock, fires, price or live")):
     """How good the app's forecasts have been: each made again from the past with only the figures there were
     then (a rolling-origin back-test) and scored against what came and against simple baselines; or, for
     `live`, the forecasts saved after each refresh scored as their figures come in. Worked out in the
@@ -400,8 +401,8 @@ def forecast_scores_part(part: str = Query("disease", description="disease, stat
         ind = part[5:]
         if not re.fullmatch(r"[a-z0-9_]{1,80}", ind) or not rows("SELECT 1 FROM indicators WHERE indicator_id = ?", [ind]):
             raise HTTPException(404, f"no indicator {ind}")
-    elif part not in ("disease", "nowcast", "recession", "live"):
-        raise HTTPException(422, "part must be disease, stat:<indicator>, nowcast, recession or live")
+    elif part not in ("disease", "nowcast", "recession", *fs.EM.FAMILIES, "live"):
+        raise HTTPException(422, "part must be disease, stat:<indicator>, nowcast, recession, fighting, coup, aftershock, fires, price or live")
     return fs.SCORES.ask(part)
 
 
