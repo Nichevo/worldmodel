@@ -678,9 +678,9 @@ def _note_emergencies(feats: list, source: str) -> None:
             f["properties"].pop("emergency", None)
         return
     hit = [f for f in feats if emergencies.tag(f["properties"])]
-    if hit:
-        try:
-            emergencies.LOG.note(hit, source)
+    if hit or emergencies.LOG.active:
+        try:  # all planes go in: one heard again without its code marks that emergency cleared
+            emergencies.LOG.note(feats, source)
         except Exception:  # noqa: BLE001 - the log must never stop the planes
             pass
 

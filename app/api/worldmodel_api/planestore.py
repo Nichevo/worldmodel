@@ -133,6 +133,19 @@ class PlaneStore:
         return [(int(r[0]), r[1], r[2]) for r in self._query(
             start, end, "SELECT ts, alt, speed FROM p WHERE icao = ? AND ts BETWEEN ? AND ? ORDER BY ts", [icao, start, end])]
 
+    def tracks_many(self, icaos: list[str], start: float, end: float) -> dict[str, list[tuple[int, float, float, float | None]]]:
+        """Several planes' saved positions between two times in one read: {icao: [(ts, lon, lat, alt m)]}, oldest first."""
+        ids = sorted({i.lower() for i in icaos if i})
+        if not ids:
+            return {}
+        marks = ", ".join("?" for _ in ids)
+        out: dict[str, list] = {}
+        for icao, ts, lon, lat, alt in self._query(
+                start, end, f"SELECT icao, ts, lon, lat, alt FROM p WHERE icao IN ({marks}) AND ts BETWEEN ? AND ? ORDER BY icao, ts",
+                ids + [start, end]):
+            out.setdefault(icao, []).append((int(ts), lon, lat, alt))
+        return out
+
     def flights(self, start: float, end: float, icao: str | None = None, callsign: str | None = None) -> list[dict]:
         """Saved positions of one aircraft (or every aircraft that flew a callsign) cut into flights,
         newest first. A new flight starts when the callsign changes, after a gap of more than
