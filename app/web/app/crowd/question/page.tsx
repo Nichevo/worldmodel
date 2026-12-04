@@ -10,7 +10,7 @@ import Flag from "@/components/Flag";
 import PredictDialog from "@/components/PredictDialog";
 import { toast } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
-import { callText, CATEGORY_TEXT, chanceOption, crowdApi, type CrowdComment, type CrowdDetail, pct, pred } from "@/lib/predictions";
+import { callText, CATEGORY_TEXT, chanceHidden, chanceOption, crowdApi, type CrowdComment, type CrowdDetail, METACULUS_HIDDEN, pct, pred } from "@/lib/predictions";
 
 // One crowd question: its chance over time (the site's own history and the app's saves), your
 // Metaculus forecasts, events in its countries, comments, the same question on other sites,
@@ -42,7 +42,7 @@ function QuestionView() {
     <div className="grid sector-page">
       <div className="title-row"><h1 style={{ fontSize: "1.4rem" }}>{q.title}</h1></div>
       <div className="chips-row small">
-        <span className="big-number">{binary ? pct(q.chance) : q.kind === "numeric" ? (q.chance == null ? "–" : Number(q.chance.toPrecision(4))) : ""}</span>
+        <span className="big-number" title={chanceHidden(q) ? METACULUS_HIDDEN : undefined}>{chanceHidden(q) ? "hidden" : binary ? pct(q.chance) : q.kind === "numeric" ? (q.chance == null ? "–" : Number(q.chance.toPrecision(4))) : ""}</span>
         <span className="muted">{q.site_name} · {q.status}{q.resolution ? ` (${q.resolution})` : ""}{q.closes ? ` · closes ${q.closes.slice(0, 10)}` : ""}
           {q.forecasters ? ` · ${q.forecasters.toLocaleString()} forecasters` : ""}{q.volume ? ` · $${Math.round(q.volume).toLocaleString()} traded` : ""}
           {q.category ? ` · ${CATEGORY_TEXT[q.category] ?? q.category}` : ""}</span>
@@ -69,7 +69,9 @@ function QuestionView() {
       )}
       <div className="card">
         <h3>{binary ? "Chance of yes over time" : "Over time"}</h3>
-        {q.points.length ? <EChart option={option} height={320} label="Chance over time" /> : <p className="muted">No saved chances yet.</p>}
+        {q.points.length ? <EChart option={option} height={320} label="Chance over time" />
+          : chanceHidden(q) ? <p className="muted">No chances: {METACULUS_HIDDEN} The question itself is on <a href={q.url ?? "https://www.metaculus.com"} target="_blank" rel="noreferrer">Metaculus</a>.</p>
+          : <p className="muted">No saved chances yet.</p>}
         <p className="caption">Solid: the site&apos;s own history (read for followed and busy questions). Dashed: the chance the app saved at each refresh (only when it moved,
           or once a week). {q.mine.length ? "Dots: your Metaculus forecasts. " : ""}{q.events.length ? "Triangles: events in its countries since the question opened." : ""}</p>
       </div>

@@ -790,7 +790,7 @@ export default function SettingsPage() {
         </p>
         <Toggle label="Polymarket" hint="Reads the questions in the categories below and their prices at each refresh (a few pages; no account). Off: no new Polymarket questions or chances."
           on={s.crowd_polymarket} set={(v) => save({ crowd_polymarket: v })} />
-        <Toggle label="Metaculus" hint="Reads questions and the community forecast. Needs a free token (METACULUS_TOKEN in .env; Settings > Keys). Off: no new Metaculus questions, comments or your own Metaculus forecasts."
+        <Toggle label="Metaculus" hint="Reads questions and, where Metaculus allows it, the community forecast (since 2026 it hides that from ordinary API accounts unless they ask for fuller access). Needs a free token (METACULUS_TOKEN in .env; Settings > Keys). Off: no new Metaculus questions, comments or your own Metaculus forecasts."
           on={s.crowd_metaculus} set={(v) => save({ crowd_metaculus: v })} />
         <Toggle label="Manifold" hint="Reads questions and chances (play money; no account). Off: no new Manifold questions."
           on={s.crowd_manifold} set={(v) => save({ crowd_manifold: v })} />

@@ -44,7 +44,17 @@ export type CrowdQ = {
   followed?: boolean; hidden?: boolean;
 };
 export type CrowdList = { total: number; items: CrowdQ[]; counts: { site: string; status: string; n: number }[]; days: number;
-  categories: Record<string, string>; sites: Record<string, string>; loaded: boolean };
+  categories: Record<string, string>; sites: Record<string, string>; loaded: boolean;
+  /** Per site: open questions, and how many came with no chance at all (Metaculus since its 2026 API rules). */
+  no_chance?: Record<string, { open: number; without: number }> };
+
+/** Why a Metaculus question has no chance: since 2026 its API hides the community forecast from ordinary accounts. */
+export const METACULUS_HIDDEN = "Metaculus no longer gives its community forecast to ordinary API accounts (its 2026 access rules), "
+  + "so the app gets the question but not the crowd's chance. Metaculus grants fuller access on request: the Data Needs Form "
+  + "linked from metaculus.com/api, or email api-requests@metaculus.com.";
+/** True when a crowd question has no chance to show because its site withheld it. */
+export const chanceHidden = (q: { site: string; chance: number | null; options?: unknown }) =>
+  q.site === "metaculus" && q.chance == null && !q.options;
 export type CrowdPoint = { at: string; chance: number; lower: number | null; upper: number | null; origin: string };
 export type CrowdComment = { comment_id: string; parent_id: string | null; author: string; created: string | null; votes: number | null;
   forecast: number | null; text: string };

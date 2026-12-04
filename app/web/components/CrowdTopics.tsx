@@ -55,7 +55,7 @@ export default function CrowdTopics({ onMore }: { onMore: (category: string, cou
       setCats(first.categories);
       const want: [string, string, Record<string, string | number>][] = [
         [home, "", { country: home }], ...Object.keys(first.categories).map((c) => [c, first.categories[c] ?? CATEGORY_TEXT[c] ?? c, { category: c }] as [string, string, Record<string, string>])];
-      const got = await Promise.all(want.map(([id, name, f]) => crowdApi.list({ ...f, status: "open", sort: "busy", limit: 4 })
+      const got = await Promise.all(want.map(([id, name, f]) => crowdApi.list({ ...f, status: "open", sort: "busy", limit: 4, with_chance: "true" })
         .then((l) => ({ id, name, qs: l.items })).catch(() => ({ id, name, qs: [] as CrowdQ[] }))));
       if (!live) return;
       const named = got.map((g) => (g.id === home ? { ...g, name: g.qs[0] ? homeName : home } : g));

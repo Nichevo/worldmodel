@@ -56,7 +56,7 @@ def _row(r: dict) -> dict:
 def questions(rows: Rows, *, site: str | None = None, category: str | None = None, country: str | None = None,
               status: str | None = "open", q: str | None = None, indicator: str | None = None, follow: list[str] | None = None,
               hide: list[str] | None = None, only_followed: bool = False, show_hidden: bool = False, sort: str = "busy",
-              days: int = 7, limit: int = 50, offset: int = 0) -> dict:
+              days: int = 7, limit: int = 50, offset: int = 0, with_chance: bool = False) -> dict:
     where, params = ["true"], []
     if site:
         where.append("q.site = ?")
@@ -82,6 +82,8 @@ def questions(rows: Rows, *, site: str | None = None, category: str | None = Non
     if hide and not show_hidden:
         where.append("q.question_key NOT IN (SELECT unnest(?))")
         params.append(list(hide))
+    if with_chance:  # leave out questions whose site gave no chance (Metaculus since its 2026 API rules)
+        where.append(f"(coalesce(q.chance, {LAST}) IS NOT NULL OR q.options IS NOT NULL)")
     order = {"busy": "coalesce(q.forecasters, 0) * 1000 + coalesce(q.volume, 0) DESC",
              "closing": "q.closes NULLS LAST", "newest": "q.created DESC NULLS LAST",
              "moved": f"abs(coalesce(q.chance, {LAST}) - coalesce({CHANGE.format(days=int(days))}, q.chance)) DESC NULLS LAST",
@@ -95,7 +97,16 @@ def questions(rows: Rows, *, site: str | None = None, category: str | None = Non
     fol, hid = set(follow or []), set(hide or [])
     items = [{**_row(r), "followed": r["question_key"] in fol, "hidden": r["question_key"] in hid} for r in got]
     counts = _safe(rows, "SELECT site, status, count(*) AS n FROM crowd_questions GROUP BY ALL")
-    return {"total": total[0]["n"] if total else 0, "items": items, "counts": counts, "days": days}
+    return {"total": total[0]["n"] if total else 0, "items": items, "counts": counts, "days": days,
+            "no_chance": no_chance(rows)}
+
+
+def no_chance(rows: Rows) -> dict[str, dict]:
+    """Per site, open questions and how many of them came without any chance. Since 2026 Metaculus
+    hides its community forecast from ordinary API accounts, so nearly all of its questions do."""
+    got = _safe(rows, f"""SELECT q.site, count(*) AS open, count(*) FILTER (WHERE coalesce(q.chance, {LAST}) IS NULL
+            AND q.options IS NULL) AS without FROM crowd_questions q WHERE q.status = 'open' GROUP BY ALL""")
+    return {r["site"]: {"open": r["open"], "without": r["without"]} for r in got if r["without"]}
 
 
 def question(rows: Rows, key: str) -> dict | None:
@@ -222,7 +233,7 @@ def events_vs(rows: Rows, score_days: int = 7) -> dict:
 
 
 def country(rows: Rows, entity: str, hide: list[str] | None = None, limit: int = 8) -> dict:
-    qs = questions(rows, country=entity, status="open", hide=hide, sort="busy", limit=limit)["items"]
+    qs = questions(rows, country=entity, status="open", hide=hide, sort="busy", limit=limit, with_chance=True)["items"]
     vf = _safe(rows, """SELECT month, deaths, chance_25 FROM conflict_forecasts WHERE entity_id = ? AND kind = 'sb'
         AND month >= date_trunc('month', current_date) ORDER BY month LIMIT 36""", [entity])
     views = None
