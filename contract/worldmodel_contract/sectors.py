@@ -85,54 +85,91 @@ STEP_PARTS = ("in", "energy", "time", "out", "watch")
 
 
 @lru_cache
-def _routes() -> dict:
-    return catalogue._yaml("sector_routes.yaml") or {}
+def _routes() -> dict[str, list[dict]]:
+    """Route sets by sector: a file key is the sector id, or "<sector>/<name>" for a second set
+    on another step (copper/mining), in file order."""
+    out: dict[str, list[dict]] = {}
+    for key, r in (catalogue._yaml("sector_routes.yaml") or {}).items():
+        out.setdefault(str(key).split("/")[0], []).append({**r, "key": str(key)})
+    return out
 
 
-def routes(sector_id: str) -> dict | None:
-    """The different ways a sector's product is made, with what each needs, or None."""
-    r = _routes().get(sector_id)
-    if not r:
-        return None
-    return {**r, "fact_names": FACTS}
+def routes(sector_id: str) -> list[dict]:
+    """The sets of ways a sector's steps are made (one per step at most), with what each needs."""
+    return [{**r, "fact_names": FACTS} for r in _routes().get(sector_id, [])]
+
+
+HARD = ("low", "med", "high")
+NEED = ("must", "opt", "no")
+
+
+def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
+    problems = []
+    name = r["key"]
+    if r.get("at") not in {st["id"] for st in s["stages"]}:
+        problems.append(f"sector routes: {name} stage {r.get('at')} unknown")
+    needs = r.get("needs") or {}
+    ids = set()
+    steps: dict[str, int] = {}
+    for rt in r.get("list", []):
+        ids.add(rt["id"])
+        steps[rt["id"]] = len(rt.get("steps", []))
+        if rt.get("end", "result") not in ("result", "then"):
+            problems.append(f"sector routes: {name}.{rt['id']} end must be result or then")
+        for k, v in (rt.get("needs") or {}).items():
+            if k not in needs:
+                problems.append(f"sector routes: {name}.{rt['id']} need {k} not in the set's needs")
+            if set(v) - {"rate", "say", "num", "tone"} or not 0 <= int(v.get("rate", -1)) <= 5:
+                problems.append(f"sector routes: {name}.{rt['id']} need {k} must have rate 0 to 5, say, num (and tone)")
+        for k in rt.get("facts") or {}:
+            if k not in FACTS:
+                problems.append(f"sector routes: {name}.{rt['id']} fact {k} unknown")
+        if not 1 <= int(rt.get("colour", 1)) <= 4:
+            problems.append(f"sector routes: {name}.{rt['id']} colour must be 1 to 4")
+        for st in rt.get("steps", []):
+            extra = set(st) - {"name", "note", "what", "col", "span", *STEP_PARTS}
+            if extra:
+                problems.append(f"sector routes: {name}.{rt['id']} step {st.get('name')} has unknown parts {sorted(extra)}")
+    for ln in r.get("links", []):
+        for end in (ln["from"], ln["to"]):
+            rid, _, n = str(end).partition(".")
+            if rid not in ids or not n.isdigit() or not 1 <= int(n) <= steps[rid]:
+                problems.append(f"sector routes: {name} link end {end} unknown")
+    m = r.get("machines")
+    if m:
+        sizes = m.get("sizes") or []
+        for row in m.get("rows", []):
+            if row.get("hard") and row["hard"][0] not in HARD:
+                problems.append(f"sector routes: {name} machine {row['name']} hard must start with one of {HARD}")
+            need = row.get("need") or []
+            if need and (len(need) != len(sizes) or any(n[0] not in NEED for n in need)):
+                problems.append(f"sector routes: {name} machine {row['name']} needs one [{'|'.join(NEED)}, text] per size")
+    c = r.get("countries")
+    if c:
+        n = len(c.get("parts", []))
+        ents = catalogue.entities()
+        for row in c.get("rows", []):
+            if row["c"] not in ents:
+                problems.append(f"sector routes: {name} country {row['c']} unknown")
+            if len(row["split"]) != n or abs(sum(row["split"]) - 100) > 1:
+                problems.append(f"sector routes: {name} country {row['c']} split must have {n} parts adding to 100")
+        if c.get("world") and (len(c["world"]) != n or abs(sum(c["world"]) - 100) > 1):
+            problems.append(f"sector routes: {name} world split must have {n} parts adding to 100")
+    return problems
 
 
 def _validate_routes() -> list[str]:
     problems = []
-    for sid, r in _routes().items():
+    for sid, sets in _routes().items():
         s = sector(sid)
         if s is None:
             problems.append(f"sector routes: {sid} is not a sector")
             continue
-        if r.get("at") not in {st["id"] for st in s["stages"]}:
-            problems.append(f"sector routes: {sid} stage {r.get('at')} unknown")
-        needs = r.get("needs") or {}
-        ids = set()
-        steps: dict[str, int] = {}
-        for rt in r.get("list", []):
-            ids.add(rt["id"])
-            steps[rt["id"]] = len(rt.get("steps", []))
-            if rt.get("end", "result") not in ("result", "then"):
-                problems.append(f"sector routes: {sid}.{rt['id']} end must be result or then")
-            for k, v in (rt.get("needs") or {}).items():
-                if k not in needs:
-                    problems.append(f"sector routes: {sid}.{rt['id']} need {k} not in the sector's needs")
-                if not 0 <= int(v.get("rate", -1)) <= 5:
-                    problems.append(f"sector routes: {sid}.{rt['id']} need {k} rate must be 0 to 5")
-            for k in rt.get("facts") or {}:
-                if k not in FACTS:
-                    problems.append(f"sector routes: {sid}.{rt['id']} fact {k} unknown")
-            if not 1 <= int(rt.get("colour", 1)) <= 4:
-                problems.append(f"sector routes: {sid}.{rt['id']} colour must be 1 to 4")
-            for st in rt.get("steps", []):
-                extra = set(st) - {"name", "note", "what", "col", "span", *STEP_PARTS}
-                if extra:
-                    problems.append(f"sector routes: {sid}.{rt['id']} step {st.get('name')} has unknown parts {sorted(extra)}")
-        for ln in r.get("links", []):
-            for end in (ln["from"], ln["to"]):
-                rid, _, n = str(end).partition(".")
-                if rid not in ids or not n.isdigit() or not 1 <= int(n) <= steps[rid]:
-                    problems.append(f"sector routes: {sid} link end {end} unknown")
+        at = [r.get("at") for r in sets]
+        if len(at) != len(set(at)):
+            problems.append(f"sector routes: {sid} has two sets on one step")
+        for r in sets:
+            problems += _validate_set(sid, s, r)
     return problems
 
 

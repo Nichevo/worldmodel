@@ -1489,10 +1489,11 @@ def sectors_price_series(ids: str):
 
 
 @api.get("/sectors/prices/{price_id}/drill")
-def sectors_price_drill(price_id: str):
+def sectors_price_drill(price_id: str, year: int | None = None):
     """The fold-out under a price row on the Sectors overview: the same thing priced in different
-    places over ten years (with the gap now and usually), and export value per tonne by seller."""
-    out = sectors.price_drill(rows, price_id)
+    places over ten years (with the gap now and usually), and value per tonne by seller and by
+    buyer (in `year`, else the latest year with figures)."""
+    out = sectors.price_drill(rows, price_id, year)
     if out is None:
         raise HTTPException(404, f"no local prices or traded stage for {price_id}")
     return out

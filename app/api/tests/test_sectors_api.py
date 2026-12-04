@@ -136,8 +136,9 @@ def test_sector_page(client):
     assert [p[0] for p in baux["unit_value"]] == [2021, 2022, 2023]
     assert r["prices"][0]["id"] == "price_aluminium" and r["prices"][0]["points"][-1] == ["2024-02", 2202.0]
     assert any(c.get("nz") for c in r["companies"])
-    ways = r["routes"]  # Ways of making it (contract sector_routes.yaml)
+    ways = r["routes"][0]  # Ways of making it (contract sector_routes.yaml)
     assert ways["at"] == "aluminium" and [w["id"] for w in ways["list"]] == ["primary", "recycle"]
+    assert [w["at"] for w in r["routes"]] == ["aluminium", "bauxite"]
     assert ways["fact_names"]["start"] == "Starts from" and ways["list"][0]["needs"]["power"]["rate"] == 5
     assert client.get("/api/v1/sectors/nothing").status_code == 404
 
@@ -299,7 +300,14 @@ def test_local_prices_drill_down(client):
     assert s["stage"] == "bauxite" and s["year"] == 2023 and s["unit"] == "US$ a tonne"
     assert {x["entity_id"]: x["value"] for x in s["rows"]} == {"AUS": pytest.approx(600e6 * 1.2 / 12e6), "GIN": pytest.approx(900e6 * 1.2 / 20e6)}
     assert s["world"] == pytest.approx((600e6 + 900e6) * 1.2 / 32e6)
-    assert s["map"] == "sec__t_bauxite__x__ppt"
+    assert s["map"] == "sec__t_bauxite__x__ppt" and s["years"] == [2021, 2022, 2023] and s["count"] == 2
     assert client.get(f"/api/v1/map?indicator={s['map']}&year=2023").status_code == 200
+    b = al["buyers"]  # what each buyer pays: import value over import tonnes
+    assert b["side"] == "m" and b["year"] == 2023 and b["rows"][0]["entity_id"] == "CHN"
+    assert b["rows"][0]["value"] == pytest.approx(b["rows"][0]["trade"] / b["rows"][0]["tonnes"])
+    assert b["map"] == "sec__t_bauxite__m__ppt"
+    old = client.get("/api/v1/sectors/prices/price_aluminium/drill?year=2021").json()
+    assert old["sellers"]["year"] == 2021 and old["buyers"]["year"] == 2021
+    assert client.get("/api/v1/sectors/prices/price_aluminium/drill?year=1990").json()["sellers"]["year"] == 2023
     assert client.get("/api/v1/sectors/prices/price_nothing/drill").status_code == 404
     assert client.get("/api/v1/sectors/prices/nonsense/drill").status_code == 404

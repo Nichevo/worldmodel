@@ -421,7 +421,8 @@ sectors:
     sources: Energy Institute Statistical Review (via Our World in Data); IEA; International Group of LNG Importers.
     prices: [natural_gas_eu, natural_gas_us, lng_japan]
     stages:
-      - {id: natural_gas, name: "Natural gas (pipeline and liquefied)", hs: ["2711"], production: {indicator: gas_production}, unit: TWh}
+      - {id: natural_gas, name: "Natural gas (pipeline and liquefied)", hs: ["271111", "271121"], production: {indicator: gas_production}, unit: TWh}
+      - {id: lpg, name: "LPG and other petroleum gases (propane, butane)", hs: ["271112", "271113", "271114", "271119", "271129"]}
 
   - id: coal
     name: Coal

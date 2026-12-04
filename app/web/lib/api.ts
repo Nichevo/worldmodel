@@ -1382,9 +1382,12 @@ export type PriceDrill = {
   id: string;
   local?: { name: string; lines: { id: string; place: string; name: string; unit: string; points: [string, number][] }[];
     gap: { mode: "places"; rows: PriceGap[] } | { mode: "currency"; date: string; world_y1: number; nzd_y1: number } | null };
-  sellers: { stage: string; stage_name: string; sector: string; year: number; unit: string; world: number; sellers: number; map: string;
-    rows: { entity_id: string; name: string; value: number; exports: number; tonnes: number }[] } | null;
+  sellers: PerTonne | null;
+  buyers?: PerTonne | null;
 };
+// What each seller gets (side x) or each buyer pays (side m) per tonne, one year.
+export type PerTonne = { side: "x" | "m"; stage: string; stage_name: string; sector: string; year: number; years: number[]; unit: string;
+  world: number; count: number; map: string; rows: { entity_id: string; name: string; value: number; trade: number; tonnes: number }[] };
 export type PriceGroup = { id: string; name: string; sector_group: string | null; index: PriceItem | null; items: PriceItem[] };
 export type TradeGroup = { id: string; name: string; year: number; value: number; since: number; then: number; sectors: number;
   top: { entity_id: string; name: string; share: number }[] };
@@ -1427,10 +1430,17 @@ export type ProcessRoute = { id: string; name: string; aka?: string; colour?: nu
 export type SectorRoutes = { at: string; title: string; summary: string; per: string;
   result: { name: string; note?: string }; then?: { name: string; note?: string };
   needs: Record<string, string>; list: ProcessRoute[]; links?: { from: string; to: string; text: string }[];
-  why?: { title: string; text: string }[]; coming?: string; sources?: string; fact_names: Record<string, string> };
+  why?: { title: string; text: string }[]; coming?: string; sources?: string; fact_names: Record<string, string>;
+  key: string; verb?: string; tag?: string;
+  before?: { title: string; tiles: { big: string; text: string }[] };
+  machines?: { title: string; sizes?: string[]; rows: { name: string; sub?: string; does?: string; makers: string; price?: string;
+    hard?: ["low" | "med" | "high", string]; need?: ["must" | "opt" | "no", string][] }[] };
+  lists?: { title: string; items: { lead: string; text: string }[] }[];
+  countries?: { title: string; year: number; parts: { name: string; colour?: number }[]; world?: number[]; source?: string;
+    rows: { c: string; name: string; split: number[]; note?: string }[] } };
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
-  stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes | null;
+  stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes[];
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };
   battery?: {
@@ -1880,7 +1890,7 @@ export const api = {
   sectorPopup: (indicator: string, entity: string) => get<SectorMapPopup>("/sectors/measure/popup", { indicator, entity }),
   sectorPrices: () => get<PricesTable>("/sectors/prices"),
   sectorPriceSeries: (ids: string[]) => get<PriceSeries>("/sectors/prices/series", { ids: ids.join(",") }),
-  sectorPriceDrill: (id: string) => get<PriceDrill>(`/sectors/prices/${encodeURIComponent(id)}/drill`),
+  sectorPriceDrill: (id: string, year?: number) => get<PriceDrill>(`/sectors/prices/${encodeURIComponent(id)}/drill`, { year }),
   sectorPriceTrade: (id: string) => get<PriceTrade>(`/sectors/prices/${encodeURIComponent(id)}/trade`),
   sector: (id: string, q: { year?: number; country?: string } = {}) => get<SectorDetail>(`/sectors/${encodeURIComponent(id)}`, q),
   sectorsByCountry: (q: { country?: string; year?: number; since?: number }) => get<SectorsByCountry>("/sectors/by-country", q),

@@ -95,7 +95,7 @@ BACI_SPECIAL = {"490": "TWN", "S19": "TWN"}  # "Other Asia, nes" is Taiwan
 
 class BACI(Connector):
     source_id = "baci"
-    stage_version = 3  # 2: the sectors added in version 4; 3: market concentration
+    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: LPG split from natural gas
     switch = "sectors_trade_fetch"
     fetch_every_days = 120
 

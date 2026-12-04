@@ -7,8 +7,10 @@
 # are rounded, vary a lot between plants, ores and power sources, and are checked by
 # hand against the sources listed for each sector.
 #
-# Per sector (keyed by the sector id in sectors.yaml):
+# One set per step: keyed by the sector id in sectors.yaml, or "<sector>/<name>" for a further
+# set on another step (copper/mining on the ore step). Each set has:
 #   at        the stage where the routes split (the card shows on that stage)
+#   verb      for the stage button: "N ways to <verb> it" (default make); or tag: the whole text
 #   title     card heading
 #   summary   the plain "In short" paragraph
 #   per       what the needs are counted per ("tonne of copper")
@@ -29,6 +31,12 @@
 #   why       short "why the route matters" points {title, text}
 #   coming    newer ways not yet at scale
 #   sources   where the figures come from
+#   before    what has to be in place first: {title, tiles: [{big, text}]}
+#   machines  the machines it needs: {title, sizes (column labels, optional), rows: [{name, sub,
+#             does, makers, price, hard: [low|med|high, text], need: [[must|opt|no, text] per size]}]}
+#   lists     short lists under the machines: [{title, items: [{lead, text}]}]
+#   countries who uses which way: {title, year, parts: [{name, colour}], rows: [{c: ISO3,
+#             split: [percent per part, adding to 100], note}], world: [...], source}
 
 copper:
   at: copper_refined
@@ -144,6 +152,21 @@ copper:
     - {title: Power decides emissions, text: "Leaching runs on electricity, so the same mine is cleaner on hydro or solar than on coal."}
     - {title: Ore grades are falling, text: "Average grades have roughly halved in 30 years, so more rock, energy and water go into each tonne."}
     - {title: Where smelting happens, text: "China smelts close to half the world's concentrate, much of it from Chile and Peru: see who sells to whom above."}
+  countries:
+    title: "Who uses which way: mined copper"
+    year: 2023
+    parts: [{name: Smelting (concentrate), colour: 1}, {name: Leaching (SX-EW), colour: 2}]
+    world: [83, 17]
+    rows:
+      - {c: CHL, split: [78, 22], note: the biggest miner}
+      - {c: PER, split: [92, 8], note: concentrate mostly shipped abroad}
+      - {c: COD, split: [30, 70], note: oxide-rich ore}
+      - {c: USA, split: [70, 30], note: Arizona leach mines}
+      - {c: ZMB, split: [65, 35]}
+      - {c: CHN, split: [96, 4], note: mines its own sulfide ore}
+      - {c: AUS, split: [92, 8]}
+      - {c: MEX, split: [80, 20]}
+    source: Rough shares from USGS country reports and company figures; hand-checked.
   coming: >-
     New leaching methods (helper chemicals or bacteria) aim to dissolve chalcopyrite too, so
     leaching could take ore that today must be smelted. First commercial trials are running in
@@ -257,6 +280,24 @@ steel:
     - {title: Scrap is limited, text: "Steel lasts decades in buildings, so there is not yet enough scrap to make all steel in electric furnaces, especially in China."}
     - {title: Hydrogen is the hope, text: "Direct reduction with hydrogen from clean power could make steel with little CO₂; the first large plant is being built in Sweden."}
     - {title: New Zealand, text: "Glenbrook makes iron from ironsand in coal kilns, a rare route. Its new electric furnace will melt local scrap instead."}
+  countries:
+    title: "Who uses which way: crude steel"
+    year: 2024
+    parts: [{name: Blast furnace and oxygen, colour: 1}, {name: Electric furnace (scrap or DRI), colour: 3}]
+    world: [71, 29]
+    rows:
+      - {c: CHN, split: [90, 10], note: about half the world's steel}
+      - {c: IND, split: [45, 55], note: "electric includes coal-based DRI"}
+      - {c: JPN, split: [74, 26]}
+      - {c: USA, split: [29, 71]}
+      - {c: RUS, split: [69, 31]}
+      - {c: KOR, split: [68, 32]}
+      - {c: DEU, split: [70, 30]}
+      - {c: TUR, split: [28, 72], note: imports a lot of scrap}
+      - {c: BRA, split: [77, 23]}
+      - {c: IRN, split: [10, 90], note: gas-based DRI}
+      - {c: NZL, split: [100, 0], note: "Glenbrook ironsand kilns and oxygen steelmaking; an arc furnace is due"}
+    source: "Rough shares by process from worldsteel (World Steel in Figures 2025); hand-checked."
   coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
   sources: worldsteel (World Steel in Figures 2025, sustainability indicators); IEA Iron and Steel Technology Roadmap; EU reference document on best available techniques for iron and steel.
 
@@ -448,6 +489,19 @@ nickel:
     - {title: The cleanest route is the rarest, text: "Sulfide ore has the lowest CO₂ but deposits are scarce, so most new nickel is high-carbon."}
     - {title: Batteries need the purest, text: "Stainless steel can use iron-nickel; battery makers need nickel sulfate, from acid leaching or refined matte."}
     - {title: Prices fell, text: "The flood of Indonesian nickel halved prices from 2022 and closed mines in Australia and New Caledonia."}
+  countries:
+    title: "Who uses which way: nickel"
+    year: 2024
+    parts: [{name: Laterite furnace, colour: 3}, {name: Acid leaching, colour: 2}, {name: Sulfide smelting, colour: 1}]
+    world: [55, 20, 25]
+    rows:
+      - {c: IDN, split: [80, 20, 0], note: "over half the world's nickel"}
+      - {c: CHN, split: [70, 5, 25], note: "pig iron from imported ore; Jinchuan sulfide"}
+      - {c: RUS, split: [0, 0, 100], note: Norilsk}
+      - {c: CAN, split: [0, 0, 100]}
+      - {c: AUS, split: [0, 25, 75]}
+      - {c: NCL, split: [60, 40, 0]}
+    source: Rough shares from the International Nickel Study Group, USGS and company figures; hand-checked.
   coming: "Plants powered by renewables instead of captive coal, dry-stacked tailings, and new acid-free leaching are at trial."
   sources: International Nickel Study Group; USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Nickel Institute life-cycle data.
 
@@ -530,3 +584,470 @@ lithium:
     - {title: Batteries need hydroxide, text: "High-nickel batteries need hydroxide, which hard rock makes more directly."}
   coming: "Direct lithium extraction pulls lithium out of brine with filters or resins in days instead of ponds; the first commercial plants are running in Argentina and China. Lithium from geothermal brine is being tried in Germany, the UK and the US."
   sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Columbia Center on Global Energy Policy lithium fact sheet; IISD commodity profile (2026).
+
+# ----------------------------------------------------------------------------- mining
+copper/mining:
+  at: copper_ore
+  verb: mine
+  title: Ways of mining copper
+  summary: >-
+    Most copper comes from huge open pits, dug in benches like a giant staircase. Where the ore
+    is deep it is mined underground, often by block caving: the rock is cut away underneath so the
+    ore collapses under its own weight. Either way the rock is well under 1% copper, so a mine moves
+    enormous tonnages and needs power, water, roads and a port.
+  per: tonne of copper
+  result: {name: Ore to the mill, note: 0.3–1% copper}
+  then: {name: Concentrate, note: 25–35% copper}
+  needs: {rock: Rock moved, diesel: Diesel, power: Electricity, build: Time to build}
+  list:
+    - id: pit
+      name: Open pit
+      colour: 1
+      line: Strip off the rock above the ore, then drill, blast and truck the ore out in benches.
+      share: "~80%"
+      share_of: of mined copper
+      needs:
+        rock: {rate: 5, say: "lots, including waste rock", num: "~300 t"}
+        diesel: {rate: 5, say: "lots, for the trucks", num: "~1 t"}
+        power: {rate: 2, say: some, num: "~1 MWh"}
+        build: {rate: 3, say: years, num: 3–5 years}
+      facts:
+        start: Large ore bodies near the surface
+        time: "Pits run 20 to 100 years; Chuquicamata has run since 1915"
+        recovered: Most of the ore body
+        leaves: "Pits up to 1 km deep, waste rock dumps, dust"
+        cost: "US$3–8 billion for a large mine with its plant"
+        where: "Chile (Escondida, the biggest), Peru, US, Indonesia, Mongolia"
+      good: ["Cheap per tonne of rock", "Can move huge tonnages"]
+      bad: ["Moves the most rock and uses the most diesel", "Leaves a huge hole and waste dumps"]
+      end: result
+      steps:
+        - {name: Find and drill, note: years of test holes, what: "Geologists drill hundreds of holes to map the ore body before anything is built.", time: "Often 10 years or more, with studies and permits."}
+        - {name: Strip waste, note: rock over the ore, what: "The rock above the ore is dug away first; over a mine's life it can be several times the ore."}
+        - {name: Drill and blast, note: benches 15 m high, what: "Holes are drilled in a grid on each bench, filled with explosive and fired, breaking thousands of tonnes at once."}
+        - {name: Load and haul, note: 400 t trucks, what: "Electric shovels load trucks carrying up to about 400 tonnes, many now driverless.", energy: "Diesel for the trucks: the biggest fuel use at a mine.", watch: "Trucks and tyres can be hard to get in a boom."}
+        - {name: Crush, note: at the pit edge, what: "Ore goes to a crusher and on conveyors to the mill; waste rock goes to dumps."}
+    - id: cave
+      name: Underground
+      aka: block caving
+      colour: 4
+      line: Dig tunnels under the ore, cut it away underneath and let it cave in under its own weight.
+      share: "~20%"
+      share_of: of mined copper
+      needs:
+        rock: {rate: 2, say: "less: little waste", num: "~150 t"}
+        diesel: {rate: 2, say: less, num: "~0.3 t"}
+        power: {rate: 4, say: "lots, for fans, hoists and pumps", num: "~2 MWh"}
+        build: {rate: 5, say: the longest, num: 5–10 years}
+      facts:
+        start: Large, deep ore bodies
+        time: "Decades once running"
+        recovered: Most of a block; some dilution with waste
+        leaves: "Subsidence at the surface above"
+        cost: "US$5–20 billion for the biggest (Oyu Tolgoi, Grasberg)"
+        where: "Chile (El Teniente), Indonesia (Grasberg), Mongolia (Oyu Tolgoi), Australia, DR Congo"
+      good: ["Little waste rock", "Reaches deep ore", "Small surface footprint"]
+      bad: ["Very costly and slow to build", "Mud rushes and rock bursts can be deadly", "The ground above sinks"]
+      end: result
+      steps:
+        - {name: Shafts and tunnels, note: 5–10 years to build, what: "Shafts and kilometres of tunnels are dug below the ore body before any ore comes out."}
+        - {name: Undercut, note: blast a slot below, what: "A thin slice under the ore is blasted out so the ore above loses its support."}
+        - {name: Ore caves in, note: under its own weight, what: "The ore breaks up and falls slowly into the space below, over years."}
+        - {name: Draw points, note: loaders pull ore, what: "Loaders, often remote-controlled, pull broken ore from openings in the tunnels below.", watch: "Mud rushes from water in the cave are a deadly risk."}
+        - {name: Crush and hoist, note: up the shaft, what: "Ore is crushed underground and hoisted or conveyed to the surface."}
+  before:
+    title: Before a copper mine can start
+    tiles:
+      - {big: "~16 years", text: "from finding the ore to first copper (the world average; nearer 18 for mines started lately), much of it on studies and permits"}
+      - {big: "US$5–10 billion", text: "to build a large mine with its concentrator; up to US$20 billion for the biggest underground ones"}
+      - {big: Water, text: "about 0.5–1 m³ per tonne of ore at the plant; in Chile's desert, seawater is desalinated and pumped up 3,000 m"}
+      - {big: Power, text: "a big mine draws 200–500 MW, as much as a city of half a million people"}
+      - {big: "Roads, rail and a port", text: "to bring in fuel and acid and take concentrate out, often hundreds of kilometres"}
+      - {big: Permits and consent, text: "environmental approval, water rights and agreement with local and indigenous communities: the most common cause of delay"}
+      - {big: People, text: "2,000–10,000 workers while it is built, 1,000–5,000 once it runs, many flying in to remote sites"}
+      - {big: Closure, text: "tailings dams and pit walls made safe and watched for decades after mining stops, paid for by bonds set aside up front"}
+  machines:
+    title: Machines a mine needs
+    rows:
+      - {name: Haul trucks, does: "Carry up to ~400 t of rock each, often now driverless", makers: "Caterpillar (US), Komatsu (Japan), Liebherr (Germany), BelAZ (Belarus)", price: "US$5–7 m each", hard: [med, "1–2 year waits for trucks and giant tyres in boom times"]}
+      - {name: Shovels and drills, does: "Dig the benches and drill them for blasting", makers: "Komatsu, Caterpillar, Epiroc (Sweden), Sandvik (Sweden)", price: "US$10–30 m", hard: [low, "Several makers"]}
+      - {name: Grinding mills, does: "Turn rock to powder; the biggest use of a mine's power", makers: "FLSmidth (Denmark), Metso (Finland), CITIC Heavy (China)", price: "US$20–60 m with motor", hard: [med, "Large gearless motors take 2 years or more"]}
+      - {name: Flotation cells, does: "Float the copper minerals off", makers: "Metso, FLSmidth", price: "US$1–5 m each", hard: [low, "Several makers"]}
+  why:
+    - {title: Lead times are long, text: "A price jump today brings little new copper for a decade, which is why copper prices can stay high for years."}
+    - {title: Grades are falling, text: "Older mines dig more rock for the same copper each year, using more diesel, power and water."}
+  sources: "S&P Global (discovery to production times); International Copper Study Group; USGS; company reports."
+
+steel/mining:
+  at: iron_ore
+  verb: mine
+  title: Ways of getting iron ore
+  summary: >-
+    Iron ore is dug from open pits, mostly in Western Australia and Brazil. High-grade ore
+    (over 60% iron) is just crushed and shipped. Lower-grade ore is ground fine and concentrated,
+    then rolled into pellets. New Zealand is unusual: its iron comes from black ironsand on
+    the Waikato coast.
+  per: tonne of ore shipped
+  result: {name: Ore to the port, note: 55–67% iron}
+  then: {name: Iron and steel works, note: ""}
+  needs: {rock: Rock moved, energy: Energy, water: Water}
+  list:
+    - id: direct
+      name: Direct shipping ore
+      colour: 1
+      line: Dig rich hematite ore, crush and screen it, and send it by rail to the port.
+      share: "~70%"
+      share_of: of seaborne ore
+      needs:
+        rock: {rate: 3, say: medium, num: "~3 t"}
+        energy: {rate: 1, say: low, num: "~0.1 GJ"}
+        water: {rate: 1, say: little, num: "<0.5 m³"}
+      facts:
+        start: "Hematite ore, 55–64% iron"
+        cost: "Lowest: Pilbara mines are the cheapest in the world"
+        where: "Australia (Pilbara), Brazil (Carajás), South Africa, India"
+      good: ["Very cheap", "Huge scale"]
+      bad: ["Best deposits are running down", "Lower grades make more CO₂ in the blast furnace"]
+      end: result
+      steps:
+        - {name: Open pit, note: benches, what: "Drill, blast and truck from shallow pits."}
+        - {name: Crush and screen, note: lump and fines, what: "Ore is crushed and split into lumps and fines; nothing else is done to it."}
+        - {name: Rail to port, note: trains 2.5 km long, what: "Driverless trains up to 2.5 km long carry ore hundreds of kilometres to the coast."}
+    - id: pellets
+      name: Concentrate and pellets
+      colour: 2
+      line: Grind lower-grade magnetite ore, pull out the iron with magnets, then roll and bake it into pellets.
+      share: "~30%"
+      share_of: of seaborne ore
+      needs:
+        rock: {rate: 5, say: "lots: 2–3 t of ore per tonne", num: "~5 t"}
+        energy: {rate: 4, say: "high: grinding and baking", num: "~1–2 GJ"}
+        water: {rate: 4, say: lots, num: "~2–3 m³"}
+      facts:
+        start: "Magnetite or taconite, 25–40% iron (or ironsand)"
+        cost: Higher
+        where: "Brazil, Canada, Sweden, Ukraine, US, Australia; NZ ironsand at Waikato North Head"
+      good: ["Pellets over 65% iron suit direct reduction (and hydrogen)", "Less CO₂ in the furnace"]
+      bad: ["More energy and water at the mine", "Large tailings"]
+      end: result
+      steps:
+        - {name: Mine, note: magnetite or sand, what: "Low-grade magnetite rock, or ironsand dredged from dunes as in New Zealand."}
+        - {name: Grind and separate, note: magnets, what: "Ground fine and passed over magnets, which pull out the iron mineral."}
+        - {name: Pellets, note: "baked at 1,300 °C", what: "The concentrate is rolled into marbles and baked hard so it can be shipped and fed to furnaces."}
+  before:
+    title: Before an iron ore mine can start
+    tiles:
+      - {big: "~10 years", text: "from finding the ore to shipping; less than copper because Pilbara rail and ports already exist"}
+      - {big: "Rail and port", text: "the costliest part of a new region: Simandou in Guinea needed 600 km of new railway and a new port"}
+      - {big: "US$1–20 billion", text: "from an extension to a whole new region like Simandou"}
+  machines:
+    title: Machines a mine needs
+    rows:
+      - {name: Haul trucks and shovels, does: "Dig and move the ore", makers: "Caterpillar, Komatsu, Liebherr, Hitachi", price: "US$5–30 m", hard: [low, "Several makers"]}
+      - {name: Driverless trains, does: "Carry ore to the port", makers: "Wabtec (US), CRRC (China)", price: "US$5–10 m per locomotive", hard: [low, "Several makers"]}
+  sources: USGS; worldsteel; company reports.
+
+aluminium/mining:
+  at: bauxite
+  verb: mine
+  title: Ways of mining bauxite
+  summary: >-
+    Bauxite is a red, weathered tropical soil a few metres thick, so it is strip-mined: the
+    topsoil is pushed aside, the bauxite scraped up, and the land replanted. Almost all of it is
+    dug the same way; the differences are in where it goes and how far it travels.
+  per: tonne of bauxite
+  result: {name: Bauxite to the refinery, note: 40–60% alumina}
+  then: {name: Alumina refinery, note: ""}
+  needs: {land: Land cleared, energy: Energy, water: Water}
+  list:
+    - id: strip
+      name: Strip mining
+      colour: 1
+      line: Clear the land, scrape up a few metres of bauxite, then put the topsoil back and replant.
+      share: "~100%"
+      share_of: of bauxite
+      needs:
+        land: {rate: 4, say: "large areas, a few metres deep", num: "~0.5–1 m² per tonne"}
+        energy: {rate: 1, say: low, num: "diesel only"}
+        water: {rate: 1, say: little, num: "washing only"}
+      facts:
+        start: "Bauxite 40–60% alumina, under 1–10 m of soil"
+        where: "Guinea (over a quarter of the world), Australia, China, Brazil, Indonesia"
+        leaves: "Cleared forest until it is rehabilitated; dust and red run-off"
+      good: ["Cheap and simple", "Land can be rehabilitated"]
+      bad: ["Clears forest and farmland", "Guinea's mines have displaced villages"]
+      end: result
+      steps:
+        - {name: Clear, note: topsoil kept, what: "Trees and topsoil are removed and stored."}
+        - {name: Scrape, note: a few metres deep, what: "Bauxite is dug by excavators and trucked or conveyed out."}
+        - {name: Rehabilitate, note: replant, what: "Topsoil goes back and the land is replanted, often to forest."}
+  before:
+    title: Before a bauxite mine can start
+    tiles:
+      - {big: "A port and roads", text: "most bauxite is shipped; Guinea's boom needed new river and sea ports"}
+      - {big: "Land and consent", text: "mines spread over large areas, so land rights and moving villages are the main issues"}
+  sources: International Aluminium Institute; USGS.
+
+nickel/mining:
+  at: nickel_ore
+  verb: mine
+  title: Ways of mining nickel
+  summary: >-
+    Laterite nickel lies in red clay just under tropical forest and is strip-mined from shallow
+    pits; it is the cheap ore that Indonesia's boom is built on. Sulfide nickel is hard rock, mostly
+    deep underground in cold places like Siberia and Canada.
+  per: tonne of nickel
+  result: {name: Ore to the plant, note: 1–3% nickel}
+  then: {name: Smelters and leach plants, note: ""}
+  needs: {land: Land cleared, rock: Rock moved, power: Electricity}
+  list:
+    - id: laterite
+      name: Laterite strip mines
+      colour: 3
+      line: Clear the forest and dig the red clay from shallow pits.
+      share: "~70%"
+      share_of: of mined nickel
+      needs:
+        land: {rate: 5, say: "large areas of forest", num: "~0.2 ha per 100 t"}
+        rock: {rate: 4, say: "lots of low-grade clay", num: "~60–80 t"}
+        power: {rate: 1, say: low, num: diesel}
+      facts:
+        start: "Laterite clay, 1–2% nickel, 5–30 m deep"
+        where: "Indonesia, the Philippines, New Caledonia"
+        leaves: "Cleared rainforest, silt in rivers and reefs"
+      good: ["Cheap and quick to open"]
+      bad: ["Rainforest clearing", "Run-off muddies coastal waters"]
+      end: result
+      steps:
+        - {name: Clear, note: forest, what: "Forest is cleared over the ore."}
+        - {name: Dig, note: shallow pits, what: "Excavators dig the clay layer by layer, sorting the limonite top from the saprolite below."}
+        - {name: Ship or truck, note: to the smelter, what: "Ore goes to nearby smelters (Indonesia bans raw ore exports) or by ship to China."}
+    - id: sulfide
+      name: Sulfide mines
+      colour: 1
+      line: Mine hard sulfide rock, mostly underground.
+      share: "~30%"
+      share_of: of mined nickel
+      needs:
+        land: {rate: 1, say: small, num: small}
+        rock: {rate: 3, say: medium, num: "~50 t"}
+        power: {rate: 4, say: "lots, underground", num: "~2 MWh"}
+      facts:
+        start: "Sulfide ore, 1–3% nickel, often with copper and platinum"
+        where: "Russia (Norilsk), Canada (Sudbury), Australia, China (Jinchuan)"
+      good: ["Small footprint", "By-metals pay much of the cost"]
+      bad: ["Deep, costly and slow", "Few new deposits"]
+      end: result
+      steps:
+        - {name: Shafts, note: deep, what: "Shafts often over a kilometre deep."}
+        - {name: Mine, note: underground, what: "Ore is drilled, blasted and hauled to the shaft."}
+        - {name: Hoist, note: to the mill, what: "Hoisted up for grinding and flotation."}
+  before:
+    title: Before a nickel mine can start
+    tiles:
+      - {big: "2–3 years", text: "for a laterite mine feeding an Indonesian smelter park: very fast by mining standards"}
+      - {big: "10–20 years", text: "for a new deep sulfide mine"}
+      - {big: Coal power, text: "Indonesia's smelter parks are built with their own coal power stations"}
+  sources: International Nickel Study Group; USGS; company reports.
+
+lithium/mining:
+  at: lithium_raw
+  verb: get
+  tag: 2 ways to get it
+  title: Ways of getting lithium out of the ground
+  summary: >-
+    Lithium is either pumped up as salty brine from under dry salt flats, or dug as hard rock
+    (spodumene) from open pits. Brine is cheap but slow; rock is quick to start. A third kind,
+    lithium-rich clay, is being opened up in the US and China.
+  per: tonne of lithium carbonate equivalent
+  result: {name: Lithium concentrate, note: or concentrated brine}
+  then: {name: Chemical plants, note: ""}
+  needs: {water: Water, land: Land, build: Time to start}
+  list:
+    - id: brine
+      name: Brine wells
+      colour: 2
+      line: Pump salty brine from under a salt flat into evaporation ponds.
+      share: "~35%"
+      share_of: of mined lithium
+      needs:
+        water: {rate: 3, say: "brine evaporated, some fresh water", num: "~20–50 m³ fresh"}
+        land: {rate: 4, say: "large pond areas", num: "km² of ponds"}
+        build: {rate: 5, say: slow, num: "5–8 years"}
+      facts:
+        where: "Chile and Argentina (the lithium triangle with Bolivia), China"
+        leaves: "Lower brine and water tables in very dry places"
+      good: ["Cheap to run", "Low energy"]
+      bad: ["Slow to start", "Water disputes with local communities"]
+      end: result
+      steps:
+        - {name: Wells, note: into the salt flat, what: "Wells pump brine from under the salt crust."}
+        - {name: Ponds, note: 12–24 months, what: "The sun evaporates the water over a year or more."}
+    - id: rock
+      name: Hard rock pits
+      colour: 1
+      line: Dig spodumene rock from open pits and concentrate it to about 6% lithium oxide.
+      share: "~60%"
+      share_of: of mined lithium
+      needs:
+        water: {rate: 3, say: medium, num: "~50 m³"}
+        land: {rate: 2, say: pits and dumps, num: smaller}
+        build: {rate: 2, say: quick, num: "2–4 years"}
+      facts:
+        where: "Australia (about half the world's lithium), Zimbabwe, Brazil, China, Canada"
+        leaves: "Waste rock and tailings"
+      good: ["Quick to start and grow", "Steady output"]
+      bad: ["Costlier", "Concentrate shipped to China to refine"]
+      end: result
+      steps:
+        - {name: Open pit, note: drill and blast, what: "Spodumene pegmatite rock is dug from open pits."}
+        - {name: Concentrate, note: to 6% Li₂O, what: "Crushed, then separated by density and flotation."}
+  countries:
+    title: "Who uses which way: mined lithium"
+    year: 2024
+    parts: [{name: Hard rock, colour: 1}, {name: Brine, colour: 2}]
+    world: [62, 38]
+    rows:
+      - {c: AUS, split: [100, 0], note: "the biggest miner"}
+      - {c: CHL, split: [0, 100]}
+      - {c: CHN, split: [70, 30], note: "rock and lepidolite clay in Jiangxi; brine in Qinghai and Tibet"}
+      - {c: ARG, split: [0, 100]}
+      - {c: ZWE, split: [100, 0]}
+      - {c: BRA, split: [100, 0]}
+      - {c: CAN, split: [100, 0]}
+    source: Rough shares from USGS and the IEA; hand-checked.
+  sources: USGS; IEA Global Critical Minerals Outlook.
+
+# ----------------------------------------------------------------------------- chips
+semiconductors:
+  at: chips
+  tag: 3 chip sizes
+  title: Ways of making chips, by size
+  summary: >-
+    A chip is built up in dozens of layers on a silicon wafer, and each layer's pattern is
+    printed with light, like a photo. The smaller the features, the shorter the light's wavelength
+    must be. Chips for cars and appliances (28 nm and up) can be made with older, widely sold
+    machines. The newest phone and AI chips (5 nm and smaller) need extreme ultraviolet (EUV)
+    machines, which only ASML in the Netherlands makes and which cannot be sold to China.
+  per: wafer of chips
+  result: {name: Finished wafer, note: "~3 months, ~1,000 steps"}
+  then: {name: Chips, note: cut and packaged}
+  needs: {cost: Factory cost, masks: Masks per chip, energy: Electricity, tools: Machine makers}
+  list:
+    - id: mature
+      name: Mature
+      aka: 28 nm and up
+      colour: 3
+      line: "Printed with older deep-ultraviolet machines, one pass per layer. Cars, appliances, power chips."
+      share: "~70%"
+      share_of: of wafers made
+      needs:
+        cost: {rate: 1, say: lowest, num: "US$2–5 bn a fab"}
+        masks: {rate: 2, say: fewer, num: "~30–40"}
+        energy: {rate: 2, say: lower, num: lower}
+        tools: {rate: 1, say: "many, including Chinese makers", num: many}
+      facts:
+        where: "China (fast-growing), Taiwan, Korea, US, Japan, Europe, Singapore"
+        cost: "US$2–5 billion for a fab"
+      good: ["Machines are easy to buy", "Cheap per chip"]
+      bad: ["China is adding a lot of capacity, pushing prices down"]
+      end: result
+      steps:
+        - {name: Wafer, note: 300 mm silicon, what: "A polished disc of pure single-crystal silicon."}
+        - {name: DUV dry print, note: 1 pass a layer, what: "A scanner shines 248 or 193 nm ultraviolet light through a mask to print each layer's pattern in a light-sensitive coating."}
+        - {name: Etch and deposit, note: build each layer, what: "The pattern is etched into the layer below and new material deposited, then the coating is stripped."}
+        - {name: Repeat, note: ~40 masks, what: "The cycle repeats for every layer."}
+        - {name: Test, note: on the wafer, what: "Every chip is tested before the wafer is cut up."}
+    - id: advanced
+      name: Advanced
+      aka: 7–16 nm
+      colour: 2
+      line: "Printed with immersion deep-ultraviolet machines, several passes for the finest layers. Older phones, graphics chips."
+      share: "~15%"
+      share_of: of wafers made
+      needs:
+        cost: {rate: 3, say: high, num: "US$10–15 bn a fab"}
+        masks: {rate: 4, say: more, num: "~60–70"}
+        energy: {rate: 3, say: medium, num: medium}
+        tools: {rate: 3, say: few, num: "ASML, Nikon for scanners"}
+      facts:
+        where: "Taiwan, Korea, US, China (SMIC 7 nm with DUV)"
+        cost: "US$10–15 billion for a fab"
+      good: ["No EUV needed", "Proven for a decade"]
+      bad: ["Many passes per layer add cost", "Immersion scanners now limited for China"]
+      end: result
+      steps:
+        - {name: Wafer, note: 300 mm silicon, what: "As for mature chips."}
+        - {name: DUV immersion, note: 2–4 passes a layer, what: "193 nm light shone through a film of water, which lets the lens print finer; the finest layers are printed two to four times, offset, to halve the spacing (multi-patterning)."}
+        - {name: Etch and deposit, note: "finer, more steps", what: "More precise etching and deposition, with more steps per layer."}
+        - {name: Repeat, note: ~60–70 masks, what: "More layers and more passes."}
+        - {name: Test, note: on the wafer}
+    - id: leading
+      name: Leading edge
+      aka: 2–5 nm
+      colour: 1
+      line: "The finest layers printed with extreme ultraviolet (EUV) light. New phones and AI chips."
+      share: "~15%"
+      share_of: of wafers made, most of the value
+      needs:
+        cost: {rate: 5, say: "the highest", num: "US$20–30 bn a fab"}
+        masks: {rate: 5, say: most, num: "~80+"}
+        energy: {rate: 5, say: "highest: EUV scanners draw ~1 MW each", num: "100–300 MW a fab"}
+        tools: {rate: 5, say: "one maker for EUV", num: ASML only}
+      facts:
+        where: "Taiwan (TSMC, most of it), Korea (Samsung), US (Intel, TSMC Arizona); Japan (Rapidus) planned"
+        cost: "US$20–30 billion for a fab"
+      good: ["Fastest, most efficient chips", "Fewer passes per layer than DUV"]
+      bad: ["Only ASML makes EUV machines", "Huge cost: only three firms can afford it"]
+      end: result
+      steps:
+        - {name: Wafer, note: 300 mm silicon}
+        - {name: EUV print, note: "finest layers, 1 pass", what: "Tin droplets are hit by a laser 50,000 times a second to make 13.5 nm light, which is bounced off mirrors in a vacuum onto the wafer.", energy: "About 1 MW per scanner."}
+        - {name: Atomic-layer steps, note: etch and deposit, what: "Material is laid down and etched away a few atoms at a time; transistors are now built in 3D (gate-all-around)."}
+        - {name: Repeat, note: ~80+ masks, what: "DUV still prints most of the coarser layers."}
+        - {name: Test, note: on the wafer}
+  machines:
+    title: Which machines each chip size needs
+    sizes: ["28 nm and up", "7–16 nm", "2–5 nm"]
+    rows:
+      - {name: EUV scanner, sub: 13.5 nm light from tin plasma, makers: "ASML only (Netherlands); about 50–60 a year", price: "~US$200 m; High-NA ~US$400 m", hard: [high, "One maker; cannot be sold to China"], need: [["no", not needed], [opt, "optional at 7 nm"], [must, needed]]}
+      - {name: DUV immersion scanner, sub: 193 nm light through water, makers: "ASML (~90%), Nikon (Japan)", price: "~US$60–90 m", hard: [high, "Newest models limited for China"], need: [[opt, for finer layers], [must, "needed, several passes"], [must, "needed for most layers"]]}
+      - {name: DUV dry scanner, sub: 248 / 193 nm, makers: "ASML, Nikon, Canon (Japan); China's SMEE starting", price: "~US$10–30 m", hard: [low, "Several makers"], need: [[must, needed], [must, needed], [must, needed]]}
+      - {name: Etch, makers: "Lam Research (US), Tokyo Electron (Japan), Applied Materials (US); Naura, AMEC (China)", price: "~US$5–10 m", hard: [med, "Advanced tools limited for China"], need: [[must, needed], [must, needed], [must, "needed, atomic-layer"]]}
+      - {name: Deposition, makers: "Applied Materials, Lam, Tokyo Electron, ASM International (Netherlands)", price: "~US$3–10 m", hard: [med, "Advanced tools limited for China"], need: [[must, needed], [must, needed], [must, "needed, atomic-layer"]]}
+      - {name: Inspection and measuring, makers: "KLA (US, about half the market), Hitachi High-Tech (Japan)", price: "~US$5–50 m", hard: [med, "Few makers"], need: [[must, needed], [must, needed], [must, "needed, e-beam"]]}
+      - {name: Coat and develop tracks, makers: "Tokyo Electron (nearly all EUV tracks), Screen (Japan)", price: "~US$5–15 m", hard: [med, "Nearly one maker for EUV"], need: [[must, needed], [must, needed], [must, needed]]}
+  lists:
+    - title: Materials only a few can supply
+      items:
+        - {lead: Photoresists, text: "Japan (JSR, Tokyo Ohka, Shin-Etsu) makes about 90%"}
+        - {lead: Silicon wafers, text: "Shin-Etsu and SUMCO (Japan) about half; GlobalWafers (Taiwan), Siltronic (Germany), SK Siltron (Korea)"}
+        - {lead: EUV mask blanks, text: "Hoya and AGC (Japan)"}
+        - {lead: Neon and specialty gases, text: "Ukraine and Russia were big neon suppliers before 2022"}
+    - title: Export limits
+      items:
+        - {lead: "2019", text: "the Netherlands stops EUV sales to China"}
+        - {lead: "2022–2024", text: "US, Dutch and Japanese rules limit advanced DUV immersion, etch and deposition tools, and servicing them, for China"}
+        - {lead: Result, text: "China's SMIC makes 7 nm and some 5 nm chips with DUV and many passes per layer, at higher cost and lower yield"}
+  before:
+    title: What a leading-edge chip factory needs
+    tiles:
+      - {big: "US$20–30 billion", text: "to build one fab; about three quarters goes on machines"}
+      - {big: "3–5 years", text: "to build and fill, longer in new countries (TSMC Arizona took about 5)"}
+      - {big: Ultra-pure water, text: "up to ~40,000 m³ a day, far cleaner than drinking water"}
+      - {big: Power, text: "100–300 MW for a big fab; TSMC uses about a tenth of Taiwan's electricity"}
+      - {big: "~1,000 steps", text: "and about 3 months from bare wafer to finished chips"}
+      - {big: Skilled people, text: "thousands of engineers and technicians: the scarcest input outside Taiwan and Korea"}
+  countries:
+    title: "Who makes which size: chip-making capacity"
+    year: 2024
+    parts: [{name: Mature (28 nm and up), colour: 3}, {name: Advanced (7–16 nm), colour: 2}, {name: Leading edge (under 7 nm), colour: 1}]
+    world: [70, 15, 15]
+    rows:
+      - {c: TWN, split: [50, 20, 30], note: "most of the world's leading-edge chips"}
+      - {c: KOR, split: [55, 20, 25], note: "memory and Samsung's foundry"}
+      - {c: CHN, split: [90, 9, 1], note: "the most mature capacity; 7 nm with DUV"}
+      - {c: USA, split: [70, 20, 10], note: "Intel, and TSMC and Samsung in Arizona and Texas"}
+      - {c: JPN, split: [90, 10, 0], note: "Rapidus plans 2 nm"}
+    source: "Very rough shares of each country's wafer capacity, from SIA/BCG and SEMI summaries; hand-checked."
+  sources: ASML; TechInsights; CSET; SIA and Boston Consulting Group; company reports.
