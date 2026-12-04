@@ -60,6 +60,14 @@ def test_ways_of_making_it():
     chips = sec.routes("semiconductors")[0]
     assert len(chips["machines"]["sizes"]) == 3 and chips["machines"]["rows"][0]["need"][0][0] == "no"
     assert sec.routes("wheat") == []
+    # sectors added December 2026: filled in with routes, or trade-only placeholders
+    for sid, at in [("power_grid", "transformers"), ("chemicals", "olefins"), ("hydrogen", "hydrogen_gas"),
+                    ("magnesium", "magnesium_metal"), ("sulfur", "sulfuric_acid"), ("helium", "helium_gas")]:
+        assert sec.routes(sid)[0]["at"] == at
+    assert sec.routes("hydrogen")[0]["countries"]["world"] == [62, 21, 16, 1]
+    for sid in ("barley_feed", "medical_devices", "defence", "glass", "trains_trucks"):
+        assert sec.sector(sid)["stages"] and sec.routes(sid) == []
+    assert sec.hs_stage("850423") == "transformers" and sec.hs_stage("271112") == "lpg"
     gas = sec.sector("gas")["stages"]
     assert sec.hs_stage("271111") == "natural_gas" and sec.hs_stage("271112") == "lpg" and len(gas) == 2
 

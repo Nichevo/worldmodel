@@ -24,6 +24,7 @@ groups:
   battery: Battery and critical minerals
   energy: Energy
   fertilizer: Fertilizer
+  chemicals: Chemicals
   food: Food and farming
   forestry: Forestry
   made: Made goods
@@ -1129,6 +1130,258 @@ sectors:
       - {name: Holcim, country: CHE, step: cement}
       - {name: Heidelberg Materials, country: DEU, step: cement}
       - {name: Golden Bay Cement (Fletcher Building), country: NZL, step: cement, nz: true}
+
+  # ---- power equipment, chemicals, hydrogen and more minerals
+  - id: power_grid
+    name: Power grid equipment
+    group: made
+    feeds: Power stations, wind and solar farms, data centres and every connection to the grid. Big transformers now take two to four years to arrive.
+    sources: IEA (Building the Future Transmission Grid, 2025); Wood Mackenzie; US Department of Energy transformer studies; company reports.
+    stages:
+      - id: transformers
+        name: Transformers
+        hs: ["850421", "850422", "850423", "850431", "850432", "850433", "850434"]
+        how:
+          inputs: Grain-oriented electrical steel for the core, copper windings, paper and oil insulation, bushings and tap changers.
+          energy: Modest; the steel and copper carry most of the footprint.
+          time: Weeks to build a small one; a large power transformer is custom-made over months, with waits of two to four years.
+          waste: Old transformer oil; PCBs in very old units.
+      - {id: switchgear, name: "Switchgear and control panels", hs: ["8535", "8537"]}
+      - {id: hv_cables, name: "High-voltage cables (over 1,000 volts)", hs: ["854460"]}
+    companies:
+      - {name: Hitachi Energy, country: CHE, step: transformers}
+      - {name: Siemens Energy, country: DEU, step: transformers}
+      - {name: GE Vernova, country: USA, step: transformers}
+      - {name: TBEA, country: CHN, step: transformers}
+      - {name: HD Hyundai Electric, country: KOR, step: transformers}
+      - {name: Hyosung Heavy Industries, country: KOR, step: transformers}
+      - {name: Prysmian, country: ITA, step: hv_cables}
+      - {name: Nexans, country: FRA, step: hv_cables}
+      - {name: NKT, country: DNK, step: hv_cables}
+      - {name: Wilson Transformer Company, country: AUS, step: transformers, note: "Also makes transformers in New Zealand"}
+
+  - id: chemicals
+    name: Basic chemicals
+    group: chemicals
+    feeds: Plastics (most ethylene and propylene), solvents, fibres, PVC and water treatment (chlorine), alumina and paper (caustic soda), fuels and formaldehyde (methanol).
+    sources: IEA (The Future of Petrochemicals); USGS; Methanex; company reports.
+    stages:
+      - id: olefins
+        name: Ethylene and propylene
+        hs: ["290121", "290122"]
+        how:
+          inputs: Ethane from gas (US, Middle East) or naphtha from oil (Europe, Asia); coal or methanol in China.
+          energy: Crackers heat the feed to about 850 °C; roughly 1 to 2 tonnes of CO2 per tonne.
+          time: Under a second in the cracker tubes.
+          waste: CO2, flaring, fuel gas used on site.
+      - id: methanol
+        name: Methanol
+        hs: ["290511"]
+        how:
+          inputs: Natural gas (or coal in China) made into synthesis gas.
+          energy: About 30 GJ of gas per tonne, part of it as feedstock.
+          time: Hours.
+          waste: CO2, about 0.5 to 1 tonne per tonne from gas, three times that from coal.
+      - id: chlor_alkali
+        name: Chlorine and caustic soda
+        hs: ["280110", "281511", "281512"]
+        how:
+          inputs: Salt and water, split by electricity into chlorine, caustic soda and hydrogen.
+          energy: About 2.5 to 3 MWh of electricity per tonne of chlorine.
+          time: Continuous.
+          waste: Old mercury-cell plants left mercury; modern membrane cells do not.
+    companies:
+      - {name: Sinopec, country: CHN, step: olefins}
+      - {name: Dow, country: USA, step: olefins}
+      - {name: SABIC, country: SAU, step: olefins}
+      - {name: LyondellBasell, country: NLD, step: olefins}
+      - {name: BASF, country: DEU, step: olefins}
+      - {name: Methanex, country: CAN, step: methanol, note: "The biggest methanol maker; runs the Motunui and Waitara Valley plants in Taranaki", nz: true}
+      - {name: Olin, country: USA, step: chlor_alkali}
+      - {name: Westlake, country: USA, step: chlor_alkali}
+
+  - id: hydrogen
+    name: Hydrogen
+    group: energy
+    feeds: Oil refining (to remove sulfur), ammonia for fertiliser, methanol, and in future steel (direct reduction), shipping fuel (ammonia, methanol) and stored power.
+    sources: IEA Global Hydrogen Review; Hydrogen Council; company reports.
+    stages:
+      - id: hydrogen_gas
+        name: Hydrogen
+        hs: ["280410"]
+        how:
+          inputs: Natural gas and steam (most), coal, or water and electricity (electrolysis).
+          energy: About 50 to 55 kWh of electricity per kg by electrolysis; gas reforming uses about 3.5 kg of gas per kg.
+          time: Continuous.
+          waste: About 10 kg of CO2 per kg from gas, about 20 from coal, almost none from electrolysis on clean power.
+    companies:
+      - {name: Air Liquide, country: FRA, step: hydrogen_gas}
+      - {name: Linde, country: GBR, step: hydrogen_gas}
+      - {name: Air Products, country: USA, step: hydrogen_gas}
+      - {name: Sinopec, country: CHN, step: hydrogen_gas, note: "The biggest producer, mostly for its refineries"}
+      - {name: thyssenkrupp nucera, country: DEU, step: hydrogen_gas, note: "Electrolysers"}
+      - {name: LONGi Hydrogen, country: CHN, step: hydrogen_gas, note: "Electrolysers"}
+
+  - id: helium
+    name: Helium
+    group: chemicals
+    feeds: MRI scanners (the biggest use), chip making, fibre optics, welding, rockets and balloons. It cannot be made, only separated from natural gas.
+    sources: USGS Mineral Commodity Summaries; company reports.
+    stages:
+      - {id: helium_gas, name: "Helium", hs: ["280429"]}
+    companies:
+      - {name: ExxonMobil, country: USA, step: helium_gas, note: "LaBarge, Wyoming"}
+      - {name: QatarEnergy, country: QAT, step: helium_gas, note: "Ras Laffan"}
+      - {name: Gazprom, country: RUS, step: helium_gas, note: "Amur plant"}
+      - {name: Linde, country: GBR, step: helium_gas}
+
+  - id: magnesium
+    name: Magnesium
+    group: battery
+    feeds: Aluminium alloys for cans and cars (about half), die-cast car parts, making titanium and desulfurising steel; magnesite for furnace linings.
+    sources: USGS Mineral Commodity Summaries; International Magnesium Association.
+    stages:
+      - {id: magnesite, name: "Magnesite", hs: ["251910"]}
+      - {id: magnesium_metal, name: "Magnesium metal", hs: ["8104"], production: {usgs: "magnesium metal|"}}
+    companies:
+      - {name: Shaanxi Fugu magnesium plants, country: CHN, step: magnesium_metal, note: "Fugu county makes about half the world's magnesium"}
+      - {name: US Magnesium, country: USA, step: magnesium_metal, note: "The only US plant, idle since 2022"}
+
+  - id: molybdenum
+    name: Molybdenum
+    group: battery
+    feeds: Stronger, rust-resistant steels (about three quarters), catalysts for oil refining, lubricants.
+    sources: USGS Mineral Commodity Summaries; International Molybdenum Association.
+    stages:
+      - {id: molybdenum_ore, name: "Molybdenum ore and concentrate", hs: ["2613"], production: {usgs: "molybdenum|"}}
+      - {id: molybdenum_metal, name: "Molybdenum metal", hs: ["8102"]}
+    companies:
+      - {name: China Molybdenum (CMOC), country: CHN, step: molybdenum_ore}
+      - {name: Codelco, country: CHL, step: molybdenum_ore, note: "By-product of copper"}
+      - {name: Freeport-McMoRan, country: USA, step: molybdenum_ore}
+
+  - id: chromium
+    name: Chromium
+    group: battery
+    feeds: Stainless steel (about four fifths, as ferrochrome), plating, pigments and refractories.
+    sources: USGS Mineral Commodity Summaries; International Chromium Development Association.
+    stages:
+      - {id: chromite, name: "Chromite ore", hs: ["2610"], production: {usgs: "chromium|"}}
+      - {id: ferrochrome, name: "Ferrochrome", hs: ["720241", "720249"]}
+    companies:
+      - {name: Glencore-Merafe, country: ZAF, step: ferrochrome}
+      - {name: Samancor Chrome, country: ZAF, step: ferrochrome}
+      - {name: ERG (Eurasian Resources Group), country: KAZ, step: ferrochrome}
+      - {name: Tsingshan Holding, country: CHN, step: ferrochrome}
+
+  - id: vanadium
+    name: Vanadium
+    group: battery
+    feeds: Strengthening steel for rebar and pipelines (about nine tenths), titanium alloys for aircraft, and flow batteries for storing power.
+    sources: USGS Mineral Commodity Summaries; Vanitec.
+    stages:
+      - {id: vanadium_oxides, name: "Vanadium oxides", hs: ["282530"], production: {usgs: "vanadium|"}}
+      - {id: ferrovanadium, name: "Ferrovanadium", hs: ["720292"]}
+    companies:
+      - {name: Pangang Group, country: CHN, step: vanadium_oxides}
+      - {name: HBIS Chengsteel, country: CHN, step: vanadium_oxides}
+      - {name: Evraz, country: RUS, step: vanadium_oxides}
+      - {name: Largo, country: CAN, step: vanadium_oxides, note: "Mine in Brazil"}
+      - {name: Bushveld Minerals, country: ZAF, step: vanadium_oxides}
+
+  - id: tantalum
+    name: Tantalum and niobium
+    group: battery
+    feeds: Capacitors in phones and laptops (tantalum); high-strength steel for pipelines and cars (niobium, mostly from Brazil); superalloys for jet engines.
+    sources: USGS Mineral Commodity Summaries; Tantalum-Niobium International Study Center; OECD due diligence guidance.
+    stages:
+      - {id: coltan, name: "Niobium, tantalum and vanadium ores", hs: ["261590"], production: {usgs: "tantalum|"}}
+      - {id: tantalum_metal, name: "Tantalum metal and powder", hs: ["8103"]}
+    companies:
+      - {name: CBMM, country: BRA, step: coltan, note: "Most of the world's niobium"}
+      - {name: Global Advanced Metals, country: AUS, step: tantalum_metal}
+      - {name: Ningxia Orient Tantalum, country: CHN, step: tantalum_metal}
+      - {name: AMG Brazil, country: BRA, step: coltan}
+
+  - id: fluorspar
+    name: Fluorspar
+    group: chemicals
+    feeds: Hydrofluoric acid for refrigerants, fluoropolymers, lithium-ion battery electrolyte and chip etching (acid grade); steelmaking and aluminium smelting (metallurgical grade).
+    sources: USGS Mineral Commodity Summaries; company reports.
+    stages:
+      - {id: fluorspar_ore, name: "Fluorspar", hs: ["252921", "252922"], production: {usgs: "fluorspar|"}}
+    companies:
+      - {name: Orbia (Koura), country: MEX, step: fluorspar_ore}
+      - {name: China Kings Resources, country: CHN, step: fluorspar_ore}
+      - {name: Mongolrostsvetmet, country: MNG, step: fluorspar_ore}
+
+  - id: sulfur
+    name: Sulfur and sulfuric acid
+    group: chemicals
+    feeds: Phosphate fertiliser (about half of sulfuric acid), leaching copper, nickel and uranium, chemicals and paper.
+    sources: USGS Mineral Commodity Summaries; CRU.
+    stages:
+      - {id: sulfur_element, name: "Sulfur", hs: ["2503", "2802"], production: {usgs: "sulfur|"}}
+      - {id: sulfuric_acid, name: "Sulfuric acid", hs: ["2807"]}
+    companies:
+      - {name: ADNOC, country: ARE, step: sulfur_element, note: "Recovered from sour gas"}
+      - {name: Aramco, country: SAU, step: sulfur_element}
+      - {name: Gazprom, country: RUS, step: sulfur_element}
+      - {name: OCP Group, country: MAR, step: sulfuric_acid, note: "Burns imported sulfur for phosphate fertiliser"}
+      - {name: Ballance Agri-Nutrients, country: NZL, step: sulfuric_acid, note: "Makes acid for superphosphate at Mount Maunganui and Invercargill", nz: true}
+
+  # ---- placeholders: trade only for now; ways of making them, mining and companies to come
+  - id: barley_feed
+    name: Barley and animal feed
+    group: food
+    feeds: Beer and whisky (malting barley), and feed for cattle, pigs and poultry; New Zealand imports palm kernel and grain for its dairy herd.
+    sources: BACI; FAOSTAT.
+    stages:
+      - {id: barley, name: "Barley", hs: ["1003"]}
+      - {id: animal_feed, name: "Prepared animal feed", hs: ["2309"]}
+
+  - id: medical_devices
+    name: Medical devices
+    group: made
+    feeds: "Hospitals and clinics: scanners, instruments, implants, hearing aids and wheelchairs."
+    sources: BACI.
+    stages:
+      - {id: medical_instruments, name: "Medical instruments and equipment", hs: ["9018", "9019"]}
+      - {id: implants_aids, name: "Implants, hearing aids and orthopaedic devices", hs: ["9021"]}
+      - {id: xray_scanners, name: "X-ray and scanning machines", hs: ["9022"]}
+    companies:
+      - {name: Fisher & Paykel Healthcare, country: NZL, step: medical_instruments, note: "Breathing and humidifier devices", nz: true}
+
+  - id: defence
+    name: Defence equipment and ammunition
+    group: made
+    feeds: Armed forces and police; trade is thin and often unrecorded, so see also arms transfers on the Military page.
+    sources: BACI; SIPRI (on the Military page).
+    stages:
+      - {id: arms, name: "Weapons", hs: ["9301", "9302", "9303", "9304", "9305"]}
+      - {id: ammunition, name: "Ammunition, bombs and missiles", hs: ["9306"]}
+      - {id: armoured_vehicles, name: "Tanks and armoured vehicles", hs: ["871000"]}
+
+  - id: glass
+    name: Glass
+    group: made
+    feeds: Windows and buildings, car glass, bottles and jars, solar panels and screens.
+    sources: BACI.
+    stages:
+      - {id: flat_glass, name: "Flat glass", hs: ["7003", "7004", "7005", "7007"]}
+      - {id: glass_containers, name: "Bottles and jars", hs: ["7010"]}
+    companies:
+      - {name: Visy (O-I New Zealand plant), country: AUS, step: glass_containers, note: "Auckland bottle plant", nz: true}
+
+  - id: trains_trucks
+    name: Trains, trucks and buses
+    group: made
+    feeds: Freight and passenger transport; electric buses and trucks are a fast-growing part.
+    sources: BACI.
+    stages:
+      - {id: trains, name: "Locomotives and rail cars", hs: ["8601", "8602", "8603", "8604", "8605", "8606"]}
+      - {id: trucks, name: "Trucks", hs: ["8704"]}
+      - {id: buses, name: "Buses", hs: ["8702"]}
 
 # Rough materials in a battery pack, kg per kWh of capacity, by chemistry. Approximate,
 # rounded from IEA and Argonne estimates; they vary by cell design.
