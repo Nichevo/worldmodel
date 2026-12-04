@@ -26,11 +26,12 @@ Right or wrong
 Surprise (sorts Look back)
     chance   4 x (chance - outcome)^2: 0 spot on, 1 a coin toss, 4 sure and wrong
     number   (miss / half the 80% range)^2: 1 at the edge of the range
-Grade (from the record, never the model's own confidence)
-    Proven   beat the simple guess by 10% or more over 20 or more scored calls
-    Mixed    beat it, but by less than 10%
-    New      fewer than 20 scored calls
-    Weak     no better than the simple guess ("No better than a guess"; hidden by default)
+Grade (from the record, never the model's own confidence). It describes the model or forecaster's past
+calls, not the call on the card, so its labels say "record":
+    proven   "Good track record": beat the simple guess by 10% or more over 20 or more scored calls
+    mixed    "Mixed record": beat it, but by less than 10%
+    new      "Short record": fewer than 20 scored calls
+    weak     "Poor record": no better than the simple guess (hidden by default)
     The app's models are graded on their own running record once it has 20 scored calls, before
     that on their back-test (each made again from the past with only the figures there were then).
     People and crowd sites, on chance calls: skill against a coin toss (1 - Brier / 0.25).
@@ -72,7 +73,7 @@ FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week
                 "aftershock": {"rate": "a usual week there"}}
 TOPIC_OF = {"fighting": "geopolitics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics"}
 MIN_GRADED = 20
-GRADE_TEXT = {"proven": "Proven", "mixed": "Mixed", "new": "New", "weak": "No better than a guess"}
+GRADE_TEXT = {"proven": "Good track record", "mixed": "Mixed record", "new": "Short record", "weak": "Poor record"}
 
 
 def cid(*parts) -> str:
@@ -378,13 +379,19 @@ def grades(calls: list[dict], done: dict | None = None) -> dict[str, dict]:
                 n, skill, src = bn, bs, "back-test"
         key = grade_of(n, skill)
         right = sum(c["result"] == "right" for c in settled)
+        whose = "this model" if model else "this forecaster"
+        past = (f"{n:,} past forecasts made again from older figures (back-test)" if src == "back-test"
+                else f"{n:,} past forecasts already checked")
         if key == "new":
-            text = f"{len(settled)} scored so far; graded from {MIN_GRADED}"
+            text = (f"Track record of {whose}, not this forecast: only {len(settled)} past forecast"
+                    f"{'' if len(settled) == 1 else 's'} checked so far; judged from {MIN_GRADED}")
         elif model or cs[0]["kind"] != "chance":
-            text = (f"{'Beat' if (skill or 0) > 0 else 'Did no better than'} the simple guess"
-                    f"{f' by {round(100 * skill)}%' if (skill or 0) > 0 else ''} over {n:,} scored calls ({src})")
+            text = (f"Track record of {whose}, not this forecast: "
+                    f"{'beat' if (skill or 0) > 0 else 'did no better than'} the simple guess"
+                    f"{f' by {round(100 * skill)}%' if (skill or 0) > 0 else ''} over {past}")
         else:
-            text = f"Brier skill {round(100 * skill)}% against a coin toss over {n:,} calls"
+            text = (f"Track record of {whose}, not this forecast: Brier skill {round(100 * skill)}% "
+                    f"against a coin toss over {past}")
         out[g] = {"key": key, "label": GRADE_TEXT[key], "n": n, "skill": None if skill is None else round(skill, 3),
                   "from": src, "text": text, "right": right, "settled": len(settled),
                   "last5": [c["result"] for c in settled[-5:]]}
