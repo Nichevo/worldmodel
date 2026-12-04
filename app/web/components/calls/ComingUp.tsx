@@ -75,9 +75,10 @@ export default function ComingUp() {
         </div>
       )}
       <p className="caption">Furthest from the usual first. The grey tick is the simple guess (the usual for the time of year, the last figure,
-        the base rate); the blue tick is the call; the band is where it will likely land (8 times in 10). Grades come from each model&apos;s or
-        forecaster&apos;s record, never its own confidence: <b>Proven</b> beat the simple guess by 10% or more over 20 or more scored calls,
-        <b> Mixed</b> by less, <b>New</b> has fewer than 20 scored. Every call is saved when it is made and checked on <Link href="/predictions?tab=back">Look back</Link>.</p>
+        the base rate); the blue tick is the call; the band is where it will likely land (8 times in 10). The badge is about the model or
+        forecaster&apos;s past calls, not this call (which has not happened yet), and never its own confidence: <b>Good track record</b> beat
+        the simple guess by 10% or more over 20 or more checked calls, <b>Mixed record</b> by less, <b>Short record</b> has fewer than 20
+        checked. Hover a badge to see how many past calls it rests on. Every call is saved when it is made and checked on <Link href="/predictions?tab=back">Look back</Link>.</p>
     </>
   );
 }
