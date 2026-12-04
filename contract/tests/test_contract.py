@@ -146,3 +146,31 @@ def test_hospital_picks_survive_saving():
     assert got["map_hospital_sources"] == "osm,national" and got["map_hospital_kinds"] == "hospital,clinic"
     assert set(local.SETTINGS["map_hospital_sources"].split(",")) == set(health.SOURCES)
     assert local.SETTINGS["map_hospital_kinds"] == "hospital"
+
+
+def test_shrinkage_problems_name_the_source_once_and_can_be_accepted(tmp_path):
+    import json
+
+    from worldmodel_contract import local
+
+    log = local.refresh_log_path(tmp_path)
+    log.parent.mkdir(parents=True)
+    fails = [{"check_id": f"shrinkage:wherenext:{i}", "kind": "shrinkage", "detail": "43 rows before, 33 now", "examples": []}
+             for i in ("wn_median_gross_usd", "wn_median_net_usd")]
+    runs = [{"kind": "refresh", "status": "failed", "started_at": f"2026-12-0{d}T00:00:00+00:00", "build_id": f"B{d}",
+             "error": "2 validation gate(s) failed", "failures": fails, "sources": []} for d in (1, 2)]
+    log.write_text("".join(json.dumps(r) + "\n" for r in runs))
+    found = [p for p in local.problems(tmp_path) if p["open"]]
+    assert len(found) == 1
+    p = found[0]
+    assert p["key"] == "check:shrinkage:wherenext" and p["source_id"] == "wherenext" and p["shrink"]
+    assert "wherenext" in p["summary"] and "2 indicators" in p["summary"] and p["in_a_row"] == 2
+    assert p["title"].endswith("lost many rows") and p["title"] != "A source lost many rows"
+    assert len(p["examples"]) == 2
+
+    for v, at in (("2026-11+1", "2026-11-02T00:00:00+00:00"), ("2026-12+1", "2026-12-03T00:00:00+00:00")):
+        d = tmp_path / "vintages" / "wherenext" / v
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"source_id": "wherenext", "vintage": v, "retrieved_at": at}))
+    assert local.accept_shrink("wherenext", tmp_path)["vintage"] == "2026-12+1"
+    assert local.accepted_shrinks(tmp_path)["wherenext"]["vintage"] == "2026-12+1"

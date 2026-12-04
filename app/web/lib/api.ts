@@ -805,7 +805,7 @@ export type RefreshRun = {
 export type Problem = {
   key: string; kind: "check" | "fetch" | "build"; title: string; explain: string; todo: string; summary: string;
   examples: string[]; times: number; in_a_row: number; first_seen: string; last_seen: string; open: boolean;
-  fixed_at: string | null; build_id: string | null; check_id?: string; source_id?: string;
+  fixed_at: string | null; build_id: string | null; check_id?: string; source_id?: string; source_name?: string; shrink?: boolean;
 };
 
 // Dated events and episodes (/events), and the around-the-event view (/around).
@@ -1117,7 +1117,7 @@ export type NumbeoPrices = {
 // Looking after the sources: the To do list, the inbox, jobs started from the app, every source's health.
 export type TodoItem = {
   key: string; kind: "inbox" | "load" | "download" | "failing" | "check" | "key" | "form" | "wish"; title: string; why: string;
-  source_id: string | null; link: string | null; command: string | null; button: "assign" | "load" | "get" | "refresh" | "key" | null;
+  source_id: string | null; link: string | null; command: string | null; button: "assign" | "load" | "get" | "refresh" | "key" | "accept_shrink" | null;
   what: string | null; folder: string | null; uses: number; uses_names: string[]; order: number;
   name?: string; candidates?: string[]; env?: string[]; times?: number; todo_text?: string; wish_id?: string;
   mark?: { done?: string; snooze_until?: string; at?: string };
@@ -1777,6 +1777,8 @@ export const api = {
   keepAsIs: (key: string) => send<{ warn_days: number; items: Expiring[] }>("POST", `/storage/expiring/${encodeURIComponent(key)}/keep`),
   refreshLog: () => get<RefreshRun[]>("/refresh-log"),
   problems: () => get<Problem[]>("/problems"),
+  acceptShrink: (source_id: string) =>
+    send<{ source_id: string; vintage: string; at: string }>("POST", `/problems/accept-shrink/${encodeURIComponent(source_id)}`),
   events: (q: EventQuery) => get<EventRow[]>("/events", {
     entities: q.entities?.join(","), members: q.members ? "true" : undefined, kinds: q.kinds?.join(","),
     sources: q.sources?.join(","), start: q.start, end: q.end, min_size: q.min_size, q: q.q, limit: q.limit }),

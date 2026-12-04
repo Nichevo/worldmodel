@@ -105,6 +105,13 @@ function Item({ it, busy, start, mark, switchOff, reload }: {
           title="Opens the page and watches Downloads and the inbox; the file is filed and loaded when it lands">Get it</button>}
         {it.button === "load" && <button className="small" disabled={busy} onClick={() => start("load", [it.source_id!])}>Load it now</button>}
         {it.button === "refresh" && <button className="small" disabled={busy} onClick={() => start("refresh", [it.source_id!])}>Try again now</button>}
+        {it.kind === "check" && <button className="link small" onClick={() => navigator.clipboard?.writeText(
+          [`${KIND_TEXT[it.kind]}: ${it.title}`, it.source_id ? `Source: ${it.source_id}` : "", it.why,
+            it.times && it.times > 1 ? `${it.times} refreshes in a row` : ""].filter(Boolean).join("\n")).then(() => toast("Copied"))}>Copy details</button>}
+        {it.button === "accept_shrink" && <button className="small" disabled={busy}
+          title="The source really publishes less now: keep its smaller download and rebuild. Only this download is let through; if it shrinks again, the check stops the build again."
+          onClick={() => api.acceptShrink(it.source_id!).then(() => { toast("Accepted; refreshing that source and rebuilding"); start("refresh", [it.source_id!]); })
+            .catch((e) => toast(String(e.message || e)))}>Accept the smaller source</button>}
         {it.kind === "key" && <KeyInput envs={it.env ?? []} onSaved={reload} />}
         {it.command && <span>or run <code>{it.command}</code></span>}
         {it.folder && it.kind === "download" && <span className="muted">or save it in the inbox, Downloads or <code>{it.folder}</code></span>}

@@ -105,7 +105,7 @@ def spot_checks(con) -> list[Check]:
 
 def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str] | frozenset[str] = frozenset()) -> list[Check]:
     """Series that lost more than MAX_SHRINK of their rows since the live build. Sources in
-    `shrink_ok` (left out of this build on purpose) only warn."""
+    `shrink_ok` (left out of this build on purpose, or whose smaller download was accepted) only warn."""
     if previous is None:
         return [Check("shrinkage", "shrinkage", "skip", "no previous build to compare with")]
     now = dict(((s, i), n) for s, i, n in con.execute(

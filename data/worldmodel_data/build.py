@@ -187,7 +187,8 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                     checks.append(gates.Check("layer_items:loaded", "map layers", "info",
                                               f"Map layer details: {sum(lay.values()):,} items in {len(lay)} layers "
                                               f"({', '.join(f'{k} {v:,}' for k, v in sorted(lay.items()))})"))
-                checks += gates.run(con, previous=paths.current_build(), allow_shrink=allow_shrink, shrink_ok=left_out)
+                checks += gates.run(con, previous=paths.current_build(), allow_shrink=allow_shrink,
+                                    shrink_ok=left_out | accepted_shrinks(paths, manifests))
             if cache.reused:
                 checks.append(gates.Check("build:reused", "build", "info",
                                           "Unchanged since the last build, so reused instead of worked out again: "
@@ -325,6 +326,16 @@ def _load_sources(con: duckdb.DuckDBPyConnection, paths: Paths, manifests, cache
         # Its figures are gone from this build on purpose: that must not fail the shrinkage check.
         return {src_id}
     return set()
+
+
+def accepted_shrinks(paths: Paths, manifests) -> set[str]:
+    """Sources whose smaller download was accepted (on To do), as long as the build reads that
+    same vintage: a later download that shrinks again stops the build again."""
+    from worldmodel_contract import local
+
+    latest = {m.source_id: m.vintage for m in manifests}  # sorted by retrieved_at, so the last one wins
+    return {sid for sid, e in local.accepted_shrinks(paths.home).items()
+            if isinstance(e, dict) and e.get("vintage") and latest.get(sid) == e["vintage"]}
 
 
 def all_indicators(paths: Paths, latest) -> list:

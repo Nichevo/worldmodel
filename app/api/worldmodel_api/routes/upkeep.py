@@ -176,6 +176,16 @@ def problems():
     return local.problems()
 
 
+@api.post("/problems/accept-shrink/{source_id}")
+def problems_accept_shrink(source_id: str):
+    """The source really publishes less now: let its newest download through the shrinkage check.
+    The next build (a refresh of that source) then goes ahead."""
+    try:
+        return {"source_id": source_id, **local.accept_shrink(source_id)}
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 # ----------------------------------------------------------------------------- looking after the sources
 def _todo_state() -> dict:
     try:
@@ -248,8 +258,8 @@ def _todo_items() -> list[dict]:
                 command=f".\\verify.bat {sid}" if verify else None, button="refresh", order=2, times=p.get("times"))
         else:
             add(f"problem:{p['key']}", "check", p.get("title") or "A check failed",
-                (p.get("summary") or p.get("explain") or "")[:400], source_id=sid, order=2, times=p.get("times"),
-                todo_text=p.get("todo"))
+                (p.get("summary") or p.get("explain") or "")[:400], source_id=sid, order=2, times=p.get("in_a_row") or p.get("times"),
+                todo_text=p.get("todo"), button="accept_shrink" if p.get("shrink") and sid else None)
     for k in relationships.keys():
         if not k["active"] or k["source"] in off:
             continue

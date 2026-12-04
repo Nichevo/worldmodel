@@ -187,3 +187,17 @@ def test_a_retired_indicator_only_warns(tmp_path):
     got = {c.check_id: c.status for c in gates.shrinkage(now, prev, allow_shrink=False)}
     assert got["shrinkage:map_layers:map_earthquakes_per_m"] == "warn"
     assert got["shrinkage:map_layers:map_hospitals_count"] == "fail"
+
+
+def test_an_accepted_smaller_download_only_lets_that_vintage_through(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from worldmodel_data.build import accepted_shrinks
+
+    home = Paths(tmp_path / "var")
+    home.warehouse.mkdir(parents=True)
+    (home.warehouse / "accepted_shrinks.json").write_text(json.dumps({"wherenext": {"vintage": "2026-12+1"}}))
+    m = lambda v: SimpleNamespace(source_id="wherenext", vintage=v)  # noqa: E731
+    assert accepted_shrinks(home, [m("2026-11+1"), m("2026-12+1")]) == {"wherenext"}
+    assert accepted_shrinks(home, [m("2026-12+1"), m("2027-01+1")]) == set()  # shrank again later: stops again

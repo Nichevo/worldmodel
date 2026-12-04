@@ -22,7 +22,8 @@ function repeats(p: Problem): string {
 function details(p: Problem): string {
   return [
     `${p.title} (${p.kind === "fetch" ? "download" : p.kind === "check" ? "validation check" : "build"})`,
-    p.check_id ? `Check: ${p.check_id}` : p.source_id ? `Source: ${p.source_id}` : "",
+    p.source_id ? `Source: ${p.source_name && p.source_name !== p.source_id ? `${p.source_name} (${p.source_id})` : p.source_id}` : "",
+    p.check_id ? `Check: ${p.check_id}` : "",
     `Detail: ${p.summary}`,
     ...p.examples.map((e) => `  ${e}`),
     repeats(p),

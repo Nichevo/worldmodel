@@ -888,8 +888,51 @@ CHECK_MEANINGS = (
 )
 AFTER_FAILED_BUILD = ("Nothing changed in the app: it keeps the last good data. Copy the details and send them "
                       "in the project thread to get it fixed.")
+AFTER_SHRINK = ("Nothing changed in the app: it keeps the last good data, and every build stops on this. If the "
+                "source really publishes less now, accept the smaller source and the next build goes ahead; otherwise "
+                "copy the details and send them in the project thread to get it fixed.")
 AFTER_FAILED_FETCH = ("The source kept its previous data and the rest of the refresh went ahead. If it keeps "
                       "happening, copy the details and send them in the project thread.")
+
+
+def accepted_shrinks_path(root: Path | None = None) -> Path:
+    return (root or home()) / "warehouse" / "accepted_shrinks.json"
+
+
+def accepted_shrinks(root: Path | None = None) -> dict[str, dict]:
+    """source -> {"vintage", "at"}: sources whose smaller download you accepted. Only that vintage
+    is let through the shrinkage check; a later download that shrinks again stops the build again."""
+    try:
+        data = json.loads(accepted_shrinks_path(root).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def latest_vintage(source_id: str, root: Path | None = None) -> str | None:
+    """The newest stored vintage of a source (what the next build reads)."""
+    best = None
+    for m in ((root or home()) / "vintages" / source_id).glob("*/manifest.json"):
+        try:
+            d = json.loads(m.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if d.get("vintage") and (best is None or (d.get("retrieved_at") or "") > (best.get("retrieved_at") or "")):
+            best = d
+    return best["vintage"] if best else None
+
+
+def accept_shrink(source_id: str, root: Path | None = None) -> dict:
+    """Let the newest vintage of a source through the shrinkage check (it publishes less now)."""
+    vintage = latest_vintage(source_id, root)
+    if not vintage:
+        raise ValueError(f"no stored download of {source_id}")
+    data = accepted_shrinks(root)
+    data[source_id] = {"vintage": vintage, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    path = accepted_shrinks_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return data[source_id]
 
 
 def _meaning(check_id: str) -> tuple[str, str]:
@@ -976,12 +1019,26 @@ def problems(root: Path | None = None) -> list[dict]:
             note(key, when, run, kind="build", title="The build stopped", explain=error, todo=AFTER_FAILED_BUILD,
                  summary=error, examples=[])
             keys = None if "validation gate" in error else {key}  # gates failed but not recorded: unknown which
+        shrunk: dict[str, list[dict]] = {}  # source -> its series that lost rows in this run
         for f in failures:
             cid = f.get("check_id", "?")
+            parts = cid.split(":")
+            if parts[0] == "shrinkage" and len(parts) >= 3:
+                shrunk.setdefault(parts[1], []).append(f)
+                continue
             title, explain = _meaning(cid)
             note(f"check:{cid}", when, run, kind="check", check_id=cid, title=title, explain=explain,
                  todo=AFTER_FAILED_BUILD, summary=f.get("detail") or "", examples=f.get("examples") or [])
             keys.add(f"check:{cid}")
+        for sid, fs in shrunk.items():
+            # One problem per source, naming it, however many of its indicators shrank.
+            name = names.get(sid, sid)
+            lines = [f"{f['check_id'].split(':', 2)[2]}: {f.get('detail') or ''}" for f in fs]
+            summary = lines[0] if len(lines) == 1 else f"{len(lines)} indicators, e.g. {lines[0]}"
+            note(f"check:shrinkage:{sid}", when, run, kind="check", check_id=f"shrinkage:{sid}", source_id=sid,
+                 source_name=name, shrink=True, title=f"{name} lost many rows", explain=_meaning("shrinkage")[1],
+                 todo=AFTER_SHRINK, summary=f"{name} ({sid}): {summary}", examples=lines[:12])
+            keys.add(f"check:shrinkage:{sid}")
         builds.append((when, keys))
 
     for p in found.values():
