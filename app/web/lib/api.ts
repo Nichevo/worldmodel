@@ -342,6 +342,7 @@ export type Settings = {
   outlook_fetch: boolean; // OECD leading indicators, quarterly GDP, US yield curve and GDPNow downloaded at refresh
   calendar_live: boolean; // the release calendar reads the ONS and ABS calendars once a day
   attention_on: boolean; // Wikipedia page views per country
+  attention_all_on: boolean; // the Outlook tab's biggest jumps: every country article fetched twice a day in the background
   hazards_live: boolean; // the map's fires, heatwave and coral layers read NASA, Open-Meteo and NOAA when on
   weather_maps: boolean; // the map's weather layers read NOAA, RainViewer, NASA and Open-Meteo while one is on
   weather_detail: "1p00" | "0p50" | "0p25"; // forecast map grid

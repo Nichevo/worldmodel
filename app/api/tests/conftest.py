@@ -84,3 +84,13 @@ def _no_field_watch_loop():
         mp.setattr(fieldwatch, "start", lambda *a, **k: None)
         mp.setattr(regionwatch, "start", lambda *a, **k: None)
         yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_attention_sweep():
+    """The Wikipedia attention sweep (every country article, in the background) would reach for the network."""
+    from worldmodel_api import attention
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(attention.SWEEP, "start", lambda *a, **k: None)
+        yield

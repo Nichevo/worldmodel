@@ -780,6 +780,8 @@ export default function SettingsPage() {
           on={s.calendar_live} set={(v) => save({ calendar_live: v })} />
         <Toggle label="Wikipedia attention" hint="Asks Wikimedia for a country article's daily readers when its page opens (kept 12 hours), and once a day for the most-read list. Off: the attention card and the Briefing's most-read line are empty."
           on={s.attention_on} set={(v) => save({ attention_on: v })} />
+        <Toggle label="Wikipedia attention: biggest jumps across every country" hint="Twice a day at most, while the Outlook page is open, asks Wikimedia for every country article's daily readers in the background (about 200 requests, one at a time, a few minutes; stops if Wikimedia says to slow down). Off: the Biggest jumps list only covers countries whose pages you have opened."
+          on={s.attention_all_on} set={(v) => save({ attention_all_on: v })} />
       </section>
 
       <section className="card" id="predictions">

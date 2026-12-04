@@ -373,6 +373,21 @@ def attention_top():
     return {**got, "key": key}
 
 
+@api.get("/attention/jumps")
+def attention_jumps(by: str = "day", min_views: int = attention.JUMP_MIN, falls: bool = False):
+    """Countries whose Wikipedia article views moved most against their usual level (the last day,
+    or the last seven days' average), above a floor of views so small countries do not swamp it."""
+    countries = rows("SELECT entity_id, name, coalesce(short_name, name) AS short FROM entities WHERE type = 'country' AND valid_to IS NULL")
+    facts = _wiki_facts([c["entity_id"] for c in countries])
+    targets = {c["entity_id"]: (facts.get(c["entity_id"], {}).get("article") or c["name"]) for c in countries}
+    got = attention.jumps(targets, _set("attention_on"), _set("attention_all_on"), "week" if by == "week" else "day",
+                          max(0, min_views), falls)
+    names = {c["entity_id"]: c["short"] for c in countries}
+    for c in got["countries"]:
+        c["name"] = names.get(c["entity"], c["entity"])
+    return got
+
+
 @api.get("/attention/{entity_id}")
 def attention_country(entity_id: str):
     """How many people read the country's Wikipedia article each day over the last 90 days, and its spikes."""

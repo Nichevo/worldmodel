@@ -39,6 +39,15 @@ export type AttentionTop = {
   key: (Omit<Attention, "points"> & { name: string; points: [string, number][] })[];
 };
 
+export type Jump = {
+  entity: string; name: string; article: string; day: string; latest: number; week_avg: number; usual: number;
+  day_ratio: number; week_ratio: number; ratio: number; points: [string, number][];
+};
+export type Jumps = {
+  countries: Jump[]; have?: number; total?: number; day?: string | null; by?: "day" | "week"; min_views?: number; falls?: boolean;
+  sweep?: { running: boolean; done?: number; total?: number; started_at?: string; finished_at?: string; note?: string }; note?: string;
+};
+
 export const outlookApi = {
   odds: (entities?: string[]) => get<OddsReply>("/outlook/recession", { entities: entities?.join(",") }),
   oddsAll: () => get<OddsAll>("/outlook/recession/all"),
@@ -46,6 +55,8 @@ export const outlookApi = {
   calendar: (countries?: string[], daysAhead = 42) => get<Calendar>("/outlook/calendar", { countries: countries?.join(","), days_ahead: daysAhead }),
   attention: (entity: string) => get<Attention>(`/attention/${encodeURIComponent(entity)}`),
   attentionTop: () => get<AttentionTop>("/attention/top"),
+  attentionJumps: (by: "day" | "week", minViews: number, falls: boolean) =>
+    get<Jumps>("/attention/jumps", { by, min_views: minViews, falls: falls ? "true" : undefined }),
 };
 
 export const MODEL_NAMES: Record<string, string> = {

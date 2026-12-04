@@ -1505,6 +1505,12 @@ td.num { font-family: var(--mono); font-size: 0.85rem; }
 .cal-time { font-variant-numeric: tabular-nums; min-width: 3.2em; color: var(--ink-2); }
 .attention-top { margin: 4px 0; padding-left: 22px; columns: 2 260px; }
 .attention-top li { margin: 2px 0; }
+.jump-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 2px 0 8px; }
+.jump-table { width: auto; min-width: min(100%, 640px); }
+.jump-table td, .jump-table th { padding: 3px 10px; vertical-align: middle; }
+.jump-table .linkish { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
+.jump-table .linkish:hover { text-decoration: underline; }
+.jump-spark { display: block; }
 @media (max-width: 600px) {
   .odds-line { grid-template-columns: minmax(110px, 1.2fr) minmax(50px, 1fr) 40px; }
   .odds-line > :last-child { display: none; }
