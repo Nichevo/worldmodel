@@ -7,8 +7,10 @@
 # are rounded, vary a lot between plants, ores and power sources, and are checked by
 # hand against the sources listed for each sector.
 #
-# Per sector (keyed by the sector id in sectors.yaml):
+# One set per step: keyed by the sector id in sectors.yaml, or "<sector>/<name>" for a further
+# set on another step (copper/mining on the ore step). Each set has:
 #   at        the stage where the routes split (the card shows on that stage)
+#   verb      for the stage button: "N ways to <verb> it" (default make); or tag: the whole text
 #   title     card heading
 #   summary   the plain "In short" paragraph
 #   per       what the needs are counted per ("tonne of copper")
@@ -29,6 +31,12 @@
 #   why       short "why the route matters" points {title, text}
 #   coming    newer ways not yet at scale
 #   sources   where the figures come from
+#   before    what has to be in place first: {title, tiles: [{big, text}]}
+#   machines  the machines it needs: {title, sizes (column labels, optional), rows: [{name, sub,
+#             does, makers, price, hard: [low|med|high, text], need: [[must|opt|no, text] per size]}]}
+#   lists     short lists under the machines: [{title, items: [{lead, text}]}]
+#   countries who uses which way: {title, year, parts: [{name, colour}], rows: [{c: ISO3,
+#             split: [percent per part, adding to 100], note}], world: [...], source}
 
 copper:
   at: copper_refined
@@ -144,6 +152,21 @@ copper:
     - {title: Power decides emissions, text: "Leaching runs on electricity, so the same mine is cleaner on hydro or solar than on coal."}
     - {title: Ore grades are falling, text: "Average grades have roughly halved in 30 years, so more rock, energy and water go into each tonne."}
     - {title: Where smelting happens, text: "China smelts close to half the world's concentrate, much of it from Chile and Peru: see who sells to whom above."}
+  countries:
+    title: "Who uses which way: mined copper"
+    year: 2023
+    parts: [{name: Smelting (concentrate), colour: 1}, {name: Leaching (SX-EW), colour: 2}]
+    world: [83, 17]
+    rows:
+      - {c: CHL, split: [78, 22], note: the biggest miner}
+      - {c: PER, split: [92, 8], note: concentrate mostly shipped abroad}
+      - {c: COD, split: [30, 70], note: oxide-rich ore}
+      - {c: USA, split: [70, 30], note: Arizona leach mines}
+      - {c: ZMB, split: [65, 35]}
+      - {c: CHN, split: [96, 4], note: mines its own sulfide ore}
+      - {c: AUS, split: [92, 8]}
+      - {c: MEX, split: [80, 20]}
+    source: Rough shares from USGS country reports and company figures; hand-checked.
   coming: >-
     New leaching methods (helper chemicals or bacteria) aim to dissolve chalcopyrite too, so
     leaching could take ore that today must be smelted. First commercial trials are running in
@@ -257,6 +280,24 @@ steel:
     - {title: Scrap is limited, text: "Steel lasts decades in buildings, so there is not yet enough scrap to make all steel in electric furnaces, especially in China."}
     - {title: Hydrogen is the hope, text: "Direct reduction with hydrogen from clean power could make steel with little CO₂; the first large plant is being built in Sweden."}
     - {title: New Zealand, text: "Glenbrook makes iron from ironsand in coal kilns, a rare route. Its new electric furnace will melt local scrap instead."}
+  countries:
+    title: "Who uses which way: crude steel"
+    year: 2024
+    parts: [{name: Blast furnace and oxygen, colour: 1}, {name: Electric furnace (scrap or DRI), colour: 3}]
+    world: [71, 29]
+    rows:
+      - {c: CHN, split: [90, 10], note: about half the world's steel}
+      - {c: IND, split: [45, 55], note: "electric includes coal-based DRI"}
+      - {c: JPN, split: [74, 26]}
+      - {c: USA, split: [29, 71]}
+      - {c: RUS, split: [69, 31]}
+      - {c: KOR, split: [68, 32]}
+      - {c: DEU, split: [70, 30]}
+      - {c: TUR, split: [28, 72], note: imports a lot of scrap}
+      - {c: BRA, split: [77, 23]}
+      - {c: IRN, split: [10, 90], note: gas-based DRI}
+      - {c: NZL, split: [100, 0], note: "Glenbrook ironsand kilns and oxygen steelmaking; an arc furnace is due"}
+    source: "Rough shares by process from worldsteel (World Steel in Figures 2025); hand-checked."
   coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
   sources: worldsteel (World Steel in Figures 2025, sustainability indicators); IEA Iron and Steel Technology Roadmap; EU reference document on best available techniques for iron and steel.
 
@@ -448,6 +489,19 @@ nickel:
     - {title: The cleanest route is the rarest, text: "Sulfide ore has the lowest CO₂ but deposits are scarce, so most new nickel is high-carbon."}
     - {title: Batteries need the purest, text: "Stainless steel can use iron-nickel; battery makers need nickel sulfate, from acid leaching or refined matte."}
     - {title: Prices fell, text: "The flood of Indonesian nickel halved prices from 2022 and closed mines in Australia and New Caledonia."}
+  countries:
+    title: "Who uses which way: nickel"
+    year: 2024
+    parts: [{name: Laterite furnace, colour: 3}, {name: Acid leaching, colour: 2}, {name: Sulfide smelting, colour: 1}]
+    world: [55, 20, 25]
+    rows:
+      - {c: IDN, split: [80, 20, 0], note: "over half the world's nickel"}
+      - {c: CHN, split: [70, 5, 25], note: "pig iron from imported ore; Jinchuan sulfide"}
+      - {c: RUS, split: [0, 0, 100], note: Norilsk}
+      - {c: CAN, split: [0, 0, 100]}
+      - {c: AUS, split: [0, 25, 75]}
+      - {c: NCL, split: [60, 40, 0]}
+    source: Rough shares from the International Nickel Study Group, USGS and company figures; hand-checked.
   coming: "Plants powered by renewables instead of captive coal, dry-stacked tailings, and new acid-free leaching are at trial."
   sources: International Nickel Study Group; USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Nickel Institute life-cycle data.
 
@@ -530,3 +584,1388 @@ lithium:
     - {title: Batteries need hydroxide, text: "High-nickel batteries need hydroxide, which hard rock makes more directly."}
   coming: "Direct lithium extraction pulls lithium out of brine with filters or resins in days instead of ponds; the first commercial plants are running in Argentina and China. Lithium from geothermal brine is being tried in Germany, the UK and the US."
   sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Columbia Center on Global Energy Policy lithium fact sheet; IISD commodity profile (2026).
+
+# ----------------------------------------------------------------------------- mining
+copper/mining:
+  at: copper_ore
+  verb: mine
+  title: Ways of mining copper
+  summary: >-
+    Most copper comes from huge open pits, dug in benches like a giant staircase. Where the ore
+    is deep it is mined underground, often by block caving: the rock is cut away underneath so the
+    ore collapses under its own weight. Either way the rock is well under 1% copper, so a mine moves
+    enormous tonnages and needs power, water, roads and a port.
+  per: tonne of copper
+  result: {name: Ore to the mill, note: 0.3–1% copper}
+  then: {name: Concentrate, note: 25–35% copper}
+  needs: {rock: Rock moved, diesel: Diesel, power: Electricity, build: Time to build}
+  list:
+    - id: pit
+      name: Open pit
+      colour: 1
+      line: Strip off the rock above the ore, then drill, blast and truck the ore out in benches.
+      share: "~80%"
+      share_of: of mined copper
+      needs:
+        rock: {rate: 5, say: "lots, including waste rock", num: "~300 t"}
+        diesel: {rate: 5, say: "lots, for the trucks", num: "~1 t"}
+        power: {rate: 2, say: some, num: "~1 MWh"}
+        build: {rate: 3, say: years, num: 3–5 years}
+      facts:
+        start: Large ore bodies near the surface
+        time: "Pits run 20 to 100 years; Chuquicamata has run since 1915"
+        recovered: Most of the ore body
+        leaves: "Pits up to 1 km deep, waste rock dumps, dust"
+        cost: "US$3–8 billion for a large mine with its plant"
+        where: "Chile (Escondida, the biggest), Peru, US, Indonesia, Mongolia"
+      good: ["Cheap per tonne of rock", "Can move huge tonnages"]
+      bad: ["Moves the most rock and uses the most diesel", "Leaves a huge hole and waste dumps"]
+      end: result
+      steps:
+        - {name: Find and drill, note: years of test holes, what: "Geologists drill hundreds of holes to map the ore body before anything is built.", time: "Often 10 years or more, with studies and permits."}
+        - {name: Strip waste, note: rock over the ore, what: "The rock above the ore is dug away first; over a mine's life it can be several times the ore."}
+        - {name: Drill and blast, note: benches 15 m high, what: "Holes are drilled in a grid on each bench, filled with explosive and fired, breaking thousands of tonnes at once."}
+        - {name: Load and haul, note: 400 t trucks, what: "Electric shovels load trucks carrying up to about 400 tonnes, many now driverless.", energy: "Diesel for the trucks: the biggest fuel use at a mine.", watch: "Trucks and tyres can be hard to get in a boom."}
+        - {name: Crush, note: at the pit edge, what: "Ore goes to a crusher and on conveyors to the mill; waste rock goes to dumps."}
+    - id: cave
+      name: Underground
+      aka: block caving
+      colour: 4
+      line: Dig tunnels under the ore, cut it away underneath and let it cave in under its own weight.
+      share: "~20%"
+      share_of: of mined copper
+      needs:
+        rock: {rate: 2, say: "less: little waste", num: "~150 t"}
+        diesel: {rate: 2, say: less, num: "~0.3 t"}
+        power: {rate: 4, say: "lots, for fans, hoists and pumps", num: "~2 MWh"}
+        build: {rate: 5, say: the longest, num: 5–10 years}
+      facts:
+        start: Large, deep ore bodies
+        time: "Decades once running"
+        recovered: Most of a block; some dilution with waste
+        leaves: "Subsidence at the surface above"
+        cost: "US$5–20 billion for the biggest (Oyu Tolgoi, Grasberg)"
+        where: "Chile (El Teniente), Indonesia (Grasberg), Mongolia (Oyu Tolgoi), Australia, DR Congo"
+      good: ["Little waste rock", "Reaches deep ore", "Small surface footprint"]
+      bad: ["Very costly and slow to build", "Mud rushes and rock bursts can be deadly", "The ground above sinks"]
+      end: result
+      steps:
+        - {name: Shafts and tunnels, note: 5–10 years to build, what: "Shafts and kilometres of tunnels are dug below the ore body before any ore comes out."}
+        - {name: Undercut, note: blast a slot below, what: "A thin slice under the ore is blasted out so the ore above loses its support."}
+        - {name: Ore caves in, note: under its own weight, what: "The ore breaks up and falls slowly into the space below, over years."}
+        - {name: Draw points, note: loaders pull ore, what: "Loaders, often remote-controlled, pull broken ore from openings in the tunnels below.", watch: "Mud rushes from water in the cave are a deadly risk."}
+        - {name: Crush and hoist, note: up the shaft, what: "Ore is crushed underground and hoisted or conveyed to the surface."}
+  before:
+    title: Before a copper mine can start
+    tiles:
+      - {big: "~16 years", text: "from finding the ore to first copper (the world average; nearer 18 for mines started lately), much of it on studies and permits"}
+      - {big: "US$5–10 billion", text: "to build a large mine with its concentrator; up to US$20 billion for the biggest underground ones"}
+      - {big: Water, text: "about 0.5–1 m³ per tonne of ore at the plant; in Chile's desert, seawater is desalinated and pumped up 3,000 m"}
+      - {big: Power, text: "a big mine draws 200–500 MW, as much as a city of half a million people"}
+      - {big: "Roads, rail and a port", text: "to bring in fuel and acid and take concentrate out, often hundreds of kilometres"}
+      - {big: Permits and consent, text: "environmental approval, water rights and agreement with local and indigenous communities: the most common cause of delay"}
+      - {big: People, text: "2,000–10,000 workers while it is built, 1,000–5,000 once it runs, many flying in to remote sites"}
+      - {big: Closure, text: "tailings dams and pit walls made safe and watched for decades after mining stops, paid for by bonds set aside up front"}
+  machines:
+    title: Machines a mine needs
+    rows:
+      - {name: Haul trucks, does: "Carry up to ~400 t of rock each, often now driverless", makers: "Caterpillar (US), Komatsu (Japan), Liebherr (Germany), BelAZ (Belarus)", price: "US$5–7 m each", hard: [med, "1–2 year waits for trucks and giant tyres in boom times"]}
+      - {name: Shovels and drills, does: "Dig the benches and drill them for blasting", makers: "Komatsu, Caterpillar, Epiroc (Sweden), Sandvik (Sweden)", price: "US$10–30 m", hard: [low, "Several makers"]}
+      - {name: Grinding mills, does: "Turn rock to powder; the biggest use of a mine's power", makers: "FLSmidth (Denmark), Metso (Finland), CITIC Heavy (China)", price: "US$20–60 m with motor", hard: [med, "Large gearless motors take 2 years or more"]}
+      - {name: Flotation cells, does: "Float the copper minerals off", makers: "Metso, FLSmidth", price: "US$1–5 m each", hard: [low, "Several makers"]}
+  why:
+    - {title: Lead times are long, text: "A price jump today brings little new copper for a decade, which is why copper prices can stay high for years."}
+    - {title: Grades are falling, text: "Older mines dig more rock for the same copper each year, using more diesel, power and water."}
+  sources: "S&P Global (discovery to production times); International Copper Study Group; USGS; company reports."
+
+steel/mining:
+  at: iron_ore
+  verb: mine
+  title: Ways of getting iron ore
+  summary: >-
+    Iron ore is dug from open pits, mostly in Western Australia and Brazil. High-grade ore
+    (over 60% iron) is just crushed and shipped. Lower-grade ore is ground fine and concentrated,
+    then rolled into pellets. New Zealand is unusual: its iron comes from black ironsand on
+    the Waikato coast.
+  per: tonne of ore shipped
+  result: {name: Ore to the port, note: 55–67% iron}
+  then: {name: Iron and steel works, note: ""}
+  needs: {rock: Rock moved, energy: Energy, water: Water}
+  list:
+    - id: direct
+      name: Direct shipping ore
+      colour: 1
+      line: Dig rich hematite ore, crush and screen it, and send it by rail to the port.
+      share: "~70%"
+      share_of: of seaborne ore
+      needs:
+        rock: {rate: 3, say: medium, num: "~3 t"}
+        energy: {rate: 1, say: low, num: "~0.1 GJ"}
+        water: {rate: 1, say: little, num: "<0.5 m³"}
+      facts:
+        start: "Hematite ore, 55–64% iron"
+        cost: "Lowest: Pilbara mines are the cheapest in the world"
+        where: "Australia (Pilbara), Brazil (Carajás), South Africa, India"
+      good: ["Very cheap", "Huge scale"]
+      bad: ["Best deposits are running down", "Lower grades make more CO₂ in the blast furnace"]
+      end: result
+      steps:
+        - {name: Open pit, note: benches, what: "Drill, blast and truck from shallow pits."}
+        - {name: Crush and screen, note: lump and fines, what: "Ore is crushed and split into lumps and fines; nothing else is done to it."}
+        - {name: Rail to port, note: trains 2.5 km long, what: "Driverless trains up to 2.5 km long carry ore hundreds of kilometres to the coast."}
+    - id: pellets
+      name: Concentrate and pellets
+      colour: 2
+      line: Grind lower-grade magnetite ore, pull out the iron with magnets, then roll and bake it into pellets.
+      share: "~30%"
+      share_of: of seaborne ore
+      needs:
+        rock: {rate: 5, say: "lots: 2–3 t of ore per tonne", num: "~5 t"}
+        energy: {rate: 4, say: "high: grinding and baking", num: "~1–2 GJ"}
+        water: {rate: 4, say: lots, num: "~2–3 m³"}
+      facts:
+        start: "Magnetite or taconite, 25–40% iron (or ironsand)"
+        cost: Higher
+        where: "Brazil, Canada, Sweden, Ukraine, US, Australia; NZ ironsand at Waikato North Head"
+      good: ["Pellets over 65% iron suit direct reduction (and hydrogen)", "Less CO₂ in the furnace"]
+      bad: ["More energy and water at the mine", "Large tailings"]
+      end: result
+      steps:
+        - {name: Mine, note: magnetite or sand, what: "Low-grade magnetite rock, or ironsand dredged from dunes as in New Zealand."}
+        - {name: Grind and separate, note: magnets, what: "Ground fine and passed over magnets, which pull out the iron mineral."}
+        - {name: Pellets, note: "baked at 1,300 °C", what: "The concentrate is rolled into marbles and baked hard so it can be shipped and fed to furnaces."}
+  before:
+    title: Before an iron ore mine can start
+    tiles:
+      - {big: "~10 years", text: "from finding the ore to shipping; less than copper because Pilbara rail and ports already exist"}
+      - {big: "Rail and port", text: "the costliest part of a new region: Simandou in Guinea needed 600 km of new railway and a new port"}
+      - {big: "US$1–20 billion", text: "from an extension to a whole new region like Simandou"}
+  machines:
+    title: Machines a mine needs
+    rows:
+      - {name: Haul trucks and shovels, does: "Dig and move the ore", makers: "Caterpillar, Komatsu, Liebherr, Hitachi", price: "US$5–30 m", hard: [low, "Several makers"]}
+      - {name: Driverless trains, does: "Carry ore to the port", makers: "Wabtec (US), CRRC (China)", price: "US$5–10 m per locomotive", hard: [low, "Several makers"]}
+  sources: USGS; worldsteel; company reports.
+
+aluminium/mining:
+  at: bauxite
+  verb: mine
+  title: Ways of mining bauxite
+  summary: >-
+    Bauxite is a red, weathered tropical soil a few metres thick, so it is strip-mined: the
+    topsoil is pushed aside, the bauxite scraped up, and the land replanted. Almost all of it is
+    dug the same way; the differences are in where it goes and how far it travels.
+  per: tonne of bauxite
+  result: {name: Bauxite to the refinery, note: 40–60% alumina}
+  then: {name: Alumina refinery, note: ""}
+  needs: {land: Land cleared, energy: Energy, water: Water}
+  list:
+    - id: strip
+      name: Strip mining
+      colour: 1
+      line: Clear the land, scrape up a few metres of bauxite, then put the topsoil back and replant.
+      share: "~100%"
+      share_of: of bauxite
+      needs:
+        land: {rate: 4, say: "large areas, a few metres deep", num: "~0.5–1 m² per tonne"}
+        energy: {rate: 1, say: low, num: "diesel only"}
+        water: {rate: 1, say: little, num: "washing only"}
+      facts:
+        start: "Bauxite 40–60% alumina, under 1–10 m of soil"
+        where: "Guinea (over a quarter of the world), Australia, China, Brazil, Indonesia"
+        leaves: "Cleared forest until it is rehabilitated; dust and red run-off"
+      good: ["Cheap and simple", "Land can be rehabilitated"]
+      bad: ["Clears forest and farmland", "Guinea's mines have displaced villages"]
+      end: result
+      steps:
+        - {name: Clear, note: topsoil kept, what: "Trees and topsoil are removed and stored."}
+        - {name: Scrape, note: a few metres deep, what: "Bauxite is dug by excavators and trucked or conveyed out."}
+        - {name: Rehabilitate, note: replant, what: "Topsoil goes back and the land is replanted, often to forest."}
+  before:
+    title: Before a bauxite mine can start
+    tiles:
+      - {big: "A port and roads", text: "most bauxite is shipped; Guinea's boom needed new river and sea ports"}
+      - {big: "Land and consent", text: "mines spread over large areas, so land rights and moving villages are the main issues"}
+  sources: International Aluminium Institute; USGS.
+
+nickel/mining:
+  at: nickel_ore
+  verb: mine
+  title: Ways of mining nickel
+  summary: >-
+    Laterite nickel lies in red clay just under tropical forest and is strip-mined from shallow
+    pits; it is the cheap ore that Indonesia's boom is built on. Sulfide nickel is hard rock, mostly
+    deep underground in cold places like Siberia and Canada.
+  per: tonne of nickel
+  result: {name: Ore to the plant, note: 1–3% nickel}
+  then: {name: Smelters and leach plants, note: ""}
+  needs: {land: Land cleared, rock: Rock moved, power: Electricity}
+  list:
+    - id: laterite
+      name: Laterite strip mines
+      colour: 3
+      line: Clear the forest and dig the red clay from shallow pits.
+      share: "~70%"
+      share_of: of mined nickel
+      needs:
+        land: {rate: 5, say: "large areas of forest", num: "~0.2 ha per 100 t"}
+        rock: {rate: 4, say: "lots of low-grade clay", num: "~60–80 t"}
+        power: {rate: 1, say: low, num: diesel}
+      facts:
+        start: "Laterite clay, 1–2% nickel, 5–30 m deep"
+        where: "Indonesia, the Philippines, New Caledonia"
+        leaves: "Cleared rainforest, silt in rivers and reefs"
+      good: ["Cheap and quick to open"]
+      bad: ["Rainforest clearing", "Run-off muddies coastal waters"]
+      end: result
+      steps:
+        - {name: Clear, note: forest, what: "Forest is cleared over the ore."}
+        - {name: Dig, note: shallow pits, what: "Excavators dig the clay layer by layer, sorting the limonite top from the saprolite below."}
+        - {name: Ship or truck, note: to the smelter, what: "Ore goes to nearby smelters (Indonesia bans raw ore exports) or by ship to China."}
+    - id: sulfide
+      name: Sulfide mines
+      colour: 1
+      line: Mine hard sulfide rock, mostly underground.
+      share: "~30%"
+      share_of: of mined nickel
+      needs:
+        land: {rate: 1, say: small, num: small}
+        rock: {rate: 3, say: medium, num: "~50 t"}
+        power: {rate: 4, say: "lots, underground", num: "~2 MWh"}
+      facts:
+        start: "Sulfide ore, 1–3% nickel, often with copper and platinum"
+        where: "Russia (Norilsk), Canada (Sudbury), Australia, China (Jinchuan)"
+      good: ["Small footprint", "By-metals pay much of the cost"]
+      bad: ["Deep, costly and slow", "Few new deposits"]
+      end: result
+      steps:
+        - {name: Shafts, note: deep, what: "Shafts often over a kilometre deep."}
+        - {name: Mine, note: underground, what: "Ore is drilled, blasted and hauled to the shaft."}
+        - {name: Hoist, note: to the mill, what: "Hoisted up for grinding and flotation."}
+  before:
+    title: Before a nickel mine can start
+    tiles:
+      - {big: "2–3 years", text: "for a laterite mine feeding an Indonesian smelter park: very fast by mining standards"}
+      - {big: "10–20 years", text: "for a new deep sulfide mine"}
+      - {big: Coal power, text: "Indonesia's smelter parks are built with their own coal power stations"}
+  sources: International Nickel Study Group; USGS; company reports.
+
+lithium/mining:
+  at: lithium_raw
+  verb: get
+  tag: 2 ways to get it
+  title: Ways of getting lithium out of the ground
+  summary: >-
+    Lithium is either pumped up as salty brine from under dry salt flats, or dug as hard rock
+    (spodumene) from open pits. Brine is cheap but slow; rock is quick to start. A third kind,
+    lithium-rich clay, is being opened up in the US and China.
+  per: tonne of lithium carbonate equivalent
+  result: {name: Lithium concentrate, note: or concentrated brine}
+  then: {name: Chemical plants, note: ""}
+  needs: {water: Water, land: Land, build: Time to start}
+  list:
+    - id: brine
+      name: Brine wells
+      colour: 2
+      line: Pump salty brine from under a salt flat into evaporation ponds.
+      share: "~35%"
+      share_of: of mined lithium
+      needs:
+        water: {rate: 3, say: "brine evaporated, some fresh water", num: "~20–50 m³ fresh"}
+        land: {rate: 4, say: "large pond areas", num: "km² of ponds"}
+        build: {rate: 5, say: slow, num: "5–8 years"}
+      facts:
+        where: "Chile and Argentina (the lithium triangle with Bolivia), China"
+        leaves: "Lower brine and water tables in very dry places"
+      good: ["Cheap to run", "Low energy"]
+      bad: ["Slow to start", "Water disputes with local communities"]
+      end: result
+      steps:
+        - {name: Wells, note: into the salt flat, what: "Wells pump brine from under the salt crust."}
+        - {name: Ponds, note: 12–24 months, what: "The sun evaporates the water over a year or more."}
+    - id: rock
+      name: Hard rock pits
+      colour: 1
+      line: Dig spodumene rock from open pits and concentrate it to about 6% lithium oxide.
+      share: "~60%"
+      share_of: of mined lithium
+      needs:
+        water: {rate: 3, say: medium, num: "~50 m³"}
+        land: {rate: 2, say: pits and dumps, num: smaller}
+        build: {rate: 2, say: quick, num: "2–4 years"}
+      facts:
+        where: "Australia (about half the world's lithium), Zimbabwe, Brazil, China, Canada"
+        leaves: "Waste rock and tailings"
+      good: ["Quick to start and grow", "Steady output"]
+      bad: ["Costlier", "Concentrate shipped to China to refine"]
+      end: result
+      steps:
+        - {name: Open pit, note: drill and blast, what: "Spodumene pegmatite rock is dug from open pits."}
+        - {name: Concentrate, note: to 6% Li₂O, what: "Crushed, then separated by density and flotation."}
+  countries:
+    title: "Who uses which way: mined lithium"
+    year: 2024
+    parts: [{name: Hard rock, colour: 1}, {name: Brine, colour: 2}]
+    world: [62, 38]
+    rows:
+      - {c: AUS, split: [100, 0], note: "the biggest miner"}
+      - {c: CHL, split: [0, 100]}
+      - {c: CHN, split: [70, 30], note: "rock and lepidolite clay in Jiangxi; brine in Qinghai and Tibet"}
+      - {c: ARG, split: [0, 100]}
+      - {c: ZWE, split: [100, 0]}
+      - {c: BRA, split: [100, 0]}
+      - {c: CAN, split: [100, 0]}
+    source: Rough shares from USGS and the IEA; hand-checked.
+  sources: USGS; IEA Global Critical Minerals Outlook.
+
+# ----------------------------------------------------------------------------- chips
+semiconductors:
+  at: chips
+  tag: 3 chip sizes
+  title: Ways of making chips, by size
+  summary: >-
+    A chip is built up in dozens of layers on a silicon wafer, and each layer's pattern is
+    printed with light, like a photo. The smaller the features, the shorter the light's wavelength
+    must be. Chips for cars and appliances (28 nm and up) can be made with older, widely sold
+    machines. The newest phone and AI chips (5 nm and smaller) need extreme ultraviolet (EUV)
+    machines, which only ASML in the Netherlands makes and which cannot be sold to China.
+  per: wafer of chips
+  result: {name: Finished wafer, note: "~3 months, ~1,000 steps"}
+  then: {name: Chips, note: cut and packaged}
+  needs: {cost: Factory cost, masks: Masks per chip, energy: Electricity, tools: Machine makers}
+  list:
+    - id: mature
+      name: Mature
+      aka: 28 nm and up
+      colour: 3
+      line: "Printed with older deep-ultraviolet machines, one pass per layer. Cars, appliances, power chips."
+      share: "~70%"
+      share_of: of wafers made
+      needs:
+        cost: {rate: 1, say: lowest, num: "US$2–5 bn a fab"}
+        masks: {rate: 2, say: fewer, num: "~30–40"}
+        energy: {rate: 2, say: lower, num: lower}
+        tools: {rate: 1, say: "many, including Chinese makers", num: many}
+      facts:
+        where: "China (fast-growing), Taiwan, Korea, US, Japan, Europe, Singapore"
+        cost: "US$2–5 billion for a fab"
+      good: ["Machines are easy to buy", "Cheap per chip"]
+      bad: ["China is adding a lot of capacity, pushing prices down"]
+      end: result
+      steps:
+        - {name: Wafer, note: 300 mm silicon, what: "A polished disc of pure single-crystal silicon."}
+        - {name: DUV dry print, note: 1 pass a layer, what: "A scanner shines 248 or 193 nm ultraviolet light through a mask to print each layer's pattern in a light-sensitive coating."}
+        - {name: Etch and deposit, note: build each layer, what: "The pattern is etched into the layer below and new material deposited, then the coating is stripped."}
+        - {name: Repeat, note: ~40 masks, what: "The cycle repeats for every layer."}
+        - {name: Test, note: on the wafer, what: "Every chip is tested before the wafer is cut up."}
+    - id: advanced
+      name: Advanced
+      aka: 7–16 nm
+      colour: 2
+      line: "Printed with immersion deep-ultraviolet machines, several passes for the finest layers. Older phones, graphics chips."
+      share: "~15%"
+      share_of: of wafers made
+      needs:
+        cost: {rate: 3, say: high, num: "US$10–15 bn a fab"}
+        masks: {rate: 4, say: more, num: "~60–70"}
+        energy: {rate: 3, say: medium, num: medium}
+        tools: {rate: 3, say: few, num: "ASML, Nikon for scanners"}
+      facts:
+        where: "Taiwan, Korea, US, China (SMIC 7 nm with DUV)"
+        cost: "US$10–15 billion for a fab"
+      good: ["No EUV needed", "Proven for a decade"]
+      bad: ["Many passes per layer add cost", "Immersion scanners now limited for China"]
+      end: result
+      steps:
+        - {name: Wafer, note: 300 mm silicon, what: "As for mature chips."}
+        - {name: DUV immersion, note: 2–4 passes a layer, what: "193 nm light shone through a film of water, which lets the lens print finer; the finest layers are printed two to four times, offset, to halve the spacing (multi-patterning)."}
+        - {name: Etch and deposit, note: "finer, more steps", what: "More precise etching and deposition, with more steps per layer."}
+        - {name: Repeat, note: ~60–70 masks, what: "More layers and more passes."}
+        - {name: Test, note: on the wafer}
+    - id: leading
+      name: Leading edge
+      aka: 2–5 nm
+      colour: 1
+      line: "The finest layers printed with extreme ultraviolet (EUV) light. New phones and AI chips."
+      share: "~15%"
+      share_of: of wafers made, most of the value
+      needs:
+        cost: {rate: 5, say: "the highest", num: "US$20–30 bn a fab"}
+        masks: {rate: 5, say: most, num: "~80+"}
+        energy: {rate: 5, say: "highest: EUV scanners draw ~1 MW each", num: "100–300 MW a fab"}
+        tools: {rate: 5, say: "one maker for EUV", num: ASML only}
+      facts:
+        where: "Taiwan (TSMC, most of it), Korea (Samsung), US (Intel, TSMC Arizona); Japan (Rapidus) planned"
+        cost: "US$20–30 billion for a fab"
+      good: ["Fastest, most efficient chips", "Fewer passes per layer than DUV"]
+      bad: ["Only ASML makes EUV machines", "Huge cost: only three firms can afford it"]
+      end: result
+      steps:
+        - {name: Wafer, note: 300 mm silicon}
+        - {name: EUV print, note: "finest layers, 1 pass", what: "Tin droplets are hit by a laser 50,000 times a second to make 13.5 nm light, which is bounced off mirrors in a vacuum onto the wafer.", energy: "About 1 MW per scanner."}
+        - {name: Atomic-layer steps, note: etch and deposit, what: "Material is laid down and etched away a few atoms at a time; transistors are now built in 3D (gate-all-around)."}
+        - {name: Repeat, note: ~80+ masks, what: "DUV still prints most of the coarser layers."}
+        - {name: Test, note: on the wafer}
+  machines:
+    title: Which machines each chip size needs
+    sizes: ["28 nm and up", "7–16 nm", "2–5 nm"]
+    rows:
+      - {name: EUV scanner, sub: 13.5 nm light from tin plasma, makers: "ASML only (Netherlands); about 50–60 a year", price: "~US$200 m; High-NA ~US$400 m", hard: [high, "One maker; cannot be sold to China"], need: [["no", not needed], [opt, "optional at 7 nm"], [must, needed]]}
+      - {name: DUV immersion scanner, sub: 193 nm light through water, makers: "ASML (~90%), Nikon (Japan)", price: "~US$60–90 m", hard: [high, "Newest models limited for China"], need: [[opt, for finer layers], [must, "needed, several passes"], [must, "needed for most layers"]]}
+      - {name: DUV dry scanner, sub: 248 / 193 nm, makers: "ASML, Nikon, Canon (Japan); China's SMEE starting", price: "~US$10–30 m", hard: [low, "Several makers"], need: [[must, needed], [must, needed], [must, needed]]}
+      - {name: Etch, makers: "Lam Research (US), Tokyo Electron (Japan), Applied Materials (US); Naura, AMEC (China)", price: "~US$5–10 m", hard: [med, "Advanced tools limited for China"], need: [[must, needed], [must, needed], [must, "needed, atomic-layer"]]}
+      - {name: Deposition, makers: "Applied Materials, Lam, Tokyo Electron, ASM International (Netherlands)", price: "~US$3–10 m", hard: [med, "Advanced tools limited for China"], need: [[must, needed], [must, needed], [must, "needed, atomic-layer"]]}
+      - {name: Inspection and measuring, makers: "KLA (US, about half the market), Hitachi High-Tech (Japan)", price: "~US$5–50 m", hard: [med, "Few makers"], need: [[must, needed], [must, needed], [must, "needed, e-beam"]]}
+      - {name: Coat and develop tracks, makers: "Tokyo Electron (nearly all EUV tracks), Screen (Japan)", price: "~US$5–15 m", hard: [med, "Nearly one maker for EUV"], need: [[must, needed], [must, needed], [must, needed]]}
+  lists:
+    - title: Materials only a few can supply
+      items:
+        - {lead: Photoresists, text: "Japan (JSR, Tokyo Ohka, Shin-Etsu) makes about 90%"}
+        - {lead: Silicon wafers, text: "Shin-Etsu and SUMCO (Japan) about half; GlobalWafers (Taiwan), Siltronic (Germany), SK Siltron (Korea)"}
+        - {lead: EUV mask blanks, text: "Hoya and AGC (Japan)"}
+        - {lead: Neon and specialty gases, text: "Ukraine and Russia were big neon suppliers before 2022"}
+    - title: Export limits
+      items:
+        - {lead: "2019", text: "the Netherlands stops EUV sales to China"}
+        - {lead: "2022–2024", text: "US, Dutch and Japanese rules limit advanced DUV immersion, etch and deposition tools, and servicing them, for China"}
+        - {lead: Result, text: "China's SMIC makes 7 nm and some 5 nm chips with DUV and many passes per layer, at higher cost and lower yield"}
+  before:
+    title: What a leading-edge chip factory needs
+    tiles:
+      - {big: "US$20–30 billion", text: "to build one fab; about three quarters goes on machines"}
+      - {big: "3–5 years", text: "to build and fill, longer in new countries (TSMC Arizona took about 5)"}
+      - {big: Ultra-pure water, text: "up to ~40,000 m³ a day, far cleaner than drinking water"}
+      - {big: Power, text: "100–300 MW for a big fab; TSMC uses about a tenth of Taiwan's electricity"}
+      - {big: "~1,000 steps", text: "and about 3 months from bare wafer to finished chips"}
+      - {big: Skilled people, text: "thousands of engineers and technicians: the scarcest input outside Taiwan and Korea"}
+  countries:
+    title: "Who makes which size: chip-making capacity"
+    year: 2024
+    parts: [{name: Mature (28 nm and up), colour: 3}, {name: Advanced (7–16 nm), colour: 2}, {name: Leading edge (under 7 nm), colour: 1}]
+    world: [70, 15, 15]
+    rows:
+      - {c: TWN, split: [50, 20, 30], note: "most of the world's leading-edge chips"}
+      - {c: KOR, split: [55, 20, 25], note: "memory and Samsung's foundry"}
+      - {c: CHN, split: [90, 9, 1], note: "the most mature capacity; 7 nm with DUV"}
+      - {c: USA, split: [70, 20, 10], note: "Intel, and TSMC and Samsung in Arizona and Texas"}
+      - {c: JPN, split: [90, 10, 0], note: "Rapidus plans 2 nm"}
+    source: "Very rough shares of each country's wafer capacity, from SIA/BCG and SEMI summaries; hand-checked."
+  sources: ASML; TechInsights; CSET; SIA and Boston Consulting Group; company reports.
+
+# ----------------------------------------------------------------------------- power grid equipment
+power_grid:
+  at: transformers
+  verb: build
+  title: Ways of building a transformer
+  summary: >-
+    A transformer is a steel core with copper coils wound round it, which steps voltage up or
+    down. Almost all big ones sit in a tank of oil, with a core of special grain-oriented
+    electrical steel that only a handful of mills can make. Smaller ones near homes can use an
+    amorphous metal core that wastes far less power, or be cast in resin with no oil at all.
+    The hard part is not the method but the wait: large units are built one at a time.
+  per: transformer of the same size
+  result: {name: Transformer, note: tested and shipped}
+  then: {name: Substations, note: ""}
+  needs: {losses: Power wasted, steel: Core steel, wait: Wait to get one, fire: Fire risk, cost: Cost}
+  list:
+    - id: oil_goes
+      name: Oil-filled, electrical steel core
+      aka: grain-oriented steel (GOES)
+      colour: 1
+      line: Stack thin sheets of grain-oriented steel into a core, wind copper coils, dry them, and seal it in a tank of oil.
+      share: most
+      share_of: of transformers; all the large ones
+      needs:
+        losses: {rate: 2, say: "low, about 0.2–0.5% wasted all the time", num: "~99.5% efficient"}
+        steel: {rate: 4, say: "grain-oriented steel from a few mills", num: "100+ t in a big unit"}
+        wait: {rate: 5, say: "2–4 years for a large one", num: "~120–210 weeks"}
+        fire: {rate: 3, say: "oil can burn; walls and pits needed", num: ""}
+        cost: {rate: 3, say: "up about two thirds since 2020", num: "a large unit ~US$5–10 m"}
+      facts:
+        start: Grain-oriented electrical steel, copper or aluminium wire, insulating paper, mineral oil
+        time: "Weeks for a small unit; 6–12 months to build a large one, plus the queue"
+        gives: Units from a pole-top box to 500-tonne grid transformers
+        leaves: Old oil; very old units may hold PCBs
+        where: "Every grid; big units from Europe, Korea, Japan, China, India, Mexico"
+      good: ["Works at every size", "Lasts 40 years or more", "Well known and easy to repair"]
+      bad: ["Long queues for big units", "Few mills make the steel", "Oil fires"]
+      end: result
+      steps:
+        - {name: Core, note: "0.2–0.3 mm sheets", what: "Grain-oriented steel, rolled so its crystals line up with the magnetic field, is cut and stacked into a core.", watch: "Only about a dozen mills make it (Nippon Steel, JFE, POSCO, Baowu, thyssenkrupp, Cleveland-Cliffs, ...)."}
+        - {name: Windings, note: copper coils, what: "Copper wire wrapped in paper is wound into coils by hand and machine; a big unit has tonnes of copper."}
+        - {name: Dry and fill, note: oven and oil, what: "The core and coils are dried for days in vacuum ovens, put in a steel tank and filled with oil."}
+        - {name: Test, note: high-voltage bay, what: "Every unit is tested at voltages above its rating before it ships, often on special rail cars or road trailers.", out: "A unit that may weigh 100–500 tonnes."}
+    - id: amorphous
+      name: Amorphous metal core
+      aka: amorphous core transformer
+      colour: 2
+      line: Use a ribbon of glassy, non-crystal metal for the core; it wastes far less power but only suits smaller units.
+      share: small
+      share_of: of distribution transformers (more in China, India and Japan)
+      needs:
+        losses: {rate: 1, say: "lowest: idle losses about 70% below steel", num: "", tone: good}
+        steel: {rate: 2, say: "amorphous ribbon, from a few makers", num: ""}
+        wait: {rate: 2, say: months, num: ""}
+        fire: {rate: 3, say: "usually oil-filled too", num: ""}
+        cost: {rate: 4, say: "about 20–40% more to buy, paid back in saved power", num: ""}
+      facts:
+        start: Iron-boron-silicon ribbon about 0.025 mm thick, cooled too fast to crystallise
+        gives: Distribution units up to a few MVA
+        where: "China, India, Japan, the US; Hitachi Metals (Proterial) makes much of the ribbon"
+      good: ["Wastes much less power while idle", "Less CO₂ over its life"]
+      bad: ["Bigger and heavier for the same rating", "Brittle ribbon; only small sizes", "Costs more up front"]
+      end: result
+      steps:
+        - {name: Ribbon, note: cooled in a millisecond, what: "Molten metal is sprayed onto a spinning cold wheel so it freezes before crystals form."}
+        - {name: Core, note: wound, what: "The thin ribbon is wound and annealed into a core."}
+        - {name: Coils and tank, note: as usual, what: "Coils, oil and testing are much the same as a steel-core unit."}
+    - id: dry
+      name: Dry-type (cast resin)
+      aka: cast resin transformer
+      colour: 3
+      line: Cast the coils in epoxy resin and cool with air, with no oil, for indoor and safety-critical places.
+      share: some
+      share_of: of medium-size units (buildings, data centres, wind turbines)
+      needs:
+        losses: {rate: 3, say: "a little higher than oil", num: ""}
+        steel: {rate: 3, say: grain-oriented steel, num: ""}
+        wait: {rate: 3, say: "months to a year or more", num: ""}
+        fire: {rate: 1, say: "low: no oil", num: "", tone: good}
+        cost: {rate: 4, say: higher per MVA, num: ""}
+      facts:
+        start: Grain-oriented steel core; copper or aluminium coils cast in epoxy
+        gives: Units up to about 30–40 MVA
+        where: Inside buildings, ships, data centres, wind turbine towers
+      good: ["No oil to leak or burn", "Little upkeep"]
+      bad: ["Only small and medium sizes", "Louder and larger", "Costs more"]
+      end: result
+      steps:
+        - {name: Core, note: grain-oriented steel}
+        - {name: Cast coils, note: epoxy under vacuum, what: "Coils are set in moulds and filled with resin under vacuum so no air bubbles remain."}
+        - {name: Air cooled, note: fans if needed, what: "Heat leaves through air, sometimes with fans, so no tank is needed."}
+  why:
+    - {title: The grid is waiting, text: "Wind, solar, data centres and electric heating all need new connections; the IEA says grid equipment queues now slow new projects in many countries."}
+    - {title: Hand-built, text: "Large units are custom-made for each site, so factories cannot simply run faster; most makers are adding plants, which takes years."}
+    - {title: A few mills, text: "Grain-oriented steel and on-load tap changers come from a handful of firms, so one plant problem ripples worldwide."}
+    - {title: Wasted power, text: "Transformers waste a few percent of all the electricity made; better cores cut that."}
+  coming: "Solid-state transformers, built from power electronics instead of a big iron core, are being trialled for fast chargers and data centres. Some utilities now keep shared stockpiles of spare large transformers."
+  sources: IEA (Building the Future Transmission Grid, 2025); Wood Mackenzie; US Department of Energy transformer supply chain study (2022) and NREL; company reports.
+  before:
+    title: What getting a big transformer takes
+    tiles:
+      - {big: "2–4 years", text: "typical wait for a large power transformer in 2024–25, against about one year before 2020"}
+      - {big: "+60–80%", text: "rise in prices since 2020 (more for some sizes)"}
+      - {big: "100–500 t", text: "weight of a large unit; needs special rail cars, trailers and strong bridges"}
+      - {big: "~12 mills", text: "make grain-oriented electrical steel; the US has one"}
+      - {big: "1 firm", text: "Maschinenfabrik Reinhausen (Germany) makes most on-load tap changers"}
+      - {big: Skilled winders, text: "coils for big units are still wound largely by hand"}
+  machines:
+    title: What a transformer factory needs
+    rows:
+      - {name: Core cutting and stacking line, sub: cuts steel sheets at angles, makers: "Georg (Germany), Soenen (Belgium), Chinese makers", price: "~US$1–5 m", hard: [med, "Few specialists"]}
+      - {name: Winding machines, sub: horizontal and vertical, makers: "Specialist European, Japanese and Chinese makers", price: "~US$0.5–3 m", hard: [low, "Several makers; skilled people are the limit"]}
+      - {name: Vacuum drying oven, sub: vapour-phase drying, makers: "Hedrich (Germany), Micafil (Switzerland)", price: "~US$2–10 m", hard: [med, "Big units need very big ovens"]}
+      - {name: High-voltage test bay, sub: impulse and heat runs, makers: "HIGHVOLT, Haefely (Europe)", price: "~US$10–50 m with the building", hard: [high, "Big, shielded halls; often the bottleneck"]}
+  lists:
+    - title: Parts only a few can supply
+      items:
+        - {lead: Grain-oriented steel, text: "Nippon Steel and JFE (Japan), POSCO (Korea), Baowu (China), thyssenkrupp (Germany), Cleveland-Cliffs (US), NLMK (Russia)"}
+        - {lead: Tap changers, text: "Maschinenfabrik Reinhausen (Germany), Hitachi Energy"}
+        - {lead: Bushings, text: "Hitachi Energy, HSP (Siemens Energy), Chinese makers"}
+        - {lead: High-voltage cable, text: "Prysmian, Nexans, NKT; new HVDC cable factories are booked for years"}
+
+# ----------------------------------------------------------------------------- basic chemicals
+chemicals:
+  at: olefins
+  title: Ways of making ethylene and propylene
+  summary: >-
+    Ethylene and propylene are the building blocks of most plastics. Most are made by
+    "cracking": heating ethane (from gas) or naphtha (from oil) with steam to about 850 °C so
+    the molecules break apart. Ethane makes almost pure ethylene cheaply; naphtha makes a mix
+    of products. China also makes them from coal through methanol, and makes propylene by
+    stripping hydrogen from propane.
+  per: tonne of ethylene or propylene
+  result: {name: Ethylene and propylene, note: gases shipped by pipe or as liquid}
+  then: {name: Plastics, note: ""}
+  needs: {energy: Energy, ghg: Greenhouse gas, water: Water, mix: What else comes out, cost: Cost}
+  list:
+    - id: ethane
+      name: Ethane cracking
+      aka: steam cracking of ethane
+      colour: 1
+      line: Separate ethane from natural gas and crack it with steam; it gives mostly ethylene.
+      share: "~35%"
+      share_of: of ethylene
+      needs:
+        energy: {rate: 2, say: low, num: "~15–20 GJ/t"}
+        ghg: {rate: 2, say: low for a cracker, num: "~1 t CO₂/t"}
+        water: {rate: 2, say: cooling water, num: ""}
+        mix: {rate: 1, say: "almost only ethylene (about 80%)", num: ""}
+        cost: {rate: 1, say: "lowest where gas is cheap", num: "", tone: good}
+      facts:
+        start: Ethane from natural gas liquids
+        time: Under a second in the furnace tubes
+        gives: Ethylene; a little hydrogen and methane used as fuel
+        where: "United States, Middle East; ethane shipped to India, China and Europe"
+      good: ["Cheapest ethylene", "Least CO₂ of the crackers", "Simple to run"]
+      bad: ["Little propylene or other products", "Needs shale or Gulf gas nearby"]
+      end: result
+      steps:
+        - {name: Gas plant, note: ethane split off, what: "Wet natural gas is cooled and split; ethane is the second-lightest part after methane."}
+        - {name: Furnace, note: "~850 °C, < 1 s", what: "Ethane and steam rush through hot tubes and break into ethylene.", energy: "Most of the fuel; furnaces burn the cracker's own gas."}
+        - {name: Cold box, note: "to −100 °C", what: "The gas is compressed and chilled to split out pure ethylene.", out: "Polymer-grade ethylene."}
+    - id: naphtha
+      name: Naphtha cracking
+      aka: steam cracking of naphtha
+      colour: 2
+      line: Crack naphtha from oil refineries; it gives ethylene plus propylene, butadiene and aromatics.
+      share: "~45–50%"
+      share_of: of ethylene, and much of propylene
+      needs:
+        energy: {rate: 3, say: medium, num: "~25–30 GJ/t"}
+        ghg: {rate: 3, say: medium, num: "~1.5–2 t CO₂/t"}
+        water: {rate: 2, say: cooling water, num: ""}
+        mix: {rate: 4, say: "a broad mix: only about 30% ethylene", num: "", tone: good}
+        cost: {rate: 3, say: follows oil prices, num: ""}
+      facts:
+        start: Naphtha, a light petrol cut from refineries
+        gives: Propylene, butadiene (for rubber), benzene and other aromatics
+        where: "Europe, Japan, Korea, China, Singapore, India"
+      good: ["Many products from one plant", "Fits beside refineries"]
+      bad: ["Costs more than ethane", "Many old European plants closing", "More CO₂"]
+      end: result
+      steps:
+        - {name: Refinery, note: naphtha cut}
+        - {name: Furnace, note: "~850 °C", what: "Naphtha vapour and steam are cracked in hot tubes."}
+        - {name: Separation, note: many products, what: "A train of columns splits ethylene, propylene, butadiene and pyrolysis petrol."}
+    - id: coal_mto
+      name: Coal or methanol to olefins
+      aka: CTO / MTO
+      colour: 4
+      line: Turn coal into gas, then methanol, then ethylene and propylene over a catalyst. Mostly in China.
+      share: "~10%"
+      share_of: of ethylene and propylene, nearly all in China
+      needs:
+        energy: {rate: 5, say: very high, num: "~60–100 GJ/t"}
+        ghg: {rate: 5, say: "very high, several times a cracker", num: "~6–10 t CO₂/t"}
+        water: {rate: 5, say: "a lot, often in dry coal regions", num: "~20–30 m³/t"}
+        mix: {rate: 2, say: "ethylene and propylene, in a mix you can tune", num: ""}
+        cost: {rate: 3, say: "cheap coal, very costly plants", num: ""}
+      facts:
+        start: Coal (or imported methanol)
+        chemicals: Zeolite catalyst
+        where: "Inner Mongolia, Shaanxi, Ningxia (China)"
+      good: ["Uses China's coal, not imported oil", "Tunable ethylene and propylene"]
+      bad: ["Highest CO₂ by far", "Heavy water use in dry regions"]
+      end: result
+      steps:
+        - {name: Gasifier, note: coal to syngas, what: "Coal is burned with little oxygen and steam to make carbon monoxide and hydrogen."}
+        - {name: Methanol, note: over a catalyst}
+        - {name: MTO reactor, note: zeolite, what: "Methanol vapour passes over a catalyst that joins it into ethylene and propylene.", watch: "Coastal plants run on imported methanol instead of coal."}
+    - id: pdh
+      name: Propane dehydrogenation
+      aka: PDH
+      colour: 3
+      line: Pull hydrogen off propane over a hot catalyst to make propylene only.
+      share: "~15–20%"
+      share_of: of propylene
+      needs:
+        energy: {rate: 3, say: medium, num: ""}
+        ghg: {rate: 2, say: "low to medium", num: "~1–1.5 t CO₂/t"}
+        water: {rate: 1, say: low, num: ""}
+        mix: {rate: 1, say: propylene only, num: ""}
+        cost: {rate: 2, say: "follows propane, much of it from the US and Middle East", num: ""}
+      facts:
+        start: Propane (LPG)
+        gives: Hydrogen
+        where: "China (most new plants), the US, the Middle East, Korea"
+      good: ["Only propylene, when crackers make too little", "Hydrogen by-product"]
+      bad: ["Makes only propylene", "Relies on shipped propane"]
+      end: result
+      steps:
+        - {name: Propane, note: shipped LPG}
+        - {name: Reactor, note: "~600 °C, catalyst", what: "Propane passes over a platinum or chromium catalyst and loses hydrogen."}
+        - {name: Split, note: propylene out, out: "Propylene and hydrogen."}
+  why:
+    - {title: Gas beats oil, text: "Cheap US shale ethane made the US a big plastics exporter; Europe's naphtha crackers are closing."}
+    - {title: China builds the most, text: "China added more cracking capacity in 2019–2025 than the rest of the world, using all four routes."}
+    - {title: Refineries make propylene too, text: "Refinery catalytic crackers make about a quarter to a third of propylene as a side product."}
+    - {title: Hard to clean up, text: "Crackers need very high heat; electric furnaces are only at pilot scale."}
+  coming: "Electric cracker furnaces (BASF, SABIC and Linde pilot in Germany), plastics made from plant-based ethanol (Braskem in Brazil), and chemical recycling of plastic waste back into naphtha."
+  sources: IEA (The Future of Petrochemicals); IEA ETP; Chinese industry reports; company reports.
+  countries:
+    title: "Who feeds crackers with what: ethylene"
+    year: 2023
+    parts: [{name: "Ethane and LPG", colour: 1}, {name: Naphtha, colour: 2}, {name: Coal or methanol, colour: 4}]
+    world: [35, 55, 10]
+    rows:
+      - {c: USA, split: [90, 10, 0], note: shale ethane}
+      - {c: SAU, split: [75, 25, 0], note: ethane from oil and gas fields}
+      - {c: CHN, split: [10, 60, 30], note: "coal-to-olefins in the north"}
+      - {c: KOR, split: [5, 95, 0]}
+      - {c: JPN, split: [0, 100, 0]}
+      - {c: DEU, split: [15, 85, 0]}
+      - {c: IND, split: [20, 80, 0], note: "imports US ethane"}
+    source: "Very rough shares from IEA and industry summaries; hand-checked."
+
+# ----------------------------------------------------------------------------- hydrogen
+hydrogen:
+  at: hydrogen_gas
+  title: Ways of making hydrogen
+  summary: >-
+    Almost all hydrogen today is made from fossil fuels: natural gas reformed with steam, or
+    coal (mostly in China), and some comes out as a side product of refineries and chemical
+    plants. Less than 1% comes from splitting water with clean electricity or from gas with
+    the CO₂ captured. Clean hydrogen costs two to four times as much, so most planned projects
+    have not gone ahead.
+  per: kg of hydrogen
+  result: {name: Hydrogen, note: used mostly where it is made}
+  then: {name: "Ammonia, refining", note: ""}
+  needs: {energy: Energy, ghg: Greenhouse gas, water: Water, cost: Cost per kg}
+  list:
+    - id: smr
+      name: Gas reforming
+      aka: steam methane reforming (grey; blue with CO₂ captured)
+      colour: 2
+      line: React natural gas with steam over a hot catalyst; the carbon leaves as CO₂.
+      share: "~62%"
+      share_of: of hydrogen
+      needs:
+        energy: {rate: 3, say: "about 3.5 kg of gas per kg", num: "~45–50 kWh/kg as gas"}
+        ghg: {rate: 4, say: "high; blue captures 60–90%", num: "~10–12 kg CO₂/kg"}
+        water: {rate: 2, say: low, num: "~5 L/kg + cooling"}
+        cost: {rate: 1, say: "cheapest where gas is cheap", num: "~US$1–3/kg", tone: good}
+      facts:
+        start: Natural gas and steam
+        chemicals: Nickel catalyst
+        gives: Pure CO₂ stream, easy to capture
+        where: "Everywhere with refineries or ammonia plants"
+      good: ["Cheapest", "Huge plants already built"]
+      bad: ["About 10 kg of CO₂ per kg", "Follows gas prices"]
+      end: result
+      steps:
+        - {name: Reformer, note: "~850 °C", what: "Methane and steam react in catalyst-filled tubes in a furnace to make hydrogen and carbon monoxide."}
+        - {name: Shift, note: more hydrogen, what: "The carbon monoxide reacts with more steam to give more hydrogen and CO₂."}
+        - {name: Clean-up, note: CO₂ out, what: "CO₂ is removed; in blue hydrogen it is captured and stored underground.", out: "Hydrogen; CO₂ vented or stored."}
+    - id: coal
+      name: Coal gasification
+      aka: coal to hydrogen
+      colour: 4
+      line: Burn coal with little oxygen and steam to make hydrogen. Mostly in China, for ammonia and methanol.
+      share: "~21%"
+      share_of: of hydrogen
+      needs:
+        energy: {rate: 4, say: high, num: ""}
+        ghg: {rate: 5, say: highest, num: "~20–25 kg CO₂/kg"}
+        water: {rate: 4, say: high, num: "~10–20 L/kg + cooling"}
+        cost: {rate: 1, say: "cheap with local coal", num: "~US$1–2/kg"}
+      facts:
+        start: Coal, oxygen and steam
+        leaves: Slag and ash
+        where: China, India, South Africa
+      good: ["Cheap with local coal", "Energy security for coal countries"]
+      bad: ["Twice the CO₂ of gas", "Big, costly plants"]
+      end: result
+      steps:
+        - {name: Gasifier, note: "~1,300 °C", what: "Coal is burned with limited oxygen and steam to make syngas."}
+        - {name: Shift and clean, note: CO₂ out}
+    - id: byproduct
+      name: By-product
+      aka: refinery reformers, chlor-alkali, coke ovens
+      colour: 3
+      line: Hydrogen that comes out of other processes, such as refinery naphtha reformers and chlorine plants.
+      share: "~16%"
+      share_of: of hydrogen
+      needs:
+        energy: {rate: 1, say: counted with the main product, num: ""}
+        ghg: {rate: 2, say: counted with the main product, num: ""}
+        water: {rate: 1, say: low, num: ""}
+        cost: {rate: 1, say: low, num: ""}
+      facts:
+        start: Naphtha reforming in refineries; salt splitting (chlor-alkali); coke ovens
+        where: "Refineries everywhere; chemical plants"
+      good: ["Comes free with other products", "Used on site"]
+      bad: ["Cannot be grown on its own", "Mostly used by the refinery itself"]
+      end: result
+      steps:
+        - {name: Main process, note: "refinery, chlorine plant"}
+        - {name: Recovered, note: cleaned and used on site}
+    - id: electrolysis
+      name: Electrolysis
+      aka: green hydrogen (on clean power)
+      colour: 1
+      line: Split water into hydrogen and oxygen with electricity; clean only if the power is clean.
+      share: "<1%"
+      share_of: of hydrogen
+      needs:
+        energy: {rate: 5, say: "a lot of electricity", num: "~50–55 kWh/kg"}
+        ghg: {rate: 0, say: "almost none on clean power; high on coal power", num: "~0–1 kg CO₂/kg", tone: good}
+        water: {rate: 3, say: "pure water plus cooling", num: "~10 L/kg + cooling"}
+        cost: {rate: 5, say: "two to four times grey", num: "~US$4–8/kg"}
+      facts:
+        start: Purified water and electricity
+        gives: Oxygen
+        cost: "Electrolysers about US$2,000 per kW installed in 2024, outside China; much less in China"
+        where: "China (most capacity), Europe, the Middle East (NEOM), Australia"
+      good: ["Almost no CO₂ on clean power", "Can soak up spare wind and solar"]
+      bad: ["Costs much more", "Needs huge amounts of clean power", "Electrolysers idle when the wind drops"]
+      end: result
+      steps:
+        - {name: Water, note: purified}
+        - {name: Electrolyser, note: alkaline or PEM, what: "A current splits water: hydrogen forms at one plate and oxygen at the other.", energy: "About 50–55 kWh of electricity per kg."}
+        - {name: Compress or store, note: or make ammonia, out: "Hydrogen and oxygen."}
+  why:
+    - {title: Mostly used where it is made, text: "Hydrogen is hard to ship, so most is made in the same refinery or fertiliser plant that uses it; trade is tiny."}
+    - {title: Fertiliser depends on it, text: "About a third of hydrogen goes into ammonia; a gas price shock is a fertiliser price shock."}
+    - {title: Many plans, few plants, text: "The IEA counts hundreds of announced clean hydrogen projects, but only a few percent had reached a final decision by 2024."}
+    - {title: New Zealand, text: "Ballance's Kapuni plant makes ammonia and urea from Taranaki gas, and Methanex reforms Taranaki gas into methanol."}
+  coming: "Natural (\"white\") hydrogen found underground in Mali, France and the US; methane pyrolysis (makes solid carbon, not CO₂); larger, cheaper Chinese electrolysers."
+  sources: IEA Global Hydrogen Review 2024; Hydrogen Council; IRENA; company reports.
+  countries:
+    title: "Who makes hydrogen which way"
+    year: 2023
+    parts: [{name: Gas, colour: 2}, {name: Coal, colour: 4}, {name: By-product, colour: 3}, {name: "Clean (electrolysis, captured CO₂)", colour: 1}]
+    world: [62, 21, 16, 1]
+    rows:
+      - {c: CHN, split: [20, 60, 19, 1], note: "the biggest maker, about 30% of the world"}
+      - {c: USA, split: [78, 0, 20, 2], note: "some with CO₂ captured"}
+      - {c: IND, split: [75, 5, 20, 0]}
+      - {c: RUS, split: [85, 0, 15, 0]}
+      - {c: SAU, split: [85, 0, 15, 0]}
+      - {c: DEU, split: [70, 0, 28, 2]}
+    source: "Very rough shares from the IEA Global Hydrogen Review; hand-checked."
+
+# ----------------------------------------------------------------------------- more minerals
+magnesium:
+  at: magnesium_metal
+  title: Ways of making magnesium
+  summary: >-
+    Almost all magnesium is made in China by the Pidgeon process: dolomite rock is roasted and
+    then heated with ferrosilicon in small steel tubes, mostly with coal. It is cheap and quick
+    to start but has a very high CO₂ footprint. The older way, splitting molten magnesium
+    chloride with electricity, survives in only a few plants.
+  per: tonne of magnesium
+  result: {name: Magnesium metal, note: ingots}
+  then: {name: Alloys and castings, note: ""}
+  needs: {energy: Energy, ghg: Greenhouse gas, cost: Cost to build, labour: Labour}
+  list:
+    - id: pidgeon
+      name: Pidgeon process
+      aka: silicothermic reduction
+      colour: 4
+      line: Roast dolomite, then heat it with ferrosilicon in sealed steel tubes until magnesium vapour comes off.
+      share: "~85–90%"
+      share_of: of magnesium
+      needs:
+        energy: {rate: 5, say: "very high, mostly coal", num: "~150–350 GJ"}
+        ghg: {rate: 5, say: very high, num: "~20–40 t CO₂e"}
+        cost: {rate: 1, say: low, num: "", tone: good}
+        labour: {rate: 5, say: "lots of hand work", num: ""}
+      facts:
+        start: Dolomite rock and ferrosilicon
+        time: About 10–12 hours per batch
+        leaves: Large amounts of slag
+        where: "Shaanxi (Fugu), Shanxi, Ningxia, Inner Mongolia (China)"
+      good: ["Cheap plants, quick to build", "Dolomite is common"]
+      bad: ["Very high CO₂", "Dirty and labour-heavy", "Almost all in one country"]
+      end: result
+      steps:
+        - {name: Dolomite, note: roasted, what: "Dolomite is burned in kilns to drive off CO₂."}
+        - {name: Retorts, note: "~1,200 °C, vacuum", what: "Mixed with ferrosilicon and heated in sealed steel tubes; magnesium boils off and condenses as crowns.", energy: "Most of the energy; often coal or coke-oven gas."}
+        - {name: Refine and cast, note: ingots}
+    - id: electrolytic
+      name: Electrolysis
+      aka: molten chloride electrolysis
+      colour: 1
+      line: Make magnesium chloride from brine or ore, then split it with electricity.
+      share: "~10%"
+      share_of: of magnesium
+      needs:
+        energy: {rate: 4, say: high, num: "~100+ GJ"}
+        ghg: {rate: 2, say: "lower, lowest on hydro", num: "~10 t CO₂e or less"}
+        cost: {rate: 5, say: "costly plants", num: ""}
+        labour: {rate: 2, say: low, num: ""}
+      facts:
+        start: Salt lake brine, seawater or serpentine
+        gives: Chlorine, recycled in the plant
+        where: "Russia, Kazakhstan, Israel; US Magnesium (Utah) idle since 2022"
+      good: ["Much less CO₂ on clean power", "Continuous, less hand work"]
+      bad: ["Costly plants", "Most Western plants closed in the face of Chinese prices"]
+      end: result
+      steps:
+        - {name: Brine, note: dried to chloride}
+        - {name: Cells, note: molten salt, what: "Molten magnesium chloride is split by current into magnesium and chlorine."}
+        - {name: Cast, note: ingots}
+  why:
+    - {title: One county, text: "Fugu in Shaanxi makes about half the world's magnesium; power cuts there in 2021 tripled prices and threatened European aluminium makers."}
+    - {title: Aluminium needs it, text: "Can and car aluminium alloys use a little magnesium, so aluminium plants feel any shortage."}
+  coming: "New electrolytic and thermal plants are planned in Australia, Canada and the US, often using mine waste or serpentine."
+  sources: USGS Mineral Commodity Summaries; International Magnesium Association; EU critical raw materials studies.
+
+molybdenum:
+  at: molybdenum_ore
+  verb: mine
+  title: Ways of mining molybdenum
+  summary: >-
+    About half of molybdenum comes from mines that dig only for it, mostly in China. The other
+    half is a by-product of big copper mines in Chile, Peru and the US, so its supply follows
+    copper, not molybdenum prices. Either way the concentrate is roasted into oxide for
+    steelmakers.
+  per: tonne of molybdenum
+  result: {name: Molybdenum concentrate, note: then roasted to oxide}
+  then: {name: Alloy steels, note: ""}
+  needs: {cost: Cost, control: Supply follows, energy: Energy}
+  list:
+    - id: primary
+      name: Primary mines
+      aka: molybdenum-only mines
+      colour: 1
+      line: Mines that dig molybdenum ore for its own sake.
+      share: "~45–50%"
+      share_of: of mined molybdenum
+      needs:
+        cost: {rate: 4, say: higher per tonne, num: ""}
+        control: {rate: 1, say: molybdenum prices, num: "", tone: good}
+        energy: {rate: 3, say: medium, num: ""}
+      facts:
+        start: Ore of about 0.1–0.2% molybdenum
+        where: "China (Henan, Shaanxi), the US (Climax, Colorado)"
+      good: ["Can grow when molybdenum is needed"]
+      bad: ["Costlier; closes when prices fall"]
+      end: result
+      steps:
+        - {name: Mine, note: open pit or underground}
+        - {name: Flotation, note: to ~50% Mo, what: "Ore is crushed and floated into molybdenite concentrate."}
+    - id: copper_by
+      name: Copper by-product
+      aka: from porphyry copper mines
+      colour: 2
+      line: Float molybdenite out of copper concentrate at large copper mines.
+      share: "~50–55%"
+      share_of: of mined molybdenum
+      needs:
+        cost: {rate: 1, say: "low, the copper pays", num: "", tone: good}
+        control: {rate: 5, say: copper output, num: ""}
+        energy: {rate: 1, say: "low, shared with copper", num: ""}
+      facts:
+        start: Copper ore with about 0.01–0.05% molybdenum
+        where: "Chile (Codelco), Peru, the US, Mexico"
+      good: ["Cheap extra from copper mines"]
+      bad: ["Output cannot rise unless copper does"]
+      end: result
+      steps:
+        - {name: Copper mine, note: ore}
+        - {name: Copper-moly float, note: then split, what: "A combined concentrate is made, then molybdenite is floated away from the copper."}
+  why:
+    - {title: Stainless and strong steel, text: "About three quarters goes into steels for pipelines, chemical plants and power stations."}
+    - {title: Tied to copper, text: "As copper mines grow for electric cars and grids, more molybdenum comes with them."}
+  sources: USGS Mineral Commodity Summaries; International Molybdenum Association.
+
+chromium:
+  at: ferrochrome
+  title: Ways of making ferrochrome
+  summary: >-
+    Stainless steel needs chromium, added as ferrochrome: chrome ore melted with coke in
+    electric arc furnaces. Older open furnaces use lumpy ore and lose their hot gas; closed
+    furnaces with pelletised, preheated ore use about a third less power. South Africa mines
+    most of the ore; China melts most of it, with imported ore.
+  per: tonne of ferrochrome
+  result: {name: Ferrochrome, note: crushed lumps for steelmakers}
+  then: {name: Stainless steel, note: ""}
+  needs: {power: Electricity, ghg: Greenhouse gas, cost: Cost to build, fines: Uses fine ore}
+  list:
+    - id: open
+      name: Open or semi-closed furnace
+      aka: conventional submerged arc furnace
+      colour: 2
+      line: Melt lumpy chrome ore with coke in an arc furnace; hot gas is lost.
+      share: about half
+      share_of: of ferrochrome
+      needs:
+        power: {rate: 5, say: high, num: "~3.5–4.5 MWh/t"}
+        ghg: {rate: 4, say: high on coal power, num: ""}
+        cost: {rate: 1, say: low, num: ""}
+        fines: {rate: 1, say: "poorly; needs lumpy ore", num: ""}
+      facts:
+        start: Lumpy chrome ore and coke
+        leaves: Slag; some chromium(VI) risk in dust
+        where: "South Africa, Kazakhstan, India, China"
+      good: ["Simple and cheap"]
+      bad: ["Uses most power", "Cannot use the fine ore most mines now make"]
+      end: result
+      steps:
+        - {name: Lumpy ore, note: and coke}
+        - {name: Arc furnace, note: "~1,700 °C", what: "Electrodes melt the charge; carbon pulls oxygen out of the ore."}
+    - id: closed
+      name: Closed furnace with pellets
+      aka: pelletising, preheating, closed SAF
+      colour: 1
+      line: Make fine ore into pellets, preheat them with the furnace's own gas, then melt in a closed furnace.
+      share: about half
+      share_of: of ferrochrome
+      needs:
+        power: {rate: 3, say: about a third less, num: "~2.5–3.2 MWh/t", tone: good}
+        ghg: {rate: 3, say: lower, num: ""}
+        cost: {rate: 4, say: higher, num: ""}
+        fines: {rate: 5, say: "yes, made into pellets", num: "", tone: good}
+      facts:
+        start: Fine chrome ore made into pellets
+        gives: Furnace gas reused for preheating
+        where: "South Africa, Finland, China"
+      good: ["Less power", "Uses cheap fine ore", "Cleaner"]
+      bad: ["Costlier plants"]
+      end: result
+      steps:
+        - {name: Pellets, note: from fine ore}
+        - {name: Preheat, note: furnace gas, what: "Pellets are sintered and preheated using the carbon monoxide from the closed furnace."}
+        - {name: Closed furnace, note: gas captured}
+  why:
+    - {title: Power cuts in South Africa, text: "Eskom power cuts and rising tariffs have closed many South African furnaces, so more raw ore is shipped to China."}
+    - {title: Stainless steel, text: "Each tonne of stainless steel has about 18% chromium; there is no replacement."}
+  sources: USGS Mineral Commodity Summaries; International Chromium Development Association; Outotec (Metso) technical papers.
+
+vanadium:
+  at: vanadium_oxides
+  title: Ways of getting vanadium
+  summary: >-
+    Most vanadium comes out of iron-making slag: in China and Russia, iron ore rich in
+    titanium and vanadium is smelted, and the slag is roasted and leached for vanadium. The rest
+    comes from mines that dig for it (South Africa, Brazil) and from recycled oil-refinery
+    catalysts and ash.
+  per: tonne of vanadium oxide
+  result: {name: Vanadium pentoxide, note: flakes or powder}
+  then: {name: Steel and batteries, note: ""}
+  needs: {cost: Cost, control: Supply follows, ghg: Greenhouse gas}
+  list:
+    - id: slag
+      name: From steel slag
+      aka: co-production from titanomagnetite
+      colour: 2
+      line: Smelt vanadium-rich iron ore, catch the vanadium in slag, then roast and leach it.
+      share: "~70%"
+      share_of: of vanadium
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        control: {rate: 5, say: steel output, num: ""}
+        ghg: {rate: 3, say: "shared with the steel", num: ""}
+      facts:
+        start: Titanomagnetite iron ore
+        chemicals: Salt or lime for roasting, acid
+        where: "China (Pangang, Chengde), Russia (Evraz)"
+      good: ["Cheap extra from steel"]
+      bad: ["Output follows the steel mills"]
+      end: result
+      steps:
+        - {name: Iron smelting, note: vanadium to slag}
+        - {name: Roast and leach, note: to V₂O₅, what: "The slag is roasted with salt or lime, leached, and vanadium settles out as an oxide."}
+    - id: primary
+      name: Primary mines
+      aka: magnetite ore mined for vanadium
+      colour: 1
+      line: Mines that dig vanadium-bearing magnetite and process it on site.
+      share: "~20%"
+      share_of: of vanadium
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        control: {rate: 1, say: vanadium prices, num: "", tone: good}
+        ghg: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "South Africa (Bushveld), Brazil (Largo)"
+      good: ["Supply outside China and Russia"]
+      bad: ["Costly; several firms struggled when prices fell"]
+      end: result
+      steps:
+        - {name: Mine, note: magnetite}
+        - {name: Kiln and leach, note: to V₂O₅}
+    - id: recycled
+      name: Recycled catalysts and ash
+      aka: secondary vanadium
+      colour: 3
+      line: Recover vanadium from spent oil-refinery catalysts, fly ash and petroleum coke.
+      share: "~10%"
+      share_of: of vanadium
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        control: {rate: 3, say: refinery waste, num: ""}
+        ghg: {rate: 1, say: low, num: "", tone: good}
+      facts:
+        where: "US, Europe, Middle East"
+      good: ["Uses waste"]
+      bad: ["Small"]
+      end: result
+      steps:
+        - {name: Spent catalyst, note: from refineries}
+        - {name: Leach, note: to V₂O₅}
+  why:
+    - {title: Rebar and pipelines, text: "Most vanadium strengthens steel; China's rebar rules move world prices."}
+    - {title: Flow batteries, text: "Vanadium flow batteries store grid power for hours; China is building many."}
+  sources: USGS Mineral Commodity Summaries; Vanitec.
+
+tantalum:
+  at: coltan
+  verb: mine
+  title: Ways of mining tantalum
+  summary: >-
+    Much of the world's tantalum is dug by hand in Central Africa (DR Congo, Rwanda), where
+    some mines have funded armed groups. The rest comes from industrial mines, often as a
+    by-product of lithium or tin mines in Australia, Brazil and Africa, and from old tin slags.
+    Niobium, its chemical twin, mostly comes from one big mine in Brazil.
+  per: tonne of tantalum
+  result: {name: Tantalum concentrate, note: then refined to powder}
+  then: {name: Capacitors and alloys, note: ""}
+  needs: {cost: Cost, risk: Conflict and labour risk, trace: Easy to trace}
+  list:
+    - id: artisanal
+      name: Hand-dug coltan
+      aka: artisanal and small-scale mining
+      colour: 4
+      line: Miners dig and wash coltan by hand in eastern DR Congo, Rwanda and Nigeria.
+      share: "~60%"
+      share_of: of mined tantalum
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        risk: {rate: 5, say: "high: conflict funding, child labour, unsafe pits", num: ""}
+        trace: {rate: 4, say: "hard; tagging schemes help", num: ""}
+      facts:
+        start: Coltan gravel and soft rock
+        where: "DR Congo, Rwanda, Nigeria, Burundi"
+      good: ["Income for many families", "Low cost"]
+      bad: ["Conflict and abuse risk", "Unsafe pits", "Smuggled across borders"]
+      end: result
+      steps:
+        - {name: Dig, note: by hand}
+        - {name: Wash, note: gravity, what: "Heavy coltan grains are washed from lighter sand in pans and sluices."}
+        - {name: Tag and sell, note: traders, watch: "US and EU rules ask buyers to check their supply under OECD due diligence."}
+    - id: industrial
+      name: Industrial mines
+      aka: often with lithium or tin
+      colour: 1
+      line: Large mines that recover tantalum alongside lithium, tin or niobium.
+      share: "~30%"
+      share_of: of mined tantalum
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        risk: {rate: 1, say: low, num: "", tone: good}
+        trace: {rate: 1, say: easy, num: "", tone: good}
+      facts:
+        where: "Brazil, Australia (Greenbushes, Wodgina), China, Ethiopia"
+      good: ["Traceable and safer"]
+      bad: ["Output follows lithium and tin"]
+      end: result
+      steps:
+        - {name: Open pit, note: pegmatite rock}
+        - {name: Gravity plant, note: tantalum concentrate}
+    - id: slag
+      name: Tin slag and recycling
+      aka: secondary tantalum
+      colour: 3
+      line: Recover tantalum from old tin-smelting slag and scrap.
+      share: "~10%"
+      share_of: of tantalum
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        risk: {rate: 1, say: low, num: ""}
+        trace: {rate: 2, say: fairly easy, num: ""}
+      facts:
+        where: "Thailand, Malaysia, Europe"
+      good: ["Uses waste"]
+      bad: ["Limited old slag"]
+      end: result
+      steps:
+        - {name: Slag or scrap}
+        - {name: Chemical refining, note: to powder}
+  why:
+    - {title: "A '3TG' conflict mineral", text: "Tantalum, tin, tungsten and gold from eastern Congo are covered by US Dodd-Frank and EU conflict minerals rules."}
+    - {title: Small but vital, text: "Tiny tantalum capacitors sit in almost every phone, laptop and car."}
+  sources: USGS Mineral Commodity Summaries; Tantalum-Niobium International Study Center; OECD due diligence guidance; IPIS.
+
+fluorspar:
+  at: fluorspar_ore
+  title: Ways of grading fluorspar
+  summary: >-
+    Fluorspar is mined and then concentrated to one of two grades. Acid grade (97% pure, made
+    by fine grinding and flotation) is turned into hydrofluoric acid for refrigerants, battery
+    electrolyte and chip etching. Metallurgical grade (lumpier, about 80% pure) goes into
+    steelmaking. China mines and uses most of it.
+  per: tonne of fluorspar
+  result: {name: Fluorspar concentrate, note: acid or metallurgical grade}
+  then: {name: Hydrofluoric acid, note: ""}
+  needs: {cost: Cost, energy: Energy, chem: Chemicals}
+  list:
+    - id: acid
+      name: Acid grade
+      aka: acidspar, flotation
+      colour: 1
+      line: Grind the ore fine and float it to over 97% calcium fluoride.
+      share: "~60%"
+      share_of: of fluorspar
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        energy: {rate: 3, say: medium, num: ""}
+        chem: {rate: 3, say: flotation reagents, num: ""}
+      facts:
+        where: "China, Mexico, Mongolia, South Africa, Vietnam"
+      good: ["Feeds high-value chemicals"]
+      bad: ["Costlier; China limits exports"]
+      end: then
+      steps:
+        - {name: Mine, note: ore}
+        - {name: Flotation, note: to 97%+}
+        - {name: Acid plant, note: with sulfuric acid, what: "Heated with sulfuric acid to make hydrofluoric acid and gypsum."}
+    - id: met
+      name: Metallurgical grade
+      aka: metspar, gravity
+      colour: 2
+      line: Crush and sort lumps by density to about 80% calcium fluoride for steel and cement.
+      share: "~40%"
+      share_of: of fluorspar
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        energy: {rate: 1, say: low, num: ""}
+        chem: {rate: 1, say: none, num: ""}
+      facts:
+        where: "China, Mongolia, Mexico"
+      good: ["Simple and cheap"]
+      bad: ["Lower value"]
+      end: result
+      steps:
+        - {name: Mine, note: ore}
+        - {name: Dense media, note: to ~80%}
+  why:
+    - {title: Batteries and chips, text: "Lithium-ion electrolyte (LiPF₆) and chip-etching gases need fluorine from acid-grade spar."}
+    - {title: Critical in the EU and US, text: "Both list fluorspar as a critical mineral because China dominates it."}
+  sources: USGS Mineral Commodity Summaries; EU critical raw materials studies.
+
+sulfur:
+  at: sulfuric_acid
+  title: Ways of making sulfuric acid
+  summary: >-
+    Sulfuric acid is the most-made chemical in the world. Most is made by burning sulfur that oil
+    refineries and sour gas plants have to remove from their fuels. About a third is caught from
+    the off-gas of copper, zinc and nickel smelters, and some, mostly in China, by roasting
+    pyrite rock.
+  per: tonne of sulfuric acid
+  result: {name: Sulfuric acid, note: ""}
+  then: {name: "Fertiliser, leaching", note: ""}
+  needs: {cost: Cost, control: Supply follows, heat: Spare heat}
+  list:
+    - id: burn_sulfur
+      name: Burning recovered sulfur
+      aka: sulfur burning
+      colour: 1
+      line: Burn sulfur recovered from oil and gas into SO₂, then turn it into acid.
+      share: "~60%"
+      share_of: of sulfuric acid
+      needs:
+        cost: {rate: 2, say: follows the sulfur price, num: ""}
+        control: {rate: 3, say: "oil and gas refining", num: ""}
+        heat: {rate: 5, say: "lots: used for power and steam", num: "", tone: good}
+      facts:
+        start: Sulfur from refineries and sour gas (Claus plants)
+        gives: Steam and electricity
+        where: "Morocco, the US, China, India; New Zealand's fertiliser plants"
+      good: ["Clean, pure acid", "Spare heat makes power"]
+      bad: ["Depends on shipped sulfur; prices swing"]
+      end: result
+      steps:
+        - {name: Sulfur, note: from oil and gas, what: "Refineries and gas plants remove sulfur from fuels and sell it as yellow solid."}
+        - {name: Burner, note: to SO₂}
+        - {name: Converter, note: catalyst, what: "SO₂ becomes SO₃ over a catalyst, then is absorbed into acid."}
+    - id: smelter
+      name: Smelter off-gas
+      aka: metallurgical acid
+      colour: 2
+      line: Catch SO₂ from copper, zinc and nickel smelters and turn it into acid.
+      share: "~30%"
+      share_of: of sulfuric acid
+      needs:
+        cost: {rate: 1, say: "low, but must be made", num: ""}
+        control: {rate: 5, say: metal smelting, num: ""}
+        heat: {rate: 2, say: little, num: ""}
+      facts:
+        start: SO₂ in smelter gas
+        where: "Chile, China, Japan, Peru, Zambia"
+      good: ["Cuts acid rain from smelters", "Cheap"]
+      bad: ["Acid must be sold or stored, whatever the demand"]
+      end: result
+      steps:
+        - {name: Smelter gas, note: SO₂}
+        - {name: Clean and convert, note: to acid}
+    - id: pyrite
+      name: Roasting pyrite
+      aka: pyrite roasting
+      colour: 4
+      line: Roast pyrite (iron sulfide) rock to make SO₂ and iron oxide.
+      share: "~10%"
+      share_of: of sulfuric acid, mostly in China
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        control: {rate: 1, say: local pyrite, num: ""}
+        heat: {rate: 4, say: some, num: ""}
+      facts:
+        where: China
+        leaves: Iron oxide cinders
+      good: ["Uses local rock"]
+      bad: ["Dirtier, more waste"]
+      end: result
+      steps:
+        - {name: Pyrite, note: rock}
+        - {name: Roaster, note: to SO₂}
+  why:
+    - {title: Fertiliser and metals, text: "Phosphate fertiliser uses about half of all acid; copper and nickel leaching (including Indonesia's nickel boom) use more and more."}
+    - {title: Fewer refineries, more need, text: "As oil use falls, less sulfur is recovered, while metal leaching needs more acid."}
+  sources: USGS Mineral Commodity Summaries; CRU; Argus.
+
+helium:
+  at: helium_gas
+  verb: get
+  title: Ways of getting helium
+  summary: >-
+    Helium cannot be made; it builds up underground from radioactive decay and is caught in some
+    natural gas fields. It is separated by chilling the gas until everything else turns liquid.
+    Some plants run on helium-rich gas fields; others pull it from the tail gas of big LNG plants.
+  per: tonne of helium
+  result: {name: Liquid helium, note: in special containers}
+  then: {name: MRI and chips, note: ""}
+  needs: {cost: Cost, control: Supply follows}
+  list:
+    - id: rich_fields
+      name: Helium-rich gas fields
+      aka: dedicated helium plants
+      colour: 1
+      line: Process gas fields with a lot of helium (0.3% or more) mainly for the helium.
+      share: "~45%"
+      share_of: of helium
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        control: {rate: 2, say: the plant itself, num: ""}
+      facts:
+        where: "US (Wyoming, Kansas, Texas), Russia (Amur), Tanzania (planned)"
+      good: ["Can be run for helium"]
+      bad: ["Few such fields"]
+      end: result
+      steps:
+        - {name: Gas field, note: helium-rich}
+        - {name: Cryogenic plant, note: "to −269 °C", what: "Gas is chilled until methane and nitrogen liquefy, leaving helium gas, which is then liquefied too."}
+    - id: lng
+      name: From LNG plants
+      aka: helium from LNG tail gas
+      colour: 2
+      line: Recover helium from the gas left over when natural gas is liquefied for export.
+      share: "~55%"
+      share_of: of helium
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        control: {rate: 5, say: LNG output, num: ""}
+      facts:
+        where: "Qatar (about a third of the world), Algeria, Australia"
+      good: ["Cheap extra from LNG"]
+      bad: ["Stops when the LNG plant stops"]
+      end: result
+      steps:
+        - {name: LNG plant, note: tail gas}
+        - {name: Helium unit, note: liquefied}
+  why:
+    - {title: Few sources, text: "The US, Qatar and Russia supply most of it; plant outages caused shortages in 2012, 2019 and 2022."}
+    - {title: MRI scanners, text: "MRI magnets are cooled with liquid helium; newer scanners need far less."}
+  sources: USGS Mineral Commodity Summaries; company reports.

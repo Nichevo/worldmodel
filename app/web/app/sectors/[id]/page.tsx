@@ -35,7 +35,7 @@ function Chain({ d, stage, pick }: { d: SectorDetail; stage: string; pick: (id: 
         <span key={st.id} className="sector-flow-step">
           {i ? <span className="sector-arrow" aria-hidden>→</span> : null}
           <button role="tab" aria-selected={st.id === stage} className={st.id === stage ? "on" : ""} onClick={() => pick(st.id)}>
-            <b>{st.name}{d.routes?.at === st.id ? <span className="route-tag">{d.routes.list.length} ways to make it</span> : null}</b>
+            <b>{st.name}{(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <span className="route-tag">{r.tag ?? `${r.list.length} ways to ${r.verb ?? "make"} it`}</span> : null; })()}</b>
             <span className="small ink-2">
               {st.production?.rows[0] ? `${st.production.rows[0].name} makes ${Math.round(st.production.rows[0].share ?? 0)}%` : ""}
               {st.production?.rows[0] && st.exports?.rows[0] ? " · " : ""}
@@ -281,7 +281,7 @@ function SectorPage() {
           </label>
         ) : null}
       </div>
-      {d.routes && d.routes.at === st.id ? <SectorRoutes r={d.routes} sector={d.name} /> : null}
+      {(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <SectorRoutes key={r.key} r={r} sector={d.name} country={country} /> : null; })()}
       <StageView key={st.id} d={d} st={st} country={country} year={year} />
       {LAND_SECTORS.has(d.id) ? <LandCard sector={d.id} country={country} /> : null}
       {d.electric ? <Electric e={d.electric} /> : null}

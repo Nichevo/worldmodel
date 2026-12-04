@@ -177,11 +177,22 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "companies": [{"nz": False, "note": "", **c, "country_name": names.get(c["country"], c["country"]),
                           "step_name": next((st["name"] for st in s["stages"] if st["id"] == c["step"]), c["step"])}
                          for c in s.get("companies", [])],
-           "high_hhi": HIGH_HHI, "routes": sec.routes(s["id"])}
+           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names)}
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
     if s.get("kind") == "batteries":
         out["battery"] = battery(q, names)
+    return out
+
+
+def _with_names(sets: list[dict], names: dict[str, str]) -> list[dict]:
+    """Route sets with country names on their "who uses which way" rows."""
+    out = []
+    for r in sets:
+        c = r.get("countries")
+        if c:
+            r = {**r, "countries": {**c, "rows": [{**row, "name": names.get(row["c"], row["c"])} for row in c.get("rows", [])]}}
+        out.append(r)
     return out
 
 
@@ -451,20 +462,22 @@ def _gap(lines: list[dict], ref_id: str) -> dict | None:
     return {"mode": "places", "rows": out} if out else None
 
 
-def _per_tonne(q: Q, pid: str) -> dict | None:
-    """What each seller gets: export value per tonne by country for the stage the price is quoted
-    for, the latest year with both value and tonnes, the biggest sellers by value, New Zealand
-    always, and the world average (all sellers' value over all their tonnes)."""
+def _per_tonne(q: Q, pid: str, side: str = "x", year: int | None = None) -> dict | None:
+    """What each seller gets (side x: export value per tonne by exporter) or what each buyer pays
+    (side m: import value per tonne by importer), for the stage the price is quoted for, in the
+    year asked (else the latest with both value and tonnes): the biggest by value, New Zealand
+    always, and the world average (all their value over all their tonnes). `years` lists the
+    years with figures, for the year slider."""
     got = _price_stage(q, pid)
     if not got:
         return None
     best, sector_id, _ = got
-    x, t = f"sx_{best['id']}", f"sxq_{best['id']}"
+    x, t = f"s{side}_{best['id']}", f"s{side}q_{best['id']}"
     by = _by(_yearly(q, [x, t]))
     years = sorted(set(by.get(x, {})) & set(by.get(t, {})))
     if not years:
         return None
-    y = years[-1]
+    y = year if year in years else years[-1]
     pairs = {e: (v, by[t][y].get(e)) for e, v in by[x][y].items() if v and v > 0 and by[t][y].get(e)}
     if not pairs:
         return None
@@ -473,16 +486,18 @@ def _per_tonne(q: Q, pid: str) -> dict | None:
     if "NZL" in pairs and "NZL" not in top:
         top.append("NZL")
     rows = [{"entity_id": e, "name": names.get(e, e), "value": round(pairs[e][0] / pairs[e][1], 2),
-             "exports": pairs[e][0], "tonnes": pairs[e][1]} for e in top]
+             "trade": pairs[e][0], "tonnes": pairs[e][1]} for e in top]
     rows.sort(key=lambda r: -r["value"])
     world = sum(v for v, _ in pairs.values()) / sum(tt for _, tt in pairs.values())
-    return {"stage": best["id"], "stage_name": best["name"], "sector": sector_id, "year": y, "unit": "US$ a tonne",
-            "world": round(world, 2), "sellers": len(pairs), "rows": rows, "map": sm.make_id(f"t_{best['id']}", "x", "ppt")}
+    return {"side": side, "stage": best["id"], "stage_name": best["name"], "sector": sector_id, "year": y, "years": years,
+            "unit": "US$ a tonne", "world": round(world, 2), "count": len(pairs), "rows": rows,
+            "map": sm.make_id(f"t_{best['id']}", side, "ppt")}
 
 
-def price_drill(q: Q, pid: str) -> dict | None:
+def price_drill(q: Q, pid: str, year: int | None = None) -> dict | None:
     """The fold-out under a price row on the Sectors overview: the same thing priced in different
-    places (the last ten years, with the gap now and usually), and what each seller gets per tonne."""
+    places (the last ten years, with the gap now and usually), and what each seller gets and each
+    buyer pays per tonne (in `year`, else the latest)."""
     if not pid.startswith(PRICE_PREFIXES):
         return None
     out: dict = {"id": pid}
@@ -495,8 +510,9 @@ def price_drill(q: Q, pid: str) -> dict | None:
         if len(lines) >= 2:
             group = sec.local_group(pid)
             out["local"] = {"name": group["name"] if group else "World price and NZ dollar price", "lines": lines, "gap": _gap(lines, pid)}
-    out["sellers"] = _per_tonne(q, pid)
-    return out if out.get("local") or out["sellers"] else None
+    out["sellers"] = _per_tonne(q, pid, "x", year)
+    out["buyers"] = _per_tonne(q, pid, "m", year)
+    return out if out.get("local") or out["sellers"] or out["buyers"] else None
 
 
 def overview(q: Q) -> dict:

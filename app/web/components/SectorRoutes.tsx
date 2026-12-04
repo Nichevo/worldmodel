@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Help from "@/components/Help";
+import WorldMap from "@/components/WorldMap";
 import { openAsk } from "@/lib/ai";
 import type { RouteNeed, RouteStep, ProcessRoute, SectorRoutes as Routes } from "@/lib/api";
 
@@ -223,7 +224,102 @@ function RouteCard({ rt, i, r, numbers }: { rt: ProcessRoute; i: number; r: Rout
   );
 }
 
-export default function SectorRoutes({ r, sector }: { r: Routes; sector: string }) {
+const HARD_TEXT = { low: "Easy", med: "Some wait", high: "Hard" } as const;
+const NEED_TEXT = { must: "needed", opt: "optional", no: "not needed" } as const;
+
+function Before({ b }: { b: NonNullable<Routes["before"]> }) {
+  return (
+    <>
+      <h4>{b.title}</h4>
+      <div className="route-tiles small">{b.tiles.map((t) => <div key={t.big}><b>{t.big}</b>{t.text}</div>)}</div>
+    </>
+  );
+}
+
+function Machines({ m }: { m: NonNullable<Routes["machines"]> }) {
+  const sizes = m.sizes ?? [];
+  const does = m.rows.some((x) => x.does);
+  return (
+    <>
+      <h4>{m.title}</h4>
+      <div style={{ overflowX: "auto" }}>
+        <table className="small route-machines">
+          <thead><tr><th>Machine</th>{does ? <th>What it does</th> : null}{sizes.map((z) => <th key={z}>{z}</th>)}<th>Who makes them</th><th>Rough price</th><th>Hard to get?</th></tr></thead>
+          <tbody>
+            {m.rows.map((x) => (
+              <tr key={x.name}>
+                <td className="need">{x.name}{x.sub ? <div className="muted">{x.sub}</div> : null}</td>
+                {does ? <td>{x.does ?? ""}</td> : null}
+                {sizes.map((z, i) => { const n = x.need?.[i]; return <td key={z} className={n ? `need-${n[0]}` : ""}>{n ? n[1] || NEED_TEXT[n[0]] : "–"}</td>; })}
+                <td>{x.makers}</td>
+                <td>{x.price ?? "–"}</td>
+                <td>{x.hard ? <><span className={`route-pill ${x.hard[0]}`}>{HARD_TEXT[x.hard[0]]}</span> {x.hard[1]}</> : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Lists({ l }: { l: NonNullable<Routes["lists"]> }) {
+  return (
+    <div className="grid two route-lists">
+      {l.map((x) => (
+        <div key={x.title}>
+          <h4>{x.title}</h4>
+          <ul className="small">{x.items.map((i) => <li key={i.lead + i.text}><b>{i.lead}:</b> {i.text}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const PART_COLOURS = COLOURS;
+function Countries({ c, country }: { c: NonNullable<Routes["countries"]>; country: string }) {
+  const [map, setMap] = useState(false);
+  const col = (i: number) => PART_COLOURS[((c.parts[i].colour ?? i + 1) - 1) % PART_COLOURS.length];
+  const rows = [...c.rows];
+  const bar = (key: string, name: string, split: number[], note?: string, cls?: string) => (
+    <div key={key} className={`route-split ${cls ?? ""}`}>
+      <span className="nm">{name}</span>
+      <span className="st" role="img" aria-label={`${name}: ${split.map((v, i) => `${c.parts[i].name} ${v}%`).join(", ")}`}>
+        {split.map((v, i) => v > 0 ? <i key={i} style={{ width: `${v}%`, background: col(i) }} title={`${c.parts[i].name} ${v}%`}>{v >= 8 ? v : ""}</i> : null)}
+      </span>
+      <span className="muted">{note ?? ""}</span>
+    </div>
+  );
+  return (
+    <>
+      <div className="card-head" style={{ marginTop: 12 }}>
+        <h4 style={{ margin: 0 }}>{c.title}, {c.year}</h4>
+        <span className="seg small" role="group" aria-label="Show as">
+          <button className={!map ? "on" : ""} aria-pressed={!map} onClick={() => setMap(false)}>Bars</button>
+          <button className={map ? "on" : ""} aria-pressed={map} onClick={() => setMap(true)}>Map</button>
+        </span>
+      </div>
+      <div className="route-legend small">{c.parts.map((p, i) => <span key={p.name}><i style={{ background: col(i) }} />{p.name}</span>)}</div>
+      {map ? (
+        <>
+          <div className="map-box" style={{ height: 320 }}>
+            <WorldMap fill values={rows.map((r) => ({ entity_id: r.c, value: r.split[0], status: "E" }))} unit="%" decimals={0}
+              diverging={false} onPick={(iso3) => window.location.assign(`/entity/${iso3}`)} selected={[country]} />
+          </div>
+          <p className="caption">Colour: share made by {c.parts[0].name.toLowerCase()}. Only the countries listed have figures.</p>
+        </>
+      ) : (
+        <div className="small">
+          {c.world ? bar("_world", "World", c.world, undefined, "world") : null}
+          {rows.map((r) => bar(r.c, r.name, r.split, r.note, r.c === country ? "mine" : undefined))}
+        </div>
+      )}
+      {c.source ? <p className="caption">{c.source}</p> : null}
+    </>
+  );
+}
+
+export default function SectorRoutes({ r, sector, country = "NZL" }: { r: Routes; sector: string; country?: string }) {
   const [view, setView] = useState<View>("map");
   const [numbers, setNumbers] = useState(false);
   const [sel, setSel] = useState<[number, number]>(() => {
@@ -247,6 +343,11 @@ export default function SectorRoutes({ r, sector }: { r: Routes; sector: string 
         `  Good: ${(rt.good ?? []).join("; ")}`, `  Not so good: ${(rt.bad ?? []).join("; ")}`,
         `  Steps: ${rt.steps.map((s) => `${s.name}${s.what ? ` - ${s.what}` : ""}`).join(" | ")}`,
       ].filter(Boolean).join("\n")).join("\n\n") },
+      ...(r.before ? [{ key: "before", kind: "notes" as const, label: r.before.title, text: r.before.tiles.map((t) => `${t.big}: ${t.text}`).join("\n") }] : []),
+      ...(r.machines ? [{ key: "machines", kind: "notes" as const, label: r.machines.title, text: r.machines.rows.map((m) =>
+        `${m.name}: ${m.does ?? ""} Makers: ${m.makers}. Price: ${m.price ?? "?"}.${m.need ? ` Needed: ${m.need.map((n, i) => `${r.machines!.sizes?.[i]} ${n[1]}`).join("; ")}.` : ""}${m.hard ? ` ${m.hard[1]}.` : ""}`).join("\n") }] : []),
+      ...(r.countries ? [{ key: "data", kind: "data" as const, label: r.countries.title, text: r.countries.rows.map((c) =>
+        `${c.name}: ${c.split.map((v, i) => `${r.countries!.parts[i].name} ${v}%`).join(", ")}${c.note ? ` (${c.note})` : ""}`).join("\n") }] : []),
     ],
   });
   const [ri, si] = sel;
@@ -282,6 +383,10 @@ export default function SectorRoutes({ r, sector }: { r: Routes; sector: string 
           {r.list.map((rt, i) => <RouteCard key={rt.id} rt={rt} i={i} r={r} numbers={numbers} />)}
         </div>
       )}
+      {r.before ? <Before b={r.before} /> : null}
+      {r.machines ? <Machines m={r.machines} /> : null}
+      {r.lists?.length ? <Lists l={r.lists} /> : null}
+      {r.countries ? <Countries c={r.countries} country={country} /> : null}
       {r.why?.length ? (
         <>
           <h4>Why the route matters</h4>

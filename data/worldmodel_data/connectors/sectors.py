@@ -95,7 +95,7 @@ BACI_SPECIAL = {"490": "TWN", "S19": "TWN"}  # "Other Asia, nes" is Taiwan
 
 class BACI(Connector):
     source_id = "baci"
-    stage_version = 3  # 2: the sectors added in version 4; 3: market concentration
+    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: LPG split from natural gas, and the December 2026 sectors (power grid, chemicals, hydrogen, more minerals)
     switch = "sectors_trade_fetch"
     fetch_every_days = 120
 
@@ -359,7 +359,7 @@ def to_tonnes(unit: str) -> float:
 
 class USGSMinerals(Connector):
     source_id = "usgs_mcs"
-    stage_version = 3  # 2: the sectors added in version 4; 3: one value per country, year and stage
+    stage_version = 4  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur
     fetch_every_days = 120
     SEARCH = "https://www.sciencebase.gov/catalog/items?q=%22Mineral+Commodity+Summaries%22+world+data&format=json&max=10&fields=title,files"
 

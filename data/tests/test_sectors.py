@@ -51,11 +51,25 @@ def test_sector_file_is_valid_and_codes_map_to_stages():
 def test_ways_of_making_it():
     assert sec._validate_routes() == []
     cu = sec.routes("copper")
-    assert cu["at"] == "copper_refined" and [r["id"] for r in cu["list"]] == ["smelt", "leach", "recycle"]
-    for sid in ("steel", "aluminium", "nickel", "lithium"):
-        r = sec.routes(sid)
-        assert r and len(r["list"]) >= 2 and all(set(x["needs"]) <= set(r["needs"]) for x in r["list"])
-    assert sec.routes("wheat") is None
+    assert [r["at"] for r in cu] == ["copper_refined", "copper_ore"]
+    assert [r["id"] for r in cu[0]["list"]] == ["smelt", "leach", "recycle"]
+    assert cu[1]["verb"] == "mine" and cu[1]["before"]["tiles"] and cu[1]["machines"]["rows"]
+    for sid in ("steel", "aluminium", "nickel", "lithium", "semiconductors"):
+        for r in sec.routes(sid):
+            assert len(r["list"]) >= 1 and all(set(x["needs"]) <= set(r["needs"]) for x in r["list"])
+    chips = sec.routes("semiconductors")[0]
+    assert len(chips["machines"]["sizes"]) == 3 and chips["machines"]["rows"][0]["need"][0][0] == "no"
+    assert sec.routes("wheat") == []
+    # sectors added December 2026: filled in with routes, or trade-only placeholders
+    for sid, at in [("power_grid", "transformers"), ("chemicals", "olefins"), ("hydrogen", "hydrogen_gas"),
+                    ("magnesium", "magnesium_metal"), ("sulfur", "sulfuric_acid"), ("helium", "helium_gas")]:
+        assert sec.routes(sid)[0]["at"] == at
+    assert sec.routes("hydrogen")[0]["countries"]["world"] == [62, 21, 16, 1]
+    for sid in ("barley_feed", "medical_devices", "defence", "glass", "trains_trucks"):
+        assert sec.sector(sid)["stages"] and sec.routes(sid) == []
+    assert sec.hs_stage("850423") == "transformers" and sec.hs_stage("271112") == "lpg"
+    gas = sec.sector("gas")["stages"]
+    assert sec.hs_stage("271111") == "natural_gas" and sec.hs_stage("271112") == "lpg" and len(gas) == 2
 
 
 def test_concentration():

@@ -4,23 +4,65 @@ import type { EChartsOption } from "echarts";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import EChart from "@/components/EChart";
-import { api, type PriceDrill as Drill, type PriceGap } from "@/lib/api";
+import { api, type PerTonne, type PriceDrill as Drill, type PriceGap } from "@/lib/api";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { priceUnit, priceValue } from "@/lib/prices";
 import { mapIndicatorHref } from "@/lib/workspace";
 
 // The fold-out under a price row on the Sectors overview: the same thing priced in different
 // places (ten years, one line each, and a sentence on the gap now and usually), and what each
-// seller gets per tonne from the trade data, with links on to the full chart, sector and map.
+// seller gets and each buyer pays per tonne from the trade data (any year, with the world
+// average as a bar of its own), with links on to the full chart, sector and map.
 
 const cache = new Map<string, Promise<Drill>>();
-function load(id: string): Promise<Drill> {
-  if (!cache.has(id)) {
-    const p = api.sectorPriceDrill(id);
-    p.catch(() => cache.delete(id));
-    cache.set(id, p);
+function load(id: string, year?: number): Promise<Drill> {
+  const key = `${id}|${year ?? ""}`;
+  if (!cache.has(key)) {
+    const p = api.sectorPriceDrill(id, year);
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
   }
-  return cache.get(id)!;
+  return cache.get(key)!;
+}
+
+const SIDE = {
+  x: { title: "What each seller gets", what: "export value per tonne", who: "sellers", by: "The biggest sellers by value",
+    why: "Dearer often means better grades or nearer buyers, not only a better price.", map: "Map: price per tonne" },
+  m: { title: "What each buyer pays", what: "import value per tonne, with shipping", who: "buyers", by: "The biggest buyers by value",
+    why: "Dearer often means better grades, longer voyages or small lots, not only a worse deal.", map: "Map: price paid per tonne" },
+} as const;
+
+function PerTonneBars({ s, year, setYear }: { s: PerTonne; year: number | undefined; setYear: (y: number | undefined) => void }) {
+  const t = SIDE[s.side];
+  const rows = [...s.rows.map((r) => ({ ...r, world: false })),
+    { entity_id: "_world", name: "World average", value: s.world, trade: 0, tonnes: 0, world: true }].sort((a, b) => b.value - a.value);
+  const max = Math.max(...rows.map((r) => r.value));
+  const first = s.years[0], last = s.years[s.years.length - 1];
+  return (
+    <>
+      <b>{t.title}</b>
+      <span className="muted"> · {s.stage_name.toLowerCase()}, {t.what}, {s.year}</span>
+      {s.years.length > 1 ? (
+        <label className="sx-year">
+          <input type="range" min={first} max={last} step={1} value={s.year} aria-label="Year"
+            onChange={(e) => { const y = +e.target.value; setYear(y === last ? undefined : y); }} />
+          <b>{s.year}</b>
+          {year ? <button className="link" onClick={() => setYear(undefined)}>Latest</button> : null}
+        </label>
+      ) : null}
+      <div className="sx-sellers">
+        {rows.map((r) => (
+          <div key={r.entity_id} className={r.world ? "world" : r.entity_id === "NZL" ? "nz" : undefined}>
+            <span className="nm">{r.name}</span>
+            <span className="track"><span style={{ width: `${(100 * r.value) / max}%` }} /><i style={{ left: `${(100 * s.world) / max}%` }} /></span>
+            <span className="v">${priceValue(r.value)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="muted">World average: all {s.count} {t.who}' value over all their tonnes (the grey bar and the dotted line). {t.by}
+        {s.rows.some((r) => r.entity_id === "NZL") ? ", and New Zealand" : ""}. {t.why}</p>
+    </>
+  );
 }
 
 const month = (ym: string) => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleString("en", { month: "short", year: "numeric" });
@@ -44,13 +86,15 @@ function gapText(g: PriceGap): string {
 export default function PriceDrill({ id, color, openPrices }: { id: string; color: string; openPrices: (ids: string[]) => void }) {
   const [d, setD] = useState<Drill | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"places" | "sellers" | null>(null);
+  const [tab, setTab] = useState<"places" | "sellers" | "buyers" | null>(null);
+  const [year, setYear] = useState<number | undefined>(undefined);
+  useEffect(() => { setYear(undefined); setD(null); }, [id]);
   useEffect(() => {
     let live = true;
-    setD(null); setError(null);
-    load(id).then((x) => live && setD(x)).catch((e) => live && setError(String(e.message || e)));
+    setError(null);
+    load(id, year).then((x) => live && setD(x)).catch((e) => live && setError(String(e.message || e)));
     return () => { live = false; };
-  }, [id]);
+  }, [id, year]);
   const lines = d?.local?.lines ?? [];
   const option = useCallback((): EChartsOption => {
     const muted = cssVar("--muted");
@@ -70,16 +114,18 @@ export default function PriceDrill({ id, color, openPrices }: { id: string; colo
   }, [lines]);
   if (error) return <div className="sx-drill small error">{error}</div>;
   if (!d) return <div className="sx-drill small muted">Loading…</div>;
-  const shown = tab ?? (d.local ? "places" : "sellers");
   const s = d.sellers;
-  const max = s ? Math.max(...s.rows.map((r) => r.value), s.world) : 1;
+  const b = d.buyers ?? null;
+  const tabs = ([["places", "Different places", !!d.local], ["sellers", "What each seller gets", !!s], ["buyers", "What each buyer pays", !!b]] as const)
+    .filter((x) => x[2]);
+  const shown = tab && tabs.some((x) => x[0] === tab) ? tab : tabs[0]?.[0];
+  const side = shown === "buyers" ? b : s;
   const gap = d.local?.gap;
   return (
     <div className="sx-drill small" style={{ ["--sg" as string]: color }}>
-      {d.local && s && (
+      {tabs.length > 1 && (
         <div className="seg sx-drill-tabs" role="group" aria-label="Show">
-          <button className={shown === "places" ? "on" : ""} aria-pressed={shown === "places"} onClick={() => setTab("places")}>Different places</button>
-          <button className={shown === "sellers" ? "on" : ""} aria-pressed={shown === "sellers"} onClick={() => setTab("sellers")}>What each seller gets</button>
+          {tabs.map(([k, label]) => <button key={k} className={shown === k ? "on" : ""} aria-pressed={shown === k} onClick={() => setTab(k)}>{label}</button>)}
         </div>
       )}
       {shown === "places" && d.local && (
@@ -96,28 +142,12 @@ export default function PriceDrill({ id, color, openPrices }: { id: string; colo
           )}
         </>
       )}
-      {shown === "sellers" && s && (
-        <>
-          <b>What each seller gets</b>
-          <span className="muted"> · {s.stage_name.toLowerCase()}, export value per tonne, {s.year}</span>
-          <div className="sx-sellers">
-            {s.rows.map((r) => (
-              <div key={r.entity_id} className={r.entity_id === "NZL" ? "nz" : undefined}>
-                <span className="nm">{r.name}</span>
-                <span className="track"><span style={{ width: `${(100 * r.value) / max}%` }} /><i style={{ left: `${(100 * s.world) / max}%` }} /></span>
-                <span className="v">${priceValue(r.value)}</span>
-              </div>
-            ))}
-          </div>
-          <p className="muted">Line: world average ${priceValue(s.world)} a tonne ({s.sellers} sellers). The biggest sellers by value
-            {s.rows.some((r) => r.entity_id === "NZL") ? ", and New Zealand" : ""}. Dearer often means better grades or nearer buyers, not only a better price.</p>
-        </>
-      )}
-      {!d.local && !s && <p className="muted">No local prices or trade by tonne for this one.</p>}
+      {(shown === "sellers" || shown === "buyers") && side && <PerTonneBars s={side} year={year} setYear={setYear} />}
+      {!d.local && !s && !b && <p className="muted">No local prices or trade by tonne for this one.</p>}
       <div className="sx-drill-links">
         <button className="link" onClick={() => openPrices([id, ...lines.map((l) => l.id).filter((x) => x !== id)])}>Commodity prices tab</button>
-        {s && <Link href={`/sectors/${s.sector}`}>Sector page</Link>}
-        {s && <Link href={mapIndicatorHref(s.map)}>Map: price per tonne</Link>}
+        {(s ?? b) && <Link href={`/sectors/${(s ?? b)!.sector}`}>Sector page</Link>}
+        {side && <Link href={mapIndicatorHref(side.map)}>{SIDE[side.side].map}</Link>}
       </div>
     </div>
   );
