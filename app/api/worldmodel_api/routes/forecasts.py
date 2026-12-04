@@ -206,13 +206,15 @@ def watchlist_delete(watch_id: str):
 def crowd_list(site: str | None = None, category: str | None = None, country: str | None = None,
                status: str | None = "open", q: str | None = None, indicator: str | None = None, followed: bool = False,
                hidden: bool = False, sort: Literal["busy", "closing", "newest", "moved", "resolved"] = "busy",
-               days: int = Query(7, ge=1, le=90), limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
+               days: int = Query(7, ge=1, le=90), limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
+               with_chance: bool = False):
     """Crowd questions matched to countries, indicators and categories, each with its chance now and how far
-    it moved over `days` days. status: open, closed, resolved (or empty for all)."""
+    it moved over `days` days. status: open, closed, resolved (or empty for all). with_chance leaves out
+    questions the site gave no chance for; no_chance counts those per site."""
     f = crowd_terms.load_follow()
     out = crowd.questions(rows, site=site, category=category, country=country, status=status or None, q=q, indicator=indicator,
                           follow=f["follow"], hide=f["hide"], only_followed=followed, show_hidden=hidden, sort=sort, days=days,
-                          limit=limit, offset=offset)
+                          limit=limit, offset=offset, with_chance=with_chance)
     out["categories"] = crowd_terms.CATEGORIES
     out["sites"] = crowd_terms.SITES
     out["loaded"] = crowd.has_data(rows)

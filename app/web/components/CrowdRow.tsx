@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import Flag from "@/components/Flag";
-import { CATEGORY_TEXT, type CrowdQ, pct, pts } from "@/lib/predictions";
+import { CATEGORY_TEXT, chanceHidden, type CrowdQ, METACULUS_HIDDEN, pct, pts } from "@/lib/predictions";
 
 // One crowd question in a list: its chance now, title, site, countries, and the week's move.
 export default function CrowdRow({ q, names }: { q: CrowdQ; names?: Record<string, string> }) {
   const opts = q.options && q.kind !== "binary" ? q.options.slice(0, 3) : null;
   return (
     <div className="crowd-row">
+      {chanceHidden(q) ? <span className="chance muted small" title={METACULUS_HIDDEN}>hidden</span> : (
       <span className="chance" title={q.kind === "binary" ? "Chance of yes now" : q.kind === "numeric" ? "Community median" : "Leading option"}>
-        {q.kind === "binary" ? pct(q.chance) : q.kind === "numeric" ? (q.chance == null ? "–" : Number(q.chance.toPrecision(3))) : opts?.[0] ? pct(opts[0].chance) : "–"}</span>
+        {q.kind === "binary" ? pct(q.chance) : q.kind === "numeric" ? (q.chance == null ? "–" : Number(q.chance.toPrecision(3))) : opts?.[0] ? pct(opts[0].chance) : "–"}</span>)}
       <span><Link href={`/crowd/question?key=${encodeURIComponent(q.question_key)}`}>{q.title}</Link>
         {opts && <span className="small muted"> {opts.map((o) => `${o.name} ${pct(o.chance)}`).join(", ")}</span>}
         <div className="meta">{q.site_name}

@@ -11,7 +11,7 @@ import Flag from "@/components/Flag";
 import PunditsTab from "@/components/PunditsTab";
 import WorldMap from "@/components/WorldMap";
 import { logHistory } from "@/lib/history";
-import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, pct } from "@/lib/predictions";
+import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, METACULUS_HIDDEN, pct } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
 
 // Crowd forecasts: Polymarket, Metaculus and Manifold questions matched to countries and
@@ -94,6 +94,12 @@ function QuestionsTab({ country: start, category: startCategory }: { country: st
       </div>
       {!list ? <p className="muted">Loading…</p> : (
         <>
+          {(() => {
+            const m = list.no_chance?.metaculus;
+            return m && m.without >= m.open / 2 && (!site || site === "metaculus") ? (
+              <p className="small ink-2" style={{ maxWidth: 860 }}>Metaculus: {m.without.toLocaleString()} of {m.open.toLocaleString()} open questions came without a chance
+                (shown as <em>hidden</em>). {METACULUS_HIDDEN} By topic, Biggest moves and country cards show only questions with a chance.</p>) : null;
+          })()}
           <p className="small muted">{list.total.toLocaleString()} questions · {list.counts.filter((c) => c.status === "open").map((c) => `${list.sites[c.site] ?? c.site} ${c.n} open`).join(", ")}</p>
           <div className="crowd-list">{list.items.map((x) => <CrowdRow key={x.question_key} q={x} />)}</div>
           {list.total > list.items.length && <button className="link" onClick={() => setLimit(limit + 50)}>Show more</button>}
