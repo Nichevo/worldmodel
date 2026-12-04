@@ -48,6 +48,16 @@ def test_sector_file_is_valid_and_codes_map_to_stages():
     assert sec.sector("semiconductors")["stages"][1]["id"] == "chips"
 
 
+def test_ways_of_making_it():
+    assert sec._validate_routes() == []
+    cu = sec.routes("copper")
+    assert cu["at"] == "copper_refined" and [r["id"] for r in cu["list"]] == ["smelt", "leach", "recycle"]
+    for sid in ("steel", "aluminium", "nickel", "lithium"):
+        r = sec.routes(sid)
+        assert r and len(r["list"]) >= 2 and all(set(x["needs"]) <= set(r["needs"]) for x in r["list"])
+    assert sec.routes("wheat") is None
+
+
 def test_concentration():
     c = sec.concentration([50, 30, 20])
     assert c == {"top3": 100.0, "hhi": 3800, "n": 3}

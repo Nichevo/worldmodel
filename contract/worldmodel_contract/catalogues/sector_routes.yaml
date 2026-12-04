@@ -1,0 +1,532 @@
+# Ways of making it: the different routes by which one sector's product is made
+# (smelting or leaching copper, blast furnace or scrap furnace steel, ...), shown on
+# the sector page as a route map and as route cards, with what each needs and what
+# you give up with each.
+#
+# Hand-written and rough on purpose, like the `how` notes in sectors.yaml: figures
+# are rounded, vary a lot between plants, ores and power sources, and are checked by
+# hand against the sources listed for each sector.
+#
+# Per sector (keyed by the sector id in sectors.yaml):
+#   at        the stage where the routes split (the card shows on that stage)
+#   title     card heading
+#   summary   the plain "In short" paragraph
+#   per       what the needs are counted per ("tonne of copper")
+#   result    the box every route ends in on the map {name, note}
+#   then      the next product, for routes that skip the result (end: then)
+#   needs     the measured rows, in order: key -> label
+#   list      the routes, each with:
+#     id, name, aka (the technical name), colour (1-4), line (one plain sentence),
+#     share + share_of (how much of the world's output), end (result|then),
+#     needs  key -> {rate 0-5 (compared with the other routes, not other sectors),
+#                    say (plain words), num (rough figure), tone (good|bad, optional)}
+#     facts  key -> text, for the keys in FACTS (contract sectors.py), any may be left out
+#     good, bad   short lists
+#     steps  each {name, note (a few words under the box), what (plain words),
+#                  in, energy, out, watch (optional detail), col, span (optional map place)}
+#   links     dashed lines where one route feeds another: {from: route.step, to: route.step, text}
+#             (steps counted from 1)
+#   why       short "why the route matters" points {title, text}
+#   coming    newer ways not yet at scale
+#   sources   where the figures come from
+
+copper:
+  at: copper_refined
+  title: Ways of making refined copper
+  summary: >-
+    Most copper is in rock that also holds sulfur. That rock is ground up, concentrated
+    and melted in a furnace (smelting, about four fifths of new copper). Rock that has
+    weathered is easier: acid dissolves the copper out and electricity plates it back as
+    pure metal, right at the mine (leaching, about a sixth). Old copper is melted down
+    again (recycling), which takes far less energy.
+  per: tonne of copper
+  result: {name: Copper cathode, note: 99.99% pure}
+  then: {name: Wire and products, note: "rod, tube, sheet"}
+  needs: {energy: "Energy, mine to metal", water: Water, ghg: Greenhouse gas, rock: Rock dug up, acid: Sulfuric acid}
+  list:
+    - id: smelt
+      name: Smelting
+      aka: pyrometallurgy
+      colour: 1
+      line: Grind the rock, float off the copper minerals, then melt them and burn off the sulfur.
+      share: "~80%"
+      share_of: of newly mined copper
+      needs:
+        energy: {rate: 4, say: high, num: "~40 GJ"}
+        water: {rate: 4, say: "lots, at the grinding and floating plant", num: "~60 m³"}
+        ghg: {rate: 3, say: medium, num: "~4 t CO₂e"}
+        rock: {rate: 4, say: lots, num: "~150 t"}
+        acid: {rate: 3, say: makes it, num: "makes ~3 t", tone: good}
+      facts:
+        start: Sulfide rock (mostly chalcopyrite), the most common kind
+        chemicals: Flotation reagents and lime; makes sulfuric acid from the sulfur
+        time: Weeks, plus shipping the concentrate
+        recovered: About 85 to 90% of the copper in the rock
+        gives: Gold, silver, molybdenum, selenium, tellurium and acid
+        leaves: Tailings dams, about 2 to 3 t of slag a tonne, SO₂ if it is not captured
+        cost: "High: concentrator, smelter and refinery, often in different countries"
+        where: Mines in Chile, Peru, DR Congo and Australia; smelters mostly in China, Japan, Chile, India
+      good: ["Works on the most common ore", "Recovers gold and silver too", "Very pure copper"]
+      bad: ["Big, costly plants", "Huge tailings dams", "Sulfur dioxide and arsenic to control"]
+      end: result
+      steps:
+        - {name: Sulfide ore, note: 0.3–1% copper, what: "Ore is blasted and dug from big open pits or underground. Typical ore is well under 1% copper, so about 150 tonnes of rock are moved for every tonne of metal.", energy: Diesel for trucks and shovels; electricity underground., watch: "Grades are falling: the same mine digs more rock each year for the same copper."}
+        - {name: Crush and grind, note: to fine powder, what: "The rock is crushed, then ground in huge rotating mills to a powder finer than sand so the copper minerals come loose.", energy: "The biggest single use of energy on the route, about 15 to 25 kWh per tonne of rock.", watch: Mills need steady power and a lot of water.}
+        - {name: Float, note: to 25–35% copper, what: "The powder is stirred in water with frothing chemicals. Copper minerals cling to air bubbles and float off; the rest sinks and goes to a tailings dam.", in: "Water (much of it recycled, desalinated seawater in parts of Chile), reagents, lime.", out: "Concentrate of 25 to 35% copper, often shipped to a smelter abroad; tailings, about 97% of what went in.", watch: Tailings dams must hold for centuries; some have failed.}
+        - {name: Smelt, note: to 60–70% copper, what: "The concentrate is blown into a furnace with oxygen. The sulfur in it burns, which supplies most of the heat, and the iron joins sand to float off as slag. What is left is a heavy liquid called matte, about two thirds copper.", in: "About 3 to 4 tonnes of concentrate per tonne of copper, silica sand, oxygen.", energy: "Little fuel: the burning sulfur does much of the work at about 1,250 °C.", out: "Matte; 2 to 3 tonnes of slag; sulfur dioxide gas, captured as about 3 tonnes of sulfuric acid per tonne of copper.", watch: "Sulfur dioxide and arsenic if gas capture is poor. China smelts close to half the world's concentrate."}
+        - {name: Convert, note: to ~99% copper, what: "Air is blown through the matte to burn off the last sulfur and iron, leaving blister copper, named for the bubbles on its surface.", out: Blister copper about 99% pure; more slag and sulfur dioxide (to acid).}
+        - {name: Cast and refine, note: in acid tanks, what: "The copper is cast into slabs (anodes) and hung in tanks of acid with thin starter sheets. Electricity moves the copper across onto the sheets, leaving impurities behind as a sludge.", energy: About 300 to 400 kWh of electricity per tonne., out: "Cathode copper, 99.99% pure. The sludge holds gold, silver, selenium and tellurium worth recovering."}
+    - id: leach
+      name: Leaching
+      aka: SX-EW
+      colour: 2
+      line: Pile up weathered rock, trickle acid through it, then plate the copper out with electricity.
+      share: "~17%"
+      share_of: of newly mined copper
+      needs:
+        energy: {rate: 4, say: "high, mostly electricity", num: "~40 GJ"}
+        water: {rate: 2, say: "less, but lost to evaporation", num: "~30 m³"}
+        ghg: {rate: 4, say: depends on the power, num: "~4–5 t CO₂e"}
+        rock: {rate: 5, say: the most, num: "~200 t"}
+        acid: {rate: 3, say: uses it, num: "uses 1–5 t", tone: bad}
+      facts:
+        start: Oxide and weathered rock; poor on chalcopyrite
+        chemicals: Uses sulfuric acid and an extraction solvent (kerosene-like)
+        time: Months to years in the heap
+        recovered: About 50 to 80%
+        gives: Nothing extra; any gold stays in the heap
+        leaves: Spent heaps that must be kept sealed and dry
+        cost: "Lower: everything at the mine"
+        where: Chile, DR Congo, Zambia, Peru, US (Arizona)
+      good: ["Cheaper, simpler plant at the mine", "Handles very low-grade rock", "No smelter fumes or shipping"]
+      bad: ["Slow, and recovers less", "Needs a steady acid supply", "Weak on the most common ore"]
+      end: result
+      steps:
+        - {name: Oxide ore, note: 0.2–0.8% copper, what: "Ore near the surface that air and water have weathered over millions of years. Its copper minerals dissolve easily in acid.", watch: Many mines run out of oxide ore first and must then switch to smelting.}
+        - {name: Crush and stack, note: into big heaps, what: "Ore is crushed coarsely (no fine grinding) and stacked on huge lined pads, sometimes tens of metres high.", energy: "Much less than grinding: crushing only."}
+        - {name: Leach with acid, note: months to years, span: 2, what: "Weak sulfuric acid is dripped over the heap. It trickles down for months, dissolving copper, and collects at the bottom as a blue solution.", in: "1 to 5 tonnes of acid per tonne of copper, depending on how much other rock it eats; water.", time: "60 days to a few years.", watch: "Liners must stop acid reaching groundwater. Many mines buy acid from smelters, so a smelter closing can raise their costs."}
+        - {name: Solvent extract, note: pull copper out, col: 5, what: "The weak solution is mixed with an oily solvent that grabs only the copper, then the copper is stripped back into a strong, clean acid.", in: Extraction solvent (reused) and diluent.}
+        - {name: Electrowin, note: plate copper out, what: "The clean solution goes into tanks; electricity plates the copper onto steel sheets as cathode. The acid goes back to the heap.", energy: "About 1,800 to 2,500 kWh of electricity per tonne, so the power source decides most of the emissions.", out: "Cathode copper, 99.99% pure, made right at the mine."}
+    - id: recycle
+      name: Recycling
+      aka: secondary copper
+      colour: 3
+      line: Melt old copper again. Clean scrap goes straight back to rod; mixed scrap goes into a smelter.
+      share: "~⅓"
+      share_of: of all copper used each year
+      needs:
+        energy: {rate: 1, say: low, num: "~6 GJ"}
+        water: {rate: 1, say: little, num: little}
+        ghg: {rate: 1, say: low, num: "~1 t CO₂e"}
+        rock: {rate: 0, say: none, num: none}
+        acid: {rate: 0, say: none, num: none}
+      facts:
+        start: Scrap, no ore
+        chemicals: Fluxes, little else
+        time: Days
+        recovered: Over 90% of clean scrap
+        gives: Tin, zinc and precious metals from mixed scrap
+        leaves: Dross and dust
+        cost: Low
+        where: "Wherever scrap gathers: China, Europe, the US, Japan"
+      good: ["A fraction of the energy", "No mine, no tailings", "Copper never wears out"]
+      bad: ["Limited by scrap: copper stays in buildings for 30 to 50 years", "Mixed scrap needs sorting"]
+      end: then
+      steps:
+        - {name: Scrap, note: "old wire, offcuts", what: "Old wire, pipe, motors and electronics, plus offcuts from factories (the cleanest, quickest scrap)."}
+        - {name: Sort and chop, note: by how clean, what: "Scrap is stripped, chopped and sorted by how pure it is. Clean bright wire is worth nearly as much as new copper; mixed scrap much less."}
+        - {name: Melt and fire-refine, note: clean scrap only, col: 5, what: "Clean scrap is melted and refined with air and a reducing gas, then cast straight into rod for wire. Mixed scrap goes to a smelter (dashed line).", energy: "About a sixth of the energy of mined copper."}
+  links:
+    - {from: smelt.4, to: leach.3, text: acid by-product}
+    - {from: recycle.2, to: smelt.5, text: mixed scrap goes to a smelter}
+  why:
+    - {title: Acid links the routes, text: "Leaching mines buy acid that smelters make. A smelter closing can raise costs at a leach mine far away."}
+    - {title: Power decides emissions, text: "Leaching runs on electricity, so the same mine is cleaner on hydro or solar than on coal."}
+    - {title: Ore grades are falling, text: "Average grades have roughly halved in 30 years, so more rock, energy and water go into each tonne."}
+    - {title: Where smelting happens, text: "China smelts close to half the world's concentrate, much of it from Chile and Peru: see who sells to whom above."}
+  coming: >-
+    New leaching methods (helper chemicals or bacteria) aim to dissolve chalcopyrite too, so
+    leaching could take ore that today must be smelted. First commercial trials are running in
+    Arizona and Chile.
+  sources: International Copper Study Group; International Copper Association life-cycle data; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
+
+steel:
+  at: crude_steel
+  title: Ways of making steel
+  summary: >-
+    Iron ore is iron joined to oxygen. Most steel is made by burning coke (baked coal) with the
+    ore in a blast furnace, which strips the oxygen off as CO₂, then blowing oxygen through the
+    iron to make steel (about seven tenths). The rest is made in electric furnaces, mostly by
+    melting scrap, which needs far less energy, or from iron pellets stripped of oxygen by gas
+    (and, in future, hydrogen).
+  per: tonne of steel
+  result: {name: Crude steel, note: slabs and billets}
+  then: {name: Steel products, note: "sheet, bar, pipe"}
+  needs: {energy: Energy, ghg: Greenhouse gas, coal: Coal, ore: Iron ore, power: Electricity}
+  list:
+    - id: bf
+      name: Blast furnace
+      aka: BF-BOF
+      colour: 1
+      line: Bake coal into coke, burn it with iron ore in a tall furnace, then blow oxygen through the hot iron.
+      share: "~71%"
+      share_of: of world steel (2024)
+      needs:
+        energy: {rate: 5, say: the most, num: "~20 GJ"}
+        ghg: {rate: 5, say: the most, num: "~2.2 t CO₂"}
+        coal: {rate: 5, say: lots, num: "~0.8 t"}
+        ore: {rate: 5, say: lots, num: "~1.4 t"}
+        power: {rate: 1, say: makes some from its own gases, num: small}
+      facts:
+        start: Iron ore (sinter or pellets), coking coal, limestone, 15 to 25% scrap
+        chemicals: Limestone and oxygen
+        time: Hours in the furnace; about 40 minutes in the converter
+        recovered: Nearly all the iron
+        gives: Slag for cement and roads, coke-oven gas, tar
+        leaves: About 2 tonnes of CO₂ a tonne, dust, slag
+        cost: "Very high: coke ovens, furnaces and converters built to run 40 years or more"
+        where: China (about nine tenths of its steel), Japan, India, Korea, Europe
+      good: ["Huge scale", "Works with any good ore", "Clean steel for car and can sheet"]
+      bad: ["The largest CO₂ emitter in industry", "Needs coking coal", "Plants last decades so change is slow"]
+      end: result
+      steps:
+        - {name: Iron ore, note: 55–65% iron, what: "Ore is sintered (baked into lumps) or made into pellets so gas can pass through it in the furnace."}
+        - {name: Make coke, note: baked coal, what: "Coking coal is baked without air for about 18 hours. The gases come off and leave coke: hard, porous carbon strong enough to hold up the furnace load.", out: "Coke, plus coke-oven gas used for heat and power, tar and benzene."}
+        - {name: Blast furnace, note: to pig iron, what: "Ore, coke and limestone go in at the top; hot air blasts in at the bottom. The coke burns to carbon monoxide, which pulls the oxygen off the ore as CO₂. Liquid iron runs out at the bottom.", in: "About 1.4 to 1.6 t of ore and 0.4 to 0.5 t of coke per tonne of iron.", out: "Pig iron about 94% iron and 4% carbon; about 0.3 t of slag (used in cement).", watch: "Most of the route's CO₂ comes from here. A furnace runs 15 to 20 years before relining."}
+        - {name: Oxygen furnace, note: to steel, what: "Pure oxygen is blown into the liquid iron with 15 to 25% scrap. It burns the carbon down from 4% to well under 1%, which makes steel.", time: About 40 minutes a batch.}
+    - id: eaf
+      name: Scrap electric furnace
+      aka: scrap EAF
+      colour: 3
+      line: Melt scrap steel with a huge electric arc.
+      share: "~22%"
+      share_of: of world steel
+      needs:
+        energy: {rate: 1, say: low, num: "~2–3 GJ"}
+        ghg: {rate: 1, say: "low, depends on the power", num: "~0.4–0.7 t"}
+        coal: {rate: 0, say: a little carbon, num: "~0.02 t"}
+        ore: {rate: 0, say: none, num: none}
+        power: {rate: 4, say: lots, num: "~450 kWh"}
+      facts:
+        start: Scrap steel (and some pig iron or direct reduced iron)
+        chemicals: Lime, oxygen, a little carbon
+        time: About an hour a batch
+        recovered: Over 90% of the scrap
+        gives: Slag for roads
+        leaves: Dust with zinc from coated scrap
+        cost: "Lower: smaller plants that can start and stop"
+        where: US (about seven tenths of its steel), Turkey, India, Europe; NZ Steel's is due at Glenbrook
+      good: ["A tenth of the CO₂ or less", "Small plants close to customers", "Can follow cheap power"]
+      bad: ["Limited by scrap supply", "Copper in scrap weakens steel", "Hard to make the finest sheet"]
+      end: result
+      steps:
+        - {name: Scrap, note: old and new, what: "Old cars, buildings and machines, plus offcuts from factories."}
+        - {name: Sort and shred, note: remove copper, what: "Scrap is shredded and sorted by magnets. Copper wire left in is hard to get out of steel later."}
+        - {name: Arc furnace, note: melt with electricity, col: 3, span: 2, what: "Three carbon electrodes drop into the scrap and strike an arc hotter than the sun's surface. The scrap melts in under an hour; oxygen and lime clean it.", energy: "About 400 to 500 kWh of electricity per tonne.", watch: "On a coal-heavy grid the CO₂ saving is smaller."}
+    - id: dri
+      name: Direct reduction
+      aka: DRI-EAF
+      colour: 2
+      line: Strip the oxygen off iron pellets with gas (no melting), then melt them in an electric furnace.
+      share: "~7%"
+      share_of: of world steel
+      needs:
+        energy: {rate: 3, say: medium, num: "~12–15 GJ"}
+        ghg: {rate: 3, say: "medium with gas, near zero with green hydrogen", num: "~1–1.4 t"}
+        coal: {rate: 1, say: "none with gas (coal in India's kilns)", num: none}
+        ore: {rate: 4, say: high-grade pellets only, num: "~1.4 t"}
+        power: {rate: 4, say: lots, num: "~600 kWh"}
+      facts:
+        start: High-grade iron ore pellets (over 67% iron)
+        chemicals: "Natural gas, or coal in kilns; hydrogen in new plants"
+        time: Hours in the shaft, then an hour in the furnace
+        recovered: Nearly all the iron
+        gives: Little
+        leaves: CO₂ from the gas, less than a blast furnace
+        cost: Medium
+        where: "India, Iran, Middle East, Mexico, Russia; NZ's Glenbrook uses coal kilns on ironsand"
+      good: ["About half the CO₂ of a blast furnace", "Can switch to hydrogen", "No coke ovens"]
+      bad: ["Needs scarce high-grade ore", "Needs cheap gas", "Hydrogen still costly"]
+      end: result
+      steps:
+        - {name: Pellets, note: over 67% iron, what: "Only the richest ore works, made into pellets."}
+        - {name: Shaft furnace, note: gas pulls oxygen off, col: 3, what: "Pellets go into a tall shaft and hot gas (hydrogen and carbon monoxide made from natural gas) flows up through them at about 900 °C, pulling the oxygen off without melting.", out: "Sponge iron (direct reduced iron), about 92% iron."}
+        - {name: Electric furnace, note: melt to steel, what: "The sponge iron, often with scrap, is melted in an arc furnace.", energy: About 600 kWh per tonne.}
+  why:
+    - {title: Steel is about 7% of world CO₂, text: "Almost all of it from blast furnaces, so the route mix matters more for emissions than for any other material."}
+    - {title: Scrap is limited, text: "Steel lasts decades in buildings, so there is not yet enough scrap to make all steel in electric furnaces, especially in China."}
+    - {title: Hydrogen is the hope, text: "Direct reduction with hydrogen from clean power could make steel with little CO₂; the first large plant is being built in Sweden."}
+    - {title: New Zealand, text: "Glenbrook makes iron from ironsand in coal kilns, a rare route. Its new electric furnace will melt local scrap instead."}
+  coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
+  sources: worldsteel (World Steel in Figures 2025, sustainability indicators); IEA Iron and Steel Technology Roadmap; EU reference document on best available techniques for iron and steel.
+
+aluminium:
+  at: aluminium
+  title: Ways of making aluminium
+  summary: >-
+    New aluminium is made in two big steps: bauxite rock is cooked in caustic soda to make
+    white alumina powder, then electricity splits the oxygen off it in a smelter. That second
+    step uses so much electricity that where the power comes from decides most of the
+    emissions. Recycling aluminium skips both steps and needs about a twentieth of the energy.
+  per: tonne of aluminium
+  result: {name: Aluminium ingot, note: 99.7% pure}
+  then: {name: Aluminium products, note: "sheet, foil, extrusions"}
+  needs: {power: Electricity, heat: Heat, ghg: Greenhouse gas, bauxite: Bauxite dug, residue: Red mud left}
+  list:
+    - id: primary
+      name: Primary smelting
+      aka: Bayer and Hall-Héroult
+      colour: 1
+      line: Refine bauxite to alumina with caustic soda and heat, then split it with electricity.
+      share: "~⅔"
+      share_of: of the aluminium made each year
+      needs:
+        power: {rate: 5, say: huge, num: "~14 MWh"}
+        heat: {rate: 4, say: high, num: "~20 GJ"}
+        ghg: {rate: 5, say: "4 with hydro, up to 20 with coal", num: "~15 t CO₂e"}
+        bauxite: {rate: 5, say: lots, num: "~4–5 t"}
+        residue: {rate: 4, say: lots, num: "~2–3 t"}
+      facts:
+        start: Bauxite, mostly from Australia, Guinea, China, Brazil, Indonesia
+        chemicals: Caustic soda, lime, carbon anodes, cryolite bath
+        time: About a day through the refinery; smelting runs day and night
+        recovered: Most of the aluminium in the bauxite
+        gives: Little
+        leaves: Red mud ponds, spent pot lining (hazardous), perfluorocarbon gases
+        cost: Very high; smelters go where power is cheap
+        where: China (over half), Middle East, India, Russia, Canada, Norway; NZ's Tiwai Point on hydro
+      good: ["Bauxite is plentiful", "Pure metal for any alloy"]
+      bad: ["Huge electricity use", "Red mud to store for ever", "A pot line cannot be stopped and restarted cheaply"]
+      end: result
+      steps:
+        - {name: Bauxite, note: 40–60% alumina, what: "Dug from shallow open pits, mostly in the tropics.", energy: Diesel only.}
+        - {name: Bayer refining, note: to alumina, span: 2, what: "Bauxite is dissolved in hot caustic soda at 150 to 250 °C. The aluminium dissolves, the rest settles as red mud, and pure alumina is crystallised and baked.", in: "About 2.5 to 3 t of bauxite per tonne of alumina, caustic soda, lime.", energy: "About 8 to 12 GJ of heat per tonne of alumina, from gas, coal or oil.", out: "White alumina powder; 1 to 1.5 t of red mud per tonne.", watch: "Red mud is caustic and stored in large ponds; a dam burst in Hungary in 2010 killed ten people."}
+        - {name: Smelter pots, note: split with electricity, col: 4, what: "Alumina dissolves in a molten salt bath at about 960 °C. A huge current runs through it from carbon anodes; the aluminium collects at the bottom and the oxygen burns the anodes to CO₂.", in: "About 1.9 t of alumina and 0.4 t of carbon anodes per tonne.", energy: "About 13 to 15 MWh of electricity per tonne: Tiwai Point uses about an eighth of New Zealand's power.", watch: "A power cut of a few hours can freeze a pot line."}
+    - id: recycle
+      name: Recycling
+      aka: secondary aluminium
+      colour: 3
+      line: Melt down cans, window frames and offcuts.
+      share: "~⅓"
+      share_of: of the aluminium made each year
+      needs:
+        power: {rate: 1, say: little, num: "~0.5 MWh"}
+        heat: {rate: 1, say: low, num: "~5 GJ"}
+        ghg: {rate: 1, say: low, num: "~0.5 t CO₂e"}
+        bauxite: {rate: 0, say: none, num: none}
+        residue: {rate: 0, say: none, num: none}
+      facts:
+        start: Scrap, no ore
+        chemicals: Salt flux for dirty scrap
+        time: Days; a can can be back on the shelf in 60 days
+        recovered: About 90 to 95% of the metal
+        gives: –
+        leaves: Dross and salt slag
+        cost: Low
+        where: Everywhere scrap gathers; Europe, the US and Japan rely on it most
+      good: ["About 5% of the energy", "No mine or red mud", "Can be recycled again and again"]
+      bad: ["Mixed alloys are hard to separate", "Scrap is limited by what was made years ago"]
+      end: then
+      steps:
+        - {name: Scrap, note: "cans, frames, offcuts", what: "Drink cans, old window frames, car parts and factory offcuts."}
+        - {name: Sort, note: by alloy, what: "Scrap is sorted by alloy, often with sensors, because mixed alloys can only be used for castings."}
+        - {name: Remelt, note: gas furnace, col: 4, what: "Scrap is melted in gas furnaces and cast into ingots or straight into sheet.", energy: "About 5% of the energy of new aluminium."}
+  why:
+    - {title: Power decides emissions, text: "The same smelter on hydro emits about a quarter of one on coal. Most of China's smelters run on coal."}
+    - {title: Smelters follow cheap power, text: "That is why there is a smelter in Southland and big ones in Iceland, Norway and the Gulf."}
+    - {title: Recycling saves 95%, text: "Few materials save so much from recycling, which is why aluminium scrap is valuable."}
+    - {title: Two places to be squeezed, text: "Guinea and Australia dig most bauxite and China refines over half the alumina."}
+  coming: "Inert anodes that give off oxygen instead of CO₂ (trial pots in Canada), and carbon capture at alumina refineries."
+  sources: International Aluminium Institute; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
+
+nickel:
+  at: nickel_refined
+  title: Ways of making nickel
+  summary: >-
+    Nickel comes from two kinds of rock. Sulfide rock (Russia, Canada) is smelted like copper.
+    Laterite, a red tropical clay (Indonesia, the Philippines, New Caledonia), now gives most of
+    the world's nickel: either melted with coal power into a cheap iron-nickel for stainless
+    steel, or dissolved in hot acid under pressure to make battery-grade nickel.
+  per: tonne of nickel
+  result: {name: Nickel, note: metal or chemicals}
+  then: {name: Stainless steel, note: and batteries}
+  needs: {energy: Energy, ghg: Greenhouse gas, acid: Sulfuric acid, waste: Waste left, rock: Rock dug up}
+  list:
+    - id: rkef
+      name: Laterite furnace
+      aka: RKEF, nickel pig iron
+      colour: 3
+      line: Dry and roast laterite clay, then melt it in electric furnaces into an iron-nickel alloy.
+      share: "~55%"
+      share_of: of world nickel
+      needs:
+        energy: {rate: 5, say: the most, num: "~400–600 GJ"}
+        ghg: {rate: 5, say: "the most, mostly coal power", num: "~40–60 t CO₂e"}
+        acid: {rate: 0, say: none, num: none}
+        waste: {rate: 4, say: lots of slag, num: "~50–100 t slag"}
+        rock: {rate: 3, say: medium, num: "~60 t"}
+      facts:
+        start: Saprolite laterite, about 1.5 to 2% nickel
+        chemicals: Coal or coke as fuel and reductant
+        time: Days
+        recovered: About 90%
+        gives: Iron (the alloy is mostly iron)
+        leaves: Huge piles of slag, cleared rainforest
+        cost: Low per tonne, quick to build
+        where: Indonesia (most new plants), China, New Caledonia
+      good: ["Cheap and fast to build", "Feeds stainless steel directly"]
+      bad: ["Very high CO₂ from coal power", "Not battery grade without more steps", "Forest clearing"]
+      end: then
+      steps:
+        - {name: Laterite, note: 1.5–2% nickel, what: "Weathered red clay dug from shallow strip mines, often under tropical forest."}
+        - {name: Dry and roast, note: rotary kiln, what: "The wet ore is dried and roasted in long rotating kilns, with coal, to drive off water."}
+        - {name: Electric furnace, note: to iron-nickel, span: 2, what: "The hot ore is melted in electric furnaces at about 1,500 °C. Nickel and some iron sink as an alloy (nickel pig iron, 10 to 15% nickel); the rest is slag.", energy: "Huge amounts of electricity, mostly from coal plants built beside the smelters in Indonesia.", watch: "Can be turned into nickel matte for batteries, at more cost and CO₂."}
+    - id: hpal
+      name: Acid leaching
+      aka: HPAL
+      colour: 2
+      line: Dissolve the nickel out of laterite with hot acid in pressure tanks.
+      share: "~15–20%"
+      share_of: of world nickel, growing fast
+      needs:
+        energy: {rate: 3, say: medium, num: "~150–250 GJ"}
+        ghg: {rate: 3, say: medium, num: "~10–20 t CO₂e"}
+        acid: {rate: 5, say: huge, num: "~25–40 t"}
+        waste: {rate: 5, say: lots of wet tailings, num: "~100 t"}
+        rock: {rate: 4, say: lots, num: "~80 t"}
+      facts:
+        start: Limonite laterite, about 1 to 1.5% nickel (the top layer the furnaces cannot use)
+        chemicals: Sulfuric acid (made by burning sulfur), limestone
+        time: Hours in the autoclave
+        recovered: About 90 to 95% of nickel and cobalt
+        gives: Cobalt
+        leaves: Wet tailings in large volumes
+        cost: "High, and hard to run: several early plants failed"
+        where: Indonesia, Philippines, Australia, New Caledonia, Papua New Guinea
+      good: ["Makes battery-grade nickel", "Recovers cobalt too", "Uses ore the furnaces cannot"]
+      bad: ["Huge acid use", "Tailings storage in rainy places", "Tricky to run at 250 °C under pressure"]
+      end: result
+      steps:
+        - {name: Limonite, note: 1–1.5% nickel, what: "The upper, iron-rich layer of laterite."}
+        - {name: Slurry, note: ground with water, what: "The ore is mixed with water to a mud."}
+        - {name: Autoclave, note: acid at 250 °C, what: "The mud and sulfuric acid go into titanium-lined pressure tanks at about 250 °C. Nickel and cobalt dissolve; iron stays behind.", in: "Roughly 300 kg of acid per tonne of ore.", watch: "Corrosion and scale make these plants hard to run."}
+        - {name: Precipitate, note: to MHP, what: "Nickel and cobalt are pulled out as a mixed hydroxide (MHP), then refined to nickel sulfate for batteries."}
+    - id: sulfide
+      name: Sulfide smelting
+      aka: flash smelting
+      colour: 1
+      line: Grind sulfide rock, float off the nickel minerals and smelt them, much like copper.
+      share: "~25%"
+      share_of: of world nickel
+      needs:
+        energy: {rate: 2, say: lower, num: "~100–150 GJ"}
+        ghg: {rate: 2, say: lower, num: "~6–10 t CO₂e"}
+        acid: {rate: 1, say: makes it, num: makes some, tone: good}
+        waste: {rate: 3, say: tailings and slag, num: "~50 t"}
+        rock: {rate: 4, say: lots, num: "~70 t"}
+      facts:
+        start: Sulfide ore, about 1 to 3% nickel
+        chemicals: Flotation reagents
+        time: Weeks
+        recovered: About 80 to 90%
+        gives: Copper, cobalt, platinum and palladium
+        leaves: Tailings, slag, sulfur dioxide if not captured
+        cost: High
+        where: Russia (Norilsk), Canada, Australia, China
+      good: ["Lower CO₂", "Valuable by-metals", "Battery or stainless grade"]
+      bad: ["Sulfide deposits are rarer and deeper", "Sulfur dioxide (Norilsk is one of the worst polluted places)"]
+      end: result
+      steps:
+        - {name: Sulfide ore, note: 1–3% nickel, what: "Mostly underground mines."}
+        - {name: Grind and float, note: to 10–20% nickel, what: "Ground and floated like copper ore."}
+        - {name: Smelt, note: to matte, what: "Flash smelted with oxygen; the sulfur burns and the nickel collects in a matte."}
+        - {name: Refine, note: to pure nickel, what: "The matte is leached and electrowon or treated with gas to 99.8% nickel."}
+  links:
+    - {from: rkef.3, to: hpal.4, text: "can be turned to matte for batteries"}
+  why:
+    - {title: Indonesia changed everything, text: "In ten years Indonesia went from a small producer to over half the world's nickel, mostly by the coal-powered furnace route."}
+    - {title: The cleanest route is the rarest, text: "Sulfide ore has the lowest CO₂ but deposits are scarce, so most new nickel is high-carbon."}
+    - {title: Batteries need the purest, text: "Stainless steel can use iron-nickel; battery makers need nickel sulfate, from acid leaching or refined matte."}
+    - {title: Prices fell, text: "The flood of Indonesian nickel halved prices from 2022 and closed mines in Australia and New Caledonia."}
+  coming: "Plants powered by renewables instead of captive coal, dry-stacked tailings, and new acid-free leaching are at trial."
+  sources: International Nickel Study Group; USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Nickel Institute life-cycle data.
+
+lithium:
+  at: lithium_chemicals
+  title: Ways of making lithium chemicals
+  summary: >-
+    Lithium for batteries comes from two places. Salty brine under dry salt flats (Chile,
+    Argentina) is pumped into ponds and left in the sun for a year or more, then made into
+    lithium carbonate. Hard rock (spodumene, mostly mined in Australia) is shipped to China,
+    roasted at over 1,000 °C and leached with acid. Rock is faster; brine uses less energy.
+  per: tonne of lithium carbonate equivalent
+  result: {name: Lithium chemicals, note: carbonate or hydroxide}
+  then: {name: Battery cathodes, note: ""}
+  needs: {energy: Energy, ghg: Greenhouse gas, water: Fresh water, chem: Chemicals, time: Time}
+  list:
+    - id: brine
+      name: Brine ponds
+      aka: evaporation
+      colour: 2
+      line: Pump salty brine into ponds, let the sun dry it for a year or more, then make it into carbonate.
+      share: "~35%"
+      share_of: of mined lithium
+      needs:
+        energy: {rate: 1, say: low, num: "~15–25 GJ"}
+        ghg: {rate: 1, say: low, num: "~3 t CO₂e"}
+        water: {rate: 3, say: "some fresh water, and a lot of brine evaporated", num: "~20–50 m³"}
+        chem: {rate: 2, say: "soda ash, lime", num: "~2 t"}
+        time: {rate: 5, say: slow, num: 12–24 months}
+      facts:
+        start: Brine under salt flats, about 0.05 to 0.15% lithium
+        chemicals: Soda ash, lime, hydrochloric acid
+        time: 12 to 24 months in the ponds
+        recovered: About 40 to 60%
+        gives: Potash and boron from some flats
+        leaves: Salt piles; lowers brine and water tables in a very dry place
+        cost: Low to run once built
+        where: Chile, Argentina, China (Qinghai, Tibet)
+      good: ["Lowest cost and CO₂", "Uses the sun"]
+      bad: ["Very slow to start and to grow", "Disputed water use in deserts", "Recovers only about half"]
+      end: result
+      steps:
+        - {name: Brine, note: under salt flats, what: "Salty water is pumped from under high, dry salt flats such as the Atacama."}
+        - {name: Ponds, note: 12–24 months, span: 2, what: "The brine runs through a chain of shallow ponds. Sun and wind evaporate most of the water and other salts settle out first.", watch: "Local communities worry about falling water tables in one of the driest places on earth."}
+        - {name: Carbonate plant, note: add soda ash, col: 4, what: "The concentrated brine is cleaned and soda ash added; lithium carbonate settles out as a white powder.", out: "Battery-grade carbonate; can be turned into hydroxide."}
+    - id: rock
+      name: Hard rock
+      aka: spodumene
+      colour: 1
+      line: Mine and concentrate spodumene rock, roast it at over 1,000 °C, then leach it with acid.
+      share: "~55–60%"
+      share_of: of mined lithium
+      needs:
+        energy: {rate: 5, say: high, num: "~100–150 GJ"}
+        ghg: {rate: 5, say: "high, much from coal in China", num: "~15–20 t CO₂e"}
+        water: {rate: 3, say: medium, num: "~50–80 m³"}
+        chem: {rate: 4, say: "sulfuric acid, soda ash", num: "~3–5 t"}
+        time: {rate: 1, say: fast, num: weeks}
+      facts:
+        start: Spodumene rock, about 1 to 1.5% lithium oxide, concentrated to 6%
+        chemicals: Sulfuric acid, soda ash or lime
+        time: Weeks, plus shipping
+        recovered: About 70 to 85%
+        gives: Tantalum and feldspar at some mines
+        leaves: Tailings at the mine; leach residue and sodium sulfate at the refinery
+        cost: Higher to run, quick to start
+        where: Mined in Australia, Zimbabwe, Brazil, China; refined mostly in China
+      good: ["Fast to start and to grow", "Recovers more", "Hydroxide made directly"]
+      bad: ["Several times the CO₂ of brine", "About 8 tonnes of concentrate shipped per tonne", "Refining concentrated in China"]
+      end: result
+      steps:
+        - {name: Spodumene, note: 1–1.5% Li₂O, what: "Hard rock dug from open pits, mostly in Western Australia."}
+        - {name: Concentrate, note: to 6% Li₂O, what: "Crushed and separated by density and flotation to a 6% concentrate, then shipped, mostly to China."}
+        - {name: Roast, note: "over 1,000 °C", what: "The concentrate is roasted in kilns to change its crystal form so acid can attack it.", energy: Most of the route's energy and CO₂.}
+        - {name: Acid leach, note: to carbonate or hydroxide, what: "Roasted again with sulfuric acid, leached with water and turned into carbonate or hydroxide.", out: "Battery-grade chemicals; sodium sulfate; leach residue."}
+  why:
+    - {title: China refines most of it, text: "About two thirds of lithium chemicals are made in China, whichever route the lithium came from."}
+    - {title: Price swings, text: "Prices rose about tenfold in 2021-22 and then fell back by four fifths, closing several hard rock mines."}
+    - {title: Water in the desert, text: "Brine flats are in some of the driest places on earth, where water rights are fought over."}
+    - {title: Batteries need hydroxide, text: "High-nickel batteries need hydroxide, which hard rock makes more directly."}
+  coming: "Direct lithium extraction pulls lithium out of brine with filters or resins in days instead of ponds; the first commercial plants are running in Argentina and China. Lithium from geothermal brine is being tried in Germany, the UK and the US."
+  sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Columbia Center on Global Energy Policy lithium fact sheet; IISD commodity profile (2026).

@@ -177,7 +177,7 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "companies": [{"nz": False, "note": "", **c, "country_name": names.get(c["country"], c["country"]),
                           "step_name": next((st["name"] for st in s["stages"] if st["id"] == c["step"]), c["step"])}
                          for c in s.get("companies", [])],
-           "high_hhi": HIGH_HHI}
+           "high_hhi": HIGH_HHI, "routes": sec.routes(s["id"])}
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
     if s.get("kind") == "batteries":
