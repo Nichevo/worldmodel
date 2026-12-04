@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CardAsk from "@/components/CardAsk";
 import Flag from "@/components/Flag";
-import { AttentionCard, CalendarList, NowcastCard, OddsChart, OddsRow } from "@/components/outlook/OutlookParts";
+import { AttentionCard, CalendarList, JumpsCard, NowcastCard, OddsChart, OddsRow } from "@/components/outlook/OutlookParts";
 import { openAsk } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
 import { type AttentionTop, type Calendar, type OddsAll, type OddsReply, oddsTone, outlookApi } from "@/lib/outlook";
@@ -122,6 +122,7 @@ function CalendarTab() {
 function AttentionTab() {
   const [d, setD] = useState<AttentionTop | null>(null);
   const [pick, setPick] = useState("NZL");
+  const [pickName, setPickName] = useState<string | null>(null);
   useEffect(() => { outlookApi.attentionTop().then(setD).catch(() => setD(null)); }, []);
   if (!d) return <p className="muted">Loading…</p>;
   return (
@@ -139,14 +140,15 @@ function AttentionTab() {
         </ol>
         <p className="caption">Wikipedia&apos;s 1,000 most-read English articles that day, from Wikimedia; countries picked out by their article title.</p>
       </div>
+      <JumpsCard onPick={(e, n) => { setPick(e); setPickName(n); document.getElementById("attention")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
       <div className="card">
         <div className="card-head"><h3>Your key countries this week</h3></div>
         <div className="chips-row small">{d.key.map((k) => (
-          <button key={k.entity} className={`chip${pick === k.entity ? " on" : ""}`} aria-pressed={pick === k.entity} onClick={() => setPick(k.entity)}>
+          <button key={k.entity} className={`chip${pick === k.entity ? " on" : ""}`} aria-pressed={pick === k.entity} onClick={() => { setPick(k.entity); setPickName(null); }}>
             <Flag id={k.entity} />{k.name}{k.ratio ? ` · ${k.ratio.toFixed(1)}× usual` : ""}</button>))}</div>
-        <p className="caption">The last seven days&apos; average against the usual level. Pick one for its 90 days below.</p>
+        <p className="caption">The last seven days&apos; average against the usual level. Pick one, or a country in the list above, for its 90 days below.</p>
       </div>
-      <AttentionCard entity={pick} name={NAMES[pick] ?? pick} />
+      <AttentionCard entity={pick} name={pickName ?? NAMES[pick] ?? pick} />
     </>
   );
 }

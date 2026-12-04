@@ -5,6 +5,7 @@ import math
 import random
 from datetime import date
 
+import httpx
 import pytest
 
 from worldmodel_api import attention, outlook, releases
@@ -151,3 +152,40 @@ def test_attention_spikes_and_top():
     t = attention.top({"New Zealand": "NZL"}, True, fetch=lambda url: json.dumps(top), today=date(2026, 11, 12))
     assert t["day"] == "2026-11-11" and t["countries"] == [{"entity": "NZL", "article": "New Zealand", "views": 50000, "rank": 7}]
     assert attention.country("NZL", "New Zealand", False)["note"]
+
+
+def test_attention_jumps(tmp_path, monkeypatch):
+    monkeypatch.setattr(attention, "root", lambda: tmp_path)
+    flat = [[f"2026-10-{d:02d}", 3000] for d in range(1, 32)] + [[f"2026-11-{d:02d}", 3000] for d in range(1, 12)]
+    j = attention.jump(flat[:-1] + [["2026-11-11", 15000]])
+    assert j["usual"] == 3000 and j["day_ratio"] == 5.0 and j["week_ratio"] < 2
+    assert attention.jump(flat[:10]) is None
+    found = {
+        "AAA": {**attention.jump(flat[:-1] + [["2026-11-11", 15000]])},   # big jump, plenty of readers
+        "BBB": {**attention.jump([[d, 30] for d, _ in flat[:-1]] + [["2026-11-11", 600]])},  # 20x but tiny
+        "CCC": {**attention.jump([[d, v * 2 if d >= "2026-11-05" else v] for d, v in flat])},  # doubled all week
+        "DDD": {**attention.jump(flat[:-1] + [["2026-11-11", 1000]])},  # a fall
+    }
+    assert [r["entity"] for r in attention.rank(found, "day")] == ["AAA", "CCC"]
+    assert attention.rank(found, "day", min_views=0)[0]["entity"] == "BBB"
+    assert attention.rank(found, "week")[0]["entity"] == "CCC"
+    assert [r["entity"] for r in attention.rank(found, "day", falls=True)] == ["DDD"]
+
+    # The sweep asks once per article, pauses, and stops at the first 429.
+    asked = []
+    items = {"items": [{"timestamp": f"{d.replace('-', '')}00", "views": v} for d, v in flat]}
+
+    def fetch(url):
+        asked.append(url)
+        if "Bhutan" in url:
+            req = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError("slow down", request=req, response=httpx.Response(429, request=req))
+        return json.dumps(items)
+
+    sw = attention.Sweep()
+    st = sw.run({"NZL": "New Zealand", "BTN": "Bhutan", "FJI": "Fiji"}, fetch=fetch, pause=0, today=date(2026, 11, 12))
+    assert len(asked) == 2 and st["done"] == 2 and "slow down" in st["note"]
+    assert not sw.due()
+    got = attention.jumps({"NZL": "New Zealand", "FJI": "Fiji"}, True, False, sweep=sw)
+    assert got["have"] == 1 and got["countries"] == [] and got["note"]
+    assert attention.jumps({}, False, True)["note"]

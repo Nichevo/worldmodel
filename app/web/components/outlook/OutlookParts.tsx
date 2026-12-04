@@ -7,7 +7,7 @@ import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import { openAsk } from "@/lib/ai";
 import {
-  type Attention, type Calendar, type Nowcast, type Odds, type OddsReply, MODEL_NAMES, fmtPct, oddsOption, oddsTone,
+  type Attention, type Jump, type Jumps, type Calendar, type Nowcast, type Odds, type OddsReply, MODEL_NAMES, fmtPct, oddsOption, oddsTone,
   oddsWord, outlookApi, trackOption, viewsOption,
 } from "@/lib/outlook";
 
@@ -144,6 +144,91 @@ export function AttentionCard({ entity, name }: { entity: string; name: string }
       <EChart option={option} height={200} label={`Wikipedia views a day, ${name}`} />
       {(a.spikes?.length ?? 0) > 0 && <p className="small">Spikes: {a.spikes!.map((s) => `${s.day.slice(5)} (${s.times}× usual)`).join(", ")}. A spike usually means something is happening there; check the news for those days.</p>}
       <p className="caption">Daily readers of the English Wikipedia article &quot;{a.article}&quot; over 90 days (people, not bots), from Wikimedia. The dashed line is the usual level (the median of the four weeks before).{a.note ? ` ${a.note}` : ""}</p>
+    </div>
+  );
+}
+
+// Five weeks of views, the usual level dashed, the compared days shaded.
+function JumpSpark({ j, by }: { j: Jump; by: "day" | "week" }) {
+  const W = 132, H = 30, pad = 2;
+  const ys = j.points.map((p) => p[1]);
+  const n = ys.length;
+  if (n < 2) return null;
+  const lo = Math.min(...ys, j.usual), hi = Math.max(...ys, j.usual);
+  const x = (i: number) => pad + (i / (n - 1)) * (W - 2 * pad);
+  const y = (v: number) => H - pad - ((v - lo) / (hi - lo || 1)) * (H - 2 * pad);
+  const path = ys.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const from = x(Math.max(0, n - (by === "day" ? 1 : 7) - 0.5));
+  return (
+    <svg width={W} height={H} aria-hidden className="jump-spark">
+      <rect x={from} y={0} width={W - from} height={H} style={{ fill: "var(--grid)" }} />
+      <line x1={pad} x2={W - pad} y1={y(j.usual)} y2={y(j.usual)} stroke="var(--muted)" strokeDasharray="3 2" strokeWidth={1} />
+      <path d={path} fill="none" stroke="var(--series-1)" strokeWidth={1.4} />
+    </svg>
+  );
+}
+
+const FLOORS = [500, 2000, 10000];
+
+// Countries whose article views moved most against their usual level, not just the most read.
+export function JumpsCard({ onPick }: { onPick?: (entity: string, name: string) => void }) {
+  const [by, setBy] = useState<"day" | "week">("day");
+  const [falls, setFalls] = useState(false);
+  const [floor, setFloor] = useState(2000);
+  const [d, setD] = useState<Jumps | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    outlookApi.attentionJumps(by, floor, falls).then((x) => live && setD(x)).catch(() => live && setD(null));
+    return () => { live = false; };
+  }, [by, floor, falls, tick]);
+  const running = d?.sweep?.running ?? false;
+  useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setTick((n) => n + 1), 15000);
+    return () => clearTimeout(t);
+  }, [running, tick]);
+  if (!d) return <div className="card"><h3>Biggest jumps in readers</h3><p className="muted small">Loading…</p></div>;
+  const what = by === "day" ? (d.day ? `on ${d.day}` : "on the latest day") : "over the last seven days";
+  const title = falls ? `Countries read less than usual ${what}` : `Countries read most above their usual level ${what}`;
+  const ask = () => openAsk({ title: falls ? "Countries people stopped reading about" : "Countries with a sudden jump in readers", parts: [
+    { key: "data", kind: "data", label: "Jumps", text: d.countries.map((c) => `${c.name}: ${c.ratio}x usual (${(by === "day" ? c.latest : c.week_avg).toLocaleString()} views a day against ${c.usual.toLocaleString()} usual)`).join("\n") }] });
+  return (
+    <div className="card">
+      <div className="card-head"><h3>{title}</h3><CardAsk onAsk={ask} /></div>
+      <div className="jump-controls small">
+        <span className="seg" role="group" aria-label="Compare">
+          <button className={by === "day" ? "on" : ""} aria-pressed={by === "day"} onClick={() => setBy("day")}>Latest day</button>
+          <button className={by === "week" ? "on" : ""} aria-pressed={by === "week"} onClick={() => setBy("week")}>Last 7 days</button>
+        </span>
+        <span className="seg" role="group" aria-label="Direction">
+          <button className={!falls ? "on" : ""} aria-pressed={!falls} onClick={() => setFalls(false)}>Rises</button>
+          <button className={falls ? "on" : ""} aria-pressed={falls} onClick={() => setFalls(true)}>Falls</button>
+        </span>
+        <label>At least <select value={floor} onChange={(e) => setFloor(Number(e.target.value))}>
+          {FLOORS.map((f) => <option key={f} value={f}>{f.toLocaleString()}</option>)}</select> {falls ? "usual" : ""} views a day</label>
+      </div>
+      {d.note && <p className="muted small">{d.note}</p>}
+      {running && <p className="muted small">Checking every country article: {d.sweep?.done ?? 0} of {d.sweep?.total ?? "?"} so far. The list fills in as they arrive.</p>}
+      {!running && d.sweep?.note && <p className="muted small">{d.sweep.note}</p>}
+      {d.countries.length === 0 && !running && !d.note && <p className="muted small">No country is {falls ? "below" : "above"} its usual level with that many readers.</p>}
+      {d.countries.length > 0 && (
+        <table className="jump-table small">
+          <thead><tr><th></th><th>Country</th><th className="num">Against usual</th><th className="num">{by === "day" ? "Views that day" : "Views a day"}</th><th className="num">Usual</th><th>Last five weeks</th></tr></thead>
+          <tbody>{d.countries.map((c, i) => (
+            <tr key={c.entity}>
+              <td className="muted">{i + 1}.</td>
+              <td>{onPick ? <button className="linkish" onClick={() => onPick(c.entity, c.name)} title="Show its 90 days below"><Flag id={c.entity} />{c.name}</button>
+                : <Link href={`/entity/${c.entity}#attention`}><Flag id={c.entity} />{c.name}</Link>}</td>
+              <td className="num"><b>{c.ratio.toFixed(1)}×</b></td>
+              <td className="num">{(by === "day" ? c.latest : c.week_avg).toLocaleString()}</td>
+              <td className="num muted">{c.usual.toLocaleString()}</td>
+              <td><JumpSpark j={c} by={by} /></td>
+            </tr>))}</tbody>
+        </table>
+      )}
+      <p className="caption">Daily readers of each country&apos;s English Wikipedia article (people, not bots), from Wikimedia: {by === "day" ? "the latest day" : "the last seven days' average"} against the usual level, the median of the four weeks before. Countries below the floor are left out so a jump from a few hundred readers does not top the list.
+        {d.total ? ` ${d.have} of ${d.total} countries have figures.` : ""} The shaded part of each line is what is compared; the dashed line is the usual level.</p>
     </div>
   );
 }

@@ -5,9 +5,15 @@ day, from the Wikimedia pageviews API (wikimedia.org/api/rest_v1/metrics/pagevie
 * The Briefing asks once a day for Wikipedia's 1,000 most-read articles of the day before,
   and picks out the countries among them, plus the key countries' own counts.
 
+* Biggest jumps: twice a day at most, a background sweep asks for every country article's last
+  90 days, one request at a time with a pause between (about 200 requests, a few minutes), and
+  stops at the first "too many requests". Each article is kept 12 hours, so a sweep only asks
+  again for the ones that are older; the Outlook tab ranks countries by how far their views are
+  above their usual level, leaving out articles with too few readers.
+
 A spike is a day with at least three times the usual views (the median of the 28 days before)
 and at least 5,000 of them: usually a sign something is happening there.
-Settings > Outlook > attention_on switches it off.
+Settings > Outlook > attention_on switches it off; attention_all_on switches off only the sweep.
 """
 
 from __future__ import annotations
@@ -15,6 +21,8 @@ from __future__ import annotations
 import json
 import logging
 import statistics
+import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
@@ -32,6 +40,8 @@ TOP = BASE + "/top/en.wikipedia.org/all-access/{y}/{m:02d}/{d:02d}"
 USER_AGENT = "worldmodel/0.1 (personal local tool; https://github.com/Nichevo/worldmodel) httpx"
 KEEP_HOURS = 12
 SPIKE, SPIKE_MIN = 3.0, 5000
+PAUSE = 1.5  # seconds between sweep requests: Wikimedia asks for one at a time; this keeps under 500 an hour
+JUMP_MIN = 2000  # default floor: average views a day over the period compared
 
 
 def _get(url: str) -> str:
@@ -136,3 +146,118 @@ def top(titles: dict[str, str], enabled: bool, fetch: Callable[[str], str] = _ge
                 found.append({"entity": titles[t], "article": t, "views": a.get("views"), "rank": a.get("rank")})
         return {"day": day.isoformat(), "countries": found[:20]}
     return {"day": None, "countries": [], "note": "Wikipedia's most-read list for the last two days is not out yet."}
+
+
+# ----------------------------------------------------------------------------- biggest jumps across every country
+def jump(points: list[list]) -> dict | None:
+    """The last day and the last seven days against the usual level, here the median of the 28 days
+    before those seven (so the jump itself does not lift the usual level)."""
+    views = [v for _, v in points]
+    if len(views) < 21:
+        return None
+    usual = statistics.median(views[-35:-7]) or 1
+    week = sum(views[-7:]) / 7
+    return {"day": points[-1][0], "latest": views[-1], "week_avg": round(week), "usual": round(usual),
+            "day_ratio": round(views[-1] / usual, 2), "week_ratio": round(week / usual, 2)}
+
+
+def rank(found: dict[str, dict], by: str = "day", min_views: int = JUMP_MIN, falls: bool = False, n: int = 20) -> list[dict]:
+    """Countries ordered by how far their views moved from usual. min_views is the floor on the views
+    being compared (that day's, or the week's average) and on the usual level when looking at falls,
+    so a jump from 30 to 300 readers does not top the list."""
+    key, views = ("day_ratio", "latest") if by == "day" else ("week_ratio", "week_avg")
+    rows = []
+    for e, j in found.items():
+        if falls:
+            if j["usual"] < min_views or j[key] >= 1:
+                continue
+        elif j[views] < min_views or j[key] <= 1:
+            continue
+        rows.append({"entity": e, **j, "ratio": j[key]})
+    rows.sort(key=lambda r: r["ratio"], reverse=not falls)
+    return rows[:n]
+
+
+class Sweep:
+    """Fetches every country article in the background, politely; status kept in sweep.json."""
+
+    def __init__(self) -> None:
+        self.thread: threading.Thread | None = None
+        self.lock = threading.Lock()
+
+    def path(self) -> Path:
+        return root() / "sweep.json"
+
+    def status(self) -> dict:
+        s = _read(self.path()) or {}
+        return {**s, "running": bool(self.thread and self.thread.is_alive())}
+
+    def due(self) -> bool:
+        s = _read(self.path()) or {}
+        try:
+            return datetime.now(timezone.utc) - datetime.fromisoformat(s["started_at"]) >= timedelta(hours=KEEP_HOURS)
+        except (KeyError, TypeError, ValueError):
+            return True
+
+    def run(self, targets: dict[str, str], fetch: Callable[[str], str] = _get, pause: float = PAUSE,
+            today: date | None = None) -> dict:
+        state = {"started_at": datetime.now(timezone.utc).isoformat(), "total": len(targets), "done": 0, "asked": 0}
+        _write(self.path(), state)
+        blocked: list[str] = []
+
+        def polite(url: str) -> str:
+            if blocked:
+                raise httpx.HTTPError("stopped after Wikimedia said too many requests")
+            state["asked"] += 1
+            try:
+                return fetch(url)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 429:
+                    blocked.append(url)
+                raise
+            finally:
+                time.sleep(pause)
+
+        for e, title in targets.items():
+            country(e, title, True, fetch=polite, today=today)
+            state["done"] += 1
+            if state["done"] % 10 == 0:
+                _write(self.path(), state)
+            if blocked:
+                state["note"] = "Wikimedia asked us to slow down; the rest will be asked for on the next sweep."
+                break
+        state["finished_at"] = datetime.now(timezone.utc).isoformat()
+        _write(self.path(), state)
+        return state
+
+    def start(self, targets: dict[str, str]) -> None:
+        with self.lock:
+            if (self.thread and self.thread.is_alive()) or not self.due():
+                return
+            self.thread = threading.Thread(target=self.run, args=(targets,), daemon=True, name="attention-sweep")
+            self.thread.start()
+
+
+SWEEP = Sweep()
+
+
+def jumps(targets: dict[str, str], enabled: bool, sweep_on: bool, by: str = "day", min_views: int = JUMP_MIN,
+          falls: bool = False, sweep: Sweep | None = None) -> dict:
+    """The countries whose article views moved most against usual, from the kept copies; starts a
+    sweep when the last one is 12 hours old. targets maps entity -> article title."""
+    if not enabled:
+        return {"countries": [], "note": "Wikipedia attention is off in Settings."}
+    sweep = sweep or SWEEP
+    if sweep_on:
+        sweep.start(targets)
+    found, days = {}, []
+    for e, title in targets.items():
+        kept = _read(root() / f"{e}.json")
+        if kept and kept.get("article") == title and (j := jump(kept.get("points") or [])):
+            found[e] = {**j, "article": title, "points": kept["points"][-35:]}
+            days.append(j["day"])
+    out = {"countries": rank(found, by, min_views, falls), "have": len(found), "total": len(targets),
+           "day": max(days) if days else None, "sweep": sweep.status(), "by": by, "min_views": min_views, "falls": falls}
+    if not sweep_on:
+        out["note"] = "Fetching every country article is off in Settings, so this list only has the countries whose pages you opened."
+    return out
