@@ -136,6 +136,9 @@ def test_sector_page(client):
     assert [p[0] for p in baux["unit_value"]] == [2021, 2022, 2023]
     assert r["prices"][0]["id"] == "price_aluminium" and r["prices"][0]["points"][-1] == ["2024-02", 2202.0]
     assert any(c.get("nz") for c in r["companies"])
+    ways = r["routes"]  # Ways of making it (contract sector_routes.yaml)
+    assert ways["at"] == "aluminium" and [w["id"] for w in ways["list"]] == ["primary", "recycle"]
+    assert ways["fact_names"]["start"] == "Starts from" and ways["list"][0]["needs"]["power"]["rate"] == 5
     assert client.get("/api/v1/sectors/nothing").status_code == 404
 
 

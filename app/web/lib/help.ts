@@ -207,6 +207,11 @@ export const HELP = {
     what: "What goes into this step, the energy and emissions, how long it takes, and what is left over.",
     how: "Hand-written from industry and agency sources listed under the notes, rounded and rough on purpose: figures differ a lot between plants and countries.",
   },
+  sectors_routes: {
+    title: "Ways of making it",
+    what: "The different ways this step is made (for copper: smelting, leaching with acid and electricity, and recycling), what each needs per tonne, and what you give up with each. Map shows the steps as lanes: click a step to read what happens in it. Cards shows one card per way. Simple shows plain words; With numbers adds rough figures. Both choices are remembered. The step it belongs to shows \"N ways to make it\" at the top of the page.",
+    how: "Hand-written notes (contract sector_routes.yaml) from industry bodies and agencies named under the card. Figures are rounded and rough on purpose: they vary a lot with ore grade, the plant and where its power comes from. The dots compare the routes with each other only.",
+  },
   sectors_prices: {
     title: "Prices",
     what: "World benchmark prices, monthly since 1960 where the series goes back that far: single commodities, the World Bank's group indexes, the FAO food price index (meat, dairy, cereals, oils, sugar) and New Zealand's own export prices (ANZ commodity price index, in world prices and in NZ dollars). The line beside each price is its last five years; the bar shows where today sits between its ten-year low and high. Click a price to fold open its drill-down: where it is tagged (\"3 places\", \"+ NZ$\"), the same thing priced in different places over ten years (Brent, Dubai and WTI oil; European, US and Japanese gas; world, EU and US sugar; and so on) with the gap now against its usual gap; and for every traded price, what each seller gets per tonne.",

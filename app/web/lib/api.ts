@@ -1417,9 +1417,19 @@ export type SectorStage = {
 };
 export type SectorCompany = { name: string; country: string; country_name: string; step: string; step_name: string; note: string; nz: boolean };
 export type SectorPrice = { id: string; name: string; unit: string; points: [string, number][] };
+// Ways of making it (contract sector_routes.yaml): the routes a sector's product is made by.
+export type RouteNeed = { rate: number; say: string; num: string; tone?: "good" | "bad" };
+export type RouteStep = { name: string; note?: string; what?: string; in?: string; energy?: string; time?: string; out?: string; watch?: string;
+  col?: number; span?: number };
+export type ProcessRoute = { id: string; name: string; aka?: string; colour?: number; line: string; share?: string; share_of?: string;
+  needs: Record<string, RouteNeed>; facts?: Record<string, string>; good?: string[]; bad?: string[]; end?: "result" | "then"; steps: RouteStep[] };
+export type SectorRoutes = { at: string; title: string; summary: string; per: string;
+  result: { name: string; note?: string }; then?: { name: string; note?: string };
+  needs: Record<string, string>; list: ProcessRoute[]; links?: { from: string; to: string; text: string }[];
+  why?: { title: string; text: string }[]; coming?: string; sources?: string; fact_names: Record<string, string> };
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
-  stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number;
+  stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes | null;
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };
   battery?: {

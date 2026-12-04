@@ -1,0 +1,295 @@
+"use client";
+
+// Ways of making it: the different routes by which a sector's product is made (smelting or
+// leaching copper, blast furnace or scrap furnace steel, ...), what each one needs and what
+// you give up with each. Two views of the same notes (contract sector_routes.yaml):
+//   Map    lanes of steps, click a step to read about it, and a table comparing the routes
+//   Cards  one card per route: share, bars for what it needs, good and not so good, steps
+// Simple shows plain words; With numbers adds the rough figures.
+
+import { useEffect, useMemo, useState } from "react";
+import CardAsk from "@/components/CardAsk";
+import Help from "@/components/Help";
+import { openAsk } from "@/lib/ai";
+import type { RouteNeed, RouteStep, ProcessRoute, SectorRoutes as Routes } from "@/lib/api";
+
+type View = "map" | "cards";
+const VIEW_KEY = "sector_routes_view";
+const NUM_KEY = "sector_routes_numbers";
+const COLOURS = ["var(--series-1)", "var(--series-3)", "var(--series-2)", "var(--series-7)"];
+const colourOf = (r: ProcessRoute) => COLOURS[((r.colour ?? 1) - 1) % COLOURS.length];
+const STEP_PARTS: [keyof RouteStep, string][] = [["in", "Goes in"], ["energy", "Energy"], ["time", "Time"], ["out", "Comes out"], ["watch", "Watch out for"]];
+
+function stored<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
+  try {
+    const v = window.localStorage.getItem(key) as T | null;
+    return v && allowed.includes(v) ? v : fallback;
+  } catch { return fallback; }
+}
+function keep(key: string, v: string) {
+  try { window.localStorage.setItem(key, v); } catch { /* storage blocked */ }
+}
+
+function Pips({ rate }: { rate: number }) {
+  return <span className="route-pips" aria-label={`${rate} of 5`}>{[1, 2, 3, 4, 5].map((i) => <b key={i} className={i <= rate ? "f" : ""} />)}</span>;
+}
+
+function needText(n: RouteNeed | undefined, numbers: boolean) {
+  if (!n) return "–";
+  return numbers && n.num && n.num !== n.say ? `${n.num} (${n.say})` : n.say;
+}
+
+// Where each step sits on the map: column (from 1) and how many columns it covers.
+function placed(r: ProcessRoute) {
+  let next = 1;
+  return r.steps.map((s) => {
+    const col = Math.max(s.col ?? next, next);
+    const span = Math.max(1, s.span ?? 1);
+    next = col + span;
+    return { col, span };
+  });
+}
+
+const CW = 150, BW = 132, BH = 50, LANE = 110, TOP = 28;
+
+function RouteMap({ r, sel, pick }: { r: Routes; sel: [number, number]; pick: (ri: number, si: number) => void }) {
+  const places = useMemo(() => r.list.map(placed), [r]);
+  const cols = Math.max(...places.map((p) => (p.length ? p[p.length - 1].col + p[p.length - 1].span - 1 : 1)));
+  const box = (ri: number, si: number) => {
+    const p = places[ri][si];
+    return { x: 10 + (p.col - 1) * CW, y: TOP + ri * LANE, w: BW + (p.span - 1) * CW };
+  };
+  const toResult = r.list.map((rt, i) => [rt, i] as const).filter(([rt]) => (rt.end ?? "result") === "result");
+  const resY = toResult.length ? TOP + (toResult.reduce((a, [, i]) => a + i, 0) / toResult.length) * LANE : TOP;
+  const resX = 10 + cols * CW + 30;
+  const thenX = resX + CW;
+  const width = (r.then ? thenX : resX) + BW + 10;
+  const height = TOP + (r.list.length - 1) * LANE + BH + 12;
+  const marker = (c: string, id: string) => (
+    <marker key={id} id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10z" fill={c} /></marker>
+  );
+  const end = (s: string) => { const [rid, n] = s.split("."); const ri = r.list.findIndex((x) => x.id === rid); return [ri, +n - 1] as const; };
+  return (
+    <div className="route-map">
+      <svg viewBox={`0 0 ${width} ${height}`} style={{ minWidth: Math.min(width, 900), maxWidth: width }} role="img" aria-label={`${r.title}: route map`}>
+        <defs>
+          {r.list.map((rt, i) => marker(colourOf(rt), `ra${i}`))}
+          {marker("var(--muted)", "ram")}
+        </defs>
+        {r.list.map((rt, ri) => {
+          const c = colourOf(rt);
+          const y = TOP + ri * LANE;
+          const last = box(ri, rt.steps.length - 1);
+          const toThen = rt.end === "then" && r.then;
+          return (
+            <g key={rt.id}>
+              <text x={10} y={y - 9} className="route-lane" style={{ fill: c }}>{ri + 1}  {rt.name}{rt.aka ? ` (${rt.aka})` : ""}</text>
+              {rt.steps.slice(1).map((_, si) => {
+                const a = box(ri, si), b = box(ri, si + 1);
+                return <path key={si} d={`M${a.x + a.w},${y + BH / 2} L${b.x - 2},${y + BH / 2}`} stroke={c} strokeWidth={2} fill="none" markerEnd={`url(#ra${ri})`} />;
+              })}
+              {toThen
+                ? <path d={`M${last.x + last.w},${y + BH / 2} Q${thenX + BW / 2},${y + BH / 2} ${thenX + BW / 2},${y > resY ? resY + BH + 2 : resY - 2}`} stroke={c} strokeWidth={2} fill="none" markerEnd={`url(#ra${ri})`} />
+                : <path d={`M${last.x + last.w},${y + BH / 2} C${resX - 20},${y + BH / 2} ${resX - 30},${resY + BH / 2} ${resX - 2},${resY + BH / 2}`} stroke={c} strokeWidth={2} fill="none" markerEnd={`url(#ra${ri})`} />}
+              {rt.steps.map((s, si) => {
+                const b = box(ri, si);
+                const on = sel[0] === ri && sel[1] === si;
+                return (
+                  <g key={si} className="route-step" role="button" tabIndex={0} aria-pressed={on} aria-label={`${rt.name}, step ${si + 1}: ${s.name}`}
+                    onClick={() => pick(ri, si)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(ri, si); } }}>
+                    <rect className={`route-box${on ? " on" : ""}`} x={b.x} y={y} width={b.w} height={BH} rx={8} />
+                    <rect x={b.x} y={y + 8} width={4} height={BH - 16} rx={2} fill={c} />
+                    <text x={b.x + 12} y={y + 21} className="route-name">{s.name}</text>
+                    {s.note ? <text x={b.x + 12} y={y + 38} className="route-note">{s.note}</text> : null}
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+        {(r.links ?? []).map((ln, i) => {
+          const [fr, fs] = end(ln.from), [tr, ts] = end(ln.to);
+          if (fr < 0 || tr < 0) return null;
+          const a = box(fr, fs), b = box(tr, ts);
+          const down = b.y > a.y;
+          const x1 = a.x + a.w / 2, y1 = down ? a.y + BH : a.y, x2 = b.x + b.w / 2, y2 = down ? b.y - 2 : b.y + BH + 2;
+          const cx = (x1 + x2) / 2 + (down ? -40 : 40), cy = (y1 + y2) / 2;
+          // the label sits a third of the way along, near where the line starts
+          const t = 0.33, u = 1 - t;
+          const lx = u * u * x1 + 2 * u * t * cx + t * t * x2, ly = u * u * y1 + 2 * u * t * cy + t * t * y2;
+          return (
+            <g key={i}>
+              <path d={`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`} stroke="var(--muted)" strokeWidth={1.6} strokeDasharray="5 4" fill="none" markerEnd="url(#ram)" />
+              <text x={lx + (x2 >= x1 ? 8 : -8)} y={ly + 4} textAnchor={x2 >= x1 ? "start" : "end"} className="route-note route-link">{ln.text}</text>
+            </g>
+          );
+        })}
+        {toResult.length ? (
+          <g>
+            <rect className="route-box end" x={resX} y={resY} width={BW} height={BH} rx={8} />
+            <text x={resX + 12} y={resY + 21} className="route-name">{r.result.name}</text>
+            {r.result.note ? <text x={resX + 12} y={resY + 38} className="route-note">{r.result.note}</text> : null}
+            {r.then ? <path d={`M${resX + BW},${resY + BH / 2} L${thenX - 2},${resY + BH / 2}`} stroke="var(--muted)" strokeWidth={2} markerEnd="url(#ram)" /> : null}
+          </g>
+        ) : null}
+        {r.then ? (
+          <g>
+            <rect className="route-box end" x={thenX} y={resY} width={BW} height={BH} rx={8} />
+            <text x={thenX + 12} y={resY + 21} className="route-name">{r.then.name}</text>
+            {r.then.note ? <text x={thenX + 12} y={resY + 38} className="route-note">{r.then.note}</text> : null}
+          </g>
+        ) : null}
+      </svg>
+    </div>
+  );
+}
+
+function StepPanel({ rt, si }: { rt: ProcessRoute; si: number }) {
+  const s = rt.steps[si];
+  if (!s) return null;
+  return (
+    <div className="card route-panel">
+      <div className="card-head">
+        <h3><span className="route-sw" style={{ background: colourOf(rt) }} />{s.name}</h3>
+        <span className="muted small">Step {si + 1} of {rt.steps.length} on the {rt.name.toLowerCase()} route</span>
+      </div>
+      {s.what ? <p className="route-plain small"><b>What happens:</b> {s.what}</p> : null}
+      <dl className="sector-how small">
+        {STEP_PARTS.map(([k, label]) => s[k] ? <div key={k}><dt>{label}</dt><dd>{String(s[k])}</dd></div> : null)}
+      </dl>
+      <p className="caption">Click another box in the map to change this panel.</p>
+    </div>
+  );
+}
+
+function Compare({ r, numbers }: { r: Routes; numbers: boolean }) {
+  const facts = Object.entries(r.fact_names).filter(([k]) => r.list.some((rt) => rt.facts?.[k]));
+  return (
+    <div className="card">
+      <h3>What each route needs</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table className="small route-compare">
+          <thead><tr><th />{r.list.map((rt) => <th key={rt.id}><span className="route-sw" style={{ background: colourOf(rt) }} />{rt.name}</th>)}</tr></thead>
+          <tbody>
+            {r.list.some((rt) => rt.share) ? (
+              <tr><td className="need">Share</td>{r.list.map((rt) => <td key={rt.id}>{rt.share ? <><b>{rt.share}</b> {rt.share_of}</> : "–"}</td>)}</tr>
+            ) : null}
+            {Object.entries(r.needs).map(([k, label]) => (
+              <tr key={k}><td className="need">{label}</td>
+                {r.list.map((rt) => { const n = rt.needs[k]; return <td key={rt.id}>{n ? <><Pips rate={n.rate} /> {needText(n, numbers)}</> : "–"}</td>; })}</tr>
+            ))}
+            {facts.map(([k, label]) => (
+              <tr key={k}><td className="need">{label}</td>{r.list.map((rt) => <td key={rt.id}>{rt.facts?.[k] ?? "–"}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="caption">Needs are per {r.per}. Dots compare the routes with each other, not with other sectors.{numbers ? "" : " Switch to With numbers to see the rough figures behind them."}</p>
+    </div>
+  );
+}
+
+function RouteCard({ rt, i, r, numbers }: { rt: ProcessRoute; i: number; r: Routes; numbers: boolean }) {
+  return (
+    <div className="card route-card" style={{ ["--c" as string]: colourOf(rt) }}>
+      <h3>{i + 1} · {rt.name} {rt.aka ? <span className="muted small">({rt.aka})</span> : null}</h3>
+      <p className="small ink-2 route-line">{rt.line}</p>
+      {rt.share ? <><div className="route-share">{rt.share}</div><div className="small muted">{rt.share_of}</div></> : null}
+      <h4>Needs, per {r.per}</h4>
+      {Object.entries(r.needs).map(([k, label]) => {
+        const n = rt.needs[k];
+        const bar = n?.tone === "good" ? "var(--good, #18794e)" : n?.tone === "bad" ? "var(--div-neg-3)" : "var(--c)";
+        return (
+          <div key={k} className="route-meter small">
+            <span>{label}</span>
+            <span className="track"><i style={{ width: `${(n?.rate ?? 0) * 20}%`, background: bar }} /></span>
+            <span className="v">{n ? (numbers ? n.num : n.say) : "–"}</span>
+          </div>
+        );
+      })}
+      {(rt.good?.length || rt.bad?.length) ? (
+        <div className="route-pc small">
+          <div className="p"><b>Good</b><ul>{(rt.good ?? []).map((g) => <li key={g}>{g}</li>)}</ul></div>
+          <div className="c"><b>Not so good</b><ul>{(rt.bad ?? []).map((g) => <li key={g}>{g}</li>)}</ul></div>
+        </div>
+      ) : null}
+      <details>
+        <summary className="small">The {rt.steps.length} steps</summary>
+        <ol className="route-steps small">
+          {rt.steps.map((s) => <li key={s.name}><b>{s.name}</b>{s.note ? ` (${s.note})` : ""}{s.what ? `: ${s.what}` : ""}</li>)}
+        </ol>
+      </details>
+    </div>
+  );
+}
+
+export default function SectorRoutes({ r, sector }: { r: Routes; sector: string }) {
+  const [view, setView] = useState<View>("map");
+  const [numbers, setNumbers] = useState(false);
+  const [sel, setSel] = useState<[number, number]>(() => {
+    const ri = Math.max(0, r.list.findIndex((rt) => rt.steps.some((s) => s.in || s.out)));
+    return [ri, Math.max(0, r.list[ri]?.steps.findIndex((s) => s.in || s.out) ?? 0)];
+  });
+  useEffect(() => {
+    setView(stored<View>(VIEW_KEY, "map", ["map", "cards"]));
+    setNumbers(stored(NUM_KEY, "0", ["0", "1"]) === "1");
+  }, []);
+  const pickView = (v: View) => { setView(v); keep(VIEW_KEY, v); };
+  const pickNumbers = (v: boolean) => { setNumbers(v); keep(NUM_KEY, v ? "1" : "0"); };
+  const ask = () => openAsk({
+    title: `${sector}: ${r.title.toLowerCase()}`,
+    parts: [
+      { key: "description", kind: "description", label: "In short", text: r.summary },
+      { key: "notes", kind: "notes", label: "The routes", text: r.list.map((rt) => [
+        `${rt.name}${rt.aka ? ` (${rt.aka})` : ""}: ${rt.line} ${rt.share ? `${rt.share} ${rt.share_of}.` : ""}`,
+        ...Object.entries(r.needs).map(([k, l]) => rt.needs[k] ? `  ${l}: ${rt.needs[k].num} (${rt.needs[k].say}) per ${r.per}` : ""),
+        ...Object.entries(rt.facts ?? {}).map(([k, v]) => `  ${r.fact_names[k] ?? k}: ${v}`),
+        `  Good: ${(rt.good ?? []).join("; ")}`, `  Not so good: ${(rt.bad ?? []).join("; ")}`,
+        `  Steps: ${rt.steps.map((s) => `${s.name}${s.what ? ` - ${s.what}` : ""}`).join(" | ")}`,
+      ].filter(Boolean).join("\n")).join("\n\n") },
+    ],
+  });
+  const [ri, si] = sel;
+  return (
+    <div className="card sector-routes">
+      <div className="card-head">
+        <h3>{r.title} <Help note="sectors_routes" /></h3>
+        <span className="chips-row small">
+          <span className="seg" role="group" aria-label="View">
+            <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => pickView("map")}>Map</button>
+            <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
+          </span>
+          <span className="seg" role="group" aria-label="Detail">
+            <button className={!numbers ? "on" : ""} aria-pressed={!numbers} onClick={() => pickNumbers(false)}>Simple</button>
+            <button className={numbers ? "on" : ""} aria-pressed={numbers} onClick={() => pickNumbers(true)}>With numbers</button>
+          </span>
+          <CardAsk onAsk={ask} />
+        </span>
+      </div>
+      <p className="route-plain small"><b>In short:</b> {r.summary}</p>
+      {view === "map" ? (
+        <>
+          <RouteMap r={r} sel={sel} pick={(a, b) => setSel([a, b])} />
+          <div className="route-legend small">
+            {r.list.map((rt) => <span key={rt.id}><i style={{ background: colourOf(rt) }} />{rt.name}{rt.share ? `, ${rt.share} ${rt.share_of}` : ""}</span>)}
+            {r.links?.length ? <span><i className="dash" />dashed: one route feeds another</span> : null}
+          </div>
+          <StepPanel rt={r.list[ri]} si={si} />
+          <Compare r={r} numbers={numbers} />
+        </>
+      ) : (
+        <div className="route-cards">
+          {r.list.map((rt, i) => <RouteCard key={rt.id} rt={rt} i={i} r={r} numbers={numbers} />)}
+        </div>
+      )}
+      {r.why?.length ? (
+        <>
+          <h4>Why the route matters</h4>
+          <div className="route-why small">{r.why.map((w) => <div key={w.title}><b>{w.title}</b>{w.text}</div>)}</div>
+        </>
+      ) : null}
+      {r.coming ? <><h4>Coming next</h4><p className="small ink-2" style={{ margin: 0 }}>{r.coming}</p></> : null}
+      <p className="caption">Rough, rounded figures, checked by hand; they vary a lot with the ore, the plant and where its power comes from.{r.sources ? ` Sources: ${r.sources}` : ""}</p>
+    </div>
+  );
+}

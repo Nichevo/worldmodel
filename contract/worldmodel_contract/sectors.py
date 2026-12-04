@@ -75,6 +75,67 @@ def price_ids(s: dict) -> list[str]:
     return [f"price_{p}" for p in s.get("prices", [])] + list(s.get("price_series", []))
 
 
+# Ways of making it (sector_routes.yaml): the rows of facts every route may give, in order.
+FACTS = {
+    "start": "Starts from", "chemicals": "Chemicals", "time": "How long it takes",
+    "recovered": "How much is recovered", "gives": "Also gives", "leaves": "Leaves behind",
+    "cost": "Cost to build", "where": "Where",
+}
+STEP_PARTS = ("in", "energy", "time", "out", "watch")
+
+
+@lru_cache
+def _routes() -> dict:
+    return catalogue._yaml("sector_routes.yaml") or {}
+
+
+def routes(sector_id: str) -> dict | None:
+    """The different ways a sector's product is made, with what each needs, or None."""
+    r = _routes().get(sector_id)
+    if not r:
+        return None
+    return {**r, "fact_names": FACTS}
+
+
+def _validate_routes() -> list[str]:
+    problems = []
+    for sid, r in _routes().items():
+        s = sector(sid)
+        if s is None:
+            problems.append(f"sector routes: {sid} is not a sector")
+            continue
+        if r.get("at") not in {st["id"] for st in s["stages"]}:
+            problems.append(f"sector routes: {sid} stage {r.get('at')} unknown")
+        needs = r.get("needs") or {}
+        ids = set()
+        steps: dict[str, int] = {}
+        for rt in r.get("list", []):
+            ids.add(rt["id"])
+            steps[rt["id"]] = len(rt.get("steps", []))
+            if rt.get("end", "result") not in ("result", "then"):
+                problems.append(f"sector routes: {sid}.{rt['id']} end must be result or then")
+            for k, v in (rt.get("needs") or {}).items():
+                if k not in needs:
+                    problems.append(f"sector routes: {sid}.{rt['id']} need {k} not in the sector's needs")
+                if not 0 <= int(v.get("rate", -1)) <= 5:
+                    problems.append(f"sector routes: {sid}.{rt['id']} need {k} rate must be 0 to 5")
+            for k in rt.get("facts") or {}:
+                if k not in FACTS:
+                    problems.append(f"sector routes: {sid}.{rt['id']} fact {k} unknown")
+            if not 1 <= int(rt.get("colour", 1)) <= 4:
+                problems.append(f"sector routes: {sid}.{rt['id']} colour must be 1 to 4")
+            for st in rt.get("steps", []):
+                extra = set(st) - {"name", "note", "what", "col", "span", *STEP_PARTS}
+                if extra:
+                    problems.append(f"sector routes: {sid}.{rt['id']} step {st.get('name')} has unknown parts {sorted(extra)}")
+        for ln in r.get("links", []):
+            for end in (ln["from"], ln["to"]):
+                rid, _, n = str(end).partition(".")
+                if rid not in ids or not n.isdigit() or not 1 <= int(n) <= steps[rid]:
+                    problems.append(f"sector routes: {sid} link end {end} unknown")
+    return problems
+
+
 def battery() -> dict:
     d = _data()
     return {"materials": d["battery_materials"], "sectors": d["battery_material_sectors"], "rules": d["battery_rules"]}
