@@ -212,10 +212,15 @@ def _build_and_log(allow_shrink: bool, record: dict, force: bool = True) -> None
     storage = monitor.storage_lines(p)
     with result.report.open("a", encoding="utf-8") as fh:
         fh.write("\n## Storage\n\n" + "\n".join(f"- {line}" for line in storage) + "\n")
+    # Series that shrank but went live anyway: To do and Data status list them as warnings.
+    shrank = [{"check_id": c.check_id, "detail": c.detail} for c in result.checks
+              if c.kind == "shrinkage" and c.status == "warn" and c.check_id.count(":") >= 2]
     _log(p, {**record, "status": "ok", "build_id": result.build_id, "checks": counts,
-             "sources": list(by_source.values())})
+             "sources": list(by_source.values()), **({"shrank": shrank} if shrank else {})})
     typer.echo(f"build {result.build_id} is live: {counts['pass']} checks passed, {counts['warn']} warnings, "
                f"{counts['skip']} skipped. Report: {result.report}")
+    for c in shrank[:8]:
+        typer.echo(f"  went live with fewer rows: {c['check_id'].split(':', 1)[1]}: {c['detail']}")
     for line in storage:
         typer.echo(line)
     _quality_after(p, result.path, result.build_id, record)

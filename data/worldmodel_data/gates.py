@@ -27,17 +27,20 @@ SPOT_CHECKS = Path(str(resources.files("worldmodel_data") / "spot_checks.csv"))
 
 # indicator -> minimum number of countries with an estimate in the latest estimate year
 COVERAGE = {"pop_total": 200, "tfr": 200, "life_expectancy": 200, "pop_by_age_sex": 200, "gdp_growth": 180}
-MAX_SHRINK = 0.10
+MAX_SHRINK = 0.10  # a series losing more than this share of its rows is reported (warns, the build goes ahead)
+BLOCK_SHRINK = 0.75  # losing more than this looks like a broken download: the build stops (unless accepted)
 # Indicators dropped on purpose: their rows disappearing only warns.
 RETIRED = {
     "map_earthquakes_per_m",  # earthquakes now count magnitude 6+ per year, with no per-million figure
 }
 # Series a source shrinks on purpose when its stage_version goes up (codes moved to another stage):
-# (source_id, stage_version) -> {indicator: why}. Only warns while the source's staged files are at
-# exactly that version, so the first build after the change passes and later shrinks fail as usual.
+# (source_id, from stage_version, marker indicator) -> {indicator: why}. Only warns while the source is
+# staged at that version or later AND the live build has not got the marker yet (the indicator the
+# change brought in), so the first build that takes the change passes, however many later stage_version
+# bumps came before it, and later shrinks fail as usual once a build with the marker is live.
 RESHAPED = {
-    ("baci", 4): {i: "LPG (HS 271112-271129) moved from natural gas to its own stage"
-                  for i in ("sx_natural_gas", "sxq_natural_gas", "sm_natural_gas", "smq_natural_gas")},
+    ("baci", 4, "sx_lpg"): {i: "LPG (HS 271112-271129) moved from natural gas to its own stage"
+                            for i in ("sx_natural_gas", "sxq_natural_gas", "sm_natural_gas", "smq_natural_gas")},
 }
 
 SOURCE_LINKS = {
@@ -113,11 +116,11 @@ def spot_checks(con) -> list[Check]:
 
 def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str] | frozenset[str] = frozenset(),
               stage_versions: dict[str, int] | None = None) -> list[Check]:
-    """Series that lost more than MAX_SHRINK of their rows since the live build. Sources in
+    """Series that lost more than MAX_SHRINK of their rows since the live build. They only warn (the
+    smaller data goes live and To do says so) unless one lost more than BLOCK_SHRINK, which looks like a
+    download cut short and stops the build. Sources in
     `shrink_ok` (left out of this build on purpose, or whose smaller download was accepted) only warn,
     and so do series RESHAPED at the stage_version the source is staged at (`stage_versions`)."""
-    reshaped = {(s, i): why for (s, v), ids in RESHAPED.items() if (stage_versions or {}).get(s) == v
-                for i, why in ids.items()}
     if previous is None:
         return [Check("shrinkage", "shrinkage", "skip", "no previous build to compare with")]
     now = dict(((s, i), n) for s, i, n in con.execute(
@@ -129,11 +132,16 @@ def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str
         prev_con.close()
     except duckdb.Error as exc:
         return [Check("shrinkage", "shrinkage", "warn", f"could not read previous build: {exc}")]
+    had = {i for _s, i in before}
+    reshaped = {(s, i): why for (s, v, marker), ids in RESHAPED.items()
+                if (stage_versions or {}).get(s, 0) >= v and marker not in had for i, why in ids.items()}
     out = []
     for key, n_before in sorted(before.items()):
         n_now = now.get(key, 0)
         if n_now < n_before * (1 - MAX_SHRINK):
-            status = "warn" if allow_shrink or key[0] in shrink_ok or key[1] in RETIRED or key in reshaped else "fail"
+            severe = n_now < n_before * (1 - BLOCK_SHRINK)
+            ok = allow_shrink or key[0] in shrink_ok or key[1] in RETIRED or key in reshaped
+            status = "fail" if severe and not ok else "warn"
             why = f" (expected: {reshaped[key]})" if key in reshaped else ""
             out.append(Check(f"shrinkage:{key[0]}:{key[1]}", "shrinkage", status,
                              f"{n_before:,} rows before, {n_now:,} now{why}"))

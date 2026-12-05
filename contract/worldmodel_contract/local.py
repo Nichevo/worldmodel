@@ -20,7 +20,7 @@ import json
 import os
 import re
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 GB = 1024 ** 3
@@ -905,16 +905,22 @@ CHECK_MEANINGS = (
     ("dbt:", "A warehouse step failed", "One of the steps that builds the warehouse tables stopped with an error."),
     ("coverage:", "Too few countries", "An indicator covers far fewer countries than expected."),
     ("shrinkage", "A source lost many rows",
-     "Compared with the last good build, a source or indicator lost a large share of its rows; often a download "
-     "cut short or a file whose layout changed."),
+     "Compared with the last good build, a source lost more than three quarters of the rows for some indicators; "
+     "often a download cut short or a file whose layout changed. Smaller drops only warn."),
     ("spot:", "Known value does not match", "A value checked against its published figure no longer matches."),
     ("whatif:", "Population model check failed", "The population what-if model no longer reproduces the UN figures."),
 )
 AFTER_FAILED_BUILD = ("Nothing changed in the app: it keeps the last good data. Copy the details and send them "
                       "in the project thread to get it fixed.")
-AFTER_SHRINK = ("Nothing changed in the app: it keeps the last good data, and every build stops on this. If the "
-                "source really publishes less now, accept the smaller source and the next build goes ahead; otherwise "
-                "copy the details and send them in the project thread to get it fixed.")
+AFTER_SHRINK = ("Nothing changed in the app: it keeps the last good data. A drop this large (over three quarters of "
+                "the rows) usually means a download cut short, so the build stops on it. If the source really "
+                "publishes this little now, accept the smaller source and the next build goes ahead; otherwise copy "
+                "the details and send them in the project thread to get it fixed.")
+WARNING_DAYS = 14
+SHRANK_EXPLAIN = ("Compared with the build before, a source lost more than a tenth of the rows for some indicators. "
+                  "The build went ahead with the smaller data: usually the source now publishes less.")
+AFTER_SHRANK = ("Nothing is stopped. If the drop looks wrong (a download cut short), copy the details and send them "
+                "in the project thread; the earlier figures can be fetched again.")
 AFTER_FAILED_FETCH = ("The source kept its previous data and the rest of the refresh went ahead. If it keeps "
                       "happening, copy the details and send them in the project thread.")
 
@@ -1030,6 +1036,19 @@ def problems(root: Path | None = None) -> list[dict]:
             continue
         if run.get("status") == "ok":
             builds.append((when, set()))
+            shrunk_ok: dict[str, list[dict]] = {}
+            for f in run.get("shrank") or []:
+                parts = (f.get("check_id") or "").split(":")
+                if len(parts) >= 3:
+                    shrunk_ok.setdefault(parts[1], []).append(f)
+            for sid, fs in shrunk_ok.items():
+                # Went live with fewer rows: worth a look, but nothing is stopped.
+                name = names.get(sid, sid)
+                lines = [f"{f['check_id'].split(':', 2)[2]}: {f.get('detail') or ''}" for f in fs]
+                summary = lines[0] if len(lines) == 1 else f"{len(lines)} indicators, e.g. {lines[0]}"
+                note(f"shrank:{sid}", when, run, kind="warning", check_id=f"shrinkage:{sid}", source_id=sid,
+                     source_name=name, title=f"{name} has fewer rows now", explain=SHRANK_EXPLAIN,
+                     todo=AFTER_SHRANK, summary=f"{name} ({sid}): {summary}", examples=lines[:12])
             continue
         if run.get("status") != "failed":
             continue
@@ -1065,7 +1084,12 @@ def problems(root: Path | None = None) -> list[dict]:
             keys.add(f"check:shrinkage:{sid}")
         builds.append((when, keys))
 
+    recent = (datetime.now(timezone.utc) - timedelta(days=WARNING_DAYS)).isoformat()
     for p in found.values():
+        if p["kind"] == "warning":  # nothing to fix: shown for a while (or until marked done on To do)
+            p["fixed_at"], p["open"], p["in_a_row"] = None, p["last_seen"] >= recent, 1
+            p.pop("runs")
+            continue
         # Each later attempt either shows the problem again or shows it gone; a build stops
         # on every failing check at once, so one failing on something else still clears it.
         if p["kind"] == "fetch":

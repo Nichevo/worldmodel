@@ -201,3 +201,21 @@ def test_an_accepted_smaller_download_only_lets_that_vintage_through(tmp_path):
     m = lambda v: SimpleNamespace(source_id="wherenext", vintage=v)  # noqa: E731
     assert accepted_shrinks(home, [m("2026-11+1"), m("2026-12+1")]) == {"wherenext"}
     assert accepted_shrinks(home, [m("2026-12+1"), m("2027-01+1")]) == set()  # shrank again later: stops again
+
+
+def test_a_smaller_series_warns_and_only_a_collapse_stops_the_build(tmp_path):
+    """43 -> 33 rows (a source publishing less) goes live with a warning; 4,737 -> 592 (a download
+    cut short) still stops the build."""
+    from worldmodel_data import gates
+
+    prev = tmp_path / "prev.duckdb"
+    with duckdb.connect(str(prev)) as c:
+        c.execute("CREATE TABLE series AS SELECT 'wherenext' AS source_id, 'wn_pay' AS indicator_id FROM range(43) "
+                  "UNION ALL SELECT 'world_bank_wdi', 'tax' FROM range(4737)")
+    now = duckdb.connect()
+    now.execute("CREATE TABLE series AS SELECT 'wherenext' AS source_id, 'wn_pay' AS indicator_id FROM range(33) "
+                "UNION ALL SELECT 'world_bank_wdi', 'tax' FROM range(592)")
+    got = {c.check_id: c.status for c in gates.shrinkage(now, prev, allow_shrink=False)}
+    assert got == {"shrinkage:wherenext:wn_pay": "warn", "shrinkage:world_bank_wdi:tax": "fail"}
+    accepted = {c.check_id: c.status for c in gates.shrinkage(now, prev, allow_shrink=False, shrink_ok={"world_bank_wdi"})}
+    assert accepted["shrinkage:world_bank_wdi:tax"] == "warn"

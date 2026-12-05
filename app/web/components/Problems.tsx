@@ -21,7 +21,7 @@ function repeats(p: Problem): string {
 // A ready-to-paste summary for the project thread.
 function details(p: Problem): string {
   return [
-    `${p.title} (${p.kind === "fetch" ? "download" : p.kind === "check" ? "validation check" : "build"})`,
+    `${p.title} (${p.kind === "fetch" ? "download" : p.kind === "check" ? "validation check" : p.kind === "warning" ? "warning, nothing stopped" : "build"})`,
     p.source_id ? `Source: ${p.source_name && p.source_name !== p.source_id ? `${p.source_name} (${p.source_id})` : p.source_id}` : "",
     p.check_id ? `Check: ${p.check_id}` : "",
     `Detail: ${p.summary}`,
@@ -39,7 +39,7 @@ function ProblemItem({ p }: { p: Problem }) {
       <div className="problem-head">
         <b>{p.title}</b>
         {p.times > 1 && <span className="status warn">{p.times}×</span>}
-        <span className="muted small">{p.kind === "fetch" ? "Download" : p.kind === "check" ? "Validation check" : "Build"}</span>
+        <span className="muted small">{p.kind === "fetch" ? "Download" : p.kind === "check" ? "Validation check" : p.kind === "warning" ? "Warning" : "Build"}</span>
       </div>
       <p className="small" style={{ margin: "4px 0" }}>{p.explain}</p>
       {p.summary && p.summary !== p.explain && <p className="small" style={{ margin: "4px 0" }}><code>{p.summary}</code></p>}
@@ -105,7 +105,7 @@ function writeSeen(keys: string[]) {
 // Open problems not yet hidden or seen on Data status (the top menu's dot on the compact map page).
 export async function freshProblems(): Promise<Problem[]> {
   const seen = readSeen();
-  return (await api.problems()).filter((p) => p.open && !seen.includes(p.key));
+  return (await api.problems()).filter((p) => p.open && p.kind !== "warning" && !seen.includes(p.key));
 }
 
 // The compact map page shows each new problem's notice once, then leaves a dot on the Data menu.
@@ -126,7 +126,7 @@ export function ProblemBanner() {
   useEffect(() => {
     if (!s.problem_banner) return;
     api.problems().then((l) => {
-      const now = l.filter((p) => p.open);
+      const now = l.filter((p) => p.open && p.kind !== "warning");  // warnings stop nothing: Data status lists them
       const keys = new Set(now.map((p) => p.key));
       // Data status lists them all, so being there counts as having seen them.
       const kept = path === "/data" ? [...keys] : readSeen().filter((k) => keys.has(k));

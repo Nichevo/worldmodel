@@ -12,7 +12,7 @@ import { InboxCard, JobPanel, KeyInput, useJob } from "@/components/Upkeep";
 // here, marked done (hidden until it changes), snoozed, or its source switched off.
 
 const KIND_TEXT: Record<TodoItem["kind"], string> = {
-  inbox: "Choose a source", load: "Ready to load", download: "Save a file", failing: "Failing", check: "A check failed",
+  inbox: "Choose a source", load: "Ready to load", download: "Save a file", failing: "Failing", check: "A check failed", warning: "Worth a look",
   key: "Add a key", form: "Fill in a form", wish: "Wanted as a source",
 };
 
@@ -105,7 +105,7 @@ function Item({ it, busy, start, mark, switchOff, reload }: {
           title="Opens the page and watches Downloads and the inbox; the file is filed and loaded when it lands">Get it</button>}
         {it.button === "load" && <button className="small" disabled={busy} onClick={() => start("load", [it.source_id!])}>Load it now</button>}
         {it.button === "refresh" && <button className="small" disabled={busy} onClick={() => start("refresh", [it.source_id!])}>Try again now</button>}
-        {it.kind === "check" && <button className="link small" onClick={() => navigator.clipboard?.writeText(
+        {(it.kind === "check" || it.kind === "warning") && <button className="link small" onClick={() => navigator.clipboard?.writeText(
           [`${KIND_TEXT[it.kind]}: ${it.title}`, it.source_id ? `Source: ${it.source_id}` : "", it.why,
             it.times && it.times > 1 ? `${it.times} refreshes in a row` : ""].filter(Boolean).join("\n")).then(() => toast("Copied"))}>Copy details</button>}
         {it.button === "accept_shrink" && <button className="small" disabled={busy}
