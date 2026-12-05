@@ -1029,3 +1029,581 @@ sectors:
       - {title: "Diesel price spike", level: med, text: "Trucks move about 90% of NZ freight; costs flow straight into shop prices.", sectors: [oil]}
     jobs: "Millions in making and driving."
     emissions: "Heavy trucks are about a quarter of road transport CO₂."
+  wheat:
+    what: "The grain for bread, noodles, pasta and biscuits; about 800 million tonnes a year, a quarter of it traded."
+    why: "Wheat feeds about a fifth of the world's calories; when Black Sea exports stopped in 2022 prices jumped and poorer importers struggled."
+    who: "China and India grow the most but eat it at home; Russia is the biggest exporter, then the EU, Canada, Australia and the US."
+    nz: "New Zealand grows some wheat (mostly Canterbury, much for feed) and imports most milling wheat for bread from Australia."
+    terms:
+      - {term: "milling wheat", text: "Wheat with enough protein to make good bread flour; lower grades go to animal feed."}
+    scale:
+      - "A loaf of bread holds about 400-500 g of wheat; the wheat is only about a tenth of a supermarket loaf's price."
+    needs:
+      - {name: "Nitrogen fertiliser", sector: fertilizer_n}
+      - {name: "Diesel", sector: oil}
+      - {name: "Farm machinery", sector: machinery}
+    into:
+      - {name: "Flour, bread and noodles"}
+      - {name: "Animal feed", sector: barley_feed}
+    whatif:
+      - {title: "Black Sea ports close", level: high, text: "Russia and Ukraine together ship about a quarter of world wheat exports; in 2022 prices rose by about half for months."}
+      - {title: "Drought in Australia", level: med, text: "Australia is NZ's main wheat supplier; a poor harvest lifts NZ flour and bread prices."}
+    jobs: "Hundreds of millions of farmers grow it, most on small farms in Asia."
+    emissions: "Mostly from fertiliser and diesel; lower than meat per calorie."
+  rice:
+    what: "The staple grain for over half the world's people; about 520 million tonnes a year, only about a tenth traded."
+    why: "Because so little is traded, one exporter's ban can swing world prices; India's 2023 export limits did."
+    who: "China and India grow over half; India is the biggest exporter (about 40%), then Thailand, Vietnam and Pakistan."
+    nz: "New Zealand grows no rice and imports it, mostly from Thailand, Australia, Vietnam and India."
+    terms:
+      - {term: "paddy", text: "A flooded rice field, and rice still in its husk."}
+    needs:
+      - {name: "Water", note: "flooded fields"}
+      - {name: "Nitrogen fertiliser", sector: fertilizer_n}
+    into:
+      - {name: "Food"}
+    whatif:
+      - {title: "India bans exports", level: high, text: "India restricted rice exports in 2022-24; prices hit 15-year highs and import-dependent countries in Africa and Asia were hit hardest."}
+    jobs: "About 150 million farm households."
+    emissions: "Flooded paddies give off methane: about 10% of farm emissions worldwide."
+  maize:
+    what: "Corn: mostly fed to animals or made into ethanol and starch; about 1.2 billion tonnes a year, the biggest crop by weight."
+    why: "It is the main feed for pigs, chickens and cattle, so its price moves meat prices."
+    who: "The US and China grow the most; the US, Brazil, Argentina and Ukraine export the most."
+    nz: "New Zealand grows maize mostly for silage and grain to feed dairy cows and chickens."
+    terms:
+      - {term: "silage", text: "Green crops chopped and stored airtight so they keep as winter animal feed."}
+      - {term: "ethanol", text: "Alcohol made from crops like maize and sugar cane, blended into petrol."}
+    needs:
+      - {name: "Nitrogen fertiliser", sector: fertilizer_n}
+      - {name: "Seed and herbicides", sector: chemicals}
+    into:
+      - {name: "Animal feed", sector: barley_feed}
+      - {name: "Chicken and pork", sector: poultry}
+      - {name: "Ethanol fuel", sector: oil}
+    whatif:
+      - {title: "US drought", level: med, text: "The 2012 US drought lifted maize prices to records and fed through to meat prices worldwide."}
+    jobs: "Many millions of farmers."
+    emissions: "Mostly fertiliser."
+  soybeans:
+    what: "A bean crushed into oil (cooking, food) and meal (high-protein animal feed); about 400 million tonnes a year."
+    why: "China imports about 60% of all traded soybeans to feed its pigs; trade fights between the US and China move the whole market."
+    who: "Brazil grows about 40% and exports the most; the US and Argentina follow."
+    nz: "New Zealand grows almost none; it imports soybean meal for chicken and pig feed, and soybean oil."
+    terms:
+      - {term: "crush", text: "Pressing soybeans into oil (about 20%) and meal (about 80%)."}
+    needs:
+      - {name: "Land, sometimes cleared forest"}
+      - {name: "Phosphate and potash", sector: fertilizer_p}
+    into:
+      - {name: "Animal feed", sector: barley_feed}
+      - {name: "Chicken and pork", sector: poultry}
+      - {name: "Cooking oil and biodiesel", sector: palm_oil}
+    whatif:
+      - {title: "US-China trade war", level: med, text: "In 2018 and again in 2025 China switched to Brazilian beans; US farmers lost their biggest buyer."}
+    jobs: "Large mechanised farms; fewer jobs per tonne than most crops."
+    emissions: "High where forest or savanna is cleared for it (Brazil's Cerrado)."
+  palm_oil:
+    what: "The most-used vegetable oil: in about half of packaged supermarket goods, cooking oil, soap and biodiesel; about 80 million tonnes a year."
+    why: "It gives far more oil per hectare than other crops, but plantations have replaced rainforest in Indonesia and Malaysia."
+    who: "Indonesia and Malaysia make about 85%."
+    nz: "New Zealand imports palm oil in foods and is one of the world's biggest importers of palm kernel expeller (PKE), about 2 million tonnes a year fed to dairy cows."
+    terms:
+      - {term: "PKE", text: "Palm kernel expeller: the leftover after pressing oil from palm kernels; used as cattle feed."}
+      - {term: "RSPO", text: "Roundtable on Sustainable Palm Oil: a certification that a plantation meets set rules."}
+    into:
+      - {name: "Packaged food"}
+      - {name: "Dairy cow feed (PKE)", sector: dairy}
+      - {name: "Biodiesel", sector: oil}
+    whatif:
+      - {title: "Indonesia bans exports", level: med, text: "In April 2022 Indonesia banned exports for three weeks; world vegetable oil prices hit records."}
+    jobs: "About 4-5 million in Indonesia and Malaysia, many smallholders."
+    emissions: "High where peat forest is cleared; low on old plantation land."
+  sugar:
+    what: "Sugar from sugar cane (about 80%) and sugar beet; about 180 million tonnes a year, also made into ethanol."
+    why: "Brazil can switch cane between sugar and ethanol, so oil prices move sugar prices."
+    who: "Brazil makes about a fifth and exports about half of all traded sugar; India and Thailand follow."
+    nz: "New Zealand grows no sugar; NZ Sugar at Chelsea in Auckland refines raw cane sugar from Australia."
+    terms:
+      - {term: "raw sugar", text: "Brown sugar crystals from the mill, refined into white sugar near where it is used."}
+    needs:
+      - {name: "Water and fertiliser", sector: fertilizer_n}
+    into:
+      - {name: "Food and drinks"}
+      - {name: "Ethanol fuel", sector: oil}
+    whatif:
+      - {title: "India limits exports", level: med, text: "India has capped sugar exports since 2022 to keep prices down at home."}
+    jobs: "Millions of cane cutters and farmers, many seasonal."
+    emissions: "Moderate; cane burning before harvest pollutes the air."
+  coffee:
+    what: "Roasted beans from two species: arabica (about 60%, milder) and robusta (stronger, cheaper); about 10 million tonnes a year."
+    why: "Coffee grows only in the tropics and is very sensitive to weather; prices roughly doubled in 2024-25 after poor harvests."
+    who: "Brazil grows about 35-40%, Vietnam (mostly robusta) about 17%, then Colombia, Indonesia and Ethiopia."
+    nz: "New Zealand grows none; it imports green beans and roasts them locally, a big café industry."
+    terms:
+      - {term: "arabica", text: "The main coffee species, grown at higher altitudes; smoother taste."}
+      - {term: "green beans", text: "Unroasted coffee beans, the form coffee is traded in."}
+    price:
+      title: "What's in the price of a flat white in New Zealand"
+      total: "at about NZ$6"
+      parts:
+        - {name: "Coffee beans (about 18 g)", value: "~NZ$0.50", share: 8}
+        - {name: "Milk", value: "~NZ$0.40", share: 7}
+        - {name: "Cup, lid and sugar", value: "~NZ$0.25", share: 4}
+        - {name: "Staff wages", value: "~NZ$2.00", share: 33}
+        - {name: "Rent, power and other costs", value: "~NZ$1.50", share: 25}
+        - {name: "GST", value: "~NZ$0.78", share: 13}
+        - {name: "Café's profit", value: "~NZ$0.57", share: 10}
+      note: "The grower gets a few cents of each cup, so even doubled bean prices add only about 50 cents."
+      source: "Rough, from café cost breakdowns, 2025."
+    into:
+      - {name: "Cafés and supermarkets"}
+    whatif:
+      - {title: "Frost or drought in Brazil", level: med, text: "Brazil's 2021 frost and later droughts sent prices to records."}
+      - {title: "EU deforestation rule", level: low, text: "From 2025-26 coffee sold in the EU must be proven not to come from cleared forest; small growers may be shut out."}
+    jobs: "About 12.5 million farms, mostly small."
+    emissions: "Moderate per cup; milk often emits more than the coffee."
+  cocoa:
+    what: "The beans that make chocolate, cocoa powder and cocoa butter; about 5 million tonnes a year."
+    why: "Two countries grow about 60%, and disease and bad weather there tripled prices in 2024."
+    who: "Côte d'Ivoire and Ghana grow about 60%, then Ecuador, Cameroon and Nigeria. Grinding is in the Netherlands, Côte d'Ivoire, Malaysia and the US."
+    nz: "New Zealand grows none; Whittaker's in Porirua is a well-known chocolate maker using imported beans and paste."
+    terms:
+      - {term: "swollen shoot", text: "A virus disease killing cocoa trees in West Africa; infected trees must be cut down."}
+    into:
+      - {name: "Chocolate and confectionery"}
+    whatif:
+      - {title: "Another bad West African harvest", level: high, text: "Prices rose about threefold in 2024; chocolate bars got smaller and dearer, including in NZ."}
+    jobs: "About 5-6 million smallholder farmers."
+    emissions: "High where forest is cleared for new farms."
+  beef:
+    what: "Meat from cattle; about 60 million tonnes a year."
+    why: "Cattle use a lot of land and give off methane, but beef is a major export for New Zealand, Brazil and Australia."
+    who: "The US, Brazil and China produce the most; Brazil, Australia, the US and India (buffalo) export the most."
+    nz: "New Zealand exports about 80% of the beef it produces, much of it lean manufacturing beef for US burgers, plus China; worth about NZ$4-5 billion a year."
+    terms:
+      - {term: "manufacturing beef", text: "Lean trimmings, mostly from grass-fed cows, mixed with fattier beef for burgers."}
+      - {term: "methane", text: "A gas cows burp out; it warms the climate strongly but breaks down in about 12 years."}
+    needs:
+      - {name: "Pasture and feed", sector: barley_feed}
+      - {name: "Fertiliser", sector: fertilizer_n}
+    into:
+      - {name: "Meat for shops and restaurants"}
+      - {name: "Hides for leather", sector: cotton}
+    whatif:
+      - {title: "US tariffs on NZ beef", level: med, text: "The US is NZ's biggest beef market; a 10-15% tariff raises prices for US burger makers and squeezes NZ farm returns."}
+      - {title: "Foot-and-mouth disease reaches NZ", level: high, text: "Exports of beef, lamb and dairy would stop at once; Treasury estimates losses in the tens of billions.", sectors: [dairy, sheep]}
+    jobs: "Meat processing is one of NZ's biggest manufacturing employers, about 25,000 people."
+    emissions: "Beef has the highest emissions per kg of any common food; NZ grass-fed beef is lower than most."
+  sheep:
+    what: "Lamb and mutton meat, and wool."
+    why: "New Zealand and Australia supply most of the world's traded sheep meat; wool prices have been low for years as synthetics took over."
+    who: "China has the most sheep and eats most of its own meat; Australia and New Zealand export the most lamb; China buys most wool."
+    nz: "About 23 million sheep, down from 70 million in 1982. Lamb exports are worth about NZ$3-4 billion, mostly to China, the UK, EU and US. Most NZ wool is coarse 'strong wool' for carpets."
+    terms:
+      - {term: "strong wool", text: "Coarse wool (over about 30 microns) used in carpets and insulation; worth far less than fine merino."}
+      - {term: "merino", text: "A breed with very fine, soft wool, grown in NZ's high country."}
+    into:
+      - {name: "Meat"}
+      - {name: "Carpets, clothing and insulation", sector: cotton}
+    whatif:
+      - {title: "China cuts lamb buying", level: med, text: "China takes about 40% of NZ sheep meat; a slowdown there lowers farm-gate prices."}
+    jobs: "Sheep and beef farms employ tens of thousands in NZ."
+    emissions: "Mostly methane from the animals."
+  dairy:
+    what: "Milk and what is made from it: milk powder, butter, cheese, cream and proteins."
+    why: "Dairy is New Zealand's biggest export (about NZ$25-26 billion), and NZ sets the world price at the Global Dairy Trade auction."
+    who: "India makes the most milk but uses it at home; New Zealand, the EU and the US export the most. NZ makes about 3% of the world's milk but about 30% of traded dairy."
+    nz: "About 4.7 million dairy cows make about 20 billion litres of milk a year, about 95% exported; Fonterra collects about four fifths."
+    terms:
+      - {term: "milk solids", text: "The fat and protein in milk; NZ farmers are paid per kg of milk solids."}
+      - {term: "GDT", text: "Global Dairy Trade: Fonterra's online auction every two weeks that sets world dairy prices."}
+      - {term: "WMP", text: "Whole milk powder, NZ's main dairy export, mostly to China and Southeast Asia."}
+    scale:
+      - "A dairy cow in NZ gives about 4,300 litres a year."
+    needs:
+      - {name: "Pasture, PKE and feed", sector: palm_oil}
+      - {name: "Nitrogen fertiliser", sector: fertilizer_n}
+      - {name: "Electricity and gas", sector: gas, note: "drying milk into powder"}
+    into:
+      - {name: "Milk powder, butter and cheese"}
+      - {name: "Infant formula", sector: infant_formula}
+    whatif:
+      - {title: "China buys less milk powder", level: high, text: "China takes about a third of NZ dairy exports; a slowdown there lowers the price Fonterra pays every NZ farmer."}
+      - {title: "Foot-and-mouth disease reaches NZ", level: high, text: "Dairy exports would halt immediately.", sectors: [beef, sheep]}
+    jobs: "About 40,000 people on farms and in processing."
+    emissions: "Dairy cattle are the largest single source of NZ's greenhouse gases (methane and nitrous oxide)."
+  fish:
+    what: "Wild-caught and farmed fish and seafood; about 185 million tonnes a year, now more farmed than wild for food."
+    why: "Over a third of wild stocks are overfished, so growth comes from fish farms, mostly in Asia."
+    who: "China catches and farms the most by far; Indonesia, India, Peru, Vietnam, Norway (salmon) follow. Norway and China export the most."
+    nz: "New Zealand's quota management system (since 1986) limits catches; seafood exports are about NZ$2 billion (hoki, rock lobster, mussels, King salmon, squid)."
+    terms:
+      - {term: "aquaculture", text: "Farming fish, shellfish or seaweed."}
+      - {term: "quota", text: "A share of the allowed catch of a fish species that a company owns or leases."}
+    into:
+      - {name: "Food"}
+      - {name: "Fishmeal for fish farms and pigs", sector: barley_feed}
+    whatif:
+      - {title: "El Niño off Peru", level: med, text: "Anchovy catches collapse, so fishmeal and farmed fish feed get dearer."}
+    jobs: "About 60 million people worldwide."
+    emissions: "Fishing boats' diesel and bottom trawling's damage to the seabed."
+  fruit:
+    what: "Kiwifruit, apples and avocados: New Zealand's main fruit exports, shown against world trade."
+    why: "Fruit exports depend on brands, varieties and fast shipping; NZ sells in the Northern Hemisphere off-season."
+    who: "China grows the most kiwifruit and apples; New Zealand exports the most kiwifruit; Mexico dominates avocados."
+    nz: "Zespri kiwifruit exports are about NZ$3.5-4 billion a year, NZ's biggest horticulture export; apples about NZ$1 billion; avocados mostly to Australia and Asia."
+    terms:
+      - {term: "SunGold", text: "Zespri's gold kiwifruit variety, now more valuable than green."}
+      - {term: "Psa", text: "A bacterial disease that devastated NZ kiwifruit vines in 2010; growers replanted with resistant SunGold."}
+    needs:
+      - {name: "Seasonal workers", note: "RSE scheme from the Pacific"}
+      - {name: "Cool chain shipping", sector: ships}
+    into:
+      - {name: "Supermarkets in Asia, Europe and the US"}
+    whatif:
+      - {title: "A new disease or pest", level: high, text: "Psa in 2010 cost the kiwifruit industry about NZ$900 million; a fruit fly find closes export markets."}
+    jobs: "About 30,000 in kiwifruit including seasonal workers."
+    emissions: "Shipping and cool stores; low per kg."
+  forestry:
+    what: "Logs, sawn timber, wood pulp and paper."
+    why: "Planted forests store carbon and supply building timber; China buys most of the world's traded logs."
+    who: "The US, Canada, Russia, Brazil and China cut the most wood; New Zealand is the biggest exporter of softwood logs."
+    nz: "About 1.8 million hectares of mostly radiata pine. Forestry exports are about NZ$5-6 billion, over half as raw logs to China; pulp mills at Kinleith and Kawerau."
+    terms:
+      - {term: "radiata pine", text: "The Californian pine that makes up about 90% of NZ's planted forests; it grows fast here."}
+      - {term: "roundwood", text: "Logs as cut, before sawing."}
+      - {term: "carbon credits", text: "NZ Units earned under the ETS for carbon stored by growing forests."}
+    into:
+      - {name: "Building timber"}
+      - {name: "Paper and packaging"}
+      - {name: "Textiles (viscose, lyocell)", sector: cotton}
+    whatif:
+      - {title: "China's building slump", level: high, text: "China buys most NZ logs; when its housing slowed in 2023-24 log prices fell and NZ forestry jobs were cut."}
+    jobs: "About 35,000 in NZ forestry and wood processing."
+    emissions: "Growing forests absorb CO₂; harvest and slash after storms cause damage (as in Tairāwhiti in 2023)."
+  poultry:
+    what: "Chicken and other bird meat (about 140 million tonnes a year) and eggs."
+    why: "Chicken is the fastest-growing and cheapest meat; bird flu outbreaks can wipe out flocks and send egg prices soaring."
+    who: "The US, Brazil and China produce the most; Brazil and the US export the most."
+    nz: "New Zealand produces nearly all its own chicken and eggs (Tegel, Inghams); cages for laying hens were banned from 2023, causing an egg shortage."
+    terms:
+      - {term: "bird flu", text: "Highly pathogenic avian influenza (H5N1, H7N6): kills poultry and wild birds; NZ had its first H7N6 outbreak in 2024."}
+    needs:
+      - {name: "Maize and soybean feed", sector: soybeans}
+    into:
+      - {name: "Food"}
+    whatif:
+      - {title: "Bird flu spreads in NZ", level: med, text: "Whole flocks are culled; egg prices rise, as happened in the US in 2022-25."}
+    jobs: "Millions worldwide."
+    emissions: "Lowest of the common meats per kg."
+  pork:
+    what: "Pig meat; about 115 million tonnes a year, the most-eaten meat in China and Europe."
+    why: "African swine fever killed about a quarter of the world's pigs in 2018-20, mostly in China."
+    who: "China produces about half; the EU, the US and Brazil export the most."
+    nz: "New Zealand produces about 40% of the pork it eats; the rest (mostly bacon and ham meat) is imported from the EU, US and Canada."
+    terms:
+      - {term: "African swine fever", text: "A deadly pig virus with no approved vaccine in most countries; harmless to people."}
+    needs:
+      - {name: "Maize and soybean feed", sector: maize}
+    into:
+      - {name: "Food"}
+    whatif:
+      - {title: "African swine fever in the EU or US", level: med, text: "Exports from the affected area stop; NZ ham and bacon prices would rise."}
+    jobs: "Millions worldwide."
+    emissions: "Between chicken and beef."
+  wine:
+    what: "Wine and the grapes it is made from; about 230 million hectolitres a year."
+    why: "World wine drinking is falling, but New Zealand sauvignon blanc commands premium prices."
+    who: "Italy, France and Spain make about half; France and Italy export the most by value."
+    nz: "Wine exports are about NZ$2.3-2.5 billion, about 85% sauvignon blanc, mostly from Marlborough, mostly to the US, UK and Australia."
+    terms:
+      - {term: "vintage", text: "The year the grapes were picked, and a season's harvest."}
+      - {term: "bulk wine", text: "Wine shipped in large tanks and bottled overseas, cheaper to ship."}
+    needs:
+      - {name: "Glass bottles", sector: glass}
+      - {name: "Seasonal workers"}
+    into:
+      - {name: "Shops and restaurants"}
+    whatif:
+      - {title: "US tariffs on NZ wine", level: med, text: "The US is NZ's biggest wine market; a 15% tariff from 2025 squeezes margins."}
+      - {title: "Frost in Marlborough", level: med, text: "A bad frost can cut the vintage by a fifth or more."}
+    jobs: "About 25,000 in NZ wine including vineyards."
+    emissions: "Glass bottles and shipping are most of it."
+  tea:
+    what: "Dried leaves of the tea plant, black or green; about 6.5 million tonnes a year."
+    why: "Tea is picked by hand on estates where wages are very low."
+    who: "China and India grow most; Kenya is the biggest exporter, then China and Sri Lanka."
+    nz: "Zealong in Waikato is NZ's only commercial tea grower; nearly all tea is imported."
+    into:
+      - {name: "Drinks"}
+    whatif:
+      - {title: "Drought in Kenya", level: low, text: "Prices for black tea rise."}
+    jobs: "About 13 million workers, many women on estates."
+    emissions: "Low."
+  cotton:
+    what: "Cotton fibre spun into yarn, woven into cloth and sewn into clothing; also how most clothes are made, cotton or not."
+    why: "Clothing is labour-hungry, so it moves to the cheapest places; fast fashion means about 100 billion garments a year."
+    who: "China, India, Brazil and the US grow most cotton; China, Bangladesh and Vietnam sew most clothes."
+    nz: "New Zealand grows no cotton and imports nearly all its clothing; a few firms make merino and wool clothing (Icebreaker, Allbirds, now mostly made overseas)."
+    terms:
+      - {term: "fast fashion", text: "Cheap clothes made quickly to follow trends, worn briefly and thrown away."}
+      - {term: "polyester", text: "A plastic fibre, now over half of all clothing fibre."}
+    needs:
+      - {name: "Water and pesticides", sector: chemicals}
+      - {name: "Polyester from oil", sector: plastics}
+    into:
+      - {name: "Clothing and home textiles"}
+    whatif:
+      - {title: "Bans on cotton from Xinjiang", level: low, text: "The US bans goods with Xinjiang cotton over forced labour; brands trace their supply chains."}
+    jobs: "About 60 million in clothing and textiles, mostly women in Asia."
+    emissions: "Textiles are about 2-4% of world emissions."
+  rubber:
+    what: "Natural rubber tapped from trees and synthetic rubber from oil, made into tyres (about 70%), gloves, belts and hoses."
+    why: "Natural rubber grows only in the tropics and trees take seven years to start giving."
+    who: "Thailand, Indonesia and Vietnam grow most natural rubber; China, the US and Japan make most synthetic; Michelin, Bridgestone and Goodyear lead tyres."
+    nz: "New Zealand imports all its tyres (about 6 million a year); Tyrewise has made sellers pay for recycling old tyres since 2024."
+    terms:
+      - {term: "latex", text: "The milky sap tapped from rubber trees."}
+    needs:
+      - {name: "Oil and gas", sector: oil, note: "synthetic rubber"}
+      - {name: "Carbon black and steel cord", sector: steel}
+    into:
+      - {name: "Tyres", sector: cars}
+      - {name: "Medical gloves", sector: medical_devices}
+    whatif:
+      - {title: "Leaf disease spreads in Southeast Asia", level: med, text: "Fungal diseases have cut yields in Indonesia and Thailand; prices rose sharply in 2024."}
+    jobs: "About 6 million smallholder rubber farmers."
+    emissions: "Clearing forest for plantations; tyre dust is a major microplastic."
+  honey:
+    what: "Honey made by bees; about 1.9 million tonnes a year, plus bees' work pollinating crops."
+    why: "New Zealand mānuka honey sells for many times ordinary honey, and fake or blended honey is a problem."
+    who: "China produces the most; Argentina, Ukraine, Vietnam and New Zealand (by value) export the most."
+    nz: "Honey exports are about NZ$400 million, mostly mānuka; prices fell from 2022 as supply outran demand, and beehive numbers have dropped."
+    terms:
+      - {term: "mānuka", text: "Honey from the mānuka bush; graded by its MGO (methylglyoxal) level, which gives antibacterial strength."}
+      - {term: "UMF", text: "Unique Mānuka Factor: a grading mark for mānuka strength and authenticity."}
+    into:
+      - {name: "Food and health products"}
+      - {name: "Pollinating crops", sector: fruit}
+    whatif:
+      - {title: "Varroa mite or disease outbreak", level: med, text: "Varroa arrived in NZ in 2000; a new disease would hit pollination of kiwifruit and apples."}
+    jobs: "About 8,000 registered beekeepers in NZ."
+    emissions: "Low."
+  infant_formula:
+    what: "Milk-based formula for babies, sold in retail tins."
+    why: "It is a high-value way to sell dairy, but sales depend heavily on China's birth rate and trust in foreign brands."
+    who: "Nestlé, Danone, Abbott and Reckitt lead; New Zealand, the Netherlands, Ireland and France export the most."
+    nz: "New Zealand exports about NZ$1.5-2 billion, mostly to China and Australia (a2 Milk, Danone Nutricia, Fonterra and smaller brands)."
+    terms:
+      - {term: "SAMR registration", text: "China's approval needed to sell each formula recipe there."}
+    needs:
+      - {name: "Milk powder and whey", sector: dairy}
+      - {name: "Vegetable oils", sector: palm_oil}
+    into:
+      - {name: "Families with babies"}
+    whatif:
+      - {title: "China's births keep falling", level: med, text: "Births halved from 2016 to 2023; NZ makers fight over a shrinking market."}
+    jobs: "A few thousand in NZ plants."
+    emissions: "Shared with dairy."
+  barley_feed:
+    what: "Barley (for animal feed and malting beer) and prepared animal feeds for farms and pets."
+    why: "Feed is the biggest cost in raising chickens, pigs and many dairy cows."
+    who: "The EU, Russia and Australia grow and export the most barley; China imports the most."
+    nz: "Canterbury grows most of NZ's barley for feed and malting; NZ imports palm kernel and other feeds."
+    terms:
+      - {term: "malting barley", text: "Barley sprouted and dried to make malt for beer and whisky."}
+    needs:
+      - {name: "Fertiliser", sector: fertilizer_n}
+    into:
+      - {name: "Chickens and pigs", sector: poultry}
+      - {name: "Dairy cows", sector: dairy}
+      - {name: "Beer and whisky"}
+    whatif:
+      - {title: "China's tariffs on Australian barley", level: low, text: "China's 2020-23 tariffs pushed Australian barley to other buyers."}
+    jobs: "Farmers and feed mills."
+    emissions: "Mostly fertiliser."
+  fertilizer_n:
+    what: "Nitrogen fertiliser: ammonia, urea and others made from air and natural gas; about half the world's food depends on it."
+    why: "Making it takes lots of gas, so gas prices and gas shortages drive fertiliser and food prices."
+    who: "China, the US, India and Russia make the most; Russia, Qatar, Saudi Arabia, Oman and Egypt export the most."
+    nz: "Ballance's Kapuni plant in Taranaki makes urea from local gas, about a third of NZ's use; the rest is imported, mostly from the Middle East."
+    terms:
+      - {term: "Haber-Bosch", text: "The process that joins nitrogen from air with hydrogen at high pressure and heat to make ammonia."}
+      - {term: "urea", text: "The most-used nitrogen fertiliser: white granules, 46% nitrogen."}
+      - {term: "nitrous oxide", text: "A strong greenhouse gas given off when nitrogen fertiliser breaks down in soil."}
+    scale:
+      - "Making a tonne of ammonia uses about 30-35 GJ of gas, roughly what a NZ home uses in a year."
+    needs:
+      - {name: "Natural gas", sector: gas}
+      - {name: "Hydrogen", sector: hydrogen}
+    into:
+      - {name: "Wheat, maize and rice", sector: wheat}
+      - {name: "Dairy pasture", sector: dairy}
+      - {name: "Explosives", sector: chemicals}
+    whatif:
+      - {title: "Strait of Hormuz closes", level: high, text: "About a third of traded urea comes from the Gulf; NZ urea prices would jump and farmers would cut use before spring.", sectors: [oil, gas]}
+      - {title: "Kapuni closes", level: med, text: "NZ would import all its urea and lose its buffer when shipping is disrupted."}
+    jobs: "Large plants with few staff; many more in distribution."
+    emissions: "About 1-2% of world CO₂ to make, plus nitrous oxide in fields."
+  fertilizer_p:
+    what: "Phosphate fertilisers (DAP, MAP, superphosphate) made from mined phosphate rock and sulfuric acid."
+    why: "Phosphorus has no substitute for growing crops, and Morocco holds about 70% of the world's reserves."
+    who: "China mines the most rock; Morocco (OCP) is the largest exporter; China, Morocco, the US, Russia and Saudi Arabia make most fertiliser."
+    nz: "Ballance and Ravensdown make superphosphate from imported rock (mostly Morocco) and sulfur; NZ farms use a lot to grow pasture on phosphorus-poor soils."
+    terms:
+      - {term: "superphosphate", text: "Phosphate rock treated with sulfuric acid so plants can take it up; NZ's main phosphate fertiliser."}
+      - {term: "DAP", text: "Diammonium phosphate: a fertiliser with both nitrogen and phosphorus."}
+      - {term: "cadmium", text: "A toxic metal in some phosphate rock that builds up in soils; NZ limits how much fertiliser may contain."}
+    needs:
+      - {name: "Sulfuric acid", sector: sulfur}
+      - {name: "Ammonia", sector: fertilizer_n}
+    into:
+      - {name: "Pasture and crops", sector: dairy}
+    whatif:
+      - {title: "China stops phosphate exports", level: med, text: "China has limited exports since 2021 to keep fertiliser cheap at home; prices outside China rose."}
+    jobs: "Mines in Morocco, China and the US; NZ plants employ a few hundred."
+    emissions: "Moderate; the waste phosphogypsum is a big storage problem."
+  fertilizer_k:
+    what: "Potash: potassium salts mined from old sea beds, used as fertiliser."
+    why: "Canada, Russia and Belarus produce about two thirds, so sanctions on Belarus and Russia shook the market in 2022."
+    who: "Canada (Nutrien, Mosaic) mines about a third; Russia and Belarus about a third together; China, Israel and Jordan follow."
+    nz: "All potash is imported, mostly from Canada."
+    terms:
+      - {term: "MOP", text: "Muriate of potash, potassium chloride: the main potash fertiliser."}
+    into:
+      - {name: "Crops and pasture", sector: fruit}
+    whatif:
+      - {title: "Sanctions on Belarus tighten", level: med, text: "In 2022 potash prices tripled before buyers switched to Canada."}
+    jobs: "Large underground mines in Saskatchewan, the Urals and Belarus."
+    emissions: "Low."
+  aircraft:
+    what: "Passenger and cargo planes, helicopters, jet engines and parts."
+    why: "Two makers build almost all big airliners, and delivery queues now run about ten years; engines are made by even fewer firms."
+    who: "Airbus (France, Germany, Spain, UK) and Boeing (US) build nearly all airliners; GE, CFM, Rolls-Royce and Pratt and Whitney make the engines; China's COMAC is starting."
+    nz: "New Zealand imports its planes; Air New Zealand's engineering arm services engines, and Pacific Aerospace in Hamilton builds small utility aircraft."
+    terms:
+      - {term: "backlog", text: "Aircraft ordered but not yet delivered: about 17,000 between Airbus and Boeing."}
+      - {term: "narrowbody", text: "A single-aisle jet like the A320 or 737, the most common airliner."}
+    needs:
+      - {name: "Aluminium and titanium", sector: titanium}
+      - {name: "Carbon fibre"}
+      - {name: "Electronics", sector: electronics}
+      - {name: "Nickel alloys", sector: nickel}
+    into:
+      - {name: "Airlines", sector: airlines}
+      - {name: "Defence", sector: defence}
+    whatif:
+      - {title: "Engine problems ground planes", level: med, text: "Pratt and Whitney engine checks grounded hundreds of A320neos in 2023-25; Air NZ had to cancel flights and lease older planes."}
+    jobs: "About 1.5 million in aerospace manufacturing."
+    emissions: "Making planes is small next to flying them."
+  airlines:
+    what: "Airlines carrying people and freight; about 5 billion passengers a year."
+    why: "Flying links New Zealand to the world; fuel is about a quarter to a third of an airline's costs."
+    who: "US, Chinese and European airlines carry the most people; Gulf carriers (Emirates, Qatar) link continents."
+    nz: "Air New Zealand carries most domestic and many international travellers; tourism and student travel depend on flights."
+    terms:
+      - {term: "load factor", text: "The share of seats filled with paying passengers."}
+      - {term: "SAF", text: "Sustainable aviation fuel: jet fuel made from waste oils, crops or green hydrogen; costs two to four times more."}
+    needs:
+      - {name: "Jet fuel", sector: oil}
+      - {name: "Planes and engines", sector: aircraft}
+    into:
+      - {name: "Tourism and business travel"}
+      - {name: "Air freight (kiwifruit, seafood)", sector: fish}
+    whatif:
+      - {title: "Jet fuel runs short in NZ", level: high, text: "With no refinery, NZ depends on imported jet fuel; the 2017 pipeline break to Auckland Airport cancelled hundreds of flights.", sectors: [oil]}
+    jobs: "About 3.5 million airline staff worldwide; Air NZ about 12,000."
+    emissions: "About 2.5% of world CO₂, more warming counting contrails."
+  space:
+    what: "Rocket launches and the satellites they carry: communications, navigation, weather, Earth watching and science."
+    why: "Satellites run GPS, weather forecasts and the internet in remote places; SpaceX now launches most of the world's payload."
+    who: "The US launches the most (mostly SpaceX), then China; Russia, Europe, Japan, India and New Zealand follow."
+    nz: "Rocket Lab launches Electron rockets from Māhia Peninsula, making NZ one of the busiest launch countries; the NZ Space Agency licenses launches."
+    terms:
+      - {term: "low Earth orbit", text: "Orbits from about 160 to 2,000 km up, where most satellites (and Starlink) fly."}
+      - {term: "payload", text: "What a rocket carries: satellites, cargo or people."}
+    needs:
+      - {name: "Rocket engines and electronics", sector: electronics}
+      - {name: "Carbon fibre and aluminium", sector: aluminium}
+      - {name: "Germanium solar cells", sector: gallium_germanium}
+    into:
+      - {name: "Internet, GPS and weather"}
+      - {name: "Defence", sector: defence}
+    whatif:
+      - {title: "A big collision in orbit", level: med, text: "Debris could make some orbits risky for years (Kessler syndrome)."}
+    jobs: "Rocket Lab employs over 2,000 people, several hundred in NZ."
+    emissions: "Small now; soot from rockets in the upper atmosphere is being studied."
+  chemicals:
+    what: "The basic chemicals other industries are built on: ethylene and propylene (for plastics), methanol, chlorine and caustic soda."
+    why: "They come mostly from oil and gas, so their cost follows energy prices; China has built huge new capacity."
+    who: "China makes about 40% of the world's chemicals; the US, Europe and the Middle East most of the rest."
+    nz: "Methanex makes methanol from Taranaki gas, a top export when gas is plentiful; most other chemicals are imported."
+    terms:
+      - {term: "cracker", text: "A plant that heats oil or gas to break it into ethylene and propylene."}
+      - {term: "methanol", text: "A simple alcohol made from gas, used for plastics, fuels and formaldehyde."}
+      - {term: "chlor-alkali", text: "Splitting salt water with electricity into chlorine and caustic soda."}
+    needs:
+      - {name: "Oil and gas", sector: gas}
+      - {name: "Salt and electricity"}
+    into:
+      - {name: "Plastics", sector: plastics}
+      - {name: "Medicines", sector: medicines}
+      - {name: "Water treatment"}
+      - {name: "Explosives for mining", sector: copper}
+    whatif:
+      - {title: "NZ gas runs short", level: high, text: "Methanex cuts methanol output first; in 2024 it sold gas back to power stations during a dry year.", sectors: [gas]}
+    jobs: "About 15 million worldwide."
+    emissions: "The chemicals industry is about 5% of world CO₂."
+  helium:
+    what: "A light gas taken from some natural gas fields; used to cool MRI scanners, in chip factories, for welding and balloons."
+    why: "It cannot be made, only found, and a few plants supply most of the world, so outages cause shortages."
+    who: "The US, Qatar, Algeria and Russia produce most."
+    nz: "None produced; imported in tanks. Hospitals' MRI scanners depend on it."
+    terms:
+      - {term: "MRI", text: "Magnetic resonance imaging: scanners use magnets cooled with liquid helium to -269 °C."}
+    needs:
+      - {name: "Natural gas fields", sector: gas}
+    into:
+      - {name: "MRI scanners", sector: medical_devices}
+      - {name: "Chip factories", sector: semiconductors}
+      - {name: "Rockets", sector: space}
+    whatif:
+      - {title: "Qatar's gas plants stop", level: high, text: "Qatar supplies about a third; the 2017 blockade cut supply for weeks."}
+    jobs: "Very small."
+    emissions: "Shared with gas."
+  fluorspar:
+    what: "Fluorite mineral, the source of fluorine for refrigerants, aluminium smelting, steelmaking, lithium battery electrolyte and Teflon."
+    why: "China mines over half and is cutting exports; battery and chip makers need high-grade fluorine chemicals."
+    who: "China, Mexico, Mongolia and South Africa."
+    nz: "None mined. Comes inside refrigerants, aluminium (Tiwai uses fluoride salts) and chemicals."
+    terms:
+      - {term: "hydrofluoric acid", text: "HF: made from fluorspar and sulfuric acid; the start of nearly all fluorine chemicals."}
+    needs:
+      - {name: "Sulfuric acid", sector: sulfur}
+    into:
+      - {name: "Aluminium smelting", sector: aluminium}
+      - {name: "Batteries", sector: ev_batteries}
+      - {name: "Refrigerants and plastics", sector: chemicals}
+    whatif:
+      - {title: "China cuts exports further", level: med, text: "Battery electrolyte and refrigerant makers would pay more; Mexico is the main other source."}
+    jobs: "Small."
+    emissions: "Some fluorine gases are very strong greenhouse gases."
+  sulfur:
+    what: "Yellow sulfur, mostly recovered from cleaning oil and gas, and the sulfuric acid made from it, the most-made chemical in the world."
+    why: "Sulfuric acid is needed for fertiliser and for leaching copper, nickel and lithium; as oil refining shifts, supply moves."
+    who: "China, the US, Russia, Saudi Arabia and the UAE produce the most; the Gulf states export the most."
+    nz: "New Zealand imports sulfur (mostly from the Middle East and Canada) for Ballance and Ravensdown to make sulfuric acid for superphosphate."
+    terms:
+      - {term: "sulfuric acid", text: "H₂SO₄: about 250 million tonnes a year; half goes to phosphate fertiliser."}
+    needs:
+      - {name: "Oil and gas refining", sector: oil}
+      - {name: "Metal smelters", sector: copper, note: "acid as a by-product"}
+    into:
+      - {name: "Phosphate fertiliser", sector: fertilizer_p}
+      - {name: "Copper, nickel and lithium leaching", sector: copper}
+      - {name: "Chemicals", sector: chemicals}
+    whatif:
+      - {title: "Strait of Hormuz closes", level: high, text: "The Gulf ships about half of traded sulfur; NZ superphosphate and world metal leaching would both be hit.", sectors: [fertilizer_p, copper]}
+    jobs: "Small, mostly inside refineries and fertiliser plants."
+    emissions: "Shared with oil and gas; burning sulfur gives acid rain if not captured."

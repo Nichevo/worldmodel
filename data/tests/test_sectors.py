@@ -295,3 +295,7 @@ def test_research_methods_link_to_expected_inventions_both_ways():
 def test_sector_explainers_are_valid():
     assert sec._validate_explain() == []
     assert sec.explain("copper")["into"]
+
+
+def test_every_sector_has_an_explainer():
+    assert {s["id"] for s in sec.sectors()} <= set(sec.explained())
