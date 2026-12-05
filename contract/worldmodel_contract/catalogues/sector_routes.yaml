@@ -2770,3 +2770,702 @@ fertilizer_k:
     - {name: "Potash from common rock", ready: early, line: "Grind potassium-rich rocks such as glauconite or feldspar and spread or treat them.", promise: "Local potash for countries with none, like Brazil.", catch: "Releases potassium slowly; low grade.", who: "Verde AgriTech (Brazil) sells glauconite fertiliser; lab work on feldspar"}
     - {name: "Polyhalite", ready: demo, line: "Mine a different potash mineral that also has sulfur, magnesium and calcium.", promise: "A multi-nutrient fertiliser with little processing.", catch: "Slower to dissolve; the big UK mine was slowed.", who: "Anglo American's Woodsmith project (UK, building); ICL Boulby (UK)"}
   sources: USGS Mineral Commodity Summaries; International Fertilizer Association; company reports.
+
+# ----------------------------------------------------------------------------- battery and critical minerals
+cobalt:
+  at: cobalt_ore
+  verb: get
+  title: Ways of getting cobalt
+  summary: >-
+    Almost no mine digs for cobalt alone. Most comes as a by-product of copper in the DR Congo,
+    and a growing share as a by-product of nickel, now mostly from Indonesia's acid leaching
+    plants. A smaller part is dug by hand in the Congo, where child labour and unsafe pits are
+    a real problem. China refines about three quarters of it.
+  per: tonne of cobalt
+  result: {name: Cobalt hydroxide or concentrate, note: then refined, mostly in China}
+  then: {name: Battery chemicals, note: ""}
+  needs: {cost: Cost, risk: "Labour and safety risk", control: Supply follows, trace: Easy to trace}
+  list:
+    - id: copper
+      name: With copper
+      aka: Central African Copperbelt
+      colour: 1
+      line: Big mines in the Congo and Zambia recover cobalt from copper-cobalt ore, usually as cobalt hydroxide.
+      share: "~65%"
+      share_of: of mined cobalt
+      needs:
+        cost: {rate: 1, say: "low, the copper pays", num: "", tone: good}
+        risk: {rate: 3, say: "mixed; audits at big mines", num: ""}
+        control: {rate: 5, say: copper output, num: ""}
+        trace: {rate: 2, say: fairly easy, num: ""}
+      facts:
+        where: "DR Congo (Tenke Fungurume, Kisanfu, Kamoto), Zambia"
+      good: ["Cheapest cobalt", "Huge output"]
+      bad: ["Output follows copper, not cobalt demand", "In 2025 the Congo stopped and then capped exports to lift prices"]
+      end: result
+      steps:
+        - {name: Mine, note: copper-cobalt ore}
+        - {name: Leach, note: acid, what: "Ore is leached with acid; copper is plated out and cobalt is settled out as hydroxide."}
+        - {name: Ship, note: to China, out: "Cobalt hydroxide, refined in China into sulfate for batteries."}
+    - id: nickel
+      name: With nickel
+      aka: laterite (HPAL) and sulfide nickel
+      colour: 2
+      line: Nickel plants recover cobalt alongside nickel, now mostly at Indonesian acid leaching plants.
+      share: "~25–30%"
+      share_of: of mined cobalt, rising
+      needs:
+        cost: {rate: 2, say: "low, the nickel pays", num: ""}
+        risk: {rate: 1, say: "low labour risk; environmental concerns", num: ""}
+        control: {rate: 5, say: nickel output, num: ""}
+        trace: {rate: 1, say: easy, num: "", tone: good}
+      facts:
+        where: "Indonesia, Australia, the Philippines, Russia (Norilsk), Canada"
+      good: ["Fast-growing supply outside the Congo", "Traceable"]
+      bad: ["Coal power and tailings in Indonesia"]
+      end: result
+      steps:
+        - {name: Nickel ore, note: laterite or sulfide}
+        - {name: Leach or smelt, note: nickel and cobalt together}
+        - {name: Separate, note: cobalt out}
+    - id: artisanal
+      name: Hand-dug
+      aka: artisanal mining
+      colour: 4
+      line: Diggers work by hand in pits and tunnels in the Congo's copper belt and sell to traders.
+      share: "~5–10%"
+      share_of: of mined cobalt
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        risk: {rate: 5, say: "high: child labour, collapses, toxic dust", num: ""}
+        control: {rate: 2, say: "prices and local rules", num: ""}
+        trace: {rate: 5, say: hard, num: ""}
+      facts:
+        where: "Kolwezi and Likasi area, DR Congo"
+      good: ["Income for many families"]
+      bad: ["Child labour and deadly accidents", "Mixed into the supply chain"]
+      end: result
+      steps:
+        - {name: Dig, note: by hand}
+        - {name: Sell, note: to depots}
+  countries:
+    title: "Who gets cobalt which way"
+    year: 2024
+    parts: [{name: With copper, colour: 1}, {name: With nickel, colour: 2}, {name: Hand-dug, colour: 4}]
+    world: [65, 27, 8]
+    rows:
+      - {c: COD, split: [88, 0, 12], note: "about three quarters of the world"}
+      - {c: IDN, split: [0, 100, 0], note: "second, growing fast"}
+      - {c: RUS, split: [0, 100, 0]}
+      - {c: AUS, split: [0, 100, 0]}
+      - {c: PHL, split: [0, 100, 0]}
+    source: "Very rough shares from USGS, the Cobalt Institute and IEA; hand-checked."
+  why:
+    - {title: One country, text: "The Congo mines about three quarters of the world's cobalt, mostly at Chinese-owned mines."}
+    - {title: Batteries moved away, text: "Cheaper LFP batteries use no cobalt, so cobalt demand grew more slowly than feared."}
+  research:
+    - {name: "Cobalt from old tailings", ready: early, line: "Re-treat decades of old copper-cobalt tailings at Kolwezi.", promise: "Cobalt without new pits.", catch: "Limited old tailings.", who: "ERG's Metalkol plant (DR Congo)"}
+    - {name: "Sea-floor nodules", ready: pilot, line: "Nodules from the deep Pacific hold cobalt with nickel and manganese.", promise: "A big new source outside the Congo.", catch: "Environmental damage; no global rules yet.", who: "The Metals Company and others"}
+    - {name: "Battery recycling", ready: early, line: "Shred old batteries and leach the black mass back into cobalt and nickel salts.", promise: "Recovers over 90% of the cobalt.", catch: "Not many old electric car batteries yet.", who: "Brunp (CATL), GEM, Redwood Materials, Umicore"}
+  sources: USGS Mineral Commodity Summaries; Cobalt Institute; IEA Global Critical Minerals Outlook; Amnesty International and OECD reports.
+
+graphite:
+  at: graphite_synthetic
+  verb: make
+  title: Ways of making battery graphite
+  summary: >-
+    The anode in almost every lithium-ion battery is graphite. Most is synthetic: petroleum
+    or coal-tar needle coke baked at about 3,000 °C for weeks, using a lot of (mostly coal)
+    power. The rest is natural flake graphite, mined, rounded into tiny spheres and purified
+    with strong acid. China makes over nine tenths of battery graphite either way.
+  per: tonne of anode graphite
+  result: {name: Anode graphite, note: coated onto copper foil}
+  then: {name: Battery cells, note: ""}
+  needs: {energy: Energy, ghg: Greenhouse gas, chem: Chemicals, perf: Battery performance}
+  list:
+    - id: synthetic
+      name: Synthetic graphite
+      aka: from needle coke
+      colour: 1
+      line: Bake needle coke from oil refining or coal tar at about 3,000 °C until it turns to graphite.
+      share: "~75–80%"
+      share_of: of battery graphite
+      needs:
+        energy: {rate: 5, say: "very high", num: "~10–15 MWh/t"}
+        ghg: {rate: 5, say: "high on coal power", num: "~5–20 t CO₂/t"}
+        chem: {rate: 1, say: little, num: ""}
+        perf: {rate: 4, say: "long life, fast charging", num: ""}
+      facts:
+        start: Needle coke from refineries or coke ovens
+        time: "Weeks in the furnace"
+        where: "China (Inner Mongolia, Sichuan, for cheap power)"
+      good: ["Consistent quality", "Lasts more charge cycles"]
+      bad: ["Huge power use", "Costs more than natural"]
+      end: result
+      steps:
+        - {name: Needle coke, note: crushed and shaped}
+        - {name: Graphitise, note: "~3,000 °C", what: "Packed in big electric furnaces and heated for weeks so the carbon atoms line up into graphite.", energy: "Most of the route's energy."}
+        - {name: Coat, note: to anode powder}
+    - id: natural
+      name: Natural graphite
+      aka: spherical purified graphite
+      colour: 2
+      line: Mine flake graphite, round it into tiny spheres and purify it to 99.95% with acid or heat.
+      share: "~20–25%"
+      share_of: of battery graphite
+      needs:
+        energy: {rate: 2, say: lower, num: ""}
+        ghg: {rate: 2, say: lower, num: "~2–5 t CO₂/t"}
+        chem: {rate: 5, say: "hydrofluoric acid in China", num: ""}
+        perf: {rate: 3, say: "cheaper, a little less life", num: ""}
+      facts:
+        recovered: "Only about a third to half of the flake ends up as spheres"
+        where: "Mined in China, Mozambique, Madagascar, Brazil; rounded and purified mostly in China"
+      good: ["Cheaper", "Lower CO₂"]
+      bad: ["Acid waste", "Much of the flake is lost"]
+      end: result
+      steps:
+        - {name: Mine, note: flake graphite}
+        - {name: Spheronise, note: round the flakes}
+        - {name: Purify, note: acid or heat, what: "Hydrofluoric acid (or a 2,500 °C furnace) removes the last impurities."}
+  why:
+    - {title: China's lock, text: "China makes over 90% of battery anodes and added export licences for graphite in December 2023."}
+    - {title: Biggest material by weight, text: "A car battery holds more graphite than lithium, nickel or cobalt."}
+  research:
+    - {name: "Silicon in the anode", ready: early, line: "Mix silicon into the graphite, or replace it, since silicon holds about ten times more lithium.", promise: "Longer range and faster charging.", catch: "Silicon swells and cracks; life is shorter.", who: "Sila, Group14, Amprius; Chinese cell makers blend it already"}
+    - {name: "Heat purification instead of acid", ready: pilot, line: "Purify natural graphite in electric furnaces instead of hydrofluoric acid.", promise: "No acid waste, and a supply outside China.", catch: "More power.", who: "Projects in Mozambique, the US and Europe"}
+    - {name: "Graphite from methane or biomass", ready: pilot, line: "Make graphite as the by-product of splitting methane, or from wood waste.", promise: "Lower CO₂ graphite.", catch: "Quality still being proven.", who: "Hazer (Australia), start-ups in the US and Europe"}
+  sources: IEA Global Critical Minerals Outlook; Benchmark Mineral Intelligence summaries; USGS.
+
+manganese:
+  at: ferromanganese
+  title: Ways of making manganese
+  summary: >-
+    Nine tenths of manganese goes into steel, as ferromanganese or silicomanganese alloys made
+    by melting the ore with coke in electric furnaces. A small but growing part is turned into
+    very pure manganese sulfate for batteries, almost all in China.
+  per: tonne of manganese
+  result: {name: Manganese alloys, note: for steel}
+  then: {name: Battery cathodes, note: ""}
+  needs: {power: Electricity, ghg: Greenhouse gas, purity: Purity, cost: Cost}
+  list:
+    - id: saf
+      name: Electric furnace alloys
+      aka: submerged arc furnace
+      colour: 2
+      line: Melt manganese ore with coke and quartz in an electric arc furnace into ferro- or silicomanganese.
+      share: "~90%"
+      share_of: of manganese
+      needs:
+        power: {rate: 4, say: high, num: "~2.5–4.5 MWh/t"}
+        ghg: {rate: 4, say: "high on coal power", num: ""}
+        purity: {rate: 1, say: "alloy grade", num: ""}
+        cost: {rate: 2, say: low, num: ""}
+      facts:
+        where: "China, India, South Africa, Malaysia, Norway, Ukraine"
+      good: ["Simple, large scale"]
+      bad: ["Power-hungry, coke CO₂"]
+      end: result
+      steps:
+        - {name: Ore and coke, note: and quartz}
+        - {name: Arc furnace, note: "~1,500 °C"}
+        - {name: Tap and cast, note: alloy}
+    - id: battery
+      name: High-purity sulfate
+      aka: hydrometallurgy, for batteries
+      colour: 1
+      line: Leach ore with acid and purify it into battery-grade manganese sulfate.
+      share: "~1–2%"
+      share_of: of manganese, growing
+      needs:
+        power: {rate: 3, say: medium, num: ""}
+        ghg: {rate: 2, say: medium, num: ""}
+        purity: {rate: 5, say: "over 99.9%", num: ""}
+        cost: {rate: 4, say: higher, num: ""}
+      facts:
+        where: "China (about 95%), first plants planned in the US, Australia and Europe"
+      good: ["Needed for LMFP and high-manganese batteries"]
+      bad: ["Concentrated in China", "Acid residues"]
+      end: result
+      steps:
+        - {name: Leach, note: acid}
+        - {name: Purify, note: remove iron and metals}
+        - {name: Crystallise, note: sulfate}
+  why:
+    - {title: Steel needs it, text: "Every tonne of steel needs a few kilograms of manganese; there is no substitute."}
+    - {title: South Africa, text: "South Africa holds most reserves and mines about a third of the ore, much of it shipped to China."}
+  research:
+    - {name: "Hydrogen pre-reduction", ready: pilot, line: "Take part of the oxygen out of manganese ore with hydrogen before the furnace.", promise: "Less coke and electricity.", catch: "Needs cheap hydrogen.", who: "Eramet and research partners in Norway (HAlMan project)"}
+    - {name: "Battery-grade outside China", ready: demo, line: "New plants to make high-purity manganese sulfate in the US, Australia and Europe.", promise: "Supply outside China.", catch: "Costs; uncertain demand.", who: "Element 25, Euro Manganese and others"}
+  sources: USGS Mineral Commodity Summaries; International Manganese Institute; company reports.
+
+rare_earths:
+  at: rare_earths
+  verb: make
+  title: Ways of making rare earths
+  summary: >-
+    Rare earths are not that rare, but they are hard to separate from each other. Most ore is
+    hard rock, cracked with acid, then split into single elements in hundreds of mixing tanks
+    (solvent extraction). The heavy rare earths that make magnets heat-proof (dysprosium,
+    terbium) come mostly from clays in south China and Myanmar, leached in place. China mines
+    about 60–70%, separates about 90% and makes about 90% of rare-earth magnets.
+  per: tonne of rare-earth oxide
+  result: {name: Separated oxides, note: "then metals and magnets"}
+  then: {name: Magnets, note: ""}
+  needs: {waste: Waste, heavy: Heavy rare earths, cost: Cost, start: Time to start}
+  list:
+    - id: hard_rock
+      name: Hard rock ore
+      aka: bastnäsite and monazite
+      colour: 1
+      line: Mine and concentrate ore, crack it with hot acid, then separate the elements by solvent extraction.
+      share: "~75%"
+      share_of: of rare earths
+      needs:
+        waste: {rate: 4, say: "acid waste and low-level radioactive thorium", num: ""}
+        heavy: {rate: 1, say: "few heavy rare earths", num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+        start: {rate: 5, say: "slow: 10+ years outside China", num: ""}
+      facts:
+        where: "China (Bayan Obo, a by-product of iron ore; Sichuan), the US (Mountain Pass), Australia (Mount Weld)"
+      good: ["Large deposits", "Rich in neodymium and praseodymium for magnets"]
+      bad: ["Thorium and acid waste", "Separation is slow to build outside China"]
+      end: result
+      steps:
+        - {name: Mine and float, note: concentrate}
+        - {name: Crack, note: hot acid, what: "Concentrate is baked with sulfuric acid to dissolve the rare earths."}
+        - {name: Separate, note: hundreds of stages, what: "The liquid passes through hundreds of mixer-settler tanks; each pulls out a little of one element.", watch: "This step is where China leads most."}
+    - id: clay
+      name: Ionic clay
+      aka: in-place and heap leaching
+      colour: 4
+      line: Pour salt solutions into clay hillsides to wash out the rare earths, then separate them.
+      share: "~20%"
+      share_of: of rare earths; most heavy ones
+      needs:
+        waste: {rate: 5, say: "polluted hills, rivers and soil", num: ""}
+        heavy: {rate: 5, say: "rich in dysprosium and terbium", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        start: {rate: 2, say: fast, num: ""}
+      facts:
+        where: "South China (Jiangxi, Guangdong), Myanmar (Kachin)"
+      good: ["The main source of heavy rare earths", "No crushing or acid cracking"]
+      bad: ["Badly polluted land and water", "Unregulated mines in Myanmar's conflict zones"]
+      end: result
+      steps:
+        - {name: Drill holes, note: into hillsides}
+        - {name: Leach, note: salt solution, what: "Ammonium sulfate solution swaps places with the rare earths held on the clay."}
+        - {name: Settle and separate, note: oxalic acid}
+    - id: sands
+      name: Mineral sands
+      aka: monazite by-product
+      colour: 3
+      line: Recover monazite from beach sands mined for titanium and zircon.
+      share: "~5%"
+      share_of: of rare earths
+      needs:
+        waste: {rate: 4, say: "thorium to manage", num: ""}
+        heavy: {rate: 2, say: some, num: ""}
+        cost: {rate: 2, say: "low, a by-product", num: ""}
+        start: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "India, Brazil, Australia"
+      good: ["By-product of existing mines"]
+      bad: ["Thorium radioactivity"]
+      end: result
+      steps:
+        - {name: Sand mine, note: titanium and zircon}
+        - {name: Monazite, note: separated}
+  countries:
+    title: "Who mines rare earths which way"
+    year: 2024
+    parts: [{name: Hard rock, colour: 1}, {name: Ionic clay, colour: 4}, {name: Mineral sands, colour: 3}]
+    world: [75, 20, 5]
+    rows:
+      - {c: CHN, split: [88, 12, 0], note: "about two thirds of mining, ~90% of separation"}
+      - {c: MMR, split: [0, 100, 0], note: "heavy rare earths sent to China"}
+      - {c: USA, split: [100, 0, 0], note: "Mountain Pass"}
+      - {c: AUS, split: [100, 0, 0], note: "Lynas; separates in Malaysia and Australia"}
+      - {c: IND, split: [0, 0, 100]}
+    source: "Very rough shares from USGS and IEA summaries; hand-checked."
+  lists:
+    - title: Export limits
+      items:
+        - {lead: "2023", text: "China bans exporting rare-earth separation and magnet-making technology"}
+        - {lead: "April 2025", text: "China requires export licences for seven medium and heavy rare earths and their magnets"}
+        - {lead: "October 2025", text: "wider rules announced, then partly paused for a year after a US–China deal"}
+  why:
+    - {title: Magnets in everything, text: "Electric car motors, wind turbines, drones, missiles and hard drives use neodymium magnets."}
+    - {title: Separation is the bottleneck, text: "Mines outside China often ship concentrate to China to be separated."}
+  research:
+    - {name: "Magnet recycling", ready: early, line: "Pull magnets out of old drives and motors and turn them back into magnet alloy, often with hydrogen.", promise: "Supply without mining or separation.", catch: "Collecting enough old magnets.", who: "HyProMag (UK, Germany), Noveon (US), Solvay"}
+    - {name: "Magnets without rare earths", aka: "iron nitride and others", ready: pilot, line: "New magnet materials made from iron and nitrogen.", promise: "No rare earths at all.", catch: "Weaker than neodymium magnets so far.", who: "Niron Magnetics (US)"}
+    - {name: "Faster separation", ready: pilot, line: "Separate the elements with new chemicals, proteins or continuous columns instead of hundreds of tanks.", promise: "Smaller, cheaper plants outside China.", catch: "Not yet at full scale.", who: "US national labs, Ucore (Canada), university spin-outs"}
+    - {name: "Deep-sea mud", ready: pilot, line: "Pump rare-earth-rich mud from 6,000 m down near Minamitorishima island.", promise: "Japan's own heavy rare earths.", catch: "Very deep and costly.", who: "Japan's JAMSTEC test lift in 2026"}
+  sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; company reports.
+
+silicon_solar:
+  at: silicon
+  verb: make
+  title: Ways of making polysilicon
+  summary: >-
+    Solar panels and chips start as quartz turned into metallurgical silicon in arc furnaces,
+    then purified into polysilicon. Almost all polysilicon is made by the Siemens process,
+    which grows rods of pure silicon from a gas at over 1,000 °C. A newer way grows granules
+    in a fluidised bed with much less power. China makes over nine tenths of solar polysilicon.
+  per: tonne of polysilicon
+  result: {name: Polysilicon, note: "99.9999% pure or better"}
+  then: {name: Wafers and cells, note: ""}
+  needs: {power: Electricity, ghg: Greenhouse gas, purity: Purity, cost: Cost}
+  list:
+    - id: siemens
+      name: Siemens process
+      aka: chemical vapour deposition on rods
+      colour: 1
+      line: Turn silicon into trichlorosilane gas, purify it by distilling, and grow pure silicon on hot rods.
+      share: "~85–90%"
+      share_of: of polysilicon
+      needs:
+        power: {rate: 4, say: high, num: "~40–60 MWh/t"}
+        ghg: {rate: 4, say: "high on coal power", num: ""}
+        purity: {rate: 5, say: "solar or chip grade", num: ""}
+        cost: {rate: 2, say: "low in China", num: ""}
+      facts:
+        where: "China (Xinjiang, Inner Mongolia, Sichuan, Yunnan), Germany (Wacker), the US"
+      good: ["Proven, very pure", "Chip grade too"]
+      bad: ["Power-hungry", "Forced-labour concerns over Xinjiang"]
+      end: result
+      steps:
+        - {name: Metallurgical silicon, note: "quartz + coal, ~2,000 °C"}
+        - {name: Trichlorosilane, note: distilled pure}
+        - {name: Rods, note: "~1,100 °C", what: "Pure silicon grows onto thin heated rods in bell-shaped reactors over several days."}
+    - id: fbr
+      name: Fluidised bed granules
+      aka: FBR
+      colour: 2
+      line: Grow small silicon granules in a bed of hot silicon seeds blown with silane gas.
+      share: "~10–15%"
+      share_of: of polysilicon
+      needs:
+        power: {rate: 2, say: "about a third of Siemens", num: "~15–20 MWh/t"}
+        ghg: {rate: 2, say: lower, num: ""}
+        purity: {rate: 4, say: "solar grade", num: ""}
+        cost: {rate: 1, say: low, num: "", tone: good}
+      facts:
+        where: "China (GCL)"
+      good: ["Much less power", "Continuous"]
+      bad: ["Purity harder to keep", "Silane is very flammable"]
+      end: result
+      steps:
+        - {name: Silane gas, note: purified}
+        - {name: Fluid bed, note: granules grow}
+  why:
+    - {title: China's share, text: "China makes over 90% of solar polysilicon, wafers and cells; huge overcapacity has pushed prices below cost."}
+    - {title: Xinjiang, text: "The US bans imports linked to Xinjiang because of forced-labour concerns."}
+  sources: IEA Special Report on Solar PV Global Supply Chains; Bernreuter Research; company reports.
+
+silicon_solar/cells:
+  at: solar_cells
+  verb: build
+  title: Ways of making solar cells
+  summary: >-
+    Pure silicon is grown into big crystals, sliced into wafers thinner than a hair, and made
+    into cells by adding layers that separate charges when light hits them. Cell designs change
+    every few years: PERC was the standard until about 2023, TOPCon took over, and heterojunction
+    and back-contact cells squeeze out a little more power.
+  per: panel of the same size
+  result: {name: Solar panels, note: about 22–24% efficient}
+  needs: {eff: Efficiency, cost: Cost, silver: Silver used, steps: Steps}
+  list:
+    - id: topcon
+      name: TOPCon
+      aka: tunnel oxide passivated contact
+      colour: 1
+      line: Adds a very thin oxide and silicon layer at the back of the cell to cut losses.
+      share: "~70%"
+      share_of: of new cells (2024–25)
+      needs:
+        eff: {rate: 4, say: good, num: "~25–26% cells"}
+        cost: {rate: 2, say: low, num: ""}
+        silver: {rate: 4, say: more than PERC, num: ""}
+        steps: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "China (most), India, Southeast Asia"
+      good: ["Easy upgrade from PERC lines", "Cheap"]
+      bad: ["Uses more silver"]
+      end: result
+      steps:
+        - {name: Ingot, note: grown crystal}
+        - {name: Wafer, note: "~0.13 mm slices"}
+        - {name: Cell layers, note: oxide and contacts}
+        - {name: Panel, note: glass and frame}
+    - id: perc
+      name: PERC
+      aka: passivated emitter and rear cell
+      colour: 3
+      line: The older standard, with a passivation layer at the back.
+      share: "~15%"
+      share_of: of new cells, falling
+      needs:
+        eff: {rate: 3, say: lower, num: "~23–24% cells"}
+        cost: {rate: 1, say: lowest, num: ""}
+        silver: {rate: 3, say: medium, num: ""}
+        steps: {rate: 2, say: fewer, num: ""}
+      facts:
+        where: "Older lines everywhere"
+      good: ["Cheapest, proven"]
+      bad: ["Less power per panel"]
+      end: result
+      steps:
+        - {name: Wafer, note: sliced}
+        - {name: Cell, note: passivated back}
+        - {name: Panel, note: assembled}
+    - id: hjt_bc
+      name: Heterojunction and back contact
+      aka: HJT, BC
+      colour: 2
+      line: Thin amorphous silicon layers on both sides (HJT), or all the contacts moved to the back (BC).
+      share: "~15%"
+      share_of: of new cells, growing
+      needs:
+        eff: {rate: 5, say: highest, num: "~26–27% cells"}
+        cost: {rate: 4, say: higher, num: ""}
+        silver: {rate: 5, say: "most (HJT), less with copper", num: ""}
+        steps: {rate: 4, say: "fewer steps (HJT) or more (BC)", num: ""}
+      facts:
+        where: "China (LONGi, Aiko), Japan, Europe"
+      good: ["Most power per panel", "Better in heat"]
+      bad: ["Costlier equipment"]
+      end: result
+      steps:
+        - {name: Wafer, note: thin}
+        - {name: Layers, note: low-temperature}
+        - {name: Panel, note: assembled}
+  why:
+    - {title: Cheaper than ever, text: "Panel prices fell below about US$0.10 per watt in 2024, a fifth of 2020 levels."}
+    - {title: Silver, text: "Solar now uses over a tenth of the world's silver, pushing makers to copper."}
+  research:
+    - {name: "Perovskite on silicon", aka: "tandem cells", ready: early, line: "Add a thin perovskite layer on top of a silicon cell to catch more of the light.", promise: "Over 30% efficiency, a big jump.", catch: "Perovskites degrade with heat and moisture; long life is unproven.", who: "Oxford PV (first sales 2024), LONGi, Hanwha Qcells"}
+    - {name: "Copper instead of silver", ready: early, line: "Print or plate the cell contacts with copper.", promise: "Cuts silver use and cost.", catch: "Copper can corrode and spoil the silicon.", who: "Chinese HJT and BC makers"}
+    - {name: "Wafers without sawing", aka: "kerfless wafers", ready: pilot, line: "Grow wafers straight from molten silicon instead of sawing big crystals.", promise: "No silicon lost as saw dust.", catch: "Quality matching sawn wafers.", who: "NexWafe (Germany), CubicPV (US)"}
+  sources: ITRPV roadmap; IEA Renewables; NREL efficiency chart; Bernreuter Research.
+
+tungsten:
+  at: tungsten_metal
+  title: Ways of making tungsten
+  summary: >-
+    Tungsten ore concentrate is dissolved and turned into ammonium paratungstate (APT), then
+    reduced with hydrogen to a fine powder for hard metal (tungsten carbide) and alloys. About a
+    third comes from recycled scrap such as worn cutting tools. China mines about 80% of the world's
+    tungsten.
+  per: tonne of tungsten
+  result: {name: Tungsten powder, note: then carbide and alloys}
+  needs: {energy: Energy, chem: Chemicals, control: Supply follows}
+  list:
+    - id: primary
+      name: From ore
+      aka: APT route
+      colour: 1
+      line: Leach concentrate with caustic soda, purify into APT crystals, then reduce with hydrogen.
+      share: "~65%"
+      share_of: of tungsten
+      needs:
+        energy: {rate: 4, say: high, num: ""}
+        chem: {rate: 4, say: "caustic soda, ammonia", num: ""}
+        control: {rate: 4, say: "China's quotas and export rules", num: ""}
+      facts:
+        where: "China (most), Vietnam, Russia, Austria, Spain, Portugal"
+      good: ["Large, steady supply"]
+      bad: ["Mostly in China, under export controls since 2025"]
+      end: result
+      steps:
+        - {name: Concentrate, note: wolframite or scheelite}
+        - {name: APT, note: leach and crystallise}
+        - {name: Reduce, note: "hydrogen, ~800 °C"}
+    - id: recycled
+      name: Recycled scrap
+      aka: zinc process or chemical
+      colour: 2
+      line: Turn worn carbide tools and scrap back into powder.
+      share: "~35%"
+      share_of: of tungsten
+      needs:
+        energy: {rate: 2, say: lower, num: ""}
+        chem: {rate: 2, say: "less, with the zinc process", num: ""}
+        control: {rate: 2, say: scrap collection, num: "", tone: good}
+      facts:
+        where: "Europe, the US, Japan"
+      good: ["Less energy and no mining"]
+      bad: ["Limited by scrap"]
+      end: result
+      steps:
+        - {name: Scrap, note: worn tools}
+        - {name: Zinc process, note: or dissolve}
+  why:
+    - {title: Hardest metal tools and armour, text: "Cutting tools, drills, armour-piercing shells and electronics need tungsten."}
+    - {title: China's grip, text: "China mines about 80% and added export licences in February 2025."}
+  sources: USGS Mineral Commodity Summaries; International Tungsten Industry Association.
+
+gallium_germanium:
+  at: gallium
+  verb: recover
+  title: Ways of recovering gallium
+  summary: >-
+    Gallium is never mined on its own. It is taken from the liquor in alumina refineries, where
+    bauxite is dissolved, and a little from zinc refining. China makes about 98% of the world's
+    raw gallium because it runs most alumina refineries and has fitted gallium units to many.
+  per: tonne of gallium
+  result: {name: Gallium, note: "for chips, LEDs and radar"}
+  needs: {cost: Cost, control: Supply follows}
+  list:
+    - id: alumina
+      name: From alumina refineries
+      aka: Bayer liquor
+      colour: 1
+      line: Pull gallium out of the caustic liquor that dissolves bauxite, with resins or electrolysis.
+      share: "~95%"
+      share_of: of gallium
+      needs:
+        cost: {rate: 1, say: "low, the alumina pays", num: ""}
+        control: {rate: 5, say: "alumina output and China's rules", num: ""}
+      facts:
+        where: "China; small amounts in Japan, Korea, Russia"
+      good: ["Cheap by-product"]
+      bad: ["Most refineries outside China don't bother to recover it"]
+      end: result
+      steps:
+        - {name: Alumina refinery, note: caustic liquor}
+        - {name: Gallium unit, note: resin}
+        - {name: Purify, note: to 99.99999%}
+    - id: zinc
+      name: From zinc refining
+      colour: 2
+      line: Recover gallium from residues of zinc refineries.
+      share: "~5%"
+      share_of: of gallium
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        control: {rate: 4, say: zinc output, num: ""}
+      facts:
+        where: China
+      good: ["Uses waste"]
+      bad: ["Small"]
+      end: result
+      steps:
+        - {name: Zinc residue, note: leached}
+        - {name: Gallium out, note: purified}
+  lists:
+    - title: Export limits
+      items:
+        - {lead: "August 2023", text: "China requires export licences for gallium and germanium"}
+        - {lead: "December 2024", text: "China bans exports of both to the US"}
+        - {lead: "November 2025", text: "the US ban is suspended for a year after a US–China deal; licences remain"}
+  research:
+    - {name: "Gallium units outside China", ready: demo, line: "Fit gallium recovery to alumina refineries in Australia, Europe and North America.", promise: "Supply outside China within a few years.", catch: "Low prices made it uneconomic until export controls.", who: "Rio Tinto and Indium Corporation (Quebec), Alcoa with Japan (Western Australia), Metlen (Greece)"}
+  sources: USGS Mineral Commodity Summaries; IEA; company reports.
+
+gallium_germanium/germanium:
+  at: germanium
+  verb: recover
+  title: Ways of recovering germanium
+  summary: >-
+    Germanium is also a by-product: mostly from zinc refinery residues, and in China and Russia
+    from the ash of certain coals. It is used in fibre optics, infrared lenses for night vision
+    and satellite solar cells.
+  per: tonne of germanium
+  result: {name: Germanium, note: "metal and oxide"}
+  needs: {cost: Cost, control: Supply follows}
+  list:
+    - id: zinc
+      name: From zinc refining
+      colour: 1
+      line: Recover germanium from residues left when zinc ore is refined.
+      share: "~65%"
+      share_of: of germanium
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        control: {rate: 4, say: zinc output, num: ""}
+      facts:
+        where: "China, Canada (Teck Trail), Belgium (Umicore, from concentrate)"
+      good: ["By-product of zinc"]
+      bad: ["Only some zinc ores carry it"]
+      end: result
+      steps:
+        - {name: Zinc residue, note: leached}
+        - {name: Germanium out, note: "chloride, distilled"}
+    - id: coal_ash
+      name: From coal ash
+      colour: 4
+      line: Burn germanium-rich coal and recover germanium from the fly ash.
+      share: "~35%"
+      share_of: of germanium
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        control: {rate: 3, say: coal plants, num: ""}
+      facts:
+        where: "China (Yunnan, Inner Mongolia), Russia"
+      good: ["Uses waste ash"]
+      bad: ["Only a few coal fields"]
+      end: result
+      steps:
+        - {name: Coal ash, note: fly ash}
+        - {name: Germanium out, note: purified}
+  sources: USGS Mineral Commodity Summaries; IEA; company reports.
+
+antimony:
+  at: antimony_oxide
+  title: Ways of making antimony
+  summary: >-
+    Antimony ore (stibnite) is roasted so antimony vapour comes off as oxide, then reduced to
+    metal if needed. Most goes into flame retardants (as oxide), lead-acid batteries and
+    ammunition. China refines most of it, and its export controls from September 2024 sent prices
+    up about fourfold.
+  per: tonne of antimony
+  result: {name: Antimony oxide and metal, note: ""}
+  needs: {energy: Energy, waste: Arsenic and fumes, control: Supply follows}
+  list:
+    - id: pyro
+      name: Roasting
+      aka: volatilisation and reduction
+      colour: 1
+      line: Roast stibnite so antimony oxide fumes off and is caught in bag filters; reduce to metal in a furnace.
+      share: "~85%"
+      share_of: of antimony
+      needs:
+        energy: {rate: 3, say: medium, num: ""}
+        waste: {rate: 4, say: "arsenic and sulfur fumes", num: ""}
+        control: {rate: 5, say: "China's export controls", num: ""}
+      facts:
+        where: "China (Hunan: Xikuangshan), Tajikistan, Russia, Oman"
+      good: ["Simple, proven"]
+      bad: ["Arsenic pollution", "Mostly in China"]
+      end: result
+      steps:
+        - {name: Concentrate, note: stibnite}
+        - {name: Roast, note: oxide fumes off}
+        - {name: Reduce, note: to metal}
+    - id: hydro
+      name: Leaching
+      aka: alkaline sulfide leach and electrowinning
+      colour: 2
+      line: Dissolve antimony from concentrate and plate it out with electricity.
+      share: "~15%"
+      share_of: of antimony
+      needs:
+        energy: {rate: 3, say: medium, num: ""}
+        waste: {rate: 2, say: "less fume", num: ""}
+        control: {rate: 3, say: "new plants outside China", num: ""}
+      facts:
+        where: "China; new plants planned in the US and Australia"
+      good: ["Cleaner, handles complex ores"]
+      bad: ["Smaller scale"]
+      end: result
+      steps:
+        - {name: Leach, note: sodium sulfide}
+        - {name: Electrowin, note: metal}
+  why:
+    - {title: Ammunition, text: "Antimony hardens lead in bullets and is used in primers, so defence buyers worry about supply."}
+    - {title: Price shock, text: "After China's export controls in 2024, antimony prices rose about fourfold."}
+  research:
+    - {name: "New mines and smelters outside China", ready: demo, line: "Mines in Idaho and Alaska, and smelters in the US and Australia.", promise: "Supply for ammunition and flame retardants outside China.", catch: "Years to build; small deposits.", who: "Perpetua Resources (Idaho), US Antimony, Larvotto (Australia)"}
+  sources: USGS Mineral Commodity Summaries; company reports.

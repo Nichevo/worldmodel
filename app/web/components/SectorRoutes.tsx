@@ -237,7 +237,7 @@ function Before({ b }: { b: NonNullable<Routes["before"]> }) {
 }
 
 const READY: { id: "lab" | "pilot" | "demo" | "early"; name: string }[] = [
-  { id: "lab", name: "Lab" }, { id: "pilot", name: "Pilot" }, { id: "demo", name: "Demo plant" }, { id: "early", name: "First full plants" },
+  { id: "lab", name: "Lab" }, { id: "pilot", name: "Pilot" }, { id: "demo", name: "Demo plant" }, { id: "early", name: "First plants" },
 ];
 
 function Research({ list }: { list: NonNullable<Routes["research"]> }) {
