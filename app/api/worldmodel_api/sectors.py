@@ -77,6 +77,18 @@ def _measure(series: dict[int, dict[str, float]], names: dict[str, str], year: i
             "countries": len([v for v in series[y].values() if v and v > 0])}
 
 
+FUEL_PARTS = ("use", "imports", "exports")
+
+
+def _fuel(by: dict, inds: dict[str, str], production: str | None, names: dict[str, str], year: int | None, country: str) -> dict:
+    """A refined fuel's yearly balance (JODI Oil, tonnes): the biggest users, importers and
+    exporters, and the chosen country's output, use, imports and exports over the years."""
+    parts = {f: _measure(by.get(i, {}), names, year) for f, i in inds.items()}
+    series = {f: [[y, v[country]] for y, v in sorted(by.get(i, {}).items()) if country in v]
+              for f, i in [("output", production or ""), *inds.items()]}
+    return {**parts, "country": {"entity_id": country, "name": names.get(country, country), "series": series}}
+
+
 def _reliance(by: dict, inds: dict, y: int | None, names: dict[str, str]) -> list[dict]:
     """How much of each country's use of a stage comes from imports, in tonnes:
     (imports - exports) / (production + imports - exports)."""
@@ -142,7 +154,8 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
         return None
     names = _names(q)
     inds = {st["id"]: _stage_inds(st) for st in s["stages"]}
-    wanted = sorted({i for d in inds.values() for i in d.values() if i})
+    fuels = {st["id"]: {f: f"fuel_{st['id']}_{f}" for f in FUEL_PARTS} for st in s["stages"] if (st.get("production") or {}).get("jodi")}
+    wanted = sorted({i for d in inds.values() for i in d.values() if i} | {i for d in fuels.values() for i in d.values()})
     by = _by(_yearly(q, wanted))
     units = {r["indicator_id"]: r["unit"] for r in q(f"SELECT indicator_id, unit FROM indicators WHERE indicator_id IN ({', '.join('?' for _ in wanted)})", wanted)} if wanted else {}
     stages = []
@@ -170,6 +183,7 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
             "reliance": _reliance(by, d, imp["year"] if imp else None, names) if sec.stage_unit(st) == "tonnes" else [],
             "routes": _routes(q, st["id"], exp["year"] if exp else None, names),
             "country": {"entity_id": country, "name": names.get(country, country), "series": mine, "rank": rank},
+            **({"fuel": _fuel(by, fuels[st["id"]], d["production"], names, year, country)} if st["id"] in fuels else {}),
         })
     out = {"id": s["id"], "name": s["name"], "group": s["group"], "group_name": sec.groups().get(s["group"], s["group"]),
            "kind": s.get("kind", "chain"), "feeds": s.get("feeds", ""), "sources": s.get("sources", ""),
@@ -177,12 +191,52 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "companies": [{"nz": False, "note": "", **c, "country_name": names.get(c["country"], c["country"]),
                           "step_name": next((st["name"] for st in s["stages"] if st["id"] == c["step"]), c["step"])}
                          for c in s.get("companies", [])],
-           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names)}
+           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names),
+           "explain": sec.explain(s["id"]), "nav": _nav(s)}
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
     if s.get("kind") == "batteries":
         out["battery"] = battery(q, names)
     return out
+
+
+def _nav(s: dict) -> dict:
+    """The sectors before and after this one in its group (wrapping round), for next/previous."""
+    same = [x for x in sec.sectors() if x["group"] == s["group"]]
+    i = next(n for n, x in enumerate(same) if x["id"] == s["id"])
+    pick = lambda x: {"id": x["id"], "name": x["name"]}
+    return {"prev": pick(same[i - 1]) if len(same) > 1 else None, "next": pick(same[(i + 1) % len(same)]) if len(same) > 1 else None,
+            "position": i + 1, "of": len(same)}
+
+
+def find(text: str, limit: int = 40) -> dict:
+    """Search sectors and what is inside them: stages, ways of making things, methods still
+    being researched and the expected inventions they link to. Every word must appear."""
+    words = [w for w in text.lower().split() if w]
+    if not words:
+        return {"sectors": [], "methods": [], "research": [], "inventions": []}
+    hit = lambda *parts: all(w in " ".join(p or "" for p in parts).lower() for w in words)
+    out: dict[str, list] = {"sectors": [], "methods": [], "research": [], "inventions": []}
+    seen_inv = set()
+    groups = sec.groups()
+    for s in sec.sectors():
+        stages = {st["id"]: st["name"] for st in s["stages"]}
+        if hit(s["name"], s.get("feeds"), " ".join(stages.values())):
+            out["sectors"].append({"sector": s["id"], "name": s["name"], "group": groups.get(s["group"], s["group"])})
+        for r in sec.routes(s["id"]):
+            at = r.get("at")
+            for m in r.get("list", []):
+                if hit(m.get("name"), m.get("aka"), m.get("short"), m.get("line")):
+                    out["methods"].append({"sector": s["id"], "sector_name": s["name"], "stage": at, "name": m.get("name"),
+                                           "note": m.get("share") or ""})
+            for x in r.get("research", []):
+                if hit(x.get("name"), x.get("aka"), x.get("line"), x.get("who")):
+                    out["research"].append({"sector": s["id"], "sector_name": s["name"], "stage": at, "name": x["name"], "ready": x["ready"]})
+                for v in x.get("inventions", []):
+                    if v["id"] not in seen_inv and (hit(v["name"]) or hit(x.get("name"), x.get("line"))):
+                        seen_inv.add(v["id"])
+                        out["inventions"].append(v)
+    return {k: v[:limit] for k, v in out.items()}
 
 
 def _with_names(sets: list[dict], names: dict[str, str]) -> list[dict]:

@@ -8,6 +8,8 @@ import CommodityPrices from "@/components/CommodityPrices";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Help from "@/components/Help";
+import SectorCompare from "@/components/SectorCompare";
+import SectorFindResults from "@/components/SectorFind";
 import SectorsOverview, { GroupFilter } from "@/components/SectorsOverview";
 import { api, type SectorCard, type SectorList, type SectorsByCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -83,6 +85,7 @@ function SectorsList({ list, focus }: { list: SectorList; focus?: string }) {
         {hidden.size ? <label><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show the {hidden.size} hidden</label> : null}
       </div>
       <GroupFilter groups={list.groups} grp={grp} setGrp={setGrp} nzOnly={nzOnly} setNzOnly={setNzOnly} shown={shown.length} />
+      <SectorFindResults q={q} />
       {Object.entries(list.groups).map(([g, name]) => {
         const here = shown.filter((x) => x.group === g);
         if (!here.length) return null;
@@ -200,8 +203,8 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
   );
 }
 
-type Tab = "overview" | "sectors" | "prices" | "country";
-const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["prices", "Commodity prices"], ["country", "By country"]];
+type Tab = "overview" | "sectors" | "prices" | "country" | "compare";
+const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["prices", "Commodity prices"], ["country", "By country"], ["compare", "Compare"]];
 
 function SectorsPage() {
   const router = useRouter();
@@ -216,7 +219,7 @@ function SectorsPage() {
   useEffect(() => { api.sectors().then(setList).catch((e) => setError(String(e.message || e))); }, []);
   const url = (t: Tab, c: string, i: string[], g?: string) =>
     t === "country" ? `/sectors?tab=country&country=${c}` : t === "prices" ? `/sectors?tab=prices${i.length ? `&ids=${i.join(",")}` : ""}`
-      : t === "sectors" ? `/sectors?tab=sectors${g ? `&group=${g}` : ""}` : "/sectors";
+      : t === "sectors" ? `/sectors?tab=sectors${g ? `&group=${g}` : ""}` : t === "compare" ? "/sectors?tab=compare" : "/sectors";
   const go = (t: Tab, c = country, i = ids, g?: string) => {
     setTab(t);
     setCountry(c);
@@ -238,6 +241,7 @@ function SectorsPage() {
       {tab === "overview" ? <SectorsOverview list={list} openPrices={(i) => go("prices", country, i)} openGroup={(g) => go("sectors", country, ids, g)} />
         : tab === "sectors" ? <SectorsList list={list} focus={focus} />
         : tab === "prices" ? <CommodityPrices ids={ids} setIds={(i) => { setIdsState(i); router.replace(url("prices", country, i), { scroll: false }); }} />
+        : tab === "compare" ? <SectorCompare />
         : <ByCountry country={country} setCountry={(c) => go("country", c)} />}
     </div>
   );

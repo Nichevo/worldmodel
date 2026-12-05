@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/api";
 import { GLOSSARY, glossaryGroups } from "@/lib/glossary";
 
 // The glossary: short notes on the terms charts use, and how to read the charts. Each
@@ -15,7 +16,10 @@ export default function GlossaryPage() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
   useEffect(() => { if (hash) document.getElementById(hash)?.scrollIntoView({ block: "center" }); }, [hash]);
+  const [industry, setIndustry] = useState<{ term: string; text: string }[]>([]);
+  useEffect(() => { api.sectorGlossary().then(setIndustry).catch(() => undefined); }, []);
   const words = q.trim().toLowerCase();
+  const industryShown = industry.filter((t) => !words || `${t.term} ${t.text}`.toLowerCase().includes(words));
   const groups = useMemo(() => glossaryGroups().map((g) => ({ ...g, terms: g.terms.filter((t) =>
     !words || `${t.term} ${t.text}`.toLowerCase().includes(words)) })).filter((g) => g.terms.length), [words]);
   const name = Object.fromEntries(GLOSSARY.map((t) => [t.id, t.term]));
@@ -41,7 +45,16 @@ export default function GlossaryPage() {
           </dl>
         </div>
       ))}
-      {!groups.length && <p className="muted">No term matches “{q}”.</p>}
+      {industryShown.length ? (
+        <div className="card" id="sectors">
+          <h3>Industry and sectors</h3>
+          <dl className="glossary">
+            {industryShown.map((t) => <div key={t.term}><dt>{t.term}</dt><dd>{t.text}</dd></div>)}
+          </dl>
+          <p className="caption">Each sector page also explains its own words: point at an underlined word in its Start here card.</p>
+        </div>
+      ) : null}
+      {!groups.length && !industryShown.length && <p className="muted">No term matches “{q}”.</p>}
     </div>
   );
 }

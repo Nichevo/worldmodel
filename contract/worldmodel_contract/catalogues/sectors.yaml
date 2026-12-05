@@ -28,7 +28,9 @@ groups:
   food: Food and farming
   forestry: Forestry
   made: Made goods
-  transport: Airlines and space
+  transport: Transport
+  services: Services and digital
+  everyday: Everyday goods
 
 sector_prices:
   aluminium: Aluminum
@@ -206,7 +208,7 @@ sectors:
       - id: crude_steel
         name: Crude and semi-finished steel
         hs: ["7206", "7207", "7218", "7224"]
-        production: {wmd: Steel, usgs: "iron and steel|raw steel"}
+        production: {wmd: Steel, usgs: "iron and steel|raw steel", worldsteel: crude}
         how:
           inputs: Iron plus scrap in a basic oxygen furnace (about 80% iron, 20% scrap), or mostly scrap (or direct reduced iron) in an electric arc furnace.
           energy: The blast furnace and oxygen route gives about 2 tonnes of CO2 per tonne of steel; the scrap and electric arc route about 0.4 to 0.7 tonnes, depending on the power.
@@ -409,6 +411,13 @@ sectors:
           energy: About 5 to 8% of the oil's energy is used in refining.
           time: Hours through the units; crude is shipped weeks ahead.
           waste: CO2, sulfur (recovered and sold), sour water and spent catalysts.
+      # One refined fuel each: refinery output, use, imports and exports in tonnes from JODI Oil
+      # (the trade codes lump every fuel under heading 2710, so they cannot split them).
+      - {id: petrol, name: "Petrol", production: {jodi: GASOLINE}}
+      - {id: diesel, name: "Diesel", production: {jodi: GASDIES}}
+      - {id: jet_fuel, name: "Jet fuel", production: {jodi: JETKERO}}
+      - {id: fuel_oil, name: "Fuel oil", production: {jodi: RESFUEL}}
+      - {id: naphtha, name: "Naphtha (for plastics)", production: {jodi: NAPHTHA}}
     companies:
       - {name: Saudi Aramco, country: SAU, step: crude_oil}
       - {name: ExxonMobil, country: USA, step: refined_products}
@@ -1382,6 +1391,284 @@ sectors:
       - {id: trains, name: "Locomotives and rail cars", hs: ["8601", "8602", "8603", "8604", "8605", "8606"]}
       - {id: trucks, name: "Trucks", hs: ["8704"]}
       - {id: buses, name: "Buses", hs: ["8702"]}
+
+  # December 2026: services, digital, electricity, ports, everyday goods, building and more materials
+  - id: electricity
+    name: Electricity
+    group: energy
+    feeds: Homes, factories, data centres, electric cars and trains; New Zealand makes about 85% of its power from renewables, mostly hydro.
+    sources: Our World in Data energy (Ember and the Energy Institute); BACI (power traded across borders).
+    stages:
+      - {id: electricity, name: "Electricity generated (and power traded across borders)", hs: ["2716"], production: {indicator: electricity_generation}, unit: TWh}
+      - {id: coal_power, name: "From coal", production: {indicator: coal_electricity}, unit: TWh}
+      - {id: gas_power, name: "From gas", production: {indicator: gas_electricity}, unit: TWh}
+      - {id: hydro_power, name: "From hydro", production: {indicator: hydro_electricity}, unit: TWh}
+      - {id: nuclear_power, name: "From nuclear", production: {indicator: nuclear_electricity}, unit: TWh}
+      - {id: wind_power, name: "From wind", production: {indicator: wind_electricity}, unit: TWh}
+      - {id: solar_power, name: "From solar", production: {indicator: solar_electricity}, unit: TWh}
+    companies:
+      - {name: State Grid Corporation of China, country: CHN, step: electricity, note: "The world's biggest power grid company"}
+      - {name: China Three Gorges, country: CHN, step: hydro_power}
+      - {name: EDF, country: FRA, step: nuclear_power}
+      - {name: Enel, country: ITA, step: electricity}
+      - {name: NextEra Energy, country: USA, step: wind_power, note: "Biggest wind and solar generator"}
+      - {name: Meridian Energy, country: NZL, step: hydro_power, note: "Waitaki and Manapōuri hydro", nz: true}
+      - {name: Contact Energy, country: NZL, step: electricity, note: "Hydro, geothermal and gas", nz: true}
+      - {name: Mercury, country: NZL, step: hydro_power, note: "Waikato hydro, geothermal and wind", nz: true}
+      - {name: Genesis Energy, country: NZL, step: electricity, note: "Huntly (coal and gas) and hydro", nz: true}
+
+  - id: ports
+    name: Ports and container shipping
+    group: transport
+    feeds: About four fifths of world trade by weight moves by sea; New Zealand's exports and imports almost all go through its ports.
+    sources: World Bank (container port traffic, from Lloyd's List); BACI (containers).
+    stages:
+      - {id: container_ports, name: "Containers handled at the country's ports", production: {indicator: container_port_traffic}, unit: TEU}
+      - {id: containers, name: "Shipping containers (made and traded)", hs: ["8609"]}
+    companies:
+      - {name: Shanghai International Port Group, country: CHN, step: container_ports, note: "The world's busiest container port"}
+      - {name: PSA International, country: SGP, step: container_ports}
+      - {name: Maersk, country: DNK, step: container_ports}
+      - {name: MSC (Mediterranean Shipping Company), country: CHE, step: container_ports, note: "The biggest container line"}
+      - {name: CIMC, country: CHN, step: containers, note: "Makes most of the world's shipping containers"}
+      - {name: Port of Tauranga, country: NZL, step: container_ports, note: "New Zealand's biggest port", nz: true}
+      - {name: Ports of Auckland, country: NZL, step: container_ports, nz: true}
+
+  - id: tourism
+    name: Tourism
+    group: services
+    feeds: Hotels, airlines, restaurants, tours and shops; before 2020 tourism was New Zealand's biggest export earner, ahead of dairy.
+    sources: World Bank (UN Tourism arrivals and IMF receipts).
+    stages:
+      - {id: tourists, name: "International visitors arriving", production: {indicator: tourist_arrivals}, unit: visitors}
+      - {id: tourism_spending, name: "What international visitors spend", production: {indicator: tourism_receipts_usd}, unit: US$}
+    companies:
+      - {name: Marriott International, country: USA, step: tourists, note: "The biggest hotel company"}
+      - {name: Booking Holdings, country: USA, step: tourists, note: "Booking.com and Agoda"}
+      - {name: Accor, country: FRA, step: tourists}
+      - {name: Tourism Holdings (thl), country: NZL, step: tourists, note: "Campervans", nz: true}
+      - {name: RealNZ, country: NZL, step: tourists, note: "Milford Sound, Queenstown and Stewart Island trips", nz: true}
+
+  - id: finance
+    name: Banking and finance
+    group: services
+    feeds: "Every other sector: loans, payments, savings, insurance and the money to build mines, farms and factories."
+    sources: World Bank (stock market value, from the World Federation of Exchanges); company reports. The size of banking in each country is shown as stock market value because it is reported most widely.
+    stages:
+      - {id: stock_markets, name: "Value of companies listed on the country's stock markets", production: {indicator: wdi_cm_mkt_lcap_cd}, unit: US$}
+    companies:
+      - {name: JPMorgan Chase, country: USA, step: stock_markets}
+      - {name: ICBC, country: CHN, step: stock_markets, note: "The biggest bank by assets"}
+      - {name: HSBC, country: GBR, step: stock_markets}
+      - {name: Visa, country: USA, step: stock_markets, note: "Card payments"}
+      - {name: ANZ Bank New Zealand, country: AUS, step: stock_markets, note: "Biggest bank in New Zealand (Australian owned, like the other big four)", nz: true}
+      - {name: NZX, country: NZL, step: stock_markets, note: "New Zealand's stock exchange", nz: true}
+
+  - id: software
+    name: Software and IT services
+    group: services
+    feeds: Every business and government; New Zealand's tech sector is one of its fastest-growing exports.
+    sources: World Bank (ICT service exports, from the IMF balance of payments).
+    stages:
+      - {id: ict_services, name: "Computer, phone and IT services sold abroad", production: {indicator: wdi_bx_gsr_ccis_cd}, unit: US$}
+    companies:
+      - {name: Microsoft, country: USA, step: ict_services}
+      - {name: SAP, country: DEU, step: ict_services}
+      - {name: Tata Consultancy Services, country: IND, step: ict_services}
+      - {name: Infosys, country: IND, step: ict_services}
+      - {name: Xero, country: NZL, step: ict_services, note: "Accounting software, used in over 180 countries", nz: true}
+      - {name: Datacom, country: NZL, step: ict_services, nz: true}
+
+  - id: digital
+    name: Data centres, cables and the internet
+    group: services
+    feeds: Websites, apps, streaming, cloud services and AI; undersea cables carry about 99% of traffic between continents.
+    sources: World Bank (secure internet servers, from Netcraft); BACI (optical fibre). Data centre capacity by country is sold by research firms, so it is left out.
+    stages:
+      - {id: secure_servers, name: "Secure internet servers", production: {indicator: wdi_it_net_secr}, unit: servers}
+      - {id: optical_fibre, name: "Optical fibre and fibre cable", hs: ["900110"]}
+    companies:
+      - {name: Amazon Web Services, country: USA, step: secure_servers, note: "The biggest cloud provider"}
+      - {name: Microsoft Azure, country: USA, step: secure_servers}
+      - {name: Google Cloud, country: USA, step: secure_servers}
+      - {name: Equinix, country: USA, step: secure_servers, note: "Rents data centre space"}
+      - {name: Corning, country: USA, step: optical_fibre}
+      - {name: YOFC, country: CHN, step: optical_fibre}
+      - {name: Southern Cross Cables, country: NZL, step: optical_fibre, note: "Undersea cables from New Zealand to Australia and the US", nz: true}
+      - {name: Chorus, country: NZL, step: optical_fibre, note: "Ultra-fast fibre to homes", nz: true}
+
+  - id: education
+    name: Education
+    group: services
+    feeds: Every job; international students are one of New Zealand's bigger service exports.
+    sources: World Bank (UNESCO tertiary enrolment).
+    stages:
+      - {id: tertiary_students, name: "Students at universities and colleges", production: {indicator: wdi_se_ter_enrl}, unit: students}
+    companies:
+      - {name: University of Auckland, country: NZL, step: tertiary_students, nz: true}
+      - {name: Te Pūkenga (polytechnics), country: NZL, step: tertiary_students, nz: true}
+      - {name: Coursera, country: USA, step: tertiary_students, note: "Online courses"}
+
+  - id: footwear
+    name: Footwear
+    group: everyday
+    feeds: "Shoes, boots and sandals: about 24 billion pairs a year, most made in Asia."
+    sources: BACI; World Footwear Yearbook (APICCAPS, free summary).
+    stages:
+      - {id: footwear, name: "Shoes, boots and sandals", hs: ["64"]}
+    companies:
+      - {name: Nike, country: USA, step: footwear}
+      - {name: Adidas, country: DEU, step: footwear}
+      - {name: Anta Sports, country: CHN, step: footwear}
+      - {name: Pou Chen, country: TWN, step: footwear, note: "The biggest contract shoe maker"}
+      - {name: Allbirds, country: USA, step: footwear, note: "Founded by a New Zealander; uses merino wool", nz: true}
+
+  - id: furniture
+    name: Furniture and mattresses
+    group: everyday
+    feeds: Homes, offices, schools and hotels.
+    sources: BACI.
+    stages:
+      - {id: seats, name: "Seats and chairs", hs: ["9401"]}
+      - {id: furniture, name: "Tables, beds, cupboards and other furniture", hs: ["9403"]}
+      - {id: mattresses, name: "Mattresses and bedding", hs: ["9404"]}
+    companies:
+      - {name: IKEA (Ingka), country: SWE, step: furniture}
+      - {name: Ashley Furniture, country: USA, step: furniture}
+      - {name: Man Wah, country: CHN, step: seats}
+      - {name: Formway, country: NZL, step: seats, note: "Office chairs designed in Wellington", nz: true}
+
+  - id: toys_sports
+    name: Toys, games and sports gear
+    group: everyday
+    feeds: Children's toys, board and video game consoles, and sports and fitness gear.
+    sources: BACI.
+    stages:
+      - {id: toys, name: "Toys and games", hs: ["9501", "9502", "9503", "9504", "9505"]}
+      - {id: sports_gear, name: "Sports, fitness and fishing gear", hs: ["9506", "9507"]}
+    companies:
+      - {name: LEGO, country: DNK, step: toys}
+      - {name: Mattel, country: USA, step: toys}
+      - {name: Hasbro, country: USA, step: toys}
+      - {name: Bandai Namco, country: JPN, step: toys}
+      - {name: Zuru, country: NZL, step: toys, note: "Bunch O Balloons, X-Shot; founded in Cambridge, New Zealand", nz: true}
+      - {name: Decathlon, country: FRA, step: sports_gear}
+
+  - id: beer_spirits
+    name: Beer and spirits
+    group: everyday
+    feeds: Pubs, shops and restaurants; spent grain from breweries goes to cattle feed.
+    sources: FAOSTAT (beer); BACI.
+    stages:
+      - {id: beer, name: "Beer", hs: ["2203"], production: {fao: "Beer of barley, malted"}}
+      - {id: spirits, name: "Whisky, vodka, gin and other spirits", hs: ["2208"]}
+    companies:
+      - {name: AB InBev, country: BEL, step: beer, note: "About a quarter of the world's beer"}
+      - {name: Heineken, country: NLD, step: beer, note: "Owns DB Breweries in New Zealand", nz: true}
+      - {name: Diageo, country: GBR, step: spirits}
+      - {name: Kweichow Moutai, country: CHN, step: spirits}
+      - {name: Lion, country: AUS, step: beer, note: "Speight's, Steinlager (owned by Kirin)", nz: true}
+
+  - id: tobacco
+    name: Tobacco
+    group: everyday
+    feeds: Cigarettes, cigars and loose tobacco; New Zealand aims to be smokefree, and vaping has grown fast.
+    sources: FAOSTAT (tobacco leaf); BACI.
+    stages:
+      - {id: tobacco_leaf, name: "Tobacco leaf", hs: ["2401"], production: {fao: "Unmanufactured tobacco"}}
+      - {id: cigarettes, name: "Cigarettes and other tobacco products", hs: ["2402", "2403"]}
+    companies:
+      - {name: China National Tobacco, country: CHN, step: cigarettes, note: "Makes over 40% of the world's cigarettes"}
+      - {name: Philip Morris International, country: USA, step: cigarettes}
+      - {name: British American Tobacco, country: GBR, step: cigarettes}
+      - {name: Japan Tobacco, country: JPN, step: cigarettes}
+
+  - id: vegetables
+    name: Vegetables, potatoes and nuts
+    group: food
+    feeds: Fresh and frozen food, chips and crisps; New Zealand exports onions, squash and frozen vegetables.
+    sources: FAOSTAT (potatoes); BACI.
+    stages:
+      - {id: potatoes, name: "Potatoes", hs: ["0701"], production: {fao: "Potatoes"}}
+      - {id: vegetables, name: "Fresh, chilled and frozen vegetables", hs: ["0702", "0703", "0704", "0705", "0706", "0707", "0708", "0709", "0710"]}
+      - {id: nuts, name: "Nuts", hs: ["0801", "0802"]}
+    companies:
+      - {name: McCain Foods, country: CAN, step: potatoes, note: "Frozen chips; a plant in Timaru", nz: true}
+      - {name: Heinz Wattie's, country: NZL, step: vegetables, note: "Frozen and canned vegetables in Hawke's Bay and Canterbury", nz: true}
+      - {name: Blue Diamond Growers, country: USA, step: nuts, note: "California almonds"}
+      - {name: Olam Food Ingredients, country: SGP, step: nuts}
+
+  - id: construction
+    name: Building and construction materials
+    group: made
+    feeds: Houses, roads, bridges, dams and every factory; sand and gravel are the most-mined materials on Earth.
+    sources: BACI; UNEP (sand and gravel use).
+    stages:
+      - {id: sand_gravel, name: "Sand, gravel and crushed stone", hs: ["2505", "2517"]}
+      - {id: concrete_tiles, name: "Concrete products, bricks and tiles", hs: ["6810", "6904", "6905", "6907", "6908"]}
+      - {id: timber_joinery, name: "Timber joinery and frames (doors, windows, trusses)", hs: ["4418"]}
+      - {id: prefab_buildings, name: "Prefabricated buildings", hs: ["9406"]}
+    companies:
+      - {name: China State Construction Engineering, country: CHN, step: prefab_buildings, note: "The biggest builder"}
+      - {name: Vinci, country: FRA, step: prefab_buildings}
+      - {name: CRH, country: IRL, step: concrete_tiles}
+      - {name: Holcim, country: CHE, step: concrete_tiles}
+      - {name: Fletcher Building, country: NZL, step: concrete_tiles, note: "Winstone Wallboards, Golden Bay Cement, PlaceMakers", nz: true}
+      - {name: Winstone Aggregates, country: NZL, step: sand_gravel, nz: true}
+
+  - id: salt
+    name: Salt
+    group: chemicals
+    feeds: Chlorine and caustic soda, soda ash for glass, road de-icing, food and water softening.
+    sources: World Mining Data; USGS Mineral Commodity Summaries; BACI.
+    stages:
+      - {id: salt, name: "Salt", hs: ["2501"], production: {wmd: Salt, usgs: "salt"}}
+    companies:
+      - {name: K+S, country: DEU, step: salt}
+      - {name: Compass Minerals, country: USA, step: salt}
+      - {name: Cargill, country: USA, step: salt}
+      - {name: Dominion Salt, country: NZL, step: salt, note: "Solar salt from Lake Grassmere, Marlborough", nz: true}
+
+  - id: boron
+    name: Boron
+    group: chemicals
+    feeds: Glass fibre and heat-proof glass, ceramics, fertiliser (a trace nutrient for crops), detergents and magnets.
+    sources: World Mining Data; USGS Mineral Commodity Summaries; BACI.
+    stages:
+      - {id: boron_minerals, name: "Boron minerals (borates)", hs: ["2528"], production: {wmd: "Boron Minerals", usgs: "boron"}}
+      - {id: boric_acid, name: "Boric acid and refined borates", hs: ["2810", "2840"]}
+    companies:
+      - {name: Eti Maden, country: TUR, step: boron_minerals, note: "Turkey's state miner, over half the world's boron"}
+      - {name: Rio Tinto (US Borax), country: GBR, step: boron_minerals, note: "Boron mine in California"}
+
+  - id: industrial_gases
+    name: Industrial gases
+    group: chemicals
+    feeds: Oxygen for hospitals and steelmaking, nitrogen for food packing and chip fabs, argon for welding, carbon dioxide for drinks.
+    sources: BACI (most gas is made beside the user and never traded).
+    stages:
+      - {id: industrial_gases, name: "Oxygen, nitrogen and argon", hs: ["280421", "280430", "280440"]}
+      - {id: carbon_dioxide, name: "Carbon dioxide", hs: ["281121"]}
+    companies:
+      - {name: Linde, country: IRL, step: industrial_gases, note: "The biggest gas company; owns BOC, the main supplier in New Zealand", nz: true}
+      - {name: Air Liquide, country: FRA, step: industrial_gases}
+      - {name: Air Products, country: USA, step: industrial_gases}
+      - {name: Taiyo Nippon Sanso, country: JPN, step: industrial_gases}
+
+  - id: synthetic_fibres
+    name: Synthetic fibres
+    group: chemicals
+    feeds: About two thirds of the world's clothing fibre (mostly polyester), carpets, ropes, tyres and seat belts.
+    sources: BACI; Textile Exchange (free yearly fibre report).
+    stages:
+      - {id: synthetic_filament, name: "Synthetic yarn and filament (polyester, nylon)", hs: ["54"]}
+      - {id: synthetic_staple, name: "Synthetic staple fibre and fabric", hs: ["55"]}
+    companies:
+      - {name: Hengli Group, country: CHN, step: synthetic_filament}
+      - {name: Tongkun Group, country: CHN, step: synthetic_filament}
+      - {name: Reliance Industries, country: IND, step: synthetic_staple}
+      - {name: Indorama Ventures, country: THA, step: synthetic_staple}
+      - {name: Toray, country: JPN, step: synthetic_filament}
 
 # Rough materials in a battery pack, kg per kWh of capacity, by chemistry. Approximate,
 # rounded from IEA and Argonne estimates; they vary by cell design.

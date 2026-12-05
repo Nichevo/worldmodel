@@ -42,6 +42,12 @@ anz_cpi
     sector (dairy, meat, forestry, horticulture, seafood, aluminium), in world prices and
     in New Zealand dollars, on the NZL entity.
 
+worldsteel
+    worldsteel's World Steel in Figures (free yearly PDF): crude steel production for about
+    50 countries over two years, and the split by furnace for about 40 (the electric arc
+    furnace share). USGS's summary names only about a dozen steel makers, so this fills in
+    the rest (Australia, New Zealand and others). Editions saved build up for older years.
+
 iea_ev
     IEA Global EV Data: electric car sales and stock by country since 2010 (sales share,
     battery-electric and plug-in hybrid sales), the "Electric shift" on the Cars page.
@@ -95,7 +101,7 @@ BACI_SPECIAL = {"490": "TWN", "S19": "TWN"}  # "Other Asia, nes" is Taiwan
 
 class BACI(Connector):
     source_id = "baci"
-    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: LPG split from natural gas, and the December 2026 sectors (power grid, chemicals, hydrogen, more minerals)
+    stage_version = 5  # 2: the sectors added in version 4; 3: market concentration; 4: LPG split from natural gas, and the December 2026 sectors (power grid, chemicals, hydrogen, more minerals); 5: everyday goods, building materials, salt, boron, gases, synthetic fibres, power and containers
     switch = "sectors_trade_fetch"
     fetch_every_days = 120
 
@@ -359,7 +365,7 @@ def to_tonnes(unit: str) -> float:
 
 class USGSMinerals(Connector):
     source_id = "usgs_mcs"
-    stage_version = 4  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur
+    stage_version = 5  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur; 5: salt and boron
     fetch_every_days = 120
     SEARCH = "https://www.sciencebase.gov/catalog/items?q=%22Mineral+Commodity+Summaries%22+world+data&format=json&max=10&fields=title,files"
 
@@ -445,7 +451,7 @@ def usgs_rows(table: list[list], rows: Rows, found: set[str]) -> None:
 
 class WorldMiningData(Connector):
     source_id = "wmd"
-    stage_version = 3  # 2: the sectors added in version 4; 3: market concentration
+    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: salt and boron
     fetch_every_days = 120
     keeps_files = True
     URL = "https://www.world-mining-data.info/wmd/downloads/XLS/6.4.%20Production_of_Mineral_Raw_Materials_of_individual_Countries_by_Minerals.xlsx"
@@ -549,7 +555,7 @@ class FAOSTAT(Connector):
     source_id = "faostat"
     # 3: production in tonnes only (eggs also come as counts); 4: forestry in cubic metres again (3 dropped it);
     # 5: land use, live animals, dairy cows, area harvested and nitrogen per hectare (version 4, PR 6)
-    stage_version = 8  # 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
+    stage_version = 9  # 9: beer, tobacco leaf and potatoes; 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
     # totals (the world has about 13 billion hectares of land; the old upper bound of 2 billion fitted one country only)
     fetch_version = 3  # 2: the land use file; 3: the land cover file
     fetch_every_days = 90
@@ -1071,6 +1077,155 @@ IEA_EV_URLS = ["https://api.iea.org/electric-vehicles?parameter={}&mode=Cars&cat
                "https://api.iea.org/evs?parameter={}&mode=Cars&category=Historical&csv=true"]
 IEA_EV_URL = IEA_EV_URLS[0]
 IEA_EV_PARAMS = ("EV sales share", "EV stock share", "EV sales", "EV stock")
+
+
+# ----------------------------------------------------------------------------- worldsteel
+WSIF_URL = "https://worldsteel.org/wp-content/uploads/World-Steel-in-Figures-{}.pdf"
+_WS_TOKEN = re.compile(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ().,'’&\-]*|\d[\d.,]*|[-–—]")
+_WS_SKIP = ("others", "world", "total", "eu (", "european union", "asia", "africa", "america", "middle east", "oceania",
+            "cis", "other", "rank", "country", "source", "mt", "%")
+
+
+def _ws_values(tokens: list[str]) -> list[float | None]:
+    """Numbers in a worldsteel table row. Thousands are written with a space ("1 005.1"), so a
+    short whole number followed by three digits and a decimal is joined, unless that would give
+    more than any country makes (India: rank "2", then "149.6")."""
+    out: list[float | None] = []
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t in "-–—":
+            out.append(None)
+        elif re.fullmatch(r"\d{1,3}", t) and i + 1 < len(tokens) and re.fullmatch(r"\d{3}\.\d+", tokens[i + 1]) \
+                and float(t + tokens[i + 1]) <= 1200:
+            out.append(float(t + tokens[i + 1]))
+            i += 1
+        else:
+            try:
+                out.append(float(t.replace(",", "")))
+            except ValueError:
+                pass
+        i += 1
+    return out
+
+
+def _ws_rows(lines: list[str]) -> list[tuple[str, list[float | None]]]:
+    """(country entity, numbers) for each country in some table lines; a line may hold two
+    countries side by side."""
+    out = []
+    for line in lines:
+        name, nums = [], []
+        for tok in _WS_TOKEN.findall(line) + ["END"]:
+            is_word = tok[0].isalpha() and tok != "END"
+            if is_word and nums:  # a new name starts after numbers: close the last row
+                out.append((" ".join(name), nums))
+                name, nums = [], []
+            if tok == "END":
+                if name and nums:
+                    out.append((" ".join(name), nums))
+            elif is_word:
+                name.append(tok)
+            else:
+                nums.append(tok)
+    rows = []
+    for nm, toks in out:
+        words = [w for w in nm.split() if w not in ("e", "r", "p")]  # e estimate, r revised, p provisional
+        label = " ".join(words).strip(" ,")
+        if not label or label.lower().startswith(_WS_SKIP):
+            continue
+        ent = _country(label)
+        if ent:
+            rows.append((ent, _ws_values(toks)))
+    return rows
+
+
+def wsif_tables(text: str) -> tuple[dict[tuple[str, int], float], dict[tuple[str, int], float]]:
+    """From World Steel in Figures text: crude steel production in tonnes, and the electric arc
+    furnace share in %, keyed by (entity, year)."""
+    lines = text.splitlines()
+    low = [x.lower() for x in lines]
+    prod: dict[tuple[str, int], float] = {}
+    eaf: dict[tuple[str, int], float] = {}
+    for i, x in enumerate(low):
+        if "major steel-producing countries" in x:
+            # the column order comes from a header line with both years; otherwise latest year first
+            cols = next((list(dict.fromkeys(int(y) for y in re.findall(r"\b(20\d\d)\b", lines[j])))
+                         for j in range(i + 1, min(i + 6, len(lines))) if len(set(re.findall(r"\b(20\d\d)\b", lines[j]))) >= 2), None)
+            order = cols or sorted(set(int(y) for y in re.findall(r"\b(20\d\d)\b", " ".join(lines[i:i + 2]))), reverse=True)
+            if len(order) < 2:
+                continue
+            end = next((j for j in range(i + 1, min(i + 120, len(lines))) if "world" in low[j] and "total" in low[j] or low[j].startswith("world")), min(i + 120, len(lines)))
+            for ent, vals in _ws_rows(lines[i + 1:end]):
+                mt = vals[1::2] if len(vals) >= 4 else vals  # rank, tonnes, rank, tonnes (or tonnes only)
+                for y, v in zip(order[:2], mt[:2]):
+                    if v is not None and 0 < v <= 1200:
+                        prod.setdefault((ent, y), v * 1e6)
+        elif "crude steel production by process" in x:
+            m = re.search(r"\b(20\d\d)\b", " ".join(lines[i:i + 3]))
+            if not m:
+                continue
+            y = int(m.group(1))
+            end = min(i + 90, len(lines))
+            for ent, vals in _ws_rows(lines[i + 1:end]):
+                if len(vals) >= 3 and vals[0] is not None and (vals[1] is not None or vals[2] is not None):
+                    bof, el = vals[1] or 0.0, vals[2] or 0.0
+                    if 0 <= el <= 100 and 0 <= bof <= 100 and 90 <= bof + el + (vals[3] or 0.0 if len(vals) > 3 else 0.0) <= 100.5:
+                        eaf.setdefault((ent, y), el)
+    return prod, eaf
+
+
+class WorldSteel(Connector):
+    source_id = "worldsteel"
+    fetch_every_days = 90
+    keeps_files = True  # each edition has two years; older editions give older years
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return fetched_at.strftime("%Y")
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        years = [int(m.group(1)) for f in files for m in [re.search(r"(20\d\d)", f.name)] if m]
+        return str(max(years)) if years else None
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        year = int(release[:4])
+        for y in (year, year - 1):
+            try:
+                self.get(WSIF_URL.format(y), raw_dir / f"World-Steel-in-Figures-{y}.pdf")
+                return WSIF_URL.format(y)
+            except ConnectorError as exc:
+                last = exc
+        raise ConnectorError(f"worldsteel: no World Steel in Figures PDF for {year} or {year - 1} ({last})")
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        from worldmodel_data.connectors.crisiswatch import pdf_text
+        files = sorted((p for p in raw_dir.iterdir() if p.suffix.lower() in (".pdf", ".txt")), key=lambda p: p.name, reverse=True)
+        if not files:
+            raise ConnectorError(f"worldsteel: no World Steel in Figures PDF in {raw_dir}")
+        prod: dict = {}
+        eaf: dict = {}
+        for f in files:  # newest edition first: its figures win
+            text = f.read_text(encoding="utf-8", errors="replace") if f.suffix.lower() == ".txt" else pdf_text(f)[0]
+            p, e = wsif_tables(text)
+            for k, v in p.items():
+                prod.setdefault(k, v)
+            for k, v in e.items():
+                eaf.setdefault(k, v)
+        if not prod:
+            raise ConnectorError("worldsteel: no country production read; the PDF's tables may have changed")
+        rows, found = Rows(), set()
+        targets = [st for name, opts in production_targets("worldsteel").items() for st, _ in opts]
+        for (ent, y), v in prod.items():
+            for st in targets:
+                rows.add("iso3", ent, f"sp_{st}", y, v)
+                found.add(st)
+        for (ent, y), v in eaf.items():
+            rows.add("iso3", ent, "steel_eaf_share", y, v)
+        self.listed_indicators = production_indicators(self.source_id, found, "worldsteel, World Steel in Figures.") + ([
+            indicator("steel_eaf_share", "Steel made in electric arc furnaces", "Share of a country's crude steel made in "
+                      "electric arc furnaces (mostly from scrap), the rest mainly in blast and oxygen furnaces. worldsteel, "
+                      "World Steel in Figures.", "%", "resources", self.source_id, "eaf_share", decimals=1, default_on=False,
+                      bounds=(0, 100))] if eaf else [])
+        return rows.stage(con, self.source_id, vintage)
 
 
 class IEAEV(Connector):

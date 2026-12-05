@@ -15,7 +15,7 @@ from worldmodel_data.connectors.sectors import to_tonnes
 from worldmodel_data.vintage_store import VintageStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SOURCES = ("baci", "usgs_mcs", "wmd", "faostat", "wb_pinksheet", "fao_ffpi", "anz_cpi", "iea_ev")
+SOURCES = ("baci", "usgs_mcs", "wmd", "faostat", "wb_pinksheet", "fao_ffpi", "anz_cpi", "iea_ev", "worldsteel")
 
 
 @pytest.fixture(scope="module")
@@ -290,3 +290,39 @@ def test_research_methods_link_to_expected_inventions_both_ways():
     back = sec.research_for_invention("cultivated-meat")
     assert {x["sector"] for x in back} == {"beef", "poultry"}
     assert all(x["stage"] and x["stage_name"] for x in back)
+
+
+def test_sector_explainers_are_valid():
+    assert sec._validate_explain() == []
+    assert sec.explain("copper")["into"]
+
+
+def test_every_sector_has_an_explainer():
+    assert {s["id"] for s in sec.sectors()} <= set(sec.explained())
+
+
+def test_worldsteel_fills_in_every_listed_country(con):
+    assert value(con, "AUS", "sp_crude_steel", "2024-01-01", source="worldsteel") == 4_700_000
+    assert value(con, "CHN", "sp_crude_steel", "2024-01-01", source="worldsteel") == pytest.approx(1_005_100_000)  # "1 005.1"
+    assert value(con, "IND", "sp_crude_steel", "2023-01-01", source="worldsteel") == pytest.approx(140_800_000)  # rank 2 not joined to 149.6
+    assert value(con, "AUT", "sp_crude_steel", "2024-01-01", source="worldsteel") == 7_000_000  # second country on a line
+    assert value(con, "AUS", "steel_eaf_share", "2024-01-01") == pytest.approx(27.8)
+    assert value(con, "NZL", "steel_eaf_share", "2024-01-01") == 0
+
+
+def test_services_everyday_and_material_sectors():
+    groups = sec.groups()
+    assert groups["services"] and groups["everyday"] and groups["transport"] == "Transport"
+    for sid, at in [("electricity", "electricity"), ("ports", "container_ports"), ("tourism", "tourists"),
+                    ("finance", "stock_markets"), ("software", "ict_services"), ("digital", "secure_servers"),
+                    ("education", "tertiary_students"), ("footwear", "footwear"), ("furniture", "furniture"),
+                    ("toys_sports", "toys"), ("beer_spirits", "beer"), ("tobacco", "tobacco_leaf"),
+                    ("vegetables", "vegetables"), ("construction", "prefab_buildings"), ("salt", "salt"),
+                    ("boron", "boron_minerals"), ("industrial_gases", "industrial_gases"),
+                    ("synthetic_fibres", "synthetic_filament")]:
+        assert sec.routes(sid)[0]["at"] == at and sec.explain(sid)["what"]
+    assert sec.production_indicator(sec.stage("solar_power")[1]) == "solar_electricity"
+    assert sec.stage_unit(sec.stage("tourism_spending")[1]) == "US$"
+    assert sec.hs_stage("271600") == "electricity" and sec.hs_stage("640399") == "footwear"
+    assert sec.hs_stage("550320") == "synthetic_staple" and sec.hs_stage("280440") == "industrial_gases"
+    assert sec.explain("electricity")["price"]["parts"]

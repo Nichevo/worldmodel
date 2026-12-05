@@ -456,9 +456,42 @@ JODI_INDICATORS = [
 ]
 
 
+# Refined fuels one by one (sectors.yaml stages with production: {jodi: <product>}): monthly
+# thousand tonnes summed into whole years (twelve months reported) for refinery output, use,
+# imports and exports. The trade codes lump all fuels under heading 2710, so this is the split.
+FUEL_FLOWS = {"REFGROUT": ("output", "made in refineries"), "TOTDEMO": ("use", "used"),
+              "TOTIMPSB": ("imports", "imported"), "TOTEXPSB": ("exports", "exported")}
+
+
+def fuel_stages() -> dict[str, dict]:
+    """JODI product code -> its sector stage."""
+    from worldmodel_contract import sectors as sec
+    return {str((st.get("production") or {}).get("jodi")).upper(): st for _, st in sec.stages() if (st.get("production") or {}).get("jodi")}
+
+
+def fuel_indicator(stage_id: str, flow: str) -> str:
+    """Refinery output is the stage's production (sp_); the rest are fuel_<stage>_<flow>."""
+    return f"sp_{stage_id}" if flow == "output" else f"fuel_{stage_id}_{flow}"
+
+
+def fuel_indicators(found: set[str]) -> list[dict]:
+    out = []
+    for code, st in fuel_stages().items():
+        for flow, (short, verb) in FUEL_FLOWS.items():
+            ind = fuel_indicator(st["id"], short)
+            if ind not in found:
+                continue
+            name = f"{st['name']}: production" if short == "output" else f"{st['name']}: {short}"
+            out.append(indicator(ind, name, f"{st['name']} {verb} in a year, tonnes (whole years only, summed from "
+                                 f"monthly reports). JODI Oil, product {code}.", "tonnes", "energy", "jodi", f"{code}/{flow}/KTONS",
+                                 decimals=0, default_on=False, bounds=(-1e10, 1e10)))
+    return out
+
+
 class JODI(Connector):
     source_id = "jodi"
     fetch_every_days = 14
+    stage_version = 2  # 2: refined fuels one by one, yearly, for the sector pages
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -486,6 +519,8 @@ class JODI(Connector):
         demand: dict[tuple[str, date], float] = {}
         names = [n for n in JODI_FILES] + [f.name for f in raw_dir.iterdir() if f.suffix.lower() in (".zip", ".csv")
                                            and f.name not in JODI_FILES]
+        fuels = fuel_stages()
+        sums: dict[tuple[str, str, str, int], list] = {}  # (area, product, flow, year) -> [total, months]
         for name in names:
             p = raw_dir / name
             if not p.exists():
@@ -494,6 +529,12 @@ class JODI(Connector):
                 continue
             for r in jodi_rows(p):
                 k = (key_up(r.get("ENERGY_PRODUCT")), key_up(r.get("FLOW_BREAKDOWN")), key_up(r.get("UNIT_MEASURE")))
+                if k[0] in fuels and k[1] in FUEL_FLOWS and k[2] == "KTONS":
+                    t, v, area = str(r.get("TIME_PERIOD") or "").strip(), num(r.get("OBS_VALUE")), str(r.get("REF_AREA") or "").strip()
+                    if v is not None and area and len(t) >= 7 and t[:4].isdigit():
+                        cell = sums.setdefault((area, k[0], k[1], int(t[:4])), [0.0, set()])
+                        cell[0] += v
+                        cell[1].add(t[:7])
                 ind = JODI_KEEP.get(k)
                 if not ind:
                     continue
@@ -513,9 +554,16 @@ class JODI(Connector):
             if dem and dem > 0:
                 scheme, code = area_entity(area)
                 rows.add(scheme, code, "jodi_product_days", d, s / dem, freq="M")
+        found = set()
+        for (area, code, flow, year), (total, months) in sums.items():
+            if len(months) == 12:
+                ind = fuel_indicator(fuels[code]["id"], FUEL_FLOWS[flow][0])
+                scheme, ent = area_entity(area)
+                rows.add(scheme, ent, ind, date(year, 1, 1), total * 1000, freq="A")
+                found.add(ind)
         if not len(rows):
             raise ConnectorError(f"jodi: no stocks read from {raw_dir}")
-        self.listed_indicators = JODI_INDICATORS
+        self.listed_indicators = JODI_INDICATORS + fuel_indicators(found)
         return rows.stage(con, self.source_id, vintage)
 
 

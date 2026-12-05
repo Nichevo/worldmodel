@@ -311,3 +311,37 @@ def test_local_prices_drill_down(client):
     assert client.get("/api/v1/sectors/prices/price_aluminium/drill?year=1990").json()["sellers"]["year"] == 2023
     assert client.get("/api/v1/sectors/prices/price_nothing/drill").status_code == 404
     assert client.get("/api/v1/sectors/prices/nonsense/drill").status_code == 404
+
+
+def test_explainer_nav_find_and_glossary(client):
+    r = client.get("/api/v1/sectors/copper").json()
+    e = r["explain"]
+    assert e["what"] and e["nz"] and e["price"]["parts"]
+    assert any(t["term"] == "smelting" for t in e["terms"])  # from the shared glossary
+    assert any(x["sector"] == "sulfur" and x["sector_name"] for x in e["needs"])
+    assert r["nav"]["next"] and r["nav"]["prev"] and r["nav"]["of"] > 1
+    f = client.get("/api/v1/sectors/find?q=hydrogen").json()
+    assert any(x["sector"] == "hydrogen" for x in f["sectors"])
+    assert any(x["sector"] == "steel" for x in f["research"])
+    assert any(v["id"] == "green-steel" for v in f["inventions"])
+    g = client.get("/api/v1/sectors/glossary").json()
+    assert any(t["term"] == "ore" for t in g)
+
+
+def test_fuel_stages_have_a_balance(client):
+    oil = client.get("/api/v1/sectors/oil").json()
+    diesel = next(s for s in oil["stages"] if s["id"] == "diesel")
+    assert "fuel" in diesel and set(diesel["fuel"]) >= {"use", "imports", "exports", "country"}
+    assert "fuel" not in next(s for s in oil["stages"] if s["id"] == "crude_oil")
+
+
+def test_new_service_and_everyday_sector_pages_open(client):
+    for sid in ("electricity", "ports", "tourism", "finance", "software", "digital", "education", "footwear",
+                "furniture", "toys_sports", "beer_spirits", "tobacco", "vegetables", "construction", "salt",
+                "boron", "industrial_gases", "synthetic_fibres"):
+        r = client.get(f"/api/v1/sectors/{sid}")
+        assert r.status_code == 200, sid
+        d = r.json()
+        assert d["explain"]["what"] and d["routes"] and d["nav"]
+    groups = client.get("/api/v1/sectors").json()["groups"]
+    assert groups["services"] == "Services and digital"

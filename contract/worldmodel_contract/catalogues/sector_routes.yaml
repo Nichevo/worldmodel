@@ -6829,3 +6829,849 @@ airlines:
     - {name: "Sustainable aviation fuel", aka: "SAF", ready: early, line: "Jet fuel from waste oils, crops or captured CO₂ and hydrogen.", promise: "Up to about 80% less CO₂ over its life.", catch: "Under 1% of jet fuel, at two to five times the price.", who: "Neste, World Energy; EU rules require a rising share from 2025"}
     - {name: "Electric regional planes", ready: demo, line: "Small battery-electric planes for short routes.", promise: "No CO₂ in flight.", catch: "Short range; few seats.", who: "Air New Zealand with BETA Technologies (cargo trials); Heart Aerospace, Eviation"}
   sources: IATA; OAG; ICAO.
+
+# December 2026: services, digital, electricity, ports, everyday goods, building and more materials
+
+electricity:
+  at: electricity
+  title: Ways of making electricity
+  summary: >-
+    Most electricity still comes from heat: burning coal or gas, or splitting uranium, boils
+    water into steam that spins a turbine. Hydro, wind and solar skip the heat and spin a
+    turbine with water or wind, or turn sunlight straight into current. Coal is still the
+    biggest single source, but solar and wind are now the cheapest new power in most places
+    and are being built fastest.
+  per: unit of electricity
+  result: {name: Electricity on the grid, note: "homes, industry, transport"}
+  needs: {cost: Cost of new power, ghg: Greenhouse gas, steady: Runs when needed, land: Land and materials}
+  list:
+    - id: coal
+      name: Coal
+      colour: 3
+      line: Coal is burned to boil water; the steam spins a turbine.
+      share: "~35%"
+      share_of: of world electricity
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        ghg: {rate: 5, say: "about 1 kg CO₂ per kWh", num: "", tone: bad}
+        steady: {rate: 1, say: "yes, but slow to change", num: "", tone: good}
+        land: {rate: 3, say: "mines and ash dams", num: ""}
+      facts:
+        where: "China (over half of the world's coal power), India, the US"
+      good: ["Steady output", "Uses local coal in China and India"]
+      bad: ["Most CO₂ per unit", "Air pollution kills many people"]
+      end: result
+      steps:
+        - {name: Burn coal, note: boiler}
+        - {name: Steam, note: "~550 °C"}
+        - {name: Turbine, note: and generator}
+    - id: gas
+      name: Gas
+      colour: 3
+      line: Gas is burned in a turbine, and the hot exhaust often makes steam for a second turbine.
+      share: "~22%"
+      share_of: of world electricity
+      needs:
+        cost: {rate: 3, say: "depends on the gas price", num: ""}
+        ghg: {rate: 3, say: "about 0.4 kg CO₂ per kWh", num: ""}
+        steady: {rate: 0, say: "starts in minutes", num: "", tone: good}
+        land: {rate: 1, say: small, num: ""}
+      facts:
+        where: "The US, Russia, the Middle East, Europe; NZ's Huntly and Taranaki plants"
+      good: ["Fills gaps quickly when wind or hydro drop"]
+      bad: ["Fossil CO₂ and methane leaks", "Price swings with world gas"]
+      end: result
+      steps:
+        - {name: Gas turbine}
+        - {name: Steam from exhaust, note: combined cycle}
+        - {name: Generator}
+    - id: low_carbon_steady
+      name: Hydro, nuclear and geothermal
+      colour: 1
+      line: Falling water, splitting uranium or underground steam spin a turbine without burning fuel.
+      share: "~25%"
+      share_of: of world electricity (hydro ~14%, nuclear ~9%)
+      needs:
+        cost: {rate: 4, say: "costly to build, cheap to run", num: ""}
+        ghg: {rate: 0, say: very low, num: "", tone: good}
+        steady: {rate: 1, say: "yes (hydro needs rain)", num: "", tone: good}
+        land: {rate: 3, say: "hydro floods valleys", num: ""}
+      facts:
+        where: "China, Brazil, Canada, Norway and NZ (hydro); the US and France (nuclear); Iceland, Kenya and NZ (geothermal)"
+        time: "10-15 years to plan and build a big dam or reactor"
+      good: ["Steady, low-carbon power"]
+      bad: ["Slow and costly to build", "Few new dam sites left"]
+      end: result
+      steps:
+        - {name: Water, note: "steam or heat"}
+        - {name: Turbine}
+        - {name: Generator}
+    - id: wind_solar
+      name: Wind and solar
+      colour: 2
+      line: Wind turns big blades; solar panels turn sunlight straight into electricity.
+      share: "~15%"
+      share_of: of world electricity, and over half of new capacity
+      needs:
+        cost: {rate: 1, say: cheapest new power in most places, num: "", tone: good}
+        ghg: {rate: 0, say: very low, num: "", tone: good}
+        steady: {rate: 4, say: "only when windy or sunny; needs storage or backup", num: "", tone: bad}
+        land: {rate: 3, say: "spread out; uses copper and silicon", num: ""}
+      facts:
+        where: "China builds about 60% of new solar and wind; Europe, the US, India"
+        time: "1-3 years to build"
+      good: ["Cheap, quick to build", "No fuel to import"]
+      bad: ["Varies with weather", "Needs more grid and storage"]
+      end: result
+      steps:
+        - {name: Wind or sun}
+        - {name: Blades or panels}
+        - {name: Inverter, note: to the grid}
+  why:
+    - {title: "Dry years", text: "NZ relies on hydro, so a dry year means burning more gas and coal at Huntly and paying much more."}
+    - {title: "Price set by the last plant", text: "The wholesale price is set by the most expensive plant needed, often gas, so gas prices move power prices."}
+  research:
+    - {name: "Small modular reactors", ready: demo, line: "Smaller nuclear reactors built in factories.", promise: "Steady low-carbon power, faster to build.", catch: "Costs still unproven; few licensed.", who: "NuScale, GE Hitachi, Rolls-Royce SMR; China's Linglong One", inventions: [small-modular-reactors]}
+    - {name: "Enhanced geothermal", ready: pilot, line: "Drilling deep and cracking hot rock to make geothermal work almost anywhere.", promise: "Steady clean power beyond volcanic areas.", catch: "Drilling cost and small earthquakes.", who: "Fervo Energy (US), Eavor (Canada)", inventions: [enhanced-geothermal]}
+    - {name: "Fusion", ready: lab, line: "Joining light atoms, as in the Sun.", promise: "Huge clean power from little fuel.", catch: "No plant yet makes more power than it uses overall.", who: "ITER (France), Commonwealth Fusion Systems, Helion; OpenStar in NZ", inventions: [fusion-power]}
+    - {name: "Long-duration storage", ready: demo, line: "Batteries, pumped hydro and other stores that last days, not hours.", promise: "Lets wind and solar cover still, dark weeks.", catch: "Cost.", who: "Form Energy (iron-air); NZ's studied Lake Onslow pumped hydro (cancelled 2023)"}
+  sources: IEA; Ember; Electricity Authority (NZ); MBIE energy statistics.
+
+ports:
+  at: container_ports
+  verb: move
+  tag: "Ways of moving goods by sea"
+  title: Ways of moving goods by sea
+  summary: >-
+    Made goods mostly travel in steel containers on liner ships that run set routes. Bulk goods
+    such as ore, coal, grain and logs go loose in the holds of bulk carriers, and oil and gas in
+    tankers. Cars drive onto roll-on roll-off ships. Ports are built for one or several of these.
+  per: tonne of cargo
+  result: {name: Goods landed, note: ""}
+  needs: {cost: Cost per tonne, speed: Handling speed, goods: What it suits}
+  list:
+    - id: container
+      name: Container ships
+      colour: 1
+      line: Standard boxes lifted by cranes; any goods that fit in a box.
+      share: "~16%"
+      share_of: of sea trade by weight, about half by value
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        speed: {rate: 1, say: "fast: a box a minute per crane", num: "", tone: good}
+        goods: {rate: 1, say: "made goods, chilled meat and fruit", num: ""}
+      facts:
+        where: "Shanghai, Singapore, Ningbo, Shenzhen; Tauranga and Auckland in NZ"
+      good: ["Door to door without unpacking"]
+      bad: ["Dependent on a few lines and hubs"]
+      end: result
+      steps:
+        - {name: Pack box, note: at factory}
+        - {name: Ship, note: liner route}
+        - {name: Crane off, note: truck or rail}
+    - id: bulk
+      name: Bulk carriers
+      colour: 2
+      line: Loose cargo poured into holds.
+      share: "~45%"
+      share_of: of sea trade by weight
+      needs:
+        cost: {rate: 1, say: lowest, num: "", tone: good}
+        speed: {rate: 3, say: "days to load", num: ""}
+        goods: {rate: 2, say: "ore, coal, grain, logs, fertiliser", num: ""}
+      facts:
+        where: "Australia and Brazil (iron ore) to China; NZ logs to China"
+      good: ["Cheap for heavy goods"]
+      bad: ["Needs special loaders"]
+      end: result
+    - id: tanker
+      name: Tankers
+      colour: 3
+      line: Oil, fuels, chemicals and LNG pumped aboard.
+      share: "~30%"
+      share_of: of sea trade by weight
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        speed: {rate: 2, say: pumped, num: ""}
+        goods: {rate: 3, say: liquids and gas, num: ""}
+      facts:
+        where: "Gulf, US and Russia outwards; NZ fuel from Singapore and South Korea"
+      good: ["Cheap for liquids"]
+      bad: ["Spill risk"]
+      end: result
+  research:
+    - {name: "Ammonia and methanol ships", ready: early, line: "Ships burning green methanol or ammonia instead of fuel oil.", promise: "Cuts shipping's 3% of world CO₂.", catch: "Fuel cost and supply.", who: "Maersk (methanol ships), engine makers MAN and Wärtsilä"}
+    - {name: "Automated ports", ready: early, line: "Driverless cranes and straddle carriers.", promise: "Fewer delays, safer work.", catch: "Cost and jobs; Auckland dropped its plan in 2022.", who: "Rotterdam, Qingdao, Long Beach"}
+  sources: UNCTAD Review of Maritime Transport; World Bank; NZ Ministry of Transport.
+
+tourism:
+  at: tourists
+  verb: travel
+  tag: "Ways visitors come and stay"
+  title: Ways visitors come and stay
+  summary: >-
+    Most international visitors to New Zealand fly in and stay in hotels, motels, holiday homes
+    or campervans. Cruise ships bring a smaller, seasonal group who sleep on board.
+  per: visitor
+  result: {name: Visitor spending, note: ""}
+  needs: {spend: Spend per visitor, ghg: Greenhouse gas, local: Load on towns}
+  list:
+    - id: fly_stay
+      name: Fly in and stay
+      colour: 1
+      line: Fly in, stay in hotels, motels or rentals, travel by car or bus.
+      share: "~90%"
+      share_of: of NZ's international visitors
+      needs:
+        spend: {rate: 1, say: "high, about NZ$4,000-5,000 a trip", num: "", tone: good}
+        ghg: {rate: 4, say: "long-haul flights", num: "", tone: bad}
+        local: {rate: 2, say: spread out, num: ""}
+      good: ["Spends across regions"]
+      bad: ["Long flights"]
+      end: result
+    - id: cruise
+      name: Cruise ships
+      colour: 2
+      line: Sleep on board; a day ashore at each port.
+      share: "~10%"
+      share_of: of NZ's international visitors (summer)
+      needs:
+        spend: {rate: 3, say: "lower ashore", num: ""}
+        ghg: {rate: 3, say: high per person, num: ""}
+        local: {rate: 4, say: "crowds in small ports", num: ""}
+      good: ["Easy for older travellers"]
+      bad: ["Little spent ashore"]
+      end: result
+  sources: Stats NZ International Visitor Survey; Tourism New Zealand.
+
+finance:
+  at: stock_markets
+  verb: fund
+  tag: "Ways businesses raise money"
+  title: Ways businesses raise money
+  summary: >-
+    A business can borrow from a bank, sell bonds to investors, or sell shares on a stock
+    market. Young firms often raise money from private investors and venture capital.
+  per: dollar raised
+  result: {name: Money for the business, note: ""}
+  needs: {cost: Cost, control: Owners keep control, size: Size reached}
+  list:
+    - id: bank_loan
+      name: Bank loans
+      colour: 1
+      line: Borrow from a bank and pay interest.
+      needs:
+        cost: {rate: 2, say: "interest", num: ""}
+        control: {rate: 0, say: owners keep it, num: "", tone: good}
+        size: {rate: 2, say: "small to large", num: ""}
+      good: ["Most common, especially in NZ"]
+      bad: ["Needs security, such as a house or farm"]
+      end: result
+    - id: bonds
+      name: Bonds
+      colour: 2
+      line: Borrow from many investors at once.
+      needs:
+        cost: {rate: 2, say: "interest, often lower", num: ""}
+        control: {rate: 0, say: owners keep it, num: "", tone: good}
+        size: {rate: 4, say: large firms and governments, num: ""}
+      good: ["Long loans"]
+      bad: ["Only for big, rated borrowers"]
+      end: result
+    - id: shares
+      name: Shares
+      colour: 3
+      line: Sell part-ownership on a stock market or to private investors.
+      needs:
+        cost: {rate: 3, say: "share of profits", num: ""}
+        control: {rate: 4, say: shared with investors, num: "", tone: bad}
+        size: {rate: 3, say: any, num: ""}
+      good: ["No repayments"]
+      bad: ["Owners give up some control"]
+      end: result
+  sources: Reserve Bank of New Zealand; World Bank.
+
+software:
+  at: ict_services
+  verb: deliver
+  tag: "Ways software is sold"
+  title: Ways software is sold
+  summary: >-
+    Software used to be sold in boxes and installed; now most is rented by subscription and
+    runs in the cloud. IT service firms also sell the time of programmers and consultants.
+  per: customer
+  result: {name: Software in use, note: ""}
+  needs: {upfront: Upfront cost to the buyer, scale: Reach worldwide, people: People needed per sale}
+  list:
+    - id: saas
+      name: Subscription in the cloud
+      aka: SaaS
+      colour: 1
+      line: Pay monthly; it runs on the maker's servers.
+      needs:
+        upfront: {rate: 1, say: low, num: "", tone: good}
+        scale: {rate: 0, say: worldwide from day one, num: "", tone: good}
+        people: {rate: 1, say: few, num: ""}
+      facts:
+        where: "The US leads; Xero from NZ"
+      good: ["Reaches the world from anywhere"]
+      bad: ["Needs internet and trust in the provider"]
+      end: result
+    - id: services
+      name: IT services and outsourcing
+      colour: 2
+      line: Programmers and consultants build and run systems for clients.
+      needs:
+        upfront: {rate: 3, say: by the hour, num: ""}
+        scale: {rate: 3, say: grows with staff, num: ""}
+        people: {rate: 5, say: many, num: ""}
+      facts:
+        where: "India (TCS, Infosys, Wipro), Ireland, the Philippines"
+      good: ["Built to order"]
+      bad: ["Grows only by hiring"]
+      end: result
+  research:
+    - {name: "AI coding assistants", ready: early, line: "AI that writes and checks code.", promise: "Much faster software development.", catch: "Errors and security.", who: "Most software firms", inventions: [human-level-ai]}
+  sources: World Bank; IMF; company reports.
+
+digital:
+  at: secure_servers
+  verb: carry
+  tag: "Ways data travels"
+  title: Ways data travels
+  summary: >-
+    Almost all internet traffic between continents goes through fibre optic cables on the
+    seabed. Satellites reach remote places and ships, and low orbit networks such as Starlink
+    have made them much faster, but they carry far less.
+  per: gigabit sent
+  result: {name: Data delivered, note: ""}
+  needs: {capacity: Capacity, delay: Delay, reach: Remote reach}
+  list:
+    - id: subsea
+      name: Undersea cables
+      colour: 1
+      line: Light pulses in glass fibres on the seabed.
+      share: "~99%"
+      share_of: of traffic between continents
+      needs:
+        capacity: {rate: 0, say: huge, num: "", tone: good}
+        delay: {rate: 1, say: "low: Auckland to Sydney about 25 ms", num: "", tone: good}
+        reach: {rate: 4, say: "only where cables land", num: ""}
+      facts:
+        cost: "About US$300-500 million for a trans-Pacific cable"
+        time: "About 3 years to build"
+      good: ["Cheap per gigabit"]
+      bad: ["A few cables carry everything; repairs take weeks"]
+      end: result
+    - id: satellite
+      name: Satellites
+      colour: 2
+      line: Signals to orbiting satellites and back down.
+      share: "<1%"
+      share_of: of traffic between continents
+      needs:
+        capacity: {rate: 4, say: small, num: ""}
+        delay: {rate: 2, say: "low orbit about 30-50 ms", num: ""}
+        reach: {rate: 0, say: anywhere, num: "", tone: good}
+      facts:
+        where: "Starlink (US), OneWeb (UK), China's networks"
+      good: ["Reaches farms, islands and ships"]
+      bad: ["Limited capacity"]
+      end: result
+  research:
+    - {name: "Quantum networks", ready: lab, line: "Sending data in quantum states that can't be copied.", promise: "Messages that can't be secretly intercepted.", catch: "Short range so far.", who: "China, the EU, US labs", inventions: [quantum-internet]}
+  sources: TeleGeography; ITU; company reports.
+
+education:
+  at: tertiary_students
+  verb: teach
+  tag: "Ways people study after school"
+  title: Ways people study after school
+  summary: >-
+    After school, people go to university for degrees, to polytechnics and trade training for
+    hands-on skills (often while working as apprentices), or study online.
+  per: student
+  result: {name: Qualified workers, note: ""}
+  needs: {cost: Cost, time: Time, work: Earns while learning}
+  list:
+    - id: university
+      name: University
+      colour: 1
+      line: Degrees, three years or more, with research.
+      needs:
+        cost: {rate: 4, say: high, num: ""}
+        time: {rate: 4, say: "3-5 years", num: ""}
+        work: {rate: 4, say: rarely, num: ""}
+      end: result
+    - id: trades
+      name: Trades and apprenticeships
+      colour: 2
+      line: Learning on the job with classes, for builders, electricians and nurses' aides.
+      needs:
+        cost: {rate: 1, say: low (fees-free in NZ for some), num: "", tone: good}
+        time: {rate: 3, say: "2-4 years", num: ""}
+        work: {rate: 0, say: yes, num: "", tone: good}
+      end: result
+    - id: online
+      name: Online study
+      colour: 3
+      line: Courses over the internet, from anywhere.
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        time: {rate: 2, say: flexible, num: ""}
+        work: {rate: 1, say: usually, num: ""}
+      end: result
+  sources: UNESCO; NZ Ministry of Education.
+
+footwear:
+  at: footwear
+  title: Ways of making shoes
+  summary: >-
+    Most trainers are cut and stitched by hand on production lines, then soles are glued or
+    moulded on. Cheaper shoes are often moulded whole from plastic or rubber; leather shoes
+    are stitched by more skilled workers.
+  per: pair
+  result: {name: Shoes, note: ""}
+  needs: {labour: Hand labour, cost: Cost per pair, ghg: Greenhouse gas}
+  list:
+    - id: cut_stitch
+      name: Cut, stitch and glue
+      colour: 1
+      line: Upper cut and sewn by hand, sole glued on.
+      share: "most"
+      share_of: of trainers
+      needs:
+        labour: {rate: 5, say: "about 100-200 pieces of work", num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+        ghg: {rate: 3, say: "about 10-14 kg CO₂ a pair", num: ""}
+      facts:
+        where: "Vietnam, China, Indonesia"
+      end: result
+      steps:
+        - {name: Cut}
+        - {name: Stitch upper}
+        - {name: Glue sole}
+    - id: moulded
+      name: Moulded whole
+      colour: 2
+      line: Plastic or rubber injected into a mould.
+      share: "large"
+      share_of: of cheap shoes and sandals
+      needs:
+        labour: {rate: 1, say: little, num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        ghg: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "China, Brazil"
+      end: result
+    - id: knit
+      name: Machine-knitted uppers
+      colour: 3
+      line: The upper knitted in one piece, like a sock.
+      needs:
+        labour: {rate: 2, say: less, num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+        ghg: {rate: 2, say: "less waste", num: ""}
+      facts:
+        where: "Nike Flyknit, Adidas Primeknit; Asia"
+      end: result
+  research:
+    - {name: "Robot sewing and 3D-printed soles", ready: pilot, line: "Machines that handle soft fabric, and printed midsoles.", promise: "Factories closer to buyers.", catch: "Fabric is hard for robots; Adidas closed its German robot factories in 2020.", who: "Adidas, Nike, Carbon"}
+  sources: World Footwear Yearbook; Quantis.
+
+furniture:
+  at: furniture
+  title: Ways of making furniture
+  summary: >-
+    Mass-market furniture is cut from board (MDF or particleboard) and flat-packed. Solid wood
+    furniture is sawn, joined and finished. Metal and plastic furniture is welded or moulded.
+  per: piece
+  result: {name: Furniture, note: ""}
+  needs: {cost: Cost, life: How long it lasts, ship: Shipping}
+  list:
+    - id: board
+      name: Flat-pack board
+      colour: 1
+      line: Fibreboard sheets cut by machine, packed flat.
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        life: {rate: 4, say: shorter, num: ""}
+        ship: {rate: 1, say: compact, num: "", tone: good}
+      end: result
+    - id: solid
+      name: Solid wood
+      colour: 2
+      line: Sawn timber joined and finished.
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        life: {rate: 1, say: decades, num: "", tone: good}
+        ship: {rate: 4, say: bulky, num: ""}
+      end: result
+    - id: metal_plastic
+      name: Metal and plastic
+      colour: 3
+      line: Steel frames welded, plastic seats moulded.
+      needs:
+        cost: {rate: 2, say: low to medium, num: ""}
+        life: {rate: 2, say: long, num: ""}
+        ship: {rate: 3, say: medium, num: ""}
+      end: result
+  sources: CSIL World Furniture Outlook (free summary); BACI.
+
+toys_sports:
+  at: toys
+  title: Ways of making toys
+  summary: >-
+    Most toys are moulded from plastic in steel moulds, then painted and packed by hand. Soft
+    toys are sewn; electronic toys add chips and batteries.
+  per: toy
+  result: {name: Toys, note: ""}
+  needs: {cost: Cost, ghg: Greenhouse gas, labour: Hand labour}
+  list:
+    - id: moulded
+      name: Moulded plastic
+      colour: 1
+      line: Melted plastic injected into moulds.
+      needs:
+        cost: {rate: 1, say: "low once moulds are made", num: ""}
+        ghg: {rate: 3, say: from plastic, num: ""}
+        labour: {rate: 2, say: painting and packing, num: ""}
+      facts:
+        where: "China (Guangdong), Vietnam; LEGO in Denmark, Hungary, Mexico, China"
+      end: result
+    - id: sewn
+      name: Sewn soft toys
+      colour: 2
+      line: Fabric cut and sewn, stuffed with fibre.
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        ghg: {rate: 2, say: polyester fill, num: ""}
+        labour: {rate: 4, say: by hand, num: ""}
+      end: result
+  research:
+    - {name: "Plant-based and recycled plastic bricks", ready: early, line: "Toys from sugarcane plastic or recycled bottles.", promise: "Less oil-based plastic.", catch: "LEGO dropped recycled PET bricks in 2023 as they didn't cut emissions.", who: "LEGO, Mattel"}
+  sources: Toy Industries of Europe; company reports.
+
+beer_spirits:
+  at: beer
+  verb: brew
+  title: Ways of brewing beer
+  summary: >-
+    Most beer is lager, fermented cold for weeks by bottom-fermenting yeast. Ales are fermented
+    warmer and faster. Big breweries make huge batches; craft brewers make small ones with more
+    hops and variety.
+  per: litre of beer
+  result: {name: Beer, note: "in bottles, cans and kegs"}
+  needs: {water: Water, time: Time, energy: Energy}
+  list:
+    - id: lager
+      name: Lager
+      colour: 1
+      line: Cold fermentation, then weeks of cold storage.
+      share: "~90%"
+      share_of: of the world's beer
+      needs:
+        water: {rate: 2, say: "about 3-4 litres per litre in big breweries", num: ""}
+        time: {rate: 4, say: "3-6 weeks", num: ""}
+        energy: {rate: 3, say: cooling, num: ""}
+      steps:
+        - {name: Mash malt}
+        - {name: Boil with hops}
+        - {name: Ferment cold}
+        - {name: Store and pack}
+      end: result
+    - id: ale
+      name: Ale and craft beer
+      colour: 2
+      line: Warmer fermentation, often more hops.
+      needs:
+        water: {rate: 3, say: "about 5-7 litres per litre in small breweries", num: ""}
+        time: {rate: 2, say: "1-3 weeks", num: ""}
+        energy: {rate: 2, say: less cooling, num: ""}
+      end: result
+  sources: Brewers Association; Beverage Industry Environmental Roundtable.
+
+tobacco:
+  at: tobacco_leaf
+  verb: cure
+  title: Ways of curing tobacco
+  summary: >-
+    After harvest, tobacco leaves are dried slowly. Flue-curing in heated barns makes the
+    bright leaf for most cigarettes; air-curing in open sheds makes burley leaf.
+  per: tonne of leaf
+  result: {name: Cured leaf, note: ""}
+  needs: {fuel: Fuel, time: Time}
+  list:
+    - id: flue
+      name: Flue-cured
+      colour: 1
+      line: Leaves hung in barns heated by pipes from a furnace.
+      share: "~70%"
+      share_of: of leaf
+      needs:
+        fuel: {rate: 5, say: "wood or coal; firewood clears forest in Africa", num: "", tone: bad}
+        time: {rate: 1, say: about a week, num: ""}
+      end: result
+    - id: air
+      name: Air-cured
+      colour: 2
+      line: Leaves dried in open sheds.
+      needs:
+        fuel: {rate: 0, say: none, num: "", tone: good}
+        time: {rate: 4, say: "4-8 weeks", num: ""}
+      end: result
+  sources: FAO; WHO.
+
+vegetables:
+  at: vegetables
+  verb: grow
+  title: Ways of growing vegetables
+  summary: >-
+    Most vegetables are grown in open fields. Tomatoes, cucumbers and capsicums are often grown
+    in glasshouses, which give far more per hectare but use heat in cool countries. Vertical
+    farms grow greens indoors under lights.
+  per: kilo
+  result: {name: Vegetables, note: ""}
+  needs: {yield: Crop per hectare, energy: Energy, water: Water}
+  list:
+    - id: field
+      name: Open field
+      colour: 1
+      line: Planted and harvested outdoors.
+      share: "most"
+      share_of: of vegetables
+      needs:
+        yield: {rate: 3, say: medium, num: ""}
+        energy: {rate: 1, say: low, num: "", tone: good}
+        water: {rate: 3, say: rain or irrigation, num: ""}
+      end: result
+    - id: glasshouse
+      name: Glasshouse
+      colour: 2
+      line: Grown under glass, often in water and nutrients.
+      needs:
+        yield: {rate: 0, say: "up to 10 times more per hectare", num: "", tone: good}
+        energy: {rate: 4, say: "heating (gas in NZ)", num: "", tone: bad}
+        water: {rate: 1, say: little, num: ""}
+      facts:
+        where: "The Netherlands, Spain (Almería), NZ tomatoes"
+      end: result
+    - id: vertical
+      name: Vertical farm
+      colour: 3
+      line: Stacked shelves under LED lights.
+      share: "tiny"
+      share_of: of vegetables
+      needs:
+        yield: {rate: 0, say: very high per hectare, num: ""}
+        energy: {rate: 5, say: "all light from electricity", num: "", tone: bad}
+        water: {rate: 0, say: very little, num: ""}
+      end: result
+  sources: FAO; Horticulture New Zealand.
+
+construction:
+  at: prefab_buildings
+  verb: build
+  title: Ways of building houses
+  summary: >-
+    Most New Zealand houses are timber-framed, clad and lined on site. Apartments and offices
+    use concrete and steel. Prefab parts or whole modules built in factories are growing, as
+    they cut building time.
+  per: house
+  result: {name: House, note: ""}
+  needs: {time: Time on site, ghg: Greenhouse gas, cost: Cost}
+  list:
+    - id: timber_frame
+      name: Timber frame
+      colour: 1
+      line: Pine framing put up on site, then cladding and plasterboard.
+      share: "~90%"
+      share_of: of new NZ houses
+      needs:
+        time: {rate: 3, say: "about 6-12 months", num: ""}
+        ghg: {rate: 1, say: low, num: "", tone: good}
+        cost: {rate: 3, say: medium, num: ""}
+      end: result
+    - id: concrete_steel
+      name: Concrete and steel
+      colour: 3
+      line: Poured concrete and steel frames, for taller buildings.
+      needs:
+        time: {rate: 4, say: long, num: ""}
+        ghg: {rate: 4, say: "cement and steel", num: "", tone: bad}
+        cost: {rate: 4, say: higher, num: ""}
+      end: result
+    - id: prefab
+      name: Prefab
+      colour: 2
+      line: Panels or whole rooms built in a factory and craned into place.
+      share: "~5-10%"
+      share_of: of new NZ houses
+      needs:
+        time: {rate: 1, say: "weeks on site", num: "", tone: good}
+        ghg: {rate: 1, say: less waste, num: ""}
+        cost: {rate: 3, say: similar, num: ""}
+      end: result
+  research:
+    - {name: "3D-printed concrete houses", ready: early, line: "A printer lays concrete walls layer by layer.", promise: "Fast walls, fewer workers.", catch: "Cement emissions and building codes.", who: "ICON (US), COBOD (Denmark)"}
+    - {name: "Low-carbon cement", ready: early, line: "Cement with clay and other binders replacing clinker.", promise: "Cuts the biggest building emission.", catch: "Codes and supply.", who: "Holcim, Heidelberg Materials", inventions: [low-carbon-cement]}
+  sources: BRANZ; NZ Ministry of Business, Innovation and Employment; UNEP.
+
+salt:
+  at: salt
+  title: Ways of making salt
+  summary: >-
+    Salt comes from seawater evaporated by the sun, from rock salt mined underground, or from
+    brine made by pumping water into salt beds and boiling it off.
+  per: tonne of salt
+  result: {name: Salt, note: ""}
+  needs: {energy: Energy, purity: Purity}
+  list:
+    - id: solar
+      name: Solar evaporation
+      colour: 1
+      line: Seawater dried by sun and wind in shallow ponds.
+      needs:
+        energy: {rate: 0, say: sun and wind, num: "", tone: good}
+        purity: {rate: 3, say: good, num: ""}
+      facts:
+        where: "Australia, India, Mexico, NZ (Lake Grassmere)"
+      end: result
+    - id: rock
+      name: Rock salt
+      colour: 2
+      line: Mined from old underground seabeds.
+      needs:
+        energy: {rate: 2, say: mining, num: ""}
+        purity: {rate: 4, say: "lower, for roads", num: ""}
+      facts:
+        where: "The US, Canada, Germany"
+      end: result
+    - id: vacuum
+      name: Brine and vacuum pans
+      colour: 3
+      line: Brine pumped up and boiled under vacuum.
+      needs:
+        energy: {rate: 5, say: high, num: "", tone: bad}
+        purity: {rate: 0, say: very pure, num: "", tone: good}
+      facts:
+        where: "China, Europe"
+      end: result
+  sources: USGS; company reports.
+
+boron:
+  at: boron_minerals
+  title: Ways of producing boron
+  summary: >-
+    Borate minerals are dug from open pits in old dry lake beds, mainly in Turkey and
+    California, then dissolved and crystallised into borax and boric acid. In the Andes,
+    borates also come from salt flats.
+  per: tonne of borate
+  result: {name: Borates, note: "borax, boric acid"}
+  needs: {energy: Energy, water: Water}
+  list:
+    - id: open_pit
+      name: Open-pit mining
+      colour: 1
+      line: Dug, crushed, dissolved and crystallised.
+      share: "~90%"
+      share_of: of world supply
+      needs:
+        energy: {rate: 3, say: medium, num: ""}
+        water: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "Turkey, the US (Boron, California)"
+      end: result
+    - id: salar
+      name: Salt flats
+      colour: 2
+      line: Borate-rich crusts and brines in the Andes.
+      needs:
+        energy: {rate: 2, say: low, num: ""}
+        water: {rate: 3, say: in dry places, num: ""}
+      facts:
+        where: "Chile, Argentina, Bolivia"
+      end: result
+  sources: USGS; Eti Maden.
+
+industrial_gases:
+  at: industrial_gases
+  verb: separate
+  title: Ways of making industrial gases
+  summary: >-
+    Big plants cool air until it is liquid and boil off nitrogen, oxygen and argon one at a
+    time. Smaller users make nitrogen or oxygen on site by passing air through special filters.
+  per: tonne of gas
+  result: {name: Gas, note: "by pipe, tanker or cylinder"}
+  needs: {energy: Energy, purity: Purity, scale: Size}
+  list:
+    - id: cryogenic
+      name: Cryogenic air separation
+      colour: 1
+      line: Air liquefied at about −190 °C and distilled.
+      share: most
+      share_of: of oxygen and nitrogen by volume
+      needs:
+        energy: {rate: 4, say: "about 0.3-0.4 MWh per tonne of oxygen", num: ""}
+        purity: {rate: 0, say: very high, num: "", tone: good}
+        scale: {rate: 4, say: large plants, num: ""}
+      facts:
+        gives: "Argon, neon, krypton and xenon as by-products"
+      end: result
+    - id: membrane
+      name: Membrane and PSA units
+      aka: pressure swing adsorption
+      colour: 2
+      line: Air pushed through filters that hold back one gas.
+      needs:
+        energy: {rate: 2, say: lower, num: ""}
+        purity: {rate: 3, say: medium, num: ""}
+        scale: {rate: 1, say: on site, num: "", tone: good}
+      facts:
+        where: "Hospitals, farms, food plants"
+      end: result
+  sources: Linde; Air Liquide; IEA.
+
+synthetic_fibres:
+  at: synthetic_filament
+  verb: spin
+  title: Ways of making synthetic fibres
+  summary: >-
+    Polyester is made from oil-based chemicals turned into PET plastic, melted and pushed
+    through tiny holes to make filament. Recycled polyester starts from used bottles instead.
+    Nylon and acrylic follow similar steps from other chemicals.
+  per: tonne of fibre
+  result: {name: Fibre, note: "filament or staple"}
+  needs: {ghg: Greenhouse gas, cost: Cost, oil: Uses new oil}
+  list:
+    - id: virgin_pet
+      name: New polyester
+      colour: 1
+      line: PET from oil and gas, melted and spun.
+      share: "~85%"
+      share_of: of polyester
+      needs:
+        ghg: {rate: 3, say: "about 3 kg CO₂ per kg", num: ""}
+        cost: {rate: 1, say: low, num: "", tone: good}
+        oil: {rate: 5, say: yes, num: "", tone: bad}
+      facts:
+        where: "China (about 70%), India"
+      end: result
+      steps:
+        - {name: PET, note: from oil}
+        - {name: Melt}
+        - {name: Spin, note: through spinnerets}
+    - id: recycled_pet
+      name: Recycled polyester
+      colour: 2
+      line: Old bottles cleaned, melted and spun.
+      share: "~12%"
+      share_of: of polyester
+      needs:
+        ghg: {rate: 2, say: "about a third less", num: ""}
+        cost: {rate: 2, say: a little more, num: ""}
+        oil: {rate: 0, say: no, num: "", tone: good}
+      end: result
+  research:
+    - {name: "Clothes-to-clothes recycling", ready: pilot, line: "Breaking old polyester clothing back into its chemicals.", promise: "Closes the loop for textiles.", catch: "Mixed fibres and dyes.", who: "Syre (H&M), Eastman, Ambercycle"}
+  sources: Textile Exchange Materials Market Report; Higg MSI.
