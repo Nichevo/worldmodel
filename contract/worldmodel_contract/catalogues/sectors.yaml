@@ -206,7 +206,7 @@ sectors:
       - id: crude_steel
         name: Crude and semi-finished steel
         hs: ["7206", "7207", "7218", "7224"]
-        production: {wmd: Steel, usgs: "iron and steel|raw steel"}
+        production: {wmd: Steel, usgs: "iron and steel|raw steel", worldsteel: crude}
         how:
           inputs: Iron plus scrap in a basic oxygen furnace (about 80% iron, 20% scrap), or mostly scrap (or direct reduced iron) in an electric arc furnace.
           energy: The blast furnace and oxygen route gives about 2 tonnes of CO2 per tonne of steel; the scrap and electric arc route about 0.4 to 0.7 tonnes, depending on the power.
@@ -409,6 +409,13 @@ sectors:
           energy: About 5 to 8% of the oil's energy is used in refining.
           time: Hours through the units; crude is shipped weeks ahead.
           waste: CO2, sulfur (recovered and sold), sour water and spent catalysts.
+      # One refined fuel each: refinery output, use, imports and exports in tonnes from JODI Oil
+      # (the trade codes lump every fuel under heading 2710, so they cannot split them).
+      - {id: petrol, name: "Petrol", production: {jodi: GASOLINE}}
+      - {id: diesel, name: "Diesel", production: {jodi: GASDIES}}
+      - {id: jet_fuel, name: "Jet fuel", production: {jodi: JETKERO}}
+      - {id: fuel_oil, name: "Fuel oil", production: {jodi: RESFUEL}}
+      - {id: naphtha, name: "Naphtha (for plastics)", production: {jodi: NAPHTHA}}
     companies:
       - {name: Saudi Aramco, country: SAU, step: crude_oil}
       - {name: ExxonMobil, country: USA, step: refined_products}

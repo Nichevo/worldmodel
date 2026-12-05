@@ -1228,6 +1228,26 @@
     get: https://www.world-mining-data.info/?World_Mining_Data___Data_Section
     what: "When the refresh is refused, download '6.4. Production of Mineral Raw Materials of individual Countries by Minerals' (.xlsx) and save it here. Older editions can stay, for earlier years."
 
+- id: worldsteel
+  name: World Steel in Figures
+  short_name: Steel (worldsteel)
+  publisher: World Steel Association
+  url: https://worldsteel.org/data/world-steel-in-figures/
+  licence: Free publication; figures may be quoted with attribution
+  licence_url: https://worldsteel.org/
+  commercial_use: false
+  cadence: Yearly (about June); checked every three months
+  attribution: "World Steel Association, World Steel in Figures."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: established
+  manual:
+    by_hand: false
+    files: ["World-Steel-in-Figures*", "*steel*figures*"]
+    get: https://worldsteel.org/data/world-steel-in-figures/
+    what: "When the refresh is refused, download the World Steel in Figures PDF (World-Steel-in-Figures-2026.pdf or the latest) and save it here. Older editions can stay, for earlier years."
+
 - id: faostat
   name: FAOSTAT production, fertilizers and forestry
   short_name: FAOSTAT

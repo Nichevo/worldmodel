@@ -326,3 +326,10 @@ def test_explainer_nav_find_and_glossary(client):
     assert any(v["id"] == "green-steel" for v in f["inventions"])
     g = client.get("/api/v1/sectors/glossary").json()
     assert any(t["term"] == "ore" for t in g)
+
+
+def test_fuel_stages_have_a_balance(client):
+    oil = client.get("/api/v1/sectors/oil").json()
+    diesel = next(s for s in oil["stages"] if s["id"] == "diesel")
+    assert "fuel" in diesel and set(diesel["fuel"]) >= {"use", "imports", "exports", "country"}
+    assert "fuel" not in next(s for s in oil["stages"] if s["id"] == "crude_oil")

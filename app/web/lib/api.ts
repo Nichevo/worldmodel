@@ -1418,6 +1418,9 @@ export type SectorStage = {
   exports_tonnes: [number, number][]; unit_value: [number, number][]; reliance: SectorReliance[]; routes: SectorRoute[];
   country: { entity_id: string; name: string; series: Record<string, [number, number][]>;
     rank: Record<string, { rank: number | null; of: number; listed: boolean }> };
+  // a refined fuel (JODI Oil, tonnes): biggest users, importers and exporters, and the chosen country's balance
+  fuel?: { use: SectorMeasure | null; imports: SectorMeasure | null; exports: SectorMeasure | null;
+    country: { entity_id: string; name: string; series: Record<"output" | "use" | "imports" | "exports", [number, number][]> } };
 };
 export type SectorCompany = { name: string; country: string; country_name: string; step: string; step_name: string; note: string; nz: boolean };
 export type SectorPrice = { id: string; name: string; unit: string; points: [string, number][] };

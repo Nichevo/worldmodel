@@ -9,6 +9,7 @@ import SectorRoutes from "@/components/SectorRoutes";
 import { Connected, PriceParts, StartHere, WhatIf } from "@/components/SectorExplain";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import FuelBalance from "@/components/FuelBalance";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMap";
 import { api, type SectorDetail, type SectorMeasure, type SectorStage } from "@/lib/api";
@@ -331,6 +332,7 @@ function SectorPage() {
       {d.explain ? <WhatIf e={d.explain} /> : null}
       <div id="trade" className="sx-anchor" />
       <StageView key={st.id} d={d} st={st} country={country} year={year} />
+      {st.fuel ? <FuelBalance st={st} /> : null}
       {LAND_SECTORS.has(d.id) ? <LandCard sector={d.id} country={country} /> : null}
       {d.electric ? <Electric e={d.electric} /> : null}
       {d.battery ? <Battery b={d.battery} /> : null}

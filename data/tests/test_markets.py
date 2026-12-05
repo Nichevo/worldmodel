@@ -210,3 +210,11 @@ def test_census_tables_as_the_data_explorer_gives_them(tmp_path):
     assert read_table(f, {"id": "b", "keep": {}}, labels)[("NZ-NTL", 2023)] == 1000
     assert read_table(f, {"id": "c", "keep": {"ethnic": "asian"}}, labels) == {}  # asked for and missing: skipped, not the total
     assert read_table(f, {"id": "b", "keep": {}}) == {}  # bare codes and no names: no regions found
+
+
+def test_jodi_refined_fuels_by_year(con):
+    assert value(con, "NZL", "fuel_diesel_use", "2024-01-01", freq="A") == 3_000_000  # 12 x 250 kt
+    assert value(con, "NZL", "fuel_diesel_imports", "2024-01-01", freq="A") == 2_880_000
+    assert value(con, "NZL", "fuel_jet_fuel_imports", "2024-01-01", freq="A") == 1_200_000
+    assert value(con, "AUS", "sp_petrol", "2024-01-01", freq="A") == 3_600_000  # refinery output is the stage's production
+    assert value(con, "NZL", "fuel_diesel_use", "2025-01-01") is None  # half a year is left out

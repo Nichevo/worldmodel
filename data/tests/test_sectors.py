@@ -15,7 +15,7 @@ from worldmodel_data.connectors.sectors import to_tonnes
 from worldmodel_data.vintage_store import VintageStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SOURCES = ("baci", "usgs_mcs", "wmd", "faostat", "wb_pinksheet", "fao_ffpi", "anz_cpi", "iea_ev")
+SOURCES = ("baci", "usgs_mcs", "wmd", "faostat", "wb_pinksheet", "fao_ffpi", "anz_cpi", "iea_ev", "worldsteel")
 
 
 @pytest.fixture(scope="module")
@@ -299,3 +299,12 @@ def test_sector_explainers_are_valid():
 
 def test_every_sector_has_an_explainer():
     assert {s["id"] for s in sec.sectors()} <= set(sec.explained())
+
+
+def test_worldsteel_fills_in_every_listed_country(con):
+    assert value(con, "AUS", "sp_crude_steel", "2024-01-01", source="worldsteel") == 4_700_000
+    assert value(con, "CHN", "sp_crude_steel", "2024-01-01", source="worldsteel") == pytest.approx(1_005_100_000)  # "1 005.1"
+    assert value(con, "IND", "sp_crude_steel", "2023-01-01", source="worldsteel") == pytest.approx(140_800_000)  # rank 2 not joined to 149.6
+    assert value(con, "AUT", "sp_crude_steel", "2024-01-01", source="worldsteel") == 7_000_000  # second country on a line
+    assert value(con, "AUS", "steel_eaf_share", "2024-01-01") == pytest.approx(27.8)
+    assert value(con, "NZL", "steel_eaf_share", "2024-01-01") == 0

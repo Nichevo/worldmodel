@@ -64,7 +64,7 @@ from worldmodel_data.connectors.power import Gridfinder, OSMPowerSites, WRIPower
 from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
 from worldmodel_data.connectors.weapons import SeshatMilitary
 from worldmodel_data.connectors.port_weather import PortWeather
-from worldmodel_data.connectors.sectors import BACI, FAOSTAT, IEAEV, ANZCommodityPrices, FAOFoodPrices, PinkSheet, USGSMinerals, WorldMiningData
+from worldmodel_data.connectors.sectors import BACI, FAOSTAT, IEAEV, ANZCommodityPrices, FAOFoodPrices, PinkSheet, USGSMinerals, WorldMiningData, WorldSteel
 from worldmodel_data.connectors.wellbeing import ILOHours, NatixisGRI, RemoteLifeWork, WalkFreeGSI, WIDGender
 from worldmodel_data.connectors.cycles import CyclesCurated
 from worldmodel_data.connectors.weight import NHSGLP1, WeightCurated, WHOGHONcd
@@ -82,7 +82,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     OpenSanctions, GlobalFirepower, SIPRIArms, WikidataPlaces,
     UNGAVotes, UNVetoes, GlobalSanctions, IMFMona, WTODisputes, UNTreaties, CrisisWatch, NSIDCSeaIce, CelesTrakSatcat,
     NagerHolidays, WBL, UNODCCrime, RulesCurated, WorldPolicy, GunPolicy, WorldPrisonBrief,
-    BACI, USGSMinerals, WorldMiningData, FAOSTAT, PinkSheet, FAOFoodPrices, ANZCommodityPrices, IEAEV,
+    BACI, USGSMinerals, WorldMiningData, WorldSteel, FAOSTAT, PinkSheet, FAOFoodPrices, ANZCommodityPrices, IEAEV,
     OWIDCO2, OWIDClimate, NOAAGML, GISTEMP, NOAAEnso, IBTrACS, GDACS, CCKP, CCKPNormals, NetZeroTracker, CarbonPricing, NIWA7Station, MfEGHG, OoklaSpeedtest,
     ECBRates, FedH10, GIEStorage, EIAStocks, JODI, StatsNZ,
     CLDRLanguages, Glottolog, COWReligion, PewReligion, CrisisHistory, IEAData,
