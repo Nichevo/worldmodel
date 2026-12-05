@@ -1139,9 +1139,10 @@ def _ws_rows(lines: list[str]) -> list[tuple[str, list[float | None]]]:
     return rows
 
 
-def wsif_tables(text: str) -> tuple[dict[tuple[str, int], float], dict[tuple[str, int], float]]:
+def wsif_tables(text: str, oxygen: dict[tuple[str, int], float] | None = None) -> tuple[dict[tuple[str, int], float], dict[tuple[str, int], float]]:
     """From World Steel in Figures text: crude steel production in tonnes, and the electric arc
-    furnace share in %, keyed by (entity, year)."""
+    furnace share in %, keyed by (entity, year). The oxygen (blast furnace) share goes into
+    `oxygen` when given; whatever is left is open hearth and other ways."""
     lines = text.splitlines()
     low = [x.lower() for x in lines]
     prod: dict[tuple[str, int], float] = {}
@@ -1171,11 +1172,14 @@ def wsif_tables(text: str) -> tuple[dict[tuple[str, int], float], dict[tuple[str
                     bof, el = vals[1] or 0.0, vals[2] or 0.0
                     if 0 <= el <= 100 and 0 <= bof <= 100 and 90 <= bof + el + (vals[3] or 0.0 if len(vals) > 3 else 0.0) <= 100.5:
                         eaf.setdefault((ent, y), el)
+                        if oxygen is not None:
+                            oxygen.setdefault((ent, y), bof)
     return prod, eaf
 
 
 class WorldSteel(Connector):
     source_id = "worldsteel"
+    stage_version = 2  # 2: the blast furnace (oxygen) share too, for the "Who uses which way" map
     fetch_every_days = 90
     keeps_files = True  # each edition has two years; older editions give older years
 
@@ -1203,9 +1207,13 @@ class WorldSteel(Connector):
             raise ConnectorError(f"worldsteel: no World Steel in Figures PDF in {raw_dir}")
         prod: dict = {}
         eaf: dict = {}
+        bof: dict = {}
         for f in files:  # newest edition first: its figures win
             text = f.read_text(encoding="utf-8", errors="replace") if f.suffix.lower() == ".txt" else pdf_text(f)[0]
-            p, e = wsif_tables(text)
+            ox: dict = {}
+            p, e = wsif_tables(text, ox)
+            for k, v in ox.items():
+                bof.setdefault(k, v)
             for k, v in p.items():
                 prod.setdefault(k, v)
             for k, v in e.items():
@@ -1220,11 +1228,17 @@ class WorldSteel(Connector):
                 found.add(st)
         for (ent, y), v in eaf.items():
             rows.add("iso3", ent, "steel_eaf_share", y, v)
+        for (ent, y), v in bof.items():
+            rows.add("iso3", ent, "steel_bof_share", y, v)
         self.listed_indicators = production_indicators(self.source_id, found, "worldsteel, World Steel in Figures.") + ([
             indicator("steel_eaf_share", "Steel made in electric arc furnaces", "Share of a country's crude steel made in "
                       "electric arc furnaces (mostly from scrap), the rest mainly in blast and oxygen furnaces. worldsteel, "
                       "World Steel in Figures.", "%", "resources", self.source_id, "eaf_share", decimals=1, default_on=False,
-                      bounds=(0, 100))] if eaf else [])
+                      bounds=(0, 100))] if eaf else []) + ([
+            indicator("steel_bof_share", "Steel made in blast and oxygen furnaces", "Share of a country's crude steel made "
+                      "by the blast furnace and basic oxygen way (iron ore and coke), the rest in electric arc furnaces and a few "
+                      "old open-hearth furnaces. worldsteel, World Steel in Figures.", "%", "resources", self.source_id,
+                      "bof_share", decimals=1, default_on=False, bounds=(0, 100))] if bof else [])
         return rows.stage(con, self.source_id, vintage)
 
 

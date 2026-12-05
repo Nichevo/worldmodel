@@ -45,7 +45,7 @@ import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
 if (typeof window !== "undefined") maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
 
-type Value = { entity_id: string; value: number; status: string };
+type Value = { entity_id: string; value: number; status: string; text?: string }; // text: what the hover card says instead of the number
 
 // Ships: chokepoints in view where far fewer ships are heard than IMF PortWatch counts passing
 // (free AIS receivers barely reach the Red Sea, for one), said so the gap isn't read as an empty sea.
@@ -880,7 +880,7 @@ export default function WorldMap({
           if (v) {
             props.value = v.value;
             props.status = v.status;
-            props.label = formatValue(v.value, unit, decimals);
+            props.label = v.text ?? formatValue(v.value, unit, decimals);
           }
           return { ...f, properties: props };
         }),

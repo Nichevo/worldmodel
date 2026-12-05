@@ -308,6 +308,8 @@ def test_worldsteel_fills_in_every_listed_country(con):
     assert value(con, "AUT", "sp_crude_steel", "2024-01-01", source="worldsteel") == 7_000_000  # second country on a line
     assert value(con, "AUS", "steel_eaf_share", "2024-01-01") == pytest.approx(27.8)
     assert value(con, "NZL", "steel_eaf_share", "2024-01-01") == 0
+    assert value(con, "AUS", "steel_bof_share", "2024-01-01") == pytest.approx(72.2)
+    assert value(con, "NZL", "steel_bof_share", "2024-01-01") == 100
 
 
 def test_services_everyday_and_material_sectors():

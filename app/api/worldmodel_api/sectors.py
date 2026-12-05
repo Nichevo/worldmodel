@@ -191,7 +191,7 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "companies": [{"nz": False, "note": "", **c, "country_name": names.get(c["country"], c["country"]),
                           "step_name": next((st["name"] for st in s["stages"] if st["id"] == c["step"]), c["step"])}
                          for c in s.get("companies", [])],
-           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names),
+           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names, q),
            "explain": sec.explain(s["id"]), "nav": _nav(s)}
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
@@ -239,14 +239,69 @@ def find(text: str, limit: int = 40) -> dict:
     return {k: v[:limit] for k, v in out.items()}
 
 
-def _with_names(sets: list[dict], names: dict[str, str]) -> list[dict]:
-    """Route sets with country names on their "who uses which way" rows."""
+def _with_names(sets: list[dict], names: dict[str, str], q: Q | None = None) -> list[dict]:
+    """Route sets with country names on their "who uses which way" rows, the rows taken from
+    the warehouse where the set names indicators for its parts and they are newer than the
+    hand-written ones."""
     out = []
     for r in sets:
         c = r.get("countries")
         if c:
+            c = (_split_from_data(q, c) if q else None) or c
             r = {**r, "countries": {**c, "rows": [{**row, "name": names.get(row["c"], row["c"])} for row in c.get("rows", [])]}}
         out.append(r)
+    return out
+
+
+SPLIT_MIN = 10  # countries a year needs before it replaces the hand-written split
+
+
+def _split_from_data(q: Q, c: dict) -> dict | None:
+    """A "who uses which way" split from indicators (steel_bof_share, steel_eaf_share...): every
+    country with figures in the latest year that has enough of them, biggest first. A part
+    without an indicator is the rest. Hand-written notes are kept. None when the warehouse has
+    nothing newer than the hand-written rows."""
+    parts = c.get("parts", [])
+    inds = [p["data"] for p in parts if p.get("data")]
+    if not inds:
+        return None
+    size = (c.get("size") or {}).get("data")
+    by = _by(_yearly(q, inds + ([size] if size else [])))
+    years = [y for y, v in by.get(inds[-1], {}).items() if len(v) >= SPLIT_MIN]
+    if not years or max(years) < c.get("year", 0):
+        return None
+    y = max(years)
+    per = (c.get("size") or {}).get("per") or 1
+    sizes = by.get(size, {}).get(y, {}) if size else {}
+    notes = {row["c"]: row.get("note") for row in c.get("rows", [])}
+    rows = []
+    for e in by[inds[-1]][y]:
+        got = [by.get(p["data"], {}).get(y, {}).get(e) if p.get("data") else None for p in parts]
+        known = [i for i, p in enumerate(parts) if p.get("data")]
+        missing = [i for i in known if got[i] is None]
+        if len(missing) > 1:
+            continue
+        if missing:  # an older build has only the electric share: the other one is the rest
+            got[missing[0]] = max(0.0, 100 - sum(v for v in got if v is not None))
+        rest = max(0.0, 100 - sum(v for v in got if v is not None))
+        split = [round(v if v is not None else rest, 1) for v in got]
+        row = {"c": e, "split": _whole(split)}
+        if e in sizes:
+            row["size"] = round(sizes[e] / per, 1 if sizes[e] / per < 10 else 0)
+        if notes.get(e):
+            row["note"] = notes[e]
+        rows.append(row)
+    rows.sort(key=lambda r: (-(r.get("size") or 0), r["c"]))
+    return {**c, "year": y, "rows": rows, "from_data": True}
+
+
+def _whole(split: list[float]) -> list[int]:
+    """Whole percentages adding up to 100 (largest remainders get the spare points)."""
+    total = sum(split) or 1
+    exact = [100 * v / total for v in split]
+    out = [int(v) for v in exact]
+    for i in sorted(range(len(exact)), key=lambda i: -(exact[i] - out[i]))[:100 - sum(out)]:
+        out[i] += 1
     return out
 
 

@@ -2379,6 +2379,10 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .route-split .st i { display: block; height: 100%; color: #fff; font-size: 0.7rem; font-style: normal; text-align: center; line-height: 16px; }
 .route-split.world .nm { font-style: italic; font-weight: 600; }
 .route-split.mine .nm { font-weight: 700; }
+.route-lean { display: grid; gap: 4px; margin: 4px 0 10px; color: var(--ink-2); }
+.route-lean > div:not(.muted) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.route-lean .nm { min-width: 190px; font-weight: 600; color: var(--ink); }
+.route-lean .sw i { display: inline-block; width: 18px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--grid); }
 .key-landuse .key-sub { width: 100%; margin-bottom: 1px; font-size: 11px; }
 .key-landuse .key-fuel.off { text-decoration: line-through; }
 .sx-filter .chip { margin: 0; border-left: 3px solid var(--sg, var(--border)); }
