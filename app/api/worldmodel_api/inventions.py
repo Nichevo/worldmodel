@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Callable
 
 from worldmodel_contract import catalogue
+from worldmodel_contract import sectors as sector_catalogue
 from worldmodel_api.episodes import annual, indicator_meta, long_annual
 
 Q = Callable[[str, list], list[dict]]
@@ -248,4 +249,5 @@ def future_card(q: Q, fid: str, this_year: int, entities: list[str] | None = Non
     same = [x for x in cat["future"] if x["category"] == f["category"] and x["id"] != fid]
     return {"item": _future_public(f, cats, this_year), "entities": ents, "charts": charts, "built_on": built_on,
             "crowd": crowd_matches(q, f.get("crowd"), limit=6), "caution": FUTURE_CAUTION,
-            "same_category": [{"id": x["id"], "name": x["name"], "range": x["range"]} for x in same]}
+            "same_category": [{"id": x["id"], "name": x["name"], "range": x["range"]} for x in same],
+            "sectors": sector_catalogue.research_for_invention(fid)}

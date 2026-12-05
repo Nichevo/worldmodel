@@ -1436,7 +1436,8 @@ export type SectorRoutes = { at: string; title: string; summary: string; per: st
   machines?: { title: string; sizes?: string[]; rows: { name: string; sub?: string; does?: string; makers: string; price?: string;
     hard?: ["low" | "med" | "high", string]; need?: ["must" | "opt" | "no", string][] }[] };
   lists?: { title: string; items: { lead: string; text: string }[] }[];
-  research?: { name: string; aka?: string; ready: "lab" | "pilot" | "demo" | "early"; line: string; promise?: string; catch?: string; who?: string; when?: string }[];
+  research?: { name: string; aka?: string; ready: "lab" | "pilot" | "demo" | "early"; line: string; promise?: string; catch?: string; who?: string; when?: string;
+    inventions?: { id: string; name: string }[] }[];
   countries?: { title: string; year: number; parts: { name: string; colour?: number }[]; world?: number[]; source?: string;
     rows: { c: string; name: string; split: number[]; note?: string }[] } };
 export type SectorDetail = {

@@ -94,9 +94,39 @@ def _routes() -> dict[str, list[dict]]:
     return out
 
 
+def _future_names() -> dict[str, str]:
+    return {f["id"]: f["name"] for f in catalogue.inventions()["future"]}
+
+
 def routes(sector_id: str) -> list[dict]:
-    """The sets of ways a sector's steps are made (one per step at most), with what each needs."""
-    return [{**r, "fact_names": FACTS} for r in _routes().get(sector_id, [])]
+    """The sets of ways a sector's steps are made (one per step at most), with what each needs.
+    A method still being researched may name expected inventions (inventions.yaml future ids),
+    given here with their names so the card can link to them."""
+    names = _future_names()
+    out = []
+    for r in _routes().get(sector_id, []):
+        research = [{**x, "inventions": [{"id": i, "name": names[i]} for i in x.get("inventions", []) if i in names]}
+                    for x in r.get("research", [])]
+        out.append({**r, "fact_names": FACTS, **({"research": research} if "research" in r else {})})
+    return out
+
+
+def research_for_invention(fid: str) -> list[dict]:
+    """The sector methods still being researched that lead towards one expected invention."""
+    by_id = {s["id"]: s for s in sectors()}
+    out = []
+    for sid, sets in _routes().items():
+        s = by_id.get(sid)
+        if not s:
+            continue
+        stages = {st["id"]: st["name"] for st in s["stages"]}
+        for r in sets:
+            for x in r.get("research", []):
+                if fid in x.get("inventions", []):
+                    out.append({"sector": sid, "sector_name": s["name"], "stage": r.get("at"),
+                                "stage_name": stages.get(r.get("at"), ""), "title": r.get("title", ""),
+                                "name": x["name"], "ready": x["ready"], "line": x["line"]})
+    return out
 
 
 HARD = ("low", "med", "high")
@@ -158,7 +188,10 @@ def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
     for x in r.get("research", []):
         if x.get("ready") not in READY or not x.get("name") or not x.get("line"):
             problems.append(f"sector routes: {name} research {x.get('name')} needs name, line and ready ({'|'.join(READY)})")
-        extra = set(x) - {"name", "aka", "ready", "line", "promise", "catch", "who", "when"}
+        extra = set(x) - {"name", "aka", "ready", "line", "promise", "catch", "who", "when", "inventions"}
+        for i in x.get("inventions", []):
+            if i not in _future_names():
+                problems.append(f"sector routes: {name} research {x.get('name')} links to unknown invention {i}")
         if extra:
             problems.append(f"sector routes: {name} research {x.get('name')} has unknown parts {sorted(extra)}")
     c = r.get("countries")

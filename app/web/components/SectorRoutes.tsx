@@ -7,6 +7,7 @@
 //   Cards  one card per route: share, bars for what it needs, good and not so good, steps
 // Simple shows plain words; With numbers adds the rough figures.
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Help from "@/components/Help";
@@ -258,6 +259,8 @@ function Research({ list }: { list: NonNullable<Routes["research"]> }) {
               {x.promise ? <p><span className="ok">Could fix:</span> {x.promise}</p> : null}
               {x.catch ? <p><span className="warn">Catch:</span> {x.catch}</p> : null}
               {x.who || x.when ? <p className="ink-3">{x.who ? "Who: " : ""}{x.who}{x.who && x.when ? ". " : ""}{x.when}</p> : null}
+              {x.inventions?.length ? <p>Coming next on Inventions:{" "}{x.inventions.map((v, n) => <span key={v.id}>{n ? ", " : ""}
+                <Link href={`/inventions?tab=next&id=${v.id}`}>{v.name} →</Link></span>)}</p> : null}
             </div>
           );
         })}

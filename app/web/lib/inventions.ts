@@ -33,7 +33,8 @@ export type FutureItem = { id: string; name: string; category: string; category_
 export type FutureList = { categories: { id: string; name: string }[]; future: FutureItem[]; caution: string; this_year: number };
 export type FutureChart = { series: string; name: string; unit: string; source: string | null; lines: Line[] };
 export type FutureCard = { item: FutureItem; entities: string[]; charts: FutureChart[]; crowd: CrowdMatch[]; caution: string;
-  built_on: { id: string; name: string; year: number; category: string }[]; same_category: { id: string; name: string; range: [number, number, number] }[] };
+  built_on: { id: string; name: string; year: number; category: string }[]; same_category: { id: string; name: string; range: [number, number, number] }[];
+  sectors?: { sector: string; sector_name: string; stage: string; stage_name: string; title: string; name: string; ready: string; line: string }[] };
 
 export const inventionsApi = {
   list: () => get<InventionList>("/inventions"),
