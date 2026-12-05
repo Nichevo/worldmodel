@@ -10,17 +10,17 @@ cd /d "%~dp0"
 call "%~dp0scripts\find-conda.bat" || exit /b 1
 call "%CONDA_BAT%" activate worldmodel || (echo Run setup.bat first. & exit /b 1)
 if "%~1"=="" (
-  worldmodel-data load
+  python -m worldmodel_data.cli load
 ) else if "%~2"=="" (
-  worldmodel-data load %1
+  python -m worldmodel_data.cli load %1
 ) else (
-  worldmodel-data load %1 "%~f2"
+  python -m worldmodel_data.cli load %1 "%~f2"
 )
 if errorlevel 1 (
   echo.
   echo Some files did not load; see above. Building with what did.
 )
-worldmodel-data build
+python -m worldmodel_data.cli build
 if errorlevel 1 (
   echo.
   echo The build did not pass its checks; see above and the Data status page. The app keeps the last good build.

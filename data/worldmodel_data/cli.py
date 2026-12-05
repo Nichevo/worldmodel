@@ -1025,4 +1025,4 @@ def publish(dest: Path = typer.Argument(..., help="Where to copy the live build.
 
 
 if __name__ == "__main__":
-    app()
+    app(prog_name="worldmodel-data")  # python -m worldmodel_data.cli, as the .bat files run it

@@ -40,9 +40,12 @@ popd
 git checkout -q -- app/web/package-lock.json 2>nul
 call scripts\web-build.bat || echo Carrying on; start.bat will use development mode until a build passes.
 echo Checking the warehouse format...
+rem The tools run as python -m ... rather than the worldmodel-data.exe / worldmodel-api.exe
+rem launchers: pip rebuilds those launchers on every update, so App Control (or any
+rem allow-list) sees a new, unknown program each time, while python.exe stays the same.
 rem Back up your saved files, settings and keys first (Settings > Looking after the data; once a day at most).
-worldmodel-data backup --auto || echo The backup did not finish; carrying on.
-worldmodel-data upgrade || set UPGRADEFAILED=1
+python -m worldmodel_data.cli backup --auto || echo The backup did not finish; carrying on.
+python -m worldmodel_data.cli upgrade || set UPGRADEFAILED=1
 echo.
 echo Up to date:
 git log -1 --format="  %%h %%s (%%cr)"

@@ -8,7 +8,7 @@ rem   .\get.bat emdat rbnz      only these
 cd /d "%~dp0"
 call "%~dp0scripts\find-conda.bat" || exit /b 1
 call "%CONDA_BAT%" activate worldmodel || (echo Run setup.bat first. & exit /b 1)
-worldmodel-data get %*
+python -m worldmodel_data.cli get %*
 if errorlevel 1 (
   echo.
   echo Some files did not load; see above. The app keeps what it had.

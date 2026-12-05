@@ -1980,7 +1980,7 @@ export const api = {
 // ----------------------------------------------------------------------------- public API (Settings > API access)
 export type PublicKey = { id: string; name: string; start: string; made: string; last_used: string | null; today: number; total: number; daily_limit: number | null };
 export type ApiCall = { at: string; who: string; from: string; path: string; query: string; status: number };
-export type ApiAccess = { on: boolean; daily_limit: number; keys: PublicKey[]; recent: ApiCall[]; local: boolean; mcp_command: string };
+export type ApiAccess = { on: boolean; daily_limit: number; keys: PublicKey[]; recent: ApiCall[]; local: boolean; mcp_command: string; mcp_args?: string[] };
 export const apiAccess = {
   get: () => get<ApiAccess>("/api-access"),
   make: (name: string) => send<{ id: string; name: string; key: string }>("POST", "/api-access/keys", { name }),

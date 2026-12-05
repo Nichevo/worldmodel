@@ -239,7 +239,8 @@ def api_access(request: Request):
     """The public API's switch, keys (never the keys themselves) and recent calls."""
     s = userdata.settings()
     return {"on": bool(s.get("api_public_on")), "daily_limit": s.get("api_daily_limit"), "keys": public_api.key_list(),
-            "recent": public_api.recent(40), "local": public_api.is_local(request), "mcp_command": public_api.mcp_command()}
+            "recent": public_api.recent(40), "local": public_api.is_local(request), "mcp_command": public_api.mcp_command(),
+            "mcp_args": public_api.mcp_args()}
 
 
 @api.post("/api-access/keys")

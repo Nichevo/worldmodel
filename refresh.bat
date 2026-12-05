@@ -6,7 +6,7 @@ rem Each run is logged for the charts on the Data status page.
 cd /d "%~dp0"
 call "%~dp0scripts\find-conda.bat" || exit /b 1
 call "%CONDA_BAT%" activate worldmodel || (echo Run setup.bat first. & exit /b 1)
-worldmodel-data refresh %*
+python -m worldmodel_data.cli refresh %*
 if errorlevel 1 (
   echo.
   echo Refresh did not finish cleanly; see the messages above. The app keeps showing the last good build.

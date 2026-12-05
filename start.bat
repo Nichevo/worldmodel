@@ -5,9 +5,12 @@ rem running it again while the app is up restarts it.
 cd /d "%~dp0"
 call "%~dp0scripts\find-conda.bat" || exit /b 1
 call "%CONDA_BAT%" activate worldmodel || (echo Run setup.bat first. & exit /b 1)
+rem The tools run as python -m ... rather than the worldmodel-data.exe / worldmodel-api.exe
+rem launchers: pip rebuilds those launchers on every update, so App Control (or any
+rem allow-list) sees a new, unknown program each time, while python.exe stays the same.
 call :free 3030 || exit /b 1
 call :free 8000 || exit /b 1
-start "worldmodel API" cmd /k worldmodel-api
+start "worldmodel API" cmd /k python -m worldmodel_api.main
 rem Windows' own timeout.exe and curl.exe by full path: a conda env or Git can put Unix ones first on PATH.
 set "WAIT=%SystemRoot%\System32\timeout.exe"
 set "CURL=%SystemRoot%\System32\curl.exe"

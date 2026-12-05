@@ -173,3 +173,7 @@ def run() -> None:
     # with a reset when the proxy reuses one just as it closes, so keep them open longer.
     uvicorn.run("worldmodel_api.main:app", host=os.environ.get("WORLDMODEL_API_HOST", "127.0.0.1"),
                 port=int(os.environ.get("WORLDMODEL_API_PORT", "8000")), timeout_keep_alive=75)
+
+
+if __name__ == "__main__":  # python -m worldmodel_api.main, as start.bat runs it
+    run()

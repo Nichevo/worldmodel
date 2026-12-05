@@ -30,6 +30,7 @@ export default function ApiPage() {
       code: `${base}/data?indicator=gdp_growth&entities=NZL,AUS,GBR,USA&format=csv` },
     { title: "AI assistant (MCP)", note: "Claude Desktop: Settings > Developer > Edit config, add this, restart it. On another PC, install the client there first and use its own path.",
       code: JSON.stringify({ mcpServers: { worldmodel: { command: d?.mcp_command ?? "worldmodel-mcp",
+        ...(d?.mcp_args?.length ? { args: d.mcp_args } : {}),
         ...(lan ? { env: { WORLDMODEL_URL: origin, WORLDMODEL_KEY: keyArg } } : {}) } } }, null, 2) },
   ];
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => toast("Copied")).catch(() => toast("Could not copy; select it and press Ctrl+C"));

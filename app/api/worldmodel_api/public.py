@@ -106,15 +106,15 @@ def recent(n: int = 50) -> list[dict]:
 
 
 def mcp_command() -> str:
-    """Where worldmodel-mcp is installed (beside this Python), for the MCP settings example."""
-    import shutil
+    """The program for the MCP settings example: this Python, which runs the client's server
+    with mcp_args(). Not the worldmodel-mcp.exe launcher: pip rebuilds that on every update,
+    so an allow-list such as Windows App Control would block it each time."""
     import sys
-    from pathlib import Path
-    exe = Path(sys.executable).parent
-    for p in (exe / "Scripts" / "worldmodel-mcp.exe", exe / "worldmodel-mcp.exe", exe / "worldmodel-mcp"):
-        if p.exists():
-            return str(p)
-    return shutil.which("worldmodel-mcp") or "worldmodel-mcp"
+    return sys.executable
+
+
+def mcp_args() -> list[str]:
+    return ["-m", "worldmodel_client.mcp_server"]
 
 
 # ----------------------------------------------------------------------------- who is asking

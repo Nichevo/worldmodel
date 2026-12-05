@@ -20,8 +20,8 @@ goto :env_on
 :env_ready
 echo Using the worldmodel environment already active.
 :env_on
-where worldmodel-data >nul 2>nul || (echo worldmodel-data is not installed in this environment; run update.bat first. & goto :fail)
-worldmodel-data verify %*
+python -c "import worldmodel_data" >nul 2>nul || (echo worldmodel-data is not installed in this environment; run update.bat first. & goto :fail)
+python -m worldmodel_data.cli verify %*
 set "RESULT=%ERRORLEVEL%"
 if "%RESULT%"=="1" (
   echo.
@@ -30,7 +30,7 @@ if "%RESULT%"=="1" (
 )
 echo.
 echo Building the warehouse...
-worldmodel-data build
+python -m worldmodel_data.cli build
 if errorlevel 1 (
   echo.
   echo The build did not pass its checks; see above and the Data status page. The app keeps the last good build.

@@ -18,13 +18,13 @@ goto :env_on
 :env_ready
 echo Using the worldmodel environment already active.
 :env_on
-where worldmodel-data >nul 2>nul || (echo worldmodel-data is not installed in this environment; run update.bat first. & exit /b 1)
+python -c "import worldmodel_data" >nul 2>nul || (echo worldmodel-data is not installed in this environment; run update.bat first. & exit /b 1)
 set "SINCE="
 if /i "%~1"=="prisons" if not "%~2"=="" set "SINCE=--since %~2"
 if defined SINCE (
-  worldmodel-data scrape prisons %SINCE%
+  python -m worldmodel_data.cli scrape prisons %SINCE%
 ) else (
-  worldmodel-data scrape %*
+  python -m worldmodel_data.cli scrape %*
 )
 set "RESULT=%ERRORLEVEL%"
 if "%RESULT%"=="2" exit /b 2
@@ -35,7 +35,7 @@ if "%RESULT%"=="1" (
 )
 echo.
 echo Building the warehouse...
-worldmodel-data build
+python -m worldmodel_data.cli build
 if errorlevel 1 (
   echo.
   echo The build did not pass its checks; see above and the Data status page. The app keeps the last good build.
