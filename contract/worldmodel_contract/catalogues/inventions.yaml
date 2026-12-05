@@ -852,3 +852,161 @@ future:
     crowd: "extraterrestrial life|alien life|biosignature"
     built_on: [telescope]
     wiki: Biosignature
+  - id: sodium-ion-cars
+    name: Sodium-ion batteries in everyday cars
+    category: energy
+    range: [2026, 2028, 2033]
+    what: "Car batteries made with sodium, from common salt, instead of lithium: cheaper and better in the cold, but heavier for the same range."
+    now: "CATL launched its Naxtra sodium-ion cells in 2025; the Changan Nevo A06 became the first mass-produced car with them in 2026."
+    sources:
+      - {name: "CATL", year: 2025, says: "Large-scale use of sodium-ion batteries in cars, trucks and grid storage from 2026."}
+    effects: "Would make cheap electric cars and home batteries less dependent on lithium, nickel and cobalt."
+    measures: []
+    crowd: "sodium.ion"
+    built_on: [lithium-battery]
+    wiki: Sodium-ion_battery
+  - id: cheap-clean-hydrogen
+    name: Clean hydrogen as cheap as hydrogen from gas
+    category: energy
+    range: [2031, 2038, 2055]
+    maybe_never: true
+    what: "Hydrogen made from water with clean electricity (or other low-emission ways) for about US$1-2 a kg, the cost of hydrogen made from natural gas."
+    now: "Almost all hydrogen is made from gas or coal; clean hydrogen is under 1% and costs two to three times more. Many planned projects have been delayed or cancelled."
+    sources:
+      - {name: "US Department of Energy, Hydrogen Shot", year: 2021, says: "Target of US$1 a kg for clean hydrogen within a decade (by 2031)."}
+      - {name: "IEA Global Hydrogen Review", year: 2024, says: "Low-emission hydrogen is still under 1% of production; costs must fall a lot for wide use."}
+    effects: "Would make green fertiliser, steel, shipping fuel and methanol possible at scale; New Zealand's cheap renewable power could make it an exporter."
+    measures: []
+    crowd: "green hydrogen|clean hydrogen|electroly[sz]"
+    built_on: [power-station]
+    wiki: Green_hydrogen
+  - id: clean-jet-fuel
+    name: Clean fuel for most flights
+    category: transport
+    range: [2040, 2050, 2065]
+    maybe_never: true
+    what: "Jet fuel made from waste oils, crops, wood waste or captured CO₂ and hydrogen, used in most flights."
+    now: "Sustainable aviation fuel was about 0.3% of jet fuel in 2024 and costs two to five times as much as fossil jet fuel."
+    sources:
+      - {name: "IATA", year: 2024, says: "About 1 million tonnes of sustainable aviation fuel made in 2024, around 0.3% of jet fuel."}
+      - {name: "EU ReFuelEU Aviation law", year: 2023, says: "Fuel at EU airports must be 6% sustainable by 2030 and 70% by 2050."}
+    effects: "Would let long flights, including to and from New Zealand, cut most of their CO₂; fares would likely rise."
+    measures: []
+    crowd: "sustainable aviation fuel|\\bsaf\\b|e.kerosene"
+    built_on: [jet-engine]
+    wiki: Sustainable_aviation_fuel
+  - id: deep-sea-mining
+    name: Mining the deep sea floor
+    category: materials
+    range: [2027, 2031, 2045]
+    maybe_never: true
+    what: "Collecting metal-rich nodules (nickel, cobalt, manganese, copper) and muds from the ocean floor 4-6 km down."
+    now: "Test collection has been done; the International Seabed Authority has not agreed mining rules, and over 30 countries, including New Zealand, want a pause. One company applied for a permit under US law in 2025."
+    sources:
+      - {name: "International Seabed Authority", year: 2025, says: "The mining code is still being negotiated."}
+      - {name: "The Metals Company", year: 2025, says: "Applied for a US commercial recovery permit, outside the ISA."}
+    effects: "Could add a lot of battery metals outside today's main mining countries; scientists warn of harm to little-known sea-floor life."
+    measures: []
+    crowd: "deep.sea mining|seabed mining|polymetallic nodules"
+    built_on: []
+    wiki: Deep_sea_mining
+  - id: perovskite-solar
+    name: Perovskite-silicon solar panels in wide use
+    category: energy
+    range: [2027, 2030, 2036]
+    what: "Panels with a thin perovskite layer on top of silicon, catching more of the sunlight: about a third more power from the same roof."
+    now: "Lab cells pass 34% efficiency against about 25% for normal panels; the first small batches of tandem panels went on sale in 2024. Lasting 25 years outdoors is not yet proven."
+    sources:
+      - {name: "Oxford PV", year: 2024, says: "First commercial shipment of perovskite-silicon tandem panels."}
+      - {name: "LONGi", year: 2025, says: "Certified record of about 34.9% for a perovskite-silicon cell."}
+    effects: "Cheaper solar power per square metre; useful where roof or land space is short."
+    measures: ["long:solar_pv_price"]
+    crowd: "perovskite"
+    built_on: [solar-cell, cheap-solar]
+    wiki: Perovskite_solar_cell
+  - id: animal-free-dairy
+    name: Milk proteins made without cows at scale
+    category: food
+    range: [2030, 2038, 2060]
+    maybe_never: true
+    what: "Whey and casein, the proteins in milk, made by microbes in tanks (precision fermentation) and sold at the price of dairy."
+    now: "Sold in some ice creams, protein powders and cream cheese since 2019, at small scale and higher cost; New Zealand start-ups (Daisy Lab) are working on it."
+    sources:
+      - {name: "RethinkX (a bold forecast)", year: 2019, says: "Predicted the US dairy industry would collapse by 2030 as fermented proteins win on cost."}
+      - {name: "Good Food Institute", year: 2025, says: "Much bigger, cheaper fermentation plants are needed before prices match dairy."}
+    effects: "Would hit dairy-exporting countries such as New Zealand, whose milk powders and whey compete with it."
+    measures: []
+    crowd: "precision fermentation|animal.free (dairy|milk|whey)"
+    built_on: [gene-engineering]
+    wiki: Precision_fermentation
+  - id: methane-vaccine
+    name: A vaccine that cuts cow and sheep methane
+    category: food
+    range: [2028, 2033, 2045]
+    maybe_never: true
+    what: "A jab that trains an animal's immune system to slow the gut microbes that make methane, usable on animals grazing outdoors."
+    now: "Feed additives cut methane for housed cattle, but are hard to use on grass; a vaccine is in early trials, partly funded from New Zealand."
+    sources:
+      - {name: "AgriZeroNZ", year: 2024, says: "Invested NZ$9.9 million in ArkeaBio's methane vaccine; stepped up its support in 2025."}
+      - {name: "New Zealand Zero Carbon Act", year: 2019, says: "Target of cutting biogenic methane 24-47% below 2017 levels by 2050."}
+    effects: "Would let pastoral farmers in New Zealand, where farm methane is about a third of all emissions, cut them without fewer animals."
+    measures: []
+    crowd: "methane vaccine|enteric methane"
+    built_on: [measles-vaccine]
+    wiki: Enteric_fermentation
+  - id: electric-heavy-trucks
+    name: Electric heavy trucks cheaper than diesel
+    category: transport
+    range: [2025, 2030, 2040]
+    what: "Battery electric heavy trucks that cost less over their life than diesel ones, for most freight routes."
+    now: "In China about a quarter of new heavy trucks sold in mid-2025 were battery electric; elsewhere only a few percent."
+    sources:
+      - {name: "China heavy truck sales data", year: 2025, says: "Battery electric trucks reached nearly a quarter of heavy truck sales, up from a few percent in 2023."}
+      - {name: "IEA Global EV Outlook", year: 2025, says: "In China, electric heavy trucks are already close to or cheaper than diesel over their lifetime."}
+    effects: "Would cut diesel imports and road freight CO₂; needs fast chargers along main routes."
+    measures: []
+    crowd: "electric (heavy )?trucks?|e.trucks?|megawatt charging"
+    built_on: [lithium-battery]
+    wiki: Electric_truck
+  - id: circular-plastics
+    name: Most plastic and clothing recycled into new
+    category: materials
+    range: [2035, 2045, 2060]
+    maybe_never: true
+    what: "Used plastic and clothing turned back into new plastic and fibre, by melting, dissolving, enzymes or breaking it into chemicals, so little new oil is needed."
+    now: "Only about 9% of plastic waste is recycled, and under 1% of clothing is made back into clothing."
+    sources:
+      - {name: "OECD Global Plastics Outlook", year: 2022, says: "9% of plastic waste is recycled; without new policy plastic waste nearly triples by 2060."}
+      - {name: "EU Packaging and Packaging Waste Regulation", year: 2025, says: "Plastic packaging must contain minimum shares of recycled plastic from 2030."}
+    effects: "Less plastic in landfill and the sea, and less oil used for plastics and polyester."
+    measures: []
+    crowd: "plastic recycling|chemical recycling|textile recycling"
+    built_on: [plastic, nylon]
+    wiki: Plastic_recycling
+  - id: battery-recycling
+    name: Most battery metals from recycling
+    category: energy
+    range: [2035, 2042, 2055]
+    what: "Old car and grid batteries recovered so that a large share of lithium, nickel and cobalt comes from recycling, not mines."
+    now: "Recycling is growing fast, mostly in China, but most electric car batteries are still in use; new mines supply nearly all battery metal."
+    sources:
+      - {name: "IEA, Recycling of Critical Minerals", year: 2024, says: "Recycling could cut the need for new mining of lithium, nickel and cobalt by 25-40% by 2050."}
+    effects: "Less mining and fewer supply risks from a few countries."
+    measures: []
+    crowd: "battery recycling"
+    built_on: [lithium-battery]
+    wiki: Battery_recycling
+  - id: long-duration-storage
+    name: Cheap storage for days of power
+    category: energy
+    range: [2027, 2032, 2042]
+    what: "Batteries, pumped hydro and other stores that can supply power for days, not hours, at low cost, to cover still, dark weather."
+    now: "Lithium batteries cover about 2-4 hours; the first 100-hour iron-air batteries started on the US grid in Minnesota."
+    sources:
+      - {name: "Great River Energy and Form Energy", year: 2025, says: "First 100-hour iron-air battery connecting to the grid at Cambridge, Minnesota."}
+      - {name: "LDES Council and McKinsey", year: 2021, says: "1.5-2.5 TW of long-duration storage could be needed worldwide by 2040."}
+    effects: "Would let wind and solar replace gas and coal backup, and help New Zealand through dry years."
+    measures: []
+    crowd: "long.duration (energy )?storage|iron.air|pumped hydro"
+    built_on: [battery]
+    wiki: Grid_energy_storage
