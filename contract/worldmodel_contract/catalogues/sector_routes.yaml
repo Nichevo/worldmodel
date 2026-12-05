@@ -306,7 +306,7 @@ steel:
     source: "Rough shares by process from worldsteel (World Steel in Figures 2025); hand-checked."
   coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
   research:
-  - {name: "Hydrogen direct reduction", aka: "green steel", ready: demo, line: "Take the oxygen out of iron ore pellets with hydrogen instead of coke, then melt the iron in an electric furnace.", promise: "Cuts CO₂ by up to 90–95% when the hydrogen and power are clean.", catch: "Needs huge amounts of cheap clean electricity and high-grade ore; steel costs about 20–30% more.", who: "Hybrit (SSAB, LKAB, Vattenfall) pilot since 2021; Stegra's first large plant at Boden, Sweden aims to start in 2026 after funding delays"}
+  - {name: "Hydrogen direct reduction", aka: "green steel", ready: demo, line: "Take the oxygen out of iron ore pellets with hydrogen instead of coke, then melt the iron in an electric furnace.", promise: "Cuts CO₂ by up to 90–95% when the hydrogen and power are clean.", catch: "Needs huge amounts of cheap clean electricity and high-grade ore; steel costs about 20–30% more.", who: "Hybrit (SSAB, LKAB, Vattenfall) pilot since 2021; Stegra's first large plant at Boden, Sweden aims to start in 2026 after funding delays", inventions: [green-steel]}
   - {name: "Molten oxide electrolysis", ready: pilot, line: "Run electricity through molten iron ore at about 1,600 °C; liquid iron collects at the bottom and oxygen bubbles off.", promise: "No coal and no hydrogen: just clean power.", catch: "Electrodes have to survive the heat; scaling up is years away.", who: "Boston Metal (US and Brazil)"}
   - {name: "Low-temperature iron electrowinning", ready: pilot, line: "Dissolve iron ore and plate pure iron out of the liquid with electricity at about 60 °C.", promise: "Can use lower-grade ore and run on and off with wind and solar.", catch: "Very new; much electricity per tonne.", who: "Electra (US); ArcelorMittal's Siderwin project"}
   - {name: "Capturing blast furnace CO₂", ready: demo, line: "Keep the blast furnace but catch its CO₂ for storage, or turn the gas into ethanol.", promise: "Uses existing plants.", catch: "Costly and catches only part of the CO₂.", who: "ArcelorMittal at Dunkirk (3D project) and Ghent (Steelanol)"}
@@ -878,7 +878,7 @@ nickel/mining:
       - {big: Coal power, text: "Indonesia's smelter parks are built with their own coal power stations"}
   research:
   - {name: "Farming nickel with plants", aka: "agromining", ready: pilot, line: "Grow plants that pull nickel out of poor soils, then harvest and burn them to a nickel-rich ash.", promise: "Uses land no good for food and cleans it up.", catch: "Small amounts; slow.", who: "Trials in Albania, Greece and Sabah, Malaysia"}
-  - {name: "Locking CO₂ in mine waste", aka: "carbon mineralisation", ready: pilot, line: "Nickel tailings react with CO₂ in the air and lock it into rock; mines try to speed this up.", promise: "Could make some mines carbon neutral.", catch: "Slow, and hard to measure.", who: "BHP at Mount Keith (Western Australia); Canadian research"}
+  - {name: "Locking CO₂ in mine waste", aka: "carbon mineralisation", ready: pilot, line: "Nickel tailings react with CO₂ in the air and lock it into rock; mines try to speed this up.", promise: "Could make some mines carbon neutral.", catch: "Slow, and hard to measure.", who: "BHP at Mount Keith (Western Australia); Canadian research", inventions: [carbon-removal]}
   - {name: "Collecting sea-floor nodules", ready: demo, line: "Vacuum nodules from about 4–5 km down with a robot collector.", promise: "A large new source of nickel and cobalt.", catch: "Damage to little-known sea life; global rules not agreed.", who: "The Metals Company ran a collector trial in 2022 and applied for a US permit in 2025"}
   sources: International Nickel Study Group; USGS; company reports.
 
@@ -1191,7 +1191,7 @@ power_grid:
   coming: "Solid-state transformers, built from power electronics instead of a big iron core, are being trialled for fast chargers and data centres. Some utilities now keep shared stockpiles of spare large transformers."
   research:
   - {name: "Solid-state transformers", ready: pilot, line: "Power electronics replace the big iron core, changing voltage at high frequency.", promise: "Much smaller and lighter, can control power flow and give DC for chargers and data centres.", catch: "Costs more, and lifetimes are unproven next to 40-year oil units.", who: "Hitachi Energy, start-ups such as Amperesand and DG Matrix, university labs"}
-  - {name: "Superconducting cables", ready: demo, line: "Cables cooled with liquid nitrogen carry several times the power with almost no loss.", promise: "More power through narrow city tunnels.", catch: "Cooling systems and cost.", who: "Nexans; Munich's SuperLink project; short links in Chicago, Shanghai and Seoul"}
+  - {name: "Superconducting cables", ready: demo, line: "Cables cooled with liquid nitrogen carry several times the power with almost no loss.", promise: "More power through narrow city tunnels.", catch: "Cooling systems and cost.", who: "Nexans; Munich's SuperLink project; short links in Chicago, Shanghai and Seoul", inventions: [room-temperature-superconductor]}
   - {name: "Standard designs built ahead", ready: early, line: "Utilities agree a few standard large transformer designs so factories can build before orders and keep spares.", promise: "Cuts the years-long wait.", catch: "Each grid is a little different.", who: "US Department of Energy and utilities; European grid operators"}
   sources: IEA (Building the Future Transmission Grid, 2025); Wood Mackenzie; US Department of Energy transformer supply chain study (2022) and NREL; company reports.
   before:
@@ -2587,7 +2587,7 @@ fertilizer_n:
     - {title: New Zealand, text: "Ballance makes ammonia and urea at Kapuni from Taranaki gas; most urea is still imported."}
   research:
     - {name: "Green ammonia at scale", ready: early, line: "Large plants running Haber-Bosch on electrolysis hydrogen from wind and solar.", promise: "Low-CO₂ fertiliser and a shipping fuel.", catch: "Costs; the plant has to cope with changing wind and sun.", who: "Envision and others in China (first big plants 2025); NEOM in Saudi Arabia (building)"}
-    - {name: "Microbes that feed nitrogen to crops", ready: early, line: "Seed treatments with bacteria that fix nitrogen from the air on the roots of maize and wheat.", promise: "Replaces part of the fertiliser.", catch: "Supplies only part of the crop's need; results vary.", who: "Pivot Bio (US) sells it; others in trials"}
+    - {name: "Microbes that feed nitrogen to crops", ready: early, line: "Seed treatments with bacteria that fix nitrogen from the air on the roots of maize and wheat.", promise: "Replaces part of the fertiliser.", catch: "Supplies only part of the crop's need; results vary.", who: "Pivot Bio (US) sells it; others in trials", inventions: [nitrogen-fixing-cereals]}
     - {name: "Plasma or electric nitrogen fixation", ready: pilot, line: "Make nitrate fertiliser straight from air and water with electricity, in small farm-sized units.", promise: "Fertiliser made on the farm with no gas.", catch: "Uses a lot of electricity per tonne.", who: "Nitricity (US), N2 Applied (Norway)"}
     - {name: "Electrochemical ammonia", ready: lab, line: "Make ammonia from nitrogen and water in an electric cell at room temperature.", promise: "No high-pressure plant at all.", catch: "Very low yields so far.", who: "University labs (Monash, MIT, Denmark's DTU)"}
   sources: IEA Ammonia Technology Roadmap; International Fertilizer Association; company reports.
@@ -4101,7 +4101,7 @@ cars:
     - {title: China's lead, text: "Chinese brands such as BYD make cheap electric cars and now export more cars than any other country."}
     - {title: Tariffs, text: "The US, Canada and the EU put tariffs on Chinese electric cars in 2024."}
   research:
-    - {name: "Solid-state batteries", ready: pilot, line: "Batteries with a solid electrolyte instead of liquid.", promise: "More range, faster charging and less fire risk.", catch: "Hard to make at scale; costly.", who: "Toyota, Samsung SDI, QuantumScape, CATL; first cars promised around 2027–28"}
+    - {name: "Solid-state batteries", ready: pilot, line: "Batteries with a solid electrolyte instead of liquid.", promise: "More range, faster charging and less fire risk.", catch: "Hard to make at scale; costly.", who: "Toyota, Samsung SDI, QuantumScape, CATL; first cars promised around 2027–28", inventions: [solid-state-batteries]}
     - {name: "Giant castings", aka: "gigacasting", ready: early, line: "Cast big parts of the car body in one piece instead of welding dozens of parts.", promise: "Fewer parts, cheaper factories.", catch: "Costly to repair after a crash.", who: "Tesla, Xiaomi, Volvo, Toyota"}
     - {name: "Sodium-ion car batteries", ready: early, line: "Batteries with sodium instead of lithium.", promise: "No lithium, cobalt or nickel; good in the cold.", catch: "Less range.", who: "CATL, BYD"}
   sources: IEA Global EV Outlook; OICA; ICCT life-cycle studies.
@@ -4189,7 +4189,7 @@ ev_batteries:
     - {title: China's lead, text: "China makes about four fifths of cells and almost all LFP cathode material."}
     - {title: Prices fell, text: "Pack prices fell about 20% in 2024 to around US$115 per kWh worldwide (BloombergNEF), lower in China."}
   research:
-    - {name: "Solid-state", ready: pilot, line: "A solid electrolyte, often with a lithium-metal anode.", promise: "More energy and less fire risk.", catch: "Making thin solid layers cheaply.", who: "Toyota, Samsung SDI, QuantumScape, Factorial, CATL"}
+    - {name: "Solid-state", ready: pilot, line: "A solid electrolyte, often with a lithium-metal anode.", promise: "More energy and less fire risk.", catch: "Making thin solid layers cheaply.", who: "Toyota, Samsung SDI, QuantumScape, Factorial, CATL", inventions: [solid-state-batteries]}
     - {name: "Dry electrode coating", ready: demo, line: "Press electrode powder onto foil without solvent and long drying ovens.", promise: "Smaller, cheaper, lower-energy factories.", catch: "Hard to get even coatings at speed.", who: "Tesla, LG, start-ups"}
     - {name: "LMFP", aka: "manganese-rich LFP", ready: early, line: "Add manganese to LFP for more energy per kg.", promise: "LFP's low cost with more range.", catch: "Shorter life in some versions.", who: "CATL, Gotion"}
   sources: IEA Global EV Outlook; BloombergNEF battery price survey; Benchmark Mineral Intelligence summaries.
@@ -4254,7 +4254,7 @@ medicines:
     - {title: New Zealand, text: "Pharmac buys medicines for New Zealand; almost all are imported."}
   research:
     - {name: "Continuous manufacturing", ready: early, line: "Make medicines in a non-stop flow instead of big batches.", promise: "Smaller plants, faster, fewer errors.", catch: "Regulators and plants built for batches.", who: "Vertex, Eli Lilly, Pfizer, Janssen"}
-    - {name: "Cell and gene therapies", ready: early, line: "Treat patients with their own cells or with genes delivered by viruses.", promise: "One-off cures for some cancers and inherited diseases.", catch: "Often over US$1 million a patient; hard to make.", who: "Novartis, Gilead (Kite), Vertex"}
+    - {name: "Cell and gene therapies", ready: early, line: "Treat patients with their own cells or with genes delivered by viruses.", promise: "One-off cures for some cancers and inherited diseases.", catch: "Often over US$1 million a patient; hard to make.", who: "Novartis, Gilead (Kite), Vertex", inventions: [in-body-gene-editing]}
   sources: IQVIA; FDA and EMA; OECD.
 
 medicines/vaccines:
@@ -4410,7 +4410,7 @@ ships:
   research:
     - {name: "Wind-assisted ships", ready: early, line: "Rotor sails, wing sails or kites on cargo ships.", promise: "Cuts fuel by about 5–20%.", catch: "Deck space and port cranes.", who: "Anemoi, Norsepower, BAR Technologies"}
     - {name: "Ammonia engines", ready: demo, line: "Two-stroke engines burning ammonia.", promise: "Zero-carbon fuel without the need for carbon.", catch: "Toxic; nitrous oxide emissions.", who: "MAN, WinGD, Wärtsilä; first vessels 2025–26"}
-    - {name: "Nuclear-powered cargo ships", ready: lab, line: "Small reactors to drive large ships.", promise: "No fuel for years.", catch: "Port rules, insurance, public trust.", who: "Studies in Korea, the UK, China and Norway"}
+    - {name: "Nuclear-powered cargo ships", ready: lab, line: "Small reactors to drive large ships.", promise: "No fuel for years.", catch: "Port rules, insurance, public trust.", who: "Studies in Korea, the UK, China and Norway", inventions: [small-modular-reactors]}
   sources: UNCTAD Review of Maritime Transport; Clarksons summaries; DNV Alternative Fuels Insight.
 
 machinery:
@@ -4549,7 +4549,7 @@ electronics:
         - {lead: OLED screens, text: "Samsung Display, LG Display (Korea), BOE (China)"}
         - {lead: Camera sensors, text: "Sony (Japan) about half"}
   research:
-    - {name: "Robot final assembly", ready: early, line: "Robots doing the fiddly last steps now done by hand.", promise: "Assembly outside low-wage countries.", catch: "Phones change every year; robots are costly to retool.", who: "Apple and Foxconn, Chinese makers"}
+    - {name: "Robot final assembly", ready: early, line: "Robots doing the fiddly last steps now done by hand.", promise: "Assembly outside low-wage countries.", catch: "Phones change every year; robots are costly to retool.", who: "Apple and Foxconn, Chinese makers", inventions: [humanoid-robots]}
   sources: Counterpoint and IDC summaries; company reports.
 
 wind_turbines:
@@ -4630,7 +4630,7 @@ wind_turbines:
   research:
     - {name: "Floating offshore wind", ready: early, line: "Turbines on floating platforms anchored in deep water.", promise: "Opens deep coasts, including much of New Zealand's.", catch: "Costs about twice fixed offshore.", who: "Equinor (Hywind Tampen), Principle Power; projects in Japan, Korea, the UK"}
     - {name: "Recyclable blades", ready: early, line: "Blade resins that can be dissolved so the fibres are recovered.", promise: "Blades no longer go to landfill.", catch: "Costs more.", who: "Siemens Gamesa, Vestas"}
-    - {name: "Superconducting generators", ready: pilot, line: "Generators with superconducting coils instead of magnets.", promise: "Lighter, no rare earths.", catch: "Cooling and reliability.", who: "Research projects in Europe and the US"}
+    - {name: "Superconducting generators", ready: pilot, line: "Generators with superconducting coils instead of magnets.", promise: "Lighter, no rare earths.", catch: "Cooling and reliability.", who: "Research projects in Europe and the US", inventions: [room-temperature-superconductor]}
   sources: GWEC Global Wind Report; IEA; company reports.
 
 plastics:
@@ -4771,9 +4771,9 @@ cement:
     - {title: New Zealand, text: "Golden Bay Cement at Portland, Whangārei is New Zealand's only cement plant; it also burns waste tyres and wood."}
     - {title: Hard to clean up, text: "Even with clean fuel, the limestone gives off CO₂, so deep cuts need capture or new binders."}
   research:
-    - {name: "Carbon capture at cement plants", ready: early, line: "Catch the kiln's CO₂ and store it under the seabed.", promise: "Cuts most of a plant's CO₂.", catch: "Costly; needs storage nearby.", who: "Heidelberg Materials at Brevik, Norway (started 2025)"}
-    - {name: "Electrochemical cement", ready: pilot, line: "Make cement ingredients at room temperature with electricity, with no kiln.", promise: "No limestone CO₂ and no fuel.", catch: "Early stage; must match cement's strength and price.", who: "Sublime Systems (US)"}
-    - {name: "Storing CO₂ in concrete", ready: early, line: "Inject CO₂ into fresh concrete, where it turns into limestone.", promise: "Locks away some CO₂ and allows less cement.", catch: "Small amounts per tonne.", who: "CarbonCure (Canada)"}
+    - {name: "Carbon capture at cement plants", ready: early, line: "Catch the kiln's CO₂ and store it under the seabed.", promise: "Cuts most of a plant's CO₂.", catch: "Costly; needs storage nearby.", who: "Heidelberg Materials at Brevik, Norway (started 2025)", inventions: [low-carbon-cement]}
+    - {name: "Electrochemical cement", ready: pilot, line: "Make cement ingredients at room temperature with electricity, with no kiln.", promise: "No limestone CO₂ and no fuel.", catch: "Early stage; must match cement's strength and price.", who: "Sublime Systems (US)", inventions: [low-carbon-cement]}
+    - {name: "Storing CO₂ in concrete", ready: early, line: "Inject CO₂ into fresh concrete, where it turns into limestone.", promise: "Locks away some CO₂ and allows less cement.", catch: "Small amounts per tonne.", who: "CarbonCure (Canada)", inventions: [low-carbon-cement, carbon-removal]}
   sources: IEA Cement; GCCA; company reports.
 
 medical_devices:
@@ -5230,7 +5230,7 @@ space:
   why:
     - {title: New Zealand, text: "Rocket Lab launches its Electron rockets from Māhia Peninsula, making New Zealand one of the busier launch countries."}
   research:
-    - {name: "Fully reusable rockets", ready: demo, line: "Both stages land and fly again.", promise: "Another big drop in cost per kg.", catch: "Heat shields and fast turnaround.", who: "SpaceX (Starship), Chinese firms"}
+    - {name: "Fully reusable rockets", ready: demo, line: "Both stages land and fly again.", promise: "Another big drop in cost per kg.", catch: "Heat shields and fast turnaround.", who: "SpaceX (Starship), Chinese firms", inventions: [moon-return, humans-on-mars]}
     - {name: "Reusable medium rockets", ready: demo, line: "Rocket Lab's Neutron and Chinese rockets with landing boosters.", promise: "More competition for SpaceX.", catch: "First flights still being made.", who: "Rocket Lab, LandSpace, Blue Origin (New Glenn)"}
   sources: Jonathan McDowell launch logs; BryceTech; company reports.
 
@@ -5836,7 +5836,7 @@ beef:
   research:
     - {name: "Methane-cutting feed additives", aka: "Bovaer, seaweed", ready: early, line: "Small amounts of 3-NOP or red seaweed in feed cut burped methane.", promise: "About 30% (3-NOP) or more (seaweed) less methane.", catch: "Hard to dose cattle on pasture.", who: "DSM-Firmenich (Bovaer), CH4 Global, FutureFeed"}
     - {name: "Methane vaccine", ready: pilot, line: "A vaccine that makes cattle produce antibodies against methane-making microbes.", promise: "Works for grazing animals.", catch: "Not yet proven.", who: "AgResearch (New Zealand), ArkeaBio (US)"}
-    - {name: "Cultivated meat", ready: early, line: "Grow animal cells into meat in bioreactors.", promise: "Meat with little land.", catch: "Very costly; bans in some places.", who: "Approved in Singapore, the US and Israel; Mosa Meat, Aleph Farms"}
+    - {name: "Cultivated meat", ready: early, line: "Grow animal cells into meat in bioreactors.", promise: "Meat with little land.", catch: "Very costly; bans in some places.", who: "Approved in Singapore, the US and Israel; Mosa Meat, Aleph Farms", inventions: [cultivated-meat]}
   sources: FAO; Our World in Data (Poore and Nemecek 2018); national data.
 
 sheep:
@@ -6231,7 +6231,7 @@ poultry:
         - {name: Shed and range, note: "8–12 weeks"}
         - {name: Process}
   research:
-    - {name: "Cultivated chicken", ready: early, line: "Chicken grown from cells in bioreactors.", promise: "No birds raised or killed.", catch: "Cost; tiny volumes.", who: "UPSIDE Foods, GOOD Meat (approved in the US and Singapore)"}
+    - {name: "Cultivated chicken", ready: early, line: "Chicken grown from cells in bioreactors.", promise: "No birds raised or killed.", catch: "Cost; tiny volumes.", who: "UPSIDE Foods, GOOD Meat (approved in the US and Singapore)", inventions: [cultivated-meat]}
   sources: FAO; OECD-FAO Agricultural Outlook; Poore and Nemecek (2018).
 
 poultry/eggs:

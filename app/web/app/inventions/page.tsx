@@ -328,6 +328,10 @@ function FutureCardView({ id, onPick, onPast }: { id: string; onPick: (id: strin
         <p className="small">{i.wiki && <a href={i.wiki} target="_blank" rel="noreferrer">Wikipedia</a>}
           {c.same_category.length > 0 && <> · Also expected in {i.category_name.toLowerCase()}: {c.same_category.map((x, n) => <span key={x.id}>{n ? ", " : ""}
             <button className="link" onClick={() => onPick(x.id)}>{x.name}</button> ({x.range[1]})</span>)}</>}</p>
+        {c.sectors?.length ? <><h3 style={{ margin: "8px 0 4px" }}>Being worked on in industry</h3>
+          <ul className="small" style={{ marginTop: 0, paddingLeft: 18 }}>{c.sectors.map((x) => <li key={`${x.sector}:${x.name}`}>
+            <Link href={`/sectors/${x.sector}?stage=${x.stage}`}>{x.sector_name}: {x.name}</Link>{" "}
+            <span className="muted">({READY_NAME[x.ready] ?? x.ready})</span> {x.line}</li>)}</ul></> : null}
         {c.charts.length > 0 && <div className="long-tools" style={{ flexWrap: "wrap", gap: 6 }}>
           <span className="small muted">Countries:</span>
           {ents.map((e) => <span key={e} className="chip small"><Flag id={e} />{e === "world" ? "World" : e}
@@ -440,6 +444,8 @@ function ListTab({ d, onPick }: { d: InventionList; onPick: (id: string) => void
     </div>
   );
 }
+
+const READY_NAME: Record<string, string> = { lab: "lab", pilot: "pilot", demo: "demo plant", early: "first plants" };
 
 export default function InventionsPage() {
   return <Suspense fallback={<p className="muted">Loading…</p>}><InventionsView /></Suspense>;
