@@ -1440,9 +1440,26 @@ export type SectorRoutes = { at: string; title: string; summary: string; per: st
     inventions?: { id: string; name: string }[] }[];
   countries?: { title: string; year: number; parts: { name: string; colour?: number }[]; world?: number[]; source?: string;
     rows: { c: string; name: string; split: number[]; note?: string }[] } };
+export type SectorLink = { name: string; sector?: string; sector_name?: string; note?: string };
+export type SectorExplain = {
+  what: string; why: string; who: string; nz: string;
+  terms: { term: string; text: string }[]; scale?: string[];
+  price?: { title: string; total?: string; parts: { name: string; value?: string; share: number }[]; note?: string; source?: string };
+  needs: SectorLink[]; into: SectorLink[];
+  whatif: { title: string; text: string; level: "low" | "med" | "high"; links: { sector: string; name: string }[] }[];
+  jobs?: string; emissions?: string;
+};
+export type SectorFind = {
+  sectors: { sector: string; name: string; group: string }[];
+  methods: { sector: string; sector_name: string; stage: string; name: string; note: string }[];
+  research: { sector: string; sector_name: string; stage: string; name: string; ready: string }[];
+  inventions: { id: string; name: string }[];
+};
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
   stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes[];
+  explain: SectorExplain | null;
+  nav: { prev: { id: string; name: string } | null; next: { id: string; name: string } | null; position: number; of: number };
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };
   battery?: {
@@ -1894,6 +1911,8 @@ export const api = {
   sectorPriceSeries: (ids: string[]) => get<PriceSeries>("/sectors/prices/series", { ids: ids.join(",") }),
   sectorPriceDrill: (id: string, year?: number) => get<PriceDrill>(`/sectors/prices/${encodeURIComponent(id)}/drill`, { year }),
   sectorPriceTrade: (id: string) => get<PriceTrade>(`/sectors/prices/${encodeURIComponent(id)}/trade`),
+  sectorGlossary: () => get<{ term: string; text: string }[]>("/sectors/glossary"),
+  sectorFind: (q: string) => get<SectorFind>("/sectors/find", { q }),
   sector: (id: string, q: { year?: number; country?: string } = {}) => get<SectorDetail>(`/sectors/${encodeURIComponent(id)}`, q),
   sectorsByCountry: (q: { country?: string; year?: number; since?: number }) => get<SectorsByCountry>("/sectors/by-country", q),
   relationPair: (x: string, y: string) => get<RelationDetail>("/relationships/pair", { x, y }),

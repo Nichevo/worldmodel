@@ -177,12 +177,52 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "companies": [{"nz": False, "note": "", **c, "country_name": names.get(c["country"], c["country"]),
                           "step_name": next((st["name"] for st in s["stages"] if st["id"] == c["step"]), c["step"])}
                          for c in s.get("companies", [])],
-           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names)}
+           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names),
+           "explain": sec.explain(s["id"]), "nav": _nav(s)}
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
     if s.get("kind") == "batteries":
         out["battery"] = battery(q, names)
     return out
+
+
+def _nav(s: dict) -> dict:
+    """The sectors before and after this one in its group (wrapping round), for next/previous."""
+    same = [x for x in sec.sectors() if x["group"] == s["group"]]
+    i = next(n for n, x in enumerate(same) if x["id"] == s["id"])
+    pick = lambda x: {"id": x["id"], "name": x["name"]}
+    return {"prev": pick(same[i - 1]) if len(same) > 1 else None, "next": pick(same[(i + 1) % len(same)]) if len(same) > 1 else None,
+            "position": i + 1, "of": len(same)}
+
+
+def find(text: str, limit: int = 40) -> dict:
+    """Search sectors and what is inside them: stages, ways of making things, methods still
+    being researched and the expected inventions they link to. Every word must appear."""
+    words = [w for w in text.lower().split() if w]
+    if not words:
+        return {"sectors": [], "methods": [], "research": [], "inventions": []}
+    hit = lambda *parts: all(w in " ".join(p or "" for p in parts).lower() for w in words)
+    out: dict[str, list] = {"sectors": [], "methods": [], "research": [], "inventions": []}
+    seen_inv = set()
+    groups = sec.groups()
+    for s in sec.sectors():
+        stages = {st["id"]: st["name"] for st in s["stages"]}
+        if hit(s["name"], s.get("feeds"), " ".join(stages.values())):
+            out["sectors"].append({"sector": s["id"], "name": s["name"], "group": groups.get(s["group"], s["group"])})
+        for r in sec.routes(s["id"]):
+            at = r.get("at")
+            for m in r.get("list", []):
+                if hit(m.get("name"), m.get("aka"), m.get("short"), m.get("line")):
+                    out["methods"].append({"sector": s["id"], "sector_name": s["name"], "stage": at, "name": m.get("name"),
+                                           "note": m.get("share") or ""})
+            for x in r.get("research", []):
+                if hit(x.get("name"), x.get("aka"), x.get("line"), x.get("who")):
+                    out["research"].append({"sector": s["id"], "sector_name": s["name"], "stage": at, "name": x["name"], "ready": x["ready"]})
+                for v in x.get("inventions", []):
+                    if v["id"] not in seen_inv and (hit(v["name"]) or hit(x.get("name"), x.get("line"))):
+                        seen_inv.add(v["id"])
+                        out["inventions"].append(v)
+    return {k: v[:limit] for k, v in out.items()}
 
 
 def _with_names(sets: list[dict], names: dict[str, str]) -> list[dict]:

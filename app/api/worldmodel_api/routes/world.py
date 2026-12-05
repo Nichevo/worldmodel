@@ -1540,6 +1540,19 @@ def sector_measure_popup(indicator: str, entity: str):
     return out
 
 
+@api.get("/sectors/glossary")
+def sectors_glossary():
+    """Words used across the sector pages, each with a plain meaning, A to Z."""
+    return sorted(sectors.sec.glossary(), key=lambda t: t["term"].lower())
+
+
+@api.get("/sectors/find")
+def sectors_find(q: str = ""):
+    """Search sectors, their stages, ways of making things, methods still being researched and
+    the expected inventions those link to."""
+    return sectors.find(q)
+
+
 @api.get("/sectors/{sector_id}")
 def sector_page(sector_id: str, year: int | None = None, country: str = "NZL"):
     """One sector: for each stage, production and exports by country (ranking, world

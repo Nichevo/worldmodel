@@ -208,6 +208,88 @@ def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
     return problems
 
 
+@lru_cache
+def _explain_file() -> dict:
+    return catalogue._yaml("sector_explain.yaml") or {}
+
+
+def _explain() -> dict[str, dict]:
+    return {str(k): v for k, v in (_explain_file().get("sectors") or {}).items()}
+
+
+def glossary() -> list[dict]:
+    """Words used across the sector pages, each with a plain meaning (sector_explain.yaml glossary)."""
+    return list(_explain_file().get("glossary") or [])
+
+
+LEVEL = ("low", "med", "high")  # how hard a "what if" would hit
+
+
+def explain(sector_id: str) -> dict | None:
+    """The plain-words explainer for a sector (sector_explain.yaml): a "Start here" summary,
+    jargon with its meaning, everyday comparisons, what's in the price, the sectors it needs and
+    feeds, "what if" cards, and jobs and emissions. Linked sectors carry their names."""
+    e = _explain().get(sector_id)
+    if e is None:
+        return None
+    by = {s["id"]: s["name"] for s in sectors()}
+    link = lambda xs: [{**x, "sector_name": by.get(x.get("sector", ""), "")} for x in xs or []]
+    # the shared glossary words that this sector's own texts use, after its own terms
+    own = {t["term"].lower() for t in e.get("terms", [])}
+    text = " ".join(str(v) for v in e.values()).lower() + " " + " ".join(
+        f"{r.get('summary', '')} {' '.join(m.get('line', '') for m in r.get('list', []))}" for r in routes(sector_id)).lower()
+    shared = [g for g in glossary() if g["term"].lower() not in own and g["term"].lower() in text]
+    return {**e, "terms": list(e.get("terms", [])) + shared, "needs": link(e.get("needs")), "into": link(e.get("into")),
+            "whatif": [{**w, "links": [{"sector": i, "name": by[i]} for i in w.get("sectors", []) if i in by]} for w in e.get("whatif", [])]}
+
+
+def explained() -> list[str]:
+    return list(_explain())
+
+
+def _validate_explain() -> list[str]:
+    problems = []
+    for g in glossary():
+        if set(g) != {"term", "text"}:
+            problems.append(f"sector explain: glossary {g} needs term and text (quote text with commas)")
+    ids = {s["id"] for s in sectors()}
+    keys = {"what", "why", "who", "nz", "terms", "scale", "price", "needs", "into", "whatif", "jobs", "emissions"}
+    for sid, e in _explain().items():
+        if sid not in ids:
+            problems.append(f"sector explain: {sid} is not a sector")
+            continue
+        for k in set(e) - keys:
+            problems.append(f"sector explain: {sid} has unknown part {k}")
+        for k in ("what", "why", "who", "nz"):
+            if not isinstance(e.get(k), str) or not e.get(k):
+                problems.append(f"sector explain: {sid} needs {k}")
+        for t in e.get("terms", []):
+            if set(t) != {"term", "text"}:
+                problems.append(f"sector explain: {sid} term {t} needs term and text (quote text with commas)")
+        for x in (e.get("needs") or []) + (e.get("into") or []):
+            if not x.get("name") or set(x) - {"name", "sector", "note"}:
+                problems.append(f"sector explain: {sid} link {x} needs name (sector, note optional)")
+            if x.get("sector") and x["sector"] not in ids:
+                problems.append(f"sector explain: {sid} links to unknown sector {x['sector']}")
+        pr = e.get("price")
+        if pr:
+            if not pr.get("title") or not pr.get("parts") or set(pr) - {"title", "total", "parts", "note", "source"}:
+                problems.append(f"sector explain: {sid} price needs title and parts")
+            for pt in pr.get("parts", []):
+                if not pt.get("name") or not isinstance(pt.get("share"), (int, float)) or set(pt) - {"name", "value", "share"}:
+                    problems.append(f"sector explain: {sid} price part {pt} needs name and share")
+            tot = sum(pt.get("share", 0) for pt in pr.get("parts", []))
+            if pr.get("parts") and not 95 <= tot <= 105:
+                problems.append(f"sector explain: {sid} price shares add to {tot}, not 100")
+        for w in e.get("whatif", []):
+            if not w.get("title") or not w.get("text") or w.get("level") not in LEVEL or set(w) - {"title", "text", "level", "sectors"}:
+                problems.append(f"sector explain: {sid} what-if {w.get('title')} needs title, text and level ({'|'.join(LEVEL)})")
+            for i in w.get("sectors", []):
+                if i not in ids:
+                    problems.append(f"sector explain: {sid} what-if links to unknown sector {i}")
+    return problems
+
+
 def _validate_routes() -> list[str]:
     problems = []
     for sid, sets in _routes().items():

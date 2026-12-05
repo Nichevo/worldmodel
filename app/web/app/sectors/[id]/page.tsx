@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import LandCard from "@/components/LandCard";
 import SectorRoutes from "@/components/SectorRoutes";
+import { Connected, PriceParts, StartHere, WhatIf } from "@/components/SectorExplain";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Help from "@/components/Help";
@@ -13,6 +14,7 @@ import WorldMap from "@/components/WorldMap";
 import { api, type SectorDetail, type SectorMeasure, type SectorStage } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { amount, concentrationOption, hhiText, money, pricesOption, rankingBars, routesSankey, yearLines } from "@/lib/sectors";
+import { noteSector, pinnedSectors, recentSectors, togglePin, type SectorRef } from "@/lib/sectorNav";
 
 // Sectors with a Land card (worldmodel_contract.land LAND_CARDS).
 const LAND_SECTORS = new Set(["dairy", "beef", "sheep", "wheat", "maize", "rice", "soybeans", "forestry", "wine", "fruit"]);
@@ -252,6 +254,15 @@ function SectorPage() {
     api.sector(id, { year, country }).then((r) => { if (live) { setD(r); setError(null); } }).catch((e) => live && setError(String(e.message || e)));
     return () => { live = false; };
   }, [id, year, country]);
+  const [recent, setRecent] = useState<SectorRef[]>([]);
+  const [pinned, setPinned] = useState<SectorRef[]>([]);
+  useEffect(() => {
+    const load = () => { setPinned(pinnedSectors()); setRecent(recentSectors().filter((r) => r.id !== id).slice(0, 5)); };
+    load();
+    window.addEventListener("wm-sectors", load);
+    return () => window.removeEventListener("wm-sectors", load);
+  }, [id]);
+  useEffect(() => { if (d) noteSector({ id: d.id, name: d.name }); }, [d]);
   const st = d?.stages.find((s) => s.id === stage) ?? d?.stages[0];
   const years = useMemo(() => [...new Set((d?.stages ?? []).flatMap((s) => [...(s.exports?.years ?? []), ...(s.production?.years ?? [])]))].sort(), [d]);
   const prices = useCallback(() => pricesOption(d?.prices ?? []), [d]);
@@ -264,10 +275,27 @@ function SectorPage() {
   if (!d || !st) return <p className="muted">Loading…</p>;
   return (
     <div className="grid sector-page">
+      <div className="sx-crumb small">
+        <Link href="/sectors">Sectors</Link> › <Link href={`/sectors?tab=sectors&group=${d.group}`}>{d.group_name}</Link> › <b>{d.name}</b> › <span className="muted">{st.name}</span>
+        <span className="sx-crumb-tools">
+          {d.nav.prev ? <Link className="chip" href={`/sectors/${d.nav.prev.id}`} title={`Previous in ${d.group_name}`}>← {d.nav.prev.name}</Link> : null}
+          {d.nav.next ? <Link className="chip" href={`/sectors/${d.nav.next.id}`} title={`Next in ${d.group_name} (${d.nav.position} of ${d.nav.of})`}>{d.nav.next.name} →</Link> : null}
+          <button className={`chip${pinned.some((x) => x.id === d.id) ? " on" : ""}`} onClick={() => togglePin({ id: d.id, name: d.name })}
+            title="Pin to compare side by side on the Sectors page (up to 4)">{pinned.some((x) => x.id === d.id) ? "★ Pinned" : "☆ Pin to compare"}</button>
+          {pinned.length > 1 ? <Link className="chip" href="/sectors?tab=compare">Compare {pinned.length}</Link> : null}
+        </span>
+      </div>
       <div className="title-row">
         <h1>{d.name}</h1> <Help note="sectors" />
-        <span className="muted"><Link href="/sectors">Sectors</Link> · {d.group_name}</span>
       </div>
+      <nav className="sx-jump small" aria-label="On this page">
+        {[["start", "Start here", !!d.explain], ["how", "How it's made", d.routes.length > 0], ["price", "What's in the price", !!d.explain?.price],
+          ["connected", "Connected sectors", !!(d.explain && (d.explain.needs.length || d.explain.into.length))], ["whatif", "What if", !!d.explain?.whatif.length],
+          ["trade", "Trade and makers", true], ["prices", "Prices", d.prices.length > 0], ["companies", "Companies", d.companies.length > 0]]
+          .filter(([, , on]) => on).map(([id, label]) => <a key={id as string} href={`#${id}`}>{label}</a>)}
+        {recent.length ? <span className="sx-recent">Recently: {recent.map((r, i) => <Fragment key={r.id}>{i ? " · " : ""}<Link href={`/sectors/${r.id}`}>{r.name}</Link></Fragment>)}</span> : null}
+      </nav>
+      {d.explain ? <StartHere e={d.explain} name={d.name} /> : null}
       {d.feeds ? <p className="ink-2" style={{ margin: 0 }}>Feeds: {d.feeds}</p> : null}
       <Chain d={d} stage={st.id} pick={(s) => { setStage(s); sync({ stage: s }); }} />
       <div className="chips-row small">
@@ -281,6 +309,7 @@ function SectorPage() {
           </label>
         ) : null}
       </div>
+      <div id="how" className="sx-anchor" />
       {(() => {
         const r = d.routes.find((x) => x.at === st.id);
         if (r) return <SectorRoutes key={`routes:${r.key}`} r={r} sector={d.name} country={country} />;
@@ -297,12 +326,16 @@ function SectorPage() {
           </div>
         ) : null;
       })()}
+      {d.explain?.price ? <PriceParts p={d.explain.price} terms={d.explain.terms} /> : null}
+      {d.explain ? <Connected e={d.explain} name={d.name} /> : null}
+      {d.explain ? <WhatIf e={d.explain} /> : null}
+      <div id="trade" className="sx-anchor" />
       <StageView key={st.id} d={d} st={st} country={country} year={year} />
       {LAND_SECTORS.has(d.id) ? <LandCard sector={d.id} country={country} /> : null}
       {d.electric ? <Electric e={d.electric} /> : null}
       {d.battery ? <Battery b={d.battery} /> : null}
       {d.prices.length ? (
-        <div className="card">
+        <div className="card" id="prices">
           <div className="card-head"><h3>Prices <Help note="sectors_prices" /></h3>
             <Link className="small" href={`/sectors?tab=prices&ids=${d.prices.map((p) => p.id).join(",")}`}>Compare with other prices, or after inflation</Link></div>
           <EChart option={prices} height={280} label={`${d.name} prices`} />
@@ -310,7 +343,7 @@ function SectorPage() {
         </div>
       ) : null}
       {d.companies.length ? (
-        <div className="card">
+        <div className="card" id="companies">
           <h3>Key companies</h3>
           <table className="small">
             <thead><tr><th>Company</th><th>Based in</th><th>Step</th><th>Note</th></tr></thead>

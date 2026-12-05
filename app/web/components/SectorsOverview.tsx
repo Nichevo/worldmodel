@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Help from "@/components/Help";
 import PriceDrill from "@/components/PriceDrill";
+import SectorFindResults from "@/components/SectorFind";
 import { api, type PriceItem, type SectorList, type SectorOverview } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { sparkPath } from "@/lib/look";
@@ -222,6 +223,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
         </span>
       </div>
       <GroupFilter groups={list.groups} grp={grp} setGrp={setGrp} nzOnly={nzOnly} setNzOnly={setNzOnly} shown={tiles.length} />
+      <SectorFindResults q={q} />
       <div className="sx-tiles">
         {tiles.map(({ card, o }) => {
           const color = groupVar(card.group);

@@ -290,3 +290,8 @@ def test_research_methods_link_to_expected_inventions_both_ways():
     back = sec.research_for_invention("cultivated-meat")
     assert {x["sector"] for x in back} == {"beef", "poultry"}
     assert all(x["stage"] and x["stage_name"] for x in back)
+
+
+def test_sector_explainers_are_valid():
+    assert sec._validate_explain() == []
+    assert sec.explain("copper")["into"]

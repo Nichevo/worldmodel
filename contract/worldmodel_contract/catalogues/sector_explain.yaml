@@ -1,0 +1,447 @@
+# Plain-words explainers for sector pages: a "Start here" summary (what, why, who, nz),
+# terms (word and meaning, shown on hover; the shared glossary is added where a sector's texts use its words),
+# scale (everyday comparisons), price (what's in the price: title, total, parts with name, value, share %
+# adding to about 100, note, source), needs / into (linked sectors: name, sector id, note),
+# whatif (title, text, level low|med|high, sectors), jobs, emissions. Rough, rounded, typed in by hand.
+# Quote any text with a comma or colon.
+glossary:
+  - {term: "ore", text: "Rock with enough of a metal in it to be worth digging up and processing."}
+  - {term: "concentrate", text: "Ore that has been crushed and had most of the waste rock removed, so it is richer in metal (copper concentrate is about 25-30% copper)."}
+  - {term: "smelting", text: "Melting ore or concentrate in a very hot furnace so the metal separates from the rock and other elements."}
+  - {term: "refining", text: "Cleaning a metal or oil product to the purity buyers need, often the last step before it is sold."}
+  - {term: "leaching", text: "Dissolving metal out of crushed rock with a liquid (often acid), then recovering it from the liquid."}
+  - {term: "electrolysis", text: "Using electric current to split a compound, for example to plate pure metal out of a solution or to split water into hydrogen and oxygen."}
+  - {term: "cathode", text: "In metals, the plate a pure metal is deposited on, and the name for the traded pure metal sheet (copper cathode). In batteries, the positive side."}
+  - {term: "tailings", text: "The finely ground waste rock and water left after metal is taken out, kept behind dams."}
+  - {term: "flotation", text: "Bubbling air through ground ore in water with chemicals so the metal minerals stick to the bubbles and float off."}
+  - {term: "by-product", text: "Something made along the way while making something else; many minor metals only come as by-products of bigger ones."}
+  - {term: "recycling", text: "Collecting used products or scrap and turning them back into raw material."}
+  - {term: "scrap", text: "Used or leftover metal collected to be melted again."}
+  - {term: "reserves", text: "The part of what is in the ground that is known and could be mined profitably at today's prices."}
+  - {term: "tonne", text: "1,000 kg, about the weight of a small car."}
+  - {term: "barrel", text: "The unit for oil: 159 litres."}
+  - {term: "GJ", text: "Gigajoule, a unit of energy; about what a car uses driving 300 km."}
+  - {term: "MWh", text: "Megawatt hour, 1,000 kWh: about what an average NZ home uses in six to eight weeks."}
+  - {term: "CO₂e", text: "Carbon dioxide equivalent: all greenhouse gases counted as the amount of CO₂ that would warm the world as much."}
+  - {term: "HS code", text: "Harmonized System code: the world's shared numbering of traded goods, used by customs everywhere. The trade figures here come from it."}
+  - {term: "export value per tonne", text: "What a country's exports of a product were worth divided by their weight; a rough price, which also moves with grade and the mix of products."}
+  - {term: "concentration", text: "How much of the world's supply comes from a few countries or companies; high concentration means a problem in one place hits everyone."}
+  - {term: "chokepoint", text: "A narrow sea passage, or a single supplier, that a large share of world trade has to pass through."}
+  - {term: "export ban", text: "A government rule stopping or limiting sales of a product abroad, often to keep it for home industry or as leverage."}
+  - {term: "capex", text: "Capital expenditure: the up-front cost of building a mine, plant or factory."}
+  - {term: "sustaining capital", text: "The money a mine or plant must keep spending just to keep running at the same output."}
+  - {term: "cash cost", text: "What it costs to produce one more unit, leaving out building costs and debt; mines with costs above the price start to close."}
+  - {term: "margin", text: "The difference between what something sells for and what it cost the seller."}
+  - {term: "excise", text: "A tax charged per unit (per litre of fuel, per bottle of wine), not on the price."}
+  - {term: "ETS", text: "Emissions Trading Scheme: polluters must buy a permit for each tonne of greenhouse gas; in NZ fuel suppliers pass the cost on at the pump."}
+  - {term: "GST", text: "Goods and Services Tax: 15% added to most prices in New Zealand."}
+  - {term: "blast furnace", text: "A tall furnace where coke and hot air turn iron ore into liquid iron; the main way steel starts today."}
+  - {term: "electric arc furnace", text: "A furnace that melts scrap or reduced iron with a huge electric spark; low-emission if the power is clean."}
+  - {term: "coke", text: "Coal baked without air so it is nearly pure carbon; used to take oxygen out of iron ore."}
+  - {term: "alumina", text: "Aluminium oxide, a white powder made from bauxite; the raw material for aluminium smelters."}
+  - {term: "bauxite", text: "The red-brown rock that aluminium comes from."}
+  - {term: "crude oil", text: "Oil as it comes out of the ground, before refining into petrol, diesel, jet fuel and other products."}
+  - {term: "LNG", text: "Liquefied natural gas: gas cooled to -162 °C so it shrinks 600 times and can go by ship."}
+  - {term: "LPG", text: "Liquefied petroleum gas (propane and butane), sold in bottles for barbecues, heating and some cars."}
+  - {term: "electrolyser", text: "A machine that splits water into hydrogen and oxygen with electricity."}
+  - {term: "green hydrogen", text: "Hydrogen made by electrolysis with renewable electricity, so almost no CO₂."}
+  - {term: "grey hydrogen", text: "Hydrogen made from natural gas or coal with the CO₂ released; nearly all hydrogen today."}
+  - {term: "enrichment", text: "Raising the share of the useful uranium-235 in uranium, from 0.7% to 3-5% for power reactors."}
+  - {term: "yellowcake", text: "Uranium oxide powder made at the mine, the form uranium is first traded in."}
+  - {term: "catalyst", text: "A substance that speeds up a chemical reaction without being used up, like platinum in a car's exhaust."}
+  - {term: "ounce", text: "Precious metals use the troy ounce: 31.1 grams."}
+  - {term: "carat", text: "For gold, purity in 24ths: 24 carat is pure, 18 carat is 75% gold."}
+  - {term: "galvanising", text: "Coating steel with zinc so it does not rust."}
+  - {term: "solder", text: "A metal (now mostly tin with a little silver and copper) that melts easily and joins electronic parts."}
+  - {term: "sponge", text: "For titanium, the porous lumps of pure metal the first refining step makes, later melted into ingots."}
+  - {term: "pigment", text: "A coloured or white powder in paint, plastic and paper; most titanium is used as white titanium dioxide pigment."}
+  - {term: "artisanal mining", text: "Small-scale digging by individuals or families with simple tools, often informal and unsafe."}
+
+sectors:
+  copper:
+    what: "The metal that carries electricity best for its price: wires, motors, pipes and circuit boards. About 27 million tonnes of refined copper are made a year, a fifth to a third of it from scrap."
+    why: "Every electric car, wind farm and grid upgrade needs much more of it, while a new mine takes about 16 years from discovery to first copper."
+    who: "Chile mines about a quarter of the world's copper, with the Congo (DRC) and Peru next; China smelts and refines almost half."
+    nz: "New Zealand mines none. It imports wire, cable, pipe and goods with copper in them, mostly from China and Australia, and exports copper scrap."
+    terms:
+      - {term: "chalcopyrite", text: "The most common copper mineral, copper iron sulfide; hard to leach, so it is usually smelted."}
+      - {term: "treatment charges", text: "What a smelter is paid to turn a miner's concentrate into metal; when smelters fight for concentrate these fall to near zero."}
+    scale:
+      - "A year's world copper would make a cube about 145 m on each side."
+      - "A battery electric car uses about 60-80 kg of copper, a petrol car about 20 kg."
+      - "An onshore wind farm uses about 3 tonnes of copper per megawatt."
+    price:
+      title: "What's in the price of a tonne of copper"
+      total: "at about US$10,000 a tonne"
+      parts:
+        - {name: "Digging, crushing and concentrating (a middle mine)", value: "~US$4,200", share: 42}
+        - {name: "Smelting and refining charges", value: "~US$100-800", share: 4}
+        - {name: "Shipping concentrate and metal", value: "~US$300", share: 3}
+        - {name: "Keeping the mine going (sustaining capital)", value: "~US$1,000", share: 10}
+        - {name: "What's left: profit, tax, royalties, debt", value: "~US$4,000", share: 41}
+      note: "Costs differ hugely between mines; the costliest mines still running set the floor under the price."
+      source: "Rough middle of published industry cost curves (Wood Mackenzie, company reports), 2024-25."
+    needs:
+      - {name: "Sulfuric acid", sector: sulfur, note: "for leaching"}
+      - {name: "Electricity", note: "about 3-4 MWh a tonne, mine to metal"}
+      - {name: "Diesel", sector: oil, note: "haul trucks"}
+      - {name: "Explosives", sector: chemicals, note: "blasting the rock"}
+      - {name: "Water", note: "grinding and flotation"}
+    into:
+      - {name: "Power grid", sector: power_grid, note: "cables and transformers"}
+      - {name: "Electric cars", sector: cars, note: "motors and wiring"}
+      - {name: "Batteries", sector: ev_batteries, note: "copper foil"}
+      - {name: "Electronics", sector: electronics, note: "circuit boards"}
+      - {name: "Wind turbines", sector: wind_turbines, note: "generators and cables"}
+      - {name: "Building", note: "wiring and plumbing, about a quarter of use"}
+    whatif:
+      - {title: "Chile's mines stop for a month", level: med, text: "About 2% of a year's supply is lost; the price would likely jump 10-20% for a while. New Zealand feels it in wiring and building costs, not shortages.", sectors: [power_grid]}
+      - {title: "China cuts refining", level: med, text: "China turns imported concentrate into metal; if its smelters slow, metal gets scarcer elsewhere even with plenty of ore. Smelters in Japan, Korea and Chile would bid up concentrate."}
+      - {title: "Strait of Hormuz closes", level: high, text: "Not copper itself, but sulfur, sulfuric acid and diesel jump in price, so leaching and mining cost more.", sectors: [oil, sulfur]}
+    jobs: "Mining and smelting employ a few hundred thousand people directly; copper is about half of Chile's exports."
+    emissions: "About 0.2% of the world's greenhouse gases, mostly from mining fuel and electricity; it grows as ore grades fall."
+  steel:
+    what: "Iron with a little carbon: the backbone of buildings, bridges, cars, ships and machines. Almost 1.9 billion tonnes are made a year, more than every other metal together."
+    why: "Steel is about 7-9% of the world's CO₂, the biggest single industrial source, and how it is made is changing fast."
+    who: "China makes over half the world's steel; India, Japan, the US and Russia follow. Australia and Brazil mine most of the iron ore traded."
+    nz: "NZ Steel at Glenbrook makes steel from West Coast ironsand, a rare process; it is building an electric arc furnace to melt scrap instead. Most other steel is imported."
+    terms:
+      - {term: "pig iron", text: "The carbon-rich iron that comes out of a blast furnace, before it is turned into steel."}
+      - {term: "DRI", text: "Direct reduced iron: iron ore with the oxygen taken out by gas (natural gas or hydrogen) without melting it."}
+      - {term: "ironsand", text: "Black sand rich in iron and titanium minerals, found on NZ's west coast beaches."}
+    scale:
+      - "The world makes about 240 kg of steel per person a year."
+      - "A car has about 900 kg of steel; a wind turbine about 130 tonnes per megawatt."
+    price:
+      title: "What's in the price of a tonne of steel coil"
+      total: "at about US$550 a tonne (blast furnace route)"
+      parts:
+        - {name: "Iron ore", value: "~US$160", share: 29}
+        - {name: "Coking coal", value: "~US$110", share: 20}
+        - {name: "Scrap, alloys and other materials", value: "~US$55", share: 10}
+        - {name: "Energy", value: "~US$45", share: 8}
+        - {name: "Labour, upkeep and rolling", value: "~US$100", share: 18}
+        - {name: "What's left: profit and depreciation", value: "~US$80", share: 15}
+      note: "Rough, for an integrated mill in Asia; Chinese mills often run at a loss when demand is weak."
+      source: "Rough split from published steel cost models and raw material prices, 2024-25."
+    needs:
+      - {name: "Iron ore", note: "about 1.6 tonnes a tonne of steel"}
+      - {name: "Coking coal", sector: coal, note: "about 0.7 tonnes"}
+      - {name: "Scrap", note: "for electric arc furnaces"}
+      - {name: "Electricity", note: "electric arc furnaces"}
+      - {name: "Manganese and chromium", sector: manganese, note: "alloys"}
+      - {name: "Hydrogen", sector: hydrogen, note: "new low-carbon route"}
+    into:
+      - {name: "Building and infrastructure", note: "about half"}
+      - {name: "Cars and trucks", sector: cars}
+      - {name: "Machinery", sector: machinery}
+      - {name: "Ships", sector: ships}
+      - {name: "Wind turbines", sector: wind_turbines}
+    whatif:
+      - {title: "China exports its surplus", level: med, text: "When China's building slows its mills sell abroad cheaply; prices fall and other countries add tariffs. Good for NZ buyers, hard on NZ Steel."}
+      - {title: "Carbon border taxes", level: low, text: "The EU's carbon border charge (from 2026) makes high-emission steel dearer there, rewarding cleaner mills."}
+    jobs: "About 6 million people work in steel directly (worldsteel)."
+    emissions: "About 7-9% of world CO₂, mainly from blast furnaces burning coke; electric arc furnaces on scrap emit about a quarter as much."
+  aluminium:
+    what: "A light metal that does not rust: drink cans, window frames, car bodies, planes and power lines. About 72 million tonnes are smelted a year."
+    why: "Smelting it takes huge amounts of electricity, so where power is cheap decides where aluminium is made."
+    who: "China smelts about 60%; India, Russia, Canada and the Gulf states follow. Australia and Guinea mine most bauxite."
+    nz: "The Tiwai Point smelter near Bluff makes about 340,000 tonnes a year, almost all exported, and uses roughly an eighth of New Zealand's electricity. Its power deal runs to 2044."
+    terms:
+      - {term: "Hall-Héroult", text: "The electrolysis process every aluminium smelter uses: alumina dissolved in molten salt, split by current through carbon anodes."}
+      - {term: "anode", text: "In a smelter, the carbon block the current enters through; it burns away and gives off CO₂."}
+    scale:
+      - "A smelter uses about 14-15 MWh per tonne: the power for a thousand NZ homes for two months."
+      - "Recycling a can uses about 5% of the energy of making new aluminium."
+    price:
+      title: "What's in the price of a tonne of aluminium"
+      total: "at about US$2,500 a tonne"
+      parts:
+        - {name: "Electricity", value: "~US$850", share: 34}
+        - {name: "Alumina (about 1.9 t)", value: "~US$800", share: 32}
+        - {name: "Carbon anodes", value: "~US$300", share: 12}
+        - {name: "Labour, upkeep and other", value: "~US$300", share: 12}
+        - {name: "What's left", value: "~US$250", share: 10}
+      note: "Power cost is the swing item: smelters on cheap hydro or coal power survive downturns."
+      source: "Rough industry cost split (CRU, company reports), 2024-25."
+    needs:
+      - {name: "Bauxite and alumina", note: "about 4-5 tonnes of bauxite a tonne"}
+      - {name: "Electricity", note: "about 14-15 MWh a tonne"}
+      - {name: "Petroleum coke and pitch", sector: oil, note: "anodes"}
+      - {name: "Fluoride (cryolite)", sector: fluorspar}
+    into:
+      - {name: "Building", note: "frames and cladding"}
+      - {name: "Cars", sector: cars, note: "lighter bodies"}
+      - {name: "Aircraft", sector: aircraft}
+      - {name: "Power lines", sector: power_grid}
+      - {name: "Packaging", note: "cans and foil"}
+    whatif:
+      - {title: "Tiwai Point closes", level: high, text: "New Zealand would lose a big export and gain about 13% spare electricity, which would push power prices down until new users or exports took it."}
+      - {title: "China caps its smelting", level: med, text: "China has a 45 million tonne cap; once reached, growth must come from elsewhere, keeping prices higher."}
+    jobs: "Tiwai Point employs about 1,000 people directly and supports more in Southland."
+    emissions: "About 2% of world greenhouse gases, most from coal-fired electricity for smelting in China; hydro-powered smelters like Tiwai emit far less."
+  zinc:
+    what: "The metal that stops steel rusting (galvanising, about half of use), and goes into brass, die-cast parts and fertiliser."
+    why: "Galvanised steel protects bridges, fences, roofs and car bodies; zinc mines also give lead, silver and germanium as by-products."
+    who: "China mines about a third and refines nearly half; Peru, Australia and India are big miners."
+    nz: "No zinc mining. Zinc arrives already on galvanised steel, roofing and fencing wire, and as zinc for fertiliser and animal health."
+    terms:
+      - {term: "roasting", text: "Heating zinc sulfide concentrate with air to turn it into zinc oxide before it is leached."}
+    scale:
+      - "About 13-14 million tonnes of refined zinc a year."
+    needs:
+      - {name: "Electricity", note: "for electrowinning, about 3.5-4 MWh a tonne"}
+      - {name: "Sulfuric acid", sector: sulfur, note: "leaching (the smelter also makes it)"}
+    into:
+      - {name: "Galvanised steel", sector: steel}
+      - {name: "Brass", sector: copper}
+      - {name: "Fertiliser and animal feed", sector: fertilizer_n}
+    whatif:
+      - {title: "A big Chinese smelter cut", level: low, text: "Prices of metal rise while concentrate piles up; NZ sees it in roofing and fencing prices."}
+    jobs: "Mostly in mining regions of China, Peru, Australia and India."
+    emissions: "About 3-4 tonnes CO₂e per tonne, much from electricity."
+  lead:
+    what: "A heavy, soft metal now used mostly (about 80%) in car and backup batteries."
+    why: "Nearly all lead batteries are recycled, so most lead each year comes from old batteries rather than mines; poorly run recycling poisons people."
+    who: "China mines and refines the most; Australia, Peru, the US and Mexico mine a lot."
+    nz: "No lead mining or smelting. Old car batteries are collected and shipped abroad for recycling."
+    terms:
+      - {term: "secondary lead", text: "Lead made from recycled scrap, mostly batteries; well over half of world lead."}
+    scale:
+      - "A car battery holds about 10 kg of lead."
+    into:
+      - {name: "Car and backup batteries", sector: cars}
+      - {name: "Radiation shielding", sector: medical_devices}
+      - {name: "Ammunition", sector: defence}
+    whatif:
+      - {title: "Battery recycling shuts in a big country", level: low, text: "Lead piles up as scrap and new batteries cost more; mines cannot quickly fill the gap."}
+    jobs: "Informal battery recycling employs many in poorer countries, often unsafely."
+    emissions: "Low per tonne when recycled; the bigger harm is lead poisoning near bad recyclers."
+  tin:
+    what: "A soft metal mostly used as solder to join electronic parts, plus tin plate for cans and chemicals."
+    why: "Every circuit board needs solder; supply is small (about 370,000 tonnes a year) and comes from a few risky places."
+    who: "China, Indonesia, Myanmar and Peru mine most tin; much of Myanmar's comes from one conflict-hit area (Wa State)."
+    nz: "No mining. Tin comes in electronics, solder and canned food."
+    terms:
+      - {term: "cassiterite", text: "Tin oxide, the main tin mineral, often dug from riverbeds and the seabed."}
+    into:
+      - {name: "Electronics", sector: electronics, note: "solder"}
+      - {name: "Cans", note: "tin plate"}
+      - {name: "Solar panels", sector: silicon_solar, note: "solder ribbons"}
+    whatif:
+      - {title: "Myanmar mining stops", level: med, text: "This happened in 2023-24: tin prices jumped about a fifth because one region supplies about a tenth of the world."}
+    jobs: "Many are small-scale miners in Indonesia, Myanmar and central Africa."
+    emissions: "Small in total; the larger harm is damage to seabeds and forests."
+  gold:
+    what: "A metal kept mostly as wealth: jewellery (about half of demand), bars and coins, and central bank reserves; a little goes into electronics and dentistry."
+    why: "People and central banks buy more gold when they are worried; its price tells you about fear, inflation and interest rates."
+    who: "About 3,600 tonnes are mined a year: China, Russia, Australia, Canada and the US lead, and up to a fifth comes from small-scale mining."
+    nz: "New Zealand mines gold at Macraes (Otago) and Waihi (Waikato), a few hundred thousand ounces a year, mostly exported."
+    terms:
+      - {term: "all-in sustaining cost", text: "What a gold mine spends per ounce to keep producing, including upkeep and overheads; about US$1,400-1,600 in 2025."}
+      - {term: "cyanide", text: "Used in weak solution to dissolve gold from crushed ore; safe if managed, deadly if spilled."}
+    scale:
+      - "All the gold ever mined, about 216,000 tonnes, would fit in a cube about 22 m on each side."
+      - "A typical mine digs about a tonne of rock for one or two grams of gold."
+    price:
+      title: "What's in the price of an ounce of gold"
+      total: "at about US$4,000 an ounce"
+      parts:
+        - {name: "Mining and processing (all-in sustaining cost)", value: "~US$1,500", share: 38}
+        - {name: "Royalties and taxes", value: "~US$300", share: 8}
+        - {name: "What's left: profit and new mines", value: "~US$2,200", share: 54}
+      note: "Gold's price is set by buyers, not by mining costs, so in a high-price year miners keep a large share."
+      source: "Rough, from World Gold Council and major miners' 2025 cost reports."
+    needs:
+      - {name: "Cyanide", sector: chemicals}
+      - {name: "Diesel", sector: oil}
+      - {name: "Electricity"}
+    into:
+      - {name: "Jewellery"}
+      - {name: "Bars, coins and reserves"}
+      - {name: "Electronics", sector: electronics, note: "connectors"}
+    whatif:
+      - {title: "A market panic", level: low, text: "Gold usually rises when shares fall; for NZ, it lifts the value of local mines' output."}
+    jobs: "Industrial mining employs about a million; small-scale gold mining involves over 15 million people (World Bank)."
+    emissions: "About 0.3% of world emissions; small-scale mining is the largest source of mercury pollution."
+  silver:
+    what: "The metal that conducts electricity best: solar panels, electronics, jewellery, silverware and bars."
+    why: "Solar panels now use about a fifth of all silver, and it is hard to cut that much quickly."
+    who: "Mexico mines about a quarter; China and Peru follow. About 70% of silver comes as a by-product of lead, zinc, copper and gold mines."
+    nz: "A little silver comes with gold from Waihi; otherwise imported in goods."
+    scale:
+      - "About 26,000 tonnes are mined a year; a solar panel uses about 10-15 grams."
+    into:
+      - {name: "Solar panels", sector: silicon_solar}
+      - {name: "Electronics", sector: electronics}
+      - {name: "Jewellery and silverware"}
+    whatif:
+      - {title: "Solar demand keeps growing", level: med, text: "The market has been short of silver for several years; panel makers are switching to copper where they can."}
+    jobs: "Mostly within lead, zinc and copper mines in Mexico, Peru and China."
+    emissions: "Shared with the mines it comes from."
+  platinum_metals:
+    what: "Platinum, palladium and rhodium: rare metals that clean car exhausts (catalysts), and go into jewellery, chemical plants, hydrogen fuel cells and electrolysers."
+    why: "Supply is very concentrated: one rock layer in South Africa (the Bushveld) and Norilsk in Russia make most of it."
+    who: "South Africa makes about 70% of platinum; Russia about 40% of palladium."
+    nz: "None mined. Old catalytic converters are collected and sold overseas for recycling."
+    terms:
+      - {term: "catalytic converter", text: "The part of a car exhaust that turns harmful gases into safer ones using platinum, palladium and rhodium."}
+    scale:
+      - "A petrol car's converter holds a few grams; about 190 tonnes of platinum are mined a year."
+    into:
+      - {name: "Car exhaust catalysts", sector: cars}
+      - {name: "Hydrogen electrolysers and fuel cells", sector: hydrogen}
+      - {name: "Chemicals and glass", sector: chemicals}
+    whatif:
+      - {title: "South African power cuts", level: med, text: "Load-shedding in 2022-23 cut deep mine output; with so much supply in one place prices react sharply."}
+      - {title: "Electric cars take over", level: low, text: "Fewer exhausts need less palladium; platinum may gain from hydrogen."}
+    jobs: "About 170,000 people work in South Africa's platinum mines."
+    emissions: "High per gram (deep mines on coal power), small in total."
+  titanium:
+    what: "Mostly a white powder (titanium dioxide pigment) in paint, paper and plastic; a smaller share becomes strong light metal for planes, implants and armour."
+    why: "Titanium metal is hard to make (the Kroll process is slow and batch-based), so planes and defence depend on a few plants."
+    who: "China makes most of the pigment and over half the metal sponge; Russia (VSMPO) and Japan also make aerospace titanium."
+    nz: "West Coast ironsand contains titanium, but New Zealand makes no titanium pigment or metal; some research groups print titanium parts."
+    terms:
+      - {term: "Kroll process", text: "The standard way to make titanium metal: titanium chloride reduced with magnesium in a sealed vessel."}
+      - {term: "ilmenite", text: "The main titanium mineral, iron titanium oxide, mined from beach sands."}
+    into:
+      - {name: "Paint and plastics", sector: plastics, note: "white pigment"}
+      - {name: "Aircraft", sector: aircraft}
+      - {name: "Implants", sector: medical_devices}
+      - {name: "Defence", sector: defence}
+    whatif:
+      - {title: "Russia's titanium cut off", level: med, text: "Airbus and Boeing bought much titanium from Russia's VSMPO; since 2022 they have moved to Japan, the US and Kazakhstan."}
+    jobs: "Mineral sand mining in Australia, South Africa and Mozambique; pigment plants worldwide."
+    emissions: "Pigment and metal plants use a lot of energy; Kroll metal is about 30-40 t CO₂e a tonne."
+  oil:
+    what: "Crude oil is refined into petrol, diesel, jet fuel, heating oil and the starting chemicals for plastics. The world uses about 103 million barrels a day."
+    why: "Oil moves almost all transport, and its price feeds into nearly everything; a fifth of it passes the Strait of Hormuz."
+    who: "The US, Saudi Arabia and Russia each produce over a tenth; OPEC+ countries agree output together."
+    nz: "Marsden Point refinery closed in 2022, so New Zealand now imports all its petrol, diesel and jet fuel ready-made, mostly from Singapore and South Korea. Taranaki's small crude output is exported."
+    terms:
+      - {term: "OPEC+", text: "OPEC countries plus Russia and others that agree how much oil to pump."}
+      - {term: "crack spread", text: "The gap between the price of crude and the products refined from it; the refinery's margin."}
+      - {term: "Brent", text: "The main world oil price, for oil from the North Sea."}
+    scale:
+      - "The world uses about 1.6 litres of oil per person per day."
+      - "New Zealand uses about 8-9 billion litres of fuel a year."
+    price:
+      title: "What's in the price of a litre of 91 petrol in New Zealand"
+      total: "at about NZ$2.60 a litre"
+      parts:
+        - {name: "Petrol landed in NZ, shipping included", value: "~NZ$1.05", share: 40}
+        - {name: "Importer and retailer margin", value: "~NZ$0.42", share: 16}
+        - {name: "Fuel excise and ACC levy", value: "~NZ$0.73", share: 28}
+        - {name: "Emissions Trading Scheme", value: "~NZ$0.08", share: 3}
+        - {name: "GST", value: "~NZ$0.34", share: 13}
+      note: "Diesel pays road user charges instead of excise, so its pump price has far less tax. Why NZ pays more than many places: long voyages, small orders and higher fuel tax than Australia or the US."
+      source: "Rough, following the layout of MBIE's weekly fuel price monitoring, 2025."
+    needs:
+      - {name: "Drilling rigs and steel pipe", sector: steel}
+      - {name: "Tankers", sector: ships}
+      - {name: "Water and chemicals", sector: chemicals}
+    into:
+      - {name: "Petrol and diesel for cars and trucks", sector: cars}
+      - {name: "Jet fuel", sector: airlines}
+      - {name: "Plastics", sector: plastics}
+      - {name: "Chemicals", sector: chemicals}
+      - {name: "Asphalt for roads"}
+    whatif:
+      - {title: "Strait of Hormuz closes", level: high, text: "About a fifth of the world's oil stops; prices could double. New Zealand holds about 3-4 weeks of fuel onshore plus tickets for stock abroad, so supply rationing is possible within weeks.", sectors: [gas, fertilizer_n, sulfur]}
+      - {title: "Singapore refineries stop", level: high, text: "Most NZ fuel is refined in Singapore and South Korea; with no local refinery NZ must buy elsewhere at higher prices.", sectors: [airlines]}
+      - {title: "OPEC+ cuts output", level: med, text: "Pump prices in NZ rise within two to three weeks of the crude price."}
+    jobs: "Oil and gas employ about 12 million people worldwide (IEA)."
+    emissions: "About a third of the world's energy CO₂, most from burning fuels rather than producing them."
+  gas:
+    what: "Natural gas (mostly methane) for power stations, heating, industry and fertiliser; about 4 trillion cubic metres a year, a seventh shipped as LNG."
+    why: "Gas sets electricity prices in many countries and is the raw material for nitrogen fertiliser; Europe's 2022 crisis showed how fast it can bite."
+    who: "The US produces about a quarter, Russia about a seventh; Qatar, the US and Australia ship the most LNG."
+    nz: "Taranaki gas is running down faster than expected, causing shortages in 2024; it feeds Methanex's methanol plants, Ballance's urea plant, power stations and homes. An LNG import terminal is being studied."
+    terms:
+      - {term: "methane", text: "The main part of natural gas; a strong greenhouse gas when it leaks."}
+      - {term: "spot price", text: "The price for gas delivered now, rather than under a long contract."}
+    scale:
+      - "A standard LNG ship carries enough gas to heat about 70,000 NZ homes for a year."
+    needs:
+      - {name: "Pipelines and steel", sector: steel}
+      - {name: "LNG tankers", sector: ships}
+    into:
+      - {name: "Electricity", sector: power_grid}
+      - {name: "Nitrogen fertiliser", sector: fertilizer_n}
+      - {name: "Hydrogen", sector: hydrogen}
+      - {name: "Chemicals and methanol", sector: chemicals}
+      - {name: "Helium", sector: helium, note: "a by-product"}
+    whatif:
+      - {title: "Taranaki output keeps falling", level: high, text: "Less gas means dearer power in dry years, methanol and urea plants cutting back, and more imported fertiliser."}
+      - {title: "Qatar's LNG stops", level: high, text: "About a fifth of world LNG; Asian and European prices would spike.", sectors: [fertilizer_n]}
+    jobs: "Counted with oil: about 12 million worldwide."
+    emissions: "About a fifth of energy CO₂, plus methane leaks that may add a third more warming."
+  coal:
+    what: "Thermal coal is burnt for electricity and heat; coking coal is turned into coke for steelmaking. About 9 billion tonnes are mined a year, a record."
+    why: "Coal is the largest single source of CO₂, yet still makes about a third of the world's electricity."
+    who: "China mines about half; India, Indonesia, the US and Australia follow. Indonesia and Australia export the most."
+    nz: "New Zealand mines about 2.5-3 million tonnes, much of it coking coal from Stockton exported for steel. Huntly power station burns imported Indonesian coal in dry years."
+    terms:
+      - {term: "thermal coal", text: "Coal burnt for heat or electricity."}
+      - {term: "coking coal", text: "Coal good for making coke for blast furnaces; also called metallurgical coal."}
+    scale:
+      - "A big coal power station burns about 10,000 tonnes a day."
+    into:
+      - {name: "Electricity", sector: power_grid}
+      - {name: "Steel", sector: steel, note: "as coke"}
+      - {name: "Cement", sector: cement, note: "kiln fuel"}
+      - {name: "Chemicals and fertiliser in China", sector: chemicals}
+    whatif:
+      - {title: "A dry year in New Zealand", level: med, text: "With low hydro lakes, Huntly burns more imported coal to keep the lights on, and power prices rise.", sectors: [power_grid]}
+      - {title: "Indonesia bans exports", level: med, text: "Indonesia did this briefly in January 2022; Asian prices jumped and Huntly's supply looked tight."}
+    jobs: "Several million miners, most in China and India."
+    emissions: "About 40% of the world's energy CO₂."
+  uranium:
+    what: "The fuel for nuclear power stations, which make about a tenth of the world's electricity."
+    why: "Turning uranium into fuel needs enrichment, and Russia does about 40% of the world's; countries are now building alternatives."
+    who: "Kazakhstan mines about 40%; Canada, Namibia and Australia follow."
+    nz: "New Zealand has been nuclear-free by law since 1987 and uses no uranium for power; small amounts are used in hospitals as isotopes."
+    terms:
+      - {term: "SMR", text: "Small modular reactor: a smaller nuclear plant built in factory sections."}
+    scale:
+      - "A uranium pellet the size of a fingertip gives as much energy as about a tonne of coal."
+    into:
+      - {name: "Nuclear electricity", sector: power_grid}
+      - {name: "Medical isotopes", sector: medical_devices}
+      - {name: "Naval reactors", sector: defence}
+    whatif:
+      - {title: "Russia stops selling enrichment", level: med, text: "The US banned Russian enriched uranium from 2028 (with waivers until then); Europe and the US are expanding Urenco and Orano plants."}
+    jobs: "Small: mining is concentrated in a few large operations."
+    emissions: "Very low per unit of electricity over the whole life of a plant."
+  hydrogen:
+    what: "A gas used today mainly to make ammonia fertiliser and to clean oil in refineries; about 97 million tonnes a year, almost all from gas and coal."
+    why: "Made with clean electricity it could cut emissions from steel, fertiliser and shipping fuel, but it costs two to three times more."
+    who: "China makes about a third; the US, India and the Middle East follow. Electrolyser makers are mostly in China and Europe."
+    nz: "Hiringa and Ballance run a small green hydrogen plant at Kapuni for fuel; Ballance's urea plant uses hydrogen from gas."
+    terms:
+      - {term: "blue hydrogen", text: "Hydrogen from natural gas with the CO₂ captured and stored."}
+    scale:
+      - "About 50-55 kWh of electricity makes 1 kg of green hydrogen, enough to drive a fuel-cell car about 100 km."
+    price:
+      title: "What's in the price of a kilogram of green hydrogen"
+      total: "at about US$5-7 a kg (grey hydrogen: about US$1-2)"
+      parts:
+        - {name: "Electricity (about 55 kWh)", value: "~US$3", share: 55}
+        - {name: "Electrolyser and plant cost", value: "~US$1.8", share: 33}
+        - {name: "Water, upkeep and compression", value: "~US$0.6", share: 12}
+      note: "Cheap power for many hours a year is what makes green hydrogen pay."
+      source: "Rough, IEA Global Hydrogen Review 2024-25."
+    needs:
+      - {name: "Electricity", sector: power_grid}
+      - {name: "Natural gas", sector: gas, note: "today's main route"}
+      - {name: "Platinum metals and nickel", sector: platinum_metals, note: "electrolysers"}
+    into:
+      - {name: "Ammonia fertiliser", sector: fertilizer_n}
+      - {name: "Oil refining", sector: oil}
+      - {name: "Methanol and chemicals", sector: chemicals}
+      - {name: "Green steel", sector: steel}
+    whatif:
+      - {title: "Gas prices spike", level: med, text: "Grey hydrogen and fertiliser get dearer, narrowing the gap with green hydrogen.", sectors: [fertilizer_n]}
+    jobs: "Small today; mostly inside fertiliser plants and refineries."
+    emissions: "About 2.5% of world CO₂ comes from making hydrogen from fossil fuels."
