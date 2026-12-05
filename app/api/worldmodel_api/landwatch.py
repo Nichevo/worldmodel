@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Callable
 
 from worldmodel_contract import local
-from worldmodel_contract.spotting import CHANGE_MIN_PIXELS, CHANGE_SOURCES, KINDS
+from worldmodel_contract.spotting import CHANGE_MIN_PIXELS, CHANGE_READ_VERSION, CHANGE_SOURCES, KINDS
 
 from worldmodel_api import spotting, tiles
 
@@ -74,7 +74,7 @@ def _years() -> list[int]:
 
 
 def _stack_path(z: int, x: int, y: int) -> Path:
-    return spotting._derived(f"landwatch-{SRC}", z, x, f"{y}.npz")
+    return spotting._derived(f"landwatch-{SRC}-v{CHANGE_READ_VERSION}", z, x, f"{y}.npz")
 
 
 def year_stack(z: int, x: int, y: int, fetch: Fetch | None = None):
@@ -96,7 +96,10 @@ def year_stack(z: int, x: int, y: int, fetch: Fetch | None = None):
         t = fetch(SRC, z, x, y, str(yr))
         if not t:
             return None
-        k = spotting.kinds_of(SRC, t[0])
+        try:
+            k = spotting.kinds_of(SRC, t[0])
+        except spotting.Unreadable:
+            return None
         if got and k.shape != got[0].shape:
             k = np.asarray(Image.fromarray((k + 1).astype(np.uint8)).resize(got[0].shape[::-1], Image.NEAREST), dtype=np.int32) - 1
         got.append(k)

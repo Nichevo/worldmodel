@@ -576,3 +576,80 @@ def tl_status() -> dict:
     with _tl_lock:
         cur = _tl_worker.get("current")
     return {"running": cur, "timelapses": timelapses()}
+
+
+# ----------------------------------------------------------------------------- finding a place by name
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+_COORDS = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
+_found: dict[str, list[dict]] = {}
+_osm_lock = threading.Lock()
+_osm_last = [0.0]
+
+
+def _zoom_for(kind: str | None, population: float | None = None) -> int:
+    """How close to start looking at a place: a suburb or street closer than a city."""
+    if kind in ("city", "administrative", "state", "region", "county"):
+        return 12
+    if kind in ("town", "suburb", "borough", "quarter", "village", "neighbourhood", "hamlet"):
+        return 14
+    if population is not None:
+        return 12 if population > 500_000 else 13 if population > 50_000 else 14
+    return 15
+
+
+def find_place(q: str, rows: Callable[[str, list], list[dict]] | None, online: bool = True,
+               get: Get | None = None, near: tuple[float, float] | None = None) -> dict:
+    """Places matching a name, for Then and now's search box: "lat, lon" as typed; the app's own cities
+    (GeoNames, 15,000 people and up) first; then, when those give few, OpenStreetMap's Nominatim, which
+    also knows suburbs, small towns, streets and landmarks (only the typed words are sent, and only when
+    the box is used). near (lon, lat), the place in view, puts matches round it first."""
+    q = (q or "").strip()
+    if not q:
+        return {"places": [], "note": None}
+    m = _COORDS.match(q)
+    if m:
+        lat, lon = float(m.group(1)), float(m.group(2))
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            return {"places": [{"name": f"{lat:.4f}, {lon:.4f}", "detail": "as typed", "lon": lon, "lat": lat, "zoom": 15, "from": "typed"}],
+                    "note": None}
+    out: list[dict] = []
+    if rows is not None:
+        try:
+            got = rows("""SELECT c.name, c.admin1, coalesce(e.short_name, c.country_id) AS country, c.lat, c.lon, c.population
+                          FROM cities c LEFT JOIN entities e ON e.entity_id = c.country_id
+                          WHERE c.name ILIKE ? OR c.ascii_name ILIKE ? OR c.synonyms ILIKE ?
+                          ORDER BY (lower(c.name) = lower(?)) DESC, (c.name ILIKE ?) DESC, c.population DESC NULLS LAST
+                          LIMIT 8""", [f"%{q}%", f"%{q}%", f"%{q.lower()}%", q, f"{q}%"])
+            for r in got:
+                out.append({"name": r["name"], "detail": ", ".join(x for x in (r.get("admin1"), r.get("country")) if x),
+                            "lon": float(r["lon"]), "lat": float(r["lat"]), "zoom": _zoom_for(None, r.get("population")), "from": "cities"})
+        except Exception as exc:  # noqa: BLE001 - no cities table yet: online only
+            log.debug("find_place: cities: %s", exc)
+    note = None
+    if online and len(out) < 4:
+        key = q.lower() + (f"|{near[0]:.0f},{near[1]:.0f}" if near else "")
+        if key not in _found:
+            try:
+                with _osm_lock:  # Nominatim asks for at most one search a second
+                    wait = 1.0 - (time.monotonic() - _osm_last[0])
+                    if wait > 0:
+                        time.sleep(wait)
+                    _osm_last[0] = time.monotonic()
+                    params = {"q": q, "format": "jsonv2", "limit": 8, "addressdetails": 0}
+                    if near:  # a box round the place in view ranks matches there first (others still come)
+                        lo, la = near
+                        params["viewbox"] = f"{max(-180, lo - 6):.2f},{min(85, la + 6):.2f},{min(180, lo + 6):.2f},{max(-85, la - 6):.2f}"
+                    url = str(httpx.URL(NOMINATIM, params=params))
+                    r = (get or _get)(url)
+                r.raise_for_status()
+                _found[key] = [{"name": (h.get("name") or h.get("display_name", "").split(",")[0]).strip(),
+                                "detail": ", ".join(p.strip() for p in h.get("display_name", "").split(",")[1:4]),
+                                "lon": float(h["lon"]), "lat": float(h["lat"]),
+                                "zoom": _zoom_for(h.get("addresstype") or h.get("type")), "from": "osm"} for h in r.json()]
+                if len(_found) > 500:
+                    _found.pop(next(iter(_found)))
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                note = f"OpenStreetMap's place search could not be reached ({type(exc).__name__}); only the app's own cities are listed."
+        seen = {(round(p["lat"], 2), round(p["lon"], 2)) for p in out}
+        out += [p for p in _found.get(key, []) if (round(p["lat"], 2), round(p["lon"], 2)) not in seen]
+    return {"places": out[:12], "note": note}
