@@ -445,3 +445,587 @@ sectors:
       - {title: "Gas prices spike", level: med, text: "Grey hydrogen and fertiliser get dearer, narrowing the gap with green hydrogen.", sectors: [fertilizer_n]}
     jobs: "Small today; mostly inside fertiliser plants and refineries."
     emissions: "About 2.5% of world CO₂ comes from making hydrogen from fossil fuels."
+  nickel:
+    what: "A metal that makes stainless steel (about two thirds of use) and the cathodes of many electric car batteries."
+    why: "Indonesia went from a small producer to over half the world's supply in under ten years, crashing the price and closing mines elsewhere."
+    who: "Indonesia mines over half, mostly processed by Chinese-owned plants there; the Philippines, Russia (Norilsk), New Caledonia and Australia follow."
+    nz: "None mined. New Zealand imports it in stainless steel, batteries and alloys; New Caledonia's mines are close by in the Pacific."
+    terms:
+      - {term: "laterite", text: "Weathered tropical rock rich in nickel; Indonesia's and New Caledonia's nickel ore."}
+      - {term: "HPAL", text: "High-pressure acid leaching: dissolving nickel from laterite with hot acid under pressure to make battery-grade nickel."}
+      - {term: "NPI", text: "Nickel pig iron: a cheap iron-nickel alloy for stainless steel, made from laterite in electric furnaces."}
+    scale:
+      - "About 3.5 million tonnes a year; a long-range electric car battery can hold 30-50 kg of nickel."
+    needs:
+      - {name: "Coal power", sector: coal, note: "Indonesian smelters run on captive coal plants"}
+      - {name: "Sulfuric acid", sector: sulfur, note: "HPAL"}
+    into:
+      - {name: "Stainless steel", sector: steel}
+      - {name: "EV batteries", sector: ev_batteries}
+      - {name: "Jet engine alloys", sector: aircraft}
+    whatif:
+      - {title: "Indonesia limits ore or export", level: med, text: "Indonesia banned raw ore exports in 2020 to force processing at home; further quotas move the world price quickly."}
+      - {title: "Battery makers switch to LFP", level: med, text: "Cheaper lithium iron phosphate batteries use no nickel; fewer nickel-rich cars would weaken demand."}
+    jobs: "Indonesia's nickel parks employ well over 100,000 people; New Caledonia's industry is a quarter of its economy and in crisis."
+    emissions: "Indonesian nickel made with coal power is among the highest-emission metals per tonne (about 40-60 t CO₂e for battery nickel)."
+  lithium:
+    what: "The lightest metal, used mainly (about 85%) in rechargeable batteries; also glass, ceramics and grease."
+    why: "Electric cars and home batteries need it; the price rose ten-fold in 2021-22 and then fell over 80%, shaking the whole industry."
+    who: "Australia mines about a third (hard rock), Chile and Argentina pump it from salt flats, China refines about two thirds."
+    nz: "None mined. Geothermal brines in the Taupō area hold small amounts; trials have tested extracting it."
+    terms:
+      - {term: "spodumene", text: "The hard-rock lithium mineral mined in Western Australia."}
+      - {term: "brine", text: "Very salty underground water; lithium is pumped up from salt flats and concentrated in evaporation ponds."}
+      - {term: "LCE", text: "Lithium carbonate equivalent: the unit lithium is counted in (1 tonne of lithium is about 5.3 t LCE)."}
+    scale:
+      - "A typical electric car battery holds about 8 kg of lithium (about 40 kg as carbonate)."
+    needs:
+      - {name: "Water", note: "evaporation ponds use much"}
+      - {name: "Sulfuric acid and soda ash", sector: chemicals}
+    into:
+      - {name: "EV batteries", sector: ev_batteries}
+      - {name: "Phones and laptops", sector: electronics}
+      - {name: "Glass and ceramics", sector: glass}
+    whatif:
+      - {title: "China restricts refining exports", level: high, text: "Most lithium is refined in China; without it battery makers elsewhere would face months of shortage."}
+      - {title: "Price stays low", level: med, text: "Mines in Australia and Africa close or pause, setting up the next price spike."}
+    jobs: "Mostly in Western Australia, northern Chile and Argentina, and Chinese refineries."
+    emissions: "Hard-rock lithium refined in China emits much more than brine lithium; water use is the bigger local worry in the Andes."
+  cobalt:
+    what: "A metal used in rechargeable batteries (about three quarters), jet engine alloys, magnets and catalysts."
+    why: "About three quarters is mined in one country, the Congo (DRC), partly by hand, and China refines most of it."
+    who: "DRC mines about 75%, mostly as a by-product of copper; Indonesia is rising fast from nickel. China refines about 80%."
+    nz: "None mined. Imported in batteries and alloys."
+    terms:
+      - {term: "hydroxide", text: "Cobalt hydroxide: the intermediate the Congo exports to Chinese refineries."}
+    needs:
+      - {name: "Copper mining", sector: copper, note: "most cobalt is a by-product"}
+      - {name: "Sulfuric acid", sector: sulfur}
+    into:
+      - {name: "EV batteries", sector: ev_batteries}
+      - {name: "Phones and laptops", sector: electronics}
+      - {name: "Jet engines", sector: aircraft}
+    whatif:
+      - {title: "Congo halts exports", level: high, text: "The DRC banned cobalt exports for several months in 2025 to lift prices; prices jumped by more than half."}
+    jobs: "Over 100,000 small-scale diggers in the DRC, some of them children."
+    emissions: "Moderate; the larger harms are unsafe artisanal mining and pollution near mines."
+  graphite:
+    what: "A form of carbon: the anode (negative side) of almost every lithium-ion battery, plus electrodes for steel furnaces and heat-proof parts."
+    why: "China makes over 90% of battery anode graphite, natural and synthetic, and has put export licences on it."
+    who: "China mines most natural graphite and makes nearly all synthetic graphite; Mozambique, Madagascar and Brazil mine some."
+    nz: "None made. Imported in batteries and electrodes."
+    terms:
+      - {term: "anode", text: "In a battery, the negative side, where lithium sits when charged; usually graphite."}
+      - {term: "synthetic graphite", text: "Graphite made by baking petroleum coke at about 3,000 °C for weeks."}
+    scale:
+      - "An electric car battery holds about 50-100 kg of graphite, more than its lithium."
+    needs:
+      - {name: "Petroleum coke", sector: oil, note: "synthetic graphite"}
+      - {name: "Electricity", note: "graphitisation furnaces"}
+    into:
+      - {name: "EV batteries", sector: ev_batteries}
+      - {name: "Steel electrodes", sector: steel}
+    whatif:
+      - {title: "China tightens export licences", level: high, text: "Battery makers outside China have few other suppliers for years; anode plants in the US, Europe and Korea are only starting."}
+    jobs: "Mostly in China's Inner Mongolia, Shandong and Heilongjiang."
+    emissions: "Synthetic graphite on coal power is energy hungry (about 15-20 t CO₂ a tonne)."
+  manganese:
+    what: "A metal nearly all used in steel (it removes sulfur and oxygen and adds strength), and a growing amount in batteries."
+    why: "There is no substitute in steelmaking; battery-grade manganese is refined almost only in China."
+    who: "South Africa mines about 35%, then Gabon and Australia. China makes most ferromanganese and over 90% of battery-grade manganese."
+    nz: "None mined. Comes in steel and alloys."
+    terms:
+      - {term: "ferromanganese", text: "An alloy of iron and manganese added to molten steel."}
+    needs:
+      - {name: "Electricity and coke", sector: coal, note: "alloy furnaces"}
+    into:
+      - {name: "Steel", sector: steel}
+      - {name: "EV batteries", sector: ev_batteries}
+      - {name: "Aluminium cans", sector: aluminium}
+    whatif:
+      - {title: "A cyclone shuts GEMCO", level: med, text: "Cyclone Megan shut Australia's Groote Eylandt mine in 2024 for months; manganese prices doubled."}
+    jobs: "Mines in South Africa's Northern Cape, Gabon and the Northern Territory."
+    emissions: "Mostly from making the alloy in electric and coke furnaces."
+  rare_earths:
+    what: "Seventeen metals; the important ones (neodymium, praseodymium, dysprosium, terbium) make the strongest permanent magnets for motors and wind turbines."
+    why: "China mines about 70%, separates about 90% and makes about 90% of the magnets, and has used export licences as leverage."
+    who: "China, then the US (Mountain Pass), Myanmar and Australia (Lynas). Separation and magnet making are almost all in China."
+    nz: "None mined. Imported in motors, electronics, wind turbines and cars."
+    terms:
+      - {term: "NdFeB", text: "Neodymium-iron-boron, the strongest common permanent magnet."}
+      - {term: "separation", text: "Splitting the rare earths from each other, hundreds of solvent-extraction steps because they behave almost alike."}
+      - {term: "heavy rare earths", text: "Dysprosium and terbium: added to magnets so they keep working when hot; mostly from Myanmar and southern China."}
+    scale:
+      - "An electric car motor holds about 1-2 kg of magnet; a large direct-drive wind turbine about 600 kg per megawatt."
+    needs:
+      - {name: "Acids and solvents", sector: chemicals}
+      - {name: "Electricity"}
+    into:
+      - {name: "Electric cars", sector: cars}
+      - {name: "Wind turbines", sector: wind_turbines}
+      - {name: "Electronics", sector: electronics}
+      - {name: "Defence", sector: defence, note: "missiles and jets"}
+    whatif:
+      - {title: "China stops magnet exports", level: high, text: "In April 2025 export licences on seven rare earths stopped some car factories in weeks. A long stop would hit motors everywhere, including vehicles NZ imports.", sectors: [cars, defence]}
+    jobs: "Concentrated in Baotou and Ganzhou in China and in Myanmar's Kachin state."
+    emissions: "Separation makes much acidic and sometimes slightly radioactive waste."
+  silicon_solar:
+    what: "Very pure silicon (polysilicon) sliced into wafers and made into the cells in solar panels."
+    why: "Solar is the fastest growing power source; China makes over 90% of the polysilicon, wafers and cells, so the world depends on it."
+    who: "China at every step; a little polysilicon in Germany and the US, panels assembled in Southeast Asia, India and the US."
+    nz: "New Zealand makes no panels; it imports them (mostly Chinese) for rooftops and a fast-growing number of solar farms."
+    terms:
+      - {term: "polysilicon", text: "Silicon purified to 99.9999% or better, the raw material for solar wafers."}
+      - {term: "wafer", text: "A thin slice of silicon, about the thickness of a hair, that becomes a solar cell or chip."}
+    scale:
+      - "A solar panel holds about 1-2 kg of silicon; the world installed about 600 GW of panels in 2024."
+    needs:
+      - {name: "Quartz and coal", note: "to make silicon metal"}
+      - {name: "Electricity", note: "polysilicon refining"}
+      - {name: "Silver", sector: silver}
+      - {name: "Glass and aluminium frames", sector: glass}
+    into:
+      - {name: "Solar power", sector: power_grid}
+    whatif:
+      - {title: "Trade barriers on Chinese panels", level: low, text: "The US and India tax them heavily; for NZ, which has no tariffs on them, panels stay cheap."}
+    jobs: "Millions in China's solar factories; installers everywhere."
+    emissions: "Making a panel emits about 1-2 years of the CO₂ it saves (paid back fast)."
+  tungsten:
+    what: "The hardest-wearing metal: cutting tools and drill bits (as tungsten carbide), armour-piercing shells, and electronics."
+    why: "China mines over 80% and has restricted exports; it is essential for machining and ammunition."
+    who: "China, then Vietnam, Russia and Rwanda."
+    nz: "None mined today; historic mines in Otago. Imported in tools."
+    terms:
+      - {term: "tungsten carbide", text: "Tungsten bonded with carbon, nearly as hard as diamond; tips most cutting tools."}
+    into:
+      - {name: "Cutting tools and machinery", sector: machinery}
+      - {name: "Ammunition", sector: defence}
+      - {name: "Electronics", sector: electronics}
+    whatif:
+      - {title: "China tightens export licences", level: med, text: "China added tungsten to its export controls in February 2025; prices rose to records."}
+    jobs: "Mostly Jiangxi province, China."
+    emissions: "Small in total."
+  gallium_germanium:
+    what: "Two minor metals: gallium for LEDs, radar and fast chips; germanium for fibre optics, night-vision lenses and space solar cells."
+    why: "China makes about 98% of gallium and most germanium, and has banned exports of both to the US since 2024."
+    who: "China, as by-products of aluminium (gallium) and zinc and coal (germanium) refining."
+    nz: "None made. Imported inside electronics and fibre-optic cable."
+    terms:
+      - {term: "gallium nitride", text: "GaN: a chip material for fast chargers, 5G and military radar."}
+    into:
+      - {name: "Electronics and chips", sector: semiconductors}
+      - {name: "Defence radar and night vision", sector: defence}
+      - {name: "Space solar cells", sector: space}
+    whatif:
+      - {title: "China extends its ban", level: high, text: "Western refiners could recover gallium from alumina plants, but restarting takes years."}
+    jobs: "Very small."
+    emissions: "Small."
+  antimony:
+    what: "A brittle metal used to make plastics and fabrics fire-resistant, harden lead in batteries, and in ammunition primers and solar glass."
+    why: "China, Russia and Tajikistan supply most of it; China banned exports to the US in late 2024 and prices more than tripled."
+    who: "China refines about half; mines in Tajikistan, Russia, Bolivia and Australia."
+    nz: "None mined. Antimony was mined in Marlborough and Otago over a century ago."
+    into:
+      - {name: "Fire-safe plastics", sector: plastics}
+      - {name: "Ammunition", sector: defence}
+      - {name: "Solar glass", sector: glass}
+    whatif:
+      - {title: "No antimony from China", level: med, text: "Ammunition makers in the US and Europe face shortages; new mines in Idaho and Australia are years away."}
+    jobs: "Small."
+    emissions: "Small."
+  magnesium:
+    what: "The lightest structural metal: mixed into aluminium (cans, car parts), used to make titanium, and to clean sulfur out of steel."
+    why: "China makes about 90% using the coal-heavy Pidgeon process; a 2021 power crunch there nearly stopped Europe's aluminium alloy plants."
+    who: "China, then Russia, Israel, Brazil and Turkey."
+    nz: "None made. Imported in alloys."
+    terms:
+      - {term: "Pidgeon process", text: "Heating dolomite rock with ferrosilicon in coal-fired retorts to make magnesium."}
+    needs:
+      - {name: "Coal", sector: coal}
+    into:
+      - {name: "Aluminium alloys", sector: aluminium}
+      - {name: "Titanium metal", sector: titanium}
+      - {name: "Steel desulfurising", sector: steel}
+    whatif:
+      - {title: "China rations power again", level: med, text: "In 2021 output fell sharply and prices quadrupled in weeks."}
+    jobs: "Concentrated in Shaanxi province, China."
+    emissions: "Very high per tonne via the Pidgeon process (about 20-40 t CO₂e)."
+  molybdenum:
+    what: "A metal added to steel for strength and corrosion resistance (pipes, tools, stainless steel), and used in catalysts."
+    why: "Much of it comes as a by-product of copper mines, so supply follows copper."
+    who: "China mines about 40%, then Chile, Peru and the US."
+    nz: "None mined. Comes in alloy and stainless steels."
+    into:
+      - {name: "Alloy and stainless steel", sector: steel}
+      - {name: "Oil refinery catalysts", sector: oil}
+    whatif:
+      - {title: "Copper mine problems", level: low, text: "Chilean copper outages also cut molybdenum."}
+    jobs: "Mostly within copper mines."
+    emissions: "Shared with copper."
+  chromium:
+    what: "The metal that makes stainless steel stainless (about 18% chromium), plus chrome plating and pigments."
+    why: "South Africa holds most of the world's chromite; ferrochrome smelting needs huge amounts of electricity."
+    who: "South Africa mines about 40%, then Kazakhstan, Turkey and India. China makes the most ferrochrome."
+    nz: "None mined. Imported in stainless steel."
+    terms:
+      - {term: "ferrochrome", text: "An iron-chromium alloy, the form chromium is added to steel in."}
+    into:
+      - {name: "Stainless steel", sector: steel}
+    whatif:
+      - {title: "South African power cuts", level: med, text: "Load-shedding has repeatedly shut ferrochrome smelters; South Africa now exports more raw ore to China instead."}
+    jobs: "South Africa's Bushveld region."
+    emissions: "High: electric furnaces on coal power."
+  vanadium:
+    what: "A metal added to steel to make strong reinforcing bar, and used in large flow batteries for storing power."
+    why: "China, Russia and South Africa make almost all of it; most comes from steel slag."
+    who: "China about 70%, Russia and South Africa."
+    nz: "NZ Steel's ironsand contains vanadium; its slag is exported for vanadium recovery."
+    terms:
+      - {term: "flow battery", text: "A battery that stores energy in liquid tanks; big, long-lasting and safe, used for grid storage."}
+    into:
+      - {name: "Steel rebar", sector: steel}
+      - {name: "Grid batteries", sector: power_grid}
+    whatif:
+      - {title: "Flow batteries take off", level: low, text: "Demand could double; supply is tied to steel plants, so prices would rise."}
+    jobs: "Small."
+    emissions: "Shared with steel."
+  tantalum:
+    what: "A rare metal used for tiny capacitors in phones and cars, and for jet engine and medical parts."
+    why: "Much comes from central Africa, where mining has funded armed groups; it is one of the four 'conflict minerals'."
+    who: "DRC and Rwanda mine about 60%; Brazil, Nigeria and Australia follow."
+    nz: "None mined. Imported in electronics."
+    terms:
+      - {term: "conflict minerals", text: "Tin, tantalum, tungsten and gold from areas where mining funds armed groups; companies must check their supply chains."}
+    into:
+      - {name: "Electronics", sector: electronics}
+      - {name: "Medical implants", sector: medical_devices}
+    whatif:
+      - {title: "Fighting in eastern Congo", level: med, text: "M23 rebels seized coltan mining areas in 2024-25; supplies are mixed with Rwandan output."}
+    jobs: "Tens of thousands of artisanal miners in the eastern DRC."
+    emissions: "Small; the harm is conflict."
+  cars:
+    what: "Cars, vans and their parts: about 90 million new vehicles a year, now about a fifth of them electric or plug-in hybrid."
+    why: "Car making is the biggest manufacturing industry in Japan, Germany, Korea and Mexico, and the switch to electric is moving it to China."
+    who: "China builds about a third of the world's cars and most electric ones; the US, Japan, India, Korea and Germany follow."
+    nz: "New Zealand builds no cars and imports about 150,000 new and 100,000 used cars a year, mostly from Japan, plus a growing share of Chinese electric cars."
+    terms:
+      - {term: "plug-in hybrid", text: "A car with a battery you can charge and a petrol engine for longer trips."}
+      - {term: "ICE", text: "Internal combustion engine: a petrol or diesel engine."}
+    scale:
+      - "There are about 1.5 billion cars on the world's roads; about 4.4 million vehicles in NZ."
+    price:
+      title: "What's in the price of a mid-size petrol car"
+      total: "at about US$30,000 before tax"
+      parts:
+        - {name: "Parts and materials bought in", value: "~US$19,500", share: 65}
+        - {name: "Assembly labour and factory", value: "~US$2,500", share: 8}
+        - {name: "Design, engineering and warranty", value: "~US$2,000", share: 7}
+        - {name: "Shipping and dealer", value: "~US$3,600", share: 12}
+        - {name: "Carmaker's profit", value: "~US$2,400", share: 8}
+      note: "In an electric car the battery alone is roughly a quarter to a third of the cost."
+      source: "Rough industry cost breakdowns (McKinsey, carmaker reports), 2024."
+    needs:
+      - {name: "Steel", sector: steel}
+      - {name: "Aluminium", sector: aluminium}
+      - {name: "Chips", sector: semiconductors}
+      - {name: "Batteries", sector: ev_batteries}
+      - {name: "Rubber", sector: rubber, note: "tyres"}
+      - {name: "Rare earth magnets", sector: rare_earths}
+      - {name: "Glass", sector: glass}
+    into:
+      - {name: "Road transport", note: "people and goods"}
+    whatif:
+      - {title: "A chip shortage", level: high, text: "In 2021 missing chips cut world car output by about 10 million; NZ waiting lists and used-car prices rose.", sectors: [semiconductors]}
+      - {title: "Japan's ports or factories stop", level: med, text: "Most NZ used imports come from Japan; a big earthquake there would lift NZ car prices."}
+    jobs: "About 14 million people make cars and parts worldwide."
+    emissions: "Making a car emits about 6-10 t CO₂ (more for an electric one because of the battery); driving it emits far more over its life."
+  semiconductors:
+    what: "Chips: the tiny circuits in every phone, car, appliance, data centre and weapon. About 1 trillion chips are made a year."
+    why: "The most advanced chips come from very few factories, mostly TSMC in Taiwan, using machines only ASML in the Netherlands makes."
+    who: "Taiwan makes about 90% of the most advanced chips; Korea leads memory; the US designs most; China makes many older chips; the Netherlands and Japan make key machines."
+    nz: "New Zealand makes no chips; it designs some electronics (for example Rakon's frequency parts) and imports chips inside every device."
+    terms:
+      - {term: "fab", text: "A chip factory; a leading one costs US$20 billion or more."}
+      - {term: "nanometre", text: "A billionth of a metre; chip 'nodes' (3 nm, 7 nm) are names for generations, not exact sizes."}
+      - {term: "EUV", text: "Extreme ultraviolet lithography: the machines that print the smallest chip features; only ASML makes them."}
+    scale:
+      - "A leading chip holds tens of billions of transistors on an area the size of a fingernail."
+    needs:
+      - {name: "Silicon wafers", sector: silicon_solar}
+      - {name: "Gallium and germanium", sector: gallium_germanium}
+      - {name: "Neon, helium and fluorine gases", sector: helium}
+      - {name: "Electricity and ultra-pure water"}
+      - {name: "Machines (ASML, Applied Materials, Tokyo Electron)", sector: machinery}
+    into:
+      - {name: "Phones and computers", sector: electronics}
+      - {name: "Cars", sector: cars}
+      - {name: "Defence", sector: defence}
+      - {name: "Medical devices", sector: medical_devices}
+    whatif:
+      - {title: "Taiwan blockaded", level: high, text: "The world would lose most advanced chips; phones, cars, data centres and weapons makers would stall within months. Estimates of the cost run to trillions of dollars.", sectors: [electronics, cars, defence]}
+      - {title: "US and China tighten controls", level: med, text: "Export bans on chips and machines split the industry into two supply chains, raising costs."}
+    jobs: "About 2 million directly; many more in design and supply."
+    emissions: "Fabs use huge amounts of electricity and water; strong-warming gases (fluorinated) leak in production."
+  ev_batteries:
+    what: "Lithium-ion battery cells and packs for electric cars, plus home and grid storage; over 1,000 GWh a year."
+    why: "The battery is the most costly part of an electric car, and China makes about three quarters of the world's cells."
+    who: "China (CATL, BYD) makes about three quarters; Korea (LG, SK, Samsung) and Japan (Panasonic) most of the rest."
+    nz: "None made. New Zealand imports batteries inside cars and home systems; a few firms recycle or reuse old packs."
+    terms:
+      - {term: "LFP", text: "Lithium iron phosphate: a cheaper, safer battery chemistry with no nickel or cobalt, now most of China's car batteries."}
+      - {term: "NMC", text: "Nickel manganese cobalt: a battery chemistry with more range per kilogram."}
+      - {term: "kWh", text: "Kilowatt hour: battery size; a typical electric car has 50-80 kWh."}
+    scale:
+      - "Battery pack prices fell about 90% since 2010, to around US$110 per kWh in 2024."
+    price:
+      title: "What's in the price of a battery pack"
+      total: "at about US$110 per kWh (2024)"
+      parts:
+        - {name: "Cathode materials (lithium, nickel, iron, manganese)", value: "~US$40", share: 36}
+        - {name: "Anode (graphite)", value: "~US$10", share: 9}
+        - {name: "Other cell materials (foil, separator, electrolyte)", value: "~US$15", share: 14}
+        - {name: "Cell making", value: "~US$20", share: 18}
+        - {name: "Pack (case, cooling, electronics)", value: "~US$25", share: 23}
+      source: "Rough, BloombergNEF battery price survey 2024."
+    needs:
+      - {name: "Lithium", sector: lithium}
+      - {name: "Nickel", sector: nickel}
+      - {name: "Cobalt", sector: cobalt}
+      - {name: "Graphite", sector: graphite}
+      - {name: "Manganese", sector: manganese}
+      - {name: "Copper and aluminium foil", sector: copper}
+    into:
+      - {name: "Electric cars", sector: cars}
+      - {name: "Grid storage", sector: power_grid}
+      - {name: "Phones and laptops", sector: electronics}
+    whatif:
+      - {title: "China restricts battery tech exports", level: high, text: "China already restricts exporting some battery-making know-how; makers elsewhere depend on Chinese materials for years.", sectors: [graphite, lithium]}
+    jobs: "Several hundred thousand in cell and pack factories, most in China."
+    emissions: "About 60-100 kg CO₂ per kWh made, depending on the power grid."
+  medicines:
+    what: "Prescription and over-the-counter drugs and vaccines: active ingredients made in chemical or biological plants, then formulated into pills, injections and liquids."
+    why: "Most cheap generic medicines depend on ingredients from China and India; shortages of basic drugs are common."
+    who: "The US and Europe lead new medicines; India makes about 40% of generics used in the US; China makes most active ingredients."
+    nz: "Pharmac buys medicines for the public system; New Zealand makes few (some generics and animal medicines) and imports most."
+    terms:
+      - {term: "API", text: "Active pharmaceutical ingredient: the part of a drug that does the work."}
+      - {term: "generic", text: "A copy of a medicine whose patent has run out; much cheaper."}
+      - {term: "biologic", text: "A medicine made by living cells, like antibodies and insulin."}
+    needs:
+      - {name: "Chemicals", sector: chemicals}
+      - {name: "Glass vials", sector: glass}
+      - {name: "Plastics", sector: plastics}
+    into:
+      - {name: "Hospitals and pharmacies", sector: medical_devices}
+    whatif:
+      - {title: "China or India stops ingredient exports", level: high, text: "India briefly restricted 26 ingredients in 2020; many common antibiotics and painkillers would run short within months."}
+    jobs: "About 5 million worldwide."
+    emissions: "Moderate; more than the car industry by some estimates."
+  ships:
+    what: "Building cargo ships, tankers, container ships, ferries and warships."
+    why: "Over 80% of world trade by volume moves by sea; three countries build almost all big ships, and China builds over half."
+    who: "China builds over half, Korea about a quarter, Japan about a seventh."
+    nz: "New Zealand builds small boats, superyachts and ferries' fit-outs, and imports its ferries and ships."
+    terms:
+      - {term: "TEU", text: "Twenty-foot equivalent unit: the size of a standard shipping container."}
+      - {term: "deadweight", text: "How much cargo, fuel and stores a ship can carry, in tonnes."}
+    needs:
+      - {name: "Steel plate", sector: steel}
+      - {name: "Engines and machinery", sector: machinery}
+    into:
+      - {name: "Shipping", note: "trade by sea"}
+      - {name: "Navies", sector: defence}
+    whatif:
+      - {title: "US port fees on Chinese ships", level: med, text: "Fees from 2025 push owners to order from Korea and Japan, whose yards are full."}
+    jobs: "About a million in shipyards, most in China and Korea."
+    emissions: "Shipping itself is about 3% of world CO₂."
+  machinery:
+    what: "Machines that make or move other things: tractors, diggers, machine tools, pumps, robots, chip machines."
+    why: "A country's ability to make machines decides what else it can make; Germany, Japan and China lead."
+    who: "China makes the most by volume; Germany, Japan, the US, Italy and the Netherlands (chip machines) lead in value and quality."
+    nz: "New Zealand makes specialist farm, dairy, food-processing and timber machinery (Gallagher, Waikato Milking Systems, Scott Technology) and imports most of the rest."
+    terms:
+      - {term: "machine tool", text: "A machine that cuts or shapes metal, such as a lathe or milling machine."}
+      - {term: "CNC", text: "Computer numerical control: a machine tool steered by a program."}
+    needs:
+      - {name: "Steel", sector: steel}
+      - {name: "Electronics", sector: electronics}
+      - {name: "Tungsten tools", sector: tungsten}
+    into:
+      - {name: "Farms and factories"}
+      - {name: "Mining", sector: copper}
+      - {name: "Chips", sector: semiconductors}
+    whatif:
+      - {title: "Export controls on chip machines", level: med, text: "Dutch and Japanese limits on selling to China slow China's chips but cost the makers sales."}
+    jobs: "Tens of millions worldwide."
+    emissions: "Mostly from using the machines."
+  electronics:
+    what: "Phones, computers, TVs, servers and the parts inside them."
+    why: "Assembly is concentrated in China and increasingly Vietnam and India; the most valuable parts come from Taiwan, Korea, Japan and the US."
+    who: "China assembles most; Vietnam and India are growing for phones; Taiwan's firms (Foxconn) run many factories."
+    nz: "New Zealand imports nearly all its electronics; a few firms make specialist gear (Rakon, Tait Communications, Fisher and Paykel Appliances, now Chinese-owned)."
+    terms:
+      - {term: "e-waste", text: "Thrown-away electronics; about 60 million tonnes a year, less than a quarter recycled properly."}
+    needs:
+      - {name: "Chips", sector: semiconductors}
+      - {name: "Copper", sector: copper}
+      - {name: "Tin solder", sector: tin}
+      - {name: "Tantalum", sector: tantalum}
+      - {name: "Batteries", sector: ev_batteries}
+      - {name: "Glass screens", sector: glass}
+    into:
+      - {name: "Homes and businesses"}
+      - {name: "Data centres"}
+    whatif:
+      - {title: "US tariffs on Chinese electronics", level: med, text: "Assembly shifts to Vietnam, India and Mexico; NZ prices change little unless costs rise."}
+    jobs: "About 20 million in electronics manufacturing."
+    emissions: "Most of a phone's lifetime emissions come from making it."
+  wind_turbines:
+    what: "Wind turbines for onshore and offshore wind farms: towers, blades, and the nacelle holding the generator."
+    why: "Wind makes about 8% of the world's electricity; China now makes about 60% of the turbines."
+    who: "Chinese makers (Goldwind, Envision, Mingyang) lead by number; Vestas, Siemens Gamesa, GE and Nordex supply most outside China."
+    nz: "New Zealand imports its turbines (mostly Vestas and Siemens Gamesa); wind makes about 6-7% of its electricity and is growing."
+    terms:
+      - {term: "nacelle", text: "The box at the top of the tower that holds the gearbox and generator."}
+      - {term: "capacity factor", text: "How much a power plant actually makes compared with running at full power all the time; NZ wind farms get about 35-45%."}
+    needs:
+      - {name: "Steel", sector: steel}
+      - {name: "Copper", sector: copper}
+      - {name: "Rare earth magnets", sector: rare_earths}
+      - {name: "Glass and carbon fibre", sector: glass}
+    into:
+      - {name: "Electricity", sector: power_grid}
+    whatif:
+      - {title: "Interest rates rise", level: med, text: "Wind farms are mostly up-front cost, so dearer borrowing raised costs and cancelled offshore projects in 2023."}
+    jobs: "About 1.5 million worldwide."
+    emissions: "Very low per unit of electricity."
+  plastics:
+    what: "Materials made mostly from oil and gas: polyethylene, polypropylene, PVC, PET and others. About 400 million tonnes a year."
+    why: "Plastics are in packaging, building, cars and clothes; about 9% is recycled."
+    who: "China makes about a third; the US, Europe and the Middle East most of the rest."
+    nz: "New Zealand imports nearly all its plastic resin and turns it into packaging, pipes and products; recycling covers types 1, 2 and 5 at kerbside."
+    terms:
+      - {term: "resin", text: "Plastic in raw pellet form before it is shaped."}
+      - {term: "microplastics", text: "Pieces of plastic smaller than 5 mm, now found nearly everywhere."}
+    needs:
+      - {name: "Oil and gas", sector: oil}
+      - {name: "Chemicals (ethylene, propylene)", sector: chemicals}
+    into:
+      - {name: "Packaging"}
+      - {name: "Building pipes and insulation", sector: cement}
+      - {name: "Cars", sector: cars}
+      - {name: "Clothing fibres", sector: cotton}
+    whatif:
+      - {title: "A global plastics treaty", level: low, text: "Talks have stalled over limits on production; a deal could raise prices of single-use plastics."}
+    jobs: "Millions in making and shaping plastics."
+    emissions: "About 3-4% of world greenhouse gases over its life."
+  cement:
+    what: "The grey powder that binds concrete: about 4 billion tonnes a year, the most-used material after water."
+    why: "Making it releases CO₂ from limestone itself, so it is about 7-8% of world CO₂ and hard to clean up."
+    who: "China makes about half, then India; local plants serve nearby markets because cement is heavy and cheap."
+    nz: "Golden Bay Cement at Portland near Whangārei is NZ's only cement plant, making about half of what NZ uses; the rest is imported."
+    terms:
+      - {term: "clinker", text: "Nodules made by baking limestone and clay at 1,450 °C; ground with gypsum it becomes cement."}
+      - {term: "concrete", text: "Cement mixed with sand, gravel and water; about one part cement to six parts other stuff."}
+    scale:
+      - "The world pours about 30 billion tonnes of concrete a year, about 4 tonnes per person."
+    needs:
+      - {name: "Limestone and clay"}
+      - {name: "Coal and waste fuels", sector: coal}
+    into:
+      - {name: "Buildings, roads and bridges"}
+    whatif:
+      - {title: "Carbon prices rise", level: med, text: "Cement is very exposed; in NZ the ETS adds to the cost of every bag."}
+    jobs: "Over a million worldwide."
+    emissions: "About 7-8% of world CO₂, two thirds from the limestone itself."
+  power_grid:
+    what: "Equipment that carries electricity: transformers, high-voltage cables, switchgear and the lines and substations that connect power plants to homes."
+    why: "Grids must roughly double by 2040 to connect renewables and electric cars, but transformers now take two to four years to arrive."
+    who: "Siemens Energy, Hitachi Energy, GE Vernova and Chinese makers (TBEA, XD) build most big transformers; Prysmian, Nexans and NKT lead cables."
+    nz: "Transpower runs the national grid and lines companies run local networks; New Zealand makes some distribution transformers (Wilson, ETEL) but imports large ones."
+    terms:
+      - {term: "transformer", text: "A device that changes the voltage of electricity so it can travel far with little loss and be used safely at home."}
+      - {term: "HVDC", text: "High-voltage direct current: used for long cables, like the Cook Strait link between NZ's islands."}
+    needs:
+      - {name: "Copper", sector: copper}
+      - {name: "Aluminium", sector: aluminium}
+      - {name: "Electrical steel", sector: steel}
+    into:
+      - {name: "Every electricity user"}
+      - {name: "Data centres", sector: electronics}
+      - {name: "Electric cars", sector: cars}
+    whatif:
+      - {title: "A big transformer fails", level: med, text: "A replacement can take years; utilities keep spares. In NZ the 2023 Cyclone Gabrielle flood showed how one substation loss cut power to a region."}
+    jobs: "Millions in utilities and equipment makers."
+    emissions: "Grid losses are about 5-8% of electricity; SF6 gas in switchgear is a powerful greenhouse gas."
+  medical_devices:
+    what: "Everything from syringes, gloves and masks to scanners, implants and heart monitors."
+    why: "Basic supplies like gloves and masks are made in few places (Malaysia, China), as COVID showed."
+    who: "The US leads high-end devices; China and Malaysia make most basic supplies; Germany, Ireland and Japan are big too."
+    nz: "Fisher and Paykel Healthcare (breathing devices) is one of NZ's biggest exporters; most other devices are imported."
+    terms:
+      - {term: "sterilisation", text: "Killing every germ on a device, often with ethylene oxide gas or radiation."}
+    needs:
+      - {name: "Plastics", sector: plastics}
+      - {name: "Rubber and nitrile", sector: rubber}
+      - {name: "Chips and electronics", sector: semiconductors}
+      - {name: "Titanium", sector: titanium}
+    into:
+      - {name: "Hospitals and clinics", sector: medicines}
+    whatif:
+      - {title: "Another pandemic", level: high, text: "Masks, gloves and ventilators ran short in 2020; countries now keep larger stockpiles."}
+    jobs: "About 3 million worldwide."
+    emissions: "Moderate; single-use plastic waste is large."
+  defence:
+    what: "Weapons, ammunition, armoured vehicles, warships, aircraft and the electronics that link them."
+    why: "The war in Ukraine showed that shells and drones run out fast and that factories take years to ramp up."
+    who: "The US makes and exports the most, then France, Russia, China and Germany; Korea and Türkiye are growing exporters."
+    nz: "The NZ Defence Force buys mostly from the US, Australia and Europe; NZ firms make some electronics and parts (for example Rakon and Rocket Lab for space)."
+    terms:
+      - {term: "155 mm shell", text: "The standard NATO artillery round; Ukraine used thousands a day."}
+    needs:
+      - {name: "Steel", sector: steel}
+      - {name: "Explosives and chemicals", sector: chemicals}
+      - {name: "Chips", sector: semiconductors}
+      - {name: "Rare earths", sector: rare_earths}
+      - {name: "Tungsten and antimony", sector: tungsten}
+    into:
+      - {name: "Armed forces"}
+    whatif:
+      - {title: "A long war in Asia", level: high, text: "Ammunition and missile stocks would run down in weeks; factories in the US and Europe are already behind."}
+    jobs: "Several million worldwide."
+    emissions: "Militaries are about 5% of world emissions by some estimates; most do not report them."
+  glass:
+    what: "Flat glass for windows, cars and solar panels, containers (bottles, jars), and specialty glass for screens, fibre optics and lab ware."
+    why: "Glass furnaces run nonstop for 15 years and burn gas; solar panels now use a big share of flat glass."
+    who: "China makes over half of the world's flat glass and most solar glass."
+    nz: "O-I in Auckland makes glass bottles and jars; flat glass is imported (mostly from China, Australia and Southeast Asia)."
+    terms:
+      - {term: "cullet", text: "Broken glass for recycling; melting it saves energy and raw material."}
+    needs:
+      - {name: "Sand, soda ash and limestone", sector: chemicals}
+      - {name: "Natural gas", sector: gas}
+    into:
+      - {name: "Buildings"}
+      - {name: "Cars", sector: cars}
+      - {name: "Solar panels", sector: silicon_solar}
+      - {name: "Bottles for wine and beer", sector: wine}
+    whatif:
+      - {title: "Gas shortage in NZ", level: low, text: "The Auckland bottle furnace runs on gas; a long shortage would raise wine and food packaging costs."}
+    jobs: "Over a million worldwide."
+    emissions: "About 1% of industrial CO₂."
+  trains_trucks:
+    what: "Locomotives, rail wagons, buses and heavy trucks."
+    why: "Moving freight by rail emits far less than by road; electric and hydrogen trucks are starting."
+    who: "China's CRRC is the biggest train maker; Alstom, Siemens and Stadler lead in Europe. Daimler, Volvo, Traton and Chinese makers lead trucks."
+    nz: "KiwiRail's new locomotives and ferries are imported; trucks come mainly from Japan and Europe. A few firms build bus bodies (Kiwi Bus Builders)."
+    needs:
+      - {name: "Steel", sector: steel}
+      - {name: "Engines and electronics", sector: machinery}
+      - {name: "Batteries", sector: ev_batteries}
+    into:
+      - {name: "Freight and public transport"}
+    whatif:
+      - {title: "Diesel price spike", level: med, text: "Trucks move about 90% of NZ freight; costs flow straight into shop prices.", sectors: [oil]}
+    jobs: "Millions in making and driving."
+    emissions: "Heavy trucks are about a quarter of road transport CO₂."
