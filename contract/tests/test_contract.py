@@ -184,3 +184,21 @@ def test_layer_opacity_setting_is_held_to_0_1():
     assert got["spot_background"] == "satellite"
     assert local.clean_settings({"map_layer_opacity": '{"k": 0.5}'})["map_layer_opacity"] == {"k": 0.5}
     assert local.clean_settings({"spot_background": "plain"})["spot_background"] == "map"
+
+
+def test_a_build_that_went_live_smaller_shows_a_warning_not_a_failure(tmp_path):
+    import json
+    from datetime import datetime, timedelta, timezone
+
+    from worldmodel_contract import local
+
+    log = local.refresh_log_path(tmp_path)
+    log.parent.mkdir(parents=True)
+    when = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    log.write_text(json.dumps({"kind": "refresh", "status": "ok", "started_at": when, "build_id": "B1", "sources": [],
+                               "shrank": [{"check_id": "shrinkage:wherenext:wn_pay", "detail": "43 rows before, 33 now"}]}) + "\n")
+    [p] = local.problems(tmp_path)
+    assert p["kind"] == "warning" and p["open"] and p["source_id"] == "wherenext" and "fewer rows" in p["title"]
+    old = (datetime.now(timezone.utc) - timedelta(days=local.WARNING_DAYS + 1)).isoformat()
+    log.write_text(log.read_text().replace(when, old))
+    assert not local.problems(tmp_path)[0]["open"]

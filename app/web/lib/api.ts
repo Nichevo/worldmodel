@@ -807,7 +807,7 @@ export type RefreshRun = {
 
 // One distinct failure from the refresh log (worldmodel_contract.local.problems).
 export type Problem = {
-  key: string; kind: "check" | "fetch" | "build"; title: string; explain: string; todo: string; summary: string;
+  key: string; kind: "check" | "fetch" | "build" | "warning"; title: string; explain: string; todo: string; summary: string;
   examples: string[]; times: number; in_a_row: number; first_seen: string; last_seen: string; open: boolean;
   fixed_at: string | null; build_id: string | null; check_id?: string; source_id?: string; source_name?: string; shrink?: boolean;
 };
@@ -1120,7 +1120,7 @@ export type NumbeoPrices = {
 
 // Looking after the sources: the To do list, the inbox, jobs started from the app, every source's health.
 export type TodoItem = {
-  key: string; kind: "inbox" | "load" | "download" | "failing" | "check" | "key" | "form" | "wish"; title: string; why: string;
+  key: string; kind: "inbox" | "load" | "download" | "failing" | "check" | "warning" | "key" | "form" | "wish"; title: string; why: string;
   source_id: string | null; link: string | null; command: string | null; button: "assign" | "load" | "get" | "refresh" | "key" | "accept_shrink" | null;
   what: string | null; folder: string | null; uses: number; uses_names: string[]; order: number;
   name?: string; candidates?: string[]; env?: string[]; times?: number; todo_text?: string; wish_id?: string;

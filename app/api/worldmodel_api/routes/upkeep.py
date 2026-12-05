@@ -256,6 +256,9 @@ def _todo_items() -> list[dict]:
             add(f"problem:{p['key']}", "failing", f"{names.get(sid, sid)} did not download",
                 (p.get("summary") or "The last refresh could not fetch it.")[:400], source_id=sid,
                 command=f".\\verify.bat {sid}" if verify else None, button="refresh", order=2, times=p.get("times"))
+        elif p.get("kind") == "warning":
+            add(f"problem:{p['key']}", "warning", p.get("title") or "Worth a look",
+                (p.get("summary") or p.get("explain") or "")[:400], source_id=sid, order=5, todo_text=p.get("todo"))
         else:
             add(f"problem:{p['key']}", "check", p.get("title") or "A check failed",
                 (p.get("summary") or p.get("explain") or "")[:400], source_id=sid, order=2, times=p.get("in_a_row") or p.get("times"),
@@ -303,8 +306,9 @@ def todo():
             hidden.append({**it, "mark": mark})
         else:
             shown.append(it)
-    # Datasets kept from Find data wait on a source being written, not on you: listed, not counted on the menu.
-    return {"items": shown, "count": sum(1 for i in shown if i["kind"] != "wish"), "hidden": hidden}
+    # Datasets kept from Find data wait on a source being written, not on you, and warnings stop nothing:
+    # listed, not counted on the menu.
+    return {"items": shown, "count": sum(1 for i in shown if i["kind"] not in ("wish", "warning")), "hidden": hidden}
 
 
 @api.put("/todo/{key:path}")
