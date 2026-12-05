@@ -7,6 +7,7 @@ import EChart from "@/components/EChart";
 import { api, type PerTonne, type PriceDrill as Drill, type PriceGap } from "@/lib/api";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { priceUnit, priceValue } from "@/lib/prices";
+import { money } from "@/lib/sectors";
 import { mapIndicatorHref } from "@/lib/workspace";
 
 // The fold-out under a price row on the Sectors overview: the same thing priced in different
@@ -32,6 +33,35 @@ const SIDE = {
     why: "Dearer often means better grades, longer voyages or small lots, not only a worse deal.", map: "Map: price paid per tonne" },
 } as const;
 
+const tonnesText = (t: number) => `${t >= 1e6 ? `${(t / 1e6).toFixed(1)} million` : t >= 1e4 ? Math.round(t / 1000) + " thousand" : Math.round(t).toLocaleString("en")} tonnes`;
+
+// Why New Zealand's figure stands out: it is always listed, however little it trades, and small
+// lots, special grades, re-exports and the long voyage push its value per tonne away from the rest.
+function NzWhy({ s }: { s: PerTonne }) {
+  const nz = s.rows.find((r) => r.entity_id === "NZL");
+  if (!nz || !nz.tonnes) return null;
+  const big = s.rows.filter((r) => r.entity_id !== "NZL").sort((a, b) => b.tonnes - a.tonnes)[0];
+  const ratio = nz.value / s.world;
+  if (ratio > 0.8 && ratio < 1.25) return null;
+  const dear = ratio >= 1.25;
+  const small = big && nz.tonnes < big.tonnes / 50;
+  const reasons = s.side === "x"
+    ? (dear ? [small ? "small lots (bags and packs rather than ship loads) cost more per tonne to sell" : null,
+        "special or higher grades fetch more than the bulk product", "some of it is re-exported goods first bought from elsewhere"]
+      : ["bulk or lower grades sell for less", "some may go to nearby buyers at contract prices"])
+    : (dear ? ["the value includes shipping and insurance, and New Zealand is a long voyage from most sellers",
+        small ? "it buys in smaller lots than the big importers" : null, "it may buy more special or higher grades"]
+      : ["bulk contracts or lower grades", "nearby sellers"]);
+  return (
+    <p className="sx-nzwhy small">
+      <b>Why New Zealand is {dear ? `${times(ratio)} times` : `${Math.round(100 * ratio)}% of`} the world average:</b>{" "}
+      it {s.side === "x" ? "sold" : "bought"} {tonnesText(nz.tonnes)} (worth {money(nz.trade)})
+      {big ? `, against ${tonnesText(big.tonnes)} for ${big.name}` : ""}. Likely reasons: {reasons.filter(Boolean).join("; ")}.
+      {small ? " With amounts this small, a few odd shipments can move the figure a lot, so read it as a rough guide." : ""}
+    </p>
+  );
+}
+
 function PerTonneBars({ s, year, setYear }: { s: PerTonne; year: number | undefined; setYear: (y: number | undefined) => void }) {
   const t = SIDE[s.side];
   const rows = [...s.rows.map((r) => ({ ...r, world: false })),
@@ -55,12 +85,13 @@ function PerTonneBars({ s, year, setYear }: { s: PerTonne; year: number | undefi
           <div key={r.entity_id} className={r.world ? "world" : r.entity_id === "NZL" ? "nz" : undefined}>
             <span className="nm">{r.name}</span>
             <span className="track"><span style={{ width: `${(100 * r.value) / max}%` }} /><i style={{ left: `${(100 * s.world) / max}%` }} /></span>
-            <span className="v">${priceValue(r.value)}</span>
+            <span className="v" title={r.world ? undefined : `${tonnesText(r.tonnes)}, worth ${money(r.trade)}`}>${priceValue(r.value)}</span>
           </div>
         ))}
       </div>
       <p className="muted">World average: all {s.count} {t.who}' value over all their tonnes (the grey bar and the dotted line). {t.by}
         {s.rows.some((r) => r.entity_id === "NZL") ? ", and New Zealand" : ""}. {t.why}</p>
+      <NzWhy s={s} />
     </>
   );
 }

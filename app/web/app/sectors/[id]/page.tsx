@@ -281,7 +281,22 @@ function SectorPage() {
           </label>
         ) : null}
       </div>
-      {(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <SectorRoutes key={`routes:${r.key}`} r={r} sector={d.name} country={country} /> : null; })()}
+      {(() => {
+        const r = d.routes.find((x) => x.at === st.id);
+        if (r) return <SectorRoutes key={`routes:${r.key}`} r={r} sector={d.name} country={country} />;
+        // The route cards live on one stage each; point to them from the other stages so they aren't missed.
+        const elsewhere = d.routes.filter((x, i) => d.routes.findIndex((y) => y.at === x.at) === i && d.stages.some((s) => s.id === x.at));
+        return elsewhere.length ? (
+          <div className="card route-jump">
+            <span className="ink-2">How it&apos;s made:</span>
+            {elsewhere.map((x) => {
+              const at = d.stages.find((s) => s.id === x.at)!;
+              return <button key={x.key} className="chip" onClick={() => { setStage(at.id); sync({ stage: at.id }); }}>
+                {at.name}: {x.tag ?? `${x.list.length} ways to ${x.verb ?? "make"} it`} →</button>;
+            })}
+          </div>
+        ) : null;
+      })()}
       <StageView key={st.id} d={d} st={st} country={country} year={year} />
       {LAND_SECTORS.has(d.id) ? <LandCard sector={d.id} country={country} /> : null}
       {d.electric ? <Electric e={d.electric} /> : null}
