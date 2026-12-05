@@ -369,3 +369,27 @@ def test_new_service_and_everyday_sector_pages_open(client):
         assert d["explain"]["what"] and d["routes"] and d["nav"]
     groups = client.get("/api/v1/sectors").json()["groups"]
     assert groups["services"] == "Services and digital"
+
+
+def test_who_uses_which_way_from_data(monkeypatch):
+    """The steel split comes from worldsteel's shares when they are newer than the hand rows:
+    every country with figures, biggest first, the rest of 100 as the third way, notes kept."""
+    from worldmodel_api import sectors as s
+    rows = []
+    for i in range(12):
+        e = f"C{i:02d}"
+        rows += [{"ind": "steel_eaf_share", "e": e, "y": 2026, "v": 10.0 + i},
+                 {"ind": "sp_crude_steel", "e": e, "y": 2026, "v": (i + 1) * 1e6}]
+        if i:  # C00 comes from an older build: electric share only
+            rows.append({"ind": "steel_bof_share", "e": e, "y": 2026, "v": 85.0 - i})
+    monkeypatch.setattr(s, "_yearly", lambda q, inds, entity=None: [r for r in rows if r["ind"] in inds])
+    c = {"year": 2025, "parts": [{"name": "BF", "data": "steel_bof_share"}, {"name": "EAF", "data": "steel_eaf_share"}, {"name": "Other"}],
+         "size": {"data": "sp_crude_steel", "unit": "Mt", "per": 1e6}, "rows": [{"c": "C11", "split": [1, 99, 0], "note": "kept"}]}
+    got = s._split_from_data(lambda *a: [], c)
+    assert got["year"] == 2026 and got["from_data"] and len(got["rows"]) == 12
+    top = got["rows"][0]
+    assert top == {"c": "C11", "split": [74, 21, 5], "size": 12.0, "note": "kept"}
+    assert next(r for r in got["rows"] if r["c"] == "C00")["split"] == [90, 10, 0]
+    assert all(sum(r["split"]) == 100 for r in got["rows"])
+    # nothing newer than the hand rows: they stay
+    assert s._split_from_data(lambda *a: [], {**c, "year": 2027}) is None

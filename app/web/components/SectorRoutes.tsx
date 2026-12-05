@@ -13,6 +13,8 @@ import CardAsk from "@/components/CardAsk";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMap";
 import { openAsk } from "@/lib/ai";
+import { useCss } from "@/lib/colors";
+import { mix } from "@/lib/svgpic";
 import type { RouteNeed, RouteStep, ProcessRoute, SectorRoutes as Routes } from "@/lib/api";
 
 type View = "map" | "cards";
@@ -310,17 +312,40 @@ function Lists({ l }: { l: NonNullable<Routes["lists"]> }) {
 }
 
 const PART_COLOURS = COLOURS;
+// How strongly a country leans to its main way: the colour is lighter the more it mixes ways.
+const LEAN = [{ min: 80, t: 1, say: "80% or more" }, { min: 60, t: 0.6, say: "60–80%" }, { min: 0, t: 0.3, say: "under 60%" }];
+const SHORT_LIST = 15;
 function Countries({ c, country }: { c: NonNullable<Routes["countries"]>; country: string }) {
   const [map, setMap] = useState(false);
-  const col = (i: number) => PART_COLOURS[((c.parts[i].colour ?? i + 1) - 1) % PART_COLOURS.length];
+  const [all, setAll] = useState(false);
+  const css = useCss();
+  const colVar = (i: number) => PART_COLOURS[((c.parts[i].colour ?? i + 1) - 1) % PART_COLOURS.length];
+  const colHex = (i: number) => css(colVar(i).slice(4, -1)) || "#888";
   const rows = [...c.rows];
-  const bar = (key: string, name: string, split: number[], note?: string, cls?: string) => (
+  const shown = all || map ? rows : rows.slice(0, SHORT_LIST);
+  const unit = c.size?.unit ?? "";
+  const say = (split: number[]) => split.map((v, i) => `${c.parts[i].name} ${v}%`).join(", ");
+  const sayShort = (split: number[]) => split.map((v, i) => v > 0 ? `${c.parts[i].name} ${v}%` : "").filter(Boolean).join(", ");
+  // Map: each country in the colour of its main way, shaded by how much of its output that way makes.
+  // value = part * 3 + shade, so the map's step scale gives each (way, shade) its own colour.
+  const main = (split: number[]) => split.reduce((b, v, i) => (v > split[b] ? i : b), 0);
+  const shade = (v: number) => LEAN.findIndex((l) => v >= l.min);
+  const surface = css("--surface") || "#ffffff";
+  const colours = c.parts.flatMap((_, i) => LEAN.map((l) => mix(colHex(i), surface, l.t)));
+  const scale = { breaks: colours.slice(1).map((_, k) => k + 1), colors: colours };
+  const leads = new Set(rows.map((r) => main(r.split))); // ways that are some country's main one: the key shows only those
+  const values = rows.map((r) => {
+    const m = main(r.split);
+    return { entity_id: r.c, value: m * LEAN.length + shade(r.split[m]), status: "E",
+      text: `${sayShort(r.split)}${r.size != null ? ` (${r.size} ${unit})` : ""}` };
+  });
+  const bar = (key: string, name: string, split: number[], note?: string, cls?: string, size?: number) => (
     <div key={key} className={`route-split ${cls ?? ""}`}>
       <span className="nm">{name}</span>
-      <span className="st" role="img" aria-label={`${name}: ${split.map((v, i) => `${c.parts[i].name} ${v}%`).join(", ")}`}>
-        {split.map((v, i) => v > 0 ? <i key={i} style={{ width: `${v}%`, background: col(i) }} title={`${c.parts[i].name} ${v}%`}>{v >= 8 ? v : ""}</i> : null)}
+      <span className="st" role="img" aria-label={`${name}: ${say(split)}`}>
+        {split.map((v, i) => v > 0 ? <i key={i} style={{ width: `${v}%`, background: colVar(i) }} title={`${c.parts[i].name} ${v}%`}>{v >= 8 ? v : ""}</i> : null)}
       </span>
-      <span className="muted">{note ?? ""}</span>
+      <span className="muted">{[size != null ? `${size} ${unit}` : "", note ?? ""].filter(Boolean).join(" · ")}</span>
     </div>
   );
   return (
@@ -332,22 +357,38 @@ function Countries({ c, country }: { c: NonNullable<Routes["countries"]>; countr
           <button className={map ? "on" : ""} aria-pressed={map} onClick={() => setMap(true)}>Map</button>
         </span>
       </div>
-      <div className="route-legend small">{c.parts.map((p, i) => <span key={p.name}><i style={{ background: col(i) }} />{p.name}</span>)}</div>
       {map ? (
         <>
-          <div className="map-box" style={{ height: 320 }}>
-            <WorldMap fill values={rows.map((r) => ({ entity_id: r.c, value: r.split[0], status: "E" }))} unit="%" decimals={0}
-              diverging={false} onPick={(iso3) => window.location.assign(`/entity/${iso3}`)} selected={[country]} />
+          <div className="route-lean small" aria-label="Map key">
+            {c.parts.map((p, i) => !leads.has(i) ? null : (
+              <div key={p.name}>
+                <span className="nm">{p.name}</span>
+                {LEAN.map((l, k) => <span key={l.say} className="sw"><i style={{ background: colours[i * LEAN.length + k] }} />{l.say}</span>)}
+              </div>
+            ))}
+            <div className="muted">Colour: each country&apos;s main way; paler where it also uses others a lot. Hover a country for its split. Grey: no figures.</div>
           </div>
-          <p className="caption">Colour: share made by {c.parts[0].name.toLowerCase()}. Only the countries listed have figures.</p>
+          <div className="map-box" style={{ height: 340 }}>
+            <WorldMap fill values={values} unit="%" decimals={0} diverging={false} scale={scale} hideScale
+              onPick={(iso3) => window.location.assign(`/entity/${iso3}`)} selected={[country]} />
+          </div>
         </>
       ) : (
-        <div className="small">
-          {c.world ? bar("_world", "World", c.world, undefined, "world") : null}
-          {rows.map((r) => bar(r.c, r.name, r.split, r.note, r.c === country ? "mine" : undefined))}
-        </div>
+        <>
+          <div className="route-legend small">{c.parts.map((p, i) => <span key={p.name}><i style={{ background: colVar(i) }} />{p.name}</span>)}</div>
+          <div className="small">
+            {c.world ? bar("_world", "World", c.world, undefined, "world") : null}
+            {shown.map((r) => bar(r.c, r.name, r.split, r.note, r.c === country ? "mine" : undefined, r.size))}
+            {!all && rows.length > SHORT_LIST ? (
+              <>
+                {rows.slice(SHORT_LIST).filter((r) => r.c === country).map((r) => bar(r.c, r.name, r.split, r.note, "mine", r.size))}
+                <button className="link small" onClick={() => setAll(true)}>Show all {rows.length} countries</button>
+              </>
+            ) : null}
+          </div>
+        </>
       )}
-      {c.source ? <p className="caption">{c.source}</p> : null}
+      {c.source ? <p className="caption">{c.source}{c.from_data ? " Figures read from the latest edition saved." : ""}</p> : null}
     </>
   );
 }

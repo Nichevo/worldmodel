@@ -1455,8 +1455,9 @@ export type SectorRoutes = { at: string; title: string; summary: string; per: st
   lists?: { title: string; items: { lead: string; text: string }[] }[];
   research?: { name: string; aka?: string; ready: "lab" | "pilot" | "demo" | "early"; line: string; promise?: string; catch?: string; who?: string; when?: string;
     inventions?: { id: string; name: string }[] }[];
-  countries?: { title: string; year: number; parts: { name: string; colour?: number }[]; world?: number[]; source?: string;
-    rows: { c: string; name: string; split: number[]; note?: string }[] } };
+  countries?: { title: string; year: number; parts: { name: string; colour?: number; data?: string }[]; world?: number[]; source?: string;
+    size?: { unit: string; data?: string; per?: number }; from_data?: boolean;
+    rows: { c: string; name: string; split: number[]; size?: number; note?: string }[] } };
 export type SectorLink = { name: string; sector?: string; sector_name?: string; note?: string };
 export type SectorExplain = {
   what: string; why: string; who: string; nz: string;

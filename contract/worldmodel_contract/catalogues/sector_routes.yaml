@@ -288,22 +288,51 @@ steel:
     - {title: New Zealand, text: "Glenbrook makes iron from ironsand in coal kilns, a rare route. Its new electric furnace will melt local scrap instead."}
   countries:
     title: "Who uses which way: crude steel"
-    year: 2024
-    parts: [{name: Blast furnace and oxygen, colour: 1}, {name: Electric furnace (scrap or DRI), colour: 3}]
-    world: [71, 29]
+    year: 2025
+    parts: [{name: Blast furnace and oxygen, colour: 1, data: steel_bof_share}, {name: Electric furnace (scrap or DRI), colour: 3, data: steel_eaf_share}, {name: Open hearth and other, colour: 4}]
+    size: {data: sp_crude_steel, unit: Mt, per: 1000000}
+    world: [69, 30, 1]
     rows:
-      - {c: CHN, split: [90, 10], note: about half the world's steel}
-      - {c: IND, split: [45, 55], note: "electric includes coal-based DRI"}
-      - {c: JPN, split: [74, 26]}
-      - {c: USA, split: [29, 71]}
-      - {c: RUS, split: [69, 31]}
-      - {c: KOR, split: [68, 32]}
-      - {c: DEU, split: [70, 30]}
-      - {c: TUR, split: [28, 72], note: imports a lot of scrap}
-      - {c: BRA, split: [77, 23]}
-      - {c: IRN, split: [10, 90], note: gas-based DRI}
-      - {c: NZL, split: [100, 0], note: "Glenbrook ironsand kilns and oxygen steelmaking; an arc furnace is due"}
-    source: "Rough shares by process from worldsteel (World Steel in Figures 2025); hand-checked."
+      - {c: CHN, split: [89, 11, 0], size: 961, note: "about half the world's steel"}
+      - {c: IND, split: [42, 58, 0], size: 165, note: "electric includes coal-based DRI"}
+      - {c: USA, split: [29, 71, 0], size: 82, note: "mostly scrap mini-mills"}
+      - {c: JPN, split: [74, 26, 0], size: 81}
+      - {c: RUS, split: [65, 33, 2], size: 68, note: "a little open hearth still"}
+      - {c: KOR, split: [73, 27, 0], size: 62}
+      - {c: TUR, split: [28, 72, 0], size: 38, note: "imports a lot of scrap"}
+      - {c: DEU, split: [69, 31, 0], size: 34}
+      - {c: BRA, split: [76, 23, 1], size: 33}
+      - {c: IRN, split: [8, 92, 0], size: 32, note: "gas-based DRI"}
+      - {c: ITA, split: [10, 90, 0], size: 21, note: "scrap"}
+      - {c: TWN, split: [60, 40, 0], size: 17}
+      - {c: MEX, split: [4, 96, 0], size: 14, note: "gas-based DRI and scrap"}
+      - {c: ESP, split: [28, 72, 0], size: 12}
+      - {c: CAN, split: [55, 45, 0], size: 12}
+      - {c: SAU, split: [0, 100, 0], size: 11, note: "gas-based DRI"}
+      - {c: EGY, split: [0, 100, 0], size: 11, note: "gas-based DRI"}
+      - {c: FRA, split: [64, 36, 0], size: 9.9}
+      - {c: AUT, split: [94, 6, 0], size: 7.6}
+      - {c: UKR, split: [50, 7, 43], size: 7.4, note: "other is old open-hearth furnaces"}
+      - {c: BEL, split: [74, 26, 0], size: 7.2}
+      - {c: POL, split: [45, 55, 0], size: 7.2}
+      - {c: NLD, split: [100, 0, 0], size: 6.5}
+      - {c: AUS, split: [76, 24, 0], size: 5.2}
+      - {c: ZAF, split: [51, 49, 0], size: 4.5}
+      - {c: SWE, split: [67, 33, 0], size: 4.0}
+      - {c: ARG, split: [54, 46, 0], size: 4.0}
+      - {c: FIN, split: [64, 36, 0], size: 3.7}
+      - {c: SVK, split: [90, 10, 0], size: 3.6}
+      - {c: GBR, split: [59, 41, 0], size: 2.6}
+      - {c: CZE, split: [96, 4, 0], size: 2.5}
+      - {c: PRT, split: [0, 100, 0], size: 2.1}
+      - {c: LUX, split: [0, 100, 0], size: 1.8}
+      - {c: GRC, split: [0, 100, 0], size: 1.3}
+      - {c: ROU, split: [4, 96, 0], size: 0.8}
+      - {c: SVN, split: [0, 100, 0], size: 0.6}
+      - {c: NZL, split: [100, 0, 0], size: 0.6, note: "Glenbrook ironsand kilns and oxygen steelmaking; an arc furnace is due"}
+      - {c: BGR, split: [0, 100, 0], size: 0.5}
+      - {c: CHL, split: [0, 100, 0], size: 0.5}
+    source: "Shares by process for every country worldsteel lists (World Steel in Figures 2026, figures for 2025); size is crude steel made, million tonnes. Updated by itself when a newer edition is read."
   coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
   research:
   - {name: "Hydrogen direct reduction", aka: "green steel", ready: demo, line: "Take the oxygen out of iron ore pellets with hydrogen instead of coke, then melt the iron in an electric furnace.", promise: "Cuts CO₂ by up to 90–95% when the hydrogen and power are clean.", catch: "Needs huge amounts of cheap clean electricity and high-grade ore; steel costs about 20–30% more.", who: "Hybrit (SSAB, LKAB, Vattenfall) pilot since 2021; Stegra's first large plant at Boden, Sweden aims to start in 2026 after funding delays", inventions: [green-steel]}

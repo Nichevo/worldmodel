@@ -180,7 +180,8 @@ def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
               ("why", r.get("why", []), {"title", "text"}),
               ("lists", [i for li in r.get("lists", []) for i in li.get("items", [])], {"lead", "text"}),
               ("before", (r.get("before") or {}).get("tiles", []), {"big", "text"}),
-              ("countries", (r.get("countries") or {}).get("rows", []), {"c", "split", "note"})]
+              ("countries", (r.get("countries") or {}).get("rows", []), {"c", "split", "size", "note"}),
+              ("country parts", (r.get("countries") or {}).get("parts", []), {"name", "colour", "data"})]
     for part, items, keys in shapes:
         for it in items:
             if it and set(it) - keys:
@@ -203,6 +204,11 @@ def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
                 problems.append(f"sector routes: {name} country {row['c']} unknown")
             if len(row["split"]) != n or abs(sum(row["split"]) - 100) > 1:
                 problems.append(f"sector routes: {name} country {row['c']} split must have {n} parts adding to 100")
+        if sum(1 for p in c.get("parts", []) if not p.get("data")) > 1 and any(p.get("data") for p in c.get("parts", [])):
+            problems.append(f"sector routes: {name} countries: at most one part may go without data (it is the rest)")
+        size = c.get("size")
+        if size is not None and (not isinstance(size, dict) or not size.get("unit") or set(size) - {"data", "unit", "per"}):
+            problems.append(f"sector routes: {name} countries size needs unit (and may have data, per)")
         if c.get("world") and (len(c["world"]) != n or abs(sum(c["world"]) - 100) > 1):
             problems.append(f"sector routes: {name} world split must have {n} parts adding to 100")
     return problems
