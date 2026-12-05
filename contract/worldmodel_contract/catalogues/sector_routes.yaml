@@ -3469,3 +3469,540 @@ antimony:
   research:
     - {name: "New mines and smelters outside China", ready: demo, line: "Mines in Idaho and Alaska, and smelters in the US and Australia.", promise: "Supply for ammunition and flame retardants outside China.", catch: "Years to build; small deposits.", who: "Perpetua Resources (Idaho), US Antimony, Larvotto (Australia)"}
   sources: USGS Mineral Commodity Summaries; company reports.
+
+# ----------------------------------------------------------------------------- more metals
+zinc:
+  at: zinc_metal
+  title: Ways of making zinc
+  summary: >-
+    Most zinc is made by roasting zinc sulfide concentrate, dissolving it in sulfuric acid and
+    plating pure zinc out with electricity. An older furnace route makes zinc and lead together.
+    About a tenth of supply comes from recycling dust from steel scrap furnaces, where
+    galvanised steel's zinc coating ends up.
+  per: tonne of zinc
+  result: {name: Zinc metal, note: slabs}
+  then: {name: Galvanised steel, note: ""}
+  needs: {power: Electricity, ghg: Greenhouse gas, waste: Waste, cost: Cost}
+  list:
+    - id: rle
+      name: Roast, leach and electrowin
+      aka: electrolytic (RLE)
+      colour: 1
+      line: Roast the concentrate, leach it with acid and plate pure zinc out with electricity.
+      share: "~85%"
+      share_of: of zinc
+      needs:
+        power: {rate: 4, say: "high: about 3.5–4 MWh per tonne", num: ""}
+        ghg: {rate: 3, say: "depends on the power", num: "~2–4 t CO₂/t"}
+        waste: {rate: 4, say: "iron residues (jarosite) to store", num: ""}
+        cost: {rate: 2, say: medium, num: ""}
+      facts:
+        gives: Sulfuric acid from the roaster gas
+        where: "China (about half), Korea (Korea Zinc), Canada, India, Australia, Europe"
+      good: ["Very pure zinc", "Acid by-product"]
+      bad: ["Power-hungry", "Iron residue ponds"]
+      end: result
+      steps:
+        - {name: Roast, note: "~950 °C, SO₂ to acid"}
+        - {name: Leach, note: sulfuric acid, what: "Zinc dissolves; iron is settled out as residue."}
+        - {name: Electrowin, note: zinc on cathodes, what: "Current plates zinc onto aluminium sheets; it is stripped off and melted into slabs."}
+    - id: isp
+      name: Furnace with lead
+      aka: Imperial Smelting Process
+      colour: 2
+      line: Smelt mixed zinc-lead concentrate with coke in a blast furnace; zinc comes off as vapour.
+      share: "~3–5%"
+      share_of: of zinc
+      needs:
+        power: {rate: 2, say: low, num: ""}
+        ghg: {rate: 4, say: "high: coke", num: ""}
+        waste: {rate: 3, say: slag, num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "China, Japan, India (few left)"
+      good: ["Takes mixed zinc-lead ores"]
+      bad: ["Coke CO₂", "Most plants closed"]
+      end: result
+      steps:
+        - {name: Sinter, note: concentrate}
+        - {name: Blast furnace, note: zinc vapour, what: "Zinc vapour is caught in a spray of molten lead and separated as it cools."}
+    - id: dust
+      name: Recycled steel-mill dust
+      aka: Waelz kiln
+      colour: 3
+      line: Heat dust from electric steel furnaces in a long kiln to fume off zinc oxide.
+      share: "~10%"
+      share_of: of zinc
+      needs:
+        power: {rate: 2, say: low, num: ""}
+        ghg: {rate: 3, say: "coke in the kiln", num: ""}
+        waste: {rate: 1, say: "cleans up a hazardous waste", num: "", tone: good}
+        cost: {rate: 2, say: low, num: ""}
+      facts:
+        where: "Europe, the US, Japan, Korea"
+      good: ["Turns hazardous dust into zinc"]
+      bad: ["Oxide needs refining"]
+      end: result
+      steps:
+        - {name: EAF dust, note: from steel scrap}
+        - {name: Waelz kiln, note: zinc oxide fumes}
+        - {name: Refine, note: into zinc}
+  why:
+    - {title: Rust protection, text: "About half of zinc coats steel against rust (galvanising)."}
+    - {title: Smelter squeeze, text: "In 2024–25 mine supply was short, so smelter fees collapsed and some Western smelters cut output."}
+  research:
+    - {name: "Direct leaching without roasting", ready: early, line: "Leach concentrate straight away under pressure or with oxygen, skipping the roaster.", promise: "No SO₂; takes lower-grade concentrates.", catch: "Leaves elemental sulfur to store.", who: "Teck (Trail, Canada), Boliden (Finland), Chinese plants"}
+    - {name: "Lower-power cells", ready: pilot, line: "New anodes and cell designs that cut the electricity per tonne.", promise: "Electricity is the biggest cost and CO₂ source.", catch: "Long anode life still to be proven.", who: "Smelters and suppliers in Europe and China"}
+  sources: International Lead and Zinc Study Group; USGS; company reports.
+
+lead:
+  at: lead_metal
+  title: Ways of making lead
+  summary: >-
+    Most lead today is recycled from old car batteries, which are collected and smelted at very
+    high rates in rich countries. The rest is smelted from lead sulfide concentrate. Lead is toxic,
+    so both routes need strict controls on dust and fumes; poorly run backyard recycling poisons
+    millions of people, especially children.
+  per: tonne of lead
+  result: {name: Lead metal, note: ingots}
+  then: {name: Lead-acid batteries, note: ""}
+  needs: {energy: Energy, risk: Health risk, cost: Cost}
+  list:
+    - id: secondary
+      name: Recycled batteries
+      aka: secondary lead
+      colour: 1
+      line: Break old batteries, smelt the lead paste and grids, and refine it back to battery lead.
+      share: "~65%"
+      share_of: of lead
+      needs:
+        energy: {rate: 2, say: "about a third of making new", num: "", tone: good}
+        risk: {rate: 4, say: "low in good plants, very high in informal ones", num: ""}
+        cost: {rate: 1, say: low, num: ""}
+      facts:
+        recovered: "About 99% of car batteries are recycled in the US and Europe"
+        where: "Everywhere; informal recycling in South Asia and Africa"
+      good: ["Near-complete recycling loop", "Less energy"]
+      bad: ["Informal recycling poisons children"]
+      end: result
+      steps:
+        - {name: Break, note: plastic and acid out}
+        - {name: Smelt, note: rotary or blast furnace}
+        - {name: Refine, note: to spec}
+    - id: primary
+      name: From concentrate
+      aka: primary smelting
+      colour: 2
+      line: Smelt lead sulfide concentrate with oxygen, then reduce and refine; silver and other metals are recovered.
+      share: "~35%"
+      share_of: of lead
+      needs:
+        energy: {rate: 4, say: higher, num: ""}
+        risk: {rate: 3, say: "dust and SO₂ to control", num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+      facts:
+        gives: "Silver, gold, antimony, bismuth"
+        where: "China, Australia, Korea, Peru, Mexico"
+      good: ["Recovers silver and other metals"]
+      bad: ["SO₂ and lead dust"]
+      end: result
+      steps:
+        - {name: Oxygen smelt, note: "bottom-blown or Kivcet"}
+        - {name: Reduce, note: lead bullion}
+        - {name: Refine, note: silver out}
+  why:
+    - {title: Lead poisoning, text: "UNICEF and Pure Earth estimate about one in three children worldwide has raised blood lead, much from informal battery recycling."}
+  research:
+    - {name: "Electrochemical recycling", ready: pilot, line: "Dissolve battery paste and plate out lead at room temperature, with no furnace.", promise: "No lead fumes or slag.", catch: "Proving it at commercial scale; an early plant burned down in 2021.", who: "Aqua Metals (US)"}
+  sources: International Lead and Zinc Study Group; USGS; UNICEF and Pure Earth (The Toxic Truth, 2020).
+
+tin:
+  at: tin_ore
+  verb: mine
+  title: Ways of mining tin
+  summary: >-
+    Tin is mined from loose gravel and sand, on land and by dredges at sea (Indonesia, Myanmar),
+    and from hard rock underground (China, Peru, Bolivia). Much alluvial tin is dug by small-scale
+    miners, some illegally, which damages land, coral and rivers.
+  per: tonne of tin
+  result: {name: Tin concentrate, note: then smelted}
+  then: {name: Solder, note: ""}
+  needs: {cost: Cost, env: Damage to land and sea, trace: Easy to trace}
+  list:
+    - id: alluvial
+      name: Gravel and sea dredging
+      aka: alluvial and offshore
+      colour: 2
+      line: Wash tin-bearing gravel with water jets on land, or suck it up from the sea floor with dredges.
+      share: "~40%"
+      share_of: of mined tin
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        env: {rate: 5, say: "craters, silted reefs and rivers", num: ""}
+        trace: {rate: 4, say: "hard where informal", num: ""}
+      facts:
+        where: "Indonesia (Bangka-Belitung), Myanmar (Wa State), Brazil, DR Congo"
+      good: ["Cheap and simple"]
+      bad: ["Scarred land and damaged coral", "Illegal mining"]
+      end: result
+      steps:
+        - {name: Gravel, note: water jets or dredge}
+        - {name: Sluice, note: heavy tin settles}
+    - id: hard_rock
+      name: Hard rock
+      aka: underground and open pit
+      colour: 1
+      line: Mine tin veins underground, crush and concentrate the ore.
+      share: "~60%"
+      share_of: of mined tin
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        env: {rate: 2, say: tailings, num: ""}
+        trace: {rate: 1, say: easy, num: "", tone: good}
+      facts:
+        where: "China, Peru (San Rafael), Bolivia, Australia"
+      good: ["Steadier, traceable"]
+      bad: ["Costlier; ore grades falling"]
+      end: result
+      steps:
+        - {name: Mine, note: veins}
+        - {name: Concentrate, note: gravity and flotation}
+  why:
+    - {title: Solder in every circuit board, text: "About half of tin is solder for electronics."}
+    - {title: Fragile supply, text: "A halt in Myanmar's Wa State from 2023 and limits on Indonesian exports pushed prices up."}
+  sources: International Tin Association; USGS; company reports.
+
+gold:
+  at: gold
+  verb: mine
+  title: Ways of mining gold
+  summary: >-
+    Big mines dissolve gold out of crushed ore with a weak cyanide solution, even at a gram or two
+    per tonne of rock. Some gold comes out of copper mines. Up to a fifth is dug by small-scale
+    miners who usually catch the gold with mercury, the world's largest source of mercury
+    pollution.
+  per: kilogram of gold
+  result: {name: Gold doré, note: then refined to 99.99%}
+  needs: {waste: Rock moved, chem: Toxic chemicals, risk: "Health and safety risk", cost: Cost}
+  list:
+    - id: cyanide
+      name: Cyanide leaching
+      aka: CIL and heap leaching
+      colour: 1
+      line: Crush ore and dissolve the gold in weak cyanide, in tanks or by trickling it through heaps.
+      share: "~70%"
+      share_of: of mined gold
+      needs:
+        waste: {rate: 5, say: "about a million tonnes of rock per tonne of gold", num: ""}
+        chem: {rate: 3, say: "cyanide, managed in tailings dams", num: ""}
+        risk: {rate: 2, say: "low in well-run mines", num: ""}
+        cost: {rate: 3, say: "medium: ~US$1,400 an ounce all-in", num: ""}
+      facts:
+        where: "China, Australia, Russia, Canada, the US, Ghana, New Zealand (Macraes, Waihi)"
+      good: ["Works on very low grades", "Recovers 90%+ of the gold"]
+      bad: ["Cyanide spills and tailings dam failures", "Huge waste rock"]
+      end: result
+      steps:
+        - {name: Mine, note: open pit or underground}
+        - {name: Grind and leach, note: weak cyanide, what: "Ore is ground fine and stirred in cyanide solution with carbon, which soaks up the gold."}
+        - {name: Strip and pour, note: doré bars}
+    - id: copper
+      name: With copper
+      aka: by-product
+      colour: 2
+      line: Gold in copper concentrate is recovered at the copper smelter and refinery.
+      share: "~10%"
+      share_of: of mined gold
+      needs:
+        waste: {rate: 2, say: "shared with copper", num: ""}
+        chem: {rate: 1, say: none extra, num: ""}
+        risk: {rate: 1, say: low, num: ""}
+        cost: {rate: 1, say: "low, the copper pays", num: "", tone: good}
+      facts:
+        where: "Indonesia (Grasberg), Chile, Peru, the US, Australia"
+      good: ["Cheap extra"]
+      bad: ["Follows copper output"]
+      end: result
+      steps:
+        - {name: Copper mine, note: concentrate}
+        - {name: Refinery slimes, note: gold out}
+    - id: asgm
+      name: Small-scale mining
+      aka: artisanal, with mercury
+      colour: 4
+      line: Small groups dig and crush ore, then mix it with mercury and burn the mercury off to leave gold.
+      share: "~20%"
+      share_of: of mined gold
+      needs:
+        waste: {rate: 3, say: "dug-up rivers and forest", num: ""}
+        chem: {rate: 5, say: "mercury: the biggest source of mercury pollution", num: ""}
+        risk: {rate: 5, say: "mercury poisoning, collapses", num: ""}
+        cost: {rate: 1, say: low, num: ""}
+      facts:
+        where: "Ghana, Peru, the Amazon, Indonesia, the Sahel, the Philippines"
+      good: ["Income for 10–20 million people"]
+      bad: ["Mercury poisoning", "Deforestation, conflict gold"]
+      end: result
+      steps:
+        - {name: Dig, note: by hand or small machines}
+        - {name: Mercury, note: amalgam, what: "Mercury grabs the gold; the lump is heated and the mercury goes into the air."}
+  why:
+    - {title: New Zealand, text: "OceanaGold mines at Macraes (Otago) and Waihi (Waikato); gold is one of New Zealand's larger mineral exports."}
+    - {title: Record prices, text: "Gold rose above US$4,000 an ounce in 2025, drawing more small-scale miners."}
+  research:
+    - {name: "Leaching without cyanide", aka: "thiosulfate or glycine", ready: early, line: "Dissolve gold with less toxic chemicals.", promise: "No cyanide, and works on some difficult ores.", catch: "Costs more and recovers less on most ores.", who: "Barrick's Goldstrike (US) uses thiosulfate on part of its ore; glycine trials in Australia"}
+    - {name: "Mercury-free small-scale mining", ready: pilot, line: "Simple shaking tables, borax and small cyanide-free kits for small miners.", promise: "Cuts mercury poisoning.", catch: "Slower; miners need training and credit.", who: "planetGOLD (UN), NGOs in Ghana, Peru and Indonesia"}
+  sources: World Gold Council; UNEP Global Mercury Assessment; USGS; company reports.
+
+silver:
+  at: silver
+  verb: get
+  title: Ways of getting silver
+  summary: >-
+    Only about a quarter of silver comes from mines that dig for silver. The rest is a by-product
+    of lead-zinc, copper and gold mines, so silver supply barely responds to silver prices. Solar
+    panels now use over a tenth of all silver.
+  per: tonne of silver
+  result: {name: Silver, note: bars and grain}
+  needs: {cost: Cost, control: Supply follows}
+  list:
+    - id: primary
+      name: Silver mines
+      colour: 1
+      line: Mines where silver pays the bills.
+      share: "~28%"
+      share_of: of mined silver
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        control: {rate: 1, say: silver prices, num: "", tone: good}
+      facts:
+        where: "Mexico (most), Peru, Bolivia"
+      good: ["Can grow with silver prices"]
+      bad: ["Costlier"]
+      end: result
+      steps:
+        - {name: Mine, note: silver ore}
+        - {name: Leach or float, note: concentrate or doré}
+    - id: lead_zinc
+      name: With lead and zinc
+      colour: 2
+      line: Silver in lead and zinc concentrate is recovered at the smelter.
+      share: "~30%"
+      share_of: of mined silver
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        control: {rate: 5, say: lead and zinc output, num: ""}
+      facts:
+        where: "China, Peru, Australia, Mexico, Bolivia"
+      good: ["Cheap extra"]
+      bad: ["Follows zinc and lead"]
+      end: result
+      steps:
+        - {name: Lead-zinc mine, note: concentrate}
+        - {name: Smelter, note: silver out}
+    - id: copper_gold
+      name: With copper and gold
+      colour: 3
+      line: Silver comes out at copper refineries and gold mines.
+      share: "~40%"
+      share_of: of mined silver
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        control: {rate: 5, say: copper and gold output, num: ""}
+      facts:
+        where: "Chile, Peru, Poland (KGHM), Russia, the US"
+      good: ["Cheap extra"]
+      bad: ["Follows copper and gold"]
+      end: result
+      steps:
+        - {name: Copper or gold mine}
+        - {name: Refinery, note: silver out}
+  why:
+    - {title: Short of silver, text: "The Silver Institute counts several years of demand above supply, drawn from stocks."}
+  research:
+    - {name: "Silver from old solar panels", ready: pilot, line: "Strip and recover silver from panels at the end of their life.", promise: "Solar is now the biggest industrial use.", catch: "Very little silver per panel; few old panels yet.", who: "ROSI (France), Australian and US recyclers"}
+  sources: The Silver Institute World Silver Survey; USGS.
+
+platinum_metals:
+  at: platinum_metal
+  verb: get
+  title: Ways of getting platinum and palladium
+  summary: >-
+    Most platinum comes from deep mines in South Africa's Bushveld, digging thin reefs over
+    a kilometre down. Most palladium comes from Russia's Norilsk nickel mines and South Africa.
+    About a quarter of supply is recycled, mostly from old car catalytic converters.
+  per: ounce of platinum or palladium
+  result: {name: Platinum and palladium, note: refined metal}
+  needs: {cost: Cost, energy: Energy, control: Supply follows}
+  list:
+    - id: bushveld
+      name: South African reef mines
+      aka: Merensky and UG2 reefs
+      colour: 1
+      line: Mine thin reefs deep underground, concentrate, smelt into matte and refine the metals apart.
+      share: "~55%"
+      share_of: of platinum supply
+      needs:
+        cost: {rate: 4, say: "high: deep, labour-heavy", num: ""}
+        energy: {rate: 4, say: "high, Eskom coal power", num: ""}
+        control: {rate: 3, say: "South African power and labour", num: ""}
+      facts:
+        where: "South Africa (Bushveld), Zimbabwe (Great Dyke)"
+      good: ["Huge reserves"]
+      bad: ["Deep, hot, dangerous mines", "Power cuts and strikes"]
+      end: result
+      steps:
+        - {name: Mine, note: "1–2 km down"}
+        - {name: Concentrate and smelt, note: matte}
+        - {name: Refine, note: separate six metals}
+    - id: norilsk
+      name: With nickel
+      aka: Norilsk and Canada
+      colour: 2
+      line: Platinum metals recovered from nickel-copper sulfide ore.
+      share: "~15%"
+      share_of: of platinum; about 40% of palladium
+      needs:
+        cost: {rate: 1, say: "low, nickel pays", num: ""}
+        energy: {rate: 3, say: medium, num: ""}
+        control: {rate: 5, say: "nickel output and sanctions", num: ""}
+      facts:
+        where: "Russia (Norilsk), Canada (Sudbury)"
+      good: ["Cheap palladium"]
+      bad: ["Russia supplies much of the palladium"]
+      end: result
+      steps:
+        - {name: Nickel mine, note: sulfide}
+        - {name: Smelter, note: PGM in matte}
+    - id: recycling
+      name: Recycling
+      aka: old catalytic converters, jewellery
+      colour: 3
+      line: Crush old catalytic converters and smelt out the metals.
+      share: "~25–30%"
+      share_of: of supply
+      needs:
+        cost: {rate: 2, say: low, num: ""}
+        energy: {rate: 1, say: "low: a fraction of mining", num: "", tone: good}
+        control: {rate: 4, say: "how many old cars are scrapped", num: ""}
+      facts:
+        where: "Worldwide; refined in Europe, the US, Japan"
+      good: ["Far less energy than mining"]
+      bad: ["Follows car scrapping"]
+      end: result
+      steps:
+        - {name: Collect, note: converters}
+        - {name: Smelt, note: metals out}
+  why:
+    - {title: Cars, text: "Catalytic converters use most palladium and much platinum; electric cars need none."}
+    - {title: Hydrogen, text: "Fuel cells and some electrolysers use platinum and iridium."}
+  research:
+    - {name: "Catalysts with less or no platinum", ready: lab, line: "Fuel cell and electrolyser catalysts made from iron, nickel or cobalt.", promise: "Cheaper hydrogen kit with no South African or Russian metal.", catch: "Wear out much faster so far.", who: "University and national labs; Toyota and others"}
+  sources: World Platinum Investment Council; Johnson Matthey PGM market reports; USGS.
+
+titanium:
+  at: titanium_pigment
+  title: Ways of making titanium dioxide pigment
+  summary: >-
+    Most titanium is used not as metal but as titanium dioxide, the bright white pigment in
+    paint, plastics and paper. It is made either by dissolving ilmenite in sulfuric acid (the
+    older sulfate process, mostly in China) or by turning rich ore into titanium tetrachloride
+    gas and burning it (the chloride process).
+  per: tonne of pigment
+  result: {name: Titanium dioxide, note: white powder}
+  needs: {waste: Waste, ore: Ore it needs, cost: Cost}
+  list:
+    - id: chloride
+      name: Chloride process
+      colour: 1
+      line: React rich titanium feedstock with chlorine and coke, purify the gas, and burn it to pure white oxide.
+      share: "~45%"
+      share_of: of pigment
+      needs:
+        waste: {rate: 2, say: "less waste per tonne", num: ""}
+        ore: {rate: 4, say: "rich ore, rutile or slag", num: ""}
+        cost: {rate: 4, say: "costly plants", num: ""}
+      facts:
+        where: "US (Chemours, Tronox), Europe, Saudi Arabia, China (growing)"
+      good: ["Brighter, purer pigment", "Less waste"]
+      bad: ["Needs costly rich feedstock", "Chlorine handling"]
+      end: result
+      steps:
+        - {name: Chlorinate, note: TiCl₄ gas}
+        - {name: Purify, note: distil}
+        - {name: Oxidise, note: burn to TiO₂}
+    - id: sulfate
+      name: Sulfate process
+      colour: 2
+      line: Dissolve ilmenite in sulfuric acid, settle out the titanium and bake it.
+      share: "~55%"
+      share_of: of pigment, mostly China
+      needs:
+        waste: {rate: 5, say: "lots of acid and iron sulfate", num: ""}
+        ore: {rate: 1, say: "cheap ilmenite", num: "", tone: good}
+        cost: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "China (most), Europe"
+      good: ["Uses cheap ore", "Simpler plants"]
+      bad: ["About 3–4 t of waste per tonne"]
+      end: result
+      steps:
+        - {name: Digest, note: in acid}
+        - {name: Settle, note: iron out}
+        - {name: Calcine, note: bake to TiO₂}
+  sources: USGS; TDMA (Titanium Dioxide Manufacturers Association); company reports.
+
+titanium/metal:
+  at: titanium_metal
+  title: Ways of making titanium metal
+  summary: >-
+    Titanium metal is still made by the Kroll process from the 1940s: titanium tetrachloride is
+    reacted with molten magnesium in batches lasting days, giving a porous sponge that is then
+    melted into ingots. It is slow and costly, which is why titanium is used mainly in planes,
+    implants and chemical plants. Scrap is remelted too.
+  per: tonne of titanium
+  result: {name: Titanium ingots, note: for planes and implants}
+  needs: {energy: Energy, time: Time, cost: Cost}
+  list:
+    - id: kroll
+      name: Kroll process
+      aka: sponge
+      colour: 1
+      line: React titanium tetrachloride with molten magnesium in sealed steel pots, then melt the sponge.
+      share: "~all new titanium"
+      share_of: ""
+      needs:
+        energy: {rate: 5, say: "very high", num: "~100+ MWh/t"}
+        time: {rate: 5, say: "days per batch", num: ""}
+        cost: {rate: 5, say: high, num: ""}
+      facts:
+        where: "China (about two thirds), Japan, Russia, Kazakhstan; the US has almost none"
+      good: ["Proven, aircraft grade"]
+      bad: ["Slow batches", "Costly", "Concentrated in China and Russia"]
+      end: result
+      steps:
+        - {name: TiCl₄, note: from the chloride process}
+        - {name: Kroll pot, note: "molten Mg, ~900 °C, days"}
+        - {name: Vacuum melt, note: ingots}
+    - id: scrap
+      name: Remelted scrap
+      colour: 2
+      line: Melt clean aircraft-factory scrap back into ingots in electron-beam or plasma furnaces.
+      share: much
+      share_of: of ingot feed
+      needs:
+        energy: {rate: 2, say: lower, num: ""}
+        time: {rate: 2, say: faster, num: ""}
+        cost: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "US, Europe, Japan"
+      good: ["Up to 90% of a part can be machined away, so scrap is plentiful"]
+      bad: ["Needs clean, sorted scrap"]
+      end: result
+      steps:
+        - {name: Scrap, note: sorted}
+        - {name: Melt, note: electron beam}
+  research:
+    - {name: "Hydrogen-assisted magnesium reduction", aka: "HAMR", ready: demo, line: "Make titanium powder straight from titanium oxide using magnesium and hydrogen, skipping the chloride step.", promise: "Much cheaper and lower-CO₂ titanium, made outside China and Russia.", catch: "Scaling up; powder quality for aircraft.", who: "IperionX (Virginia, US)"}
+    - {name: "Electrolysis of titanium oxide", aka: "FFC Cambridge", ready: pilot, line: "Pull the oxygen out of titanium oxide in a molten salt cell with electricity.", promise: "One step instead of many.", catch: "Slow; has stayed at pilot size for years.", who: "Metalysis (UK)"}
+  sources: USGS; IperionX and Metalysis reports; Roskill summaries.
