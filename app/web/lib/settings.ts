@@ -262,6 +262,7 @@ export const DEFAULT_SETTINGS: Settings = {
   land_history_fetch: true,
   land_cities_fetch: true,
   pop_grid_fetch: true,
+  farm_grid_fetch: true,
   land_trees_fetch: true,
   council_trees_overseas: true,
   land_nz_fetch: true,

@@ -528,6 +528,7 @@ export type Settings = {
   gfp_pages_per_refresh: number;
   land_history_fetch: boolean; // HYDE land use back to 1700
   land_cities_fetch: boolean; // GHSL urban centres
+  farm_grid_fetch: boolean; // MapSPAM crop + GLW livestock grids (map layer Crops and animals)
   pop_grid_fetch: boolean; // GHSL population grid
   land_trees_fetch: boolean; // Global Forest Watch and council tree lists
   council_trees_overseas: boolean;

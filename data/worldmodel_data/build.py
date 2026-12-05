@@ -131,7 +131,8 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                     checks.append(gates.Check("nature:loaded", "nature", "info",
                                               f"Pollution and nature: {nat['zone_grids']} climate zone maps, "
                                               f"{nat['protected_areas']:,} protected areas, {nat['species_status']:,} "
-                                              f"species by name, {nat['pest_presence']:,} pest records"))
+                                              f"species by name, {nat['pest_presence']:,} pest records, "
+                                              f"{nat['farm_grids']:,} crop and farm animal grid bands"))
                 net = network_tables.compute(con)
                 if any(net.values()):
                     checks.append(gates.Check("networks:loaded", "networks", "info",

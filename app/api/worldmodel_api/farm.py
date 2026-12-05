@@ -1,0 +1,279 @@
+"""Crops and farm animals on the map (the main map's Crops and animals layer): map tiles drawn from the
+farm_grids table (MapSPAM 2020 crop land and FAO GLW 4 2020 animals in 5 arc-minute squares), the list of
+what can be picked, and everything grown and kept in one clicked square.
+
+Three ways to colour the land:
+  pick     up to four crops or animals; each square takes the colour of whichever is strongest there,
+           each measured against its own busiest squares (amount per km² over the 95th centile of its
+           squares), so hectares of coffee and head of cattle can be set side by side
+  crops    the crop with the most land in each square, stronger where more of the square is farmed
+  animals  the animal with the most livestock units in each square, stronger where there are more
+
+shade "share" fades thin squares; "flat" draws every square that passes at one strength. Squares under a
+twentieth of the busiest are left clear, so grassland and desert stay plain."""
+
+from __future__ import annotations
+
+import io
+import math
+import threading
+import zlib
+from collections import OrderedDict
+from typing import Callable
+
+import numpy as np
+from worldmodel_contract.crops import ANIMALS, CROPS, GRID_CROPS, grid_value
+
+Q = Callable[[str, list], list[dict]]
+TILE = 256
+MODES = ("pick", "crops", "animals")
+LUT = np.array([0.0] + [grid_value(c) for c in range(1, 256)])
+LEAST = 0.05  # strength under which a square is left clear
+FULL_SHARE = 0.4  # crops mode: a square two-fifths farmed is at full strength
+MAX_PICK = 4
+
+_lock = threading.Lock()
+_meta: dict[str, dict] = {}
+_bands: OrderedDict = OrderedDict()
+_tiles: OrderedDict = OrderedDict()
+
+
+def _hex(c: str) -> tuple[int, int, int]:
+    c = c.lstrip("#")
+    return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+
+
+def colour(item: str) -> str:
+    if item in ANIMALS:
+        return ANIMALS[item][1]
+    return CROPS.get(item, ("", "#868e96"))[1]
+
+
+def name(item: str) -> str:
+    if item in ANIMALS:
+        return ANIMALS[item][0]
+    return CROPS.get(item, (item.replace("_", " ").capitalize(), ""))[0]
+
+
+def meta(q: Q, build: str) -> dict[str, dict]:
+    """item -> kind, unit, scale, total and the grid's shape, kept for the build."""
+    with _lock:
+        if build in _meta:
+            return _meta[build]
+    try:
+        got = q("""SELECT item, any_value(kind) AS kind, any_value(unit) AS unit, any_value(scale) AS scale,
+                          any_value(total) AS total, any_value(width) AS width, any_value(height) AS height,
+                          any_value(band_rows) AS band_rows, any_value(vintage) AS vintage
+                   FROM farm_grids GROUP BY item""", [])
+    except Exception:  # noqa: BLE001 - warehouses before 1.21.0
+        got = []
+    out = {r["item"]: r for r in got}
+    with _lock:
+        _meta.clear()
+        _meta[build] = out
+    return out
+
+
+def band(q: Q, build: str, item: str, b: int, info: dict) -> np.ndarray | None:
+    """One band of an item's grid as bytes (rows x width), the last 400 kept; None for an empty band."""
+    k = (build, item, b)
+    with _lock:
+        if k in _bands:
+            _bands.move_to_end(k)
+            return _bands[k]
+    got = q("SELECT grid FROM farm_grids WHERE item = ? AND band = ?", [item, b])
+    arr = (np.frombuffer(zlib.decompress(bytes(got[0]["grid"])), dtype=np.uint8).reshape(info["band_rows"], info["width"])
+           if got else None)
+    with _lock:
+        _bands[k] = arr
+        while len(_bands) > 400:
+            _bands.popitem(last=False)
+    return arr
+
+
+def square_km2(rows: np.ndarray, height: int) -> np.ndarray:
+    """km² of the 5 arc-minute squares in these grid rows."""
+    lat = 90 - (rows + 0.5) * 180 / height
+    side = 2 * math.pi * 6371.0 / 360 * 180 / height
+    return side * side * np.cos(np.radians(lat))
+
+
+def _codes(q: Q, build: str, item: str, rows: np.ndarray, cols: np.ndarray, info: dict) -> np.ndarray:
+    """The item's bytes at grid rows x cols (a 2-D pick: rows for the tile's lines, cols for its columns)."""
+    out = np.zeros((len(rows), len(cols)), dtype=np.uint8)
+    br = info["band_rows"]
+    bands = rows // br
+    for b in np.unique(bands):
+        g = band(q, build, item, int(b), info)
+        if g is None:
+            continue
+        sel = bands == b
+        out[sel] = g[rows[sel] - b * br][:, cols]
+    return out
+
+
+def _tile_grid(z: int, x: int, y: int, width: int, height: int, dx: float = 0.5, dy: float = 0.5) -> tuple[np.ndarray, np.ndarray]:
+    """Grid rows and columns under a Web Mercator tile's pixels (at a point dx, dy within each pixel)."""
+    n = 2 ** z
+    x %= n
+    px = (x * TILE + np.arange(TILE) + dx) / (TILE * n)
+    cols = np.floor(px * width).astype(int) % width
+    py = (y * TILE + np.arange(TILE) + dy) / (TILE * n)
+    lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * py))))
+    rows = np.clip(np.floor((90 - lat) / 180 * height).astype(int), 0, height - 1)
+    return rows, cols
+
+
+def _samples(z: int, height: int) -> list[tuple[float, float]]:
+    """Points within each pixel to look at: one close in, more when a pixel covers several squares (zoomed out),
+    so a pixel shows what its squares hold on average rather than one square picked at random."""
+    per_pixel = height / (TILE * 2 ** z) * 2  # squares across a pixel, about, at mid latitudes
+    k = int(min(3, max(1, math.ceil(per_pixel))))
+    return [((i + 0.5) / k, (j + 0.5) / k) for i in range(k) for j in range(k)]
+
+
+def strengths(q: Q, build: str, items: list[str], z: int, x: int, y: int, info: dict) -> np.ndarray:
+    """(items, 256, 256): each item's amount per km² over its busiest squares', averaged within each pixel."""
+    first = info[items[0]]
+    out = np.zeros((len(items), TILE, TILE))
+    pts = _samples(z, first["height"])
+    for dx, dy in pts:
+        rows, cols = _tile_grid(z, x, y, first["width"], first["height"], dx, dy)
+        km2 = square_km2(rows, first["height"])[:, None]
+        for i, it in enumerate(items):
+            sc = info[it]["scale"] or 0
+            if sc <= 0:
+                continue
+            out[i] += LUT[_codes(q, build, it, rows, cols, info[it])] / km2 / sc
+    return out / len(pts)
+
+
+def tile(q: Q, build: str, z: int, x: int, y: int, mode: str = "pick", items: list[str] | None = None,
+         shade: str = "share") -> bytes | None:
+    """A 256-pixel PNG tile (see the module's notes), the last 1,500 kept. None when nothing is loaded."""
+    info = meta(q, build)
+    if not info:
+        return None
+    if mode == "pick":
+        want = [i for i in dict.fromkeys(items or []) if i in info and not i.startswith("_")][:MAX_PICK]
+    else:
+        want = []
+    k = (build, z, x % (2 ** z), y, mode, tuple(want), shade)
+    with _lock:
+        if k in _tiles:
+            _tiles.move_to_end(k)
+            return _tiles[k]
+    rgba = np.zeros((TILE, TILE, 4), dtype=np.uint8)
+    if mode == "pick" and want:
+        s = strengths(q, build, want, z, x, y, info)
+        win = s.argmax(axis=0)
+        st = s.max(axis=0)
+        pal = np.array([_hex(colour(i)) for i in want], dtype=np.uint8)
+        rgba[..., :3] = pal[win]
+    elif mode in ("crops", "animals"):
+        top, total = ("_top_crop", "_all_crops") if mode == "crops" else ("_top_animal", "_all_animals")
+        names = GRID_CROPS if mode == "crops" else list(ANIMALS)
+        if top not in info or total not in info:
+            return _png(rgba, k)
+        g = info[top]
+        rows, cols = _tile_grid(z, x, y, g["width"], g["height"])
+        idx = _codes(q, build, top, rows, cols, g)
+        if mode == "crops":  # how much of the square is farmed
+            amount = strengths(q, build, [total], z, x, y, info)[0] * info[total]["scale"]
+            st = amount / 100 / FULL_SHARE
+        else:
+            st = strengths(q, build, [total], z, x, y, info)[0]
+        pal = np.array([(0, 0, 0)] + [_hex(colour(n)) for n in names] + [(134, 142, 150)] * (255 - len(names)), dtype=np.uint8)
+        rgba[..., :3] = pal[idx]
+        st = np.where(idx > 0, st, 0)
+    else:
+        return _png(rgba, k)
+    alpha = np.where(st >= LEAST, 0.85 if shade == "flat" else 0.25 + 0.7 * np.clip(st, 0, 1), 0)
+    rgba[..., 3] = (alpha * 255).astype(np.uint8)
+    return _png(rgba, k)
+
+
+def _png(rgba: np.ndarray, key: tuple) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG", compress_level=6)
+    png = buf.getvalue()
+    with _lock:
+        _tiles[key] = png
+        while len(_tiles) > 1500:
+            _tiles.popitem(last=False)
+    return png
+
+
+def choices(q: Q, build: str) -> dict:
+    """What can be picked: the crops (biggest world area first) and the animals, with colours and world totals."""
+    info = meta(q, build)
+    crops = [{"id": c, "name": name(c), "colour": colour(c), "total": round(info[c]["total"])}
+             for c in GRID_CROPS if c in info]
+    crops.sort(key=lambda r: -r["total"])
+    animals = [{"id": a, "name": name(a), "colour": colour(a), "total": round(info[a]["total"]),
+                "livestock_units": ANIMALS[a][2]} for a in ANIMALS if a in info]
+    vintage = next((r["vintage"] for r in info.values()), None)
+    out = {"loaded": bool(info), "crops": crops, "animals": animals, "vintage": vintage,
+           "sources": {"crops": "MapSPAM 2020 (IFPRI), land each crop takes, 2019-21 average",
+                       "animals": "Gridded Livestock of the World 4 (FAO), 2020"}}
+    if not info:
+        out["note"] = "Not loaded yet: a refresh downloads the crop and livestock grids (Settings > Land: Crops and animals grid)."
+    elif not crops:
+        out["note"] = ("The crop grids are not loaded (the MapSPAM download failed): save the MapSPAM 2020 physical area "
+                       "GeoTIFF zip into var\\manual\\farm_grid and run load.bat farm_grid (see Data status).")
+    elif not animals:
+        out["note"] = "The livestock grids are not loaded: the FAO download failed; the next refresh tries again."
+    return out
+
+
+def cell(q: Q, build: str, lat: float, lon: float) -> dict:
+    """Everything grown and kept in the square at a place: crops in hectares, animals in head, biggest first."""
+    info = meta(q, build)
+    any_item = next((v for k, v in info.items() if not k.startswith("_")), None)
+    if not any_item:
+        return {"loaded": False, "crops": [], "animals": []}
+    w, h = any_item["width"], any_item["height"]
+    lon = ((lon + 180) % 360) - 180
+    r = min(h - 1, max(0, int((90 - lat) / 180 * h)))
+    c = int((lon + 180) / 360 * w) % w
+    rows, cols = np.array([r]), np.array([c])
+    km2 = float(square_km2(rows, h)[0])
+    got: dict[str, float] = {}
+    for it, m in info.items():
+        if it.startswith("_"):
+            continue
+        v = float(LUT[_codes(q, build, it, rows, cols, m)[0, 0]])
+        if v > 0:
+            got[it] = v
+    def row(it: str) -> dict:
+        m = info[it]
+        dens = got[it] / km2
+        return {"id": it, "name": name(it), "colour": colour(it), "amount": _round(got[it]), "unit": m["unit"],
+                "per_km2": round(dens, 2), "of_busiest": round(dens / m["scale"], 2) if m["scale"] else None}
+    crops = sorted((row(i) for i in got if info[i]["kind"] == "crop"), key=lambda r: -r["amount"])
+    animals = sorted((row(i) for i in got if info[i]["kind"] == "animal"), key=lambda r: -r["amount"] * ANIMALS[r["id"]][2])
+    farmed = sum(got[i] for i in got if info[i]["kind"] == "crop")
+    size = 180 / h
+    out = {"loaded": True, "lat": round(90 - (r + 0.5) * size, 4), "lon": round(-180 + (c + 0.5) * 360 / w, 4),
+           "size_deg": round(size, 4), "km2": round(km2, 1), "crops": [c_ for c_ in crops if c_["amount"] >= 1],
+           "animals": [a for a in animals if a["amount"] >= 1], "farmed_share": round(min(1.0, farmed / 100 / km2), 3),
+           "has_crops": any(m["kind"] == "crop" for m in info.values()),
+           "has_animals": any(m["kind"] == "animal" for m in info.values())}
+    try:
+        from worldmodel_api.spotting import country_at
+        at = country_at(lon, lat)
+        if at:
+            out["country"] = {"id": at[0], "name": at[1]}
+    except Exception:  # noqa: BLE001 - the card shows without its country
+        pass
+    return out
+
+
+def _round(v: float) -> float:
+    """Amounts as the grid keeps them (to about 7%), rounded to two figures."""
+    if v < 10:
+        return round(v, 1)
+    d = 10 ** (int(math.log10(v)) - 1)
+    return round(round(v / d) * d)

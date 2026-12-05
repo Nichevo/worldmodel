@@ -3,6 +3,16 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.21.0 (2026-12-05)
+
+- New table `farm_grids`: where crops are grown (MapSPAM 2020, 44 crops, hectares) and farm animals
+  kept (FAO GLW 4 2020, six animals, head) in 5 arc-minute squares, one byte a square in bands of
+  5 degrees, with the top crop and top animal of each square (new source farm_grid). Absent before
+  1.21.0; readers should treat it as empty.
+- `crops.py` gains `SPAM_CROPS`, `GRID_CROPS`, `ANIMALS`, the grid's shape and `grid_code`/`grid_value`,
+  and nine more crops in `CROPS` (tomatoes, citrus, other fruit, cereals, roots, oil and fibre crops).
+- New setting `farm_grid_fetch`.
+
 ## 1.20.0 (2026-12-02)
 
 - `airport_traffic` gains `intl_passengers` (passengers on international flights) and `flights`

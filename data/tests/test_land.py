@@ -287,3 +287,67 @@ def test_pop_grid_cells_add_up_by_square(tmp_path):
     assert sum(c[3] for c in by[2]) == 1490
     assert by[3] == [(3, 175.05, -35.05, 1440.0)]  # the village's 0.1° square is under 1,000
     assert (1, 175.5, -35.5, 1440.0) in by[1]
+
+
+def _grid_tif(path, a, west, north, nodata=-1.0):
+    import rasterio
+    from rasterio.transform import from_origin
+
+    with rasterio.open(path, "w", driver="GTiff", height=a.shape[0], width=a.shape[1], count=1, dtype="float32",
+                       nodata=nodata, crs="EPSG:4326", transform=from_origin(west, north, 1 / 12, 1 / 12)) as dst:
+        dst.write(a.astype("float32"), 1)
+
+
+def test_farm_grid_stages_crops_animals_and_tops(tmp_path):
+    """MapSPAM crop files (in their zip, two coffees added up) and GLW density files (head per km², turned
+    into head a square) become one-byte grids in 5° bands, with the top crop and top animal of each square."""
+    import zipfile
+    import zlib
+
+    import numpy as np
+    from worldmodel_contract.crops import ANIMALS, GRID_BAND, GRID_CROPS, GRID_W, grid_value
+
+    from worldmodel_data.connectors.land import FarmGrid, grid_km2
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    # A 2° x 2° patch at 10°S, 50°W: maize everywhere, arabica + robusta coffee in one corner.
+    maize = np.full((24, 24), 100.0)
+    coff = np.zeros((24, 24)); coff[:2, :2] = 80
+    rcof = np.zeros((24, 24)); rcof[:2, :2] = 70
+    for name, a in (("MAIZ", maize), ("COFF", coff), ("RCOF", rcof)):
+        _grid_tif(tmp_path / f"spam2020V2r2_global_A_{name}_TA.tif", a, -50, -10)
+    _grid_tif(tmp_path / "spam2020V2r2_global_A_MAIZ_TI.tif", maize, -50, -10)  # irrigated only: not read
+    with zipfile.ZipFile(raw / "spam2020V2r2_global_physical_area.geotiff.zip", "w") as z:
+        for p in tmp_path.glob("spam*.tif"):
+            z.write(p, f"spam2020V2r2_global_physical_area/{p.name}")
+    # Animals over the whole world (the files are global): 5 cattle and 40 sheep a km² in the same patch.
+    for code, dens in (("CTL", 5.0), ("SHP", 40.0)):
+        a = np.full((2160, 4320), -3.4e38, dtype="float32")
+        a[1200:1224, 1560:1584] = dens
+        _grid_tif(raw / f"GLW4-2020.D-DA.{code}.tif", a, -180, 90, nodata=-3.4e38)
+
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    rows = con.execute("SELECT item, kind, unit, band, scale, total, grid FROM fg").fetchall()
+    by = {(r[0], r[3]): r for r in rows}
+    band = 1200 // GRID_BAND  # 10°S is row 1200
+    assert {r[0] for r in rows} == {"maize", "coffee", "_all_crops", "_top_crop", "cattle", "sheep", "_all_animals", "_top_animal"}
+    assert {r[3] for r in rows} == {band}  # empty bands are left out
+
+    def cell(item, row, col):
+        g = np.frombuffer(zlib.decompress(by[(item, band)][6]), dtype="uint8").reshape(GRID_BAND, GRID_W)
+        return g[row - band * GRID_BAND, col]
+
+    assert grid_value(cell("coffee", 1200, 1560)) == pytest.approx(150, rel=0.04)
+    assert cell("coffee", 1210, 1570) == 0
+    assert grid_value(cell("maize", 1210, 1570)) == pytest.approx(100, rel=0.04)
+    assert GRID_CROPS[cell("_top_crop", 1200, 1560) - 1] == "coffee"
+    assert GRID_CROPS[cell("_top_crop", 1210, 1570) - 1] == "maize"
+    km2 = grid_km2()[1200]
+    assert grid_value(cell("cattle", 1200, 1560)) == pytest.approx(5 * km2, rel=0.04)
+    # 5 cattle (3.5 livestock units) beat 40 sheep (4 units)? No: sheep win here
+    assert list(ANIMALS)[cell("_top_animal", 1200, 1560) - 1] == "sheep"
+    assert by[("maize", band)][1:3] == ("crop", "ha") and by[("cattle", band)][2] == "head"
+    assert by[("maize", band)][5] == pytest.approx(100 * 24 * 24)
+    assert by[("coffee", band)][4] == pytest.approx(150 / grid_km2()[1200], rel=0.01)  # its busiest squares' density

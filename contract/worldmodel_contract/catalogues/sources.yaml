@@ -2741,6 +2741,26 @@
     get: https://human-settlement.emergency.copernicus.eu/download.php?ds=pop
     what: "If the download fails: on the GHSL download page pick GHS-POP R2023A, epoch 2025, 30 arcsec, WGS84, and save the global zip as it comes."
 
+- id: farm_grid
+  name: Crops and farm animals in 10 km squares (MapSPAM 2020, GLW 4 2020)
+  short_name: Crop and livestock grids
+  publisher: International Food Policy Research Institute (MapSPAM); FAO (Gridded Livestock of the World)
+  url: https://www.mapspam.info/data/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: New editions every few years; read once a year (about 66 MB of crop files and 75 MB of animal files; about 50 MB kept)
+  attribution: "IFPRI, Global Spatially-Disaggregated Crop Production Statistics Data for 2020 Version 2.0 (MapSPAM), CC BY 4.0; FAO, Gridded Livestock of the World 4 (2020), CC BY 4.0."
+  status: active
+  default_rank: 3
+  standing: 4
+  definition: exploratory
+  manual:
+    by_hand: false
+    files: ["spam2020*physical_area*", "GLW4-2020*"]
+    get: https://www.mapspam.info/data/
+    what: "If the crop download fails: on the MapSPAM data page, under SPAM 2020, download the physical area GeoTIFF zip and save it as it comes (or from Harvard Dataverse, doi:10.7910/DVN/SWPENT, after its short form). The livestock files come from FAO's catalogue page for GLW 4 2020 (the six 'density' .tif files)."
+
 - id: gfw_treecover
   name: Global Forest Watch tree cover and tree cover loss by country
   short_name: Global Forest Watch

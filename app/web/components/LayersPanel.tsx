@@ -9,6 +9,8 @@ import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@
 import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
+import { FARM_LETTER } from "@/lib/farm";
+import FarmPick from "@/components/FarmPick";
 import { SPIKES } from "@/lib/spikes";
 import SpikePick, { flipSpike, SpikeSwitch } from "@/components/SpikePick";
 import { zoneTiles } from "@/lib/climate";
@@ -775,6 +777,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
         </div>
         <p className="caption">One window for events, news, earthquakes and storms on every map on this page. Older items in the window are fainter.</p>
       </div>
+            </Fold>
+          )}
+          {panel.layers.includes(FARM_LETTER) && (
+            <Fold title="Crops and animals: what to show" open={find.startsWith("Crops") || !panel.fa}>
+              <FarmPick token={panel.fa} onChange={(fa) => dispatch({ type: "panel", id: panel.id, patch: { fa } })} />
             </Fold>
           )}
           {panel.layers.includes(CARTO_LETTER) && (

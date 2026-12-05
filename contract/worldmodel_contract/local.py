@@ -276,6 +276,7 @@ SETTINGS: dict[str, object] = {
     "land_history_fetch": True,          # HYDE cropland and grazing land by country back to 1700 (via Our World in Data, once a year)
     "land_cities_fetch": True,           # GHSL urban centres: people, built-up area and outlines of about 11,000 cities (300 MB once a year)
     "pop_grid_fetch": True,              # GHSL population grid: people in every 1 km square, added up for the map's Population grid layer (a few hundred MB once a year)
+    "farm_grid_fetch": True,             # MapSPAM 2020 crop land + FAO GLW 4 farm animals in 10 km squares, for the map's Crops and animals layer (about 140 MB once a year)
     "land_trees_fetch": True,            # Global Forest Watch tree cover and loss by country; council tree lists (contract land.py COUNCILS)
     "council_trees_overseas": True,      # also Sydney, Melbourne and New York's tree lists (about 900,000 trees)
     "land_nz_fetch": True,               # read the NZ Land Cover Database and MPI forestry files you save by hand
