@@ -2335,6 +2335,17 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .route-why { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 .route-why > div { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; color: var(--ink-2); }
 .route-why b { display: block; color: var(--ink); margin-bottom: 2px; }
+.route-research { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.route-research > div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.route-research p { margin: 4px 0 0; color: var(--ink-2); }
+.route-research .ok { color: var(--good, #1a7f4b); font-weight: 600; }
+.route-research .warn { color: var(--bad, #b54a2c); font-weight: 600; }
+.route-ready { display: flex; gap: 2px; list-style: none; padding: 0; margin: 6px 0 2px; font-size: 11px; }
+.route-ready li { flex: 1; text-align: center; padding: 2px 0; background: var(--surface-2); color: var(--ink-3); }
+.route-ready li:first-child { border-radius: 4px 0 0 4px; }
+.route-ready li:last-child { border-radius: 0 4px 4px 0; }
+.route-ready li.past { background: color-mix(in srgb, var(--accent, #2b6cb0) 25%, var(--surface-2)); color: var(--ink-2); }
+.route-ready li.on { background: var(--accent, #2b6cb0); color: #fff; font-weight: 600; }
 .route-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
 .route-tiles > div { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; color: var(--ink-2); }
 .route-tiles b { display: block; color: var(--ink); font-size: 1.02rem; margin-bottom: 2px; }

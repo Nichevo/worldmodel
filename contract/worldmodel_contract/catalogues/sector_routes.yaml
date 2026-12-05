@@ -29,7 +29,10 @@
 #   links     dashed lines where one route feeds another: {from: route.step, to: route.step, text}
 #             (steps counted from 1)
 #   why       short "why the route matters" points {title, text}
-#   coming    newer ways not yet at scale
+#   coming    newer ways not yet at scale, in one line (shown only when there is no research list)
+#   research  methods still being researched: [{name, aka, ready: lab|pilot|demo|early (first full-size
+#             plants), line (what it is), promise (what it would fix), catch (what holds it back),
+#             who (who is working on it), when (optional)}]
 #   sources   where the figures come from
 #   before    what has to be in place first: {title, tiles: [{big, text}]}
 #   machines  the machines it needs: {title, sizes (column labels, optional), rows: [{name, sub,
@@ -171,6 +174,9 @@ copper:
     New leaching methods (helper chemicals or bacteria) aim to dissolve chalcopyrite too, so
     leaching could take ore that today must be smelted. First commercial trials are running in
     Arizona and Chile.
+  research:
+  - {name: "Leaching chalcopyrite", aka: "helper chemicals or microbes", ready: early, line: "Heap leaching that can dissolve chalcopyrite, the main copper ore, which today has to be smelted.", promise: "Copper plate straight from the mine, with no smelter or concentrate to ship, and from low-grade ore and old waste piles.", catch: "Heaps take months to years; how much copper comes out is still being proven at full size.", who: "Rio Tinto's Nuton made first copper at Johnson Camp, Arizona in December 2025; Jetti Resources at Pinto Valley; trials by BHP and Codelco in Chile"}
+  - {name: "Hydrogen in refining furnaces", ready: pilot, line: "Use hydrogen instead of natural gas or oil to take the last oxygen out of copper before it is cast into anodes.", promise: "Cuts the fossil fuel used in the smelter's last step.", catch: "Needs cheap clean hydrogen; only a small part of the smelter's CO₂.", who: "Aurubis tested it in Hamburg from 2021"}
   sources: International Copper Study Group; International Copper Association life-cycle data; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
 
 steel:
@@ -299,6 +305,11 @@ steel:
       - {c: NZL, split: [100, 0], note: "Glenbrook ironsand kilns and oxygen steelmaking; an arc furnace is due"}
     source: "Rough shares by process from worldsteel (World Steel in Figures 2025); hand-checked."
   coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
+  research:
+  - {name: "Hydrogen direct reduction", aka: "green steel", ready: demo, line: "Take the oxygen out of iron ore pellets with hydrogen instead of coke, then melt the iron in an electric furnace.", promise: "Cuts CO₂ by up to 90–95% when the hydrogen and power are clean.", catch: "Needs huge amounts of cheap clean electricity and high-grade ore; steel costs about 20–30% more.", who: "Hybrit (SSAB, LKAB, Vattenfall) pilot since 2021; Stegra's first large plant at Boden, Sweden aims to start in 2026 after funding delays"}
+  - {name: "Molten oxide electrolysis", ready: pilot, line: "Run electricity through molten iron ore at about 1,600 °C; liquid iron collects at the bottom and oxygen bubbles off.", promise: "No coal and no hydrogen: just clean power.", catch: "Electrodes have to survive the heat; scaling up is years away.", who: "Boston Metal (US and Brazil)"}
+  - {name: "Low-temperature iron electrowinning", ready: pilot, line: "Dissolve iron ore and plate pure iron out of the liquid with electricity at about 60 °C.", promise: "Can use lower-grade ore and run on and off with wind and solar.", catch: "Very new; much electricity per tonne.", who: "Electra (US); ArcelorMittal's Siderwin project"}
+  - {name: "Capturing blast furnace CO₂", ready: demo, line: "Keep the blast furnace but catch its CO₂ for storage, or turn the gas into ethanol.", promise: "Uses existing plants.", catch: "Costly and catches only part of the CO₂.", who: "ArcelorMittal at Dunkirk (3D project) and Ghent (Steelanol)"}
   sources: worldsteel (World Steel in Figures 2025, sustainability indicators); IEA Iron and Steel Technology Roadmap; EU reference document on best available techniques for iron and steel.
 
 aluminium:
@@ -378,6 +389,9 @@ aluminium:
     - {title: Recycling saves 95%, text: "Few materials save so much from recycling, which is why aluminium scrap is valuable."}
     - {title: Two places to be squeezed, text: "Guinea and Australia dig most bauxite and China refines over half the alumina."}
   coming: "Inert anodes that give off oxygen instead of CO₂ (trial pots in Canada), and carbon capture at alumina refineries."
+  research:
+  - {name: "Inert anodes", ready: demo, line: "Anodes that do not burn away, so the smelter gives off oxygen instead of CO₂.", promise: "Removes the smelter's own CO₂ and the anode plant.", catch: "Anode life and cost; old smelters need rebuilding.", who: "ELYSIS (Alcoa and Rio Tinto) ran a commercial-size cell at Alma, Quebec in 2025; Rusal tests its own"}
+  - {name: "Clean heat for alumina refineries", aka: "hydrogen or electric calcination", ready: pilot, line: "Dry and roast alumina with hydrogen or electricity instead of gas or coal.", promise: "Alumina refining is about a fifth of aluminium's CO₂.", catch: "Needs cheap clean hydrogen or power.", who: "Rio Tinto's hydrogen calcination pilot at Yarwun, Queensland; Alcoa's electric trials in Western Australia"}
   sources: International Aluminium Institute; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
 
 nickel:
@@ -503,6 +517,8 @@ nickel:
       - {c: NCL, split: [60, 40, 0]}
     source: Rough shares from the International Nickel Study Group, USGS and company figures; hand-checked.
   coming: "Plants powered by renewables instead of captive coal, dry-stacked tailings, and new acid-free leaching are at trial."
+  research:
+  - {name: "Processing sea-floor nodules", ready: pilot, line: "Smelt potato-sized nodules from the deep sea floor into nickel, copper, cobalt and manganese.", promise: "No forest cleared, no tailings on land.", catch: "Fierce opposition over sea-floor damage; no commercial mining permit yet.", who: "The Metals Company with PAMCO in Japan"}
   sources: International Nickel Study Group; USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Nickel Institute life-cycle data.
 
 lithium:
@@ -583,6 +599,9 @@ lithium:
     - {title: Water in the desert, text: "Brine flats are in some of the driest places on earth, where water rights are fought over."}
     - {title: Batteries need hydroxide, text: "High-nickel batteries need hydroxide, which hard rock makes more directly."}
   coming: "Direct lithium extraction pulls lithium out of brine with filters or resins in days instead of ponds; the first commercial plants are running in Argentina and China. Lithium from geothermal brine is being tried in Germany, the UK and the US."
+  research:
+  - {name: "Direct lithium extraction", aka: "DLE", ready: early, line: "Pull lithium out of brine with filters, resins or membranes in days instead of drying it in ponds for a year or more.", promise: "Recovers more lithium, uses far less land and starts faster.", catch: "Each brine is different; some methods use a lot of fresh water or chemicals.", who: "Eramet's Centenario plant in Argentina started in 2024; Rio Tinto in Argentina; several plants in China"}
+  - {name: "Lithium from geothermal water", ready: demo, line: "Take lithium out of hot water pumped up for geothermal power, then pump the water back down.", promise: "Lithium with clean heat and power on the same site, in Europe and the US.", catch: "Scaling and corrosive brines; small amounts per well.", who: "Vulcan Energy (Upper Rhine, Germany), Cornish Lithium (UK), Salton Sea projects (US)"}
   sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Columbia Center on Global Energy Policy lithium fact sheet; IISD commodity profile (2026).
 
 # ----------------------------------------------------------------------------- mining
@@ -676,6 +695,10 @@ copper/mining:
   why:
     - {title: Lead times are long, text: "A price jump today brings little new copper for a decade, which is why copper prices can stay high for years."}
     - {title: Grades are falling, text: "Older mines dig more rock for the same copper each year, using more diesel, power and water."}
+  research:
+  - {name: "In-place leaching", aka: "in-situ recovery", ready: early, line: "Pump a weak acid through the ore underground and pump the copper-rich liquid back up, with no pit and no waste rock.", promise: "No open pit, far less waste, dust and diesel.", catch: "Groundwater has to be protected; only some ore bodies let liquid through.", who: "Florence Copper (Taseko) in Arizona is starting the first big commercial well field"}
+  - {name: "Electric haul trucks", aka: "battery and trolley trucks", ready: demo, line: "Replace diesel in the giant haul trucks with batteries, or overhead lines on the ramps.", promise: "Diesel is most of a mine's own CO₂.", catch: "Huge batteries and fast charging; trucks cost more.", who: "BHP and Rio Tinto with Caterpillar and Komatsu; trolley lines at Boliden's Aitik mine in Sweden"}
+  - {name: "Coarse particle flotation", ready: early, line: "Float the ore at a coarser grind, so less rock has to be ground fine.", promise: "Saves grinding power, the biggest energy use at a mine, and water.", catch: "Adds a step; works better on some ores than others.", who: "Eriez HydroFloat at Newmont's Cadia mine and others"}
   sources: "S&P Global (discovery to production times); International Copper Study Group; USGS; company reports."
 
 steel/mining:
@@ -745,6 +768,9 @@ steel/mining:
     rows:
       - {name: Haul trucks and shovels, does: "Dig and move the ore", makers: "Caterpillar, Komatsu, Liebherr, Hitachi", price: "US$5–30 m", hard: [low, "Several makers"]}
       - {name: Driverless trains, does: "Carry ore to the port", makers: "Wabtec (US), CRRC (China)", price: "US$5–10 m per locomotive", hard: [low, "Several makers"]}
+  research:
+  - {name: "Electric smelting of lower-grade ore", aka: "electric smelting furnace", ready: pilot, line: "Melt hydrogen-reduced iron from lower-grade Australian ore in an electric furnace that removes the impurities.", promise: "Most ore is too impure for hydrogen steel; this would let the Pilbara's ore be used.", catch: "Needs lots of clean power; first pilot still being built.", who: "NeoSmelt (BHP, Rio Tinto, BlueScope, Woodside) in Western Australia"}
+  - {name: "Battery haul trucks and trains", ready: demo, line: "Replace diesel in mine trucks and ore trains with batteries charged from wind and solar.", promise: "Diesel is most of an iron ore mine's CO₂.", catch: "Huge batteries and charging; trucks cost more.", who: "Fortescue with Liebherr; Rio Tinto and BHP"}
   sources: USGS; worldsteel; company reports.
 
 aluminium/mining:
@@ -786,6 +812,8 @@ aluminium/mining:
     tiles:
       - {big: "A port and roads", text: "most bauxite is shipped; Guinea's boom needed new river and sea ports"}
       - {big: "Land and consent", text: "mines spread over large areas, so land rights and moving villages are the main issues"}
+  research:
+  - {name: "Using red mud", aka: "bauxite residue", ready: pilot, line: "Recover iron, scandium or cement material from the red mud left by alumina refineries.", promise: "Over 150 million tonnes a year piles up in dams.", catch: "It is strongly alkaline and comes in huge volumes.", who: "EU research projects; refineries in India and China"}
   sources: International Aluminium Institute; USGS.
 
 nickel/mining:
@@ -848,6 +876,10 @@ nickel/mining:
       - {big: "2–3 years", text: "for a laterite mine feeding an Indonesian smelter park: very fast by mining standards"}
       - {big: "10–20 years", text: "for a new deep sulfide mine"}
       - {big: Coal power, text: "Indonesia's smelter parks are built with their own coal power stations"}
+  research:
+  - {name: "Farming nickel with plants", aka: "agromining", ready: pilot, line: "Grow plants that pull nickel out of poor soils, then harvest and burn them to a nickel-rich ash.", promise: "Uses land no good for food and cleans it up.", catch: "Small amounts; slow.", who: "Trials in Albania, Greece and Sabah, Malaysia"}
+  - {name: "Locking CO₂ in mine waste", aka: "carbon mineralisation", ready: pilot, line: "Nickel tailings react with CO₂ in the air and lock it into rock; mines try to speed this up.", promise: "Could make some mines carbon neutral.", catch: "Slow, and hard to measure.", who: "BHP at Mount Keith (Western Australia); Canadian research"}
+  - {name: "Collecting sea-floor nodules", ready: demo, line: "Vacuum nodules from about 4–5 km down with a robot collector.", promise: "A large new source of nickel and cobalt.", catch: "Damage to little-known sea life; global rules not agreed.", who: "The Metals Company ran a collector trial in 2022 and applied for a US permit in 2025"}
   sources: International Nickel Study Group; USGS; company reports.
 
 lithium/mining:
@@ -916,6 +948,9 @@ lithium/mining:
       - {c: BRA, split: [100, 0]}
       - {c: CAN, split: [100, 0]}
     source: Rough shares from USGS and the IEA; hand-checked.
+  research:
+  - {name: "Lithium from clay", ready: demo, line: "Dig soft lithium-bearing clay and leach it with acid.", promise: "Large deposits in Nevada, outside the usual countries.", catch: "Needs lots of acid; no full plant running yet.", who: "Lithium Americas' Thacker Pass, Nevada, under construction (with General Motors)"}
+  - {name: "Oilfield brine", ready: demo, line: "Use the salty water from old oilfields, with direct extraction.", promise: "Uses existing wells and pipes.", catch: "Lower lithium content; still proving the costs.", who: "ExxonMobil, and Standard Lithium with Equinor, in the Smackover formation (Arkansas)"}
   sources: USGS; IEA Global Critical Minerals Outlook.
 
 # ----------------------------------------------------------------------------- chips
@@ -1050,6 +1085,11 @@ semiconductors:
       - {c: USA, split: [70, 20, 10], note: "Intel, and TSMC and Samsung in Arizona and Texas"}
       - {c: JPN, split: [90, 10, 0], note: "Rapidus plans 2 nm"}
     source: "Very rough shares of each country's wafer capacity, from SIA/BCG and SEMI summaries; hand-checked."
+  research:
+  - {name: "High-NA EUV", ready: early, line: "A newer EUV scanner with a bigger lens opening that prints finer lines in one pass.", promise: "Fewer passes for chips below 2 nm.", catch: "About US$400 million each; prints a smaller area at a time.", who: "ASML; Intel got the first ones, TSMC and Samsung are testing"}
+  - {name: "Nanoimprint", ready: demo, line: "Stamp the pattern into the resist with a mould instead of printing it with light.", promise: "Much cheaper and less power-hungry than EUV.", catch: "Defects from the stamp; so far mainly for memory.", who: "Canon (sells the tools), Kioxia"}
+  - {name: "China's own EUV", ready: pilot, line: "China is trying to build its own EUV machines because it cannot buy them.", promise: "Leading-edge chips without ASML.", catch: "Optics and light source are extremely hard; production is years away.", who: "Reported prototypes linked to Huawei and Chinese research institutes"}
+  - {name: "2D-material transistors", ready: lab, line: "Channels made of sheets a few atoms thick (such as molybdenum disulfide) instead of silicon.", promise: "Keep shrinking past the limits of silicon.", catch: "Hard to grow perfect sheets on a whole wafer.", who: "TSMC, Intel, imec and university labs"}
   sources: ASML; TechInsights; CSET; SIA and Boston Consulting Group; company reports.
 
 # ----------------------------------------------------------------------------- power grid equipment
@@ -1149,6 +1189,10 @@ power_grid:
     - {title: A few mills, text: "Grain-oriented steel and on-load tap changers come from a handful of firms, so one plant problem ripples worldwide."}
     - {title: Wasted power, text: "Transformers waste a few percent of all the electricity made; better cores cut that."}
   coming: "Solid-state transformers, built from power electronics instead of a big iron core, are being trialled for fast chargers and data centres. Some utilities now keep shared stockpiles of spare large transformers."
+  research:
+  - {name: "Solid-state transformers", ready: pilot, line: "Power electronics replace the big iron core, changing voltage at high frequency.", promise: "Much smaller and lighter, can control power flow and give DC for chargers and data centres.", catch: "Costs more, and lifetimes are unproven next to 40-year oil units.", who: "Hitachi Energy, start-ups such as Amperesand and DG Matrix, university labs"}
+  - {name: "Superconducting cables", ready: demo, line: "Cables cooled with liquid nitrogen carry several times the power with almost no loss.", promise: "More power through narrow city tunnels.", catch: "Cooling systems and cost.", who: "Nexans; Munich's SuperLink project; short links in Chicago, Shanghai and Seoul"}
+  - {name: "Standard designs built ahead", ready: early, line: "Utilities agree a few standard large transformer designs so factories can build before orders and keep spares.", promise: "Cuts the years-long wait.", catch: "Each grid is a little different.", who: "US Department of Energy and utilities; European grid operators"}
   sources: IEA (Building the Future Transmission Grid, 2025); Wood Mackenzie; US Department of Energy transformer supply chain study (2022) and NREL; company reports.
   before:
     title: What getting a big transformer takes
@@ -1292,6 +1336,11 @@ chemicals:
     - {title: Refineries make propylene too, text: "Refinery catalytic crackers make about a quarter to a third of propylene as a side product."}
     - {title: Hard to clean up, text: "Crackers need very high heat; electric furnaces are only at pilot scale."}
   coming: "Electric cracker furnaces (BASF, SABIC and Linde pilot in Germany), plastics made from plant-based ethanol (Braskem in Brazil), and chemical recycling of plastic waste back into naphtha."
+  research:
+  - {name: "Electric cracker furnaces", ready: demo, line: "Heat the cracker tubes with electricity instead of burning gas.", promise: "Could cut a cracker's CO₂ by about 90% on clean power.", catch: "Needs very large, steady clean power.", who: "BASF, SABIC and Linde demo at Ludwigshafen, Germany, since 2024"}
+  - {name: "Plant-based ethylene", ready: early, line: "Make ethylene from sugarcane ethanol.", promise: "Plastic from plants instead of oil.", catch: "Costs more; uses farm land.", who: "Braskem in Brazil since 2010, expanding"}
+  - {name: "Recycling plastic back to chemicals", aka: "pyrolysis", ready: early, line: "Heat mixed plastic waste without air to make an oil that crackers can use again.", promise: "Uses plastic that cannot be recycled mechanically.", catch: "Low yields, high energy; critics say much ends up as fuel.", who: "Many small plants in Europe, the US and Asia (Shell, ExxonMobil, Plastic Energy)"}
+  - {name: "Methanol from CO₂", ready: early, line: "Make methanol from captured CO₂ and hydrogen.", promise: "Turns waste CO₂ into a chemical and ship fuel.", catch: "Needs cheap clean hydrogen.", who: "Carbon Recycling International (Iceland, China)"}
   sources: IEA (The Future of Petrochemicals); IEA ETP; Chinese industry reports; company reports.
   countries:
     title: "Who feeds crackers with what: ethylene"
@@ -1420,6 +1469,11 @@ hydrogen:
     - {title: Many plans, few plants, text: "The IEA counts hundreds of announced clean hydrogen projects, but only a few percent had reached a final decision by 2024."}
     - {title: New Zealand, text: "Ballance's Kapuni plant makes ammonia and urea from Taranaki gas, and Methanex reforms Taranaki gas into methanol."}
   coming: "Natural (\"white\") hydrogen found underground in Mali, France and the US; methane pyrolysis (makes solid carbon, not CO₂); larger, cheaper Chinese electrolysers."
+  research:
+  - {name: "Methane pyrolysis", aka: "turquoise hydrogen", ready: early, line: "Split natural gas into hydrogen and solid carbon with heat or plasma, with no CO₂.", promise: "Solid carbon is easy to store or sell (carbon black, graphite).", catch: "Far more carbon than markets can take; still costly.", who: "Monolith (Nebraska, US), Hazer (Australia), BASF pilot"}
+  - {name: "Natural hydrogen", aka: "white or gold hydrogen", ready: pilot, line: "Hydrogen found underground, made by rocks reacting with water.", promise: "Could be very cheap if big deposits exist.", catch: "Nobody yet knows how much there is or how fast it refills.", who: "A well in Mali has powered a village since 2012; exploration in France, the US and Australia"}
+  - {name: "Solid oxide electrolysis", ready: demo, line: "Electrolysers that run hot (about 700–850 °C) and use waste heat.", promise: "About a quarter less electricity than normal electrolysers.", catch: "Cells wear out faster.", who: "Topsoe, Bloom Energy, Sunfire"}
+  - {name: "Sunlight straight to hydrogen", aka: "photocatalysis", ready: lab, line: "Panels coated with catalysts that split water directly in sunlight.", promise: "No electricity or electrolyser needed.", catch: "Low efficiency; safety of mixed hydrogen and oxygen.", who: "University labs in Japan, Europe and the US"}
   sources: IEA Global Hydrogen Review 2024; Hydrogen Council; IRENA; company reports.
   countries:
     title: "Who makes hydrogen which way"
@@ -1500,6 +1554,9 @@ magnesium:
     - {title: One county, text: "Fugu in Shaanxi makes about half the world's magnesium; power cuts there in 2021 tripled prices and threatened European aluminium makers."}
     - {title: Aluminium needs it, text: "Can and car aluminium alloys use a little magnesium, so aluminium plants feel any shortage."}
   coming: "New electrolytic and thermal plants are planned in Australia, Canada and the US, often using mine waste or serpentine."
+  research:
+  - {name: "Carbothermal with fast cooling", ready: pilot, line: "Heat magnesia with carbon and freeze the vapour supersonically so it does not turn back.", promise: "Much less energy and CO₂ than the Pidgeon process.", catch: "Still at pilot size.", who: "CSIRO's MagSonic (Australia)"}
+  - {name: "New electrolysis from brine", ready: pilot, line: "Modern cells that make magnesium from seawater or salt-lake brine with clean power.", promise: "Low-CO₂ magnesium outside China.", catch: "Must compete with cheap Chinese metal.", who: "Magrathea (US) and others"}
   sources: USGS Mineral Commodity Summaries; International Magnesium Association; EU critical raw materials studies.
 
 molybdenum:
@@ -1622,6 +1679,9 @@ chromium:
   why:
     - {title: Power cuts in South Africa, text: "Eskom power cuts and rising tariffs have closed many South African furnaces, so more raw ore is shipped to China."}
     - {title: Stainless steel, text: "Each tonne of stainless steel has about 18% chromium; there is no replacement."}
+  research:
+  - {name: "Biocarbon instead of coke", ready: pilot, line: "Use charcoal from wood waste as the reducing agent in ferrochrome furnaces.", promise: "Cuts the coke-related CO₂.", catch: "Charcoal is weaker and costlier.", who: "Furnace operators and research groups in Finland, Norway and South Africa"}
+  - {name: "Hydrogen pre-reduction", ready: lab, line: "Take part of the oxygen out of chromite with hydrogen before the furnace.", promise: "Less electricity and coke.", catch: "Chromite is hard to reduce with hydrogen.", who: "University and Mintek research (South Africa)"}
   sources: USGS Mineral Commodity Summaries; International Chromium Development Association; Outotec (Metso) technical papers.
 
 vanadium:
@@ -1968,4 +2028,745 @@ helium:
   why:
     - {title: Few sources, text: "The US, Qatar and Russia supply most of it; plant outages caused shortages in 2012, 2019 and 2022."}
     - {title: MRI scanners, text: "MRI magnets are cooled with liquid helium; newer scanners need far less."}
+  research:
+  - {name: "Helium without natural gas", ready: early, line: "Fields where helium comes with nitrogen or CO₂ rather than methane, explored just for helium.", promise: "New supply not tied to gas or LNG plants.", catch: "Small, and exploration is a gamble.", who: "Small plants in Saskatchewan (Canada); exploration in Tanzania and the US"}
   sources: USGS Mineral Commodity Summaries; company reports.
+
+# ----------------------------------------------------------------------------- oil
+oil:
+  at: refined_products
+  verb: refine
+  title: Ways of refining oil
+  summary: >-
+    Every refinery first boils crude oil and splits it by boiling point. A simple refinery
+    stops there, so a lot of heavy fuel oil is left. Most refineries then crack the heavy part
+    with heat and a catalyst into more petrol and diesel. The most complex ones also coke or
+    hydrocrack the very bottom of the barrel, so almost nothing heavy is left and they can buy
+    cheaper, heavier crude.
+  per: tonne of crude
+  result: {name: "Petrol, diesel, jet fuel", note: and other products}
+  then: {name: Fuel oil and asphalt, note: ""}
+  needs: {light: Light products made, crude: Crude it can take, cost: Cost to build, energy: Energy used, ghg: Greenhouse gas}
+  list:
+    - id: simple
+      name: Simple refinery
+      aka: topping or hydroskimming
+      colour: 3
+      line: Boil and split the crude, clean out sulfur, and upgrade some petrol; the heavy third is sold as fuel oil.
+      share: small
+      share_of: of world refining
+      needs:
+        light: {rate: 2, say: "about half to two thirds light products", num: ""}
+        crude: {rate: 1, say: "needs light, sweet crude", num: ""}
+        cost: {rate: 1, say: low, num: "Nelson complexity ~2–4"}
+        energy: {rate: 1, say: low, num: "~3–4% of the crude burned"}
+        ghg: {rate: 1, say: low, num: "~0.15–0.2 t CO₂ per tonne"}
+      facts:
+        start: Light, low-sulfur crude
+        gives: "Lots of heavy fuel oil, worth less than crude"
+        where: "Older and smaller plants in Africa, Asia and islands"
+      good: ["Cheap to build and run"]
+      bad: ["Fuel oil sells below crude", "Needs costly light crude", "Many have closed"]
+      end: result
+      steps:
+        - {name: Distil, note: "~350 °C", what: "Crude is heated and fed into a tall column; gases rise to the top, petrol and diesel come off in the middle, heavy oil sinks."}
+        - {name: Treat, note: remove sulfur, what: "Hydrogen strips sulfur out of diesel and petrol."}
+        - {name: Reform, note: better petrol, what: "A catalyst reshapes naphtha into high-octane petrol, giving off hydrogen.", out: "Petrol, diesel, jet fuel and much fuel oil."}
+    - id: cracking
+      name: Cracking refinery
+      aka: catalytic cracking (FCC)
+      colour: 2
+      line: Add a catalytic cracker that breaks the heavy gas oil into petrol and diesel.
+      share: about half
+      share_of: of world refining capacity
+      needs:
+        light: {rate: 4, say: "about three quarters light products", num: ""}
+        crude: {rate: 3, say: medium and heavier crudes, num: ""}
+        cost: {rate: 3, say: medium, num: "complexity ~6–9"}
+        energy: {rate: 3, say: medium, num: "~5–7% of the crude burned"}
+        ghg: {rate: 3, say: medium, num: "~0.25–0.35 t CO₂ per tonne"}
+      facts:
+        start: Most crudes
+        gives: Propylene and LPG
+        where: "US, Europe, Asia; most refineries in the world"
+      good: ["Much more petrol and diesel", "Takes cheaper crude"]
+      bad: ["Still leaves some heavy oil", "Costlier to run"]
+      end: result
+      steps:
+        - {name: Distil, note: and vacuum column}
+        - {name: Cat cracker, note: "~500 °C, catalyst", what: "Heavy gas oil meets a hot powdered catalyst that breaks the long molecules into petrol-sized ones.", out: "Petrol, LPG and propylene."}
+        - {name: Treat and blend, note: to spec}
+    - id: deep
+      name: Deep conversion
+      aka: coking and hydrocracking
+      colour: 1
+      line: Also coke or hydrocrack the very bottom of the barrel, so almost nothing heavy is left.
+      share: "most new"
+      share_of: refineries (Asia and the Middle East)
+      needs:
+        light: {rate: 5, say: "about nine tenths light products", num: ""}
+        crude: {rate: 5, say: "heavy, sour, cheaper crude", num: "", tone: good}
+        cost: {rate: 5, say: high, num: "complexity ~10–14+"}
+        energy: {rate: 4, say: high, num: "~7–10% of the crude burned"}
+        ghg: {rate: 4, say: higher per tonne, num: "~0.35–0.5 t CO₂ per tonne"}
+      facts:
+        start: Heavy, high-sulfur crude from Canada, Venezuela, the Middle East
+        gives: Petroleum coke (burned or used for anodes)
+        where: "US Gulf Coast, India (Jamnagar), China, the Middle East"
+      good: ["Most fuel from each barrel", "Buys cheaper heavy crude"]
+      bad: ["Very costly to build", "More CO₂ per tonne", "Petroleum coke to get rid of"]
+      end: result
+      steps:
+        - {name: Distil, note: and vacuum column}
+        - {name: Coker or hydrocracker, note: the bottom of the barrel, what: "A coker bakes the heaviest residue until it splits into lighter oils and solid coke; a hydrocracker uses hydrogen at high pressure to make clean diesel and jet fuel."}
+        - {name: Treat and blend, note: to spec}
+  why:
+    - {title: New Zealand imports it all, text: "Marsden Point stopped refining in 2022, so New Zealand now imports all its petrol, diesel and jet fuel, mostly from Singapore, South Korea and Japan."}
+    - {title: Refining moved east, text: "Big new refineries are in China, India and the Middle East; Europe, Australia and Japan have closed many."}
+    - {title: Diesel and jet tight, text: "Closures and Russian sanctions made diesel and jet fuel prices swing more than crude."}
+  research:
+    - {name: "Crude straight to chemicals", ready: early, line: "Refineries built to turn most of the crude into plastics feedstocks instead of fuel.", promise: "Keeps refineries useful as fuel use falls.", catch: "Very costly; needs big plastics demand.", who: "Hengli and Zhejiang Petrochemical in China; Aramco and SABIC"}
+    - {name: "Renewable diesel and jet fuel", aka: "HVO and SAF", ready: early, line: "Hydrotreat waste fats and vegetable oils into diesel and jet fuel, often in converted refineries.", promise: "Fuel that works in today's engines with much less CO₂.", catch: "Not enough waste oil; costs two to three times fossil fuel.", who: "Neste (Finland, Singapore), many converted US and European refineries"}
+    - {name: "E-fuels", aka: "synthetic fuels", ready: demo, line: "Make petrol, diesel or jet fuel from captured CO₂ and clean hydrogen.", promise: "Near-zero CO₂ fuel for planes and ships.", catch: "Very costly: several times fossil fuel.", who: "HIF Global (Haru Oni, Chile), Infinium, Norsk e-Fuel"}
+  sources: IEA Oil; Energy Institute Statistical Review; company reports; MBIE (New Zealand fuel imports).
+
+oil/mining:
+  at: crude_oil
+  verb: get
+  title: Ways of getting crude oil
+  summary: >-
+    Most oil still comes from ordinary wells on land, where the oil flows up under its own
+    pressure at first. About a quarter comes from under the sea, some from wells kilometres
+    deep. US shale oil is squeezed out of tight rock by fracking, and Canada digs or steams
+    bitumen out of oil sands. Each has very different costs, CO₂ and time to start.
+  per: barrel of oil
+  result: {name: Crude oil, note: by pipe or tanker}
+  needs: {cost: Cost to produce, start: Time to start, ghg: Greenhouse gas, water: Water, land: Land disturbed}
+  list:
+    - id: onshore
+      name: Conventional wells on land
+      aka: onshore
+      colour: 2
+      line: Drill into porous rock where oil has gathered; it flows up at first, then water or gas is pumped in to push more out.
+      share: "~55%"
+      share_of: of world oil
+      needs:
+        cost: {rate: 1, say: "lowest in the Middle East", num: "~US$5–30 a barrel", tone: good}
+        start: {rate: 3, say: a few years, num: "2–5 years"}
+        ghg: {rate: 2, say: "low to medium, more if gas is flared", num: ""}
+        water: {rate: 3, say: "water pumped in as fields age", num: ""}
+        land: {rate: 2, say: "wells, pipes and roads", num: ""}
+      facts:
+        recovered: "About 30–40% of the oil in place, more with pumped gas or CO₂"
+        where: "Saudi Arabia, Iraq, Russia, Iran, Kuwait, the UAE"
+      good: ["Cheapest oil in the world", "Big fields last decades"]
+      bad: ["Flaring of gas", "Most is in a few countries"]
+      end: result
+      steps:
+        - {name: Find, note: seismic surveys, what: "Sound waves bounced off the rock layers show where oil may be trapped; test wells confirm it."}
+        - {name: Drill, note: "1–4 km down"}
+        - {name: Produce, note: flows up, what: "Pressure pushes oil up the well; later, water or gas is pumped in to keep it flowing.", watch: "Gas that comes up with the oil is often flared where there is no pipe."}
+    - id: offshore
+      name: Under the sea
+      aka: offshore, shallow and deep water
+      colour: 1
+      line: Drill from platforms or floating ships, in water from a few metres to over 2 km deep.
+      share: "~28%"
+      share_of: of world oil
+      needs:
+        cost: {rate: 3, say: "medium; deep water costs more", num: "~US$25–50 a barrel"}
+        start: {rate: 5, say: "slow: big projects take years", num: "5–10 years"}
+        ghg: {rate: 2, say: "low per barrel in big fields", num: ""}
+        water: {rate: 1, say: none from land, num: ""}
+        land: {rate: 1, say: none, num: ""}
+      facts:
+        where: "Brazil, Norway, the Gulf of Mexico, Guyana, the Gulf, West Africa"
+      good: ["Huge new finds (Brazil, Guyana)", "Low CO₂ per barrel"]
+      bad: ["Costly and slow to start", "Spills are hard to stop (Deepwater Horizon, 2010)"]
+      end: result
+      steps:
+        - {name: Survey, note: from ships}
+        - {name: Drill, note: from a rig or ship}
+        - {name: Platform or FPSO, note: floating production, what: "A fixed platform or a floating ship processes the oil and loads it onto tankers or into pipes."}
+    - id: shale
+      name: Shale oil
+      aka: tight oil, fracking
+      colour: 4
+      line: Drill down then sideways through tight rock, and crack it with high-pressure water and sand so oil can flow.
+      share: "~11%"
+      share_of: of world oil, mostly the US
+      needs:
+        cost: {rate: 3, say: medium, num: "~US$40–65 a barrel"}
+        start: {rate: 1, say: "fast: months", num: "~6 months", tone: good}
+        ghg: {rate: 3, say: "medium; methane leaks", num: ""}
+        water: {rate: 4, say: "lots of water per well", num: ""}
+        land: {rate: 4, say: "many well pads and roads", num: ""}
+      facts:
+        recovered: "Under 10% of the oil in place"
+        where: "US (Permian, Bakken, Eagle Ford), Argentina (Vaca Muerta)"
+      good: ["Fast to start and stop", "Made the US the biggest producer"]
+      bad: ["Wells decline fast: constant drilling", "Water, earthquakes and methane"]
+      end: result
+      steps:
+        - {name: Drill, note: "2–3 km sideways"}
+        - {name: Frack, note: water and sand, what: "Water, sand and chemicals are pumped in at high pressure to crack the rock; sand keeps the cracks open."}
+        - {name: Produce, note: falls fast, what: "Output can drop by two thirds in the first year, so new wells are always needed."}
+    - id: oil_sands
+      name: Oil sands
+      aka: bitumen, mining or steam
+      colour: 3
+      line: Dig up sand soaked with bitumen, or melt it underground with steam, then upgrade or dilute it.
+      share: "~4%"
+      share_of: of world oil, Canada
+      needs:
+        cost: {rate: 4, say: high to start, num: "~US$45–60 a barrel"}
+        start: {rate: 5, say: slow, num: "5–10 years"}
+        ghg: {rate: 5, say: "high: lots of gas burned for steam", num: ""}
+        water: {rate: 4, say: high, num: ""}
+        land: {rate: 5, say: "huge pits and tailings ponds", num: ""}
+      facts:
+        where: "Alberta (Canada); Venezuela's Orinoco is similar"
+      good: ["Very large, steady output for decades"]
+      bad: ["Most CO₂ per barrel", "Tailings ponds and cleared forest"]
+      end: result
+      steps:
+        - {name: Mine or steam, note: "pits or wells", what: "Shallow sands are dug by giant shovels; deeper ones are heated with steam so the bitumen flows to a well."}
+        - {name: Separate, note: hot water}
+        - {name: Upgrade or dilute, note: to pipe it}
+  countries:
+    title: "Who gets oil which way"
+    year: 2024
+    parts: [{name: "Wells on land", colour: 2}, {name: Under the sea, colour: 1}, {name: Shale, colour: 4}, {name: Oil sands, colour: 3}]
+    world: [57, 28, 11, 4]
+    rows:
+      - {c: USA, split: [15, 15, 70, 0], note: "shale is most of it"}
+      - {c: SAU, split: [80, 20, 0, 0]}
+      - {c: RUS, split: [95, 3, 2, 0]}
+      - {c: CAN, split: [15, 5, 15, 65], note: "mostly oil sands"}
+      - {c: BRA, split: [3, 97, 0, 0], note: "deep-water fields under the salt"}
+      - {c: NOR, split: [0, 100, 0, 0]}
+      - {c: ARG, split: [40, 0, 60, 0], note: "Vaca Muerta shale"}
+    source: "Very rough shares from EIA, IEA and national data; hand-checked."
+  research:
+    - {name: "Electric platforms", ready: early, line: "Power offshore platforms from the shore grid or wind instead of burning gas on board.", promise: "Cuts most of a platform's own CO₂.", catch: "Costly cables; uses grid power others need.", who: "Equinor (Johan Sverdrup, Hywind Tampen) in Norway"}
+    - {name: "CO₂ to push out more oil", aka: "CO₂ enhanced recovery", ready: early, line: "Pump captured CO₂ into old fields, where it frees more oil and part of it stays underground.", promise: "More oil from old fields and a use for captured CO₂.", catch: "More oil burned; how much CO₂ stays is debated.", who: "Occidental and others in the Permian (US)"}
+  sources: EIA; IEA Oil; Energy Institute Statistical Review; Rystad Energy summaries.
+
+# ----------------------------------------------------------------------------- gas
+gas:
+  at: natural_gas
+  verb: ship
+  title: Ways of getting gas to users
+  summary: >-
+    Gas is mostly used near where it is found, or sent by pipeline. To cross oceans it must be
+    cooled to −162 °C into a liquid (LNG), shipped in special tankers and turned back into gas.
+    LNG lets buyers choose sellers, but costs much more and uses some of the gas on the way.
+  per: unit of gas delivered
+  result: {name: Gas to users, note: "power, heat, industry"}
+  needs: {cost: Cost to ship, flex: Choice of buyers, energy: Gas used on the way, start: Time to build}
+  list:
+    - id: pipeline
+      name: Pipeline
+      colour: 2
+      line: Pump gas through steel pipes, on land or under the sea, with compressor stations every 100–200 km.
+      share: "~85%"
+      share_of: of gas used
+      needs:
+        cost: {rate: 1, say: "low on land; rises with distance", num: "", tone: good}
+        flex: {rate: 1, say: "locked to one route", num: ""}
+        energy: {rate: 2, say: "a few percent for compressors", num: "~2–5%"}
+        start: {rate: 3, say: years, num: ""}
+      facts:
+        where: "North America, Europe, Russia–China, Central Asia"
+      good: ["Cheapest over land", "Steady supply"]
+      bad: ["Buyer and seller tied together", "Can be cut off or attacked (Nord Stream, 2022)"]
+      end: result
+      steps:
+        - {name: Gas field, note: cleaned}
+        - {name: Pipeline, note: compressors}
+        - {name: Grid, note: to users}
+    - id: lng
+      name: Liquefied natural gas
+      aka: LNG
+      colour: 1
+      line: Chill gas to −162 °C so it shrinks 600 times, ship it in tankers and warm it back to gas.
+      share: "~13%"
+      share_of: of gas used; about half of gas trade
+      needs:
+        cost: {rate: 4, say: high, num: "~US$3–6 per MMBtu on top of the gas"}
+        flex: {rate: 5, say: "ships can go to any buyer", num: "", tone: good}
+        energy: {rate: 4, say: "about a tenth used to chill and ship", num: "~8–12%"}
+        start: {rate: 4, say: "4–6 years for a plant", num: ""}
+      facts:
+        cost: "US$10–30 billion for a large plant"
+        where: "Exported from the US, Qatar, Australia; bought by China, Japan, Korea, Europe"
+      good: ["Any buyer can be reached", "Helped Europe replace Russian pipeline gas"]
+      bad: ["Costly plants and ships", "More CO₂ and methane on the way"]
+      end: result
+      steps:
+        - {name: Gas field, note: cleaned}
+        - {name: Liquefy, note: "−162 °C", what: "Gas is cooled in huge refrigeration trains until it turns liquid.", energy: "About a tenth of the gas is used up."}
+        - {name: Tanker, note: weeks at sea}
+        - {name: Regasify, note: at the port, what: "At the import terminal or a floating unit (FSRU) the liquid is warmed back into gas."}
+  why:
+    - {title: New Zealand uses its own, text: "New Zealand has no gas imports or exports; Taranaki fields are running down, so an LNG import terminal has been studied."}
+    - {title: Europe after 2022, text: "Europe swapped most Russian pipeline gas for LNG from the US and Qatar, at much higher prices."}
+    - {title: Methane leaks, text: "Leaks along the chain can cancel much of gas's climate advantage over coal."}
+  research:
+    - {name: "Floating LNG plants", ready: early, line: "A whole liquefaction plant on a ship moored over the gas field.", promise: "Opens small or far-off fields with no pipe to shore.", catch: "Costly and complex; few built.", who: "Shell's Prelude (Australia), Eni's Coral Sul (Mozambique), Golar"}
+    - {name: "Electric-driven LNG", ready: early, line: "Run the giant refrigeration compressors on grid or renewable power instead of gas turbines.", promise: "Cuts the plant's own CO₂ a lot.", catch: "Needs a big clean power supply.", who: "Equinor's Hammerfest LNG (Norway); new plants in Canada"}
+    - {name: "Biomethane and e-methane", ready: early, line: "Gas from farm and food waste, or made from CO₂ and clean hydrogen, sent through the same pipes.", promise: "Uses existing pipes and boilers.", catch: "Small amounts; e-methane is very costly.", who: "Biogas plants across Europe; Japanese e-methane trials"}
+  sources: IEA Gas Market Report; IGU World LNG Report; Energy Institute Statistical Review; MBIE.
+
+# ----------------------------------------------------------------------------- coal
+coal:
+  at: coal
+  verb: mine
+  title: Ways of mining coal
+  summary: >-
+    Coal near the surface is dug from huge open pits after the rock above is blasted away. Deeper
+    coal is mined underground, mostly by longwall machines that shear a whole face of coal while
+    the roof is held up by moving steel supports. China mines most of the world's coal, mostly
+    underground; India, Indonesia and Australia mostly use open pits.
+  per: tonne of coal
+  result: {name: Coal, note: washed and shipped}
+  then: {name: Coke for steel, note: ""}
+  needs: {cost: Cost, methane: Methane released, safety: Danger to miners, land: Land disturbed}
+  list:
+    - id: surface
+      name: Open pit
+      aka: surface or strip mining
+      colour: 3
+      line: Blast and remove the rock above the coal, dig the coal out, and put the rock back behind.
+      share: "~50%"
+      share_of: of world coal
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        methane: {rate: 2, say: low, num: ""}
+        safety: {rate: 1, say: safer, num: ""}
+        land: {rate: 5, say: "very large areas", num: ""}
+      facts:
+        recovered: "Most of the coal, often 90%+"
+        where: "India, Indonesia, Australia, the US, Russia, Germany (lignite)"
+      good: ["Cheapest and safest", "Gets nearly all the coal"]
+      bad: ["Huge scars to rehabilitate", "Dust; villages moved"]
+      end: result
+      steps:
+        - {name: Strip, note: blast and remove rock}
+        - {name: Dig, note: draglines and shovels}
+        - {name: Wash, note: remove ash, what: "Coal is washed to remove stone and ash before shipping."}
+    - id: underground
+      name: Underground
+      aka: longwall or room-and-pillar
+      colour: 4
+      line: Reach deep seams by shafts or tunnels; longwall machines shear the coal while steel supports hold the roof.
+      share: "~50%"
+      share_of: of world coal
+      needs:
+        cost: {rate: 3, say: higher, num: ""}
+        methane: {rate: 5, say: "high: gas trapped in deep coal", num: ""}
+        safety: {rate: 5, say: "explosions, roof falls, lung disease", num: ""}
+        land: {rate: 2, say: "less, but ground sinks", num: ""}
+      facts:
+        recovered: "About 50–80%"
+        where: "China (most), the US, Russia, Australia, Poland"
+      good: ["Reaches deep coal", "Less surface damage"]
+      bad: ["More dangerous", "Releases more methane", "Ground subsides"]
+      end: result
+      steps:
+        - {name: Shaft or drift, note: tunnels}
+        - {name: Longwall, note: "shear a 300 m face", what: "A shearer runs back and forth along a wall of coal under moving steel roof supports; the roof collapses behind.", watch: "Methane must be drained and the air kept moving to avoid explosions."}
+        - {name: Wash, note: remove ash}
+  countries:
+    title: "Who mines coal which way"
+    year: 2023
+    parts: [{name: Open pit, colour: 3}, {name: Underground, colour: 4}]
+    world: [50, 50]
+    rows:
+      - {c: CHN, split: [12, 88], note: "half the world's coal"}
+      - {c: IND, split: [95, 5]}
+      - {c: IDN, split: [100, 0], note: "the biggest exporter"}
+      - {c: USA, split: [65, 35]}
+      - {c: AUS, split: [78, 22], note: "big exporter of coking coal"}
+      - {c: RUS, split: [70, 30]}
+    source: "Very rough shares from national statistics and IEA summaries; hand-checked."
+  why:
+    - {title: Coal still rising in Asia, text: "World coal use hit a record in 2024, driven by China and India, while it falls in Europe and the US."}
+    - {title: New Zealand, text: "New Zealand mines a few million tonnes a year, exports coking coal from the West Coast and imports coal for Huntly power station in dry years."}
+  research:
+    - {name: "Burning mine ventilation methane", aka: "ventilation air methane oxidation", ready: early, line: "Catch the weak methane in mine exhaust air and burn it to CO₂, which warms the climate far less.", promise: "Coal mine methane is a big share of global methane.", catch: "Very dilute gas; costly per tonne.", who: "Plants in China, Australia and the US"}
+    - {name: "Underground coal gasification", ready: pilot, line: "Burn coal in place underground with limited air to make gas, with no mine.", promise: "Reaches coal too deep to mine.", catch: "Groundwater pollution; Australian trials were shut down.", who: "Trials in China, South Africa, Australia (closed)"}
+  sources: IEA Coal 2024; national statistics; Global Energy Monitor; MBIE.
+
+# ----------------------------------------------------------------------------- uranium
+uranium:
+  at: uranium
+  verb: mine
+  title: Ways of mining uranium
+  summary: >-
+    Over half of uranium is now mined without digging: weak acid is pumped through the
+    ore underground and pumped back up full of uranium (in-situ leaching), mostly in Kazakhstan.
+    The rest comes from ordinary open pits and underground mines (Canada's are the richest in the
+    world) and as a by-product of copper at Olympic Dam in Australia.
+  per: tonne of uranium
+  result: {name: Uranium oxide, note: "yellowcake, U₃O₈"}
+  then: {name: Conversion and enrichment, note: ""}
+  needs: {cost: Cost, waste: Waste rock and tailings, water: Water risk, grade: Ore grade it needs}
+  list:
+    - id: isl
+      name: In-situ leaching
+      aka: ISL / ISR
+      colour: 1
+      line: Pump weak acid or bicarbonate through porous ore and pump the uranium-rich liquid back up.
+      share: "~56%"
+      share_of: of mined uranium
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        waste: {rate: 1, say: "very little", num: "", tone: good}
+        water: {rate: 4, say: "groundwater must be watched", num: ""}
+        grade: {rate: 1, say: "works on low grades (~0.05%)", num: ""}
+      facts:
+        where: "Kazakhstan, Uzbekistan, the US, Australia (Four Mile)"
+      good: ["Cheap", "No pit or tailings", "Few workers exposed"]
+      bad: ["Groundwater risk", "Only porous sandstone ore"]
+      end: result
+      steps:
+        - {name: Well field, note: injection and recovery wells}
+        - {name: Leach, note: underground, what: "Weak sulfuric acid (Kazakhstan) or bicarbonate (US) dissolves the uranium as it moves through the rock."}
+        - {name: Plant, note: to yellowcake, what: "Resins pull uranium out of the liquid, which is then dried to yellowcake."}
+    - id: mines
+      name: Open pit and underground mines
+      aka: conventional mining and milling
+      colour: 2
+      line: Dig the ore, crush it and leach it with acid in a mill.
+      share: "~38%"
+      share_of: of mined uranium
+      needs:
+        cost: {rate: 3, say: "medium; low for very rich Canadian ore", num: ""}
+        waste: {rate: 5, say: "tailings to store for ever", num: ""}
+        water: {rate: 3, say: medium, num: ""}
+        grade: {rate: 3, say: "from 0.05% to over 10% in Canada", num: ""}
+      facts:
+        where: "Canada (Cigar Lake, McArthur River), Namibia, Niger, Russia"
+      good: ["Works on any ore", "Canada's ore is up to 100 times richer than most"]
+      bad: ["Radioactive tailings", "Radon for underground miners"]
+      end: result
+      steps:
+        - {name: Mine, note: "pit or underground; remote-controlled for rich ore"}
+        - {name: Mill, note: acid leach}
+        - {name: Yellowcake, note: dried}
+    - id: byproduct
+      name: By-product
+      aka: with copper or gold
+      colour: 3
+      line: Recover uranium from copper or gold ore that contains a little.
+      share: "~6%"
+      share_of: of mined uranium
+      needs:
+        cost: {rate: 1, say: "low, paid by copper", num: ""}
+        waste: {rate: 3, say: shared with copper, num: ""}
+        water: {rate: 3, say: medium, num: ""}
+        grade: {rate: 1, say: very low, num: ""}
+      facts:
+        where: "Olympic Dam (Australia, BHP)"
+      good: ["Cheap extra"]
+      bad: ["Follows copper output"]
+      end: result
+      steps:
+        - {name: Copper mine, note: ore}
+        - {name: Leach tailings, note: uranium out}
+  countries:
+    title: "Who mines uranium which way"
+    year: 2023
+    parts: [{name: In-situ leaching, colour: 1}, {name: Mines, colour: 2}, {name: By-product, colour: 3}]
+    world: [56, 38, 6]
+    rows:
+      - {c: KAZ, split: [100, 0, 0], note: "about two fifths of the world"}
+      - {c: CAN, split: [0, 100, 0], note: "the richest ore"}
+      - {c: NAM, split: [0, 100, 0]}
+      - {c: AUS, split: [20, 0, 80], note: "Olympic Dam"}
+      - {c: UZB, split: [90, 10, 0]}
+      - {c: NER, split: [0, 100, 0]}
+    source: "Rough shares from the World Nuclear Association; hand-checked."
+  research:
+    - {name: "Uranium from seawater", ready: lab, line: "Fibres that soak up the tiny amount of uranium in seawater.", promise: "Seawater holds about a thousand times the uranium on land.", catch: "Still several times the cost of mined uranium.", who: "Pacific Northwest and Oak Ridge labs (US), Chinese and Japanese labs"}
+  sources: World Nuclear Association; IAEA/NEA Red Book; company reports.
+
+# ----------------------------------------------------------------------------- fertiliser
+fertilizer_n:
+  at: ammonia
+  title: Ways of making ammonia
+  summary: >-
+    Nitrogen fertiliser starts as ammonia, made by joining nitrogen from the air with hydrogen
+    at high pressure and heat (the Haber-Bosch process). The hard part is the hydrogen: most
+    comes from natural gas, but China uses coal. Ammonia from clean hydrogen is just starting.
+  per: tonne of ammonia
+  result: {name: Ammonia, note: then urea and other fertilisers}
+  then: {name: Urea, note: ""}
+  needs: {energy: Energy, ghg: Greenhouse gas, cost: Cost, water: Water}
+  list:
+    - id: gas
+      name: From natural gas
+      aka: steam reforming + Haber-Bosch
+      colour: 2
+      line: Make hydrogen from natural gas and steam, then join it with nitrogen from the air.
+      share: "~70%"
+      share_of: of ammonia
+      needs:
+        energy: {rate: 3, say: "about 28–35 GJ of gas", num: "~30 GJ/t"}
+        ghg: {rate: 3, say: medium, num: "~2 t CO₂/t"}
+        cost: {rate: 2, say: "follows gas prices", num: ""}
+        water: {rate: 2, say: "cooling water", num: ""}
+      facts:
+        gives: Pure CO₂, used to make urea
+        where: "Russia, the US, the Middle East, Trinidad, New Zealand (Kapuni)"
+      good: ["The cheapest where gas is cheap", "Its CO₂ is used for urea"]
+      bad: ["Gas price shocks become fertiliser price shocks", "About 1–2% of world CO₂ for all ammonia"]
+      end: result
+      steps:
+        - {name: Reformer, note: gas + steam, what: "Natural gas and steam make hydrogen; air is added so nitrogen comes in too."}
+        - {name: Haber-Bosch loop, note: "~450 °C, 150–250 bar", what: "Nitrogen and hydrogen pass over an iron catalyst and join into ammonia, which is cooled out as a liquid."}
+        - {name: Urea plant, note: with the CO₂, out: "Ammonia, then urea from ammonia and CO₂."}
+    - id: coal
+      name: From coal
+      aka: coal gasification + Haber-Bosch
+      colour: 4
+      line: Make hydrogen by gasifying coal, then join it with nitrogen.
+      share: "~25%"
+      share_of: of ammonia, nearly all in China
+      needs:
+        energy: {rate: 5, say: high, num: "~40–50 GJ/t"}
+        ghg: {rate: 5, say: "very high", num: "~4 t CO₂/t"}
+        cost: {rate: 2, say: "cheap with local coal", num: ""}
+        water: {rate: 4, say: high, num: ""}
+      facts:
+        where: China
+      good: ["Uses China's own coal"]
+      bad: ["About twice the CO₂ of gas"]
+      end: result
+      steps:
+        - {name: Gasifier, note: coal to syngas}
+        - {name: Haber-Bosch loop, note: as with gas}
+    - id: green
+      name: From clean hydrogen
+      aka: green or blue ammonia
+      colour: 1
+      line: Use hydrogen from electrolysis on clean power, or from gas with the CO₂ captured.
+      share: "~1–2%"
+      share_of: of ammonia
+      needs:
+        energy: {rate: 4, say: "about 10 MWh of electricity", num: "~9–11 MWh/t"}
+        ghg: {rate: 1, say: "low on clean power", num: "", tone: good}
+        cost: {rate: 5, say: "two to three times gas ammonia", num: ""}
+        water: {rate: 2, say: "about 1.5–2 t of pure water", num: ""}
+      facts:
+        where: "China (first big plants 2025), Saudi Arabia (NEOM, building), Australia, Europe"
+      good: ["Low CO₂ fertiliser and shipping fuel"]
+      bad: ["Costly", "Needs a huge, steady clean power supply"]
+      end: result
+      steps:
+        - {name: Electrolysers, note: wind or solar}
+        - {name: Air separation, note: nitrogen}
+        - {name: Haber-Bosch loop, note: run more flexibly}
+  countries:
+    title: "Who makes ammonia from what"
+    year: 2023
+    parts: [{name: Gas, colour: 2}, {name: Coal, colour: 4}, {name: "Other (oil, clean hydrogen)", colour: 1}]
+    world: [70, 26, 4]
+    rows:
+      - {c: CHN, split: [20, 77, 3], note: "about a third of the world"}
+      - {c: RUS, split: [100, 0, 0]}
+      - {c: USA, split: [99, 0, 1]}
+      - {c: IND, split: [95, 0, 5], note: "much on imported LNG"}
+      - {c: TTO, split: [100, 0, 0], note: "a big exporter"}
+      - {c: NZL, split: [100, 0, 0], note: "Ballance, Kapuni"}
+    source: "Rough shares from IEA (Ammonia Technology Roadmap) and industry summaries; hand-checked."
+  why:
+    - {title: Feeds half the world, text: "Roughly half of the world's food depends on nitrogen fertiliser from ammonia."}
+    - {title: Gas shocks, text: "When European gas prices jumped in 2021–22, many ammonia plants shut and fertiliser prices tripled."}
+    - {title: New Zealand, text: "Ballance makes ammonia and urea at Kapuni from Taranaki gas; most urea is still imported."}
+  research:
+    - {name: "Green ammonia at scale", ready: early, line: "Large plants running Haber-Bosch on electrolysis hydrogen from wind and solar.", promise: "Low-CO₂ fertiliser and a shipping fuel.", catch: "Costs; the plant has to cope with changing wind and sun.", who: "Envision and others in China (first big plants 2025); NEOM in Saudi Arabia (building)"}
+    - {name: "Microbes that feed nitrogen to crops", ready: early, line: "Seed treatments with bacteria that fix nitrogen from the air on the roots of maize and wheat.", promise: "Replaces part of the fertiliser.", catch: "Supplies only part of the crop's need; results vary.", who: "Pivot Bio (US) sells it; others in trials"}
+    - {name: "Plasma or electric nitrogen fixation", ready: pilot, line: "Make nitrate fertiliser straight from air and water with electricity, in small farm-sized units.", promise: "Fertiliser made on the farm with no gas.", catch: "Uses a lot of electricity per tonne.", who: "Nitricity (US), N2 Applied (Norway)"}
+    - {name: "Electrochemical ammonia", ready: lab, line: "Make ammonia from nitrogen and water in an electric cell at room temperature.", promise: "No high-pressure plant at all.", catch: "Very low yields so far.", who: "University labs (Monash, MIT, Denmark's DTU)"}
+  sources: IEA Ammonia Technology Roadmap; International Fertilizer Association; company reports.
+
+fertilizer_p:
+  at: phosphate_fertilizer
+  title: Ways of making phosphate fertiliser
+  summary: >-
+    Phosphate rock does not dissolve well, so plants cannot use much of it. Most is reacted with
+    sulfuric acid into phosphoric acid and then into granules such as DAP and MAP. A simpler way,
+    common in New Zealand, makes superphosphate by mixing ground rock with acid and letting it
+    cure. A small amount of rock is spread straight on fields.
+  per: tonne of P₂O₅
+  result: {name: Phosphate fertiliser, note: "DAP, MAP, superphosphate"}
+  needs: {acid: Sulfuric acid, waste: Waste (phosphogypsum), cost: Cost, plant: How fast plants can use it}
+  list:
+    - id: wet
+      name: Phosphoric acid route
+      aka: wet process, to DAP and MAP
+      colour: 1
+      line: React rock with sulfuric acid to make phosphoric acid, then with ammonia into granules.
+      share: "~75%"
+      share_of: of phosphate fertiliser
+      needs:
+        acid: {rate: 4, say: "about 2.5–3 t per t of P₂O₅", num: ""}
+        waste: {rate: 5, say: "about 5 t of phosphogypsum per t", num: ""}
+        cost: {rate: 3, say: "big plants", num: ""}
+        plant: {rate: 5, say: "fast and concentrated", num: "~46–52% P₂O₅"}
+      facts:
+        where: "China, Morocco, the US, Saudi Arabia, Russia"
+      good: ["Concentrated: cheaper to ship", "Adds nitrogen too (DAP, MAP)"]
+      bad: ["Mountains of mildly radioactive phosphogypsum", "Needs sulfur and ammonia"]
+      end: result
+      steps:
+        - {name: Grind rock, note: fine}
+        - {name: Acid reactor, note: sulfuric acid, what: "Rock and acid react to make phosphoric acid and gypsum, which is filtered off and stacked."}
+        - {name: Granulate, note: with ammonia, out: "DAP or MAP granules."}
+    - id: super
+      name: Superphosphate
+      aka: single superphosphate (SSP)
+      colour: 2
+      line: Mix ground rock with sulfuric acid and let it cure into a fertiliser with sulfur and calcium in it.
+      share: "~15%"
+      share_of: of phosphate fertiliser
+      needs:
+        acid: {rate: 3, say: medium, num: ""}
+        waste: {rate: 1, say: "none: the gypsum stays in", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        plant: {rate: 3, say: "less concentrated", num: "~20% P₂O₅"}
+      facts:
+        gives: Sulfur that pasture needs
+        where: "New Zealand, Australia, Brazil, India"
+      good: ["Simple plants", "Adds sulfur for pasture", "No waste stacks"]
+      bad: ["Weaker: more tonnes to ship and spread"]
+      end: result
+      steps:
+        - {name: Grind rock, note: imported}
+        - {name: Mix with acid, note: den, what: "Ground rock and acid are mixed in a 'den' and left to set."}
+        - {name: Cure, note: weeks, out: "Superphosphate."}
+    - id: rock
+      name: Rock spread directly
+      aka: reactive phosphate rock
+      colour: 3
+      line: Spread finely ground soft phosphate rock straight on acid soils.
+      share: small
+      share_of: of phosphate fertiliser
+      needs:
+        acid: {rate: 0, say: none, num: ""}
+        waste: {rate: 0, say: none, num: ""}
+        cost: {rate: 1, say: low, num: ""}
+        plant: {rate: 1, say: slow, num: ""}
+      facts:
+        where: "Organic farms; acid soils in New Zealand and the tropics"
+      good: ["No processing", "Allowed in organic farming"]
+      bad: ["Slow, works only on acid soils"]
+      end: result
+      steps:
+        - {name: Grind, note: fine}
+        - {name: Spread, note: on the field}
+  why:
+    - {title: New Zealand, text: "Ballance and Ravensdown make superphosphate in New Zealand from imported phosphate rock and sulfur."}
+    - {title: Few countries, text: "Morocco holds about 70% of the world's phosphate rock reserves; China limits exports."}
+    - {title: Run-off, text: "Phosphate washed off farms feeds algae blooms in lakes and rivers."}
+  research:
+    - {name: "Phosphorus from sewage", ready: early, line: "Recover phosphorus from sewage sludge and ash as struvite or phosphoric acid.", promise: "Recycles a finite resource and cleans water.", catch: "Small amounts so far; costs more.", who: "Ostara; Germany requires recovery at big plants from 2029"}
+    - {name: "Using phosphogypsum", ready: pilot, line: "Turn the waste gypsum into building materials, road base or soil improver.", promise: "Billions of tonnes sit in stacks.", catch: "Trace radioactivity and metals limit uses.", who: "OCP (Morocco), Ma'aden, Chinese plants"}
+  sources: International Fertilizer Association; USGS; Ballance and Ravensdown.
+
+fertilizer_k:
+  at: potash
+  verb: mine
+  title: Ways of mining potash
+  summary: >-
+    Potash is the salt left behind by ancient seas. Most is mined from deep underground beds with
+    giant boring machines (Canada, Russia, Belarus). Some is dissolved with hot water and pumped up
+    (solution mining), and some is taken from salty lakes by drying the water in the sun (the
+    Dead Sea, China's Qinghai).
+  per: tonne of potash
+  result: {name: Potash, note: potassium chloride}
+  needs: {cost: Cost, energy: Energy, start: Time to start, risk: Mine risk}
+  list:
+    - id: underground
+      name: Underground mines
+      aka: conventional
+      colour: 1
+      line: Cut the potash bed 500–1,000 m down with boring machines, bring it up and float the potash away from the salt.
+      share: "~70%"
+      share_of: of potash
+      needs:
+        cost: {rate: 2, say: "low once built", num: ""}
+        energy: {rate: 2, say: low, num: ""}
+        start: {rate: 5, say: "about 7–10 years and US$5–15 billion", num: ""}
+        risk: {rate: 4, say: "flooding of the mine", num: ""}
+      facts:
+        where: "Canada (Saskatchewan), Russia, Belarus, Germany"
+      good: ["Cheap to run", "Huge deposits"]
+      bad: ["Very costly to start", "Water inflow can flood a mine"]
+      end: result
+      steps:
+        - {name: Shaft, note: "500–1,000 m"}
+        - {name: Bore, note: continuous miners}
+        - {name: Mill, note: float or dissolve, what: "Crushed ore is floated or dissolved and recrystallised to separate potash from rock salt."}
+    - id: solution
+      name: Solution mining
+      colour: 2
+      line: Pump hot water down to dissolve deep potash, pump the brine up and crystallise it.
+      share: "~10%"
+      share_of: of potash
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        energy: {rate: 4, say: "high: heating and evaporating", num: ""}
+        start: {rate: 3, say: faster than shafts, num: ""}
+        risk: {rate: 1, say: "low: no miners underground", num: "", tone: good}
+      facts:
+        where: "Saskatchewan (Belle Plaine, Patience Lake), Utah"
+      good: ["No miners underground", "Works where beds are too deep"]
+      bad: ["Uses more energy"]
+      end: result
+      steps:
+        - {name: Wells, note: hot water down}
+        - {name: Crystallise, note: ponds or plant}
+    - id: brine
+      name: Salt lake brine
+      colour: 3
+      line: Let the sun dry brine from salt lakes in ponds, then refine the potash salts.
+      share: "~20%"
+      share_of: of potash
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        energy: {rate: 1, say: "low: the sun does it", num: ""}
+        start: {rate: 3, say: medium, num: ""}
+        risk: {rate: 2, say: "water levels in the lake", num: ""}
+      facts:
+        gives: "Magnesium, bromine and lithium at some lakes"
+        where: "Israel and Jordan (Dead Sea), China (Qinghai), Chile"
+      good: ["Cheap", "Other products from the same brine"]
+      bad: ["Only in a few places", "Shrinking Dead Sea"]
+      end: result
+      steps:
+        - {name: Ponds, note: sun and wind}
+        - {name: Refine, note: to potash}
+  countries:
+    title: "Who mines potash which way"
+    year: 2023
+    parts: [{name: Underground, colour: 1}, {name: Solution, colour: 2}, {name: Brine, colour: 3}]
+    world: [70, 10, 20]
+    rows:
+      - {c: CAN, split: [75, 25, 0], note: "about a third of the world"}
+      - {c: RUS, split: [100, 0, 0]}
+      - {c: BLR, split: [100, 0, 0]}
+      - {c: CHN, split: [5, 0, 95], note: "Qinghai salt lakes"}
+      - {c: ISR, split: [0, 0, 100]}
+      - {c: JOR, split: [0, 0, 100]}
+      - {c: DEU, split: [100, 0, 0]}
+    source: "Rough shares from USGS and company reports; hand-checked."
+  why:
+    - {title: Three countries, text: "Canada, Russia and Belarus supply about two thirds of world potash; sanctions on Belarus in 2021–22 sent prices to records."}
+    - {title: New Zealand imports it all, text: "Mostly from Canada, for pasture, fruit and vegetables."}
+  research:
+    - {name: "Potash from common rock", ready: early, line: "Grind potassium-rich rocks such as glauconite or feldspar and spread or treat them.", promise: "Local potash for countries with none, like Brazil.", catch: "Releases potassium slowly; low grade.", who: "Verde AgriTech (Brazil) sells glauconite fertiliser; lab work on feldspar"}
+    - {name: "Polyhalite", ready: demo, line: "Mine a different potash mineral that also has sulfur, magnesium and calcium.", promise: "A multi-nutrient fertiliser with little processing.", catch: "Slower to dissolve; the big UK mine was slowed.", who: "Anglo American's Woodsmith project (UK, building); ICL Boulby (UK)"}
+  sources: USGS Mineral Commodity Summaries; International Fertilizer Association; company reports.
