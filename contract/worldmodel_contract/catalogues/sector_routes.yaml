@@ -7690,3 +7690,486 @@ synthetic_fibres:
   research:
     - {name: "Clothes-to-clothes recycling", ready: pilot, line: "Breaking old polyester clothing back into its chemicals.", promise: "Closes the loop for textiles.", catch: "Mixed fibres and dyes.", who: "Syre (H&M), Eastman, Ambercycle", inventions: [circular-plastics]}
   sources: Textile Exchange Materials Market Report; Higg MSI.
+
+# December 2026, second batch
+
+veg_oils:
+  at: veg_oils
+  verb: press
+  title: Ways of getting oil from seeds
+  summary: >-
+    Most seed oil is made in big plants that press the seed and then wash out the rest of the oil
+    with a solvent (hexane), which is boiled off. Cold-pressed and olive oil are only squeezed,
+    giving less oil but more flavour.
+  per: tonne of oil
+  result: {name: Vegetable oil, note: refined or virgin}
+  needs: {yield: Oil recovered, cost: Cost, taste: Flavour kept}
+  list:
+    - id: solvent
+      name: Press and solvent
+      colour: 1
+      line: Pressed, then the rest dissolved out with hexane and refined.
+      share: "most"
+      share_of: of seed oil
+      needs:
+        yield: {rate: 0, say: "about 99% of the oil", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        taste: {rate: 4, say: "neutral, refined", num: ""}
+      end: result
+      steps:
+        - {name: Crush and press}
+        - {name: Solvent wash}
+        - {name: Refine, note: "bleach, deodorise"}
+    - id: cold_press
+      name: Pressing only
+      aka: cold-pressed and olive oil
+      colour: 2
+      line: Squeezed without heat or chemicals.
+      needs:
+        yield: {rate: 3, say: "leaves some oil in the meal", num: ""}
+        cost: {rate: 3, say: higher, num: ""}
+        taste: {rate: 0, say: full flavour, num: "", tone: good}
+      facts:
+        where: "Olive mills in Spain, Italy, Greece; small canola presses"
+      end: result
+  sources: FAO; USDA oilseeds reports.
+
+crop_chemicals:
+  at: herbicides
+  verb: protect
+  tag: "Ways of controlling weeds"
+  title: Ways of controlling weeds
+  summary: >-
+    Most farms control weeds with herbicide sprays. Others plough or hoe them out, or use crop
+    rotation and cover crops. New machines spot weeds with cameras and spray or zap only them.
+  per: hectare
+  result: {name: Clean crop, note: ""}
+  needs: {cost: Cost, soil: Soil harm, chem: Chemicals used}
+  list:
+    - id: spray
+      name: Herbicide spray
+      colour: 1
+      line: Sprayed over the whole field.
+      share: most
+      share_of: of farmland in rich countries
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        soil: {rate: 1, say: "allows no-till farming", num: ""}
+        chem: {rate: 5, say: high, num: "", tone: bad}
+      bad: ["Weeds become resistant"]
+      end: result
+    - id: mechanical
+      name: Ploughing and hoeing
+      colour: 2
+      line: Weeds cut or buried by machines or by hand.
+      needs:
+        cost: {rate: 3, say: "fuel and labour", num: ""}
+        soil: {rate: 4, say: "erosion, carbon lost", num: "", tone: bad}
+        chem: {rate: 0, say: none, num: "", tone: good}
+      facts:
+        where: "Organic farms everywhere"
+      end: result
+  research:
+    - {name: "See-and-spray and laser weeders", ready: early, line: "Cameras and AI find each weed; only it is sprayed or burned with a laser.", promise: "Up to 90% less herbicide.", catch: "Cost and speed.", who: "John Deere See & Spray, Carbon Robotics", inventions: [human-level-ai]}
+    - {name: "Biological pest control", ready: early, line: "Insects, fungi and microbes that attack pests.", promise: "Fewer chemicals.", catch: "Works more slowly and less surely.", who: "Koppert, Biobest; used in NZ glasshouses"}
+  sources: FAO; company reports.
+
+gems:
+  at: diamonds
+  verb: get
+  tag: "Ways of getting diamonds"
+  title: Ways of getting diamonds
+  summary: >-
+    Natural diamonds are mined from ancient volcanic pipes or river gravels. Lab-grown diamonds
+    are made in weeks, by squeezing carbon at huge pressure and heat or by building them up from
+    gas in a vacuum chamber, and now make over half of engagement ring diamonds sold in the US.
+  per: carat
+  result: {name: Diamond, note: cut and polished in India}
+  needs: {cost: Price, energy: Energy, land: Land dug up}
+  list:
+    - id: mined
+      name: Mined
+      colour: 1
+      line: Dug from kimberlite pipes or alluvial gravels.
+      needs:
+        cost: {rate: 4, say: high, num: ""}
+        energy: {rate: 3, say: mining, num: ""}
+        land: {rate: 5, say: "tonnes of rock per carat", num: "", tone: bad}
+      facts:
+        where: "Russia, Botswana, Canada, DR Congo, Australia (Argyle closed in 2020)"
+      end: result
+    - id: lab
+      name: Lab-grown
+      aka: HPHT and CVD
+      colour: 2
+      line: Grown in a press or a gas chamber.
+      needs:
+        cost: {rate: 1, say: "a fraction of mined", num: "", tone: good}
+        energy: {rate: 4, say: "lots of electricity", num: ""}
+        land: {rate: 0, say: none, num: "", tone: good}
+      facts:
+        where: "China (presses), India (CVD)"
+      end: result
+  sources: Kimberley Process; Bain diamond industry reports.
+
+scrap:
+  at: steel_scrap
+  verb: recycle
+  title: Ways of recycling scrap
+  summary: >-
+    Scrap is collected from old cars, buildings, factories and households, then shredded and
+    sorted by magnets, eddy currents and sensors. Some is melted near where it is collected;
+    much is shipped to mills abroad.
+  per: tonne of scrap
+  result: {name: Sorted scrap, note: for mills}
+  needs: {value: Value kept, labour: Labour, clean: Clean and safe}
+  list:
+    - id: shred_sort
+      name: Shred and sort by machine
+      colour: 1
+      line: Shredders and sensors split metals and plastics.
+      needs:
+        value: {rate: 2, say: good, num: ""}
+        labour: {rate: 1, say: little, num: "", tone: good}
+        clean: {rate: 2, say: controlled, num: ""}
+      facts:
+        where: "The US, Europe, Japan, NZ yards"
+      end: result
+    - id: hand_sort
+      name: Hand sorting
+      colour: 2
+      line: People pick apart scrap and e-waste by hand.
+      needs:
+        value: {rate: 1, say: "high purity", num: ""}
+        labour: {rate: 5, say: "a lot", num: ""}
+        clean: {rate: 5, say: "often unsafe, burning cables", num: "", tone: bad}
+      facts:
+        where: "Ghana, India, Pakistan, parts of Southeast Asia"
+      end: result
+  research:
+    - {name: "Laser sorting of aluminium alloys", ready: early, line: "Lasers read each piece's alloy so scrap can be recycled into the same alloy.", promise: "Car and can scrap made back into the same products.", catch: "Speed and cost.", who: "TOMRA, Novelis", inventions: [circular-plastics]}
+    - {name: "Battery recycling plants", ready: early, line: "Recovering lithium, nickel and cobalt from old batteries.", promise: "Less mining.", catch: "Few old batteries yet.", who: "Redwood Materials, CATL's Brunp, Umicore", inventions: [battery-recycling]}
+  sources: Bureau of International Recycling; worldsteel.
+
+cosmetics:
+  at: cosmetics
+  verb: make
+  title: Ways of making skin care
+  summary: >-
+    Most creams and lotions mix water and oils with emulsifiers in big batches; natural brands use
+    plant oils, honey and lanolin instead of oil-based ingredients. Many ingredients are now made by
+    fermentation.
+  per: tonne of product
+  result: {name: Cosmetics, note: ""}
+  needs: {cost: Cost, shelf: Shelf life}
+  list:
+    - id: mass
+      name: Mass-market chemistry
+      colour: 1
+      line: Water, oils from petrochemicals or palm, and preservatives.
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        shelf: {rate: 1, say: long, num: ""}
+      end: result
+    - id: natural
+      name: Natural ingredients
+      colour: 2
+      line: Plant oils, honey, lanolin and fewer preservatives.
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        shelf: {rate: 3, say: shorter, num: ""}
+      facts:
+        where: "NZ, France, South Korea"
+      end: result
+  sources: Company reports.
+
+paints:
+  at: paints
+  title: Ways of making paint
+  summary: >-
+    Paint is pigment, a binder that sticks it to the surface, and a liquid that evaporates. House
+    paint now mostly uses water; car, ship and industrial coatings often still use solvents or are
+    sprayed as powder and baked.
+  per: litre
+  result: {name: Paint, note: ""}
+  needs: {fumes: Fumes, tough: Toughness}
+  list:
+    - id: water_based
+      name: Water-based
+      colour: 1
+      line: Acrylic binder in water.
+      share: "most"
+      share_of: of house paint
+      needs:
+        fumes: {rate: 1, say: low, num: "", tone: good}
+        tough: {rate: 3, say: good, num: ""}
+      end: result
+    - id: solvent
+      name: Solvent-based
+      colour: 3
+      line: Binder in oil-derived solvents.
+      needs:
+        fumes: {rate: 5, say: high, num: "", tone: bad}
+        tough: {rate: 1, say: very tough, num: ""}
+      end: result
+    - id: powder
+      name: Powder coating
+      colour: 2
+      line: Dry powder sprayed on and baked.
+      needs:
+        fumes: {rate: 0, say: none, num: "", tone: good}
+        tough: {rate: 0, say: toughest, num: ""}
+      facts:
+        where: "Window frames, appliances, car parts"
+      end: result
+  sources: American Coatings Association; company reports.
+
+seeds_flowers:
+  at: seeds
+  verb: breed
+  title: Ways of breeding new seed
+  summary: >-
+    Plant breeders cross plants and pick the best over many years. Hybrid seed gives stronger
+    plants but must be bought new each year. Genetic modification adds a gene from elsewhere;
+    gene editing makes small precise changes, and is being allowed in more countries.
+  per: new variety
+  result: {name: Seed, note: ""}
+  needs: {time: Time to breed, rules: Rules}
+  list:
+    - id: conventional
+      name: Crossing and selecting
+      colour: 1
+      line: Cross parents and pick the best plants over generations.
+      needs:
+        time: {rate: 4, say: "8-12 years", num: ""}
+        rules: {rate: 0, say: few, num: "", tone: good}
+      end: result
+    - id: gm
+      name: Genetic modification
+      colour: 3
+      line: A gene from another species added.
+      needs:
+        time: {rate: 3, say: "plus years of approval", num: ""}
+        rules: {rate: 5, say: "strict; not grown in NZ", num: "", tone: bad}
+      facts:
+        where: "The US, Brazil, Argentina, India (cotton)"
+      end: result
+    - id: edited
+      name: Gene editing
+      aka: CRISPR
+      colour: 2
+      line: Small precise changes to the plant's own genes.
+      needs:
+        time: {rate: 1, say: faster, num: "", tone: good}
+        rules: {rate: 3, say: "loosening in many countries; NZ's Gene Technology Bill", num: ""}
+      end: result
+  sources: International Seed Federation; NZ Ministry for the Environment.
+
+packaging:
+  at: cartons
+  title: Ways of packing goods
+  summary: >-
+    Cardboard is the most-used packaging by weight, and is widely recycled. Plastic is light and
+    cheap but rarely recycled. Metal cans and glass are heavier and recycle well.
+  per: package
+  result: {name: Packed goods, note: ""}
+  needs: {weight: Weight, recycle: Recycled, cost: Cost}
+  list:
+    - id: cardboard
+      name: Cardboard
+      colour: 1
+      line: Boxes from wood pulp and recycled fibre.
+      needs:
+        weight: {rate: 2, say: light, num: ""}
+        recycle: {rate: 1, say: "about 70-80% in rich countries", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+      end: result
+    - id: plastic_pack
+      name: Plastic
+      colour: 3
+      line: Film, trays and bottles.
+      needs:
+        weight: {rate: 0, say: lightest, num: "", tone: good}
+        recycle: {rate: 5, say: "under 10% worldwide", num: "", tone: bad}
+        cost: {rate: 1, say: low, num: ""}
+      end: result
+    - id: metal
+      name: Cans
+      colour: 2
+      line: Aluminium and steel cans.
+      needs:
+        weight: {rate: 3, say: medium, num: ""}
+        recycle: {rate: 1, say: "high (aluminium)", num: "", tone: good}
+        cost: {rate: 3, say: medium, num: ""}
+      end: result
+  research:
+    - {name: "Fibre bottles and trays", ready: early, line: "Moulded paper packs replacing plastic.", promise: "Recyclable with cardboard.", catch: "Keeping liquids and oxygen out.", who: "Paboco, Pulpex", inventions: [circular-plastics]}
+  sources: OECD; Ellen MacArthur Foundation.
+
+health_care:
+  at: hospital_supplies
+  verb: deliver
+  tag: "Ways health care is paid for"
+  title: Ways health care is paid for
+  summary: >-
+    Most rich countries pay for health care from taxes, as New Zealand does, or through
+    compulsory social insurance, as in Germany and Japan. The US relies more on private insurance
+    through employers. In poorer countries people often pay out of their own pockets.
+  per: person
+  result: {name: Care, note: ""}
+  needs: {cost: Cost per person, cover: Who is covered, wait: Waiting times}
+  list:
+    - id: tax
+      name: Taxes (public system)
+      colour: 1
+      line: The government runs or pays for most care.
+      needs:
+        cost: {rate: 2, say: medium, num: ""}
+        cover: {rate: 0, say: everyone, num: "", tone: good}
+        wait: {rate: 4, say: "can be long", num: "", tone: bad}
+      facts:
+        where: "NZ, the UK, Scandinavia, Canada"
+      end: result
+    - id: social
+      name: Social insurance
+      colour: 2
+      line: Compulsory insurance funds, often several competing.
+      needs:
+        cost: {rate: 3, say: medium-high, num: ""}
+        cover: {rate: 0, say: nearly everyone, num: "", tone: good}
+        wait: {rate: 2, say: shorter, num: ""}
+      facts:
+        where: "Germany, France, Japan, the Netherlands"
+      end: result
+    - id: private
+      name: Private insurance
+      colour: 3
+      line: Insurance bought by employers or people.
+      needs:
+        cost: {rate: 5, say: highest, num: "", tone: bad}
+        cover: {rate: 3, say: gaps, num: ""}
+        wait: {rate: 1, say: short for the insured, num: ""}
+      facts:
+        where: "The US; extra cover in NZ and Australia"
+      end: result
+  sources: OECD Health Statistics; WHO.
+
+telecoms:
+  at: mobile_subscriptions
+  verb: connect
+  tag: "Ways homes connect"
+  title: Ways homes connect to the internet
+  summary: >-
+    Fibre to the home is fastest; New Zealand rolled it out to about 87% of people. Mobile and
+    fixed wireless cover the rest, and satellites reach remote farms.
+  per: home
+  result: {name: Connection, note: ""}
+  needs: {speed: Speed, cost: Cost to build, reach: Rural reach}
+  list:
+    - id: fibre
+      name: Fibre
+      colour: 1
+      line: Glass fibre all the way to the house.
+      needs:
+        speed: {rate: 0, say: fastest, num: "", tone: good}
+        cost: {rate: 4, say: high to build, num: ""}
+        reach: {rate: 4, say: towns, num: ""}
+      end: result
+    - id: wireless
+      name: Mobile and fixed wireless
+      colour: 2
+      line: 4G and 5G from towers.
+      needs:
+        speed: {rate: 2, say: good, num: ""}
+        cost: {rate: 2, say: medium, num: ""}
+        reach: {rate: 2, say: wide, num: ""}
+      end: result
+    - id: sat
+      name: Satellite
+      colour: 3
+      line: Low-orbit satellites such as Starlink.
+      needs:
+        speed: {rate: 2, say: good, num: ""}
+        cost: {rate: 3, say: "dish plus monthly fee", num: ""}
+        reach: {rate: 0, say: anywhere, num: "", tone: good}
+      end: result
+  research:
+    - {name: "Phones straight to satellites", ready: early, line: "Ordinary phones texting and calling via satellites.", promise: "No black spots in the backcountry.", catch: "Low speed for now.", who: "One NZ with SpaceX (first in the world, 2024), AST SpaceMobile", inventions: [sixg]}
+  sources: ITU; Commerce Commission (NZ).
+
+media:
+  at: royalties
+  verb: deliver
+  tag: "Ways people watch and play"
+  title: Ways media reaches people
+  summary: >-
+    Streaming has overtaken cinema, DVDs and broadcast TV for films and music; games are mostly
+    downloaded and earn from in-game purchases. Live sport and news still draw TV audiences.
+  per: viewer
+  result: {name: Audience, note: ""}
+  needs: {reach: Reach, pay: Money to makers}
+  list:
+    - id: streaming
+      name: Streaming
+      colour: 1
+      line: Subscriptions and ad-funded services over the internet.
+      needs:
+        reach: {rate: 0, say: worldwide, num: "", tone: good}
+        pay: {rate: 3, say: "small per play", num: ""}
+      end: result
+    - id: broadcast
+      name: Broadcast and cinema
+      colour: 2
+      line: TV channels and cinemas.
+      needs:
+        reach: {rate: 3, say: shrinking, num: ""}
+        pay: {rate: 2, say: "ads and tickets", num: ""}
+      end: result
+  research:
+    - {name: "AI-made video and music", ready: early, line: "AI tools that create scenes, effects and music.", promise: "Much cheaper production.", catch: "Copyright fights and jobs.", who: "OpenAI, Google, Runway; studios including Wētā FX use AI tools", inventions: [human-level-ai]}
+  sources: PwC Global Entertainment and Media Outlook; NZ Film Commission.
+
+water:
+  at: water_withdrawals
+  verb: supply
+  tag: "Ways of getting fresh water"
+  title: Ways of getting fresh water
+  summary: >-
+    Most fresh water comes from rivers, lakes and reservoirs, or is pumped from the ground. Dry
+    coastal places increasingly make it from seawater, and some cities clean and reuse waste water.
+  per: cubic metre
+  result: {name: Clean water, note: ""}
+  needs: {energy: Energy, cost: Cost, steady: Reliable in droughts}
+  list:
+    - id: surface
+      name: Rivers, lakes and dams
+      colour: 1
+      line: Taken from surface water and treated.
+      needs:
+        energy: {rate: 1, say: low, num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        steady: {rate: 3, say: "falls in droughts", num: ""}
+      end: result
+    - id: ground
+      name: Groundwater
+      colour: 2
+      line: Pumped from aquifers.
+      needs:
+        energy: {rate: 2, say: pumping, num: ""}
+        cost: {rate: 2, say: low, num: ""}
+        steady: {rate: 2, say: "good, unless over-pumped", num: ""}
+      facts:
+        where: "Canterbury, India, the US Midwest"
+      end: result
+    - id: desal
+      name: Desalination
+      colour: 3
+      line: Seawater pushed through membranes.
+      needs:
+        energy: {rate: 5, say: "about 3-4 kWh per m³", num: "", tone: bad}
+        cost: {rate: 4, say: high, num: ""}
+        steady: {rate: 0, say: drought-proof, num: "", tone: good}
+      facts:
+        where: "Saudi Arabia, Israel, Australia's big cities"
+      end: result
+  sources: FAO AQUASTAT; IDA desalination yearbook.

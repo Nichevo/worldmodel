@@ -1670,6 +1670,193 @@ sectors:
       - {name: Indorama Ventures, country: THA, step: synthetic_staple}
       - {name: Toray, country: JPN, step: synthetic_filament}
 
+  # December 2026, second batch: the last gaps
+  - id: veg_oils
+    name: Canola, sunflower and olive oil
+    group: food
+    feeds: Cooking oil, margarine, biodiesel and animal feed (the meal left after pressing); Ukraine and Russia sell most sunflower oil.
+    sources: FAOSTAT (oilseeds); BACI.
+    stages:
+      - {id: rapeseed, name: "Rapeseed (canola)", hs: ["1205"], production: {fao: "Rape or colza seed"}}
+      - {id: sunflower_seed, name: "Sunflower seed", hs: ["1206"], production: {fao: "Sunflower seed"}}
+      - {id: veg_oils, name: "Canola, sunflower and olive oil", hs: ["1509", "1512", "1514"]}
+    companies:
+      - {name: Cargill, country: USA, step: veg_oils}
+      - {name: Bunge, country: USA, step: veg_oils}
+      - {name: Kernel, country: UKR, step: veg_oils, note: "The biggest sunflower oil exporter"}
+      - {name: Deoleo, country: ESP, step: veg_oils, note: "Bertolli olive oil"}
+      - {name: The Olive Press, country: NZL, step: veg_oils, note: "Small New Zealand olive oil groves in Wairarapa and Hawke's Bay", nz: true}
+
+  - id: crop_chemicals
+    name: Crop protection chemicals
+    group: chemicals
+    feeds: Weed, insect and fungus control for crops, orchards and pasture; much of it is made in China and India.
+    sources: BACI; FAO pesticide use.
+    stages:
+      - {id: herbicides, name: "Herbicides (weed killers)", hs: ["380830"]}
+      - {id: insecticides, name: "Insecticides", hs: ["380810"]}
+      - {id: fungicides, name: "Fungicides", hs: ["380820"]}
+    companies:
+      - {name: Syngenta, country: CHE, step: herbicides, note: "Swiss-based, owned by China's Sinochem"}
+      - {name: Bayer Crop Science, country: DEU, step: herbicides}
+      - {name: Corteva, country: USA, step: insecticides}
+      - {name: BASF, country: DEU, step: fungicides}
+      - {name: UPL, country: IND, step: herbicides}
+      - {name: Nufarm, country: AUS, step: herbicides, note: "Supplies New Zealand farms", nz: true}
+
+  - id: gems
+    name: Diamonds, gems and jewellery
+    group: metals
+    feeds: Jewellery, and industrial diamonds for cutting and drilling; lab-grown diamonds are taking a fast-growing share.
+    sources: BACI; Kimberley Process statistics.
+    stages:
+      - {id: diamonds, name: "Diamonds (rough and polished)", hs: ["7102"]}
+      - {id: gems_pearls, name: "Pearls, rubies, sapphires and other gems", hs: ["7101", "7103", "7104"]}
+      - {id: jewellery, name: "Jewellery", hs: ["7113", "7114", "7116", "7117"]}
+    companies:
+      - {name: De Beers, country: GBR, step: diamonds, note: "Botswana and South Africa mines"}
+      - {name: Alrosa, country: RUS, step: diamonds}
+      - {name: Chow Tai Fook, country: HKG, step: jewellery}
+      - {name: Pandora, country: DNK, step: jewellery}
+
+  - id: scrap
+    name: Scrap and recycling
+    group: metals
+    feeds: Steel, aluminium, copper and paper mills; a third of the world's steel is made from scrap.
+    sources: BACI; Bureau of International Recycling (free yearly reports).
+    stages:
+      - {id: steel_scrap, name: "Iron and steel scrap", hs: ["7204"]}
+      - {id: metal_scrap, name: "Copper and aluminium scrap", hs: ["7404", "7602"]}
+      - {id: waste_paper, name: "Waste paper and cardboard", hs: ["4707"]}
+      - {id: battery_scrap, name: "Used batteries and electrical scrap", hs: ["8548"]}
+    companies:
+      - {name: Sims Limited, country: AUS, step: steel_scrap, note: "Scrap yards across New Zealand", nz: true}
+      - {name: Schnitzer (Radius Recycling), country: USA, step: steel_scrap}
+      - {name: Umicore, country: BEL, step: battery_scrap}
+      - {name: Li-Cycle (Glencore), country: CAN, step: battery_scrap}
+
+  - id: cosmetics
+    name: Cosmetics, soap and perfume
+    group: everyday
+    feeds: Shampoo, make-up, skin care, soap and perfume; New Zealand exports manuka honey and natural skin care.
+    sources: BACI.
+    stages:
+      - {id: cosmetics, name: "Make-up, skin care and hair care", hs: ["3304", "3305", "3306", "3307"]}
+      - {id: perfume, name: "Perfume", hs: ["3303"]}
+      - {id: soap, name: "Soap", hs: ["3401"]}
+    companies:
+      - {name: "L'Oréal", country: FRA, step: cosmetics}
+      - {name: Unilever, country: GBR, step: soap}
+      - {name: Procter & Gamble, country: USA, step: cosmetics}
+      - {name: Estée Lauder, country: USA, step: cosmetics}
+      - {name: Amorepacific, country: KOR, step: cosmetics}
+      - {name: Ecostore, country: NZL, step: soap, nz: true}
+
+  - id: paints
+    name: Paints and coatings
+    group: chemicals
+    feeds: Houses, cars, ships, bridges and machines; coatings stop steel from rusting.
+    sources: BACI.
+    stages:
+      - {id: paints, name: "Paints, varnishes and coatings", hs: ["3208", "3209", "3210"]}
+    companies:
+      - {name: Sherwin-Williams, country: USA, step: paints}
+      - {name: PPG Industries, country: USA, step: paints}
+      - {name: AkzoNobel, country: NLD, step: paints}
+      - {name: Nippon Paint, country: JPN, step: paints, note: "Owns Dulux in New Zealand and Australia", nz: true}
+      - {name: Resene, country: NZL, step: paints, note: "New Zealand family-owned paint maker", nz: true}
+
+  - id: seeds_flowers
+    name: Seeds, plants and flowers
+    group: food
+    feeds: Seed for farms and gardens, nursery plants and cut flowers; New Zealand is a major grower of grass and vegetable seed.
+    sources: BACI.
+    stages:
+      - {id: seeds, name: "Seeds for sowing", hs: ["1209"]}
+      - {id: plants_bulbs, name: "Live plants and bulbs", hs: ["0601", "0602"]}
+      - {id: cut_flowers, name: "Cut flowers", hs: ["0603"]}
+    companies:
+      - {name: Bayer (Monsanto), country: DEU, step: seeds}
+      - {name: Corteva (Pioneer), country: USA, step: seeds}
+      - {name: PGG Wrightson Seeds, country: NZL, step: seeds, note: "Pasture seed", nz: true}
+      - {name: Royal FloraHolland, country: NLD, step: cut_flowers, note: "The world's biggest flower auction"}
+
+  - id: packaging
+    name: Packaging
+    group: made
+    feeds: "Almost every product: cardboard boxes, cans, pallets and plastic packs; New Zealand exports go in boxes and pallets made from local pine."
+    sources: BACI.
+    stages:
+      - {id: cartons, name: "Cardboard boxes and cartons", hs: ["4819"]}
+      - {id: cans_drums, name: "Steel cans and drums", hs: ["7310"]}
+      - {id: pallets, name: "Wooden pallets and crates", hs: ["4415"]}
+    companies:
+      - {name: International Paper, country: USA, step: cartons}
+      - {name: Smurfit Westrock, country: IRL, step: cartons}
+      - {name: Amcor, country: CHE, step: cans_drums}
+      - {name: Ball Corporation, country: USA, step: cans_drums}
+      - {name: Oji Fibre Solutions, country: JPN, step: cartons, note: "Pulp, paper and packaging mills in New Zealand", nz: true}
+      - {name: Visy, country: AUS, step: cartons, nz: true}
+
+  - id: health_care
+    name: Health care
+    group: services
+    feeds: Hospitals, GPs, pharmacies and aged care; one of the biggest employers in most rich countries.
+    sources: BACI (hospital supplies); WHO health spending. Health care is mostly not traded, so the trade figures show only its supplies.
+    stages:
+      - {id: hospital_supplies, name: "Hospital beds, dressings and medical supplies", hs: ["9402", "3005", "3006"]}
+    companies:
+      - {name: HCA Healthcare, country: USA, step: hospital_supplies, note: "The biggest private hospital group"}
+      - {name: Fresenius, country: DEU, step: hospital_supplies}
+      - {name: Medline, country: USA, step: hospital_supplies}
+      - {name: Te Whatu Ora (Health New Zealand), country: NZL, step: hospital_supplies, note: "Runs public hospitals", nz: true}
+
+  - id: telecoms
+    name: Telecoms
+    group: services
+    feeds: Phone and internet service for homes, businesses, banks, emergency services and every app.
+    sources: World Bank (ITU mobile subscriptions); BACI (network equipment).
+    stages:
+      - {id: mobile_subscriptions, name: "Mobile phone subscriptions", production: {indicator: wdi_it_cel_sets}, unit: subscriptions}
+      - {id: network_equipment, name: "Telephone and network equipment", hs: ["8517"]}
+    companies:
+      - {name: China Mobile, country: CHN, step: mobile_subscriptions, note: "The most mobile customers"}
+      - {name: Huawei, country: CHN, step: network_equipment}
+      - {name: Ericsson, country: SWE, step: network_equipment}
+      - {name: Nokia, country: FIN, step: network_equipment}
+      - {name: Spark, country: NZL, step: mobile_subscriptions, nz: true}
+      - {name: One NZ, country: NZL, step: mobile_subscriptions, nz: true}
+      - {name: 2degrees, country: NZL, step: mobile_subscriptions, nz: true}
+
+  - id: media
+    name: Film, music, games and media
+    group: services
+    feeds: Entertainment and news; New Zealand has a film industry (Weta, The Lord of the Rings, Avatar) and successful game studios.
+    sources: World Bank (IMF royalties and licence fees earned from abroad, which include films, music, software and brands).
+    stages:
+      - {id: royalties, name: "Royalties and licence fees earned from abroad", production: {indicator: ip_receipts_usd}, unit: US$}
+    companies:
+      - {name: Netflix, country: USA, step: royalties}
+      - {name: Disney, country: USA, step: royalties}
+      - {name: Tencent, country: CHN, step: royalties, note: "The biggest games company"}
+      - {name: Sony, country: JPN, step: royalties}
+      - {name: Wētā FX and Wētā Workshop, country: NZL, step: royalties, nz: true}
+      - {name: Grinding Gear Games, country: NZL, step: royalties, note: "Path of Exile", nz: true}
+
+  - id: water
+    name: Water supply
+    group: services
+    feeds: Drinking water, farms (about 70% of water taken worldwide), factories and power stations.
+    sources: World Bank (FAO AQUASTAT water withdrawals); BACI (water treatment machinery).
+    stages:
+      - {id: water_withdrawals, name: "Fresh water taken from rivers, lakes and the ground", production: {indicator: wdi_er_h2o_fwtl_k3}, unit: billion m³}
+      - {id: water_treatment, name: "Water filters and treatment machinery", hs: ["842121"]}
+    companies:
+      - {name: Veolia, country: FRA, step: water_treatment}
+      - {name: Xylem, country: USA, step: water_treatment}
+      - {name: Watercare, country: NZL, step: water_withdrawals, note: "Auckland's water", nz: true}
+      - {name: Wellington Water, country: NZL, step: water_withdrawals, nz: true}
+
 # Rough materials in a battery pack, kg per kWh of capacity, by chemistry. Approximate,
 # rounded from IEA and Argonne estimates; they vary by cell design.
 battery_materials:

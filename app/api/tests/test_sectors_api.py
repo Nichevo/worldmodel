@@ -338,7 +338,8 @@ def test_fuel_stages_have_a_balance(client):
 def test_new_service_and_everyday_sector_pages_open(client):
     for sid in ("electricity", "ports", "tourism", "finance", "software", "digital", "education", "footwear",
                 "furniture", "toys_sports", "beer_spirits", "tobacco", "vegetables", "construction", "salt",
-                "boron", "industrial_gases", "synthetic_fibres"):
+                "boron", "industrial_gases", "synthetic_fibres", "veg_oils", "crop_chemicals", "gems", "scrap", "cosmetics",
+                "paints", "seeds_flowers", "packaging", "health_care", "telecoms", "media", "water"):
         r = client.get(f"/api/v1/sectors/{sid}")
         assert r.status_code == 200, sid
         d = r.json()
