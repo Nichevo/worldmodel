@@ -292,14 +292,20 @@ def inventions_along(series: str, entities: str | None = None, categories: str |
 def inventions_future():
     """Expected inventions: year ranges from named sources, what might follow, and matching
     crowd forecasts where they are loaded."""
-    return inventions.future_listing(rows, date.today().year)
+    year = date.today().year
+    return _lh(("inventions_future", year), lambda: inventions.future_listing(rows, year, _crowd_pool()))
+
+
+def _crowd_pool() -> list[dict]:
+    """The open crowd questions the expected inventions match: crowd tables only change with a build."""
+    return _lh(("inventions_crowd",), lambda: inventions.crowd_pool(rows))
 
 
 @api.get("/inventions/future/{future_id}")
 def invention_future_card(future_id: str, entities: str | None = None):
     """One expected invention: its range and sources, what it might lead to, the crowd's view
     and today's figures for the things it might change."""
-    got = inventions.future_card(rows, future_id, date.today().year, split(entities) or None)
+    got = inventions.future_card(rows, future_id, date.today().year, split(entities) or None, _crowd_pool())
     if got is None:
         raise HTTPException(404, f"no expected invention {future_id}")
     return got

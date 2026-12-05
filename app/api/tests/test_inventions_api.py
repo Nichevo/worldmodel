@@ -152,3 +152,13 @@ def test_future_card_has_charts_and_what_it_builds_on(q):
     assert all(b["year"] < 2026 for b in got["built_on"])
     assert got["crowd"] == []  # no crowd tables here: none, no error
     assert inventions.future_card(q, "no-such-thing", 2026) is None
+
+
+def test_crowd_pool_is_shared_by_the_list_and_cards(q):
+    _crowd(q)
+    pool = inventions.crowd_pool(q)
+    assert [r["question_key"] for r in pool] == ["mc:1", "mc:2"]  # only questions some pattern matches
+    assert pool[0]["lower"] is not None
+    card = inventions.future_card(q, "fusion-power", 2026, pool=pool)
+    assert [c["key"] for c in card["crowd"]] == ["mc:1", "mc:2"]
+    assert inventions.crowd_matches(pool, "(unclosed", 5) == []  # a bad pattern finds nothing, no error

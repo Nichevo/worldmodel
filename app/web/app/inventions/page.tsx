@@ -42,29 +42,31 @@ function InventionsView() {
   }, [params, router]);
   useEffect(() => { logHistory({ kind: "page", title: "Inventions", url: "/inventions", detail: "page" }); }, []);
   useEffect(() => { inventionsApi.list().then(setD).catch((e) => setError(String(e))); }, []);
-  if (error) return <p className="error">Could not load the inventions: {error}</p>;
-  if (!d) return <p className="muted">Loading…</p>;
+  // Coming next needs only its own list and card, so it does not wait for the full inventions list.
+  if (error && tab !== "next") return <p className="error">Could not load the inventions: {error}</p>;
+  if (!d && tab !== "next") return <p className="muted">Loading…</p>;
   const open = (iid: string) => set({ id: iid, tab: null });
   return (
     <div className="grid sector-page">
       <div className="title-row"><h1>Inventions</h1></div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{d.inventions.length} inventions from stone tools to large language models, in
+      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{d ? d.inventions.length : "Over a hundred"} inventions from stone tools to large language models, in
         ten categories. Pick one to see how it spread and the changes in health, food, work and growth seen around the same time.
-        {" "}{d.caution} Coming next has the ones still expected, with the years people expect them.</p>
+        {" "}{d?.caution} Coming next has the ones still expected, with the years people expect them.</p>
       <div className="seg" role="tablist">
         {([["timeline", "Timeline"], ["next", "Coming next"], ["along", "Changes over time"], ["list", "List"]] as [Tab, string][]).map(([t, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""}
             onClick={() => set({ tab: t === "timeline" ? null : t })}>{label}</button>))}
       </div>
-      {tab === "timeline" && <Timeline d={d} id={id} fut={fut} onFuture={() => setWantFut(true)}
+      {tab === "timeline" && d && <Timeline d={d} id={id} fut={fut} onFuture={() => setWantFut(true)}
         onPick={(iid) => (iid.startsWith("future:") ? set({ tab: "next", id: iid.slice(7) }) : set({ id: iid }))} />}
-      {tab === "next" && (fut ? <ComingNext f={fut} id={id} onPick={(fid) => set({ id: fid })} /> : <p className="muted">Loading…</p>)}
-      {tab === "next" && fut && id && fut.future.some((x) => x.id === id) && <FutureCardView id={id} onPick={(fid) => set({ id: fid })}
+      {tab === "next" && (fut ? <ComingNext f={fut} id={id} onPick={(fid) => set({ id: fid })} /> : <p className="muted">Loading the expected inventions…</p>)}
+      {/* The card loads alongside the list (links from Sectors open one straight away) and scrolls into view. */}
+      {tab === "next" && id && (!fut || fut.future.some((x) => x.id === id)) && <FutureCardView id={id} onPick={(fid) => set({ id: fid })}
         onPast={(iid) => set({ tab: null, id: iid })} />}
-      {tab === "along" && <AlongTab d={d} onPick={(iid) => set({ id: iid, tab: null })} />}
-      {tab === "list" && <ListTab d={d} onPick={open} />}
+      {tab === "along" && d && <AlongTab d={d} onPick={(iid) => set({ id: iid, tab: null })} />}
+      {tab === "list" && d && <ListTab d={d} onPick={open} />}
       {tab === "timeline" && id && !id.startsWith("wd:") && <Card id={id} onPick={(iid) => set({ id: iid })} />}
-      {tab === "timeline" && id?.startsWith("wd:") && <ExtraCard d={d} id={id} />}
+      {tab === "timeline" && d && id?.startsWith("wd:") && <ExtraCard d={d} id={id} />}
     </div>
   );
 }
@@ -293,6 +295,11 @@ function FutureCardView({ id, onPick, onPast }: { id: string; onPick: (id: strin
       .catch((e) => live && setError(String(e)));
     return () => { live = false; };
   }, [id, entities]);
+  // The card sits under the tall chart: bring it into view when a new item's card arrives (not on a country change).
+  const shown = c?.item.id;
+  useEffect(() => {
+    if (shown === id) document.getElementById("invention-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [shown, id]);
   if (error) return <p className="error">{error}</p>;
   if (!c || c.item.id !== id) return <p className="muted">Loading…</p>;
   const i = c.item;

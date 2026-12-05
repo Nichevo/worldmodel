@@ -8,6 +8,7 @@ change at once. Everything is read from series already loaded: no downloads of i
 
 from __future__ import annotations
 
+import re
 from typing import Callable
 
 from worldmodel_contract import catalogue
@@ -183,23 +184,48 @@ def _ts_year(v) -> float | None:
     return None if v is None else round(1970 + float(v) / YEAR_SECONDS, 1)
 
 
-def crowd_matches(q: Q, pattern: str | None, limit: int = 5) -> list[dict]:
+def _pattern(pattern: str | None) -> re.Pattern | None:
+    try:
+        return re.compile(pattern.lower()) if pattern else None
+    except re.error:
+        return None
+
+
+def crowd_pool(q: Q) -> list[dict]:
+    """Every open crowd question any expected invention's pattern matches, best-followed first,
+    with the lower and upper of its latest point. One pass over the crowd tables for all items
+    (it used to be one search, with a lookup per question, for each item), kept per build by
+    the caller."""
+    pats = [p for f in catalogue.inventions()["future"] if (p := f.get("crowd")) and _pattern(p)]
+    if not pats:
+        return []
+    joined = "|".join(f"(?:{p.lower()})" for p in pats)
+    try:
+        return q("""WITH m AS (
+                       SELECT question_key, site, title, url, kind, chance, closes, forecasters, volume FROM crowd_questions
+                       WHERE status = 'open' AND kind IN ('binary', 'date') AND regexp_matches(lower(title), ?)),
+                     last AS (
+                       SELECT question_key, lower, upper FROM crowd_points WHERE question_key IN (SELECT question_key FROM m)
+                       QUALIFY row_number() OVER (PARTITION BY question_key ORDER BY at_time DESC) = 1)
+                   SELECT m.*, last.lower, last.upper FROM m LEFT JOIN last USING (question_key)
+                   ORDER BY coalesce(m.forecasters, 0) DESC, coalesce(m.volume, 0) DESC, m.question_key""", [joined])
+    except Exception:  # noqa: BLE001 - no crowd tables loaded yet
+        return []
+
+
+def crowd_matches(pool: list[dict], pattern: str | None, limit: int = 5) -> list[dict]:
     """Open crowd questions whose title matches the item's pattern, best-followed first.
     Yes/no questions give a chance; date questions give the crowd's middle year and its
     quarter-to-three-quarter range."""
-    if not pattern:
-        return []
-    try:
-        got = q("""SELECT q.question_key, q.site, q.title, q.url, q.kind, q.chance, q.closes, q.forecasters, q.volume,
-                     (SELECT p.lower FROM crowd_points p WHERE p.question_key = q.question_key ORDER BY p.at_time DESC LIMIT 1) AS lower,
-                     (SELECT p.upper FROM crowd_points p WHERE p.question_key = q.question_key ORDER BY p.at_time DESC LIMIT 1) AS upper
-                   FROM crowd_questions q
-                   WHERE q.status = 'open' AND q.kind IN ('binary', 'date') AND regexp_matches(lower(q.title), ?)
-                   ORDER BY coalesce(q.forecasters, 0) DESC, coalesce(q.volume, 0) DESC LIMIT ?""", [pattern.lower(), limit])
-    except Exception:  # noqa: BLE001 - no crowd tables loaded yet, or a bad pattern
+    rx = _pattern(pattern)
+    if rx is None:
         return []
     out = []
-    for r in got:
+    for r in pool:
+        if len(out) >= limit:
+            break
+        if not rx.search((r["title"] or "").lower()):
+            continue
         item = {"key": r["question_key"], "site": r["site"], "title": r["title"], "url": r["url"], "kind": r["kind"],
                 "closes": str(r["closes"])[:10] if r.get("closes") else None, "forecasters": r.get("forecasters")}
         if r["kind"] == "date":
@@ -222,18 +248,20 @@ def _future_public(f: dict, cats: dict[str, str], this_year: int) -> dict:
             "overdue": central < this_year, "built_on": f["built_on"], "measures": f["measures"]}
 
 
-def future_listing(q: Q, this_year: int) -> dict:
+def future_listing(q: Q, this_year: int, pool: list[dict] | None = None) -> dict:
     cat = catalogue.inventions()
     cats = {c["id"]: c["name"] for c in cat["categories"]}
+    pool = crowd_pool(q) if pool is None else pool
     items = []
     for f in cat["future"]:
         p = _future_public(f, cats, this_year)
-        p["crowd"] = crowd_matches(q, f.get("crowd"), limit=3)
+        p["crowd"] = crowd_matches(pool, f.get("crowd"), limit=3)
         items.append(p)
     return {"categories": cat["categories"], "future": items, "caution": FUTURE_CAUTION, "this_year": this_year}
 
 
-def future_card(q: Q, fid: str, this_year: int, entities: list[str] | None = None) -> dict | None:
+def future_card(q: Q, fid: str, this_year: int, entities: list[str] | None = None,
+                pool: list[dict] | None = None) -> dict | None:
     f = future_by_id(fid)
     if f is None:
         return None
@@ -248,6 +276,6 @@ def future_card(q: Q, fid: str, this_year: int, entities: list[str] | None = Non
                 for b in f["built_on"] if b in typed]
     same = [x for x in cat["future"] if x["category"] == f["category"] and x["id"] != fid]
     return {"item": _future_public(f, cats, this_year), "entities": ents, "charts": charts, "built_on": built_on,
-            "crowd": crowd_matches(q, f.get("crowd"), limit=6), "caution": FUTURE_CAUTION,
+            "crowd": crowd_matches(crowd_pool(q) if pool is None else pool, f.get("crowd"), limit=6), "caution": FUTURE_CAUTION,
             "same_category": [{"id": x["id"], "name": x["name"], "range": x["range"]} for x in same],
             "sectors": sector_catalogue.research_for_invention(fid)}
