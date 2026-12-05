@@ -2010,3 +2010,238 @@ sectors:
       - {title: "Oil price spike", level: med, text: "Polyester follows oil prices, so clothing costs rise; wool and cotton become more competitive.", sectors: [oil, cotton, sheep]}
     jobs: "Millions, mostly in China and South Asia."
     emissions: "Polyester makes about 3-5 kg CO₂ per kg, higher than cotton per kilo but lower than wool."
+  veg_oils:
+    what: "Oil pressed from canola (rapeseed), sunflower seed and olives, for cooking, margarine, snacks and biodiesel; the leftover meal feeds animals."
+    why: "When Russia invaded Ukraine in 2022, sunflower oil exports stopped for months and cooking oil prices hit records worldwide."
+    who: "Canada, the EU, China and Australia grow most canola; Russia and Ukraine grow over half of all sunflower seed; Spain makes nearly half the world's olive oil."
+    nz: "New Zealand imports most of its cooking oil, mainly canola from Australia; small olive groves in Wairarapa, Hawke's Bay and Marlborough make premium oil."
+    terms:
+      - {term: "canola", text: "A rapeseed bred in Canada to be low in bitter compounds; the main cooking oil seed outside the tropics."}
+      - {term: "meal", text: "What is left after oil is pressed out of seeds; a high-protein animal feed."}
+      - {term: "extra virgin", text: "Olive oil pressed without heat or chemicals and meeting taste and acidity tests."}
+    needs:
+      - {name: "Fertiliser", sector: fertilizer_n}
+      - {name: "Farm machinery", sector: machinery}
+    into:
+      - {name: "Cooking oil and margarine"}
+      - {name: "Biodiesel and renewable diesel", sector: oil}
+      - {name: "Animal feed", sector: barley_feed}
+    whatif:
+      - {title: "Black Sea war cuts exports", level: med, text: "As in 2022, sunflower oil prices jump and buyers switch to palm, soy and canola, raising them all.", sectors: [palm_oil, soybeans]}
+      - {title: "Drought in Spain", level: low, text: "Olive oil prices more than doubled in 2023-2024 after two dry years."}
+    jobs: "Millions of farmers; few in crushing plants."
+    emissions: "Mostly from fertiliser; less than palm oil grown on cleared rainforest."
+  crop_chemicals:
+    what: "Herbicides that kill weeds, insecticides for insects and fungicides for moulds and blights, sprayed on crops, orchards and pasture."
+    why: "Without them yields fall a lot for many crops, but some harm bees, rivers and people; rules differ greatly between countries."
+    who: "Syngenta, Bayer, Corteva and BASF sell most branded products; China makes most of the world's active ingredients, and India is second."
+    nz: "Orchards (apples, kiwifruit, grapes) and arable farms use most of it; nearly all is imported. New Zealand's EPA approves each product."
+    terms:
+      - {term: "active ingredient", text: "The chemical in a product that does the work; the rest helps it mix and stick."}
+      - {term: "glyphosate", text: "The world's most-used weed killer (Roundup)."}
+      - {term: "residue", text: "Traces left on food; importing countries set limits, which matter for NZ fruit exports."}
+    needs:
+      - {name: "Chemicals", sector: chemicals}
+      - {name: "Oil and gas", sector: oil}
+    into:
+      - {name: "Grain crops", sector: wheat}
+      - {name: "Fruit and kiwifruit", sector: fruit}
+      - {name: "Wine grapes", sector: wine}
+      - {name: "Vegetables", sector: vegetables}
+    whatif:
+      - {title: "China cuts chemical output", level: med, text: "In 2021 Chinese power cuts sent glyphosate prices up about threefold; farmers worldwide paid more.", sectors: [chemicals]}
+    jobs: "Hundreds of thousands in making; many more in spraying and selling."
+    emissions: "Small next to fertiliser; the main worry is effects on nature and water."
+  gems:
+    what: "Diamonds and coloured gems (rubies, sapphires, emeralds), pearls, and the jewellery made from them and from gold and silver."
+    why: "Gems are small and very valuable, so they have funded wars (blood diamonds); lab-grown diamonds now cost a fraction of mined ones and are pushing prices down."
+    who: "Russia, Botswana and Canada mine the most diamonds by value; India (Surat) cuts and polishes about 90% of them; China and the US buy the most jewellery."
+    nz: "NZ imports most jewellery; pounamu (greenstone) carving is a taonga with Ngāi Tahu owning the stone in the South Island."
+    terms:
+      - {term: "carat", text: "The weight of a gem: 0.2 grams. (For gold, carat or karat means purity instead.)"}
+      - {term: "lab-grown diamond", text: "A real diamond made in a machine in weeks, the same as a mined one but much cheaper."}
+      - {term: "Kimberley Process", text: "A scheme to stop diamonds from war zones being sold, with certificates for rough diamonds."}
+    needs:
+      - {name: "Gold", sector: gold}
+      - {name: "Silver", sector: silver}
+    into:
+      - {name: "Jewellery shops"}
+      - {name: "Cutting and drilling tools", sector: machinery}
+    whatif:
+      - {title: "Sanctions on Russian diamonds", level: low, text: "The G7 banned Russian diamonds in 2024; supply shifted and checking origin became harder."}
+    jobs: "About a million diamond cutters in India alone."
+    emissions: "Small overall; lab-grown diamonds use a lot of electricity."
+  scrap:
+    what: "Used steel, aluminium, copper, paper and batteries collected, sorted and sold to mills to be made into new material."
+    why: "Making steel from scrap uses about a quarter of the energy of making it from ore, and aluminium from scrap about 5%; scrap is also a big export for countries without mills."
+    who: "The US, the EU, Japan and the UK export the most scrap; Turkey, India and China buy the most."
+    nz: "New Zealand exports most of its scrap metal, mainly to Asia, as it has only one steel mill (Glenbrook), which is adding an electric furnace that will melt local scrap from 2026."
+    terms:
+      - {term: "ferrous", text: "Containing iron: steel and iron scrap. Non-ferrous means aluminium, copper and the rest."}
+      - {term: "e-waste", text: "Old electronics and batteries; they hold valuable metals and harmful ones."}
+    scale:
+      - "About 600 million tonnes of steel scrap are used each year, more than the weight of all new cars made in 10 years."
+    needs:
+      - {name: "Collection and sorting"}
+    into:
+      - {name: "Electric arc steel", sector: steel}
+      - {name: "Recycled aluminium", sector: aluminium}
+      - {name: "Copper wire and products", sector: copper}
+      - {name: "Recycled cardboard", sector: forestry}
+    whatif:
+      - {title: "Countries ban scrap exports", level: med, text: "Some countries now limit scrap exports to keep it for their own green steel; NZ's scrap yards would get lower prices.", sectors: [steel]}
+    jobs: "Millions, many informal in poorer countries."
+    emissions: "Recycling metals saves most of the energy and CO₂ of making them new."
+  cosmetics:
+    what: "Skin care, make-up, hair care, deodorant, soap and perfume."
+    why: "A big global market (about US$600 billion a year) driven by brands; ingredients include palm oil, petrochemicals and minerals such as mica."
+    who: "France (L'Oréal), the US, South Korea and Japan lead; Korean skin care has grown fast."
+    nz: "NZ exports natural skin care made with manuka honey, lanolin from wool and plant oils, often to China and Australia."
+    terms:
+      - {term: "lanolin", text: "A wax from sheep's wool, used in skin creams."}
+    needs:
+      - {name: "Palm oil", sector: palm_oil}
+      - {name: "Chemicals", sector: chemicals}
+      - {name: "Plastic bottles", sector: plastics}
+      - {name: "Honey", sector: honey}
+    into:
+      - {name: "Shops and pharmacies"}
+    whatif:
+      - {title: "China tightens import rules", level: low, text: "Rules on testing and labels can stop small NZ brands from selling there."}
+    jobs: "Millions in making and selling."
+    emissions: "Mostly from packaging and palm oil."
+  paints:
+    what: "Paints, varnishes and coatings for houses, cars, ships, bridges and machines."
+    why: "Coatings protect steel and wood from rust and rot; paint is made of pigments (often titanium dioxide), binders from oil, and solvents or water."
+    who: "Sherwin-Williams, PPG, AkzoNobel and Nippon Paint lead; China uses the most."
+    nz: "Resene and Dulux (Nippon Paint) make paint in New Zealand from mostly imported ingredients."
+    terms:
+      - {term: "pigment", text: "The powder that gives paint its colour and cover; white is mostly titanium dioxide."}
+      - {term: "VOC", text: "Volatile organic compounds: solvent fumes from paint, limited in many countries."}
+    needs:
+      - {name: "Titanium dioxide", sector: titanium}
+      - {name: "Chemicals and resins", sector: chemicals}
+    into:
+      - {name: "Buildings", sector: construction}
+      - {name: "Cars", sector: cars}
+      - {name: "Ships", sector: ships}
+    whatif:
+      - {title: "Titanium pigment shortage", level: low, text: "White pigment is made by few firms; shortages raise paint prices.", sectors: [titanium]}
+    jobs: "Hundreds of thousands in making."
+    emissions: "Moderate; mostly from pigments and resins."
+  seeds_flowers:
+    what: "Seed for crops, pasture and gardens; nursery plants and bulbs; and cut flowers flown fresh around the world."
+    why: "Seed decides yield and disease resistance; a few companies own most commercial seed. Flowers show how air freight moves perishables."
+    who: "Bayer, Corteva, Syngenta and Limagrain sell most crop seed; the Netherlands is the hub of flowers, grown also in Kenya, Colombia and Ecuador."
+    nz: "Canterbury grows seed for the northern hemisphere off-season (carrot, radish, beet, grass and clover), a valuable export; NZ also sells peony and calla lily flowers to Asia."
+    terms:
+      - {term: "hybrid seed", text: "Seed from crossing two parent lines, giving strong plants; farmers buy new seed each year."}
+      - {term: "biosecurity", text: "Rules and checks to keep pests and diseases out; NZ tests imported seed and plants strictly."}
+    needs:
+      - {name: "Fertiliser", sector: fertilizer_n}
+      - {name: "Crop chemicals", sector: crop_chemicals}
+      - {name: "Air freight", sector: airlines}
+    into:
+      - {name: "Every crop", sector: wheat}
+      - {name: "Pasture for dairy", sector: dairy}
+      - {name: "Vegetables", sector: vegetables}
+    whatif:
+      - {title: "A seed-borne pest gets into NZ", level: med, text: "Biosecurity scares can halt imports or exports of seed for a season."}
+    jobs: "Many seasonal jobs in growing and packing."
+    emissions: "Flowers flown long distances have high emissions per stem."
+  packaging:
+    what: "Cardboard boxes, steel and aluminium cans, plastic packs and wooden pallets that wrap and carry almost every product."
+    why: "Online shopping boosted cardboard; packaging is about 40% of all plastic use and a big part of waste."
+    who: "International Paper, Smurfit Westrock and Amcor are among the biggest; China makes the most."
+    nz: "Oji Fibre Solutions and others make cardboard from NZ pine; kiwifruit, meat and apples need many boxes. Cans and plastic are mostly imported."
+    terms:
+      - {term: "corrugated", text: "Cardboard with a wavy middle layer, which makes it strong and light."}
+      - {term: "kraft paper", text: "Strong brown paper made from wood pulp, used for boxes and bags."}
+    needs:
+      - {name: "Wood pulp", sector: forestry}
+      - {name: "Aluminium", sector: aluminium}
+      - {name: "Steel", sector: steel}
+      - {name: "Plastics", sector: plastics}
+    into:
+      - {name: "Fruit and meat exports", sector: fruit}
+      - {name: "Drinks", sector: beer_spirits}
+      - {name: "Online shopping"}
+    whatif:
+      - {title: "Pulp mill closures", level: low, text: "NZ has lost several paper machines; box makers rely on fewer mills.", sectors: [forestry]}
+    jobs: "Millions worldwide."
+    emissions: "Moderate; recycling cardboard and cans cuts them a lot."
+  health_care:
+    what: "Hospitals, GPs, nurses, pharmacies, aged care and the supplies they use."
+    why: "Health care is about a tenth of rich countries' economies and growing as people age; it relies on imported medicines and devices."
+    who: "The US spends by far the most, about 17% of its GDP; most countries spend 8-12%."
+    nz: "Health New Zealand runs public hospitals; spending is about 10% of GDP. Most medicines are bought by Pharmac, and almost all medical supplies are imported."
+    terms:
+      - {term: "Pharmac", text: "New Zealand's agency that decides which medicines the government pays for."}
+      - {term: "aged care", text: "Rest homes and care at home for older people."}
+    needs:
+      - {name: "Medicines", sector: medicines}
+      - {name: "Medical devices", sector: medical_devices}
+      - {name: "Electricity and oxygen", sector: industrial_gases}
+    into:
+      - {name: "A healthy workforce"}
+    whatif:
+      - {title: "A pandemic", level: high, text: "Masks, gloves and medicines ran short in 2020 because most are made in a few countries; hospitals filled up.", sectors: [medicines]}
+    jobs: "About 1 in 10 jobs in rich countries."
+    emissions: "About 4-5% of world emissions, from buildings, supplies and anaesthetic gases."
+  telecoms:
+    what: "Mobile and fixed phone and internet networks: towers, exchanges, fibre and the companies that run them."
+    why: "Everything from payments to emergency calls depends on them; a few makers (Huawei, Ericsson, Nokia) supply most of the world's network gear."
+    who: "China has the most mobile users; China Mobile is the largest operator. Huawei leads network equipment, but many countries now ban it from 5G."
+    nz: "Spark, One NZ and 2degrees run the mobile networks; Chorus and local firms run fibre. Huawei was barred from NZ's 5G core in 2018."
+    terms:
+      - {term: "5G", text: "The fifth generation of mobile networks: faster and able to connect many devices."}
+      - {term: "spectrum", text: "Radio frequencies that governments license to mobile networks."}
+    needs:
+      - {name: "Network equipment and chips", sector: electronics}
+      - {name: "Fibre cable", sector: digital}
+      - {name: "Electricity", sector: electricity}
+    into:
+      - {name: "Internet and data centres", sector: digital}
+      - {name: "Banking and payments", sector: finance}
+    whatif:
+      - {title: "A big network outage", level: med, text: "When a network fails, card payments, alarms and 111 calls can go down for hours."}
+    jobs: "Millions worldwide."
+    emissions: "About 1-2% of electricity."
+  media:
+    what: "Films, TV, music, games, books, news and the rights to them, earning royalties when used abroad."
+    why: "Media is sold worldwide over the internet; ideas and rights can be big exports for small countries."
+    who: "The US earns by far the most royalties; Japan, Britain and South Korea (K-pop, dramas) are strong exporters. China's Tencent is the biggest games company."
+    nz: "NZ's screen sector earns over NZ$3 billion a year (Wētā, Avatar sequels, The Lord of the Rings); NZ game studios earn hundreds of millions abroad."
+    terms:
+      - {term: "royalties", text: "Payments for using someone's creation, patent or brand."}
+      - {term: "screen production grant", text: "Government money to attract film and TV production; NZ offers up to 25% back."}
+    needs:
+      - {name: "Software and cloud", sector: software}
+      - {name: "Data centres", sector: digital}
+    into:
+      - {name: "Tourism", sector: tourism, note: "Hobbiton and film locations bring visitors"}
+    whatif:
+      - {title: "Grant cuts or US film tariffs", level: med, text: "Big productions move to countries offering more; NZ crews lose work."}
+    jobs: "Millions worldwide; tens of thousands in NZ."
+    emissions: "Low, mostly from data centres and travel."
+  water:
+    what: "Taking fresh water from rivers, lakes and the ground, treating it, piping it to homes, farms and factories, and cleaning waste water."
+    why: "Farms take about 70% of fresh water; shortages, floods and old pipes are growing problems, and water is needed to make almost everything."
+    who: "India, China and the US take the most fresh water; Veolia and Suez run water systems in many countries."
+    nz: "Councils own most water services; irrigation in Canterbury takes the largest share. Old pipes need tens of billions of dollars of repairs, and new water service companies are being set up."
+    terms:
+      - {term: "withdrawal", text: "Water taken from a river, lake or aquifer, whether or not it returns."}
+      - {term: "aquifer", text: "Rock or gravel underground that holds water."}
+      - {term: "desalination", text: "Making fresh water from seawater, mostly by pushing it through membranes (reverse osmosis)."}
+    needs:
+      - {name: "Electricity for pumping", sector: electricity}
+      - {name: "Steel and plastic pipes", sector: plastics}
+      - {name: "Chemicals (chlorine)", sector: chemicals}
+    into:
+      - {name: "Farms and irrigation", sector: dairy}
+      - {name: "Chip fabs and data centres", sector: semiconductors}
+      - {name: "Homes and towns"}
+    whatif:
+      - {title: "Drought", level: med, text: "Low rivers limit irrigation and hydro power at once, hitting farms and electricity prices.", sectors: [electricity, dairy]}
+    jobs: "Millions worldwide."
+    emissions: "Small, mainly pumping energy; leaky pipes waste both."

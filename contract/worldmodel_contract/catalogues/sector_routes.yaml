@@ -176,7 +176,7 @@ copper:
     Arizona and Chile.
   research:
   - {name: "Leaching chalcopyrite", aka: "helper chemicals or microbes", ready: early, line: "Heap leaching that can dissolve chalcopyrite, the main copper ore, which today has to be smelted.", promise: "Copper plate straight from the mine, with no smelter or concentrate to ship, and from low-grade ore and old waste piles.", catch: "Heaps take months to years; how much copper comes out is still being proven at full size.", who: "Rio Tinto's Nuton made first copper at Johnson Camp, Arizona in December 2025; Jetti Resources at Pinto Valley; trials by BHP and Codelco in Chile"}
-  - {name: "Hydrogen in refining furnaces", ready: pilot, line: "Use hydrogen instead of natural gas or oil to take the last oxygen out of copper before it is cast into anodes.", promise: "Cuts the fossil fuel used in the smelter's last step.", catch: "Needs cheap clean hydrogen; only a small part of the smelter's CO₂.", who: "Aurubis tested it in Hamburg from 2021"}
+  - {name: "Hydrogen in refining furnaces", ready: pilot, line: "Use hydrogen instead of natural gas or oil to take the last oxygen out of copper before it is cast into anodes.", promise: "Cuts the fossil fuel used in the smelter's last step.", catch: "Needs cheap clean hydrogen; only a small part of the smelter's CO₂.", who: "Aurubis tested it in Hamburg from 2021", inventions: [cheap-clean-hydrogen]}
   sources: International Copper Study Group; International Copper Association life-cycle data; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
 
 steel:
@@ -518,7 +518,7 @@ nickel:
     source: Rough shares from the International Nickel Study Group, USGS and company figures; hand-checked.
   coming: "Plants powered by renewables instead of captive coal, dry-stacked tailings, and new acid-free leaching are at trial."
   research:
-  - {name: "Processing sea-floor nodules", ready: pilot, line: "Smelt potato-sized nodules from the deep sea floor into nickel, copper, cobalt and manganese.", promise: "No forest cleared, no tailings on land.", catch: "Fierce opposition over sea-floor damage; no commercial mining permit yet.", who: "The Metals Company with PAMCO in Japan"}
+  - {name: "Processing sea-floor nodules", ready: pilot, line: "Smelt potato-sized nodules from the deep sea floor into nickel, copper, cobalt and manganese.", promise: "No forest cleared, no tailings on land.", catch: "Fierce opposition over sea-floor damage; no commercial mining permit yet.", who: "The Metals Company with PAMCO in Japan", inventions: [deep-sea-mining]}
   sources: International Nickel Study Group; USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Nickel Institute life-cycle data.
 
 lithium:
@@ -697,7 +697,7 @@ copper/mining:
     - {title: Grades are falling, text: "Older mines dig more rock for the same copper each year, using more diesel, power and water."}
   research:
   - {name: "In-place leaching", aka: "in-situ recovery", ready: early, line: "Pump a weak acid through the ore underground and pump the copper-rich liquid back up, with no pit and no waste rock.", promise: "No open pit, far less waste, dust and diesel.", catch: "Groundwater has to be protected; only some ore bodies let liquid through.", who: "Florence Copper (Taseko) in Arizona is starting the first big commercial well field"}
-  - {name: "Electric haul trucks", aka: "battery and trolley trucks", ready: demo, line: "Replace diesel in the giant haul trucks with batteries, or overhead lines on the ramps.", promise: "Diesel is most of a mine's own CO₂.", catch: "Huge batteries and fast charging; trucks cost more.", who: "BHP and Rio Tinto with Caterpillar and Komatsu; trolley lines at Boliden's Aitik mine in Sweden"}
+  - {name: "Electric haul trucks", aka: "battery and trolley trucks", ready: demo, line: "Replace diesel in the giant haul trucks with batteries, or overhead lines on the ramps.", promise: "Diesel is most of a mine's own CO₂.", catch: "Huge batteries and fast charging; trucks cost more.", who: "BHP and Rio Tinto with Caterpillar and Komatsu; trolley lines at Boliden's Aitik mine in Sweden", inventions: [electric-heavy-trucks]}
   - {name: "Coarse particle flotation", ready: early, line: "Float the ore at a coarser grind, so less rock has to be ground fine.", promise: "Saves grinding power, the biggest energy use at a mine, and water.", catch: "Adds a step; works better on some ores than others.", who: "Eriez HydroFloat at Newmont's Cadia mine and others"}
   sources: "S&P Global (discovery to production times); International Copper Study Group; USGS; company reports."
 
@@ -770,7 +770,7 @@ steel/mining:
       - {name: Driverless trains, does: "Carry ore to the port", makers: "Wabtec (US), CRRC (China)", price: "US$5–10 m per locomotive", hard: [low, "Several makers"]}
   research:
   - {name: "Electric smelting of lower-grade ore", aka: "electric smelting furnace", ready: pilot, line: "Melt hydrogen-reduced iron from lower-grade Australian ore in an electric furnace that removes the impurities.", promise: "Most ore is too impure for hydrogen steel; this would let the Pilbara's ore be used.", catch: "Needs lots of clean power; first pilot still being built.", who: "NeoSmelt (BHP, Rio Tinto, BlueScope, Woodside) in Western Australia"}
-  - {name: "Battery haul trucks and trains", ready: demo, line: "Replace diesel in mine trucks and ore trains with batteries charged from wind and solar.", promise: "Diesel is most of an iron ore mine's CO₂.", catch: "Huge batteries and charging; trucks cost more.", who: "Fortescue with Liebherr; Rio Tinto and BHP"}
+  - {name: "Battery haul trucks and trains", ready: demo, line: "Replace diesel in mine trucks and ore trains with batteries charged from wind and solar.", promise: "Diesel is most of an iron ore mine's CO₂.", catch: "Huge batteries and charging; trucks cost more.", who: "Fortescue with Liebherr; Rio Tinto and BHP", inventions: [electric-heavy-trucks]}
   sources: USGS; worldsteel; company reports.
 
 aluminium/mining:
@@ -879,7 +879,7 @@ nickel/mining:
   research:
   - {name: "Farming nickel with plants", aka: "agromining", ready: pilot, line: "Grow plants that pull nickel out of poor soils, then harvest and burn them to a nickel-rich ash.", promise: "Uses land no good for food and cleans it up.", catch: "Small amounts; slow.", who: "Trials in Albania, Greece and Sabah, Malaysia"}
   - {name: "Locking CO₂ in mine waste", aka: "carbon mineralisation", ready: pilot, line: "Nickel tailings react with CO₂ in the air and lock it into rock; mines try to speed this up.", promise: "Could make some mines carbon neutral.", catch: "Slow, and hard to measure.", who: "BHP at Mount Keith (Western Australia); Canadian research", inventions: [carbon-removal]}
-  - {name: "Collecting sea-floor nodules", ready: demo, line: "Vacuum nodules from about 4–5 km down with a robot collector.", promise: "A large new source of nickel and cobalt.", catch: "Damage to little-known sea life; global rules not agreed.", who: "The Metals Company ran a collector trial in 2022 and applied for a US permit in 2025"}
+  - {name: "Collecting sea-floor nodules", ready: demo, line: "Vacuum nodules from about 4–5 km down with a robot collector.", promise: "A large new source of nickel and cobalt.", catch: "Damage to little-known sea life; global rules not agreed.", who: "The Metals Company ran a collector trial in 2022 and applied for a US permit in 2025", inventions: [deep-sea-mining]}
   sources: International Nickel Study Group; USGS; company reports.
 
 lithium/mining:
@@ -1339,8 +1339,8 @@ chemicals:
   research:
   - {name: "Electric cracker furnaces", ready: demo, line: "Heat the cracker tubes with electricity instead of burning gas.", promise: "Could cut a cracker's CO₂ by about 90% on clean power.", catch: "Needs very large, steady clean power.", who: "BASF, SABIC and Linde demo at Ludwigshafen, Germany, since 2024"}
   - {name: "Plant-based ethylene", ready: early, line: "Make ethylene from sugarcane ethanol.", promise: "Plastic from plants instead of oil.", catch: "Costs more; uses farm land.", who: "Braskem in Brazil since 2010, expanding"}
-  - {name: "Recycling plastic back to chemicals", aka: "pyrolysis", ready: early, line: "Heat mixed plastic waste without air to make an oil that crackers can use again.", promise: "Uses plastic that cannot be recycled mechanically.", catch: "Low yields, high energy; critics say much ends up as fuel.", who: "Many small plants in Europe, the US and Asia (Shell, ExxonMobil, Plastic Energy)"}
-  - {name: "Methanol from CO₂", ready: early, line: "Make methanol from captured CO₂ and hydrogen.", promise: "Turns waste CO₂ into a chemical and ship fuel.", catch: "Needs cheap clean hydrogen.", who: "Carbon Recycling International (Iceland, China)"}
+  - {name: "Recycling plastic back to chemicals", aka: "pyrolysis", ready: early, line: "Heat mixed plastic waste without air to make an oil that crackers can use again.", promise: "Uses plastic that cannot be recycled mechanically.", catch: "Low yields, high energy; critics say much ends up as fuel.", who: "Many small plants in Europe, the US and Asia (Shell, ExxonMobil, Plastic Energy)", inventions: [circular-plastics]}
+  - {name: "Methanol from CO₂", ready: early, line: "Make methanol from captured CO₂ and hydrogen.", promise: "Turns waste CO₂ into a chemical and ship fuel.", catch: "Needs cheap clean hydrogen.", who: "Carbon Recycling International (Iceland, China)", inventions: [cheap-clean-hydrogen]}
   sources: IEA (The Future of Petrochemicals); IEA ETP; Chinese industry reports; company reports.
   countries:
     title: "Who feeds crackers with what: ethylene"
@@ -1470,10 +1470,10 @@ hydrogen:
     - {title: New Zealand, text: "Ballance's Kapuni plant makes ammonia and urea from Taranaki gas, and Methanex reforms Taranaki gas into methanol."}
   coming: "Natural (\"white\") hydrogen found underground in Mali, France and the US; methane pyrolysis (makes solid carbon, not CO₂); larger, cheaper Chinese electrolysers."
   research:
-  - {name: "Methane pyrolysis", aka: "turquoise hydrogen", ready: early, line: "Split natural gas into hydrogen and solid carbon with heat or plasma, with no CO₂.", promise: "Solid carbon is easy to store or sell (carbon black, graphite).", catch: "Far more carbon than markets can take; still costly.", who: "Monolith (Nebraska, US), Hazer (Australia), BASF pilot"}
-  - {name: "Natural hydrogen", aka: "white or gold hydrogen", ready: pilot, line: "Hydrogen found underground, made by rocks reacting with water.", promise: "Could be very cheap if big deposits exist.", catch: "Nobody yet knows how much there is or how fast it refills.", who: "A well in Mali has powered a village since 2012; exploration in France, the US and Australia"}
-  - {name: "Solid oxide electrolysis", ready: demo, line: "Electrolysers that run hot (about 700–850 °C) and use waste heat.", promise: "About a quarter less electricity than normal electrolysers.", catch: "Cells wear out faster.", who: "Topsoe, Bloom Energy, Sunfire"}
-  - {name: "Sunlight straight to hydrogen", aka: "photocatalysis", ready: lab, line: "Panels coated with catalysts that split water directly in sunlight.", promise: "No electricity or electrolyser needed.", catch: "Low efficiency; safety of mixed hydrogen and oxygen.", who: "University labs in Japan, Europe and the US"}
+  - {name: "Methane pyrolysis", aka: "turquoise hydrogen", ready: early, line: "Split natural gas into hydrogen and solid carbon with heat or plasma, with no CO₂.", promise: "Solid carbon is easy to store or sell (carbon black, graphite).", catch: "Far more carbon than markets can take; still costly.", who: "Monolith (Nebraska, US), Hazer (Australia), BASF pilot", inventions: [cheap-clean-hydrogen]}
+  - {name: "Natural hydrogen", aka: "white or gold hydrogen", ready: pilot, line: "Hydrogen found underground, made by rocks reacting with water.", promise: "Could be very cheap if big deposits exist.", catch: "Nobody yet knows how much there is or how fast it refills.", who: "A well in Mali has powered a village since 2012; exploration in France, the US and Australia", inventions: [cheap-clean-hydrogen]}
+  - {name: "Solid oxide electrolysis", ready: demo, line: "Electrolysers that run hot (about 700–850 °C) and use waste heat.", promise: "About a quarter less electricity than normal electrolysers.", catch: "Cells wear out faster.", who: "Topsoe, Bloom Energy, Sunfire", inventions: [cheap-clean-hydrogen]}
+  - {name: "Sunlight straight to hydrogen", aka: "photocatalysis", ready: lab, line: "Panels coated with catalysts that split water directly in sunlight.", promise: "No electricity or electrolyser needed.", catch: "Low efficiency; safety of mixed hydrogen and oxygen.", who: "University labs in Japan, Europe and the US", inventions: [cheap-clean-hydrogen]}
   sources: IEA Global Hydrogen Review 2024; Hydrogen Council; IRENA; company reports.
   countries:
     title: "Who makes hydrogen which way"
@@ -1681,7 +1681,7 @@ chromium:
     - {title: Stainless steel, text: "Each tonne of stainless steel has about 18% chromium; there is no replacement."}
   research:
   - {name: "Biocarbon instead of coke", ready: pilot, line: "Use charcoal from wood waste as the reducing agent in ferrochrome furnaces.", promise: "Cuts the coke-related CO₂.", catch: "Charcoal is weaker and costlier.", who: "Furnace operators and research groups in Finland, Norway and South Africa"}
-  - {name: "Hydrogen pre-reduction", ready: lab, line: "Take part of the oxygen out of chromite with hydrogen before the furnace.", promise: "Less electricity and coke.", catch: "Chromite is hard to reduce with hydrogen.", who: "University and Mintek research (South Africa)"}
+  - {name: "Hydrogen pre-reduction", ready: lab, line: "Take part of the oxygen out of chromite with hydrogen before the furnace.", promise: "Less electricity and coke.", catch: "Chromite is hard to reduce with hydrogen.", who: "University and Mintek research (South Africa)", inventions: [cheap-clean-hydrogen]}
   sources: USGS Mineral Commodity Summaries; International Chromium Development Association; Outotec (Metso) technical papers.
 
 vanadium:
@@ -2126,8 +2126,8 @@ oil:
     - {title: Diesel and jet tight, text: "Closures and Russian sanctions made diesel and jet fuel prices swing more than crude."}
   research:
     - {name: "Crude straight to chemicals", ready: early, line: "Refineries built to turn most of the crude into plastics feedstocks instead of fuel.", promise: "Keeps refineries useful as fuel use falls.", catch: "Very costly; needs big plastics demand.", who: "Hengli and Zhejiang Petrochemical in China; Aramco and SABIC"}
-    - {name: "Renewable diesel and jet fuel", aka: "HVO and SAF", ready: early, line: "Hydrotreat waste fats and vegetable oils into diesel and jet fuel, often in converted refineries.", promise: "Fuel that works in today's engines with much less CO₂.", catch: "Not enough waste oil; costs two to three times fossil fuel.", who: "Neste (Finland, Singapore), many converted US and European refineries"}
-    - {name: "E-fuels", aka: "synthetic fuels", ready: demo, line: "Make petrol, diesel or jet fuel from captured CO₂ and clean hydrogen.", promise: "Near-zero CO₂ fuel for planes and ships.", catch: "Very costly: several times fossil fuel.", who: "HIF Global (Haru Oni, Chile), Infinium, Norsk e-Fuel"}
+    - {name: "Renewable diesel and jet fuel", aka: "HVO and SAF", ready: early, line: "Hydrotreat waste fats and vegetable oils into diesel and jet fuel, often in converted refineries.", promise: "Fuel that works in today's engines with much less CO₂.", catch: "Not enough waste oil; costs two to three times fossil fuel.", who: "Neste (Finland, Singapore), many converted US and European refineries", inventions: [clean-jet-fuel]}
+    - {name: "E-fuels", aka: "synthetic fuels", ready: demo, line: "Make petrol, diesel or jet fuel from captured CO₂ and clean hydrogen.", promise: "Near-zero CO₂ fuel for planes and ships.", catch: "Very costly: several times fossil fuel.", who: "HIF Global (Haru Oni, Chile), Infinium, Norsk e-Fuel", inventions: [clean-jet-fuel, cheap-clean-hydrogen]}
   sources: IEA Oil; Energy Institute Statistical Review; company reports; MBIE (New Zealand fuel imports).
 
 oil/mining:
@@ -2315,7 +2315,7 @@ gas:
   research:
     - {name: "Floating LNG plants", ready: early, line: "A whole liquefaction plant on a ship moored over the gas field.", promise: "Opens small or far-off fields with no pipe to shore.", catch: "Costly and complex; few built.", who: "Shell's Prelude (Australia), Eni's Coral Sul (Mozambique), Golar"}
     - {name: "Electric-driven LNG", ready: early, line: "Run the giant refrigeration compressors on grid or renewable power instead of gas turbines.", promise: "Cuts the plant's own CO₂ a lot.", catch: "Needs a big clean power supply.", who: "Equinor's Hammerfest LNG (Norway); new plants in Canada"}
-    - {name: "Biomethane and e-methane", ready: early, line: "Gas from farm and food waste, or made from CO₂ and clean hydrogen, sent through the same pipes.", promise: "Uses existing pipes and boilers.", catch: "Small amounts; e-methane is very costly.", who: "Biogas plants across Europe; Japanese e-methane trials"}
+    - {name: "Biomethane and e-methane", ready: early, line: "Gas from farm and food waste, or made from CO₂ and clean hydrogen, sent through the same pipes.", promise: "Uses existing pipes and boilers.", catch: "Small amounts; e-methane is very costly.", who: "Biogas plants across Europe; Japanese e-methane trials", inventions: [cheap-clean-hydrogen]}
   sources: IEA Gas Market Report; IGU World LNG Report; Energy Institute Statistical Review; MBIE.
 
 # ----------------------------------------------------------------------------- coal
@@ -2586,10 +2586,10 @@ fertilizer_n:
     - {title: Gas shocks, text: "When European gas prices jumped in 2021–22, many ammonia plants shut and fertiliser prices tripled."}
     - {title: New Zealand, text: "Ballance makes ammonia and urea at Kapuni from Taranaki gas; most urea is still imported."}
   research:
-    - {name: "Green ammonia at scale", ready: early, line: "Large plants running Haber-Bosch on electrolysis hydrogen from wind and solar.", promise: "Low-CO₂ fertiliser and a shipping fuel.", catch: "Costs; the plant has to cope with changing wind and sun.", who: "Envision and others in China (first big plants 2025); NEOM in Saudi Arabia (building)"}
+    - {name: "Green ammonia at scale", ready: early, line: "Large plants running Haber-Bosch on electrolysis hydrogen from wind and solar.", promise: "Low-CO₂ fertiliser and a shipping fuel.", catch: "Costs; the plant has to cope with changing wind and sun.", who: "Envision and others in China (first big plants 2025); NEOM in Saudi Arabia (building)", inventions: [cheap-clean-hydrogen]}
     - {name: "Microbes that feed nitrogen to crops", ready: early, line: "Seed treatments with bacteria that fix nitrogen from the air on the roots of maize and wheat.", promise: "Replaces part of the fertiliser.", catch: "Supplies only part of the crop's need; results vary.", who: "Pivot Bio (US) sells it; others in trials", inventions: [nitrogen-fixing-cereals]}
-    - {name: "Plasma or electric nitrogen fixation", ready: pilot, line: "Make nitrate fertiliser straight from air and water with electricity, in small farm-sized units.", promise: "Fertiliser made on the farm with no gas.", catch: "Uses a lot of electricity per tonne.", who: "Nitricity (US), N2 Applied (Norway)"}
-    - {name: "Electrochemical ammonia", ready: lab, line: "Make ammonia from nitrogen and water in an electric cell at room temperature.", promise: "No high-pressure plant at all.", catch: "Very low yields so far.", who: "University labs (Monash, MIT, Denmark's DTU)"}
+    - {name: "Plasma or electric nitrogen fixation", ready: pilot, line: "Make nitrate fertiliser straight from air and water with electricity, in small farm-sized units.", promise: "Fertiliser made on the farm with no gas.", catch: "Uses a lot of electricity per tonne.", who: "Nitricity (US), N2 Applied (Norway)", inventions: [cheap-clean-hydrogen]}
+    - {name: "Electrochemical ammonia", ready: lab, line: "Make ammonia from nitrogen and water in an electric cell at room temperature.", promise: "No high-pressure plant at all.", catch: "Very low yields so far.", who: "University labs (Monash, MIT, Denmark's DTU)", inventions: [cheap-clean-hydrogen]}
   sources: IEA Ammonia Technology Roadmap; International Fertilizer Association; company reports.
 
 fertilizer_p:
@@ -2865,8 +2865,8 @@ cobalt:
     - {title: Batteries moved away, text: "Cheaper LFP batteries use no cobalt, so cobalt demand grew more slowly than feared."}
   research:
     - {name: "Cobalt from old tailings", ready: early, line: "Re-treat decades of old copper-cobalt tailings at Kolwezi.", promise: "Cobalt without new pits.", catch: "Limited old tailings.", who: "ERG's Metalkol plant (DR Congo)"}
-    - {name: "Sea-floor nodules", ready: pilot, line: "Nodules from the deep Pacific hold cobalt with nickel and manganese.", promise: "A big new source outside the Congo.", catch: "Environmental damage; no global rules yet.", who: "The Metals Company and others"}
-    - {name: "Battery recycling", ready: early, line: "Shred old batteries and leach the black mass back into cobalt and nickel salts.", promise: "Recovers over 90% of the cobalt.", catch: "Not many old electric car batteries yet.", who: "Brunp (CATL), GEM, Redwood Materials, Umicore"}
+    - {name: "Sea-floor nodules", ready: pilot, line: "Nodules from the deep Pacific hold cobalt with nickel and manganese.", promise: "A big new source outside the Congo.", catch: "Environmental damage; no global rules yet.", who: "The Metals Company and others", inventions: [deep-sea-mining]}
+    - {name: "Battery recycling", ready: early, line: "Shred old batteries and leach the black mass back into cobalt and nickel salts.", promise: "Recovers over 90% of the cobalt.", catch: "Not many old electric car batteries yet.", who: "Brunp (CATL), GEM, Redwood Materials, Umicore", inventions: [battery-recycling]}
   sources: USGS Mineral Commodity Summaries; Cobalt Institute; IEA Global Critical Minerals Outlook; Amnesty International and OECD reports.
 
 graphite:
@@ -2995,7 +2995,7 @@ manganese:
     - {title: Steel needs it, text: "Every tonne of steel needs a few kilograms of manganese; there is no substitute."}
     - {title: South Africa, text: "South Africa holds most reserves and mines about a third of the ore, much of it shipped to China."}
   research:
-    - {name: "Hydrogen pre-reduction", ready: pilot, line: "Take part of the oxygen out of manganese ore with hydrogen before the furnace.", promise: "Less coke and electricity.", catch: "Needs cheap hydrogen.", who: "Eramet and research partners in Norway (HAlMan project)"}
+    - {name: "Hydrogen pre-reduction", ready: pilot, line: "Take part of the oxygen out of manganese ore with hydrogen before the furnace.", promise: "Less coke and electricity.", catch: "Needs cheap hydrogen.", who: "Eramet and research partners in Norway (HAlMan project)", inventions: [cheap-clean-hydrogen]}
     - {name: "Battery-grade outside China", ready: demo, line: "New plants to make high-purity manganese sulfate in the US, Australia and Europe.", promise: "Supply outside China.", catch: "Costs; uncertain demand.", who: "Element 25, Euro Manganese and others"}
   sources: USGS Mineral Commodity Summaries; International Manganese Institute; company reports.
 
@@ -3098,10 +3098,10 @@ rare_earths:
     - {title: Magnets in everything, text: "Electric car motors, wind turbines, drones, missiles and hard drives use neodymium magnets."}
     - {title: Separation is the bottleneck, text: "Mines outside China often ship concentrate to China to be separated."}
   research:
-    - {name: "Magnet recycling", ready: early, line: "Pull magnets out of old drives and motors and turn them back into magnet alloy, often with hydrogen.", promise: "Supply without mining or separation.", catch: "Collecting enough old magnets.", who: "HyProMag (UK, Germany), Noveon (US), Solvay"}
+    - {name: "Magnet recycling", ready: early, line: "Pull magnets out of old drives and motors and turn them back into magnet alloy, often with hydrogen.", promise: "Supply without mining or separation.", catch: "Collecting enough old magnets.", who: "HyProMag (UK, Germany), Noveon (US), Solvay", inventions: [battery-recycling]}
     - {name: "Magnets without rare earths", aka: "iron nitride and others", ready: pilot, line: "New magnet materials made from iron and nitrogen.", promise: "No rare earths at all.", catch: "Weaker than neodymium magnets so far.", who: "Niron Magnetics (US)"}
     - {name: "Faster separation", ready: pilot, line: "Separate the elements with new chemicals, proteins or continuous columns instead of hundreds of tanks.", promise: "Smaller, cheaper plants outside China.", catch: "Not yet at full scale.", who: "US national labs, Ucore (Canada), university spin-outs"}
-    - {name: "Deep-sea mud", ready: pilot, line: "Pump rare-earth-rich mud from 6,000 m down near Minamitorishima island.", promise: "Japan's own heavy rare earths.", catch: "Very deep and costly.", who: "Japan's JAMSTEC test lift in 2026"}
+    - {name: "Deep-sea mud", ready: pilot, line: "Pump rare-earth-rich mud from 6,000 m down near Minamitorishima island.", promise: "Japan's own heavy rare earths.", catch: "Very deep and costly.", who: "Japan's JAMSTEC test lift in 2026", inventions: [deep-sea-mining]}
   sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; company reports.
 
 silicon_solar:
@@ -3245,7 +3245,7 @@ silicon_solar/cells:
     - {title: Cheaper than ever, text: "Panel prices fell below about US$0.10 per watt in 2024, a fifth of 2020 levels."}
     - {title: Silver, text: "Solar now uses over a tenth of the world's silver, pushing makers to copper."}
   research:
-    - {name: "Perovskite on silicon", aka: "tandem cells", ready: early, line: "Add a thin perovskite layer on top of a silicon cell to catch more of the light.", promise: "Over 30% efficiency, a big jump.", catch: "Perovskites degrade with heat and moisture; long life is unproven.", who: "Oxford PV (first sales 2024), LONGi, Hanwha Qcells"}
+    - {name: "Perovskite on silicon", aka: "tandem cells", ready: early, line: "Add a thin perovskite layer on top of a silicon cell to catch more of the light.", promise: "Over 30% efficiency, a big jump.", catch: "Perovskites degrade with heat and moisture; long life is unproven.", who: "Oxford PV (first sales 2024), LONGi, Hanwha Qcells", inventions: [perovskite-solar]}
     - {name: "Copper instead of silver", ready: early, line: "Print or plate the cell contacts with copper.", promise: "Cuts silver use and cost.", catch: "Copper can corrode and spoil the silicon.", who: "Chinese HJT and BC makers"}
     - {name: "Wafers without sawing", aka: "kerfless wafers", ready: pilot, line: "Grow wafers straight from molten silicon instead of sawing big crystals.", promise: "No silicon lost as saw dust.", catch: "Quality matching sawn wafers.", who: "NexWafe (Germany), CubicPV (US)"}
   sources: ITRPV roadmap; IEA Renewables; NREL efficiency chart; Bernreuter Research.
@@ -3613,7 +3613,7 @@ lead:
   why:
     - {title: Lead poisoning, text: "UNICEF and Pure Earth estimate about one in three children worldwide has raised blood lead, much from informal battery recycling."}
   research:
-    - {name: "Electrochemical recycling", ready: pilot, line: "Dissolve battery paste and plate out lead at room temperature, with no furnace.", promise: "No lead fumes or slag.", catch: "Proving it at commercial scale; an early plant burned down in 2021.", who: "Aqua Metals (US)"}
+    - {name: "Electrochemical recycling", ready: pilot, line: "Dissolve battery paste and plate out lead at room temperature, with no furnace.", promise: "No lead fumes or slag.", catch: "Proving it at commercial scale; an early plant burned down in 2021.", who: "Aqua Metals (US)", inventions: [battery-recycling]}
   sources: International Lead and Zinc Study Group; USGS; UNICEF and Pure Earth (The Toxic Truth, 2020).
 
 tin:
@@ -4003,7 +4003,7 @@ titanium/metal:
         - {name: Scrap, note: sorted}
         - {name: Melt, note: electron beam}
   research:
-    - {name: "Hydrogen-assisted magnesium reduction", aka: "HAMR", ready: demo, line: "Make titanium powder straight from titanium oxide using magnesium and hydrogen, skipping the chloride step.", promise: "Much cheaper and lower-CO₂ titanium, made outside China and Russia.", catch: "Scaling up; powder quality for aircraft.", who: "IperionX (Virginia, US)"}
+    - {name: "Hydrogen-assisted magnesium reduction", aka: "HAMR", ready: demo, line: "Make titanium powder straight from titanium oxide using magnesium and hydrogen, skipping the chloride step.", promise: "Much cheaper and lower-CO₂ titanium, made outside China and Russia.", catch: "Scaling up; powder quality for aircraft.", who: "IperionX (Virginia, US)", inventions: [cheap-clean-hydrogen]}
     - {name: "Electrolysis of titanium oxide", aka: "FFC Cambridge", ready: pilot, line: "Pull the oxygen out of titanium oxide in a molten salt cell with electricity.", promise: "One step instead of many.", catch: "Slow; has stayed at pilot size for years.", who: "Metalysis (UK)"}
   sources: USGS; IperionX and Metalysis reports; Roskill summaries.
 
@@ -4103,7 +4103,9 @@ cars:
   research:
     - {name: "Solid-state batteries", ready: pilot, line: "Batteries with a solid electrolyte instead of liquid.", promise: "More range, faster charging and less fire risk.", catch: "Hard to make at scale; costly.", who: "Toyota, Samsung SDI, QuantumScape, CATL; first cars promised around 2027–28", inventions: [solid-state-batteries]}
     - {name: "Giant castings", aka: "gigacasting", ready: early, line: "Cast big parts of the car body in one piece instead of welding dozens of parts.", promise: "Fewer parts, cheaper factories.", catch: "Costly to repair after a crash.", who: "Tesla, Xiaomi, Volvo, Toyota"}
-    - {name: "Sodium-ion car batteries", ready: early, line: "Batteries with sodium instead of lithium.", promise: "No lithium, cobalt or nickel; good in the cold.", catch: "Less range.", who: "CATL, BYD"}
+    - {name: "Sodium-ion car batteries", ready: early, line: "Batteries with sodium instead of lithium.", promise: "No lithium, cobalt or nickel; good in the cold.", catch: "Less range.", who: "CATL, BYD", inventions: [sodium-ion-cars]}
+    - {name: "Self-driving cars and taxis", ready: early, line: "Cars that drive themselves using cameras, radar and AI.", promise: "Cheaper rides and fewer crashes.", catch: "Safety approval city by city; costly sensors.", who: "Waymo, Baidu Apollo Go, Tesla, Pony.ai", inventions: [robotaxis]}
+    - {name: "Humanoid robots on car lines", ready: pilot, line: "Two-legged robots doing simple tasks in car factories.", promise: "Robots that fit work spaces built for people.", catch: "Slow and costly for now.", who: "Figure (at BMW), Tesla Optimus, UBTech", inventions: [humanoid-robots]}
   sources: IEA Global EV Outlook; OICA; ICCT life-cycle studies.
 
 ev_batteries:
@@ -4255,6 +4257,7 @@ medicines:
   research:
     - {name: "Continuous manufacturing", ready: early, line: "Make medicines in a non-stop flow instead of big batches.", promise: "Smaller plants, faster, fewer errors.", catch: "Regulators and plants built for batches.", who: "Vertex, Eli Lilly, Pfizer, Janssen"}
     - {name: "Cell and gene therapies", ready: early, line: "Treat patients with their own cells or with genes delivered by viruses.", promise: "One-off cures for some cancers and inherited diseases.", catch: "Often over US$1 million a patient; hard to make.", who: "Novartis, Gilead (Kite), Vertex", inventions: [in-body-gene-editing]}
+    - {name: "Drugs that slow ageing", ready: pilot, line: "Medicines aimed at ageing itself rather than one disease.", promise: "Delays many diseases of old age at once.", catch: "Hard and slow to prove in people.", who: "Trials of metformin and rapamycin-like drugs; Altos Labs, Calico", inventions: [ageing-drugs]}
   sources: IQVIA; FDA and EMA; OECD.
 
 medicines/vaccines:
@@ -4332,6 +4335,8 @@ medicines/vaccines:
   research:
     - {name: "Self-amplifying mRNA", ready: early, line: "mRNA that copies itself in the body, so a smaller dose is needed.", promise: "Lower doses and longer protection.", catch: "New; few approvals.", who: "Arcturus and CSL (approved in Japan, 2023)"}
     - {name: "Microneedle patches", ready: pilot, line: "A patch with tiny needles instead of a syringe.", promise: "No fridge or trained staff for some vaccines.", catch: "Making them cheaply at scale.", who: "Vaxxas (Australia), Micron Biomedical (US)"}
+    - {name: "Universal flu vaccine", ready: pilot, line: "One vaccine that protects against most flu strains for years.", promise: "No yearly shot; protection against new pandemic flu.", catch: "Flu changes fast; early trials only.", who: "NIH, Moderna, Osivax", inventions: [universal-flu-vaccine]}
+    - {name: "HIV vaccine", ready: pilot, line: "A vaccine that trains the body to make broad antibodies against HIV.", promise: "Could end new infections.", catch: "Many large trials have failed.", who: "IAVI, Moderna, Scripps", inventions: [hiv-vaccine]}
   sources: WHO; Gavi; company reports.
 
 ships:
@@ -4409,7 +4414,7 @@ ships:
     - {title: Rules, text: "The IMO agreed in 2025 to a global fuel standard with a carbon price, but adoption was delayed."}
   research:
     - {name: "Wind-assisted ships", ready: early, line: "Rotor sails, wing sails or kites on cargo ships.", promise: "Cuts fuel by about 5–20%.", catch: "Deck space and port cranes.", who: "Anemoi, Norsepower, BAR Technologies"}
-    - {name: "Ammonia engines", ready: demo, line: "Two-stroke engines burning ammonia.", promise: "Zero-carbon fuel without the need for carbon.", catch: "Toxic; nitrous oxide emissions.", who: "MAN, WinGD, Wärtsilä; first vessels 2025–26"}
+    - {name: "Ammonia engines", ready: demo, line: "Two-stroke engines burning ammonia.", promise: "Zero-carbon fuel without the need for carbon.", catch: "Toxic; nitrous oxide emissions.", who: "MAN, WinGD, Wärtsilä; first vessels 2025–26", inventions: [cheap-clean-hydrogen]}
     - {name: "Nuclear-powered cargo ships", ready: lab, line: "Small reactors to drive large ships.", promise: "No fuel for years.", catch: "Port rules, insurance, public trust.", who: "Studies in Korea, the UK, China and Norway", inventions: [small-modular-reactors]}
   sources: UNCTAD Review of Maritime Transport; Clarksons summaries; DNV Alternative Fuels Insight.
 
@@ -4709,8 +4714,8 @@ plastics:
         - {name: Ferment or convert}
         - {name: Polymerise}
   research:
-    - {name: "Enzyme recycling", ready: demo, line: "Enzymes break PET plastic back into its building blocks.", promise: "Recycles coloured and mixed PET to new quality.", catch: "Costs; first plant delayed.", who: "Carbios (France)"}
-    - {name: "Solvent purification", ready: early, line: "Dissolve used polypropylene, filter out dyes and smells, and recover clean plastic.", promise: "Near-new quality polypropylene.", catch: "Plant start-up problems.", who: "PureCycle (US)"}
+    - {name: "Enzyme recycling", ready: demo, line: "Enzymes break PET plastic back into its building blocks.", promise: "Recycles coloured and mixed PET to new quality.", catch: "Costs; first plant delayed.", who: "Carbios (France)", inventions: [circular-plastics]}
+    - {name: "Solvent purification", ready: early, line: "Dissolve used polypropylene, filter out dyes and smells, and recover clean plastic.", promise: "Near-new quality polypropylene.", catch: "Plant start-up problems.", who: "PureCycle (US)", inventions: [circular-plastics]}
   sources: OECD Global Plastics Outlook; Plastics Europe; company reports.
 
 cement:
@@ -4849,6 +4854,7 @@ medical_devices:
   research:
     - {name: "3D-printed implants", ready: early, line: "Print implants shaped to each patient from titanium powder.", promise: "Better fit; porous surfaces bone grows into.", catch: "Approval and cost.", who: "Stryker, Johnson & Johnson, hospitals"}
     - {name: "Alternatives to ethylene oxide", ready: pilot, line: "Sterilise with X-rays, electron beams or nitrogen dioxide instead of ethylene oxide gas.", promise: "Ethylene oxide causes cancer and plants face limits.", catch: "Not every material copes.", who: "Steris, Sotera; US FDA programme"}
+    - {name: "Brain implants", ready: pilot, line: "Chips in the brain that let paralysed people control computers.", promise: "Restores communication and movement.", catch: "Surgery risks and long-term safety.", who: "Neuralink, Synchron, Blackrock Neurotech", inventions: [brain-implants]}
   sources: WHO; US FDA; company reports.
 
 defence:
@@ -5043,8 +5049,8 @@ trains_trucks:
       - {c: IND, split: [97, 2, 1]}
     source: "Very rough shares of new heavy truck sales from IEA and ICCT summaries; hand-checked."
   research:
-    - {name: "Hydrogen fuel-cell trucks", ready: early, line: "Fuel cells and hydrogen tanks power electric motors.", promise: "Long range, fast refuelling, no exhaust.", catch: "Hydrogen is costly and stations are few.", who: "Hyundai (Switzerland, Korea, the US), Chinese makers"}
-    - {name: "Megawatt charging", ready: early, line: "Chargers over 1 MW that fill a truck battery in a driver's break.", promise: "Long-haul electric trucks.", catch: "Grid connections.", who: "Tesla Semi, Daimler, Volvo, Chinese makers"}
+    - {name: "Hydrogen fuel-cell trucks", ready: early, line: "Fuel cells and hydrogen tanks power electric motors.", promise: "Long range, fast refuelling, no exhaust.", catch: "Hydrogen is costly and stations are few.", who: "Hyundai (Switzerland, Korea, the US), Chinese makers", inventions: [cheap-clean-hydrogen, electric-heavy-trucks]}
+    - {name: "Megawatt charging", ready: early, line: "Chargers over 1 MW that fill a truck battery in a driver's break.", promise: "Long-haul electric trucks.", catch: "Grid connections.", who: "Tesla Semi, Daimler, Volvo, Chinese makers", inventions: [electric-heavy-trucks]}
   sources: IEA Global EV Outlook; ICCT; national data.
 
 forestry:
@@ -5176,7 +5182,9 @@ aircraft:
     - {title: Backlog, text: "Airbus and Boeing have orders for about ten years of output; engine and parts shortages slow deliveries."}
   research:
     - {name: "Thermoplastic composites", ready: pilot, line: "Composites that can be welded instead of baked and bolted.", promise: "Faster building for the next single-aisle planes.", catch: "New tooling and certification.", who: "Airbus, GKN, Toray"}
-    - {name: "Hydrogen airliners", ready: lab, line: "Planes burning hydrogen or using fuel cells.", promise: "No CO₂ in flight.", catch: "Huge tanks; Airbus delayed its plans in 2025.", who: "Airbus (ZEROe), ZeroAvia"}
+    - {name: "Hydrogen airliners", ready: lab, line: "Planes burning hydrogen or using fuel cells.", promise: "No CO₂ in flight.", catch: "Huge tanks; Airbus delayed its plans in 2025.", who: "Airbus (ZEROe), ZeroAvia", inventions: [cheap-clean-hydrogen]}
+    - {name: "Electric flying taxis", aka: eVTOL, ready: demo, line: "Small electric aircraft that take off straight up.", promise: "Quiet short hops across cities.", catch: "Certification, battery weight and cost.", who: "Joby, Archer, EHang (certified in China); Wisk tested in New Zealand", inventions: [flying-taxis]}
+    - {name: "Supersonic airliners", ready: pilot, line: "Planes faster than sound, without the old Concorde's fuel use.", promise: "Halving long flight times.", catch: "Fuel burn, noise rules and cost.", who: "Boom Supersonic (test jet broke the sound barrier in 2025)", inventions: [supersonic-airliner]}
   sources: Airbus and Boeing; IATA; company reports.
 
 space:
@@ -5500,7 +5508,7 @@ soybeans:
     - {title: Forests, text: "Soy expansion has cleared parts of Brazil's Cerrado and Amazon; the EU deforestation rule targets it."}
     - {title: China buys most, text: "China imports about 60% of traded soybeans, mostly from Brazil and the US."}
   research:
-    - {name: "Precision-fermented protein", ready: early, line: "Microbes make specific proteins for food and feed in tanks.", promise: "Protein with little land.", catch: "Cost per kg.", who: "Many start-ups; Calysta and Unibio make feed protein from methane"}
+    - {name: "Precision-fermented protein", ready: early, line: "Microbes make specific proteins for food and feed in tanks.", promise: "Protein with little land.", catch: "Cost per kg.", who: "Many start-ups; Calysta and Unibio make feed protein from methane", inventions: [animal-free-dairy]}
   sources: USDA; FAO; Trase.
 
 palm_oil:
@@ -5834,8 +5842,8 @@ beef:
       - {c: IRL, split: [90, 10]}
     source: "Very rough shares from national industry data; hand-checked."
   research:
-    - {name: "Methane-cutting feed additives", aka: "Bovaer, seaweed", ready: early, line: "Small amounts of 3-NOP or red seaweed in feed cut burped methane.", promise: "About 30% (3-NOP) or more (seaweed) less methane.", catch: "Hard to dose cattle on pasture.", who: "DSM-Firmenich (Bovaer), CH4 Global, FutureFeed"}
-    - {name: "Methane vaccine", ready: pilot, line: "A vaccine that makes cattle produce antibodies against methane-making microbes.", promise: "Works for grazing animals.", catch: "Not yet proven.", who: "AgResearch (New Zealand), ArkeaBio (US)"}
+    - {name: "Methane-cutting feed additives", aka: "Bovaer, seaweed", ready: early, line: "Small amounts of 3-NOP or red seaweed in feed cut burped methane.", promise: "About 30% (3-NOP) or more (seaweed) less methane.", catch: "Hard to dose cattle on pasture.", who: "DSM-Firmenich (Bovaer), CH4 Global, FutureFeed", inventions: [methane-vaccine]}
+    - {name: "Methane vaccine", ready: pilot, line: "A vaccine that makes cattle produce antibodies against methane-making microbes.", promise: "Works for grazing animals.", catch: "Not yet proven.", who: "AgResearch (New Zealand), ArkeaBio (US)", inventions: [methane-vaccine]}
     - {name: "Cultivated meat", ready: early, line: "Grow animal cells into meat in bioreactors.", promise: "Meat with little land.", catch: "Very costly; bans in some places.", who: "Approved in Singapore, the US and Israel; Mosa Meat, Aleph Farms", inventions: [cultivated-meat]}
   sources: FAO; Our World in Data (Poore and Nemecek 2018); national data.
 
@@ -5890,7 +5898,7 @@ sheep:
         - {name: Pens, note: grain}
         - {name: Process}
   research:
-    - {name: "Low-methane sheep", ready: early, line: "Breed sheep that naturally burp less methane.", promise: "About 10% less methane, passed to offspring.", catch: "Slow to spread through flocks.", who: "AgResearch and Beef + Lamb New Zealand"}
+    - {name: "Low-methane sheep", ready: early, line: "Breed sheep that naturally burp less methane.", promise: "About 10% less methane, passed to offspring.", catch: "Slow to spread through flocks.", who: "AgResearch and Beef + Lamb New Zealand", inventions: [methane-vaccine]}
   sources: FAO; Beef + Lamb New Zealand; MLA.
 
 sheep/wool:
@@ -6036,8 +6044,8 @@ dairy:
       - {c: IND, split: [0, 10, 90], note: "the biggest producer"}
     source: "Very rough shares; hand-checked against FAO and IFCN summaries."
   research:
-    - {name: "Precision-fermented milk proteins", ready: early, line: "Microbes make whey and casein proteins identical to cow's milk.", promise: "Dairy proteins without cows.", catch: "Cost; could compete with NZ exports.", who: "Perfect Day, Remilk, Fonterra's Vivici joint venture"}
-    - {name: "Methane and nitrogen cuts on pasture", ready: pilot, line: "Bolus devices, plantain pastures and low-emission breeding.", promise: "Fits grass-based farming.", catch: "Proving it works on grazing cows.", who: "AgriZeroNZ, DairyNZ, Fonterra"}
+    - {name: "Precision-fermented milk proteins", ready: early, line: "Microbes make whey and casein proteins identical to cow's milk.", promise: "Dairy proteins without cows.", catch: "Cost; could compete with NZ exports.", who: "Perfect Day, Remilk, Fonterra's Vivici joint venture", inventions: [animal-free-dairy]}
+    - {name: "Methane and nitrogen cuts on pasture", ready: pilot, line: "Bolus devices, plantain pastures and low-emission breeding.", promise: "Fits grass-based farming.", catch: "Proving it works on grazing cows.", who: "AgriZeroNZ, DairyNZ, Fonterra", inventions: [methane-vaccine]}
   sources: FAO; IFCN; DairyNZ; Fonterra.
 
 fish:
@@ -6367,6 +6375,7 @@ pork:
         - {name: Process}
   research:
     - {name: "African swine fever vaccine", ready: early, line: "A live vaccine against African swine fever.", promise: "Protects herds from a disease with no cure.", catch: "Safety worries after problems in the field.", who: "Vietnam (approved 2022), US research"}
+    - {name: "Pigs bred for organ transplants", ready: pilot, line: "Gene-edited pigs whose kidneys and hearts can go into people.", promise: "Ends waiting lists for organs.", catch: "Rejection and infection risks; only a few patients so far.", who: "eGenesis, United Therapeutics (Revivicor)", inventions: [pig-organs]}
   sources: FAO; USDA; OECD-FAO.
 
 wine:
@@ -6568,7 +6577,7 @@ cotton:
   why:
     - {title: Forced labour, text: "The US bans cotton goods linked to Xinjiang, which grows about a fifth of the world's cotton."}
   research:
-    - {name: "Textile-to-textile recycling", ready: demo, line: "Dissolve old cotton clothes into pulp for new fibre.", promise: "Less new cotton and landfill.", catch: "Collection and sorting; Renewcell went bankrupt in 2024.", who: "Circulose (Sweden, restarted), Infinited Fiber (Finland)"}
+    - {name: "Textile-to-textile recycling", ready: demo, line: "Dissolve old cotton clothes into pulp for new fibre.", promise: "Less new cotton and landfill.", catch: "Collection and sorting; Renewcell went bankrupt in 2024.", who: "Circulose (Sweden, restarted), Infinited Fiber (Finland)", inventions: [circular-plastics]}
     - {name: "Lab-grown cotton", ready: lab, line: "Grow cotton fibres from plant cells in tanks.", promise: "No fields, water or pesticides.", catch: "Very early.", who: "Galy (US)"}
   sources: ICAC; USDA; Textile Exchange.
 
@@ -6726,7 +6735,7 @@ infant_formula:
         - {name: Blend}
         - {name: Can}
   research:
-    - {name: "Human milk sugars by fermentation", aka: "HMOs", ready: early, line: "Microbes make the special sugars found in breast milk.", promise: "Formula closer to breast milk.", catch: "Only a few of the many sugars so far.", who: "dsm-firmenich, Chr. Hansen (Novonesis)"}
+    - {name: "Human milk sugars by fermentation", aka: "HMOs", ready: early, line: "Microbes make the special sugars found in breast milk.", promise: "Formula closer to breast milk.", catch: "Only a few of the many sugars so far.", who: "dsm-firmenich, Chr. Hansen (Novonesis)", inventions: [animal-free-dairy]}
   sources: Ministry for Primary Industries (New Zealand); company reports.
 
 barley_feed:
@@ -6826,7 +6835,7 @@ airlines:
         - {name: Point to point}
         - {name: Fast turnaround, note: "~25–35 minutes"}
   research:
-    - {name: "Sustainable aviation fuel", aka: "SAF", ready: early, line: "Jet fuel from waste oils, crops or captured CO₂ and hydrogen.", promise: "Up to about 80% less CO₂ over its life.", catch: "Under 1% of jet fuel, at two to five times the price.", who: "Neste, World Energy; EU rules require a rising share from 2025"}
+    - {name: "Sustainable aviation fuel", aka: "SAF", ready: early, line: "Jet fuel from waste oils, crops or captured CO₂ and hydrogen.", promise: "Up to about 80% less CO₂ over its life.", catch: "Under 1% of jet fuel, at two to five times the price.", who: "Neste, World Energy; EU rules require a rising share from 2025", inventions: [clean-jet-fuel]}
     - {name: "Electric regional planes", ready: demo, line: "Small battery-electric planes for short routes.", promise: "No CO₂ in flight.", catch: "Short range; few seats.", who: "Air New Zealand with BETA Technologies (cargo trials); Heart Aerospace, Eviation"}
   sources: IATA; OAG; ICAO.
 
@@ -6934,7 +6943,8 @@ electricity:
     - {name: "Small modular reactors", ready: demo, line: "Smaller nuclear reactors built in factories.", promise: "Steady low-carbon power, faster to build.", catch: "Costs still unproven; few licensed.", who: "NuScale, GE Hitachi, Rolls-Royce SMR; China's Linglong One", inventions: [small-modular-reactors]}
     - {name: "Enhanced geothermal", ready: pilot, line: "Drilling deep and cracking hot rock to make geothermal work almost anywhere.", promise: "Steady clean power beyond volcanic areas.", catch: "Drilling cost and small earthquakes.", who: "Fervo Energy (US), Eavor (Canada)", inventions: [enhanced-geothermal]}
     - {name: "Fusion", ready: lab, line: "Joining light atoms, as in the Sun.", promise: "Huge clean power from little fuel.", catch: "No plant yet makes more power than it uses overall.", who: "ITER (France), Commonwealth Fusion Systems, Helion; OpenStar in NZ", inventions: [fusion-power]}
-    - {name: "Long-duration storage", ready: demo, line: "Batteries, pumped hydro and other stores that last days, not hours.", promise: "Lets wind and solar cover still, dark weeks.", catch: "Cost.", who: "Form Energy (iron-air); NZ's studied Lake Onslow pumped hydro (cancelled 2023)"}
+    - {name: "Long-duration storage", ready: demo, line: "Batteries, pumped hydro and other stores that last days, not hours.", promise: "Lets wind and solar cover still, dark weeks.", catch: "Cost.", who: "Form Energy (iron-air); NZ's studied Lake Onslow pumped hydro (cancelled 2023)", inventions: [long-duration-storage]}
+    - {name: "Solar power from space", ready: lab, line: "Satellites collecting sunlight and beaming power down.", promise: "Solar power day and night.", catch: "Launch cost and huge size.", who: "Caltech (2023 test), the UK's Space Solar, China", inventions: [space-solar]}
   sources: IEA; Ember; Electricity Authority (NZ); MBIE energy statistics.
 
 ports:
@@ -7000,7 +7010,7 @@ ports:
       bad: ["Spill risk"]
       end: result
   research:
-    - {name: "Ammonia and methanol ships", ready: early, line: "Ships burning green methanol or ammonia instead of fuel oil.", promise: "Cuts shipping's 3% of world CO₂.", catch: "Fuel cost and supply.", who: "Maersk (methanol ships), engine makers MAN and Wärtsilä"}
+    - {name: "Ammonia and methanol ships", ready: early, line: "Ships burning green methanol or ammonia instead of fuel oil.", promise: "Cuts shipping's 3% of world CO₂.", catch: "Fuel cost and supply.", who: "Maersk (methanol ships), engine makers MAN and Wärtsilä", inventions: [cheap-clean-hydrogen]}
     - {name: "Automated ports", ready: early, line: "Driverless cranes and straddle carriers.", promise: "Fewer delays, safer work.", catch: "Cost and jobs; Auckland dropped its plan in 2022.", who: "Rotterdam, Qingdao, Long Beach"}
   sources: UNCTAD Review of Maritime Transport; World Bank; NZ Ministry of Transport.
 
@@ -7089,6 +7099,9 @@ finance:
       good: ["No repayments"]
       bad: ["Owners give up some control"]
       end: result
+  research:
+    - {name: "Central bank digital money", ready: pilot, line: "Digital cash issued by the central bank itself.", promise: "Cheaper, faster payments.", catch: "Privacy worries and risk to bank deposits.", who: "China (e-CNY), the European Central Bank (digital euro); the Reserve Bank of New Zealand has consulted on it", inventions: [digital-cash]}
+    - {name: "Quantum-safe encryption", ready: early, line: "New encryption that future quantum computers can't break.", promise: "Keeps banking and payments secure.", catch: "Every system must be upgraded.", who: "Banks and card networks, following NIST's 2024 standards", inventions: [quantum-codebreaker]}
   sources: Reserve Bank of New Zealand; World Bank.
 
 software:
@@ -7180,6 +7193,8 @@ digital:
       end: result
   research:
     - {name: "Quantum networks", ready: lab, line: "Sending data in quantum states that can't be copied.", promise: "Messages that can't be secretly intercepted.", catch: "Short range so far.", who: "China, the EU, US labs", inventions: [quantum-internet]}
+    - {name: "6G mobile networks", ready: lab, line: "The next mobile standard after 5G.", promise: "Much faster links and sensing built into the network.", catch: "Standards not finished; high frequencies travel short distances.", who: "Ericsson, Nokia, Huawei, Samsung", when: "Standards around 2029, networks after 2030", inventions: [sixg]}
+    - {name: "Quantum computers in data centres", ready: pilot, line: "Quantum computers rented over the cloud.", promise: "Solving some chemistry and materials problems ordinary computers can't.", catch: "Errors; useful machines need many more qubits.", who: "IBM, Google, Quantinuum, Amazon", inventions: [useful-quantum-computer]}
   sources: TeleGeography; ITU; company reports.
 
 education:
@@ -7349,7 +7364,7 @@ toys_sports:
         labour: {rate: 4, say: by hand, num: ""}
       end: result
   research:
-    - {name: "Plant-based and recycled plastic bricks", ready: early, line: "Toys from sugarcane plastic or recycled bottles.", promise: "Less oil-based plastic.", catch: "LEGO dropped recycled PET bricks in 2023 as they didn't cut emissions.", who: "LEGO, Mattel"}
+    - {name: "Plant-based and recycled plastic bricks", ready: early, line: "Toys from sugarcane plastic or recycled bottles.", promise: "Less oil-based plastic.", catch: "LEGO dropped recycled PET bricks in 2023 as they didn't cut emissions.", who: "LEGO, Mattel", inventions: [circular-plastics]}
   sources: Toy Industries of Europe; company reports.
 
 beer_spirits:
@@ -7673,5 +7688,488 @@ synthetic_fibres:
         oil: {rate: 0, say: no, num: "", tone: good}
       end: result
   research:
-    - {name: "Clothes-to-clothes recycling", ready: pilot, line: "Breaking old polyester clothing back into its chemicals.", promise: "Closes the loop for textiles.", catch: "Mixed fibres and dyes.", who: "Syre (H&M), Eastman, Ambercycle"}
+    - {name: "Clothes-to-clothes recycling", ready: pilot, line: "Breaking old polyester clothing back into its chemicals.", promise: "Closes the loop for textiles.", catch: "Mixed fibres and dyes.", who: "Syre (H&M), Eastman, Ambercycle", inventions: [circular-plastics]}
   sources: Textile Exchange Materials Market Report; Higg MSI.
+
+# December 2026, second batch
+
+veg_oils:
+  at: veg_oils
+  verb: press
+  title: Ways of getting oil from seeds
+  summary: >-
+    Most seed oil is made in big plants that press the seed and then wash out the rest of the oil
+    with a solvent (hexane), which is boiled off. Cold-pressed and olive oil are only squeezed,
+    giving less oil but more flavour.
+  per: tonne of oil
+  result: {name: Vegetable oil, note: refined or virgin}
+  needs: {yield: Oil recovered, cost: Cost, taste: Flavour kept}
+  list:
+    - id: solvent
+      name: Press and solvent
+      colour: 1
+      line: Pressed, then the rest dissolved out with hexane and refined.
+      share: "most"
+      share_of: of seed oil
+      needs:
+        yield: {rate: 0, say: "about 99% of the oil", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        taste: {rate: 4, say: "neutral, refined", num: ""}
+      end: result
+      steps:
+        - {name: Crush and press}
+        - {name: Solvent wash}
+        - {name: Refine, note: "bleach, deodorise"}
+    - id: cold_press
+      name: Pressing only
+      aka: cold-pressed and olive oil
+      colour: 2
+      line: Squeezed without heat or chemicals.
+      needs:
+        yield: {rate: 3, say: "leaves some oil in the meal", num: ""}
+        cost: {rate: 3, say: higher, num: ""}
+        taste: {rate: 0, say: full flavour, num: "", tone: good}
+      facts:
+        where: "Olive mills in Spain, Italy, Greece; small canola presses"
+      end: result
+  sources: FAO; USDA oilseeds reports.
+
+crop_chemicals:
+  at: herbicides
+  verb: protect
+  tag: "Ways of controlling weeds"
+  title: Ways of controlling weeds
+  summary: >-
+    Most farms control weeds with herbicide sprays. Others plough or hoe them out, or use crop
+    rotation and cover crops. New machines spot weeds with cameras and spray or zap only them.
+  per: hectare
+  result: {name: Clean crop, note: ""}
+  needs: {cost: Cost, soil: Soil harm, chem: Chemicals used}
+  list:
+    - id: spray
+      name: Herbicide spray
+      colour: 1
+      line: Sprayed over the whole field.
+      share: most
+      share_of: of farmland in rich countries
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        soil: {rate: 1, say: "allows no-till farming", num: ""}
+        chem: {rate: 5, say: high, num: "", tone: bad}
+      bad: ["Weeds become resistant"]
+      end: result
+    - id: mechanical
+      name: Ploughing and hoeing
+      colour: 2
+      line: Weeds cut or buried by machines or by hand.
+      needs:
+        cost: {rate: 3, say: "fuel and labour", num: ""}
+        soil: {rate: 4, say: "erosion, carbon lost", num: "", tone: bad}
+        chem: {rate: 0, say: none, num: "", tone: good}
+      facts:
+        where: "Organic farms everywhere"
+      end: result
+  research:
+    - {name: "See-and-spray and laser weeders", ready: early, line: "Cameras and AI find each weed; only it is sprayed or burned with a laser.", promise: "Up to 90% less herbicide.", catch: "Cost and speed.", who: "John Deere See & Spray, Carbon Robotics", inventions: [human-level-ai]}
+    - {name: "Biological pest control", ready: early, line: "Insects, fungi and microbes that attack pests.", promise: "Fewer chemicals.", catch: "Works more slowly and less surely.", who: "Koppert, Biobest; used in NZ glasshouses"}
+  sources: FAO; company reports.
+
+gems:
+  at: diamonds
+  verb: get
+  tag: "Ways of getting diamonds"
+  title: Ways of getting diamonds
+  summary: >-
+    Natural diamonds are mined from ancient volcanic pipes or river gravels. Lab-grown diamonds
+    are made in weeks, by squeezing carbon at huge pressure and heat or by building them up from
+    gas in a vacuum chamber, and now make over half of engagement ring diamonds sold in the US.
+  per: carat
+  result: {name: Diamond, note: cut and polished in India}
+  needs: {cost: Price, energy: Energy, land: Land dug up}
+  list:
+    - id: mined
+      name: Mined
+      colour: 1
+      line: Dug from kimberlite pipes or alluvial gravels.
+      needs:
+        cost: {rate: 4, say: high, num: ""}
+        energy: {rate: 3, say: mining, num: ""}
+        land: {rate: 5, say: "tonnes of rock per carat", num: "", tone: bad}
+      facts:
+        where: "Russia, Botswana, Canada, DR Congo, Australia (Argyle closed in 2020)"
+      end: result
+    - id: lab
+      name: Lab-grown
+      aka: HPHT and CVD
+      colour: 2
+      line: Grown in a press or a gas chamber.
+      needs:
+        cost: {rate: 1, say: "a fraction of mined", num: "", tone: good}
+        energy: {rate: 4, say: "lots of electricity", num: ""}
+        land: {rate: 0, say: none, num: "", tone: good}
+      facts:
+        where: "China (presses), India (CVD)"
+      end: result
+  sources: Kimberley Process; Bain diamond industry reports.
+
+scrap:
+  at: steel_scrap
+  verb: recycle
+  title: Ways of recycling scrap
+  summary: >-
+    Scrap is collected from old cars, buildings, factories and households, then shredded and
+    sorted by magnets, eddy currents and sensors. Some is melted near where it is collected;
+    much is shipped to mills abroad.
+  per: tonne of scrap
+  result: {name: Sorted scrap, note: for mills}
+  needs: {value: Value kept, labour: Labour, clean: Clean and safe}
+  list:
+    - id: shred_sort
+      name: Shred and sort by machine
+      colour: 1
+      line: Shredders and sensors split metals and plastics.
+      needs:
+        value: {rate: 2, say: good, num: ""}
+        labour: {rate: 1, say: little, num: "", tone: good}
+        clean: {rate: 2, say: controlled, num: ""}
+      facts:
+        where: "The US, Europe, Japan, NZ yards"
+      end: result
+    - id: hand_sort
+      name: Hand sorting
+      colour: 2
+      line: People pick apart scrap and e-waste by hand.
+      needs:
+        value: {rate: 1, say: "high purity", num: ""}
+        labour: {rate: 5, say: "a lot", num: ""}
+        clean: {rate: 5, say: "often unsafe, burning cables", num: "", tone: bad}
+      facts:
+        where: "Ghana, India, Pakistan, parts of Southeast Asia"
+      end: result
+  research:
+    - {name: "Laser sorting of aluminium alloys", ready: early, line: "Lasers read each piece's alloy so scrap can be recycled into the same alloy.", promise: "Car and can scrap made back into the same products.", catch: "Speed and cost.", who: "TOMRA, Novelis", inventions: [circular-plastics]}
+    - {name: "Battery recycling plants", ready: early, line: "Recovering lithium, nickel and cobalt from old batteries.", promise: "Less mining.", catch: "Few old batteries yet.", who: "Redwood Materials, CATL's Brunp, Umicore", inventions: [battery-recycling]}
+  sources: Bureau of International Recycling; worldsteel.
+
+cosmetics:
+  at: cosmetics
+  verb: make
+  title: Ways of making skin care
+  summary: >-
+    Most creams and lotions mix water and oils with emulsifiers in big batches; natural brands use
+    plant oils, honey and lanolin instead of oil-based ingredients. Many ingredients are now made by
+    fermentation.
+  per: tonne of product
+  result: {name: Cosmetics, note: ""}
+  needs: {cost: Cost, shelf: Shelf life}
+  list:
+    - id: mass
+      name: Mass-market chemistry
+      colour: 1
+      line: Water, oils from petrochemicals or palm, and preservatives.
+      needs:
+        cost: {rate: 1, say: low, num: "", tone: good}
+        shelf: {rate: 1, say: long, num: ""}
+      end: result
+    - id: natural
+      name: Natural ingredients
+      colour: 2
+      line: Plant oils, honey, lanolin and fewer preservatives.
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        shelf: {rate: 3, say: shorter, num: ""}
+      facts:
+        where: "NZ, France, South Korea"
+      end: result
+  sources: Company reports.
+
+paints:
+  at: paints
+  title: Ways of making paint
+  summary: >-
+    Paint is pigment, a binder that sticks it to the surface, and a liquid that evaporates. House
+    paint now mostly uses water; car, ship and industrial coatings often still use solvents or are
+    sprayed as powder and baked.
+  per: litre
+  result: {name: Paint, note: ""}
+  needs: {fumes: Fumes, tough: Toughness}
+  list:
+    - id: water_based
+      name: Water-based
+      colour: 1
+      line: Acrylic binder in water.
+      share: "most"
+      share_of: of house paint
+      needs:
+        fumes: {rate: 1, say: low, num: "", tone: good}
+        tough: {rate: 3, say: good, num: ""}
+      end: result
+    - id: solvent
+      name: Solvent-based
+      colour: 3
+      line: Binder in oil-derived solvents.
+      needs:
+        fumes: {rate: 5, say: high, num: "", tone: bad}
+        tough: {rate: 1, say: very tough, num: ""}
+      end: result
+    - id: powder
+      name: Powder coating
+      colour: 2
+      line: Dry powder sprayed on and baked.
+      needs:
+        fumes: {rate: 0, say: none, num: "", tone: good}
+        tough: {rate: 0, say: toughest, num: ""}
+      facts:
+        where: "Window frames, appliances, car parts"
+      end: result
+  sources: American Coatings Association; company reports.
+
+seeds_flowers:
+  at: seeds
+  verb: breed
+  title: Ways of breeding new seed
+  summary: >-
+    Plant breeders cross plants and pick the best over many years. Hybrid seed gives stronger
+    plants but must be bought new each year. Genetic modification adds a gene from elsewhere;
+    gene editing makes small precise changes, and is being allowed in more countries.
+  per: new variety
+  result: {name: Seed, note: ""}
+  needs: {time: Time to breed, rules: Rules}
+  list:
+    - id: conventional
+      name: Crossing and selecting
+      colour: 1
+      line: Cross parents and pick the best plants over generations.
+      needs:
+        time: {rate: 4, say: "8-12 years", num: ""}
+        rules: {rate: 0, say: few, num: "", tone: good}
+      end: result
+    - id: gm
+      name: Genetic modification
+      colour: 3
+      line: A gene from another species added.
+      needs:
+        time: {rate: 3, say: "plus years of approval", num: ""}
+        rules: {rate: 5, say: "strict; not grown in NZ", num: "", tone: bad}
+      facts:
+        where: "The US, Brazil, Argentina, India (cotton)"
+      end: result
+    - id: edited
+      name: Gene editing
+      aka: CRISPR
+      colour: 2
+      line: Small precise changes to the plant's own genes.
+      needs:
+        time: {rate: 1, say: faster, num: "", tone: good}
+        rules: {rate: 3, say: "loosening in many countries; NZ's Gene Technology Bill", num: ""}
+      end: result
+  sources: International Seed Federation; NZ Ministry for the Environment.
+
+packaging:
+  at: cartons
+  title: Ways of packing goods
+  summary: >-
+    Cardboard is the most-used packaging by weight, and is widely recycled. Plastic is light and
+    cheap but rarely recycled. Metal cans and glass are heavier and recycle well.
+  per: package
+  result: {name: Packed goods, note: ""}
+  needs: {weight: Weight, recycle: Recycled, cost: Cost}
+  list:
+    - id: cardboard
+      name: Cardboard
+      colour: 1
+      line: Boxes from wood pulp and recycled fibre.
+      needs:
+        weight: {rate: 2, say: light, num: ""}
+        recycle: {rate: 1, say: "about 70-80% in rich countries", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+      end: result
+    - id: plastic_pack
+      name: Plastic
+      colour: 3
+      line: Film, trays and bottles.
+      needs:
+        weight: {rate: 0, say: lightest, num: "", tone: good}
+        recycle: {rate: 5, say: "under 10% worldwide", num: "", tone: bad}
+        cost: {rate: 1, say: low, num: ""}
+      end: result
+    - id: metal
+      name: Cans
+      colour: 2
+      line: Aluminium and steel cans.
+      needs:
+        weight: {rate: 3, say: medium, num: ""}
+        recycle: {rate: 1, say: "high (aluminium)", num: "", tone: good}
+        cost: {rate: 3, say: medium, num: ""}
+      end: result
+  research:
+    - {name: "Fibre bottles and trays", ready: early, line: "Moulded paper packs replacing plastic.", promise: "Recyclable with cardboard.", catch: "Keeping liquids and oxygen out.", who: "Paboco, Pulpex", inventions: [circular-plastics]}
+  sources: OECD; Ellen MacArthur Foundation.
+
+health_care:
+  at: hospital_supplies
+  verb: deliver
+  tag: "Ways health care is paid for"
+  title: Ways health care is paid for
+  summary: >-
+    Most rich countries pay for health care from taxes, as New Zealand does, or through
+    compulsory social insurance, as in Germany and Japan. The US relies more on private insurance
+    through employers. In poorer countries people often pay out of their own pockets.
+  per: person
+  result: {name: Care, note: ""}
+  needs: {cost: Cost per person, cover: Who is covered, wait: Waiting times}
+  list:
+    - id: tax
+      name: Taxes (public system)
+      colour: 1
+      line: The government runs or pays for most care.
+      needs:
+        cost: {rate: 2, say: medium, num: ""}
+        cover: {rate: 0, say: everyone, num: "", tone: good}
+        wait: {rate: 4, say: "can be long", num: "", tone: bad}
+      facts:
+        where: "NZ, the UK, Scandinavia, Canada"
+      end: result
+    - id: social
+      name: Social insurance
+      colour: 2
+      line: Compulsory insurance funds, often several competing.
+      needs:
+        cost: {rate: 3, say: medium-high, num: ""}
+        cover: {rate: 0, say: nearly everyone, num: "", tone: good}
+        wait: {rate: 2, say: shorter, num: ""}
+      facts:
+        where: "Germany, France, Japan, the Netherlands"
+      end: result
+    - id: private
+      name: Private insurance
+      colour: 3
+      line: Insurance bought by employers or people.
+      needs:
+        cost: {rate: 5, say: highest, num: "", tone: bad}
+        cover: {rate: 3, say: gaps, num: ""}
+        wait: {rate: 1, say: short for the insured, num: ""}
+      facts:
+        where: "The US; extra cover in NZ and Australia"
+      end: result
+  sources: OECD Health Statistics; WHO.
+
+telecoms:
+  at: mobile_subscriptions
+  verb: connect
+  tag: "Ways homes connect"
+  title: Ways homes connect to the internet
+  summary: >-
+    Fibre to the home is fastest; New Zealand rolled it out to about 87% of people. Mobile and
+    fixed wireless cover the rest, and satellites reach remote farms.
+  per: home
+  result: {name: Connection, note: ""}
+  needs: {speed: Speed, cost: Cost to build, reach: Rural reach}
+  list:
+    - id: fibre
+      name: Fibre
+      colour: 1
+      line: Glass fibre all the way to the house.
+      needs:
+        speed: {rate: 0, say: fastest, num: "", tone: good}
+        cost: {rate: 4, say: high to build, num: ""}
+        reach: {rate: 4, say: towns, num: ""}
+      end: result
+    - id: wireless
+      name: Mobile and fixed wireless
+      colour: 2
+      line: 4G and 5G from towers.
+      needs:
+        speed: {rate: 2, say: good, num: ""}
+        cost: {rate: 2, say: medium, num: ""}
+        reach: {rate: 2, say: wide, num: ""}
+      end: result
+    - id: sat
+      name: Satellite
+      colour: 3
+      line: Low-orbit satellites such as Starlink.
+      needs:
+        speed: {rate: 2, say: good, num: ""}
+        cost: {rate: 3, say: "dish plus monthly fee", num: ""}
+        reach: {rate: 0, say: anywhere, num: "", tone: good}
+      end: result
+  research:
+    - {name: "Phones straight to satellites", ready: early, line: "Ordinary phones texting and calling via satellites.", promise: "No black spots in the backcountry.", catch: "Low speed for now.", who: "One NZ with SpaceX (first in the world, 2024), AST SpaceMobile", inventions: [sixg]}
+  sources: ITU; Commerce Commission (NZ).
+
+media:
+  at: royalties
+  verb: deliver
+  tag: "Ways people watch and play"
+  title: Ways media reaches people
+  summary: >-
+    Streaming has overtaken cinema, DVDs and broadcast TV for films and music; games are mostly
+    downloaded and earn from in-game purchases. Live sport and news still draw TV audiences.
+  per: viewer
+  result: {name: Audience, note: ""}
+  needs: {reach: Reach, pay: Money to makers}
+  list:
+    - id: streaming
+      name: Streaming
+      colour: 1
+      line: Subscriptions and ad-funded services over the internet.
+      needs:
+        reach: {rate: 0, say: worldwide, num: "", tone: good}
+        pay: {rate: 3, say: "small per play", num: ""}
+      end: result
+    - id: broadcast
+      name: Broadcast and cinema
+      colour: 2
+      line: TV channels and cinemas.
+      needs:
+        reach: {rate: 3, say: shrinking, num: ""}
+        pay: {rate: 2, say: "ads and tickets", num: ""}
+      end: result
+  research:
+    - {name: "AI-made video and music", ready: early, line: "AI tools that create scenes, effects and music.", promise: "Much cheaper production.", catch: "Copyright fights and jobs.", who: "OpenAI, Google, Runway; studios including Wētā FX use AI tools", inventions: [human-level-ai]}
+  sources: PwC Global Entertainment and Media Outlook; NZ Film Commission.
+
+water:
+  at: water_withdrawals
+  verb: supply
+  tag: "Ways of getting fresh water"
+  title: Ways of getting fresh water
+  summary: >-
+    Most fresh water comes from rivers, lakes and reservoirs, or is pumped from the ground. Dry
+    coastal places increasingly make it from seawater, and some cities clean and reuse waste water.
+  per: cubic metre
+  result: {name: Clean water, note: ""}
+  needs: {energy: Energy, cost: Cost, steady: Reliable in droughts}
+  list:
+    - id: surface
+      name: Rivers, lakes and dams
+      colour: 1
+      line: Taken from surface water and treated.
+      needs:
+        energy: {rate: 1, say: low, num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        steady: {rate: 3, say: "falls in droughts", num: ""}
+      end: result
+    - id: ground
+      name: Groundwater
+      colour: 2
+      line: Pumped from aquifers.
+      needs:
+        energy: {rate: 2, say: pumping, num: ""}
+        cost: {rate: 2, say: low, num: ""}
+        steady: {rate: 2, say: "good, unless over-pumped", num: ""}
+      facts:
+        where: "Canterbury, India, the US Midwest"
+      end: result
+    - id: desal
+      name: Desalination
+      colour: 3
+      line: Seawater pushed through membranes.
+      needs:
+        energy: {rate: 5, say: "about 3-4 kWh per m³", num: "", tone: bad}
+        cost: {rate: 4, say: high, num: ""}
+        steady: {rate: 0, say: drought-proof, num: "", tone: good}
+      facts:
+        where: "Saudi Arabia, Israel, Australia's big cities"
+      end: result
+  sources: FAO AQUASTAT; IDA desalination yearbook.

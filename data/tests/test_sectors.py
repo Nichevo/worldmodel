@@ -326,3 +326,24 @@ def test_services_everyday_and_material_sectors():
     assert sec.hs_stage("271600") == "electricity" and sec.hs_stage("640399") == "footwear"
     assert sec.hs_stage("550320") == "synthetic_staple" and sec.hs_stage("280440") == "industrial_gases"
     assert sec.explain("electricity")["price"]["parts"]
+
+
+def test_more_research_methods_link_to_expected_inventions():
+    from worldmodel_contract import catalogue
+    linked = {f["id"]: {x["sector"] for x in sec.research_for_invention(f["id"])} for f in catalogue.inventions()["future"]}
+    assert {"hydrogen", "fertilizer_n", "ships", "aircraft"} <= linked["cheap-clean-hydrogen"]
+    assert {"beef", "sheep", "dairy"} <= linked["methane-vaccine"]
+    assert {"nickel", "cobalt", "rare_earths"} <= linked["deep-sea-mining"]
+    assert linked["perovskite-solar"] == {"silicon_solar"} and "finance" in linked["digital-cash"]
+    # every expected invention that industry works on is reached from at least one sector
+    assert sum(1 for v in linked.values() if v) >= 38
+
+
+def test_last_gap_sectors():
+    for sid, at in [("veg_oils", "veg_oils"), ("crop_chemicals", "herbicides"), ("gems", "diamonds"), ("scrap", "steel_scrap"),
+                    ("cosmetics", "cosmetics"), ("paints", "paints"), ("seeds_flowers", "seeds"), ("packaging", "cartons"),
+                    ("health_care", "hospital_supplies"), ("telecoms", "mobile_subscriptions"), ("media", "royalties"),
+                    ("water", "water_withdrawals")]:
+        assert sec.routes(sid)[0]["at"] == at and sec.explain(sid)["nz"]
+    assert sec.hs_stage("720410") == "steel_scrap" and sec.hs_stage("380830") == "herbicides"
+    assert sec.hs_stage("851790") == "network_equipment" and sec.hs_stage("852520") == "phones"
