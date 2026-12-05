@@ -292,3 +292,29 @@ def test_routes(home, monkeypatch):
     assert c.delete("/api/v1/thennow/timelapse/nothing-here").status_code == 404
     terms = c.get("/api/v1/spot/terms").json()
     assert any(t["id"] == "solar_roof" for t in terms["aerial_tags"])
+
+
+def test_find_place(monkeypatch):
+    # "lat, lon" as typed
+    got = thennow.find_place("-43.59, 172.38", None, online=False)
+    assert got["places"][0]["lat"] == -43.59 and got["places"][0]["lon"] == 172.38
+    # the app's cities first, then OpenStreetMap when they give few
+    city_rows = [{"name": "Rolleston", "admin1": "Canterbury", "country": "New Zealand", "lat": -43.59, "lon": 172.38, "population": 30000}]
+    asked = []
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{"name": "Rolleston", "display_name": "Rolleston, Selwyn District, Canterbury, New Zealand", "lat": "-43.5901",
+                     "lon": "172.3801", "addresstype": "town"},
+                    {"name": "Rolleston", "display_name": "Rolleston, Nottinghamshire, England", "lat": "53.06", "lon": "-0.90", "addresstype": "village"}]
+
+    got = thennow.find_place("Rolleston", lambda sql, params: city_rows, get=lambda url: asked.append(url) or R())
+    assert "nominatim" in asked[0] and "q=Rolleston" in asked[0] and "viewbox" not in asked[0]
+    assert [p["from"] for p in got["places"]] == ["cities", "osm"]  # the same place from OSM is left out
+    assert got["places"][1]["zoom"] == 14
+    # asked once: kept for the next search
+    thennow.find_place("rolleston", lambda sql, params: city_rows, get=lambda url: asked.append(url) or R())
+    assert len(asked) == 1

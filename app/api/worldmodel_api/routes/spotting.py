@@ -15,7 +15,8 @@ from worldmodel_api.routes.events import _BLANK_PNG
 # ----------------------------------------------------------------------------- spotting (pictures read by the app)
 def _spot_png(data: bytes | None) -> Response:
     if data is None:
-        return Response(_BLANK_PNG, media_type="image/png", headers={"Cache-Control": "max-age=300", "X-Tile-Missing": "1"})
+        # not kept by the browser: a square that could not be had is asked for again next time it is looked at
+        return Response(_BLANK_PNG, media_type="image/png", headers={"Cache-Control": "no-store", "X-Tile-Missing": "1"})
     return Response(data, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
 
 
@@ -35,6 +36,16 @@ def spot_change_tile(src: str, z: int, x: int, y: int, y0: int = Query(2017, ali
     """Map layer 8: land whose cover changed between two years, coloured by kind of change."""
     try:
         return _spot_png(spotting.change_tile(src, z, x, y, y0, y1, kinds))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@api.get("/spot/change-status/{src}")
+def spot_change_status(src: str, y0: int = Query(2017, alias="from"), y1: int = Query(2025, alias="to")):
+    """Which places have their land change worked out and kept (for the years asked), other years kept,
+    and what the layer is doing now."""
+    try:
+        return spotting.change_status(src, y0, y1)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
 
@@ -167,6 +178,17 @@ def spot_scan_towns(scan_id: str):
 def thennow_dates(lon: float, lat: float):
     """The pictures of a place there are: LINZ surveys covering it (New Zealand), EOX years, places to try."""
     return thennow.dates(lon, lat)
+
+
+@api.get("/thennow/find")
+def thennow_find(q: str, online: bool = True, lon: float | None = None, lat: float | None = None):
+    """Places matching a name (or "lat, lon"), for Then and now's search box: the app's cities, then OpenStreetMap."""
+    from worldmodel_api.core import _has_cities
+    try:
+        have = _has_cities()
+    except Exception:  # noqa: BLE001 - no warehouse yet: online search only
+        have = False
+    return thennow.find_place(q, rows if have else None, online, near=(lon, lat) if lon is not None and lat is not None else None)
 
 
 @api.get("/thennow/wayback")

@@ -6,13 +6,17 @@
 import * as maplibregl from "maplibre-gl";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { get } from "@/lib/api";
 import { quietMapErrors } from "@/lib/basemap";
 import { useSettings } from "@/lib/settings";
-import { changeTiles } from "@/lib/spotting";
+import { changeStatus, type ChangeStatus, changeTiles } from "@/lib/spotting";
 import { askWhatChanged, type Dates, defaultPair, pairDownload, placeDates, type Source, sources, waybackVersions,
   type WaybackVersion } from "@/lib/thennow";
 
 type Mode = "slider" | "side" | "flicker";
+type Size = "normal" | "tall";
+type FoundPlace = { name: string; detail: string; lon: number; lat: number; zoom: number; from: "typed" | "cities" | "osm" };
+const SIZE_KEY = "thennow_size";
 const PLACES: [string, number, number, number][] = [
   ["Rolleston", 172.38, -43.595, 15], ["Christchurch red zone", 172.70, -43.51, 15], ["Auckland, Hobsonville", 174.66, -36.79, 15],
   ["Tauranga port", 176.18, -37.65, 14], ["Queenstown, Frankton", 168.73, -45.02, 15], ["Dubai Marina", 55.14, 25.08, 14],
@@ -54,6 +58,13 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [flickOn, setFlickOn] = useState(true);
   const [change, setChange] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<Size>("normal");
+  const [full, setFull] = useState(false);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<FoundPlace[] | null>(null);
+  const [findNote, setFindNote] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
   const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback)], [dates, wayback, extra]);
   const a = list.find((x) => x.id === pick?.[0]);
   const b = list.find((x) => x.id === pick?.[1]);
@@ -149,8 +160,47 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     put(mb, b);
   }, [a?.id, b?.id, change, overlays]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // side by side needs the maps resized
-  useEffect(() => { setTimeout(() => { maps.current.a?.resize(); maps.current.b?.resize(); }, 50); }, [mode]);
+  // while the land change layer is on: how many squares are being worked out now, and any that failed
+  const changeYears = a && b ? (() => { const y0 = Math.max(2017, Math.min(2024, Math.min(a.year, b.year))); return [y0, Math.max(y0 + 1, Math.min(2025, Math.max(a.year, b.year)))]; })() : null;
+  const [cs, setCs] = useState<ChangeStatus | null>(null);
+  useEffect(() => {
+    if (!change || !changeYears) { setCs(null); return; }
+    let live = true;
+    const read = () => changeStatus("lc10", changeYears[0], changeYears[1]).then((st) => { if (live) setCs(st); }).catch(() => {});
+    void read();
+    const t = setInterval(read, 4000);
+    return () => { live = false; clearInterval(t); };
+  }, [change, changeYears?.[0], changeYears?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  // side by side, a bigger box or full screen need the maps resized
+  useEffect(() => { setTimeout(() => { maps.current.a?.resize(); maps.current.b?.resize(); }, 50); }, [mode, size, full]);
+  useEffect(() => {
+    try { if (localStorage.getItem(SIZE_KEY) === "tall") setSize("tall"); } catch { /* no storage */ }
+    const on = () => setFull(document.fullscreenElement === card.current && !!card.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const pickSize = (v: Size) => {
+    setSize(v);
+    try { localStorage.setItem(SIZE_KEY, v); } catch { /* no storage */ }
+    if (v === "tall") setTimeout(() => wrap.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); // the pictures fill the window
+  };
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void card.current?.requestFullscreen?.().catch(() => pickSize("tall"));
+  };
+  const go = (p: FoundPlace) => { setFound(null); fly(p.lon, p.lat, p.zoom); };
+  const find = async () => {
+    const text = q.trim();
+    if (!text) return;
+    setFinding(true);
+    setFindNote(null);
+    try {
+      const r = await get<{ places: FoundPlace[]; note: string | null }>("/thennow/find", { q: text, lon: centre.lon.toFixed(2), lat: centre.lat.toFixed(2) });
+      setFindNote(r.note ?? (r.places.length ? null : `Nothing found for "${text}".`));
+      if (r.places.length === 1) { go(r.places[0]); return; }
+      setFound(r.places);
+    } catch (e) { setFindNote(String((e as Error).message || e)); } finally { setFinding(false); }
+  };
   useEffect(() => {
     if (mode !== "flicker") return;
     const t = setInterval(() => setFlickOn((v) => !v), 900);
@@ -189,11 +239,28 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     </select>
   );
   return (
-    <div className="card">
-      {places && <div className="chips-row small">
-        <span className="muted">Go to</span>
-        {PLACES.map(([n, lo, la, z]) => <button key={n} className="link small" style={{ marginRight: 8 }} onClick={() => fly(lo, la, z)}>{n}</button>)}
-      </div>}
+    <div className="card" ref={card} style={full ? { overflow: "auto", background: "var(--surface, #fff)", padding: 12, margin: 0, borderRadius: 0 } : undefined}>
+      <div className="chips-row small" style={{ position: "relative" }}>
+        <form onSubmit={(e) => { e.preventDefault(); void find(); }} style={{ display: "inline-flex", gap: 4, marginRight: 10 }}>
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) { setFound(null); setFindNote(null); } }}
+            onKeyDown={(e) => { if (e.key === "Escape") setFound(null); }}
+            placeholder="Find a place: town, suburb, street, or lat, lon" aria-label="Find a place" style={{ width: 280 }} />
+          <button type="submit" disabled={finding || !q.trim()}>{finding ? "Finding…" : "Go"}</button>
+        </form>
+        {places && <>
+          <span className="muted">Go to</span>
+          {PLACES.map(([n, lo, la, z]) => <button key={n} className="link small" style={{ marginRight: 8 }} onClick={() => fly(lo, la, z)}>{n}</button>)}
+        </>}
+        {findNote && <span className="small warn-text">{findNote}</span>}
+        {found && found.length > 0 && (
+          <ul role="listbox" aria-label="Places found" style={{ position: "absolute", top: "100%", left: 0, zIndex: 20, listStyle: "none", margin: 0, padding: 4,
+            background: "var(--surface, #fff)", border: "1px solid var(--line, #ccc)", borderRadius: 6, boxShadow: "0 4px 14px rgba(0,0,0,.18)", minWidth: 340, maxHeight: 320, overflow: "auto" }}>
+            {found.map((p, i) => (
+              <li key={i}><button className="link" style={{ display: "block", width: "100%", textAlign: "left", padding: "4px 6px" }} onClick={() => go(p)}>
+                <b>{p.name}</b> <span className="muted small">{p.detail}{p.from === "osm" ? " · OpenStreetMap" : ""}</span></button></li>))}
+            <li><button className="link small muted" style={{ padding: "4px 6px" }} onClick={() => setFound(null)}>Close</button></li>
+          </ul>)}
+      </div>
       <div className="chips-row small">
         <span className="seg" role="group" aria-label="How to compare">
           {([["slider", "Slider"], ["side", "Side by side"], ["flicker", "Flicker"]] as const).map(([v, t]) => (
@@ -201,6 +268,12 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
         </span>
         <label>Before {choice(0)}</label>
         <label>After {choice(1)}</label>
+        <span className="seg" role="group" aria-label="Picture size" style={{ marginLeft: "auto" }}>
+          <button className={size === "normal" && !full ? "on" : ""} aria-pressed={size === "normal" && !full} onClick={() => { if (full) void document.exitFullscreen(); pickSize("normal"); }}>Normal</button>
+          <button className={size === "tall" && !full ? "on" : ""} aria-pressed={size === "tall" && !full} onClick={() => { if (full) void document.exitFullscreen(); pickSize("tall"); }}
+            title="Pictures as tall as the window">Large</button>
+          <button className={full ? "on" : ""} aria-pressed={full} onClick={toggleFull} title="Fill the whole screen (Esc to come back)">Full screen</button>
+        </span>
       </div>
       <p className="small muted" style={{ margin: "4px 0" }}>
         {dates ? <>{list.length} pictures here: {linzCount ? `${linzCount} LINZ surveys (${[...new Set(dates.linz.map((x) => x.year_to))].filter(Boolean).slice(-1)[0]} to ${dates.linz[0].year_to})` : dates.nz ? "no LINZ surveys listed here" : "outside New Zealand, so no LINZ photos"}
@@ -212,7 +285,8 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
       {dates?.nz && !dates.linz_key && (
         <p className="small warn-text">LINZ&apos;s aerial photos need a free key: add LINZ_BASEMAPS_API_KEY under <Link href="/data">Data status</Link> &gt; Keys you can add. Until then the LINZ pictures stay blank.</p>)}
       {err && <p className="small warn-text">{err}</p>}
-      <div ref={wrap} style={{ position: "relative", height: 560, borderRadius: 6, overflow: "hidden", background: "#20262c" }}>
+      <div ref={wrap} style={{ position: "relative", height: full ? "calc(100vh - 120px)" : size === "tall" ? "calc(100vh - 90px)" : 560, minHeight: 360,
+        borderRadius: 6, overflow: "hidden", background: "#20262c" }}>
         <div ref={elA} style={aStyle} />
         <div ref={elB} style={bStyle} />
         {mode === "slider" && (
@@ -239,13 +313,20 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
           }}>
           What changed? Ask AI</button>
         <label><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} /> Land change layer on top</label>
+        {change && cs && <span className="small muted">
+          {changeYears?.[0]} to {changeYears?.[1]}: {cs.now.working > 0 ? `working out ${cs.now.working} square${cs.now.working === 1 ? "" : "s"}…` : "nothing being worked out"}
+          {" "}· {cs.squares.toLocaleString()} kept
+          {cs.now.failed > 0 && <span className="warn-text"> · {cs.now.failed} could not be had{cs.now.last_error ? ` (${cs.now.last_error})` : ""}</span>}
+          {" "}(<Link href="/spotting?tab=change">where</Link>)</span>}
         <button className="link small" onClick={() => { const bb = viewBox(); if (bb) onTimelapse(bb, `Near ${centre.lat.toFixed(2)}, ${centre.lon.toFixed(2)}`); }}>Timelapse here</button>
         {a && b && a.kind !== "event" && b.kind !== "event" && <a className="small" href={pairDownload(centre.lon, centre.lat, Math.min(19, Math.round(centre.zoom) + 1), a, b)}>Save both pictures</a>}
       </div>
-      <p className="caption">Drag the map to move both pictures; drag the white handle to wipe between them. LINZ&apos;s photos go back to the 1930s in places
+      {!full && <p className="caption">Type a place in the search box and press Enter: the app&apos;s own list of cities is searched first, then OpenStreetMap
+        (only the words you type are sent), which knows suburbs, small towns and streets; or type a latitude and longitude. Large makes the pictures as tall as the window;
+        Full screen fills the screen with them (Esc to come back). Drag the map to move both pictures; drag the white handle to wipe between them. LINZ&apos;s photos go back to the 1930s in places
         (black and white before the 1980s) and down to 5-7.5 cm in cities. Esri&apos;s pictures are shown straight from Esri for looking only: What changed? and
         Save both pictures use the nearest LINZ survey (New Zealand) or Sentinel-2 year instead, and say so. Dates are the year of the survey or version;
-        an Esri version can hold a picture taken earlier. The land change layer is Esri&apos;s 10 m land cover change between the two years (2017 to 2025 only).</p>
+        an Esri version can hold a picture taken earlier. The land change layer is Esri&apos;s 10 m land cover change between the two years (2017 to 2025 only).</p>}
     </div>
   );
 }

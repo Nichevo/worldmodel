@@ -33,6 +33,14 @@ export const WATER_LEGEND: [string, string][] = [
 const origin = () => (typeof location !== "undefined" ? location.origin : "");
 export const changeTiles = (src: string, from: number, to: number, kinds?: string) =>
   `${origin()}/api/v1/spot/change/${src}/{z}/{x}/{y}?from=${from}&to=${to}${kinds ? `&kinds=${kinds}` : ""}`;
+// Which places have their land change worked out and kept, and what the layer is doing now.
+export type ChangeStatus = {
+  src: string; from: number; to: number; squares: number; zooms: Record<string, number>; box_zoom: number;
+  boxes: { west: number; south: number; east: number; north: number; squares: number; closest: number }[];
+  other_years: { from: number; to: number; squares: number }[];
+  now: { working: number; made: number; failed: number; last_error: string | null; last_error_at: string | null };
+};
+export const changeStatus = (src: string, from: number, to: number) => get<ChangeStatus>(`/spot/change-status/${src}`, { from, to });
 export const waterTiles = (show: "changes" | "all") => `${origin()}/api/v1/spot/water/{z}/{x}/{y}?show=${show}`;
 
 export function changeLayer(s: Pick<Settings, "spot_change_source" | "spot_change_from" | "spot_change_to">) {

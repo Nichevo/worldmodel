@@ -299,3 +299,44 @@ def test_routes(home, monkeypatch):
 def test_layer_letters_keep_digits():
     from worldmodel_contract import local
     assert local._letters("we8 9 0z8") == "we890z"
+
+
+NEW = {name: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for name, (c, _) in sp.LC10_COLOURS_NEW.items()}
+
+
+def test_esri_new_colours_read_like_the_old(home):
+    # Esri changed its renderer's colours: an old-colour 2017 and new-colour 2024/2025 still show the change
+    def fetch(set_id, z, x, y, t):
+        return (png(LC["Rangeland"]) if t == "2017" else png(NEW["Built area"])), "image/png"
+
+    idx = spotting.change_array("lc10", 12, 1, 1, 2017, 2025, fetch)
+    assert (idx == sp.CHANGE_IDS.index("built")).all()
+    k = spotting.kinds_of("lc10", png(NEW["Crops"]))
+    assert (k == sp.KINDS.index("crops")).all()
+
+
+def test_unknown_colours_leave_the_square_blank_and_unsaved(home):
+    calls = []
+
+    def fetch(set_id, z, x, y, t):
+        calls.append(t)
+        return png((10, 200, 250, 255)), "image/png"  # a colour no palette has
+
+    with pytest.raises(spotting.Unreadable):
+        spotting.kinds_of("lc10", png((10, 200, 250, 255)))
+    assert spotting.change_array("lc10", 12, 1, 1, 2017, 2025, fetch) is None
+
+
+def test_change_status_lists_what_is_kept(home, monkeypatch):
+    def fetch(set_id, z, x, y, t):
+        return (png(LC["Rangeland"]) if t == "2017" else png(NEW["Built area"])), "image/png"
+
+    monkeypatch.setattr(spotting, "_fetch", fetch)
+    assert spotting.change_tile("lc10", 12, 4030, 2510, 2017, 2025) is not None
+    assert spotting.change_tile("lc10", 13, 8061, 5021, 2017, 2025) is not None
+    assert spotting.change_tile("lc10", 12, 4030, 2510, 2018, 2025) is not None
+    st = spotting.change_status("lc10", 2017, 2025)
+    assert st["squares"] == 2 and st["zooms"] == {"12": 1, "13": 1}
+    assert len(st["boxes"]) == 1 and st["boxes"][0]["squares"] == 2 and st["boxes"][0]["closest"] == 13
+    assert st["other_years"] == [{"from": 2018, "to": 2025, "squares": 1}]
+    assert st["now"]["working"] == 0

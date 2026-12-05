@@ -30,6 +30,18 @@ LC10_COLOURS: dict[str, tuple[str, str | None]] = {
     "Crops": ("#e49635", "crops"), "Built area": ("#c4281b", "built"), "Bare ground": ("#a59b8f", "bare"),
     "Snow and ice": ("#a8ebff", "snow"), "Clouds": ("#616161", None), "Rangeland": ("#e3e2c3", "grass"),
 }
+# The same renderer's colours since Esri changed them (seen December 2026). Pictures are read with both
+# sets, so tiles saved before the change and fetched after it both read right.
+LC10_COLOURS_NEW: dict[str, tuple[str, str | None]] = {
+    "Water": ("#1a5bab", "water"), "Trees": ("#358221", "trees"), "Flooded plants": ("#87d19e", "shrub"),
+    "Crops": ("#ffdb5c", "crops"), "Built area": ("#ed022a", "built"), "Bare ground": ("#ede9e4", "bare"),
+    "Snow and ice": ("#f2faff", "snow"), "Clouds": ("#c8c8c8", None), "Rangeland": ("#efcfa8", "grass"),
+}
+# A land cover picture whose coloured pixels mostly match none of the colours above is not read (the
+# service changed its colours again): this share of unmatched pixels is the limit.
+LC10_UNREAD_SHARE = 0.2
+# Bumped when the way pictures are read changes, so change maps worked out the old way are worked out again.
+CHANGE_READ_VERSION = 2
 
 
 @dataclass(frozen=True)

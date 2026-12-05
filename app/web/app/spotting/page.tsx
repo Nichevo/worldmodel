@@ -10,7 +10,7 @@ import WorldMap, { type MapMark } from "@/components/WorldMap";
 import { logHistory } from "@/lib/history";
 import { saveSettings, useSettings } from "@/lib/settings";
 import {
-  askHere, CHANGE_LEGEND, changeLayer, createScan, deleteScan, estimateScan, type Found, foundPicture, markFound, scanAction,
+  askHere, CHANGE_LEGEND, changeLayer, changeStatus, type ChangeStatus, createScan, deleteScan, estimateScan, type Found, foundPicture, markFound, scanAction,
   scanFound, type Scan, type ScanReq, scans as listScans, spotTerms, type SpotTerms, startSummary, type Summary, type SummaryJob,
   summaries, type SummaryReq, summaryKey, visionModels, type VisionModels, WATER_LEGEND, waterTiles, type HitRate, scanTowns, type TownCount,
 } from "@/lib/spotting";
@@ -153,6 +153,26 @@ function ChangeTab({ terms }: { terms: SpotTerms | null }) {
   const raster = useMemo(() => ({ tiles: kinds.length ? `${lc.tiles}&kinds=${kinds.join(",")}` : lc.tiles, attribution: lc.attribution, maxzoom: lc.maxzoom, over: true, opacity: 0.9 }),
     [lc.tiles, kinds]); // eslint-disable-line react-hooks/exhaustive-deps
   const labels = Object.fromEntries(changes.map((c) => [c.id, [c.label, c.colour] as [string, string]]));
+  const [status, setStatus] = useState<ChangeStatus | null>(null);
+  const [showDone, setShowDone] = useState(true);
+  useEffect(() => {
+    let live = true;
+    const read = () => changeStatus(lc.src, lc.from, lc.to).then((st) => { if (live) setStatus(st); }).catch(() => {});
+    void read();
+    const t = setInterval(() => { if (document.visibilityState === "visible") void read(); }, 5000);
+    return () => { live = false; clearInterval(t); };
+  }, [lc.src, lc.from, lc.to]);
+  const doneAreas = useMemo(() => {
+    if (!status || !showDone || !status.boxes.length) return null;
+    return {
+      key: `done-${status.src}-${status.from}-${status.to}-${status.squares}`,
+      data: { type: "FeatureCollection" as const, features: status.boxes.map((b) => ({
+        type: "Feature" as const,
+        properties: { color: "#1c7ed6", opacity: 0.1, label: `Land change worked out here: ${b.squares.toLocaleString()} square${b.squares === 1 ? "" : "s"}, down to zoom ${b.closest}` },
+        geometry: { type: "Polygon" as const, coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]] },
+      })) },
+    };
+  }, [status, showDone]);
   return (
     <>
       <div className="card">
@@ -174,14 +194,54 @@ function ChangeTab({ terms }: { terms: SpotTerms | null }) {
               <i style={{ background: c.colour }} /> {c.label}</span>))}
           {kinds.length > 0 && <button className="link small" onClick={() => setKinds([])}>All</button>}
         </div>
-        <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} raster={raster} marks={spots} onPick={() => {}}
-          onMap={(m) => { map.current = m; }} hideScale legend={changes.filter((c) => !kinds.length || kinds.includes(c.id)).map((c) => ({ label: c.label, color: c.colour, shape: "dot" as const }))} /></div>
+        <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} raster={raster} marks={spots} onPick={() => {}} areas={doneAreas}
+          onMap={(m) => { map.current = m; }} hideScale legend={changes.filter((c) => !kinds.length || kinds.includes(c.id)).map((c) => ({ label: c.label, color: c.colour, shape: "dot" as "dot" | "outline" }))
+            .concat(doneAreas ? [{ label: "Worked out so far", color: "#1c7ed6", shape: "outline" as const }] : [])} /></div>
+        <ChangeDone status={status} show={showDone} onShow={setShowDone} fly={(lo, la, z) => fly(lo, la, z)}
+          onYears={(f, t) => void saveSettings({ spot_change_from: f, spot_change_to: t })} />
         <p className="caption">Zoom in to see it in detail: the 10 m maps show single fields and streets from about zoom 12. Each place is worked out the first time it is looked at
           (three years of pictures), then kept, so the first look at a new area is slow. Right-click a patch and pick &quot;What is here?&quot; to ask your local AI about it.
           Esri&apos;s maps are made by a computer model too, so some changes are its mistakes, often at field edges or between grass and crops.</p>
       </div>
       <AreaSummary kind="land" req={{ src: lc.src, from: lc.from, to: lc.to }} bbox={bbox} fly={(lo, la) => fly(lo, la)} labels={labels} onSpots={setSpots} />
     </>
+  );
+}
+
+// What has been worked out and kept, so it is clear which places show at once and which are still to do.
+function ChangeDone({ status, show, onShow, onYears, fly }: {
+  status: ChangeStatus | null; show: boolean; onShow: (v: boolean) => void; onYears: (from: number, to: number) => void;
+  fly: (lon: number, lat: number, zoom: number) => void;
+}) {
+  if (!status) return <p className="small muted">Checking what has been worked out so far…</p>;
+  const n = status.now;
+  const zooms = Object.entries(status.zooms);
+  return (
+    <div className="small" style={{ margin: "6px 0" }}>
+      <b>Worked out so far, {status.from} to {status.to}:</b>{" "}
+      {status.squares ? <>
+        {status.squares.toLocaleString()} map square{status.squares === 1 ? "" : "s"} in {status.boxes.length.toLocaleString()} area{status.boxes.length === 1 ? "" : "s"}
+        {zooms.length > 0 && <span className="muted"> ({zooms.map(([z, c]) => `zoom ${z}: ${c.toLocaleString()}`).join(", ")})</span>}.{" "}
+        <label><input type="checkbox" checked={show} onChange={(e) => onShow(e.target.checked)} /> Show them on the map (pale blue)</label>
+        <br /><span className="muted">Go to the most worked out:</span>{" "}
+        {[...status.boxes].sort((p, q) => q.squares - p.squares).slice(0, 8).map((b, i) => {
+          const lon = (b.west + b.east) / 2, lat = (b.south + b.north) / 2;
+          return <button key={i} className="link small" style={{ marginRight: 8 }} onClick={() => fly(lon, lat, Math.min(13, b.closest))}
+            title={`${b.squares} squares, down to zoom ${b.closest}`}>{Math.abs(lat).toFixed(2)}°{lat < 0 ? "S" : "N"} {Math.abs(lon).toFixed(2)}°{lon < 0 ? "W" : "E"} ({b.squares})</button>;
+        })}
+      </> : "nothing yet for these years. Places are worked out as you look at them, and kept."}
+      <br />
+      {n.working > 0 ? <span>Working out {n.working} square{n.working === 1 ? "" : "s"} now (each needs three years of Esri pictures, a few seconds).</span>
+        : <span className="muted">Nothing being worked out right now.</span>}
+      {n.made > 0 && <span className="muted"> {n.made.toLocaleString()} worked out since the app started.</span>}
+      {n.failed > 0 && <span className="warn-text"> {n.failed.toLocaleString()} could not be worked out{n.last_error ? ` (last: ${n.last_error})` : ""}; they stay blank and are tried again next time you look.</span>}
+      {status.other_years.length > 0 && <>
+        <br /><span className="muted">Other years kept:</span>{" "}
+        {status.other_years.map((o) => (
+          <button key={`${o.from}-${o.to}`} className="link small" style={{ marginRight: 8 }} onClick={() => onYears(o.from, o.to)}>
+            {o.from} to {o.to} ({o.squares.toLocaleString()})</button>))}
+      </>}
+    </div>
   );
 }
 

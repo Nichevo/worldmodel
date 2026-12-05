@@ -21,8 +21,9 @@ export const LEGEND: Record<YearSource, [string, string][]> = {
   lcyears: [["Trees", "#006400"], ["Trees, open or mixed", "#788200"], ["Shrubs", "#966400"], ["Grassland", "#ffb432"],
     ["Cropland", "#ffff64"], ["Irrigated cropland", "#aaf0f0"], ["Flooded plants", "#00dc82"], ["Sparse plants", "#ffebaf"],
     ["Bare", "#fff5d7"], ["Built-up", "#c31400"], ["Water", "#0046c8"], ["Snow and ice", "#ffffff"]],
-  lc10: [["Trees", "#397d49"], ["Rangeland", "#e3e2c3"], ["Crops", "#e49635"], ["Built area", "#c4281b"],
-    ["Bare ground", "#a59b8f"], ["Flooded plants", "#7a87c6"], ["Water", "#419bdf"], ["Snow and ice", "#a8ebff"], ["Clouds", "#616161"]],
+  // Esri's colours since it changed them (December 2026); squares saved earlier still show the older ones.
+  lc10: [["Trees", "#358221"], ["Rangeland", "#efcfa8"], ["Crops", "#ffdb5c"], ["Built area", "#ed022a"],
+    ["Bare ground", "#ede9e4"], ["Flooded plants", "#87d19e"], ["Water", "#1a5bab"], ["Snow and ice", "#f2faff"], ["Clouds", "#c8c8c8"]],
 };
 
 export const tilesOf = (set: YearSource, year: number) =>

@@ -42,8 +42,8 @@ from typing import Callable
 import httpx
 
 from worldmodel_contract import local
-from worldmodel_contract.spotting import (CHANGE_IDS, CHANGE_MIN_PIXELS, CHANGE_SOURCES, CHANGES, CHECKABLE, KINDS,
-                                          LC10_COLOURS, SCAN_PICTURE_ZOOM, SCAN_TAGS, SCAN_ZOOM, WATER_CLASSES,
+from worldmodel_contract.spotting import (CHANGE_IDS, CHANGE_MIN_PIXELS, CHANGE_READ_VERSION, CHANGE_SOURCES, CHANGES,
+                                          CHECKABLE, KINDS, LC10_COLOURS, LC10_COLOURS_NEW, LC10_UNREAD_SHARE, SCAN_PICTURE_ZOOM, SCAN_TAGS, SCAN_ZOOM, WATER_CLASSES,
                                           WHERE_CELLS, change_kind)
 from worldmodel_contract.thennow import (AERIAL_PICTURE_ZOOM, AERIAL_SCAN_ZOOM, AERIAL_TAGS, AERIAL_TOWN_KM, in_nz,
                                          layer_ok)
@@ -83,16 +83,26 @@ def _nearest(a, colours: list[tuple[int, int, int]], max_d: int):
 
 
 # ----------------------------------------------------------------------------- land cover pictures into kinds
-_LC10 = [(_hex(c), k) for c, k in LC10_COLOURS.values()]
+# Esri's colours before and after it changed them: a picture in either reads the same.
+_LC10 = [(_hex(c), k) for c, k in [*LC10_COLOURS.values(), *LC10_COLOURS_NEW.values()]]
+
+
+class Unreadable(ValueError):
+    """A land cover picture whose colours are not the ones the app knows (the map service changed them)."""
 
 
 def kinds_of(src: str, data: bytes):
-    """Each pixel's kind of cover (index into KINDS, -1 for none) from a land cover picture."""
+    """Each pixel's kind of cover (index into KINDS, -1 for none) from a land cover picture. Raises
+    Unreadable when most of its coloured pixels match none of the known colours, so a change in the
+    map service's colours shows as missing squares rather than as "no change" kept for good."""
     import numpy as np
 
     a = _rgba(data)
     if src == "lc10":
         idx = _nearest(a, [c for c, _ in _LC10], 40)
+        opaque = int((a[:, :, 3] >= 128).sum())
+        if opaque and int(((a[:, :, 3] >= 128) & (idx < 0)).sum()) > LC10_UNREAD_SHARE * opaque:
+            raise Unreadable("Esri's land cover picture has colours the app does not know")
         kind_of = np.array([KINDS.index(k) if k else -1 for _, k in _LC10] + [-1])
         return kind_of[idx]  # idx -1 picks the last entry, -1
     from worldmodel_api.land import cci_kinds
@@ -171,8 +181,16 @@ def change_array(src: str, z: int, x: int, y: int, y0: int, y1: int, fetch: Fetc
     for yr in years:
         t = fetch(src, z, x, y, str(yr))
         if not t:
+            _note_fail(f"the {yr} land cover picture could not be had (is the map service reachable?)")
             return None
-        got.append(kinds_of(src, t[0]))
+        try:
+            got.append(kinds_of(src, t[0]))
+        except Unreadable as exc:
+            _note_fail(str(exc))
+            if "unreadable" not in _warned:
+                _warned.add("unreadable")
+                log.warning("spotting: %s; land change squares are left blank and not kept", exc)
+            return None
     size = got[0].shape
     for i, k in enumerate(got[1:], 1):  # pictures of another size are brought to the first's
         if k.shape != size:
@@ -182,6 +200,25 @@ def change_array(src: str, z: int, x: int, y: int, y0: int, y1: int, fetch: Fetc
 
 def _derived(*parts) -> Path:
     return local.home() / "basemap" / "derived" / Path(*[str(p) for p in parts])
+
+
+def change_folder(src: str, y0: int, y1: int) -> str:
+    """The folder a pair of years' change map is kept in. Esri's maps carry the reading version, so
+    squares worked out while Esri's new colours were not understood (all blank) are worked out again."""
+    return f"change-{src}-v{CHANGE_READ_VERSION}-{y0}-{y1}" if src == "lc10" else f"change-{src}-{y0}-{y1}"
+
+
+# What the land change layer is doing now (Spotting > Land change shows it).
+_warned: set[str] = set()
+_stat_lock = threading.Lock()
+_stat: dict = {"working": 0, "made": 0, "failed": 0, "last_error": None, "last_error_at": None}
+
+
+def _note_fail(why: str) -> None:
+    with _stat_lock:
+        _stat["failed"] += 1
+        _stat["last_error"] = why
+        _stat["last_error_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _palette_png(idx, colours: list[str], show: list[bool], alpha: int = 225) -> bytes:
@@ -210,8 +247,67 @@ def _read_idx(p: Path):
 
 
 def _save_idx(p: Path, idx) -> None:
+    """Written to a side file first, so a square being read while it is saved is never half there."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(_palette_png(idx, [c.colour for c in CHANGES], [True] * len(CHANGES)))
+    tmp = p.with_name(f"{p.stem}.{threading.get_ident()}.tmp")
+    tmp.write_bytes(_palette_png(idx, [c.colour for c in CHANGES], [True] * len(CHANGES)))
+    tmp.replace(p)
+
+
+# ----------------------------------------------------------------------------- what has been worked out
+STATUS_ZOOM = 10  # squares worked out are shown on the map grouped into zoom-10 squares (about 40 km, less near the poles)
+
+
+def change_status(src: str, y0: int, y1: int) -> dict:
+    """Which places have their land change worked out and kept: for the years asked, the number of
+    squares at each zoom and the zoom-10 squares holding them (as boxes for the map); every other
+    pair of years kept, with its count; and what the layer is doing now (working, made, failed)."""
+    y0, y1 = _years(src, y0, y1)
+    base = _derived()
+    folder = change_folder(src, y0, y1)
+    zooms: dict[int, int] = {}
+    cells: dict[tuple[int, int], dict] = {}
+    root = base / folder
+    if root.is_dir():
+        for zd in os.scandir(root):
+            if not zd.is_dir() or not zd.name.isdigit():
+                continue
+            z = int(zd.name)
+            for xd in os.scandir(zd.path):
+                if not xd.is_dir() or not xd.name.isdigit():
+                    continue
+                x = int(xd.name)
+                for f in os.scandir(xd.path):
+                    if not f.name.endswith(".png") or not f.name[:-4].isdigit():
+                        continue
+                    y = int(f.name[:-4])
+                    zooms[z] = zooms.get(z, 0) + 1
+                    if z < STATUS_ZOOM:  # a wide square: shown as itself
+                        key = (z, x, y)
+                    else:
+                        sh = z - STATUS_ZOOM
+                        key = (STATUS_ZOOM, x >> sh, y >> sh)
+                    c = cells.setdefault(key, {"n": 0, "top": 0})
+                    c["n"] += 1
+                    c["top"] = max(c["top"], z)
+    boxes = []
+    for (z, x, y), c in sorted(cells.items()):
+        w, s_, e, n = tiles.lonlat_box(z, x, y)
+        boxes.append({"west": round(w, 4), "south": round(s_, 4), "east": round(e, 4), "north": round(n, 4),
+                      "squares": c["n"], "closest": c["top"]})
+    others = []
+    pat = re.compile(rf"^change-{re.escape(src)}{'-v' + str(CHANGE_READ_VERSION) if src == 'lc10' else ''}-(\d{{4}})-(\d{{4}})$")
+    if base.is_dir():
+        for d in os.scandir(base):
+            m = pat.match(d.name)
+            if m and d.is_dir() and d.name != folder:
+                n = sum(1 for _r, _d, fs in os.walk(d.path) for f in fs if f.endswith(".png"))
+                if n:
+                    others.append({"from": int(m.group(1)), "to": int(m.group(2)), "squares": n})
+    with _stat_lock:
+        now = dict(_stat)
+    return {"src": src, "from": y0, "to": y1, "squares": sum(zooms.values()), "zooms": {str(k): v for k, v in sorted(zooms.items())},
+            "boxes": boxes, "box_zoom": STATUS_ZOOM, "other_years": sorted(others, key=lambda o: (o["from"], o["to"])), "now": now}
 
 
 def change_tile(src: str, z: int, x: int, y: int, y0: int, y1: int, kinds: str | None = None, fetch: Fetch | None = None) -> bytes | None:
@@ -219,14 +315,27 @@ def change_tile(src: str, z: int, x: int, y: int, y0: int, y1: int, kinds: str |
     if src not in CHANGE_SOURCES or z < 0 or z > CHANGE_SOURCES[src]["maxzoom"] or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
         return None
     y0, y1 = _years(src, y0, y1)
-    p = _derived(f"change-{src}-{y0}-{y1}", z, x, f"{y}.png")
-    idx = _read_idx(p) if p.is_file() and fetch is None else None
+    p = _derived(change_folder(src, y0, y1), z, x, f"{y}.png")
+    idx = None
+    if p.is_file() and fetch is None:
+        try:
+            idx = _read_idx(p)
+        except (OSError, ValueError):  # a half-written or broken file: work it out again
+            idx = None
     if idx is None:
-        idx = change_array(src, z, x, y, y0, y1, fetch)
+        with _stat_lock:
+            _stat["working"] += 1
+        try:
+            idx = change_array(src, z, x, y, y0, y1, fetch)
+        finally:
+            with _stat_lock:
+                _stat["working"] -= 1
         if idx is None:
             return None
         if fetch is None:
             _save_idx(p, idx)
+            with _stat_lock:
+                _stat["made"] += 1
     want = set((kinds or "").split(",")) - {""}
     return _palette_png(idx, [c.colour for c in CHANGES], [not want or c.id in want for c in CHANGES])
 
@@ -379,9 +488,15 @@ def summary_key(req: dict) -> str:
     return f"land|{req['src']}|{req['from']}|{req['to']}|{area}|{req.get('detail', 'quick')}"
 
 
+def _current(r: dict) -> bool:
+    """False for an Esri land summary worked out before the app read Esri's new colours (it may show no change)."""
+    return not (r.get("kind") == "land" and r.get("src") == "lc10" and r.get("read_version", 1) < CHANGE_READ_VERSION)
+
+
 def summaries() -> dict:
     with _sum_lock:
-        return {"job": dict(_sum_job), "saved": _read(_summaries_file(), {})}
+        saved = _read(_summaries_file(), {})
+        return {"job": dict(_sum_job), "saved": {k: v for k, v in saved.items() if _current(v)}}
 
 
 def _norm_summary(req: dict) -> dict:
@@ -463,6 +578,8 @@ def area_summary(req: dict, fetch: Fetch | None = None, progress: Callable[[int,
            "ha": {k: round(float(v), 1) for k, v in zip(labels, total)},
            "hot_spots": sorted(spots, key=lambda s: -s["ha"])[:25],
            "worked_out": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if land and req["src"] == "lc10":
+        out["read_version"] = CHANGE_READ_VERSION
     return out
 
 
