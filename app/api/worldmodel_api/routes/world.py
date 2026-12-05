@@ -1474,6 +1474,15 @@ def sectors_overview():
     return sectors.overview(rows)
 
 
+@api.get("/sectors/leaders")
+def sectors_leaders(every: bool = False, year: int | None = Query(None, ge=1900, le=2100)):
+    """Who leads each mineral: for each critical mineral (or, with every=true, each mined
+    and refined stage), the country with the biggest share of world mine, smelter or
+    refinery output, the next two, the leader's share five years before, and how many
+    minerals each country leads."""
+    return sectors.leaders(rows, every, year)
+
+
 @api.get("/sectors/prices")
 def sectors_prices():
     """Every monthly commodity price and price index with its latest month, changes over a

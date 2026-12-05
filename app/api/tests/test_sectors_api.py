@@ -67,12 +67,17 @@ def add_sector_rows(path):
     for y, v in ((1980, 10), (1981, 10)) + tuple((y, 2) for y in range(1982, 2025)):
         put("USA", "inflation", y, v, src="imf_weo")
     put("AUS", "sr_bauxite", 2023, 3.5e9, src="usgs_mcs")
+    for y in range(2018, 2024):  # gallium: China rising from 60% to 98%, with USGS's world total
+        put("CHN", "sp_gallium", y, 600e3 + 76e3 * (y - 2018), src="usgs_mcs")
+        put("JPN", "sp_gallium", y, 300e3 - 58e3 * (y - 2018), src="usgs_mcs")
+        put("RUS", "sp_gallium", y, 100e3 - 18e3 * (y - 2018), src="usgs_mcs")
+    put("world", "sp_gallium", 2023, 1_000e3, src="usgs_mcs")
     con.executemany("INSERT INTO observations VALUES (" + ", ".join("?" * 10) + ")", rows)
     for src in sorted({r[6] for r in rows}):
         con.execute("INSERT INTO vintages BY NAME SELECT ? AS source_id, 't' AS vintage, 't' AS release, true AS is_latest", [src])
     inds = {"sx_bauxite": ("US dollars", "baci"), "sxq_bauxite": ("tonnes", "baci"), "sm_bauxite": ("US dollars", "baci"),
             "smq_bauxite": ("tonnes", "baci"), "sm_alumina": ("US dollars", "baci"), "smq_alumina": ("tonnes", "baci"),
-            "sp_bauxite": ("tonnes", "usgs_mcs"), "sp_lithium_raw": ("tonnes", "usgs_mcs"), "sr_bauxite": ("tonnes", "usgs_mcs"),
+            "sp_bauxite": ("tonnes", "usgs_mcs"), "sp_lithium_raw": ("tonnes", "usgs_mcs"), "sp_gallium": ("kilograms", "usgs_mcs"), "sr_bauxite": ("tonnes", "usgs_mcs"),
             "sx_chips": ("US dollars", "baci"), "ev_sales_share": ("%", "iea_ev"), "price_aluminium": ("US$ per mt", "wb_pinksheet"),
             "tgx_04": ("US dollars", "baci"), "tgm_04": ("US dollars", "baci"), "tgx_44": ("US dollars", "baci"),
             "tgm_44": ("US dollars", "baci"), "tgx_87": ("US dollars", "baci"), "tgm_87": ("US dollars", "baci"),
@@ -103,6 +108,24 @@ def client(tmp_path_factory):
     yield TestClient(main.app)
     core.warehouse = old
     mp.undo()
+
+
+def test_mineral_leaders(client):
+    r = client.get("/api/v1/sectors/leaders").json()
+    ga = next(m for m in r["minerals"] if m["stage"] == "gallium")
+    # 2023: China 980 t, Japan 10 t, Russia 10 t, of USGS's world total 1,000 t
+    assert ga["year"] == 2023 and ga["leader"]["entity_id"] == "CHN" and ga["basis"] == "world"
+    assert ga["leader"]["share"] == pytest.approx(98.0) and ga["what"] == "refinery"
+    assert ga["then"]["year"] == 2018 and ga["then"]["share"] == pytest.approx(60.0)
+    li = next(m for m in r["minerals"] if m["stage"] == "lithium_raw")
+    assert li["basis"] == "listed" and li["leader"]["entity_id"] == "AUS" and li["leader"]["share"] == pytest.approx(66.2)
+    assert r["minerals"][0]["stage"] == "gallium"  # biggest leader share first
+    assert {"entity_id": "CHN", "name": ga["leader"]["name"], "leads": 1} in r["tally"]
+    assert "Indium" in r["missing"] and r["half"] == 2
+    every = client.get("/api/v1/sectors/leaders?every=true").json()
+    baux = next(m for m in every["minerals"] if m["stage"] == "bauxite")
+    assert not baux["critical"] and baux["leader"]["entity_id"] == "AUS"
+    assert client.get("/api/v1/sectors/leaders?year=2020").json()["minerals"][0]["year"] == 2020
 
 
 def test_list(client):

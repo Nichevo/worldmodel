@@ -135,7 +135,8 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
         {d.heads.concentrated[0] ? (
           <div className="card"><span className="lbl">Most concentrated</span>
             <span className="big"><Link href={`/sectors/${d.heads.concentrated[0].sector}`}>{d.heads.concentrated[0].name}</Link></span>
-            <span className="small muted">{d.heads.concentrated[0].top.name} makes {d.heads.concentrated[0].top.share}% of the world&apos;s {d.heads.concentrated[0].stage.toLowerCase()}</span></div>
+            <span className="small muted">{d.heads.concentrated[0].top.name} makes {d.heads.concentrated[0].top.share}% of the world&apos;s {d.heads.concentrated[0].stage.toLowerCase()}</span>
+            <a className="small" href="/sectors?tab=leaders">Who leads each mineral</a></div>
         ) : null}
       </div>
 

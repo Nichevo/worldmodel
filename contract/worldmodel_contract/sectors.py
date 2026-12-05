@@ -305,6 +305,33 @@ def _validate_routes() -> list[str]:
     return problems
 
 
+MINERAL_GROUPS = ("metals", "battery", "chemicals", "fertilizer", "energy")
+LEADER_WORDS = {"mine": "mine output", "smelter": "smelter output", "refinery": "refinery output", "plant": "plant output"}
+
+
+def mineral_leaders(every: bool = False) -> list[dict]:
+    """The minerals "Who leads each mineral" shows: {stage, sector, name, what, critical}.
+    The hand-picked list first; with every=True also each other mined or refined stage
+    whose production comes from USGS or World Mining Data."""
+    out, have = [], set()
+    for m in _data().get("mineral_leaders", []):
+        got = stage(m["stage"])
+        if got:
+            s, st = got
+            out.append({"stage": st["id"], "sector": s["id"], "name": m.get("name") or st["name"].split(" (")[0],
+                        "what": m.get("what", ""), "critical": True})
+            have.add(st["id"])
+    if every:
+        for s, st in stages():
+            p = st.get("production") or {}
+            if st["id"] in have or s["group"] not in MINERAL_GROUPS or not (p.get("usgs") or p.get("wmd")):
+                continue
+            words = str(p.get("usgs", "")).partition("|")[2].strip().lower()
+            what = next((w for w in LEADER_WORDS if w in words), "")
+            out.append({"stage": st["id"], "sector": s["id"], "name": st["name"], "what": what, "critical": False})
+    return out
+
+
 def battery() -> dict:
     d = _data()
     return {"materials": d["battery_materials"], "sectors": d["battery_material_sectors"], "rules": d["battery_rules"]}
@@ -390,6 +417,12 @@ def validate() -> list[str]:
         for p in [*g.get("places", {}), *g.get("also", [])]:
             if p not in prices():
                 problems.append(f"sectors: local prices {g['id']} price {p} unknown")
+    for m in _data().get("mineral_leaders", []):
+        got = stage(m["stage"])
+        if not got or not production_indicator(got[1]):
+            problems.append(f"sectors: mineral leaders stage {m['stage']} unknown or has no production")
+        if m.get("what") and m["what"] not in LEADER_WORDS:
+            problems.append(f"sectors: mineral leaders {m['stage']} what {m['what']} unknown")
     for g in price_board():
         for p in g.get("prices", []):
             if p not in prices():

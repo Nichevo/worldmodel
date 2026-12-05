@@ -1205,9 +1205,9 @@
   standing: 5
   manual:
     by_hand: false
-    files: ["MCS*World*"]
-    get: https://www.sciencebase.gov/catalog/items?q=Mineral%20Commodity%20Summaries%20world%20data
-    what: "When the refresh is refused, open the latest 'Mineral Commodity Summaries ... World Data' item and save its world CSV (MCS2026_World_Data.csv or similar) here."
+    files: ["MCS*World*", "MCS*Commodities*", "MCS*Reconcile*"]
+    get: https://www.sciencebase.gov/catalog/items?q=Mineral%20Commodity%20Summaries%20data%20release
+    what: "When the refresh is refused, open the latest 'Mineral Commodity Summaries ... Data Release' item and save its CSV (MCS2026_Commodities_Data.csv from 2026, MCS2025_World_Data.csv before) here."
 
 - id: wmd
   name: World Mining Data

@@ -17,9 +17,12 @@ baci
     Years from Settings: Sectors (trade from 2005 by default) to keep the warehouse lean.
 
 usgs_mcs
-    USGS Mineral Commodity Summaries, world data release (one CSV: commodity, country,
-    type, unit, production for the last two years, reserves). Read for every mined or
-    smelted stage that names a USGS commodity.
+    USGS Mineral Commodity Summaries data release. Up to MCS 2025 a world data CSV (one row
+    per commodity, country and type, with production for the last two years and reserves);
+    from MCS 2026 one long table for every chapter (MCS chapter, Section, Commodity,
+    Country, Statistics, Statistics_detail, Unit, Year, Value). Read for every mined or
+    smelted stage that names a USGS commodity, with the "World total" row kept on the
+    world entity so shares of world output count the countries USGS lumps together.
 
 wmd
     World Mining Data (Austrian ministry): production of about 65 minerals by country,
@@ -365,9 +368,10 @@ def to_tonnes(unit: str) -> float:
 
 class USGSMinerals(Connector):
     source_id = "usgs_mcs"
-    stage_version = 5  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur; 5: salt and boron
+    stage_version = 6  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur; 5: salt and boron; 6: the MCS 2026 long table, world totals, indium and arsenic
     fetch_every_days = 120
-    SEARCH = "https://www.sciencebase.gov/catalog/items?q=%22Mineral+Commodity+Summaries%22+world+data&format=json&max=10&fields=title,files"
+    SEARCH = "https://www.sciencebase.gov/catalog/items?q=%22Mineral+Commodity+Summaries%22+data+release&format=json&max=20&fields=title,files"
+    FILE = re.compile(r"(commodities_data|world).*\.csv$", re.I)
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y")
@@ -383,12 +387,16 @@ class USGSMinerals(Connector):
         r = self.client.get(self.SEARCH)
         if r.status_code != 200:
             raise ConnectorError(f"usgs_mcs: ScienceBase search answered HTTP {r.status_code}")
-        for item in sorted(r.json().get("items", []), key=lambda i: i.get("title", ""), reverse=True):
-            for f in item.get("files", []):
-                if re.search(r"world.*\.csv$", f.get("name", ""), re.I):
-                    self.get(f["url"], raw_dir / f["name"])
-                    return f["url"]
-        raise ConnectorError("usgs_mcs: no world data CSV found on ScienceBase")
+        def year(i: dict) -> int:  # newest edition first, whatever the item is called
+            m = re.search(r"(20\d\d)", i.get("title", ""))
+            return int(m.group(1)) if m else 0
+        for item in sorted(r.json().get("items", []), key=lambda i: (year(i), i.get("title", "")), reverse=True):
+            files = [f for f in item.get("files", []) if self.FILE.search(f.get("name", ""))]
+            files.sort(key=lambda f: "commodities_data" not in f["name"].lower())  # the MCS 2026 long table before a world file
+            if files:
+                self.get(files[0]["url"], raw_dir / files[0]["name"])
+                return files[0]["url"]
+        raise ConnectorError("usgs_mcs: no world data or commodities data CSV found on ScienceBase")
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         files = sorted(p for p in raw_dir.iterdir() if p.suffix.lower() in (".csv", ".xlsx"))
@@ -396,12 +404,78 @@ class USGSMinerals(Connector):
             raise ConnectorError(f"usgs_mcs: no CSV in {raw_dir}")
         rows, found = Rows(), set()
         for f in files:
-            table = xlsx_rows(f) if f.suffix.lower() == ".xlsx" else list(csv.reader(io.StringIO(f.read_text(encoding="utf-8-sig", errors="replace"))))
-            usgs_rows(table, rows, found)
+            table = xlsx_rows(f) if f.suffix.lower() == ".xlsx" else list(csv.reader(io.StringIO(_text(f))))
+            usgs_long_rows(table, rows, found) or usgs_rows(table, rows, found)
         if not len(rows):
             raise ConnectorError("usgs_mcs: no production rows matched the sectors; the columns may have changed")
         self.listed_indicators = production_indicators(self.source_id, found, "USGS Mineral Commodity Summaries (world data release).")
         return rows.stage(con, self.source_id, vintage)
+
+
+def _text(f: Path) -> str:
+    """USGS CSVs are UTF-8 up to MCS 2025 and Windows-1252 in MCS 2026."""
+    raw = f.read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
+
+
+WORLD_TOTAL = re.compile(r"^\s*world\s*(total)?", re.I)
+
+
+def _usgs_entity(name: str) -> str | None:
+    """A country, or "world" for USGS's "World total (rounded)" row."""
+    return "world" if WORLD_TOTAL.match(name or "") else _country(name)
+
+
+def usgs_long_rows(table: list[list], rows: Rows, found: set[str]) -> bool:
+    """MCS 2026 on: one long table for every chapter. Columns MCS chapter, Section, Commodity,
+    Country, Statistics, Statistics_detail, Unit, Year, Value (Value can be W for withheld,
+    NA, XX or a dash). Only production and reserves rows count, and only the world
+    production section's rows when the file has one (the salient statistics are the US's).
+    Returns False when the table is not in this layout."""
+    h = next((i for i, r in enumerate(table[:10]) if {"commodity", "statistics", "value", "year"} <= {key(c) for c in r}), None)
+    if h is None:
+        return False
+    col = {key(c): i for i, c in enumerate(table[h])}
+    c_sec, c_com, c_cty = col.get("section"), col["commodity"], col.get("country")
+    c_st, c_det, c_unit, c_y, c_v = col["statistics"], col.get("statisticsdetail"), col.get("unit"), col["year"], col["value"]
+    if c_cty is None:
+        return False
+    cell = lambda r, i: str(r[i] or "").strip() if i is not None and i < len(r) else ""
+    body = table[h + 1:]
+    worldwide = any("world" in cell(r, c_sec).lower() for r in body)
+    targets = production_targets("usgs")
+    seen: set[tuple] = set()
+    for r in body:
+        if worldwide and "world" not in cell(r, c_sec).lower():
+            continue
+        stat = cell(r, c_st).lower()
+        reserves = "reserve" in stat
+        if not reserves and "production" not in stat:
+            continue
+        if "capacity" in stat:
+            continue
+        m = re.match(r"\s*(\d{4})\s*$", cell(r, c_y))
+        ent = _usgs_entity(cell(r, c_cty))
+        if not m or not ent:
+            continue
+        v = num(cell(r, c_v))
+        if v is None:
+            continue
+        com, typ = cell(r, c_com).lower(), f"{stat} {cell(r, c_det).lower()}"
+        hits = [st for name, opts in targets.items() if name in com for st, words in opts if not words or words in typ]
+        scale = to_tonnes(cell(r, c_unit) or "metric tons")
+        for st in hits:
+            ind = f"{'sr' if reserves else 'sp'}_{st}"
+            if (ent, ind, m.group(1)) in seen:  # several rows for one stage (iron ore as usable ore and as iron content): the first counts
+                continue
+            seen.add((ent, ind, m.group(1)))
+            mult = scale * (1000 if sec.stage_unit(sec.stage(st)[1]) == "kilograms" else 1)
+            rows.add("iso3", ent, ind, int(m.group(1)), v * mult)
+            found.add(ind[3:] if not reserves else ind)
+    return True
 
 
 def usgs_rows(table: list[list], rows: Rows, found: set[str]) -> None:
@@ -429,7 +503,7 @@ def usgs_rows(table: list[list], rows: Rows, found: set[str]) -> None:
         hits = [st for name, opts in targets.items() if name in com for st, words in opts if not words or words in typ]
         if not hits:
             continue
-        ent = _country(str(r[c_cty] or ""))
+        ent = _usgs_entity(str(r[c_cty] or ""))
         if not ent:
             continue
         unit = str(r[c_unit] or "metric tons").lower().strip() if c_unit is not None else "metric tons"
