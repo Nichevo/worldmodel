@@ -35,6 +35,11 @@ ghsl_pop
     added up into 1°, 0.25° and 0.1° squares for the map's population grid layer (geo_features
     layer pop_grid, rank = the grid).
 
+farm_grid
+    Where crops grow and farm animals are kept, in squares of about 10 km: MapSPAM 2020 (IFPRI; the
+    land of 46 crops) and FAO's Gridded Livestock of the World 4 for 2020 (six animals), kept as
+    compressed grids (history table farm_grids) for the map's Crops and animals layer.
+
 nz_forestry
     New Zealand forestry and farm-to-forest tables saved by hand (MPI National Exotic Forest
     Description, new planting, Emissions Trading Scheme forest registrations, whole farms sold
@@ -576,6 +581,201 @@ class GHSLPopGrid(Connector):
         self.history_queries = {"geo_features": stage_geo(con, geo)}
         log.info("ghsl_pop: %s squares with people (%s)", len(geo),
                  ", ".join(f"{s}°: {sum(1 for c in cells if c[0] == r):,}" for r, s, _ in POP_GRIDS))
+        return Rows().stage(con, self.source_id, vintage)
+
+
+# ----------------------------------------------------------------------------- crops and farm animals on a grid
+# MapSPAM 2020 V2r2 (IFPRI, CC BY 4.0): the land each of 46 crops takes in every 5 arc-minute square (physical
+# area, hectares, all farming systems), from the Dropbox copies the MapSPAM site links to (Harvard Dataverse
+# asks for a guestbook form first). FAO's Gridded Livestock of the World 4 for 2020 (CC BY 4.0): head of cattle,
+# buffalo, sheep, goats, pigs and chickens per km² in the same squares. Kept as one byte a square in bands of
+# 5 degrees (history table farm_grids), with the crop with the most land and the animal with the most
+# livestock units in each square worked out here.
+SPAM_URLS = [
+    "https://www.dropbox.com/scl/fi/ubus2gp4u09133trryaai/spam2020V2r2_global_physical_area.geotiff.zip"
+    "?rlkey=5wzkn6dtyqq8g8i2xpy49f5wp&dl=1",
+    "https://www.dropbox.com/scl/fi/r1c4fmky9hhz97bhsvou4/spam2020V2r0_global_physical_area.geotiff.zip"
+    "?rlkey=wdhsdftegjxakqox90cpoi5se&dl=1",
+]
+GLW_URL = "https://storage.googleapis.com/fao-gismgr-glw4-2020-data/DATA/GLW4-2020/MAPSET/D-DA/GLW4-2020.D-DA.{code}.tif"
+SPAM_TIF = re.compile(r"_A_([A-Za-z]{4})_TA\.tif$", re.I)
+GLW_TIF = re.compile(r"D-DA\.([A-Za-z]{3})\.tif$", re.I)
+
+
+def grid_km2():
+    """km² of a 5 arc-minute square in each row of the grid (rows from 90°N)."""
+    import numpy as np
+    from worldmodel_contract.crops import GRID_H
+
+    lat = 90 - (np.arange(GRID_H) + 0.5) * 180 / GRID_H
+    side = 2 * math.pi * 6371.0 / 360 * 180 / GRID_H  # km a 1/12 degree of latitude
+    return (side * side * np.cos(np.radians(lat))).astype("float64")
+
+
+def read_grid(path: Path, per_km2: bool = False):
+    """A GeoTIFF in degrees on the 5 arc-minute world grid (float64, 0 where there is nothing); per_km2:
+    the file holds a density, turned into an amount a square."""
+    import numpy as np
+    import rasterio
+    from worldmodel_contract.crops import GRID_H, GRID_W
+
+    out = np.zeros((GRID_H, GRID_W), dtype="float64")
+    with rasterio.open(path) as src:
+        t = src.transform
+        if abs(abs(t.a) - 360 / GRID_W) > 1e-6 or abs(abs(t.e) - 180 / GRID_H) > 1e-6:
+            raise ConnectorError(f"farm_grid: {path.name} is not on a 5 arc-minute grid ({abs(t.a):.5f}°)")
+        a = src.read(1).astype("float64")
+        if src.nodata is not None:
+            a[a == src.nodata] = 0
+    a[~np.isfinite(a) | (a < 0) | (a > 1e12)] = 0
+    c0, r0 = round((t.c + 180) * GRID_W / 360), round((90 - t.f) * GRID_H / 180)
+    rs, cs = max(0, r0), max(0, c0)
+    re_, ce = min(GRID_H, r0 + a.shape[0]), min(GRID_W, c0 + a.shape[1])
+    if re_ > rs and ce > cs:
+        out[rs:re_, cs:ce] = a[rs - r0:re_ - r0, cs - c0:ce - c0]
+    if per_km2:
+        out *= grid_km2()[:, None]
+    return out
+
+
+def grid_bands(item: str, kind: str, unit: str, values, codes=None) -> list[tuple]:
+    """Rows of farm_grids for one item: its bands with anything in them (all-empty bands are left out),
+    the density of its busiest squares and its world total. codes: bytes kept as they are (the top-crop
+    and top-animal grids) instead of amounts."""
+    import zlib
+
+    import numpy as np
+    from worldmodel_contract.crops import GRID_BAND, GRID_H, GRID_STEPS, GRID_W
+
+    if codes is None:
+        with np.errstate(divide="ignore"):
+            c = np.where(values >= 0.1, np.rint((np.log10(np.maximum(values, 0.1)) + 1) * GRID_STEPS) + 1, 0)
+        codes = np.clip(c, 0, 255).astype("uint8")
+        dens = values / grid_km2()[:, None]
+        some = dens[values >= 0.1]
+        scale = float(np.percentile(some, 95)) if some.size else 0.0
+        total = float(values.sum())
+    else:
+        scale, total = 0.0, float((codes > 0).sum())
+    out = []
+    for b in range(GRID_H // GRID_BAND):
+        part = codes[b * GRID_BAND:(b + 1) * GRID_BAND]
+        if part.any():
+            out.append((item, kind, unit, b, GRID_W, GRID_H, GRID_BAND, scale, total, zlib.compress(part.tobytes(), 6)))
+    return out
+
+
+def farm_rows(spam: dict[str, list[Path]], glw: dict[str, Path]) -> list[tuple]:
+    """Every farm_grids row from MapSPAM's crop files (by crop id) and GLW's animal files (by animal id)."""
+    import numpy as np
+    from worldmodel_contract.crops import ANIMALS, GRID_CROPS, GRID_H, GRID_W
+
+    rows: list[tuple] = []
+    if spam:
+        best = np.zeros((GRID_H, GRID_W)); top = np.zeros((GRID_H, GRID_W), dtype="uint8"); allc = np.zeros((GRID_H, GRID_W))
+        for i, crop in enumerate(GRID_CROPS):
+            if crop not in spam:
+                continue
+            v = sum(read_grid(p) for p in spam[crop])
+            rows += grid_bands(crop, "crop", "ha", v)
+            allc += v
+            more = v > best
+            top[more], best[more] = i + 1, v[more]
+            del v, more
+        top[allc < 0.1] = 0
+        rows += grid_bands("_all_crops", "crop", "ha", allc)
+        rows += grid_bands("_top_crop", "crop", "code", None, codes=top)
+    if glw:
+        best = np.zeros((GRID_H, GRID_W)); top = np.zeros((GRID_H, GRID_W), dtype="uint8"); lu = np.zeros((GRID_H, GRID_W))
+        for i, (animal, (_, _, weight, _)) in enumerate(ANIMALS.items()):
+            if animal not in glw:
+                continue
+            v = read_grid(glw[animal], per_km2=True)
+            rows += grid_bands(animal, "animal", "head", v)
+            w = v * weight
+            lu += w
+            more = w > best
+            top[more], best[more] = i + 1, w[more]
+            del v, w, more
+        top[lu < 0.1] = 0
+        rows += grid_bands("_all_animals", "animal", "lu", lu)
+        rows += grid_bands("_top_animal", "animal", "code", None, codes=top)
+    return rows
+
+
+class FarmGrid(Connector):
+    source_id = "farm_grid"
+    switch = "farm_grid_fetch"
+    fetch_every_days = 365
+    keeps_files = True  # a crop file saved by hand later keeps the animal files fetched before, and the other way round
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return "2020"
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        return "2020"
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        from worldmodel_contract.crops import ANIMALS
+
+        got, failed = [], []
+        for animal, (_, _, _, code) in ANIMALS.items():
+            url = GLW_URL.format(code=code)
+            try:
+                self.get(url, raw_dir / url.rsplit("/", 1)[-1], timeout=900)
+                got.append(animal)
+            except ConnectorError as exc:
+                failed.append(f"{animal} ({exc})")
+        if failed:
+            log.warning("farm_grid: livestock grids not fetched: %s", "; ".join(failed))
+        last = None
+        for url in SPAM_URLS:
+            name = url.split("?")[0].rsplit("/", 1)[-1]
+            try:
+                self.get(url, raw_dir / name, timeout=1800)
+                got.append("MapSPAM crops")
+                break
+            except ConnectorError as exc:
+                last = exc
+        else:
+            log.warning("farm_grid: the MapSPAM crop file was not fetched (%s); save "
+                        "spam2020V2r2_global_physical_area.geotiff.zip into var\\manual\\farm_grid (see Data status)", last)
+        if not got:
+            raise ConnectorError("farm_grid: neither the crop nor the livestock grids could be downloaded")
+        return "MapSPAM 2020 (Dropbox) and FAO GLW 4 2020: " + ", ".join(got)
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        import shutil
+
+        from worldmodel_contract.crops import ANIMALS, SPAM_CROPS
+
+        codes = {v[3].upper(): k for k, v in ANIMALS.items()}
+        tmp = Path(tempfile.mkdtemp(prefix="farmgrid_"))
+        try:
+            tifs = [p for p in raw_dir.iterdir() if p.suffix.lower() in (".tif", ".tiff")]
+            for z in sorted(raw_dir.glob("*.zip"), key=lambda p: p.name, reverse=True):  # V2r2 before V2r0
+                if not any(SPAM_TIF.search(p.name) for p in tifs):
+                    tifs += _unzip(z, ("_ta.tif",), tmp)
+            spam: dict[str, list[Path]] = defaultdict(list)
+            glw: dict[str, Path] = {}
+            for p in tifs:
+                m = SPAM_TIF.search(p.name)
+                if m and m[1].lower() in SPAM_CROPS:
+                    spam[SPAM_CROPS[m[1].lower()]].append(p)
+                    continue
+                m = GLW_TIF.search(p.name)
+                if m and m[1].upper() in codes:
+                    glw[codes[m[1].upper()]] = p
+            if not spam and not glw:
+                raise ConnectorError(f"farm_grid: no MapSPAM physical area or GLW 4 GeoTIFFs in {raw_dir}")
+            rows = farm_rows(spam, glw)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        con.execute("""CREATE TABLE fg (item VARCHAR, kind VARCHAR, unit VARCHAR, band INTEGER, width INTEGER, height INTEGER,
+                       band_rows INTEGER, scale DOUBLE, total DOUBLE, grid BLOB)""")
+        con.executemany("INSERT INTO fg VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+        self.history_queries = {"farm_grids": "SELECT * FROM fg"}
+        log.info("farm_grid: %s crops, %s animals (%s bands kept)", len(spam), len(glw), len(rows))
         return Rows().stage(con, self.source_id, vintage)
 
 

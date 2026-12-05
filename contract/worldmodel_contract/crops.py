@@ -68,6 +68,15 @@ CROPS: dict[str, tuple[str, str]] = {
     "dates": ("Dates", "#c68642"),
     "pepper": ("Pepper", "#4a4a4a"),
     "plums": ("Plums", "#5e3c99"),
+    "tomatoes": ("Tomatoes", "#e8590c"),
+    "citrus": ("Citrus", "#ff922b"),
+    "tropical_fruit": ("Other tropical fruit", "#f06595"),
+    "temperate_fruit": ("Other temperate fruit", "#c2255c"),
+    "other_cereals": ("Other cereals", "#d8c18f"),
+    "other_roots": ("Other roots and tubers", "#9c7a54"),
+    "other_oil_crops": ("Other oil crops", "#b5a31f"),
+    "other_fibres": ("Other fibre crops", "#99c9e8"),
+    "other_crops": ("Other crops", "#adb5bd"),
 }
 
 # FAOSTAT item (lower case) -> crop id; anything else becomes an id of its own.
@@ -110,6 +119,50 @@ NASS_PART = re.compile(r"\b(IRRIGATED|ORGANIC|NON-IRRIGATED)\b")
 # Stats NZ horticulture by regional council (AGR_AGR_002): measure id suffix -> crop id.
 NZ_HORT = {"apples": "apples", "kiwifruit": "kiwifruit", "avocados": "avocados", "wine_grapes": "grapes", "olives": "olives",
            "onions": "onions", "potatoes": "potatoes", "squash": "squash"}
+
+
+# MapSPAM 2020 (IFPRI) crops, by the four letters in its GeoTIFF names (spam2020V2r2_global_A_MAIZ_TA.tif)
+# -> crop id. Arabica and robusta coffee are added together, and so are small and pearl millet.
+SPAM_CROPS = {
+    "whea": "wheat", "rice": "rice", "maiz": "maize", "barl": "barley", "mill": "millet", "pmil": "millet",
+    "sorg": "sorghum", "ocer": "other_cereals", "pota": "potatoes", "swpo": "sweet_potatoes", "yams": "yams",
+    "cass": "cassava", "orts": "other_roots", "bean": "beans", "chic": "chickpeas", "cowp": "cowpeas",
+    "pige": "pigeon_peas", "lent": "lentils", "opul": "pulses", "soyb": "soybeans", "grou": "groundnuts",
+    "cnut": "coconuts", "oilp": "oil_palm", "sunf": "sunflower", "rape": "rapeseed", "sesa": "sesame",
+    "ooil": "other_oil_crops", "sugc": "sugar_cane", "sugb": "sugar_beet", "cott": "cotton", "ofib": "other_fibres",
+    "coff": "coffee", "rcof": "coffee", "coco": "cocoa", "teas": "tea", "toba": "tobacco", "bana": "bananas",
+    "plnt": "plantains", "citr": "citrus", "trof": "tropical_fruit", "temf": "temperate_fruit", "toma": "tomatoes",
+    "onio": "onions", "vege": "vegetables", "rubb": "rubber", "rest": "other_crops",
+}
+GRID_CROPS = list(dict.fromkeys(SPAM_CROPS.values()))  # the 44 crops of the map's crops and animals layer, in order
+
+# Farm animals of FAO's Gridded Livestock of the World (GLW 4, 2020): id -> (name, colour, livestock units a head,
+# the file's code). Livestock units (FAO's usual weights) let a square of sheep be set against one of cattle:
+# a cow counts about as much as seven sheep or goats, or seventy chickens.
+ANIMALS: dict[str, tuple[str, str, float, str]] = {
+    "cattle": ("Cattle", "#1c7ed6", 0.7, "CTL"),
+    "buffalo": ("Buffalo", "#364fc7", 0.7, "BFL"),
+    "sheep": ("Sheep", "#868e96", 0.1, "SHP"),
+    "goats": ("Goats", "#d9480f", 0.1, "GTS"),
+    "pigs": ("Pigs", "#f783ac", 0.2, "PGS"),
+    "chickens": ("Chickens", "#fcc419", 0.01, "CHK"),
+}
+# How each square's amount is kept: one byte, 0 for none, else 10 ** ((code - 1) / GRID_STEPS - 1), so 0.1 to
+# about 9 million (hectares or head in a square) in steps of about 7.5%.
+GRID_STEPS = 32
+GRID_W, GRID_H, GRID_BAND = 4320, 2160, 60  # 5 arc-minute squares (about 10 km), kept in bands of 5 degrees
+
+
+def grid_code(value: float) -> int:
+    """The byte kept for an amount (0 for under 0.1)."""
+    import math
+    if not value or value < 0.1:
+        return 0
+    return max(1, min(255, round((math.log10(value) + 1) * GRID_STEPS) + 1))
+
+
+def grid_value(code: int) -> float:
+    return 0.0 if not code else 10 ** ((code - 1) / GRID_STEPS - 1)
 
 
 def slug(name: str) -> str:

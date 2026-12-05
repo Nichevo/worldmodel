@@ -1,5 +1,5 @@
 """Pollution and nature tables: zone_grids, protected_areas, species_status and
-pest_presence, made by the build from src.raw_<table> (the latest vintage of each source;
+pest_presence, and farm_grids (crops and farm animals on a grid), made by the build from src.raw_<table> (the latest vintage of each source;
 see connectors/nature.py). Country codes become entity ids."""
 
 from __future__ import annotations
@@ -8,6 +8,8 @@ import duckdb
 
 DDL = {
     "zone_grids": "period VARCHAR, scenario VARCHAR, width INTEGER, height INTEGER, grid BLOB, source_id VARCHAR, vintage VARCHAR",
+    "farm_grids": ("item VARCHAR, kind VARCHAR, unit VARCHAR, band INTEGER, width INTEGER, height INTEGER, band_rows INTEGER, "
+                   "scale DOUBLE, total DOUBLE, grid BLOB, source_id VARCHAR, vintage VARCHAR"),
     "protected_areas": ("wdpa_id VARCHAR, name VARCHAR, designation VARCHAR, iucn_cat VARCHAR, entity_id VARCHAR, marine VARCHAR, "
                         "area_km2 DOUBLE, year INTEGER, lat DOUBLE, lon DOUBLE, west DOUBLE, south DOUBLE, east DOUBLE, "
                         "north DOUBLE, geojson VARCHAR, source_id VARCHAR, vintage VARCHAR"),
@@ -19,11 +21,14 @@ ISO3 = "(SELECT iso3, min(entity_id) AS entity_id FROM src.entities WHERE iso3 I
 
 
 def compute(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
-    """Create the four tables (empty when no source has a vintage). Returns their row counts."""
+    """Create the five tables (empty when no source has a vintage). Returns their row counts."""
     for t, cols in DDL.items():
         con.execute(f"CREATE TABLE {t} ({cols})")
     con.execute("""INSERT INTO zone_grids SELECT period, scenario, width, height, grid, source_id, vintage FROM src.raw_zone_grids
                    QUALIFY row_number() OVER (PARTITION BY period, scenario ORDER BY vintage DESC) = 1""")
+    # Only the newest vintage, whole (a grid's bands belong together)
+    con.execute("""INSERT INTO farm_grids SELECT item, kind, unit, band, width, height, band_rows, scale, total, grid, source_id, vintage
+                   FROM src.raw_farm_grids WHERE vintage = (SELECT max(vintage) FROM src.raw_farm_grids)""")
     con.execute(f"""INSERT INTO protected_areas
         SELECT p.wdpa_id, p.name, p.designation, p.iucn_cat, c.entity_id, p.marine, p.area_km2, p.year, p.lat, p.lon,
                p.west, p.south, p.east, p.north, p.geojson, p.source_id, p.vintage

@@ -173,6 +173,12 @@ HISTORY_COLUMNS = {
         "source_id": "VARCHAR", "vintage": "VARCHAR", "period": "VARCHAR", "scenario": "VARCHAR", "width": "INTEGER",
         "height": "INTEGER", "grid": "BLOB",
     },
+    # Crops and farm animals on a grid (connectors/land.py farm_grid), made into farm_grids by nature_tables.py
+    "farm_grids": {
+        "source_id": "VARCHAR", "vintage": "VARCHAR", "item": "VARCHAR", "kind": "VARCHAR", "unit": "VARCHAR",
+        "band": "INTEGER", "width": "INTEGER", "height": "INTEGER", "band_rows": "INTEGER", "scale": "DOUBLE",
+        "total": "DOUBLE", "grid": "BLOB",
+    },
     "protected_areas": {
         "source_id": "VARCHAR", "vintage": "VARCHAR", "wdpa_id": "VARCHAR", "name": "VARCHAR", "designation": "VARCHAR",
         "iucn_cat": "VARCHAR", "country_code": "VARCHAR", "marine": "VARCHAR", "area_km2": "DOUBLE", "year": "INTEGER",

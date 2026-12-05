@@ -21,6 +21,8 @@ import type * as maplibregl from "maplibre-gl";
 import WorldMap, { makeScale, type Overlay, type Scale, type Spark } from "@/components/WorldMap";
 import { CartoKey, useCartogram } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
+import { FARM_LETTER, farmLegend, farmOptions, farmTiles } from "@/lib/farm";
+import { FarmCard, useFarmChoices } from "@/components/FarmPick";
 import { COUNTRY_SPIKE_LETTER, SPIKES } from "@/lib/spikes";
 import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow } from "@/lib/api";
 import type { CameraBus } from "@/lib/camera";
@@ -687,6 +689,20 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const wxOn = hasWeather(letters);
   const [wxPoint, setWxPoint] = useState<[number, number] | null>(null);
   useEffect(() => { if (!wxOn) setWxPoint(null); }, [wxOn]);
+  // Crops and animals: tiles drawn by the API for the panel's choices; a click opens the square's card.
+  const farmOn = letters.includes(FARM_LETTER);
+  const farmChoicesNow = useFarmChoices(farmOn);
+  const farmOpts = useMemo(() => farmOptions(panel.fa), [panel.fa]);
+  const [farmPoint, setFarmPoint] = useState<[number, number] | null>(null);
+  useEffect(() => { if (!farmOn) setFarmPoint(null); }, [farmOn]);
+  const farmFade = panelSettings.map_layer_opacity?.[FARM_LETTER];
+  const rasters = useMemo(() => (farmOn && farmChoicesNow?.loaded
+    ? [{ letter: FARM_LETTER, tiles: farmTiles(farmOpts, farmChoicesNow.vintage), attribution: "Crops: MapSPAM 2020 (IFPRI); farm animals: FAO GLW 4",
+      maxzoom: 10, over: true, opacity: farmFade ?? 1 }, ...marks.rasters]
+    : marks.rasters), [farmOn, farmChoicesNow, farmOpts, farmFade, marks.rasters]);
+  const legend = useMemo(() => (farmOn
+    ? [...marks.legend, ...farmLegend(farmOpts, farmChoicesNow).map((l) => ({ ...l, shape: "dot" as const }))]
+    : marks.legend), [farmOn, farmOpts, farmChoicesNow, marks.legend]);
   // A news mark opens the news panel (other marks open their link as before).
   const [newsKey, setNewsKey] = useState<string | null>(null);
   const newsHit = newsKey ? marks.watch.find((h) => h.key === newsKey) ?? null : null;
@@ -753,10 +769,10 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
         lines={routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? undefined}
-        legend={marks.legend}
+        legend={legend}
         areas={thenOn ? thenAreas : marks.areas}
-        raster={marks.rasters}
-        onPoint={wxOn ? setWxPoint : null}
+        raster={rasters}
+        onPoint={wxOn ? setWxPoint : farmOn ? setFarmPoint : null}
         onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
         cartogram={carto.layer}
         spikes={panel.sp ? { layers: MAP_LAYERS.filter((m) => panel.sp.includes(m.letter) && letters.includes(m.letter) && !!SPIKES[m.id]).map((m) => m.id),
@@ -777,6 +793,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}
+      {farmOn && !wxOn && farmPoint && <FarmCard point={farmPoint} onClose={() => setFarmPoint(null)} />}
       {layersPanel?.(marks.counts)}
       {!keyOpts && cartoKey}
       {!keyOpts && <p className="caption">{caption(hint)}</p>}

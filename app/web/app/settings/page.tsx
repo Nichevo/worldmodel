@@ -746,6 +746,8 @@ export default function SettingsPage() {
           on={s.land_cities_fetch} set={(v) => save({ land_cities_fetch: v })} />
         <Toggle label="Population grid (GHSL)" hint="People in every 1 km square of the world (2025), added up for the map's Population grid layer, so spikes can show where people live inside each country. One download of a few hundred MB a year; about 20 MB kept. Off: no Population grid layer."
           on={s.pop_grid_fetch} set={(v) => save({ pop_grid_fetch: v })} />
+        <Toggle label="Crops and animals grid (MapSPAM, FAO livestock)" hint="Where 44 crops are grown and six kinds of farm animal kept, in squares of about 10 km (2020), for the map's Crops and animals layer. One download of about 140 MB a year; about 50 MB kept. Off: no Crops and animals layer."
+          on={s.farm_grid_fetch} set={(v) => save({ farm_grid_fetch: v })} />
         <Toggle label="Tree cover and street trees" hint="Global Forest Watch's country file once a year, and council tree lists (Auckland, Wellington, Christchurch, Palmerston North, Hastings, New Plymouth, Waipā; pages of 2,000, a second apart, twice a year). Off: no tree cover loss charts and no street trees layer."
           on={s.land_trees_fetch} set={(v) => save({ land_trees_fetch: v })} />
         <Toggle label="Overseas tree lists too" hint="Also Sydney, Melbourne and New York (about 900,000 trees, roughly 150 MB stored). Off: only New Zealand councils' lists (and any you save by hand)."
