@@ -828,6 +828,8 @@ sectors:
     stages:
       - {id: gallium, name: "Gallium (refinery output)", production: {wmd: Gallium, usgs: "gallium|"}, unit: kilograms}
       - {id: germanium, name: "Germanium (refinery output)", production: {wmd: Germanium, usgs: "germanium|"}, unit: kilograms}
+      - {id: indium, name: "Indium (refinery output)", production: {usgs: "indium|"}, unit: kilograms}
+      - {id: arsenic, name: "Arsenic (for gallium arsenide chips and wood treatment)", production: {usgs: "arsenic|"}}
       - {id: minor_metals, name: "Gallium, germanium, indium and other minor metals (one trade code)", hs: ["811291", "811299"]}
       - {id: germanium_oxide, name: "Germanium oxides", hs: ["282560"]}
     companies:
@@ -1859,6 +1861,40 @@ sectors:
 
 # Rough materials in a battery pack, kg per kWh of capacity, by chemistry. Approximate,
 # rounded from IEA and Argonne estimates; they vary by cell design.
+# "Who leads each mineral" (Sectors > Who leads): the critical minerals shown by default,
+# each at one stage, with the kind of output it counts (mine, smelter or refinery).
+# Any stage with production figures can be added; the page's "Every mineral" switch shows
+# them all. The first twenty follow the USGS Mineral Commodity Summaries' own picks.
+mineral_leaders:
+  - {stage: gallium, what: refinery}
+  - {stage: silicon, what: smelter, name: Silicon metal}
+  - {stage: magnesium_metal, what: smelter, name: Magnesium}
+  - {stage: tungsten_ore, what: mine, name: Tungsten}
+  - {stage: graphite_natural, what: mine, name: Graphite}
+  - {stage: cobalt_ore, what: mine, name: Cobalt}
+  - {stage: rare_earths, what: mine, name: Rare earths}
+  - {stage: indium, what: refinery}
+  - {stage: nickel_ore, what: mine, name: Nickel}
+  - {stage: aluminium, what: smelter, name: Aluminium}
+  - {stage: coltan, what: mine, name: Tantalum}
+  - {stage: arsenic, what: refinery, name: Arsenic}
+  - {stage: copper_refined, what: refinery, name: Copper (refined)}
+  - {stage: palladium_mined, what: mine, name: Palladium}
+  - {stage: manganese_ore, what: mine, name: Manganese}
+  - {stage: lithium_raw, what: mine, name: Lithium}
+  - {stage: zinc_ore, what: mine, name: Zinc}
+  - {stage: tin_ore, what: mine, name: Tin}
+  - {stage: silver, what: mine, name: Silver}
+  - {stage: copper_ore, what: mine, name: Copper (mined)}
+  - {stage: germanium, what: refinery}
+  - {stage: antimony_ore, what: mine, name: Antimony}
+  - {stage: platinum_mined, what: mine, name: Platinum}
+  - {stage: vanadium_oxides, what: mine, name: Vanadium}
+  - {stage: chromite, what: mine, name: Chromium}
+  - {stage: molybdenum_ore, what: mine, name: Molybdenum}
+  - {stage: titanium_ore, what: mine, name: Titanium (ilmenite)}
+  - {stage: fluorspar_ore, what: mine, name: Fluorspar}
+
 battery_materials:
   - {chemistry: NMC 811, lithium: 0.1, nickel: 0.75, cobalt: 0.09, manganese: 0.09, graphite: 1.0}
   - {chemistry: NMC 622, lithium: 0.12, nickel: 0.6, cobalt: 0.2, manganese: 0.19, graphite: 1.0}

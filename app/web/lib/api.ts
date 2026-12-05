@@ -1394,6 +1394,17 @@ export type PerTonne = { side: "x" | "m"; stage: string; stage_name: string; sec
 export type PriceGroup = { id: string; name: string; sector_group: string | null; index: PriceItem | null; items: PriceItem[] };
 export type TradeGroup = { id: string; name: string; year: number; value: number; since: number; then: number; sectors: number;
   top: { entity_id: string; name: string; share: number }[] };
+export type LeaderRow = { entity_id: string; name: string; value: number; share: number };
+export type MineralLeader = {
+  stage: string; sector: string; name: string; what: string; critical: boolean; indicator: string; unit: string;
+  year: number; basis: "world" | "listed"; total: number; countries: number; leader: LeaderRow; next: LeaderRow[];
+  then: { year: number; share: number; leader: { entity_id: string; name: string } } | null;
+};
+export type MineralLeaders = {
+  minerals: MineralLeader[]; missing: string[]; tally: { entity_id: string; name: string; leads: number }[];
+  half: number; years: number[]; every: boolean;
+};
+
 export type SectorOverview = {
   heads: { world_trade: { year: number; value: number; then_year: number; then: number } | null;
     rises: PriceItem[]; falls: PriceItem[];
@@ -1908,6 +1919,8 @@ export const api = {
     get<GeoJSON.FeatureCollection>("/nature/protected", b),
   sectors: () => get<SectorList>("/sectors"),
   sectorsOverview: () => get<SectorOverview>("/sectors/overview"),
+  sectorsLeaders: (every = false, year?: number) =>
+    get<MineralLeaders>(`/sectors/leaders?every=${every}${year ? `&year=${year}` : ""}`),
   sectorIndicators: (ids: string[]) => get<Indicator[]>("/indicators/sector", { ids: ids.join(",") }),
   sectorChoices: () => get<SectorChoices>("/sectors/measure/choices"),
   sectorRoutes: (indicator: string, year: number | null, entity?: string | null) =>

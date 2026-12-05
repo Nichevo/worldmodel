@@ -207,6 +207,13 @@ export const HELP = {
     what: "What goes into this step, the energy and emissions, how long it takes, and what is left over.",
     how: "Hand-written from industry and agency sources listed under the notes, rounded and rough on purpose: figures differ a lot between plants and countries.",
   },
+  sectors_leaders: {
+    title: "Who leads each mineral",
+    what: "For each mineral, the one country that makes the biggest share of the world's supply, at the step named under it (mine, smelter or refinery output). Each square is 1% of world output; the dotted line is half. The country that leads the most minerals is drawn in its own colour (click another country in the count row to draw that one instead). Under each square: the next two countries, and the leader's share five years before. Critical minerals shows the twenty in the USGS Mineral Commodity Summaries picture and a few more; Every mineral adds every mined and refined step with production figures.",
+    how: "USGS Mineral Commodity Summaries (world production tables; the latest year is USGS's estimate), with World Mining Data filling in where USGS has nothing. Shares are of USGS's own world total where it gives one, so the countries it lumps into \"other countries\" still count; otherwise of the countries listed, which runs a little high. The United States' figure is withheld for some minerals (shown as W by USGS) and then left out. Silicon mixes ferrosilicon and silicon metal as USGS reports them.",
+    units: "Percent of world output",
+    sources: [{ label: "USGS Mineral Commodity Summaries" }],
+  },
   sectors_routes: {
     title: "Ways of making it",
     what: "The different ways this step is made (for copper: smelting, leaching with acid and electricity, and recycling), what each needs per tonne, and what you give up with each. Map shows the steps as lanes: click a step to read what happens in it. Cards shows one card per way. Simple shows plain words; With numbers adds rough figures. Both choices are remembered. The step it belongs to shows \"N ways to make it\" at the top of the page.",

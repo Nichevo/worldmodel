@@ -714,6 +714,67 @@ def _top_makers(q: Q, inds: list[str], names: dict[str, str]) -> dict[str, dict]
     return out
 
 
+LEAD_THEN = 5      # years back for "it was N% in ..."
+LEAD_MIN = 2       # countries a year needs before it counts as the latest
+
+
+def leaders(q: Q, every: bool = False, year: int | None = None) -> dict:
+    """Who leads each mineral: for each mineral (the hand-picked critical list, or every
+    mined and refined stage), the country with the biggest share of world output in the
+    latest year (or the chosen one), the next two, and the leader's share five years before.
+    Shares are of USGS's own world total where it has one (so the countries it lumps into
+    "other" still count), otherwise of the countries listed."""
+    names = _names(q)
+    picks = [m for m in sec.mineral_leaders(every) if sec.production_indicator(sec.stage(m["stage"])[1])]
+    inds = sorted({sec.production_indicator(sec.stage(m["stage"])[1]) for m in picks})
+    by = _by(_yearly(q, inds))
+    world: dict = defaultdict(dict)
+    if inds:
+        ph = ", ".join("?" for _ in inds)
+        for r in q(f"""SELECT indicator_id AS i, year(period_start) AS y, max(value) AS v FROM series
+                       WHERE indicator_id IN ({ph}) AND entity_id = 'world' AND breakdown = '' AND variant = 'central'
+                         AND freq = 'A' AND value > 0 GROUP BY 1, 2""", inds):
+            world[r["i"]][r["y"]] = r["v"]
+    out, years = [], set()
+
+    def shares(i: str, y: int) -> tuple[list[tuple[str, float]], float, str]:
+        vals = {e: v for e, v in by[i][y].items() if v and v > 0}
+        listed = sum(vals.values())
+        w = world[i].get(y)
+        total, basis = (w, "world") if w and w >= max(vals.values(), default=0) and w >= 0.8 * listed else (listed, "listed")
+        return sorted(vals.items(), key=lambda kv: -kv[1]), total, basis
+
+    for m in picks:
+        st = sec.stage(m["stage"])[1]
+        i = sec.production_indicator(st)
+        ys = sorted(y for y, v in by.get(i, {}).items() if len([x for x in v.values() if x and x > 0]) >= LEAD_MIN)
+        y = max((x for x in ys if year is None or x <= year), default=None)
+        if y is None:
+            out.append({**m, "indicator": i, "unit": sec.stage_unit(st), "year": None, "leader": None, "next": [], "then": None})
+            continue
+        years.update(ys)
+        ranked, total, basis = shares(i, y)
+        row = lambda e, v: {"entity_id": e, "name": names.get(e, e), "value": v, "share": round(min(100.0, 100 * v / total), 1)}
+        lead = ranked[0][0]
+        then = None
+        ty = max((x for x in ys if x <= y - LEAD_THEN), default=None)
+        if ty is not None:
+            r_then, t_then, _ = shares(i, ty)
+            v_then = dict(r_then).get(lead)
+            then = {"year": ty, "share": round(min(100.0, 100 * v_then / t_then), 1) if v_then else 0.0,
+                    "leader": {"entity_id": r_then[0][0], "name": names.get(r_then[0][0], r_then[0][0])}}
+        out.append({**m, "indicator": i, "unit": sec.stage_unit(st), "year": y, "basis": basis, "total": total,
+                    "countries": len(ranked), "leader": row(*ranked[0]), "next": [row(e, v) for e, v in ranked[1:3]], "then": then})
+    shown = [r for r in out if r["leader"]]
+    shown.sort(key=lambda r: (not r["critical"], -r["leader"]["share"]))
+    count: dict = defaultdict(int)
+    for r in shown:
+        count[r["leader"]["entity_id"]] += 1
+    tally = sorted(({"entity_id": e, "name": names.get(e, e), "leads": n} for e, n in count.items()), key=lambda t: -t["leads"])
+    return {"minerals": shown, "missing": [r["name"] for r in out if not r["leader"]], "tally": tally,
+            "half": sum(1 for r in shown if r["leader"]["share"] >= 50), "years": sorted(years), "every": every}
+
+
 def electric(q: Q, names: dict[str, str]) -> dict:
     """The shift to electric cars: share of new car sales by country (IEA)."""
     rows = q("""SELECT indicator_id AS ind, entity_id AS e, year(period_start) AS y, value AS v FROM series

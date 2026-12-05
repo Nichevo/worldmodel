@@ -347,3 +347,30 @@ def test_last_gap_sectors():
         assert sec.routes(sid)[0]["at"] == at and sec.explain(sid)["nz"]
     assert sec.hs_stage("720410") == "steel_scrap" and sec.hs_stage("380830") == "herbicides"
     assert sec.hs_stage("851790") == "network_equipment" and sec.hs_stage("852520") == "phones"
+
+
+def test_usgs_2026_long_table():
+    """MCS 2026's one long table (Windows-1252): only world production rows count, the
+    world total lands on the world entity, metric tons become kilograms where the stage
+    counts kilograms, and withheld (W) or uncountable (XX) values are left out."""
+    from worldmodel_data.connectors.sectors import usgs_long_rows
+    from worldmodel_data.connectors.tabular import Rows
+    import csv, io
+    from worldmodel_data.connectors.sectors import _text
+    table = list(csv.reader(io.StringIO(_text(FIXTURES / "usgs_mcs" / "MCS2026_Commodities_Data.csv"))))
+    rows, found = Rows(), set()
+    assert usgs_long_rows(table, rows, found)
+    got = {(r[1], r[2], r[3].year): r[5] for r in rows.rows}
+    assert got[("CHN", "sp_gallium", 2025)] == 760_000
+    assert got[("world", "sp_gallium", 2025)] == 770_000
+    assert got[("CHN", "sp_indium", 2025)] == 690_000
+    assert got[("PER", "sp_arsenic", 2025)] == 27_000
+    assert not any(e == "USA" for e, _, _ in got)  # salient statistics and withheld figures skipped
+    assert not any(i == "sp_arsenic" and e == "world" for e, i, _ in got)
+    assert {"gallium", "indium", "arsenic"} <= found
+    assert not usgs_long_rows([["SOURCE", "COMMODITY", "COUNTRY", "TYPE"]], Rows(), set())
+
+
+def test_usgs_2026_in_the_warehouse(con):
+    assert value(con, "CHN", "sp_gallium", "2025-01-01", source="usgs_mcs") == 760_000
+    assert value(con, "world", "sp_gallium", "2025-01-01", source="usgs_mcs") == 770_000
