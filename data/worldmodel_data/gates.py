@@ -33,11 +33,13 @@ RETIRED = {
     "map_earthquakes_per_m",  # earthquakes now count magnitude 6+ per year, with no per-million figure
 }
 # Series a source shrinks on purpose when its stage_version goes up (codes moved to another stage):
-# (source_id, stage_version) -> {indicator: why}. Only warns while the source's staged files are at
-# exactly that version, so the first build after the change passes and later shrinks fail as usual.
+# (source_id, from stage_version, marker indicator) -> {indicator: why}. Only warns while the source is
+# staged at that version or later AND the live build has not got the marker yet (the indicator the
+# change brought in), so the first build that takes the change passes, however many later stage_version
+# bumps came before it, and later shrinks fail as usual once a build with the marker is live.
 RESHAPED = {
-    ("baci", 4): {i: "LPG (HS 271112-271129) moved from natural gas to its own stage"
-                  for i in ("sx_natural_gas", "sxq_natural_gas", "sm_natural_gas", "smq_natural_gas")},
+    ("baci", 4, "sx_lpg"): {i: "LPG (HS 271112-271129) moved from natural gas to its own stage"
+                            for i in ("sx_natural_gas", "sxq_natural_gas", "sm_natural_gas", "smq_natural_gas")},
 }
 
 SOURCE_LINKS = {
@@ -116,8 +118,6 @@ def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str
     """Series that lost more than MAX_SHRINK of their rows since the live build. Sources in
     `shrink_ok` (left out of this build on purpose, or whose smaller download was accepted) only warn,
     and so do series RESHAPED at the stage_version the source is staged at (`stage_versions`)."""
-    reshaped = {(s, i): why for (s, v), ids in RESHAPED.items() if (stage_versions or {}).get(s) == v
-                for i, why in ids.items()}
     if previous is None:
         return [Check("shrinkage", "shrinkage", "skip", "no previous build to compare with")]
     now = dict(((s, i), n) for s, i, n in con.execute(
@@ -129,6 +129,9 @@ def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str
         prev_con.close()
     except duckdb.Error as exc:
         return [Check("shrinkage", "shrinkage", "warn", f"could not read previous build: {exc}")]
+    had = {i for _s, i in before}
+    reshaped = {(s, i): why for (s, v, marker), ids in RESHAPED.items()
+                if (stage_versions or {}).get(s, 0) >= v and marker not in had for i, why in ids.items()}
     out = []
     for key, n_before in sorted(before.items()):
         n_now = now.get(key, 0)
