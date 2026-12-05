@@ -1466,7 +1466,7 @@ hydrogen:
   why:
     - {title: Mostly used where it is made, text: "Hydrogen is hard to ship, so most is made in the same refinery or fertiliser plant that uses it; trade is tiny."}
     - {title: Fertiliser depends on it, text: "About a third of hydrogen goes into ammonia; a gas price shock is a fertiliser price shock."}
-    - {title: Many plans, few plants, text: "The IEA counts hundreds of announced clean hydrogen projects, but only a few percent had reached a final decision by 2024."}
+    - {title: "Many plans, few plants", text: "The IEA counts hundreds of announced clean hydrogen projects, but only a few percent had reached a final decision by 2024."}
     - {title: New Zealand, text: "Ballance's Kapuni plant makes ammonia and urea from Taranaki gas, and Methanex reforms Taranaki gas into methanol."}
   coming: "Natural (\"white\") hydrogen found underground in Mali, France and the US; methane pyrolysis (makes solid carbon, not CO₂); larger, cheaper Chinese electrolysers."
   research:
@@ -1973,7 +1973,7 @@ sulfur:
         - {name: Roaster, note: to SO₂}
   why:
     - {title: Fertiliser and metals, text: "Phosphate fertiliser uses about half of all acid; copper and nickel leaching (including Indonesia's nickel boom) use more and more."}
-    - {title: Fewer refineries, more need, text: "As oil use falls, less sulfur is recovered, while metal leaching needs more acid."}
+    - {title: "Fewer refineries, more need", text: "As oil use falls, less sulfur is recovered, while metal leaching needs more acid."}
   sources: USGS Mineral Commodity Summaries; CRU; Argus.
 
 helium:
@@ -2782,7 +2782,7 @@ cobalt:
     plants. A smaller part is dug by hand in the Congo, where child labour and unsafe pits are
     a real problem. China refines about three quarters of it.
   per: tonne of cobalt
-  result: {name: Cobalt hydroxide or concentrate, note: then refined, mostly in China}
+  result: {name: Cobalt hydroxide or concentrate, note: "then refined, mostly in China"}
   then: {name: Battery chemicals, note: ""}
   needs: {cost: Cost, risk: "Labour and safety risk", control: Supply follows, trace: Easy to trace}
   list:
@@ -5233,3 +5233,1599 @@ space:
     - {name: "Fully reusable rockets", ready: demo, line: "Both stages land and fly again.", promise: "Another big drop in cost per kg.", catch: "Heat shields and fast turnaround.", who: "SpaceX (Starship), Chinese firms"}
     - {name: "Reusable medium rockets", ready: demo, line: "Rocket Lab's Neutron and Chinese rockets with landing boosters.", promise: "More competition for SpaceX.", catch: "First flights still being made.", who: "Rocket Lab, LandSpace, Blue Origin (New Glenn)"}
   sources: Jonathan McDowell launch logs; BryceTech; company reports.
+
+# ----------------------------------------------------------------------------- food and farming
+wheat:
+  at: wheat
+  verb: grow
+  title: Ways of growing wheat
+  summary: >-
+    Most wheat is grown on rain alone, across the plains of Russia, Canada, Australia, the US and
+    Europe, so yields swing with the weather. About a third is irrigated, mainly in India, China,
+    Pakistan and Egypt, giving steadier and higher yields but drawing down rivers and aquifers.
+  per: tonne of wheat
+  result: {name: Wheat grain, note: ""}
+  then: {name: Flour, note: ""}
+  needs: {water: Irrigation water, yield: Yield, risk: Drought risk, fert: Fertiliser}
+  list:
+    - id: rainfed
+      name: Rain-fed
+      colour: 2
+      line: Sow in autumn or spring and rely on rain.
+      share: "~65%"
+      share_of: of wheat
+      needs:
+        water: {rate: 0, say: none, num: "", tone: good}
+        yield: {rate: 3, say: "1.5–8 t per hectare", num: ""}
+        risk: {rate: 5, say: high, num: ""}
+        fert: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "Russia, Canada, Australia, the US, Argentina, Europe"
+      good: ["No irrigation cost"]
+      bad: ["Droughts cut harvests sharply"]
+      end: result
+      steps:
+        - {name: Sow, note: drilled seed}
+        - {name: Grow, note: "4–10 months"}
+        - {name: Harvest, note: combine}
+    - id: irrigated
+      name: Irrigated
+      colour: 1
+      line: Water the crop from canals or wells.
+      share: "~35%"
+      share_of: of wheat
+      needs:
+        water: {rate: 5, say: "about 1,000–1,500 m³ per tonne", num: ""}
+        yield: {rate: 4, say: higher, num: ""}
+        risk: {rate: 2, say: "lower, unless water runs out", num: ""}
+        fert: {rate: 4, say: higher, num: ""}
+      facts:
+        where: "India, China, Pakistan, Egypt, Iran"
+      good: ["Steadier, higher yields"]
+      bad: ["Falling water tables in India and China"]
+      end: result
+      steps:
+        - {name: Sow}
+        - {name: Irrigate, note: canals or wells}
+        - {name: Harvest}
+  research:
+    - {name: "Drought-tolerant wheat", aka: "HB4", ready: early, line: "Wheat with a sunflower gene that helps it cope with drought.", promise: "Smaller losses in dry years.", catch: "GM rules and buyer acceptance.", who: "Bioceres (Argentina); approved in Argentina, Brazil and the US"}
+    - {name: "Perennial grain", aka: "Kernza", ready: pilot, line: "A wheat relative that grows back for several years without replanting.", promise: "Less soil erosion and fertiliser.", catch: "Much lower yields so far.", who: "The Land Institute (US)"}
+  sources: FAO; USDA; IGC.
+
+rice:
+  at: rice
+  verb: grow
+  title: Ways of growing rice
+  summary: >-
+    Most rice grows in flooded paddies, which keep weeds down but let soil microbes make methane,
+    about a tenth of human methane emissions. Letting fields dry out now and then (alternate
+    wetting and drying) cuts water and methane. Some rice is grown on rain alone in poorer
+    uplands and lowlands.
+  per: tonne of rice
+  result: {name: Rice, note: milled}
+  needs: {water: Water, methane: Methane, yield: Yield, labour: Labour}
+  list:
+    - id: flooded
+      name: Flooded paddies
+      colour: 1
+      line: Transplant seedlings into fields kept under water most of the season.
+      share: "~75%"
+      share_of: of rice
+      needs:
+        water: {rate: 5, say: "about 2,500 m³ per tonne", num: ""}
+        methane: {rate: 5, say: high, num: ""}
+        yield: {rate: 4, say: high, num: ""}
+        labour: {rate: 4, say: "high where transplanted by hand", num: ""}
+      facts:
+        where: "China, India, Bangladesh, Indonesia, Vietnam, Thailand"
+      good: ["High, steady yields", "Water keeps weeds down"]
+      bad: ["Methane", "Huge water use"]
+      end: result
+      steps:
+        - {name: Nursery, note: seedlings}
+        - {name: Transplant, note: into flooded field}
+        - {name: Harvest and mill}
+    - id: awd
+      name: Alternate wetting and drying
+      aka: AWD
+      colour: 2
+      line: Let the paddy dry out for a few days at a time before flooding again.
+      share: small
+      share_of: of rice, growing
+      needs:
+        water: {rate: 3, say: "about a quarter less", num: ""}
+        methane: {rate: 2, say: "about a third to half less", num: "", tone: good}
+        yield: {rate: 4, say: about the same, num: ""}
+        labour: {rate: 4, say: "needs careful water control", num: ""}
+      facts:
+        where: "Vietnam, Bangladesh, the Philippines, the US"
+      good: ["Less water and methane"]
+      bad: ["Needs reliable water control"]
+      end: result
+      steps:
+        - {name: Transplant or sow}
+        - {name: Dry spells, note: watch a pipe gauge}
+        - {name: Harvest}
+    - id: rainfed_rice
+      name: Rain-fed
+      colour: 3
+      line: Rice grown on rain alone in lowlands or uplands.
+      share: "~20%"
+      share_of: of rice
+      needs:
+        water: {rate: 1, say: rain only, num: ""}
+        methane: {rate: 3, say: lower, num: ""}
+        yield: {rate: 2, say: low, num: ""}
+        labour: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "Eastern India, Africa, Laos, Myanmar"
+      good: ["No irrigation"]
+      bad: ["Low, risky yields"]
+      end: result
+      steps:
+        - {name: Sow}
+        - {name: Rain}
+        - {name: Harvest}
+  why:
+    - {title: Export bans, text: "India, the biggest exporter, banned some rice exports in 2022–24, lifting world prices."}
+  research:
+    - {name: "Direct-seeded rice", ready: early, line: "Sow seed straight into the field instead of transplanting.", promise: "Less labour, water and methane.", catch: "Weeds are harder to control.", who: "India, the Philippines (IRRI), the US"}
+    - {name: "C4 rice", ready: lab, line: "Rice re-engineered to photosynthesise like maize.", promise: "Up to about 50% more yield.", catch: "Many genes to change.", who: "C4 Rice Project (Oxford and partners)"}
+  sources: FAO; IRRI; IEA Methane Tracker.
+
+maize:
+  at: maize
+  verb: grow
+  title: Ways of growing maize
+  summary: >-
+    Maize (corn) is mostly grown for animal feed and ethanol, not people. In the Americas
+    nearly all of it is genetically modified to resist insects and weedkillers; Europe and much
+    of Africa and Asia grow conventional hybrids.
+  per: tonne of maize
+  result: {name: Maize grain, note: ""}
+  needs: {yield: Yield, spray: Insecticide sprays, cost: Seed cost}
+  list:
+    - id: gm
+      name: GM hybrids
+      colour: 1
+      line: Hybrid seed with genes for insect resistance and herbicide tolerance.
+      share: "~45%"
+      share_of: of maize
+      needs:
+        yield: {rate: 5, say: "high: ~11 t/ha in the US", num: ""}
+        spray: {rate: 1, say: fewer insecticide sprays, num: "", tone: good}
+        cost: {rate: 4, say: high, num: ""}
+      facts:
+        where: "US, Brazil, Argentina, South Africa; China started in 2024"
+      good: ["High yields, fewer insect sprays"]
+      bad: ["Resistant weeds and insects", "Seed bought each year"]
+      end: result
+      steps:
+        - {name: Plant, note: hybrid seed}
+        - {name: Grow, note: "~4–5 months"}
+        - {name: Harvest, note: combine}
+    - id: conventional
+      name: Conventional and local
+      colour: 2
+      line: Non-GM hybrids, or farmer-saved seed in poorer regions.
+      share: "~55%"
+      share_of: of maize
+      needs:
+        yield: {rate: 3, say: "high in Europe, ~2 t/ha in much of Africa", num: ""}
+        spray: {rate: 3, say: more, num: ""}
+        cost: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "China, the EU, India, Africa, Mexico"
+      good: ["Wanted by GM-free buyers"]
+      bad: ["Lower yields where inputs are scarce"]
+      end: result
+      steps:
+        - {name: Plant}
+        - {name: Grow}
+        - {name: Harvest}
+  research:
+    - {name: "Gene-edited maize", ready: early, line: "Small edits for drought, disease or shorter plants, without foreign genes.", promise: "Faster breeding.", catch: "Rules differ by country.", who: "Corteva, Bayer (short-stature corn)"}
+  sources: FAO; USDA; ISAAA.
+
+soybeans:
+  at: soy_products
+  verb: process
+  title: Ways of processing soybeans
+  summary: >-
+    About nine tenths of soybeans are crushed: oil is washed out with a solvent (hexane), leaving
+    protein-rich meal that feeds the world's pigs, chickens and farmed fish. A smaller share is
+    pressed without solvent for organic and non-GM buyers, and some is eaten whole as tofu, soy
+    milk and soy sauce, mostly in Asia.
+  per: tonne of soybeans
+  result: {name: Soy meal and oil, note: ""}
+  needs: {oil: Oil recovered, cost: Cost, use: Main use}
+  list:
+    - id: solvent
+      name: Solvent crushing
+      colour: 1
+      line: Flake the beans and wash the oil out with hexane, then toast the meal.
+      share: "~85%"
+      share_of: of soybeans
+      needs:
+        oil: {rate: 5, say: "almost all: ~18–19% oil, ~78% meal", num: "", tone: good}
+        cost: {rate: 1, say: low, num: ""}
+        use: {rate: 3, say: "animal feed and cooking oil", num: ""}
+      facts:
+        where: "China, the US, Brazil, Argentina (the biggest meal exporter)"
+      good: ["Cheapest, most oil"]
+      bad: ["Hexane solvent"]
+      end: result
+      steps:
+        - {name: Crack and flake}
+        - {name: Extract, note: hexane}
+        - {name: Toast meal, note: and refine oil}
+    - id: press
+      name: Mechanical pressing
+      aka: expeller
+      colour: 2
+      line: Squeeze the oil out with screw presses.
+      share: "~5%"
+      share_of: of soybeans
+      needs:
+        oil: {rate: 3, say: "leaves more oil in the meal", num: ""}
+        cost: {rate: 3, say: higher, num: ""}
+        use: {rate: 3, say: organic and non-GM feed, num: ""}
+      good: ["No solvent"]
+      bad: ["Less oil recovered"]
+      end: result
+      steps:
+        - {name: Heat}
+        - {name: Screw press}
+    - id: food
+      name: Eaten as food
+      aka: tofu, soy milk, soy sauce
+      colour: 3
+      line: Soak, grind and cook whole beans.
+      share: "~10%"
+      share_of: of soybeans
+      needs:
+        oil: {rate: 0, say: "kept in the food", num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+        use: {rate: 3, say: food, num: ""}
+      facts:
+        where: "China, Japan, Korea, Indonesia"
+      good: ["Protein for people directly"]
+      bad: ["Needs non-GM beans in many markets"]
+      end: result
+      steps:
+        - {name: Soak and grind}
+        - {name: Cook, note: tofu or milk}
+  why:
+    - {title: Forests, text: "Soy expansion has cleared parts of Brazil's Cerrado and Amazon; the EU deforestation rule targets it."}
+    - {title: China buys most, text: "China imports about 60% of traded soybeans, mostly from Brazil and the US."}
+  research:
+    - {name: "Precision-fermented protein", ready: early, line: "Microbes make specific proteins for food and feed in tanks.", promise: "Protein with little land.", catch: "Cost per kg.", who: "Many start-ups; Calysta and Unibio make feed protein from methane"}
+  sources: USDA; FAO; Trase.
+
+palm_oil:
+  at: palm_oil
+  verb: grow
+  title: Ways of growing palm oil
+  summary: >-
+    Oil palms give far more oil per hectare than any other crop. About three fifths comes from
+    large plantations and the rest from millions of smallholders in Indonesia and Malaysia, who
+    get lower yields. Planting has cleared large areas of rainforest and peat, so certified
+    deforestation-free oil now carries a premium.
+  per: tonne of palm oil
+  result: {name: Crude palm oil, note: ""}
+  needs: {yield: Yield, forest: Forest risk, trace: Easy to trace}
+  list:
+    - id: estates
+      name: Large plantations
+      colour: 1
+      line: Company estates with their own mills, harvesting fruit bunches every 10–14 days.
+      share: "~60%"
+      share_of: of palm oil
+      needs:
+        yield: {rate: 5, say: "~3.5–4 t oil per hectare", num: ""}
+        forest: {rate: 3, say: "lower now under no-deforestation pledges", num: ""}
+        trace: {rate: 1, say: easy, num: "", tone: good}
+      facts:
+        where: "Indonesia, Malaysia (Sime Darby, Wilmar, Golden Agri)"
+      good: ["High yields", "Certified supply"]
+      bad: ["Past clearing of forest and peat"]
+      end: result
+      steps:
+        - {name: Harvest, note: fruit bunches}
+        - {name: Mill, note: "within 24 hours", what: "Bunches are steamed and pressed; the oil must be milled fast before it spoils."}
+    - id: smallholders
+      name: Smallholders
+      colour: 2
+      line: Family farms of a few hectares selling fruit to mills through traders.
+      share: "~40%"
+      share_of: of palm oil
+      needs:
+        yield: {rate: 3, say: "about a third lower", num: ""}
+        forest: {rate: 4, say: "hard to monitor", num: ""}
+        trace: {rate: 4, say: hard, num: ""}
+      facts:
+        where: "Indonesia, Malaysia, Thailand, West Africa"
+      good: ["Income for millions"]
+      bad: ["Old trees and low yields", "Shut out by tracing rules"]
+      end: result
+      steps:
+        - {name: Harvest}
+        - {name: Trader}
+        - {name: Mill}
+  research:
+    - {name: "Microbial palm oil substitutes", ready: pilot, line: "Yeasts that make palm-like oils in fermenters.", promise: "No land or forest.", catch: "Costs several times palm oil.", who: "C16 Biosciences (US), NoPalm Ingredients (Netherlands)"}
+  sources: FAO; RSPO; Global Forest Watch.
+
+sugar:
+  at: sugar
+  title: Ways of making sugar
+  summary: >-
+    About four fifths of sugar comes from sugar cane, grown in the tropics and crushed at mills
+    that burn the leftover fibre for power. The rest comes from sugar beet in cooler places such
+    as Europe, Russia and the northern US. Brazil can switch its cane between sugar and ethanol.
+  per: tonne of sugar
+  result: {name: Sugar, note: raw or white}
+  needs: {energy: Energy, water: Water, flex: Flexibility}
+  list:
+    - id: cane
+      name: Sugar cane
+      colour: 1
+      line: Cut cane, crush it for juice, and boil the juice down to crystals.
+      share: "~80%"
+      share_of: of sugar
+      needs:
+        energy: {rate: 1, say: "mills power themselves with bagasse", num: "", tone: good}
+        water: {rate: 4, say: high, num: ""}
+        flex: {rate: 5, say: "sugar or ethanol", num: ""}
+      facts:
+        where: "Brazil, India, Thailand, China, Australia"
+      good: ["Mills run on their own fibre", "Can make ethanol instead"]
+      bad: ["Burning fields in some places", "Water use"]
+      end: result
+      steps:
+        - {name: Harvest, note: cane}
+        - {name: Crush, note: juice and bagasse}
+        - {name: Boil and spin, note: crystals}
+    - id: beet
+      name: Sugar beet
+      colour: 2
+      line: Slice beet roots, soak out the sugar in hot water and crystallise it.
+      share: "~20%"
+      share_of: of sugar
+      needs:
+        energy: {rate: 4, say: "needs gas or coal", num: ""}
+        water: {rate: 2, say: lower, num: ""}
+        flex: {rate: 2, say: some ethanol, num: ""}
+      facts:
+        where: "EU (France, Germany), Russia, the US, Ukraine"
+      good: ["Grows in cool climates"]
+      bad: ["Fossil fuel for the factory"]
+      end: result
+      steps:
+        - {name: Harvest, note: roots}
+        - {name: Slice and soak, note: hot water}
+        - {name: Crystallise}
+  countries:
+    title: "Who makes sugar from what"
+    year: 2024
+    parts: [{name: Cane, colour: 1}, {name: Beet, colour: 2}]
+    world: [80, 20]
+    rows:
+      - {c: BRA, split: [100, 0], note: "the biggest exporter"}
+      - {c: IND, split: [100, 0]}
+      - {c: THA, split: [100, 0]}
+      - {c: CHN, split: [87, 13]}
+      - {c: USA, split: [45, 55]}
+      - {c: FRA, split: [0, 100]}
+      - {c: RUS, split: [0, 100]}
+    source: "Rough shares from USDA and ISO; hand-checked."
+  sources: USDA; International Sugar Organization.
+
+coffee:
+  at: coffee
+  verb: grow
+  title: Ways of growing coffee
+  summary: >-
+    Two species make almost all coffee. Arabica grows on cooler hills and gives the finer cups;
+    robusta grows in hotter lowlands, gives more beans per tree and more caffeine, and goes into
+    instant coffee and espresso blends. Climate change is pushing arabica uphill and raising
+    prices.
+  per: tonne of green coffee
+  result: {name: Green coffee beans, note: ""}
+  needs: {price: Price, heat: Heat tolerance, yield: Yield}
+  list:
+    - id: arabica
+      name: Arabica
+      colour: 1
+      line: Grown at 600–2,000 m, picked, then washed or sun-dried.
+      share: "~57%"
+      share_of: of coffee
+      needs:
+        price: {rate: 5, say: higher, num: ""}
+        heat: {rate: 4, say: "needs cool nights", num: ""}
+        yield: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "Brazil, Colombia, Ethiopia, Honduras, Peru"
+      good: ["Finer flavour"]
+      bad: ["Sensitive to heat and leaf rust"]
+      end: result
+      steps:
+        - {name: Pick, note: ripe cherries}
+        - {name: Process, note: washed or natural}
+        - {name: Dry and hull}
+    - id: robusta
+      name: Robusta
+      colour: 2
+      line: Hardier lowland coffee with more caffeine.
+      share: "~43%"
+      share_of: of coffee
+      needs:
+        price: {rate: 3, say: lower, num: ""}
+        heat: {rate: 2, say: copes with heat, num: "", tone: good}
+        yield: {rate: 4, say: higher, num: ""}
+      facts:
+        where: "Vietnam, Brazil, Indonesia, Uganda"
+      good: ["Hardier, higher yields"]
+      bad: ["Harsher taste"]
+      end: result
+      steps:
+        - {name: Pick}
+        - {name: Sun-dry}
+        - {name: Hull}
+  countries:
+    title: "Who grows which coffee"
+    year: 2024
+    parts: [{name: Arabica, colour: 1}, {name: Robusta, colour: 2}]
+    world: [57, 43]
+    rows:
+      - {c: BRA, split: [70, 30]}
+      - {c: VNM, split: [5, 95]}
+      - {c: COL, split: [100, 0]}
+      - {c: IDN, split: [10, 90]}
+      - {c: ETH, split: [100, 0]}
+      - {c: UGA, split: [20, 80]}
+    source: "Rough shares from USDA and ICO; hand-checked."
+  research:
+    - {name: "Heat-tolerant species", aka: "stenophylla, liberica, excelsa", ready: pilot, line: "Wild coffee species that taste like arabica but cope with heat.", promise: "Coffee in a hotter climate.", catch: "Little planting material; years to scale.", who: "Kew Gardens (UK), growers in Sierra Leone, Uganda"}
+    - {name: "Beanless coffee", ready: early, line: "Coffee-like drinks made from date seeds, chicory and other plants.", promise: "No coffee farms needed.", catch: "Taste; small market.", who: "Atomo, Minus Coffee (US)"}
+  sources: USDA; International Coffee Organization; Kew.
+
+cocoa:
+  at: cocoa_beans
+  verb: grow
+  title: Ways of growing cocoa
+  summary: >-
+    About nine tenths of cocoa is grown by around five million smallholders on farms of a few
+    hectares, mostly in Côte d'Ivoire and Ghana. Old trees, disease (swollen shoot virus), low
+    farm-gate prices and child labour are deep problems. Shade-grown agroforestry and larger
+    plantations in Ecuador and Brazil are the alternatives.
+  per: tonne of cocoa beans
+  result: {name: Fermented dried beans, note: ""}
+  then: {name: Cocoa products, note: ""}
+  needs: {yield: Yield, forest: Forest risk, labour: Child labour risk}
+  list:
+    - id: smallholder
+      name: Full-sun smallholdings
+      colour: 2
+      line: Small family farms, often on cleared forest, ferment and sun-dry beans before selling.
+      share: "~75%"
+      share_of: of cocoa
+      needs:
+        yield: {rate: 3, say: "~400–600 kg per hectare", num: ""}
+        forest: {rate: 5, say: "much of Côte d'Ivoire's forest lost", num: ""}
+        labour: {rate: 5, say: "about 1.5 million children in Ghana and Côte d'Ivoire", num: ""}
+      facts:
+        where: "Côte d'Ivoire, Ghana, Nigeria, Cameroon"
+      good: ["Livelihood for millions"]
+      bad: ["Poverty, child labour, old and diseased trees"]
+      end: result
+      steps:
+        - {name: Harvest pods, note: by machete}
+        - {name: Ferment, note: "~6 days under leaves"}
+        - {name: Sun-dry, note: sell to buyers}
+    - id: agroforestry
+      name: Shade and agroforestry
+      colour: 1
+      line: Cocoa under taller trees mixed with fruit and timber.
+      share: "~15%"
+      share_of: of cocoa
+      needs:
+        yield: {rate: 2, say: "somewhat lower", num: ""}
+        forest: {rate: 1, say: low, num: "", tone: good}
+        labour: {rate: 4, say: similar, num: ""}
+      facts:
+        where: "Cameroon, Latin America, parts of Ghana"
+      good: ["Trees last longer, more income streams"]
+      bad: ["Lower cocoa yield"]
+      end: result
+      steps:
+        - {name: Harvest pods}
+        - {name: Ferment and dry}
+    - id: plantation
+      name: Larger plantations
+      colour: 3
+      line: Bigger, irrigated farms with new high-yield trees.
+      share: "~10%"
+      share_of: of cocoa, growing
+      needs:
+        yield: {rate: 5, say: "1–3 t per hectare", num: ""}
+        forest: {rate: 2, say: lower, num: ""}
+        labour: {rate: 1, say: low, num: ""}
+      facts:
+        where: "Ecuador, Brazil, Indonesia"
+      good: ["Much higher yields"]
+      bad: ["Flavour and disease concerns"]
+      end: result
+      steps:
+        - {name: Harvest pods}
+        - {name: Ferment and dry}
+  why:
+    - {title: Price shock, text: "Cocoa prices roughly tripled in 2024 after poor West African harvests, then fell back."}
+  research:
+    - {name: "Lab-grown cocoa", ready: pilot, line: "Grow cocoa cells in tanks to make cocoa without trees.", promise: "No forest clearing or child labour.", catch: "Cost and scale.", who: "California Cultured, Celleste Bio, Food Brewer"}
+    - {name: "Cocoa-free chocolate", ready: early, line: "Chocolate flavour from roasted oats, sunflower or other seeds.", promise: "Cheaper and stable supply.", catch: "Taste; labelling rules.", who: "Planet A Foods (ChoViva), WNWN"}
+  sources: ICCO; NORC child labour survey (2020); FAO.
+
+beef:
+  at: beef
+  verb: raise
+  title: Ways of raising beef
+  summary: >-
+    Beef cattle all start on grass. In New Zealand, much of South America and Africa they stay on
+    pasture until slaughter. In the US, and increasingly Australia and Argentina, they are
+    finished for a few months in feedlots on grain, which grows them faster and gives marbled
+    meat. Cattle burp methane either way; beef has the highest climate footprint of common foods.
+  per: kg of beef
+  result: {name: Beef, note: ""}
+  needs: {ghg: Greenhouse gas, land: Land, grain: Grain fed, time: Time to slaughter}
+  list:
+    - id: pasture
+      name: Grass-fed on pasture
+      colour: 1
+      line: Cattle graze outdoors all their lives.
+      share: "~70%"
+      share_of: of cattle, roughly
+      needs:
+        ghg: {rate: 4, say: "high per kg; low-input in NZ", num: "~20–100 kg CO₂e/kg"}
+        land: {rate: 5, say: "lots of pasture", num: ""}
+        grain: {rate: 0, say: none, num: "", tone: good}
+        time: {rate: 4, say: "2–3 years", num: ""}
+      facts:
+        where: "New Zealand, Brazil, Uruguay, Ireland, Africa"
+      good: ["Uses grassland unfit for crops", "No grain"]
+      bad: ["Slower growth; forest cleared for pasture in the Amazon"]
+      end: result
+      steps:
+        - {name: Breed, note: cows and calves}
+        - {name: Graze, note: "2–3 years"}
+        - {name: Process, note: meat works}
+    - id: feedlot
+      name: Grain-finished in feedlots
+      colour: 2
+      line: After grazing, cattle spend 3–6 months in pens eating grain.
+      share: "~30%"
+      share_of: of cattle, roughly
+      needs:
+        ghg: {rate: 3, say: "less per kg than extensive grazing", num: "~20–40 kg CO₂e/kg"}
+        land: {rate: 3, say: "less pasture, more cropland", num: ""}
+        grain: {rate: 5, say: "~6–8 kg of feed per kg gained", num: ""}
+        time: {rate: 2, say: "~15–22 months", num: ""}
+      facts:
+        where: "US, Canada, Australia, Argentina, China"
+      good: ["Faster, consistent marbled meat"]
+      bad: ["Grain and water for feed", "Manure and welfare concerns"]
+      end: result
+      steps:
+        - {name: Graze, note: young cattle}
+        - {name: Feedlot, note: grain}
+        - {name: Process}
+  countries:
+    title: "How each country finishes its beef cattle"
+    year: 2024
+    parts: [{name: Grass-fed, colour: 1}, {name: Grain-finished, colour: 2}]
+    world: [70, 30]
+    rows:
+      - {c: NZL, split: [99, 1], note: "almost all on grass"}
+      - {c: USA, split: [5, 95]}
+      - {c: AUS, split: [55, 45]}
+      - {c: BRA, split: [88, 12]}
+      - {c: ARG, split: [45, 55]}
+      - {c: IRL, split: [90, 10]}
+    source: "Very rough shares from national industry data; hand-checked."
+  research:
+    - {name: "Methane-cutting feed additives", aka: "Bovaer, seaweed", ready: early, line: "Small amounts of 3-NOP or red seaweed in feed cut burped methane.", promise: "About 30% (3-NOP) or more (seaweed) less methane.", catch: "Hard to dose cattle on pasture.", who: "DSM-Firmenich (Bovaer), CH4 Global, FutureFeed"}
+    - {name: "Methane vaccine", ready: pilot, line: "A vaccine that makes cattle produce antibodies against methane-making microbes.", promise: "Works for grazing animals.", catch: "Not yet proven.", who: "AgResearch (New Zealand), ArkeaBio (US)"}
+    - {name: "Cultivated meat", ready: early, line: "Grow animal cells into meat in bioreactors.", promise: "Meat with little land.", catch: "Very costly; bans in some places.", who: "Approved in Singapore, the US and Israel; Mosa Meat, Aleph Farms"}
+  sources: FAO; Our World in Data (Poore and Nemecek 2018); national data.
+
+sheep:
+  at: sheep_meat
+  verb: raise
+  title: Ways of raising sheep
+  summary: >-
+    Almost all lamb and mutton comes from sheep grazing pasture or rangeland. Some lambs are
+    finished on feed in pens (Australia, the US, the Middle East). New Zealand and Australia
+    export most of the world's traded sheep meat.
+  per: kg of lamb
+  result: {name: Lamb and mutton, note: ""}
+  needs: {ghg: Greenhouse gas, grain: Grain fed, land: Land}
+  list:
+    - id: pasture
+      name: Pasture and rangeland
+      colour: 1
+      line: Sheep graze outdoors year-round.
+      share: "~90%"
+      share_of: of sheep meat
+      needs:
+        ghg: {rate: 4, say: high per kg, num: ""}
+        grain: {rate: 0, say: none, num: "", tone: good}
+        land: {rate: 5, say: hill country and rangeland, num: ""}
+      facts:
+        where: "China, Australia, New Zealand, the UK, Africa, the Middle East"
+      good: ["Uses hill land unfit for crops"]
+      bad: ["Methane; seasonal supply"]
+      end: result
+      steps:
+        - {name: Lambing, note: spring}
+        - {name: Graze, note: "4–8 months"}
+        - {name: Process}
+    - id: lotfed
+      name: Lot-fed finishing
+      colour: 2
+      line: Lambs finished in pens on grain and hay.
+      share: "~10%"
+      share_of: of sheep meat
+      needs:
+        ghg: {rate: 3, say: lower per kg, num: ""}
+        grain: {rate: 4, say: high, num: ""}
+        land: {rate: 2, say: less, num: ""}
+      facts:
+        where: "Australia, the US, the Middle East"
+      good: ["Year-round supply"]
+      bad: ["Grain costs"]
+      end: result
+      steps:
+        - {name: Graze}
+        - {name: Pens, note: grain}
+        - {name: Process}
+  research:
+    - {name: "Low-methane sheep", ready: early, line: "Breed sheep that naturally burp less methane.", promise: "About 10% less methane, passed to offspring.", catch: "Slow to spread through flocks.", who: "AgResearch and Beef + Lamb New Zealand"}
+  sources: FAO; Beef + Lamb New Zealand; MLA.
+
+sheep/wool:
+  at: wool
+  verb: grow
+  title: Kinds of wool
+  summary: >-
+    Fine merino wool, grown mostly in Australia, goes into clothing and fetches high prices.
+    Strong (coarser) wool from crossbred sheep, much of it from New Zealand, goes into carpets and
+    insulation, and its price has fallen so low that shearing barely pays.
+  per: kg of wool
+  result: {name: Scoured wool, note: ""}
+  needs: {price: Price, use: Main use, cost: Shearing cost vs price}
+  list:
+    - id: fine
+      name: Fine merino
+      aka: "under ~24 microns"
+      colour: 1
+      line: Merino sheep give fine, soft fibre for clothing.
+      share: "~40%"
+      share_of: of wool
+      needs:
+        price: {rate: 5, say: high, num: ""}
+        use: {rate: 5, say: clothing, num: ""}
+        cost: {rate: 1, say: "pays well", num: "", tone: good}
+      facts:
+        where: "Australia (most), South Africa, New Zealand high country"
+      good: ["High value"]
+      bad: ["Mulesing controversy in Australia"]
+      end: result
+      steps:
+        - {name: Shear, note: once a year}
+        - {name: Scour, note: wash}
+        - {name: Spin, note: mostly in China}
+    - id: strong
+      name: Strong wool
+      aka: "crossbred, over ~30 microns"
+      colour: 2
+      line: Romney and other crossbreds give coarse wool for carpets, bedding and insulation.
+      share: "~60%"
+      share_of: of wool
+      needs:
+        price: {rate: 1, say: very low, num: ""}
+        use: {rate: 2, say: "carpets, insulation", num: ""}
+        cost: {rate: 5, say: "shearing often costs more than the wool", num: ""}
+      facts:
+        where: "New Zealand, the UK, China"
+      good: ["Natural, fire-resistant"]
+      bad: ["Lost markets to synthetic carpets"]
+      end: result
+      steps:
+        - {name: Shear, note: twice a year}
+        - {name: Scour}
+        - {name: Make carpet or insulation}
+  research:
+    - {name: "New uses for strong wool", ready: early, line: "Insulation, acoustic panels, pellets for gardens and wool-based plastics.", promise: "Better prices for NZ strong wool.", catch: "Small markets so far.", who: "New Zealand government and industry programmes"}
+  sources: IWTO; Beef + Lamb New Zealand; Australian Wool Innovation.
+
+dairy:
+  at: milk
+  verb: farm
+  title: Ways of farming milk
+  summary: >-
+    New Zealand and Ireland run cows on grass year-round, with cheap milk and calving timed to
+    spring growth. The US and much of Europe keep cows in barns on mixed feed (TMR), giving far
+    more milk per cow. In India, the biggest milk producer, most milk comes from smallholders
+    with a few cows or buffalo.
+  per: litre of milk
+  result: {name: Milk, note: ""}
+  then: {name: Powder and cheese, note: ""}
+  needs: {yield: Milk per cow, cost: Cost per litre, ghg: Greenhouse gas, nitrate: Nitrogen run-off}
+  list:
+    - id: pasture
+      name: Pasture-based
+      colour: 1
+      line: Cows graze outdoors all year with some supplements; milk peaks in spring.
+      share: "~10–15%"
+      share_of: of world milk
+      needs:
+        yield: {rate: 2, say: "~4,500 L per cow a year", num: ""}
+        cost: {rate: 1, say: low, num: "", tone: good}
+        ghg: {rate: 3, say: medium per litre, num: ""}
+        nitrate: {rate: 4, say: "urine patches leak nitrate", num: ""}
+      facts:
+        where: "New Zealand, Ireland, parts of Australia and South America"
+      good: ["Low cost, good welfare outdoors"]
+      bad: ["Nitrate in rivers", "Seasonal milk"]
+      end: result
+      steps:
+        - {name: Calve, note: spring}
+        - {name: Graze, note: rotational}
+        - {name: Milk, note: twice a day}
+    - id: housed
+      name: Housed, mixed feed
+      aka: TMR
+      colour: 2
+      line: Cows mostly indoors on a mix of silage, grain and protein.
+      share: "~40–45%"
+      share_of: of world milk
+      needs:
+        yield: {rate: 5, say: "~10,000+ L per cow", num: ""}
+        cost: {rate: 4, say: higher, num: ""}
+        ghg: {rate: 2, say: lower per litre, num: ""}
+        nitrate: {rate: 3, say: "manure to manage", num: ""}
+      facts:
+        where: "US, EU, China, Israel"
+      good: ["Most milk per cow, steady all year"]
+      bad: ["Feed costs; cows indoors"]
+      end: result
+      steps:
+        - {name: Feed, note: mixed ration}
+        - {name: Milk, note: "2–3 times a day or robots"}
+    - id: smallholder
+      name: Smallholders
+      colour: 3
+      line: A few cows or buffalo per family, milked by hand.
+      share: "~40–45%"
+      share_of: of world milk
+      needs:
+        yield: {rate: 1, say: "~1,500–2,000 L per animal", num: ""}
+        cost: {rate: 2, say: low, num: ""}
+        ghg: {rate: 5, say: high per litre, num: ""}
+        nitrate: {rate: 2, say: low, num: ""}
+      facts:
+        where: "India, Pakistan, East Africa"
+      good: ["Income for many millions"]
+      bad: ["Low yields"]
+      end: result
+      steps:
+        - {name: Hand milk}
+        - {name: Collect, note: co-operatives}
+  countries:
+    title: "How each country farms milk"
+    year: 2024
+    parts: [{name: Pasture, colour: 1}, {name: Housed, colour: 2}, {name: Smallholders, colour: 3}]
+    world: [12, 45, 43]
+    rows:
+      - {c: NZL, split: [95, 5, 0], note: "exports about 95% of its milk"}
+      - {c: IRL, split: [90, 10, 0]}
+      - {c: USA, split: [5, 95, 0]}
+      - {c: DEU, split: [10, 90, 0]}
+      - {c: CHN, split: [0, 80, 20]}
+      - {c: IND, split: [0, 10, 90], note: "the biggest producer"}
+    source: "Very rough shares; hand-checked against FAO and IFCN summaries."
+  research:
+    - {name: "Precision-fermented milk proteins", ready: early, line: "Microbes make whey and casein proteins identical to cow's milk.", promise: "Dairy proteins without cows.", catch: "Cost; could compete with NZ exports.", who: "Perfect Day, Remilk, Fonterra's Vivici joint venture"}
+    - {name: "Methane and nitrogen cuts on pasture", ready: pilot, line: "Bolus devices, plantain pastures and low-emission breeding.", promise: "Fits grass-based farming.", catch: "Proving it works on grazing cows.", who: "AgriZeroNZ, DairyNZ, Fonterra"}
+  sources: FAO; IFCN; DairyNZ; Fonterra.
+
+fish:
+  at: fish
+  verb: get
+  title: Ways of getting fish and seafood
+  summary: >-
+    Since 2022 more fish and seafood for people has been farmed than caught (FAO). Wild catch has
+    been flat for 30 years, with about a third of stocks overfished. Fish farming, mostly in
+    China and the rest of Asia, keeps growing; salmon farms in Norway and Chile feed on fishmeal
+    and plant protein.
+  per: tonne of fish
+  result: {name: Fish and seafood, note: ""}
+  needs: {stocks: Pressure on wild stocks, feed: Feed needed, pollution: Local pollution}
+  list:
+    - id: wild
+      name: Wild catch
+      colour: 1
+      line: Boats catch fish at sea or in lakes.
+      share: "~49%"
+      share_of: of fish and seafood
+      needs:
+        stocks: {rate: 5, say: "a third of stocks overfished", num: ""}
+        feed: {rate: 0, say: none, num: ""}
+        pollution: {rate: 2, say: "bycatch and fuel", num: ""}
+      facts:
+        where: "China, Indonesia, Peru, India, Russia, the US, New Zealand"
+      good: ["No feed needed"]
+      bad: ["Flat or falling stocks", "Illegal fishing"]
+      end: result
+      steps:
+        - {name: Catch, note: "trawl, net or line"}
+        - {name: Process, note: at sea or ashore}
+    - id: farmed
+      name: Farmed
+      aka: aquaculture
+      colour: 2
+      line: Raise fish, shrimp and shellfish in ponds, pens or tanks.
+      share: "~51%"
+      share_of: of fish and seafood
+      needs:
+        stocks: {rate: 2, say: "fishmeal for some species", num: ""}
+        feed: {rate: 3, say: "~1–1.5 kg feed per kg fish; none for mussels", num: ""}
+        pollution: {rate: 4, say: "waste, disease and escapes", num: ""}
+      facts:
+        where: "China (over half), India, Indonesia, Vietnam, Norway, Chile; New Zealand (mussels, salmon)"
+      good: ["Growing supply", "Mussels need no feed"]
+      bad: ["Sea lice, disease, waste"]
+      end: result
+      steps:
+        - {name: Hatchery, note: young fish}
+        - {name: Grow, note: ponds or sea pens}
+        - {name: Harvest}
+  countries:
+    title: "Caught or farmed, by country"
+    year: 2022
+    parts: [{name: Wild catch, colour: 1}, {name: Farmed, colour: 2}]
+    world: [49, 51]
+    rows:
+      - {c: CHN, split: [20, 80]}
+      - {c: IND, split: [35, 65]}
+      - {c: IDN, split: [45, 55]}
+      - {c: PER, split: [98, 2], note: "anchovy for fishmeal"}
+      - {c: NOR, split: [65, 35], note: "farmed salmon"}
+      - {c: NZL, split: [77, 23], note: "mussels and salmon"}
+    source: "Rough shares from FAO SOFIA 2024; hand-checked."
+  research:
+    - {name: "Offshore fish farms", ready: early, line: "Large pens in open sea instead of sheltered bays.", promise: "Fewer local impacts; more space.", catch: "Storms, costs.", who: "SalMar (Norway), New Zealand King Salmon (Blue Endeavour)"}
+    - {name: "Land-based salmon", aka: "recirculating systems", ready: early, line: "Salmon in tanks on land with water recycled.", promise: "No sea lice or escapes.", catch: "High energy and cost; several failures.", who: "Atlantic Sapphire (US), Nordic Aqua (China)"}
+    - {name: "Insect and algae feed", ready: early, line: "Fish feed from insect larvae or algae oils instead of wild fish.", promise: "Less pressure on wild fish.", catch: "Cost.", who: "Ÿnsect, Protix, Veramaris"}
+  sources: FAO State of World Fisheries and Aquaculture 2024; Fisheries New Zealand.
+
+fruit:
+  at: kiwifruit
+  verb: grow
+  title: Kinds of kiwifruit
+  summary: >-
+    New Zealand is the biggest kiwifruit exporter, through Zespri. Green Hayward kiwifruit was the
+    original. Gold (SunGold) took over after the vine disease Psa hit in 2010, because it resists
+    it better and sells for more. A red variety is small but growing. Italy, Chile and China also
+    grow kiwifruit.
+  per: tray of kiwifruit
+  result: {name: Kiwifruit, note: packed}
+  needs: {price: Return per tray, disease: Psa risk, yield: Yield}
+  list:
+    - id: gold
+      name: Gold
+      aka: SunGold (G3)
+      colour: 1
+      line: Sweet gold-fleshed fruit, licensed by Zespri.
+      share: "~65%"
+      share_of: of Zespri trays
+      needs:
+        price: {rate: 5, say: higher, num: ""}
+        disease: {rate: 2, say: "more tolerant of Psa", num: ""}
+        yield: {rate: 5, say: high, num: ""}
+      facts:
+        where: "Bay of Plenty; licensed growing in Italy, Japan, Korea"
+      good: ["Higher returns"]
+      bad: ["Licences cost a lot"]
+      end: result
+      steps:
+        - {name: Grow, note: pergola vines}
+        - {name: Pick, note: autumn}
+        - {name: Pack and store, note: cool stores}
+    - id: green
+      name: Green
+      aka: Hayward
+      colour: 2
+      line: The classic tangy green kiwifruit.
+      share: "~33%"
+      share_of: of Zespri trays
+      needs:
+        price: {rate: 3, say: lower, num: ""}
+        disease: {rate: 3, say: medium, num: ""}
+        yield: {rate: 3, say: medium, num: ""}
+      good: ["Established markets"]
+      bad: ["Lower returns"]
+      end: result
+      steps:
+        - {name: Grow}
+        - {name: Pick}
+        - {name: Pack}
+    - id: red
+      name: Red
+      aka: Zespri Red
+      colour: 3
+      line: Small, sweet red-centred fruit.
+      share: "~2%"
+      share_of: of trays
+      needs:
+        price: {rate: 4, say: premium, num: ""}
+        disease: {rate: 4, say: "more susceptible", num: ""}
+        yield: {rate: 2, say: lower, num: ""}
+      good: ["Premium niche"]
+      bad: ["Short storage life"]
+      end: result
+      steps:
+        - {name: Grow}
+        - {name: Pick}
+  research:
+    - {name: "New disease-resistant varieties", ready: early, line: "Bred varieties that resist Psa and need less cooling.", promise: "Lower losses as the climate warms.", catch: "Years of trials.", who: "Plant & Food Research and Zespri"}
+  sources: Zespri annual reports; Plant & Food Research; FAO.
+
+poultry:
+  at: chicken
+  verb: raise
+  title: Ways of raising chickens for meat
+  summary: >-
+    Almost all chicken meat comes from fast-growing breeds raised indoors in large sheds, reaching
+    slaughter weight in about five to seven weeks. Free-range and slower-growing breeds take
+    longer, need more feed and space, and cost more.
+  per: kg of chicken
+  result: {name: Chicken meat, note: ""}
+  needs: {feed: Feed per kg, ghg: Greenhouse gas, welfare: Welfare concerns, cost: Cost}
+  list:
+    - id: indoor
+      name: Indoor, fast-growing
+      colour: 2
+      line: Broiler breeds in climate-controlled sheds of tens of thousands of birds.
+      share: "~90%"
+      share_of: of chicken meat
+      needs:
+        feed: {rate: 1, say: "~1.6–1.8 kg feed per kg", num: "", tone: good}
+        ghg: {rate: 1, say: "low for meat", num: "~6–10 kg CO₂e/kg"}
+        welfare: {rate: 5, say: "leg problems, crowding", num: ""}
+        cost: {rate: 1, say: cheapest meat, num: ""}
+      good: ["Cheapest meat, low feed use"]
+      bad: ["Welfare concerns", "Bird flu spreads fast"]
+      end: result
+      steps:
+        - {name: Hatchery, note: day-old chicks}
+        - {name: Shed, note: "5–7 weeks"}
+        - {name: Process}
+    - id: freerange
+      name: Free-range and slower breeds
+      colour: 1
+      line: Birds with outdoor access, often slower-growing breeds.
+      share: "~10%"
+      share_of: of chicken meat
+      needs:
+        feed: {rate: 3, say: more feed, num: ""}
+        ghg: {rate: 2, say: "a bit higher", num: ""}
+        welfare: {rate: 2, say: better, num: "", tone: good}
+        cost: {rate: 4, say: "20–100% more", num: ""}
+      good: ["Better welfare"]
+      bad: ["Costlier, more land"]
+      end: result
+      steps:
+        - {name: Hatchery}
+        - {name: Shed and range, note: "8–12 weeks"}
+        - {name: Process}
+  research:
+    - {name: "Cultivated chicken", ready: early, line: "Chicken grown from cells in bioreactors.", promise: "No birds raised or killed.", catch: "Cost; tiny volumes.", who: "UPSIDE Foods, GOOD Meat (approved in the US and Singapore)"}
+  sources: FAO; OECD-FAO Agricultural Outlook; Poore and Nemecek (2018).
+
+poultry/eggs:
+  at: eggs
+  verb: produce
+  title: Ways of producing eggs
+  summary: >-
+    Most of the world's eggs still come from hens in cages. Many countries now ban small battery
+    cages (New Zealand from 2023, the EU from 2012), moving to larger colony cages, barns or
+    free-range systems that cost more to run.
+  per: dozen eggs
+  result: {name: Eggs, note: ""}
+  needs: {cost: Cost, welfare: Welfare, disease: Disease risk}
+  list:
+    - id: cage
+      name: Cages
+      aka: battery and colony cages
+      colour: 3
+      line: Hens kept in cages in rows; colony cages are larger with perches and nests.
+      share: "~70%"
+      share_of: of eggs worldwide
+      needs:
+        cost: {rate: 1, say: lowest, num: ""}
+        welfare: {rate: 5, say: poor, num: ""}
+        disease: {rate: 2, say: "lower contact with wild birds", num: ""}
+      good: ["Cheapest eggs, clean"]
+      bad: ["Hens cannot move freely"]
+      end: result
+      steps:
+        - {name: Rear pullets}
+        - {name: Lay, note: in cages}
+        - {name: Collect and grade}
+    - id: barn
+      name: Barn
+      colour: 2
+      line: Hens move freely inside sheds.
+      share: "~15%"
+      share_of: of eggs
+      needs:
+        cost: {rate: 3, say: medium, num: ""}
+        welfare: {rate: 3, say: better, num: ""}
+        disease: {rate: 3, say: medium, num: ""}
+      good: ["More movement"]
+      bad: ["Dust and pecking"]
+      end: result
+      steps:
+        - {name: Rear}
+        - {name: Lay, note: in barns}
+        - {name: Collect}
+    - id: freerange_eggs
+      name: Free-range
+      colour: 1
+      line: Hens can go outside during the day.
+      share: "~15%"
+      share_of: of eggs
+      needs:
+        cost: {rate: 5, say: highest, num: ""}
+        welfare: {rate: 1, say: best, num: "", tone: good}
+        disease: {rate: 5, say: "bird flu from wild birds", num: ""}
+      good: ["Best welfare"]
+      bad: ["Bird flu risk, costlier"]
+      end: result
+      steps:
+        - {name: Rear}
+        - {name: Lay, note: barn and range}
+        - {name: Collect}
+  sources: FAO; International Egg Commission; Ministry for Primary Industries (New Zealand).
+
+pork:
+  at: pork
+  verb: raise
+  title: Ways of raising pigs
+  summary: >-
+    Most pork comes from large indoor farms, now including China's multi-storey pig towers. A
+    smaller share comes from backyard pigs (still common in China, Vietnam and Africa) and
+    free-range outdoor farms. African swine fever killed a large part of China's herd in 2018–19.
+  per: kg of pork
+  result: {name: Pork, note: ""}
+  needs: {feed: Feed per kg, disease: Disease control, welfare: Welfare}
+  list:
+    - id: indoor_pig
+      name: Large indoor farms
+      colour: 2
+      line: Pigs raised in sheds from birth to slaughter at about six months.
+      share: "~70%"
+      share_of: of pork
+      needs:
+        feed: {rate: 2, say: "~2.5–3 kg per kg", num: ""}
+        disease: {rate: 2, say: "strict biosecurity", num: "", tone: good}
+        welfare: {rate: 5, say: "crates, crowding", num: ""}
+      facts:
+        where: "China, the US, the EU, Brazil"
+      good: ["Efficient, disease controlled"]
+      bad: ["Welfare, smell and manure"]
+      end: result
+      steps:
+        - {name: Farrow, note: sows}
+        - {name: Grow and finish, note: "~6 months"}
+        - {name: Process}
+    - id: backyard
+      name: Backyard and small farms
+      colour: 3
+      line: A few pigs per household, often fed scraps.
+      share: "~20%"
+      share_of: of pork
+      needs:
+        feed: {rate: 3, say: scraps and grain, num: ""}
+        disease: {rate: 5, say: "African swine fever spreads", num: ""}
+        welfare: {rate: 3, say: varies, num: ""}
+      facts:
+        where: "China, Vietnam, the Philippines, Africa"
+      good: ["Uses waste food"]
+      bad: ["Disease spreads fast"]
+      end: result
+      steps:
+        - {name: Raise}
+        - {name: Slaughter, note: local}
+    - id: freerange_pig
+      name: Outdoor and free-range
+      colour: 1
+      line: Pigs kept outdoors in paddocks with huts.
+      share: "~10%"
+      share_of: of pork
+      needs:
+        feed: {rate: 3, say: more, num: ""}
+        disease: {rate: 4, say: "wild boar contact", num: ""}
+        welfare: {rate: 1, say: better, num: "", tone: good}
+      good: ["Better welfare"]
+      bad: ["Costlier, more land"]
+      end: result
+      steps:
+        - {name: Outdoor paddocks}
+        - {name: Process}
+  research:
+    - {name: "African swine fever vaccine", ready: early, line: "A live vaccine against African swine fever.", promise: "Protects herds from a disease with no cure.", catch: "Safety worries after problems in the field.", who: "Vietnam (approved 2022), US research"}
+  sources: FAO; USDA; OECD-FAO.
+
+wine:
+  at: wine
+  verb: make
+  title: Ways of making wine
+  summary: >-
+    Grapes are crushed and their juice fermented by yeast. Most wine, including New Zealand's
+    Sauvignon Blanc, is fermented and kept in steel tanks to keep it fresh and fruity. Many reds
+    and some whites are aged in oak barrels. Sparkling wine gets a second fermentation in the
+    bottle or in a sealed tank.
+  per: litre of wine
+  result: {name: Wine, note: bottled or bulk}
+  needs: {cost: Cost, time: Time, style: Style}
+  list:
+    - id: tank
+      name: Steel tanks
+      colour: 1
+      line: Ferment cool in stainless steel tanks and bottle young.
+      share: most
+      share_of: of wine
+      needs:
+        cost: {rate: 1, say: low, num: ""}
+        time: {rate: 1, say: "months", num: ""}
+        style: {rate: 3, say: fresh and fruity, num: ""}
+      facts:
+        where: "Everywhere; New Zealand Sauvignon Blanc"
+      good: ["Fresh, consistent, cheap"]
+      bad: ["Little ageing"]
+      end: result
+      steps:
+        - {name: Harvest, note: machine or hand}
+        - {name: Press and ferment, note: cool}
+        - {name: Bottle, note: or ship in bulk}
+    - id: oak
+      name: Oak barrels
+      colour: 2
+      line: Ferment or age in oak barrels for months to years.
+      share: some
+      share_of: of wine
+      needs:
+        cost: {rate: 4, say: "barrels ~US$800–1,500 each", num: ""}
+        time: {rate: 4, say: "1–3 years", num: ""}
+        style: {rate: 4, say: richer, num: ""}
+      good: ["Complex, ages well"]
+      bad: ["Costly, slow"]
+      end: result
+      steps:
+        - {name: Ferment}
+        - {name: Barrel age}
+        - {name: Bottle}
+    - id: sparkling
+      name: Sparkling
+      aka: in bottle or in tank
+      colour: 3
+      line: Second fermentation traps CO₂ as bubbles.
+      share: "~10%"
+      share_of: of wine
+      needs:
+        cost: {rate: 4, say: "high for bottle method", num: ""}
+        time: {rate: 4, say: "months to years", num: ""}
+        style: {rate: 3, say: bubbles, num: ""}
+      facts:
+        where: "France (Champagne), Italy (Prosecco in tanks), Spain, New Zealand"
+      good: ["Premium prices"]
+      bad: ["Slow for bottle method"]
+      end: result
+      steps:
+        - {name: Base wine}
+        - {name: Second ferment, note: bottle or tank}
+        - {name: Disgorge and cork}
+  why:
+    - {title: New Zealand, text: "Wine is one of New Zealand's bigger exports, and Sauvignon Blanc from Marlborough is most of it."}
+  sources: OIV; New Zealand Winegrowers.
+
+tea:
+  at: tea
+  verb: process
+  title: Ways of processing tea
+  summary: >-
+    All tea comes from the same plant; the processing makes the difference. Black tea is fully
+    oxidised; most is cut by machine (crush-tear-curl, CTC) for tea bags. Orthodox black tea is
+    rolled whole. Green tea is heated quickly to stop oxidation. China makes mostly green tea;
+    India, Kenya and Sri Lanka make black.
+  per: kg of made tea
+  result: {name: Made tea, note: ""}
+  needs: {price: Price, labour: Labour, speed: Speed}
+  list:
+    - id: ctc
+      name: Black tea, CTC
+      colour: 1
+      line: Wither, crush and tear leaves by machine, oxidise and dry into small granules.
+      share: "~45%"
+      share_of: of tea
+      needs:
+        price: {rate: 1, say: low, num: ""}
+        labour: {rate: 2, say: low, num: ""}
+        speed: {rate: 1, say: fast, num: "", tone: good}
+      facts:
+        where: "India (Assam), Kenya, Bangladesh"
+      good: ["Strong, quick brew for tea bags"]
+      bad: ["Low prices for growers"]
+      end: result
+      steps:
+        - {name: Pluck}
+        - {name: Wither and CTC}
+        - {name: Oxidise and dry}
+    - id: orthodox
+      name: Black tea, orthodox
+      colour: 2
+      line: Roll whole leaves, oxidise and dry.
+      share: "~15%"
+      share_of: of tea
+      needs:
+        price: {rate: 4, say: higher, num: ""}
+        labour: {rate: 4, say: high, num: ""}
+        speed: {rate: 3, say: slower, num: ""}
+      facts:
+        where: "Sri Lanka, Darjeeling, China"
+      good: ["Finer flavour"]
+      bad: ["Slower, costlier"]
+      end: result
+      steps:
+        - {name: Pluck}
+        - {name: Roll}
+        - {name: Oxidise and dry}
+    - id: green_tea
+      name: Green tea
+      colour: 3
+      line: Steam or pan-fire fresh leaves to stop oxidation, then roll and dry.
+      share: "~35%"
+      share_of: of tea
+      needs:
+        price: {rate: 3, say: varies, num: ""}
+        labour: {rate: 3, say: medium, num: ""}
+        speed: {rate: 2, say: fast, num: ""}
+      facts:
+        where: "China, Japan, Vietnam"
+      good: ["Fresh, delicate"]
+      bad: ["Short shelf life"]
+      end: result
+      steps:
+        - {name: Pluck}
+        - {name: Steam or pan-fire}
+        - {name: Roll and dry}
+  sources: FAO Intergovernmental Group on Tea; Tea Board of India.
+
+cotton:
+  at: cotton_lint
+  verb: grow
+  title: Ways of growing cotton
+  summary: >-
+    Cotton is grown in hot places, about half of it irrigated. Most is genetically modified to
+    resist bollworms (Bt cotton) and some to tolerate weedkiller. Organic cotton is under 1%.
+    Cotton uses a lot of water and, in places, pesticides.
+  per: tonne of cotton lint
+  result: {name: Cotton lint, note: ginned bales}
+  then: {name: Yarn, note: ""}
+  needs: {water: Water, spray: Insecticide, yield: Yield}
+  list:
+    - id: gm_cotton
+      name: GM (Bt) cotton
+      colour: 1
+      line: Seed with a bacterial gene that kills bollworms.
+      share: "~80%"
+      share_of: of cotton area
+      needs:
+        water: {rate: 4, say: "~3,000–10,000 m³ per tonne irrigated", num: ""}
+        spray: {rate: 2, say: fewer insecticide sprays, num: "", tone: good}
+        yield: {rate: 4, say: higher, num: ""}
+      facts:
+        where: "India, China, the US, Brazil, Pakistan, Australia"
+      good: ["Fewer insecticide sprays, higher yields"]
+      bad: ["Pink bollworm resistance in India"]
+      end: result
+      steps:
+        - {name: Plant}
+        - {name: Pick, note: machine or hand}
+        - {name: Gin, note: fibre from seed}
+    - id: conventional_cotton
+      name: Conventional and organic
+      colour: 2
+      line: Non-GM cotton; organic uses no synthetic chemicals.
+      share: "~20%"
+      share_of: of cotton area
+      needs:
+        water: {rate: 3, say: "often rain-fed", num: ""}
+        spray: {rate: 4, say: "more sprays (none if organic)", num: ""}
+        yield: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "Uzbekistan, West Africa, Turkey; organic in India"
+      good: ["Premium for organic"]
+      bad: ["Lower yields"]
+      end: result
+      steps:
+        - {name: Plant}
+        - {name: Pick}
+        - {name: Gin}
+  why:
+    - {title: Forced labour, text: "The US bans cotton goods linked to Xinjiang, which grows about a fifth of the world's cotton."}
+  research:
+    - {name: "Textile-to-textile recycling", ready: demo, line: "Dissolve old cotton clothes into pulp for new fibre.", promise: "Less new cotton and landfill.", catch: "Collection and sorting; Renewcell went bankrupt in 2024.", who: "Circulose (Sweden, restarted), Infinited Fiber (Finland)"}
+    - {name: "Lab-grown cotton", ready: lab, line: "Grow cotton fibres from plant cells in tanks.", promise: "No fields, water or pesticides.", catch: "Very early.", who: "Galy (US)"}
+  sources: ICAC; USDA; Textile Exchange.
+
+rubber:
+  at: natural_rubber
+  verb: grow
+  title: Ways of growing natural rubber
+  summary: >-
+    Natural rubber is latex tapped from rubber trees, mostly by millions of smallholders in
+    Thailand, Indonesia, Vietnam and Côte d'Ivoire. Trucks and aircraft tyres need natural rubber;
+    synthetic rubber from oil covers the rest. Plantations have cleared forest in Southeast Asia
+    and West Africa.
+  per: tonne of rubber
+  result: {name: Natural rubber, note: sheets or blocks}
+  then: {name: Tyres, note: ""}
+  needs: {yield: Yield, forest: Forest risk, trace: Easy to trace}
+  list:
+    - id: smallholder_rubber
+      name: Smallholders
+      colour: 1
+      line: Families tap a few hectares of trees before dawn and sell latex or cup lumps.
+      share: "~85%"
+      share_of: of natural rubber
+      needs:
+        yield: {rate: 3, say: medium, num: ""}
+        forest: {rate: 4, say: hard to monitor, num: ""}
+        trace: {rate: 4, say: hard, num: ""}
+      facts:
+        where: "Thailand, Indonesia, Vietnam, Côte d'Ivoire, India"
+      good: ["Income for millions"]
+      bad: ["Low prices; old trees"]
+      end: result
+      steps:
+        - {name: Tap, note: cut the bark}
+        - {name: Collect, note: latex}
+        - {name: Process, note: blocks at factories}
+    - id: estate_rubber
+      name: Estates
+      colour: 2
+      line: Large company plantations with their own factories.
+      share: "~15%"
+      share_of: of natural rubber
+      needs:
+        yield: {rate: 4, say: higher, num: ""}
+        forest: {rate: 3, say: "past clearing", num: ""}
+        trace: {rate: 1, say: easy, num: "", tone: good}
+      good: ["Traceable"]
+      bad: ["Land conflicts in places"]
+      end: result
+      steps:
+        - {name: Tap}
+        - {name: Process}
+  research:
+    - {name: "Dandelion rubber", ready: pilot, line: "Rubber from the roots of Russian dandelions grown in Europe.", promise: "Rubber from temperate farmland.", catch: "Yields and cost.", who: "Continental (Taraxagum, Germany)"}
+    - {name: "Guayule rubber", ready: demo, line: "Rubber from a desert shrub grown in Arizona.", promise: "US-grown rubber with little water.", catch: "Cost.", who: "Bridgestone (US)"}
+  sources: International Rubber Study Group; FAO.
+
+honey:
+  at: honey
+  verb: produce
+  title: Kinds of honey
+  summary: >-
+    Most honey is multifloral, from bees visiting many flowers, and is traded in bulk at low
+    prices; some cheap honey is diluted with syrup. Mānuka honey from New Zealand is monofloral,
+    tested for methylglyoxal (MGO) and other markers, and sells for many times more.
+  per: kg of honey
+  result: {name: Honey, note: ""}
+  needs: {price: Price, test: Testing, fraud: Fraud risk}
+  list:
+    - id: multifloral
+      name: Multifloral
+      colour: 2
+      line: Bees forage on mixed flowers; honey is spun out and blended.
+      share: "~95%"
+      share_of: of honey
+      needs:
+        price: {rate: 1, say: low, num: "~US$2–5 per kg bulk"}
+        test: {rate: 2, say: basic, num: ""}
+        fraud: {rate: 4, say: "syrup dilution", num: ""}
+      facts:
+        where: "China, Türkiye, Iran, India, Argentina, Ukraine"
+      good: ["Cheap, widely made"]
+      bad: ["Adulteration is common"]
+      end: result
+      steps:
+        - {name: Hives}
+        - {name: Extract, note: spin frames}
+        - {name: Blend and pack}
+    - id: manuka
+      name: Mānuka
+      colour: 1
+      line: Hives placed by mānuka bush in flower; honey tested and graded by MGO.
+      share: "small"
+      share_of: of honey, high value
+      needs:
+        price: {rate: 5, say: "very high", num: "~NZ$30–300+ per kg retail"}
+        test: {rate: 5, say: "strict MPI definition", num: ""}
+        fraud: {rate: 3, say: "fake labels overseas", num: ""}
+      facts:
+        where: "New Zealand (and Australia)"
+      good: ["High value export"]
+      bad: ["Weather-dependent; label disputes"]
+      end: result
+      steps:
+        - {name: Hives at mānuka}
+        - {name: Extract}
+        - {name: Test, note: MGO and markers}
+  sources: FAO; Ministry for Primary Industries (New Zealand); UMF Honey Association.
+
+infant_formula:
+  at: infant_formula
+  title: Ways of making infant formula
+  summary: >-
+    Infant formula is made mostly from cow's milk (or goat's milk) with added oils, vitamins and
+    minerals. Most is made by mixing everything wet and spray-drying it (wet mix); some is made by
+    blending dried powders (dry blend). New Zealand is a big exporter, mostly to China.
+  per: tonne of formula
+  result: {name: Infant formula, note: cans}
+  needs: {safety: Food safety control, cost: Cost, flex: Recipe changes}
+  list:
+    - id: wetmix
+      name: Wet mix and spray-dry
+      colour: 1
+      line: Mix milk, oils and nutrients as a liquid, then spray-dry it into powder.
+      share: most
+      share_of: of formula
+      needs:
+        safety: {rate: 1, say: "even mixing, heat treated", num: "", tone: good}
+        cost: {rate: 4, say: "costly dryers", num: ""}
+        flex: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "New Zealand (a2 Milk with Synlait, Fonterra), Europe, the US, China"
+      good: ["Very even, safe powder"]
+      bad: ["Big plants"]
+      end: result
+      steps:
+        - {name: Mix, note: milk and oils}
+        - {name: Spray-dry}
+        - {name: Can, note: in nitrogen}
+    - id: dryblend
+      name: Dry blend
+      colour: 2
+      line: Blend dried base powder with added nutrients.
+      share: some
+      share_of: of formula
+      needs:
+        safety: {rate: 3, say: "harder to keep even", num: ""}
+        cost: {rate: 2, say: lower, num: ""}
+        flex: {rate: 1, say: easy, num: ""}
+      good: ["Flexible, cheaper"]
+      bad: ["Less even"]
+      end: result
+      steps:
+        - {name: Base powder}
+        - {name: Blend}
+        - {name: Can}
+  research:
+    - {name: "Human milk sugars by fermentation", aka: "HMOs", ready: early, line: "Microbes make the special sugars found in breast milk.", promise: "Formula closer to breast milk.", catch: "Only a few of the many sugars so far.", who: "dsm-firmenich, Chr. Hansen (Novonesis)"}
+  sources: Ministry for Primary Industries (New Zealand); company reports.
+
+barley_feed:
+  at: barley
+  verb: grow
+  title: Kinds of barley
+  summary: >-
+    Barley is grown for two very different buyers. Malting barley, with strict quality rules, is
+    sprouted and dried into malt for beer and whisky and sells at a premium. Most barley fails or
+    skips those tests and goes into animal feed.
+  per: tonne of barley
+  result: {name: Barley, note: ""}
+  needs: {price: Price, quality: Quality rules}
+  list:
+    - id: malting
+      name: Malting barley
+      colour: 1
+      line: Grown to strict protein and germination specs and sold to maltsters.
+      share: "~25%"
+      share_of: of barley
+      needs:
+        price: {rate: 4, say: premium, num: ""}
+        quality: {rate: 5, say: strict, num: ""}
+      facts:
+        where: "EU, Australia, Canada, the UK, New Zealand (Canterbury)"
+      good: ["Higher price"]
+      bad: ["Rejected loads drop to feed price"]
+      end: result
+      steps:
+        - {name: Grow}
+        - {name: Test}
+        - {name: Malt, note: sprout and kiln}
+    - id: feed_barley
+      name: Feed barley
+      colour: 2
+      line: Barley for cattle, pig and dairy feed.
+      share: "~75%"
+      share_of: of barley
+      needs:
+        price: {rate: 2, say: lower, num: ""}
+        quality: {rate: 1, say: relaxed, num: ""}
+      good: ["Easy to grow and sell"]
+      bad: ["Low price"]
+      end: result
+      steps:
+        - {name: Grow}
+        - {name: Sell to feed mills}
+  sources: FAO; USDA.
+
+airlines:
+  at: air_passengers
+  verb: run
+  title: Ways of running an airline
+  summary: >-
+    Full-service network airlines connect hubs with long-haul flights, several cabins and
+    alliances. Low-cost carriers fly one type of plane point to point, fill seats and charge for
+    extras; they now carry about a third of the world's seats. Fuel is about a quarter to a third
+    of costs either way.
+  per: seat
+  result: {name: Passengers flown, note: ""}
+  needs: {cost: Cost per seat, reach: Network, ghg: CO₂ per passenger}
+  list:
+    - id: network
+      name: Full-service network
+      colour: 1
+      line: Hubs, long-haul, lounges and alliances.
+      share: "~65%"
+      share_of: of seats
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        reach: {rate: 5, say: global, num: "", tone: good}
+        ghg: {rate: 3, say: "higher in premium cabins", num: ""}
+      facts:
+        where: "Air New Zealand, Qantas, Emirates, Delta, Lufthansa"
+      good: ["Connections worldwide"]
+      bad: ["Higher costs"]
+      end: result
+      steps:
+        - {name: Hub, note: connections}
+        - {name: Fly, note: many types of plane}
+    - id: lowcost
+      name: Low-cost
+      colour: 2
+      line: One plane type, quick turnarounds, extras charged separately.
+      share: "~35%"
+      share_of: of seats
+      needs:
+        cost: {rate: 1, say: lowest, num: "", tone: good}
+        reach: {rate: 2, say: short and medium haul, num: ""}
+        ghg: {rate: 2, say: "lower per passenger (full planes)", num: ""}
+      facts:
+        where: "Ryanair, IndiGo, Southwest, Jetstar, AirAsia"
+      good: ["Cheap fares"]
+      bad: ["Few connections"]
+      end: result
+      steps:
+        - {name: Point to point}
+        - {name: Fast turnaround, note: "~25–35 minutes"}
+  research:
+    - {name: "Sustainable aviation fuel", aka: "SAF", ready: early, line: "Jet fuel from waste oils, crops or captured CO₂ and hydrogen.", promise: "Up to about 80% less CO₂ over its life.", catch: "Under 1% of jet fuel, at two to five times the price.", who: "Neste, World Energy; EU rules require a rising share from 2025"}
+    - {name: "Electric regional planes", ready: demo, line: "Small battery-electric planes for short routes.", promise: "No CO₂ in flight.", catch: "Short range; few seats.", who: "Air New Zealand with BETA Technologies (cargo trials); Heart Aerospace, Eviation"}
+  sources: IATA; OAG; ICAO.

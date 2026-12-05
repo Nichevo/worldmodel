@@ -426,7 +426,7 @@ export default function SectorRoutes({ r, sector, country = "NZL" }: { r: Routes
         </>
       ) : null}
       {r.research?.length ? <Research list={r.research} /> : r.coming ? <><h4>Coming next</h4><p className="small ink-2" style={{ margin: 0 }}>{r.coming}</p></> : null}
-      <p className="caption">Rough, rounded figures, checked by hand; they vary a lot with the ore, the plant and where its power comes from.{r.sources ? ` Sources: ${r.sources}` : ""}</p>
+      <p className="caption">Rough, rounded figures, checked by hand; they vary a lot from place to place and plant to plant.{r.sources ? ` Sources: ${r.sources}` : ""}</p>
     </div>
   );
 }
