@@ -2355,3 +2355,5 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .route-split .st i { display: block; height: 100%; color: #fff; font-size: 0.7rem; font-style: normal; text-align: center; line-height: 16px; }
 .route-split.world .nm { font-style: italic; font-weight: 600; }
 .route-split.mine .nm { font-weight: 700; }
+.key-landuse .key-sub { width: 100%; margin-bottom: 1px; font-size: 11px; }
+.key-landuse .key-fuel.off { text-decoration: line-through; }

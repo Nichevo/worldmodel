@@ -39,7 +39,7 @@ import { applyPlaceLook, PLACE_LOOK, withLatScale } from "@/lib/placeIcons";
 import { MAP_LAYERS } from "@/lib/workspace";
 import { COUNTRY_SPIKE, SPIKES, spikeColour, spikeFeatures, spikeLayer, type SpikeLook, spikeTopLayer, type SpikeTop, topFeatures, topTranslate, watchSpikeImages } from "@/lib/spikes";
 import { EMPTY as EMPTY_QUERY, queryHref } from "@/lib/query";
-import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
+import { LAND_USE, LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
@@ -1652,6 +1652,7 @@ export default function WorldMap({
         {mapKey && hydrated && (
           <KeyCard k={mapKey} scale={hideScale ? null : scale} unit={unit} values={values} legend={legend}
             fuelsShown={layers.includes("power_plants") || layers.includes("power_sites")} fuels={fuels} setFuels={setFuels}
+            landUse={layers.includes(LANDUSE_LAYER)} landUseHidden={(settings.map_landuse_hidden ?? "").split(",").filter(Boolean)}
             focus={focus} setFocus={setFocus} setPreview={setPreview} notes={Object.values(notes).filter(Boolean)} />
         )}
         {(Object.keys(liveState).length > 0 || layers.includes("routes_flown")) && (
@@ -1784,10 +1785,10 @@ export default function WorldMap({
 }
 
 // The map page's key: a card in the map's corner (or a chip when folded). Bands, layers and fuels can be clicked.
-function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, focus, setFocus, setPreview, notes }: {
+function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, landUse, landUseHidden, focus, setFocus, setPreview, notes }: {
   k: MapKey; scale: Scale | null; unit: string; values: { entity_id: string; value: number }[];
   legend: { label: string; color: string; shape: "dot" | "ring" | "outline" }[]; fuelsShown: boolean;
-  fuels: string[]; setFuels: (f: string[]) => void; focus: number[]; setFocus: (f: number[]) => void;
+  fuels: string[]; setFuels: (f: string[]) => void; landUse: boolean; landUseHidden: string[]; focus: number[]; setFocus: (f: number[]) => void;
   setPreview: (b: number | null) => void; notes: string[];
 }) {
   const [info, setInfo] = useState(false);
@@ -1913,6 +1914,28 @@ function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, 
           {fuels.length > 0 && <button className="link small" onClick={() => setFuels([])}>All fuels</button>}
         </div>
       )}
+      {landUse && (() => {
+        // The Land use (from the map) layer's kinds, each in its colour; clicking one hides or shows
+        // it (the same setting as the chips in Layers), shift-click shows only that kind.
+        const save = (v: string[]) => saveSettings({ map_landuse_hidden: v.join(",") }).catch(() => undefined);
+        return (
+          <div className="key-fuels key-landuse" role="group" aria-label="Land use kinds">
+            <span className="key-sub small muted">Land use</span>
+            {LAND_USE.map((u) => {
+              const off = landUseHidden.includes(u.id);
+              return (
+                <button key={u.id} className={`key-fuel${off ? " off" : ""}`} aria-pressed={!off}
+                  title={`${u.label}: ${u.kinds.join(", ").replace(/_/g, " ")}. ${off ? "Hidden: click to show." : "Click to hide."} Shift-click to show only this kind.`}
+                  onClick={(e) => save(e.shiftKey ? LAND_USE.map((x) => x.id).filter((x) => x !== u.id)
+                    : off ? landUseHidden.filter((x) => x !== u.id) : [...landUseHidden, u.id])}>
+                  <i style={{ background: u.color }} />{u.label}
+                </button>
+              );
+            })}
+            {landUseHidden.length > 0 && <button className="link small" onClick={() => save([])}>Show all kinds</button>}
+          </div>
+        );
+      })()}
       {notes.length > 0 && <div className="key-notes small muted">{notes.join(" · ")}</div>}
     </div>
   );
