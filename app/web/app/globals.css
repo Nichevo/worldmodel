@@ -70,6 +70,9 @@
   --sg-forestry: #8a6d3b;
   --sg-made: #6b6964;
   --sg-transport: #c2413a;
+  --sg-chemicals: #a34d7a;
+  --sg-services: #2f8fb5;
+  --sg-everyday: #b0892a;
   --sg-nz: #111111;
   --good: #1b8a4b;
   --bad: #c0392b;
@@ -154,6 +157,9 @@
     --sg-forestry: #c39a5c;
     --sg-made: #a9a69e;
     --sg-transport: #e06a62;
+    --sg-chemicals: #d685b0;
+    --sg-services: #5fb8dc;
+    --sg-everyday: #d8b456;
     --sg-nz: #f2f2ef;
     --good: #3cc07a;
     --bad: #ec6b62;

@@ -1607,3 +1607,406 @@ sectors:
       - {title: "Strait of Hormuz closes", level: high, text: "The Gulf ships about half of traded sulfur; NZ superphosphate and world metal leaching would both be hit.", sectors: [fertilizer_p, copper]}
     jobs: "Small, mostly inside refineries and fertiliser plants."
     emissions: "Shared with oil and gas; burning sulfur gives acid rain if not captured."
+  electricity:
+    what: "Electricity made in power stations from coal, gas, water, the atom, wind and sunlight: about 30,000 TWh a year worldwide, and rising fastest of any energy."
+    why: "Cars, heating and industry are switching to electricity, and data centres for AI add more; how it is made decides much of the world's CO₂."
+    who: "China makes about a third of the world's electricity and builds most new solar and wind; the US is second, then India."
+    nz: "About 85% renewable: hydro (about 55-60%), geothermal (about 18%) and wind. In dry years with little rain the Huntly coal and gas station fills the gap and prices jump. Tiwai Point aluminium smelter uses about an eighth of all NZ power."
+    terms:
+      - {term: "TWh", text: "Terawatt hour: a billion kWh. New Zealand uses about 40 TWh a year."}
+      - {term: "kWh", text: "Kilowatt hour: one kilowatt for one hour, the unit on a power bill. A heat pump uses about 1 kWh an hour."}
+      - {term: "capacity factor", text: "How much a power station makes in a year compared with running flat out all year: nuclear about 90%, wind 30-45%, solar 10-25%."}
+      - {term: "baseload", text: "Power stations that run steadily day and night."}
+      - {term: "dry year", text: "A year when hydro lakes are low, so more gas and coal must be burned and prices rise."}
+      - {term: "spot price", text: "The wholesale price of electricity, set every half hour by the most expensive plant needed."}
+      - {term: "geothermal", text: "Power from steam and hot water underground, as around Taupō and Rotorua."}
+    scale:
+      - "An average New Zealand home uses about 7,000 kWh a year."
+      - "One big wind turbine (5 MW) makes enough for about 2,000 NZ homes."
+    price:
+      title: "What's in the price of a kWh on a New Zealand home power bill"
+      total: "at about 37 cents a kWh, fixed charges spread in"
+      parts:
+        - {name: "Making the power (generation)", value: "~13c", share: 36}
+        - {name: "Local lines company (distribution)", value: "~10c", share: 27}
+        - {name: "National grid (Transpower)", value: "~3.5c", share: 9}
+        - {name: "Retailer costs and margin", value: "~5c", share: 14}
+        - {name: "GST", value: "~4.8c", share: 13}
+        - {name: "Levies and metering", value: "~0.4c", share: 1}
+      note: "Shares follow the Electricity Authority's breakdown of an average bill; lines charges are higher in rural areas."
+      source: "Rough, from the Electricity Authority and MBIE's quarterly sales-based electricity cost data, 2025."
+    needs:
+      - {name: "Coal and gas", sector: coal}
+      - {name: "Uranium", sector: uranium}
+      - {name: "Wind turbines", sector: wind_turbines}
+      - {name: "Solar panels", sector: silicon_solar}
+      - {name: "Transformers and cables", sector: power_grid}
+    into:
+      - {name: "Aluminium smelting", sector: aluminium}
+      - {name: "Data centres", sector: digital}
+      - {name: "Electric cars", sector: cars}
+      - {name: "Green hydrogen", sector: hydrogen}
+      - {name: "Homes and businesses"}
+    whatif:
+      - {title: "A dry year in New Zealand", level: med, text: "Low hydro lakes push wholesale prices to several times normal; big users such as Tiwai Point and pulp mills may cut output, as in 2024.", sectors: [gas, coal, aluminium]}
+      - {title: "Tiwai Point closes", level: med, text: "About 13% of NZ power would be freed; prices could fall for a while, but the lower South Island grid would need new lines north.", sectors: [aluminium]}
+    jobs: "About 13 million in electricity worldwide, most of the new ones in solar."
+    emissions: "Power generation is the largest single source of CO₂, about 40% of energy CO₂, mostly from coal."
+  ports:
+    what: "Ports load and unload ships; most made goods travel in standard steel containers, about 860 million container moves a year."
+    why: "A blocked canal or a port strike in one place delays goods everywhere; container freight rates rose about tenfold in 2021."
+    who: "Seven of the ten busiest container ports are in China (Shanghai first); Singapore is second. Four lines (MSC, Maersk, CMA CGM, COSCO) carry over half of all containers."
+    nz: "About 99% of NZ trade by weight goes by sea. Tauranga is the biggest port, then Auckland and Lyttelton. NZ sits at the end of shipping routes, so fewer big ships call and freight costs more."
+    terms:
+      - {term: "TEU", text: "Twenty-foot equivalent unit: one standard 6-metre container. A 12-metre container counts as 2 TEU."}
+      - {term: "transshipment", text: "Moving a container from one ship to another at a hub port, such as Singapore, on its way somewhere else."}
+      - {term: "reefer", text: "A refrigerated container, used for NZ meat, fruit and dairy."}
+      - {term: "liner", text: "A ship on a regular timetabled route, like a bus route at sea."}
+    scale:
+      - "The biggest container ships carry over 24,000 TEU; a line of their boxes would stretch about 145 km."
+      - "A container from Shanghai to Auckland normally costs a few thousand US dollars to ship."
+    needs:
+      - {name: "Container ships", sector: ships}
+      - {name: "Cranes and machines", sector: machinery}
+      - {name: "Diesel and fuel oil", sector: oil}
+      - {name: "Steel for containers", sector: steel}
+    into:
+      - {name: "Dairy exports", sector: dairy}
+      - {name: "Logs", sector: forestry}
+      - {name: "Fruit", sector: fruit}
+      - {name: "Imported cars and goods", sector: cars}
+    whatif:
+      - {title: "Red Sea or Suez Canal closes", level: med, text: "Ships go around Africa, adding about 10 days; rates rose sharply in 2024. NZ is affected through costlier and later imports from Europe."}
+      - {title: "Strike or crash at a NZ port", level: med, text: "With few big ports, one closing can hold up exports such as kiwifruit and meat for weeks.", sectors: [fruit, beef]}
+    jobs: "Millions in ports, shipping lines and freight forwarding."
+    emissions: "Shipping makes about 3% of world CO₂; the industry aims for net zero around 2050."
+  tourism:
+    what: "Travel for holidays, visiting family and business: about 1.4 billion international trips a year, plus many more at home."
+    why: "Tourism earns more foreign money for many countries than any goods, and it collapsed in 2020 when borders closed."
+    who: "France, Spain and the US get the most visitors; the US earns the most from them."
+    nz: "Before 2020 international tourism earned about NZ$17 billion a year, roughly a fifth of exports, and about one in twelve jobs was tied to tourism. Australians are the biggest group of visitors, then Americans and Chinese."
+    terms:
+      - {term: "tourism receipts", text: "What foreign visitors spend in a country, counted as an export."}
+      - {term: "visitor levy", text: "A charge on foreign visitors; NZ's International Visitor Conservation and Tourism Levy is NZ$100 from late 2024."}
+      - {term: "overtourism", text: "So many visitors that places and locals are harmed."}
+    scale:
+      - "About 3.9 million international visitors came to New Zealand in 2019, close to one per resident."
+    needs:
+      - {name: "Airlines", sector: airlines}
+      - {name: "Jet fuel", sector: oil}
+      - {name: "Food and wine", sector: wine}
+    into:
+      - {name: "Hotels, cafés, tours and shops"}
+      - {name: "Foreign income for the country"}
+    whatif:
+      - {title: "Borders close again", level: high, text: "As in 2020-2022, visitors stop almost overnight; regions such as Queenstown lose most of their income.", sectors: [airlines]}
+      - {title: "Jet fuel price spike", level: med, text: "Long-haul fares to NZ rise, and NZ is a long way from most visitors.", sectors: [oil, airlines]}
+    jobs: "About 1 in 10 jobs worldwide (WTTC)."
+    emissions: "About 8% of world emissions, mostly from flights."
+  finance:
+    what: "Banks, insurers, stock markets, pension and investment funds, and payment networks: they move savings to borrowers and spread risk."
+    why: "When banks fail, everyone feels it: the 2008 crisis started in US housing loans and spread around the world."
+    who: "The US has the biggest stock markets and banks; China has the biggest banks by assets. London, New York, Singapore and Hong Kong are the main money centres."
+    nz: "Four Australian-owned banks (ANZ, ASB, BNZ, Westpac) hold about 85% of NZ bank lending; Kiwibank is the biggest NZ-owned bank. KiwiSaver holds over NZ$100 billion of savings."
+    terms:
+      - {term: "interest rate", text: "The price of borrowing money, as a percentage a year."}
+      - {term: "OCR", text: "Official Cash Rate: the Reserve Bank's interest rate that banks' rates follow."}
+      - {term: "market capitalisation", text: "What all of a company's shares are worth at today's share price; added up across a stock exchange, it is the market's size."}
+      - {term: "bond", text: "A loan to a government or company that can be bought and sold."}
+      - {term: "reinsurance", text: "Insurance bought by insurance companies, important for earthquake cover in NZ."}
+    scale:
+      - "All the world's listed companies together are worth about US$120 trillion."
+      - "The NZX is worth about NZ$180 billion; Apple alone is worth many times more."
+    needs:
+      - {name: "Software and data centres", sector: digital}
+      - {name: "Electricity", sector: electricity}
+    into:
+      - {name: "Loans for houses and farms"}
+      - {name: "Money for new mines and factories", sector: copper}
+      - {name: "Insurance"}
+    whatif:
+      - {title: "A big bank fails", level: high, text: "Credit dries up and spending falls; governments often rescue banks to stop panic, as in 2008."}
+      - {title: "A large earthquake in NZ", level: med, text: "Insurers lean on overseas reinsurers, as after Christchurch in 2010-2011; premiums rise for everyone."}
+    jobs: "Tens of millions worldwide; about 50,000 in NZ."
+    emissions: "Low directly, but banks decide which projects get money."
+  software:
+    what: "Programs, apps, cloud services and the people who build and run them, from accounting software to games to AI."
+    why: "Software is in almost every product and job now, and can be sold worldwide from anywhere with an internet connection."
+    who: "The US leads in big software firms; India, Ireland and Israel sell large amounts of IT services abroad (Ireland mostly through US firms' offices)."
+    nz: "Software is one of NZ's fastest-growing exports; Xero, Rocket Lab's software, and games studios such as Grinding Gear Games sell worldwide."
+    terms:
+      - {term: "SaaS", text: "Software as a service: software you rent and use over the internet instead of installing."}
+      - {term: "cloud", text: "Computers in someone else's data centre, rented over the internet."}
+      - {term: "ICT", text: "Information and communications technology: computers, phones, networks and software."}
+    needs:
+      - {name: "Data centres and the internet", sector: digital}
+      - {name: "Computers and chips", sector: electronics}
+      - {name: "Electricity", sector: electricity}
+    into:
+      - {name: "Banks and payments", sector: finance}
+      - {name: "Every business"}
+    whatif:
+      - {title: "A big cloud provider goes down", level: med, text: "Apps, shops and payment systems that rely on it stop for hours, as in the 2024 CrowdStrike outage."}
+      - {title: "Chip export limits widen", level: med, text: "AI software needs advanced chips made by a few firms; limits change who can build it.", sectors: [semiconductors]}
+    jobs: "Over 30 million software developers worldwide."
+    emissions: "Mostly from the electricity in data centres."
+  digital:
+    what: "The physical internet: data centres full of servers, undersea and land fibre cables, mobile towers and satellites."
+    why: "AI is causing a boom in data centres, which could use several percent of the world's electricity by 2030; a few cut cables can cut off whole countries."
+    who: "The US has about half of the world's data centre capacity; Amazon, Microsoft and Google run the biggest clouds. Over 500 undersea cables link the continents."
+    nz: "New Zealand's international traffic runs on a handful of undersea cables (Southern Cross, Hawaiki, Tasman Global Access). Microsoft, Amazon and others are building data centres here, attracted by renewable power."
+    terms:
+      - {term: "data centre", text: "A building full of servers, with its own power supply and cooling."}
+      - {term: "undersea cable", text: "A fibre optic cable on the seabed, about as thick as a garden hose, carrying data between countries."}
+      - {term: "hyperscaler", text: "A company that runs huge data centres for cloud services, such as Amazon, Microsoft and Google."}
+      - {term: "latency", text: "The delay for data to travel; about 1 ms per 200 km of fibre."}
+      - {term: "secure server", text: "A web server that uses encryption (the padlock in your browser); counted as a rough measure of a country's internet hosting."}
+    scale:
+      - "A big AI data centre can use as much electricity as 100,000 homes."
+      - "One fibre the width of a hair can carry many terabits a second."
+    needs:
+      - {name: "Electricity", sector: electricity}
+      - {name: "Chips and servers", sector: semiconductors}
+      - {name: "Copper and fibre cable", sector: copper}
+      - {name: "Water for cooling"}
+    into:
+      - {name: "Software and cloud services", sector: software}
+      - {name: "Banking and payments", sector: finance}
+      - {name: "Streaming, phones and AI"}
+    whatif:
+      - {title: "Undersea cables cut", level: high, text: "Tonga was cut off for weeks in 2022 after its one cable broke. NZ has several cables but repairs need special ships and take weeks."}
+      - {title: "Power shortage", level: med, text: "Data centres compete with homes and factories for power; some places now limit new ones.", sectors: [electricity]}
+    jobs: "Relatively few to run, many to build."
+    emissions: "About 1-1.5% of world electricity today, rising with AI."
+  education:
+    what: "Schools, universities, polytechnics and training, from early childhood to retraining at work."
+    why: "Skills decide what an economy can make and how well people are paid; international students also bring money into a country."
+    who: "China and India have the most university students; the US, UK, Canada and Australia take the most international students."
+    nz: "International education earned NZ about NZ$5 billion a year before 2020 and is recovering. NZ has eight universities and a merged polytechnic system being split again into regional ones."
+    terms:
+      - {term: "tertiary", text: "Education after secondary school: universities, polytechnics and trade training."}
+      - {term: "enrolment", text: "The number of students signed up for a course."}
+      - {term: "export education", text: "Education sold to foreign students; counted as a service export."}
+    needs:
+      - {name: "Teachers and buildings"}
+      - {name: "Software and the internet", sector: digital}
+    into:
+      - {name: "Every sector's workforce"}
+      - {name: "Research and new inventions"}
+    whatif:
+      - {title: "Visa rules tighten", level: med, text: "Fewer international students means less income for universities, which often cut jobs and courses."}
+    jobs: "Teachers are one of the largest groups of workers in most countries."
+    emissions: "Low; buildings and travel."
+  footwear:
+    what: "Shoes, boots and sandals of leather, rubber, plastics and fabric: about 24 billion pairs a year, roughly three per person."
+    why: "Shoemaking needs many hands, so it moves to where wages are low; it shows how factory jobs shift between countries."
+    who: "China makes over half of the world's shoes; India, Vietnam, Indonesia and Bangladesh follow. Vietnam is the biggest maker for Nike and Adidas."
+    nz: "Almost all shoes are imported, mostly from China and Vietnam. A few NZ brands design locally and make abroad."
+    terms:
+      - {term: "contract manufacturer", text: "A factory that makes products for a brand, which then sells them under its own name."}
+    scale:
+      - "A pair of trainers sold for NZ$200 may cost about NZ$30-40 to make."
+    needs:
+      - {name: "Rubber", sector: rubber}
+      - {name: "Leather", sector: beef}
+      - {name: "Synthetic fibres and plastics", sector: synthetic_fibres}
+    into:
+      - {name: "Shops and online stores"}
+    whatif:
+      - {title: "US tariffs on Vietnam and China", level: med, text: "Brands move factories again, to Indonesia, India or elsewhere; prices rise for a while."}
+    jobs: "Millions, mostly in Asia."
+    emissions: "About 1.4% of world emissions by some estimates, mostly from materials."
+  furniture:
+    what: "Chairs, sofas, tables, beds, cupboards and mattresses of wood, metal, foam and fabric."
+    why: "Furniture is bulky to ship, so much is flat-packed; it uses a lot of timber and foam."
+    who: "China makes over a third of the world's furniture; Vietnam, Poland, Italy and Germany are big exporters. IKEA is the largest seller."
+    nz: "NZ makes a good part of its own kitchens, cabinets and some furniture from NZ pine; a lot of finished furniture is imported from China and Southeast Asia."
+    terms:
+      - {term: "flat-pack", text: "Furniture sold in pieces in a flat box, put together at home; cheaper to ship."}
+      - {term: "MDF", text: "Medium-density fibreboard: wood fibres glued and pressed into sheets; made in NZ from pine."}
+    needs:
+      - {name: "Timber and fibreboard", sector: forestry}
+      - {name: "Steel", sector: steel}
+      - {name: "Foam and plastics", sector: plastics}
+    into:
+      - {name: "Homes, offices and hotels"}
+    whatif:
+      - {title: "Housing slowdown", level: low, text: "Fewer house moves and new builds mean fewer furniture sales."}
+    jobs: "Millions, many in small workshops."
+    emissions: "Mainly from materials and shipping."
+  toys_sports:
+    what: "Toys, dolls, puzzles, board games, game consoles, and gear for sports, fitness and fishing."
+    why: "Sales peak before Christmas, so factories and shipping plan months ahead; safety rules on small parts and chemicals are strict."
+    who: "China makes about 70-80% of the world's toys; LEGO, Mattel and Hasbro are the biggest toy companies."
+    nz: "Zuru, started in Cambridge, became one of the world's bigger toy makers (made in China). Most sports gear is imported."
+    terms:
+      - {term: "injection moulding", text: "Pushing melted plastic into a steel mould, the way most plastic toys and LEGO bricks are made."}
+    needs:
+      - {name: "Plastics", sector: plastics}
+      - {name: "Chips and electronics", sector: electronics}
+    into:
+      - {name: "Shops and online stores"}
+    whatif:
+      - {title: "Shipping delays before Christmas", level: low, text: "Toys stuck at sea in late spring arrive too late for the season."}
+    jobs: "Hundreds of thousands, mostly in China."
+    emissions: "Mainly from plastics."
+  beer_spirits:
+    what: "Beer brewed from malted barley, hops and water; spirits such as whisky, vodka and gin distilled from grain, grapes, cane or potatoes. About 190 billion litres of beer a year."
+    why: "Drinks are heavily taxed everywhere and big brands are global; climate change affects barley and hops."
+    who: "China, the US and Brazil brew the most beer; AB InBev and Heineken dominate. Scotland sells the most whisky abroad."
+    nz: "Lion (Kirin) and DB (Heineken) brew most beer; there are about 200 craft breweries. NZ hops from Nelson are prized abroad. Alcohol pays excise tax per litre of pure alcohol."
+    terms:
+      - {term: "malt", text: "Barley soaked so it starts to sprout, then dried; the sugar source for beer and whisky."}
+      - {term: "hops", text: "Flowers that give beer its bitterness and aroma; Nelson grows NZ's."}
+      - {term: "distilling", text: "Boiling a fermented drink and collecting the vapour to make it stronger."}
+    needs:
+      - {name: "Barley", sector: barley_feed}
+      - {name: "Glass bottles", sector: glass}
+      - {name: "Aluminium cans", sector: aluminium}
+    into:
+      - {name: "Pubs, shops and restaurants"}
+      - {name: "Spent grain for cattle feed", sector: barley_feed}
+    whatif:
+      - {title: "Barley harvest fails", level: low, text: "A drought in Europe or Australia raises malt prices and beer costs a little.", sectors: [barley_feed]}
+    jobs: "Millions in brewing, distilling and hospitality."
+    emissions: "Mainly from farming barley, glass bottles and refrigeration."
+  tobacco:
+    what: "Tobacco leaf grown, cured and made into cigarettes, cigars and loose tobacco; about 5.5 trillion cigarettes a year."
+    why: "Smoking kills about 8 million people a year (WHO). Taxes and rules are shrinking it in rich countries while it grows in parts of Asia and Africa."
+    who: "China grows over a third of the world's leaf and smokes about 40% of the world's cigarettes; Brazil exports the most leaf."
+    nz: "Smoking has fallen to about 7% of adults; vaping has risen. NZ grows no tobacco now and imports all of it."
+    terms:
+      - {term: "curing", text: "Drying tobacco leaves slowly with air, heat or fire so they keep and taste right."}
+    needs:
+      - {name: "Farmland and wood for curing", sector: forestry}
+      - {name: "Paper and filters"}
+    into:
+      - {name: "Cigarettes"}
+    whatif:
+      - {title: "Tax rise", level: low, text: "Higher excise cuts smoking, especially among young people, but can grow smuggling."}
+    jobs: "Millions of small farmers, mostly in Asia and Africa."
+    emissions: "Curing with firewood clears forest in some countries."
+  vegetables:
+    what: "Potatoes, onions, tomatoes, carrots, cabbages and every other vegetable, fresh or frozen, and nuts such as almonds and walnuts."
+    why: "Vegetables spoil fast, so most are grown near where they are eaten; prices swing with the weather."
+    who: "China grows about half of the world's vegetables; India is second. California grows about 80% of the world's almonds."
+    nz: "Onions and squash are exported to Asia and Europe; Canterbury and Hawke's Bay grow peas, beans and sweetcorn for freezing. Vegetable prices jumped after Cyclone Gabrielle in 2023."
+    terms:
+      - {term: "market garden", text: "A farm growing vegetables for sale, as at Pukekohe near Auckland."}
+      - {term: "processing grade", text: "Vegetables grown for freezing or canning rather than fresh sale."}
+    needs:
+      - {name: "Fertiliser", sector: fertilizer_n}
+      - {name: "Water and good soils"}
+      - {name: "Diesel and machinery", sector: machinery}
+    into:
+      - {name: "Supermarkets"}
+      - {name: "Frozen and canned food"}
+      - {name: "Chips and crisps"}
+    whatif:
+      - {title: "A cyclone or flood in a growing area", level: med, text: "As with Cyclone Gabrielle in 2023, local prices jump for months because fresh vegetables are hard to import quickly."}
+    jobs: "Hundreds of millions of farmers worldwide."
+    emissions: "Low per kilo compared with meat; glasshouses heated with gas are higher."
+  construction:
+    what: "The materials for buildings and roads: sand, gravel and crushed rock, concrete blocks, bricks and tiles, timber frames and joinery, and whole prefabricated buildings."
+    why: "Building is about a tenth of the world's economy; sand is the most-used raw material after water, about 50 billion tonnes a year."
+    who: "China builds the most by far and uses about half the world's cement; India is second. Most sand and gravel is dug near where it is used."
+    nz: "Housing costs are high partly because materials cost more than in Australia; Fletcher Building makes much of the plasterboard and cement. Pine framing, trusses and prefab homes are made locally."
+    terms:
+      - {term: "aggregate", text: "Sand, gravel and crushed rock mixed into concrete and laid under roads."}
+      - {term: "prefab", text: "Prefabricated: parts or whole rooms built in a factory and put together on site."}
+      - {term: "joinery", text: "Doors, window frames, stairs and other made timber parts of a building."}
+      - {term: "consent", text: "Council approval needed before building in NZ."}
+    scale:
+      - "A new three-bedroom house uses about 100-150 tonnes of materials, most of it concrete and aggregate."
+    needs:
+      - {name: "Cement", sector: cement}
+      - {name: "Steel", sector: steel}
+      - {name: "Timber", sector: forestry}
+      - {name: "Glass", sector: glass}
+    into:
+      - {name: "Houses and offices"}
+      - {name: "Roads, bridges and dams"}
+    whatif:
+      - {title: "Plasterboard shortage", level: med, text: "In 2022 NZ ran short of plasterboard, mostly made by one firm; building slowed until imports were allowed in."}
+      - {title: "Sand runs short", level: low, text: "River and beach sand is being dug faster than it is replaced in parts of Asia, with damage to rivers and coasts."}
+    jobs: "About 7% of jobs worldwide; about 1 in 10 in NZ."
+    emissions: "Buildings and construction are about 37% of energy-related CO₂, counting cement, steel and the energy buildings use."
+  salt:
+    what: "Salt from seawater dried in the sun, from rock salt mines, and from brine pumped out of the ground; about 290 million tonnes a year."
+    why: "Most salt is not for food: it is split into chlorine and caustic soda, or made into soda ash for glass, and spread on icy roads."
+    who: "China and the US make the most; India, Germany and Australia follow. Australia exports sea salt to Asia's chemical plants."
+    nz: "Dominion Salt makes solar salt at Lake Grassmere in Marlborough and imports the rest, mostly from Australia."
+    terms:
+      - {term: "solar salt", text: "Salt made by letting sun and wind evaporate seawater in shallow ponds."}
+      - {term: "brine", text: "Very salty water, pumped from underground or made by dissolving salt."}
+      - {term: "chlor-alkali", text: "Splitting salt water by electricity into chlorine, caustic soda and hydrogen."}
+    needs:
+      - {name: "Sun and wind, or electricity"}
+    into:
+      - {name: "Chlorine and caustic soda", sector: chemicals}
+      - {name: "Soda ash for glass", sector: glass}
+      - {name: "Food and dairy processing", sector: dairy}
+      - {name: "Road de-icing"}
+    whatif:
+      - {title: "A wet summer in Marlborough", level: low, text: "Less salt dries at Lake Grassmere, so NZ imports more."}
+    jobs: "Small."
+    emissions: "Low for solar salt; higher where brine is boiled with gas."
+  boron:
+    what: "Boron comes from borate minerals dug from dry lake beds; it goes into glass fibre, heat-proof glass, ceramics, fertiliser and strong magnets."
+    why: "Few places have it: Turkey has most of the world's reserves, which gives one country a lot of control."
+    who: "Turkey (Eti Maden) produces over half; the US (California), Chile and Argentina follow."
+    nz: "NZ imports all its boron, mostly as a trace fertiliser for crops and pasture and in glass fibre insulation."
+    terms:
+      - {term: "borate", text: "A mineral or salt containing boron, such as borax."}
+      - {term: "borosilicate glass", text: "Glass with boron that doesn't crack when heated, used for lab ware and oven dishes."}
+    needs:
+      - {name: "Sulfuric acid for refining", sector: sulfur}
+    into:
+      - {name: "Glass fibre and insulation", sector: glass}
+      - {name: "Fertiliser", sector: fertilizer_p}
+      - {name: "Magnets for motors", sector: rare_earths}
+    whatif:
+      - {title: "Turkey limits exports", level: med, text: "With over half of supply in one country, glass fibre and fertiliser makers would scramble for US and South American borates."}
+    jobs: "Small."
+    emissions: "Low."
+  industrial_gases:
+    what: "Oxygen, nitrogen and argon separated from air, plus carbon dioxide and hydrogen, delivered by pipe, tanker or cylinder."
+    why: "Hospitals need oxygen, steelmaking and chip fabs use huge amounts, and food and drink need nitrogen and CO₂; shortages show up fast, as in 2020-2021."
+    who: "Linde, Air Liquide and Air Products hold most of the world market; most gas is made next to the factory that uses it."
+    nz: "BOC (Linde) is the main supplier. Food-grade CO₂ came largely from the Marsden Point refinery until it closed in 2022, then from Taranaki gas fields; supply has been tight since."
+    terms:
+      - {term: "air separation", text: "Cooling air until it turns liquid, then boiling off nitrogen, oxygen and argon one by one."}
+      - {term: "cryogenic", text: "Very cold; liquid nitrogen is −196 °C."}
+    needs:
+      - {name: "Electricity", sector: electricity}
+      - {name: "Natural gas (for CO₂ and hydrogen)", sector: gas}
+    into:
+      - {name: "Steelmaking", sector: steel}
+      - {name: "Chip fabs", sector: semiconductors}
+      - {name: "Hospitals", sector: medical_devices}
+      - {name: "Drinks and food packaging", sector: beer_spirits}
+    whatif:
+      - {title: "CO₂ supply stops in NZ", level: med, text: "Fizzy drinks, beer, meat packing and some hospital uses run short within weeks, as nearly happened in 2023.", sectors: [gas, beer_spirits]}
+    jobs: "Small for its importance."
+    emissions: "Mainly from the electricity used to separate air."
+  synthetic_fibres:
+    what: "Polyester, nylon, acrylic and other fibres spun from oil-based plastics; about two thirds of all textile fibre, more than cotton."
+    why: "Cheap polyester made fast fashion possible; washing it sheds microplastics."
+    who: "China makes about 70% of the world's synthetic fibre; India, Taiwan, Indonesia and Thailand follow."
+    nz: "NZ makes almost none and imports synthetic fabrics and clothing; NZ wool competes with them for carpets and outdoor clothing."
+    terms:
+      - {term: "polyester", text: "The most common fibre in the world, made from PET plastic, the same as drink bottles."}
+      - {term: "filament", text: "One long continuous fibre, as opposed to short staple fibres twisted together."}
+      - {term: "microplastics", text: "Tiny pieces of plastic, including fibres shed in the wash, found in water and soil."}
+    needs:
+      - {name: "Oil and naphtha", sector: oil}
+      - {name: "Plastics (PET and nylon)", sector: plastics}
+      - {name: "Chemicals", sector: chemicals}
+    into:
+      - {name: "Clothing and shoes", sector: footwear}
+      - {name: "Carpets, ropes and seat belts"}
+      - {name: "Tyre cord", sector: rubber}
+    whatif:
+      - {title: "Oil price spike", level: med, text: "Polyester follows oil prices, so clothing costs rise; wool and cotton become more competitive.", sectors: [oil, cotton, sheep]}
+    jobs: "Millions, mostly in China and South Asia."
+    emissions: "Polyester makes about 3-5 kg CO₂ per kg, higher than cotton per kilo but lower than wool."

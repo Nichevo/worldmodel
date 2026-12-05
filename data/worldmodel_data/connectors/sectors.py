@@ -101,7 +101,7 @@ BACI_SPECIAL = {"490": "TWN", "S19": "TWN"}  # "Other Asia, nes" is Taiwan
 
 class BACI(Connector):
     source_id = "baci"
-    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: LPG split from natural gas, and the December 2026 sectors (power grid, chemicals, hydrogen, more minerals)
+    stage_version = 5  # 2: the sectors added in version 4; 3: market concentration; 4: LPG split from natural gas, and the December 2026 sectors (power grid, chemicals, hydrogen, more minerals); 5: everyday goods, building materials, salt, boron, gases, synthetic fibres, power and containers
     switch = "sectors_trade_fetch"
     fetch_every_days = 120
 
@@ -365,7 +365,7 @@ def to_tonnes(unit: str) -> float:
 
 class USGSMinerals(Connector):
     source_id = "usgs_mcs"
-    stage_version = 4  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur
+    stage_version = 5  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur; 5: salt and boron
     fetch_every_days = 120
     SEARCH = "https://www.sciencebase.gov/catalog/items?q=%22Mineral+Commodity+Summaries%22+world+data&format=json&max=10&fields=title,files"
 
@@ -451,7 +451,7 @@ def usgs_rows(table: list[list], rows: Rows, found: set[str]) -> None:
 
 class WorldMiningData(Connector):
     source_id = "wmd"
-    stage_version = 3  # 2: the sectors added in version 4; 3: market concentration
+    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: salt and boron
     fetch_every_days = 120
     keeps_files = True
     URL = "https://www.world-mining-data.info/wmd/downloads/XLS/6.4.%20Production_of_Mineral_Raw_Materials_of_individual_Countries_by_Minerals.xlsx"
@@ -555,7 +555,7 @@ class FAOSTAT(Connector):
     source_id = "faostat"
     # 3: production in tonnes only (eggs also come as counts); 4: forestry in cubic metres again (3 dropped it);
     # 5: land use, live animals, dairy cows, area harvested and nitrogen per hectare (version 4, PR 6)
-    stage_version = 8  # 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
+    stage_version = 9  # 9: beer, tobacco leaf and potatoes; 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
     # totals (the world has about 13 billion hectares of land; the old upper bound of 2 billion fitted one country only)
     fetch_version = 3  # 2: the land use file; 3: the land cover file
     fetch_every_days = 90

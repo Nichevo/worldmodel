@@ -333,3 +333,15 @@ def test_fuel_stages_have_a_balance(client):
     diesel = next(s for s in oil["stages"] if s["id"] == "diesel")
     assert "fuel" in diesel and set(diesel["fuel"]) >= {"use", "imports", "exports", "country"}
     assert "fuel" not in next(s for s in oil["stages"] if s["id"] == "crude_oil")
+
+
+def test_new_service_and_everyday_sector_pages_open(client):
+    for sid in ("electricity", "ports", "tourism", "finance", "software", "digital", "education", "footwear",
+                "furniture", "toys_sports", "beer_spirits", "tobacco", "vegetables", "construction", "salt",
+                "boron", "industrial_gases", "synthetic_fibres"):
+        r = client.get(f"/api/v1/sectors/{sid}")
+        assert r.status_code == 200, sid
+        d = r.json()
+        assert d["explain"]["what"] and d["routes"] and d["nav"]
+    groups = client.get("/api/v1/sectors").json()["groups"]
+    assert groups["services"] == "Services and digital"

@@ -308,3 +308,21 @@ def test_worldsteel_fills_in_every_listed_country(con):
     assert value(con, "AUT", "sp_crude_steel", "2024-01-01", source="worldsteel") == 7_000_000  # second country on a line
     assert value(con, "AUS", "steel_eaf_share", "2024-01-01") == pytest.approx(27.8)
     assert value(con, "NZL", "steel_eaf_share", "2024-01-01") == 0
+
+
+def test_services_everyday_and_material_sectors():
+    groups = sec.groups()
+    assert groups["services"] and groups["everyday"] and groups["transport"] == "Transport"
+    for sid, at in [("electricity", "electricity"), ("ports", "container_ports"), ("tourism", "tourists"),
+                    ("finance", "stock_markets"), ("software", "ict_services"), ("digital", "secure_servers"),
+                    ("education", "tertiary_students"), ("footwear", "footwear"), ("furniture", "furniture"),
+                    ("toys_sports", "toys"), ("beer_spirits", "beer"), ("tobacco", "tobacco_leaf"),
+                    ("vegetables", "vegetables"), ("construction", "prefab_buildings"), ("salt", "salt"),
+                    ("boron", "boron_minerals"), ("industrial_gases", "industrial_gases"),
+                    ("synthetic_fibres", "synthetic_filament")]:
+        assert sec.routes(sid)[0]["at"] == at and sec.explain(sid)["what"]
+    assert sec.production_indicator(sec.stage("solar_power")[1]) == "solar_electricity"
+    assert sec.stage_unit(sec.stage("tourism_spending")[1]) == "US$"
+    assert sec.hs_stage("271600") == "electricity" and sec.hs_stage("640399") == "footwear"
+    assert sec.hs_stage("550320") == "synthetic_staple" and sec.hs_stage("280440") == "industrial_gases"
+    assert sec.explain("electricity")["price"]["parts"]
