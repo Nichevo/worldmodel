@@ -4006,3 +4006,1230 @@ titanium/metal:
     - {name: "Hydrogen-assisted magnesium reduction", aka: "HAMR", ready: demo, line: "Make titanium powder straight from titanium oxide using magnesium and hydrogen, skipping the chloride step.", promise: "Much cheaper and lower-CO₂ titanium, made outside China and Russia.", catch: "Scaling up; powder quality for aircraft.", who: "IperionX (Virginia, US)"}
     - {name: "Electrolysis of titanium oxide", aka: "FFC Cambridge", ready: pilot, line: "Pull the oxygen out of titanium oxide in a molten salt cell with electricity.", promise: "One step instead of many.", catch: "Slow; has stayed at pilot size for years.", who: "Metalysis (UK)"}
   sources: USGS; IperionX and Metalysis reports; Roskill summaries.
+
+# ----------------------------------------------------------------------------- made goods
+cars:
+  at: cars
+  verb: power
+  title: Ways of powering new cars
+  summary: >-
+    Car factories now build three kinds of car on often the same lines: petrol and diesel cars,
+    hybrids that add a small battery and motor, and plug-in and battery electric cars. Electric
+    cars take more CO₂ and minerals to build because of the battery, but far less to run,
+    especially on clean power. China makes about a third of the world's cars and most electric ones.
+  per: mid-size car
+  result: {name: New cars, note: ""}
+  needs: {build: CO₂ to build, life: CO₂ over its life, minerals: Battery minerals, cost: Price to buy, run: Cost to run}
+  list:
+    - id: ice
+      name: Petrol and diesel
+      aka: internal combustion
+      colour: 3
+      line: An engine burns fuel; about 2,000 moving parts in the drivetrain.
+      share: "~65%"
+      share_of: of new cars (2025)
+      needs:
+        build: {rate: 2, say: lowest, num: "~6–8 t CO₂"}
+        life: {rate: 5, say: highest, num: "~40–50 t CO₂ over 200,000 km"}
+        minerals: {rate: 1, say: little, num: ""}
+        cost: {rate: 2, say: "cheapest to buy outside China", num: ""}
+        run: {rate: 5, say: highest, num: ""}
+      good: ["Cheap, quick to refuel", "Huge supplier base"]
+      bad: ["Most CO₂ and fuel", "Engine plants shrinking"]
+      end: result
+      steps:
+        - {name: Engine and gearbox, note: castings and machining}
+        - {name: Body and paint, note: steel and aluminium}
+        - {name: Assembly, note: "~20 hours a car"}
+    - id: hybrid
+      name: Hybrid
+      aka: full and mild hybrids
+      colour: 2
+      line: A petrol engine plus a small battery and electric motor that recovers braking energy.
+      share: "~10%"
+      share_of: of new cars
+      needs:
+        build: {rate: 2, say: "a little more", num: ""}
+        life: {rate: 3, say: "about a quarter to a third less", num: ""}
+        minerals: {rate: 2, say: "small battery", num: "~1–2 kWh"}
+        cost: {rate: 3, say: a bit more, num: ""}
+        run: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "Japan (Toyota leads), the US, Europe"
+      good: ["Less fuel with no charging"]
+      bad: ["Still burns petrol"]
+      end: result
+      steps:
+        - {name: Engine, note: smaller}
+        - {name: Hybrid unit, note: motor and battery}
+        - {name: Assembly}
+    - id: ev
+      name: Battery electric and plug-in
+      aka: BEV and PHEV
+      colour: 1
+      line: A battery of 40–100 kWh and electric motors; plug-ins add a small engine.
+      share: "~25%"
+      share_of: of new cars (about half in China)
+      needs:
+        build: {rate: 4, say: "higher: the battery", num: "~10–15 t CO₂"}
+        life: {rate: 1, say: "lowest, much lower on clean power", num: "~15–25 t CO₂", tone: good}
+        minerals: {rate: 5, say: "lithium, nickel, graphite, copper", num: ""}
+        cost: {rate: 3, say: "cheaper than petrol in China, dearer elsewhere", num: ""}
+        run: {rate: 1, say: lowest, num: "", tone: good}
+      facts:
+        where: "China (about two thirds of EVs), Europe, the US"
+      good: ["Far less CO₂ over its life", "Cheap to run"]
+      bad: ["Battery minerals mostly refined in China", "Charging"]
+      end: result
+      steps:
+        - {name: Battery pack, note: cells and modules}
+        - {name: Motor and electronics, note: "rare-earth magnets in most"}
+        - {name: Assembly, note: "fewer parts"}
+  countries:
+    title: "What kind of new cars each country buys"
+    year: 2025
+    parts: [{name: Petrol and diesel, colour: 3}, {name: Hybrid, colour: 2}, {name: "Electric and plug-in", colour: 1}]
+    world: [65, 10, 25]
+    rows:
+      - {c: CHN, split: [45, 5, 50], note: "half of new cars electric or plug-in"}
+      - {c: USA, split: [78, 13, 9]}
+      - {c: JPN, split: [42, 55, 3], note: "hybrids lead"}
+      - {c: NOR, split: [2, 3, 95], note: "almost all electric"}
+      - {c: IND, split: [93, 3, 4]}
+    source: "Very rough shares of new car sales from IEA Global EV Outlook and national data; hand-checked."
+  why:
+    - {title: China's lead, text: "Chinese brands such as BYD make cheap electric cars and now export more cars than any other country."}
+    - {title: Tariffs, text: "The US, Canada and the EU put tariffs on Chinese electric cars in 2024."}
+  research:
+    - {name: "Solid-state batteries", ready: pilot, line: "Batteries with a solid electrolyte instead of liquid.", promise: "More range, faster charging and less fire risk.", catch: "Hard to make at scale; costly.", who: "Toyota, Samsung SDI, QuantumScape, CATL; first cars promised around 2027–28"}
+    - {name: "Giant castings", aka: "gigacasting", ready: early, line: "Cast big parts of the car body in one piece instead of welding dozens of parts.", promise: "Fewer parts, cheaper factories.", catch: "Costly to repair after a crash.", who: "Tesla, Xiaomi, Volvo, Toyota"}
+    - {name: "Sodium-ion car batteries", ready: early, line: "Batteries with sodium instead of lithium.", promise: "No lithium, cobalt or nickel; good in the cold.", catch: "Less range.", who: "CATL, BYD"}
+  sources: IEA Global EV Outlook; OICA; ICCT life-cycle studies.
+
+ev_batteries:
+  at: battery_cells
+  title: Ways of making battery cells
+  summary: >-
+    Battery cells are made by coating metal foils with cathode and anode powders, rolling or
+    stacking them with a separator, filling them with liquid electrolyte, and charging them
+    slowly for the first time. The big choice is the cathode chemistry: cheap, safe LFP (iron
+    phosphate), now used in about half of electric cars, or higher-range nickel-based NMC.
+    China makes about four fifths of the world's cells.
+  per: kWh of battery
+  result: {name: Battery cells, note: then packs}
+  then: {name: Cars and grid storage, note: ""}
+  needs: {range: Energy per kg, cost: Cost, minerals: Scarce minerals, safety: Fire risk, cold: Cold weather}
+  list:
+    - id: lfp
+      name: LFP
+      aka: lithium iron phosphate
+      colour: 1
+      line: Cathode of iron phosphate with lithium, no nickel or cobalt.
+      share: "~50%"
+      share_of: of electric car batteries (more for storage)
+      needs:
+        range: {rate: 3, say: lower, num: "~160–200 Wh/kg cells"}
+        cost: {rate: 1, say: lowest, num: "~US$50–60 per kWh cells in China", tone: good}
+        minerals: {rate: 1, say: "only lithium", num: "", tone: good}
+        safety: {rate: 1, say: lowest, num: "", tone: good}
+        cold: {rate: 4, say: weaker in the cold, num: ""}
+      facts:
+        where: "China (CATL, BYD) almost entirely"
+      good: ["Cheap and long-lasting", "No nickel or cobalt", "Safer"]
+      bad: ["Less range per kg", "Almost all made in China"]
+      end: result
+      steps:
+        - {name: Coat electrodes, note: "slurry on foil, dried"}
+        - {name: Stack or wind, note: with separator}
+        - {name: Fill and form, note: "electrolyte, first charge", what: "Cells are filled with electrolyte, sealed and slowly charged for the first time, then aged for weeks to check them."}
+    - id: nmc
+      name: NMC and NCA
+      aka: nickel-manganese-cobalt
+      colour: 2
+      line: Nickel-rich cathode for more energy per kg.
+      share: "~45%"
+      share_of: of electric car batteries
+      needs:
+        range: {rate: 5, say: highest, num: "~250–300 Wh/kg cells"}
+        cost: {rate: 3, say: higher, num: ""}
+        minerals: {rate: 5, say: "nickel, cobalt, manganese", num: ""}
+        safety: {rate: 3, say: more fire risk, num: ""}
+        cold: {rate: 2, say: better, num: ""}
+      facts:
+        where: "China, Korea (LG, Samsung SDI, SK On), Japan (Panasonic)"
+      good: ["Most range"]
+      bad: ["Costlier", "Cobalt and nickel supply worries"]
+      end: result
+      steps:
+        - {name: Coat electrodes}
+        - {name: Stack or wind}
+        - {name: Fill and form}
+    - id: sodium
+      name: Sodium-ion
+      colour: 3
+      line: Sodium instead of lithium; no lithium, cobalt or nickel at all.
+      share: "<1%"
+      share_of: of batteries, starting
+      needs:
+        range: {rate: 2, say: lowest, num: "~140–175 Wh/kg cells"}
+        cost: {rate: 2, say: "could be lowest", num: ""}
+        minerals: {rate: 0, say: "none scarce", num: "", tone: good}
+        safety: {rate: 1, say: low, num: ""}
+        cold: {rate: 1, say: best, num: "", tone: good}
+      facts:
+        where: "China (CATL, BYD, HiNa)"
+      good: ["No lithium", "Good in the cold"]
+      bad: ["Less energy"]
+      end: result
+      steps:
+        - {name: Coat electrodes, note: "hard carbon anode"}
+        - {name: Stack or wind}
+        - {name: Fill and form}
+  why:
+    - {title: China's lead, text: "China makes about four fifths of cells and almost all LFP cathode material."}
+    - {title: Prices fell, text: "Pack prices fell about 20% in 2024 to around US$115 per kWh worldwide (BloombergNEF), lower in China."}
+  research:
+    - {name: "Solid-state", ready: pilot, line: "A solid electrolyte, often with a lithium-metal anode.", promise: "More energy and less fire risk.", catch: "Making thin solid layers cheaply.", who: "Toyota, Samsung SDI, QuantumScape, Factorial, CATL"}
+    - {name: "Dry electrode coating", ready: demo, line: "Press electrode powder onto foil without solvent and long drying ovens.", promise: "Smaller, cheaper, lower-energy factories.", catch: "Hard to get even coatings at speed.", who: "Tesla, LG, start-ups"}
+    - {name: "LMFP", aka: "manganese-rich LFP", ready: early, line: "Add manganese to LFP for more energy per kg.", promise: "LFP's low cost with more range.", catch: "Shorter life in some versions.", who: "CATL, Gotion"}
+  sources: IEA Global EV Outlook; BloombergNEF battery price survey; Benchmark Mineral Intelligence summaries.
+
+medicines:
+  at: medicines
+  title: Ways of making medicines
+  summary: >-
+    Most medicines are small molecules made by chemistry: a chain of reactions builds the active
+    ingredient, which is then pressed into tablets or filled into vials. A growing share by value
+    are biologics such as antibodies and insulin, grown in living cells in steel tanks and purified.
+    India and China make most of the world's active ingredients for generic medicines.
+  per: medicine
+  result: {name: Medicines, note: packaged}
+  needs: {cost: Cost, time: Time to make, skill: Hard to copy, cold: Cold chain}
+  list:
+    - id: chemical
+      name: Chemical synthesis
+      aka: small molecules
+      colour: 1
+      line: Build the active ingredient in reactors through several chemical steps, then make tablets.
+      share: "~90%"
+      share_of: of doses; about 60% of sales
+      needs:
+        cost: {rate: 1, say: "low for generics", num: "", tone: good}
+        time: {rate: 2, say: weeks, num: ""}
+        skill: {rate: 2, say: "easy to copy once patents end", num: ""}
+        cold: {rate: 1, say: "rarely needed", num: ""}
+      facts:
+        where: "Active ingredients: India and China; finished: everywhere"
+      good: ["Cheap generics", "Stable tablets"]
+      bad: ["Concentrated supply of ingredients"]
+      end: result
+      steps:
+        - {name: Active ingredient, note: "reactions, purifying"}
+        - {name: Formulate, note: "tablets, capsules"}
+        - {name: Pack and test, note: quality checks}
+    - id: biologic
+      name: Biologics
+      aka: grown in living cells
+      colour: 2
+      line: Grow cells engineered to make the protein in steel bioreactors, then purify it.
+      share: "~10%"
+      share_of: of doses; about 40% of sales
+      needs:
+        cost: {rate: 5, say: high, num: ""}
+        time: {rate: 4, say: months, num: ""}
+        skill: {rate: 5, say: "hard to copy (biosimilars)", num: ""}
+        cold: {rate: 4, say: "usually needed", num: ""}
+      facts:
+        where: "US, Europe (Ireland, Switzerland, Germany), Korea (Samsung Biologics), Singapore"
+      good: ["Treats cancers and immune diseases"]
+      bad: ["Very costly to make and buy"]
+      end: result
+      steps:
+        - {name: Cell bank, note: engineered cells}
+        - {name: Bioreactor, note: "weeks, up to 20,000 L", what: "Cells grow in warm, stirred nutrient broth and release the protein."}
+        - {name: Purify, note: chromatography}
+        - {name: Fill, note: sterile vials}
+  why:
+    - {title: Shortages, text: "Antibiotic and cancer medicine shortages show how few plants make some ingredients."}
+    - {title: New Zealand, text: "Pharmac buys medicines for New Zealand; almost all are imported."}
+  research:
+    - {name: "Continuous manufacturing", ready: early, line: "Make medicines in a non-stop flow instead of big batches.", promise: "Smaller plants, faster, fewer errors.", catch: "Regulators and plants built for batches.", who: "Vertex, Eli Lilly, Pfizer, Janssen"}
+    - {name: "Cell and gene therapies", ready: early, line: "Treat patients with their own cells or with genes delivered by viruses.", promise: "One-off cures for some cancers and inherited diseases.", catch: "Often over US$1 million a patient; hard to make.", who: "Novartis, Gilead (Kite), Vertex"}
+  sources: IQVIA; FDA and EMA; OECD.
+
+medicines/vaccines:
+  at: vaccines_blood
+  title: Ways of making vaccines
+  summary: >-
+    Older vaccines are grown in eggs or in cell cultures and then killed or weakened. Protein
+    vaccines make just one piece of the germ in yeast or cells. mRNA vaccines give the body the
+    recipe to make that piece itself; they can be designed in days and made fast, but need cold
+    storage.
+  per: dose
+  result: {name: Vaccines, note: filled vials}
+  needs: {speed: Time to a new vaccine, cost: Cost, cold: Cold chain, scale: Easy to scale}
+  list:
+    - id: egg_cell
+      name: Eggs and cell culture
+      aka: inactivated and live attenuated
+      colour: 3
+      line: Grow the virus in hens' eggs or cells, then kill or weaken it.
+      share: most
+      share_of: of doses (flu, polio, measles)
+      needs:
+        speed: {rate: 5, say: "about 6 months for flu", num: ""}
+        cost: {rate: 1, say: low, num: ""}
+        cold: {rate: 2, say: fridge, num: ""}
+        scale: {rate: 3, say: "eggs limit flu", num: ""}
+      facts:
+        where: "India (Serum Institute: the most doses), Europe, the US, China"
+      good: ["Cheap, proven"]
+      bad: ["Slow to change"]
+      end: result
+      steps:
+        - {name: Grow, note: eggs or cells}
+        - {name: Inactivate, note: or weaken}
+        - {name: Fill, note: vials}
+    - id: protein
+      name: Protein vaccines
+      aka: subunit and recombinant
+      colour: 2
+      line: Make one protein of the germ in yeast, insect or mammal cells.
+      share: some
+      share_of: of doses (hepatitis B, HPV, shingles)
+      needs:
+        speed: {rate: 3, say: months, num: ""}
+        cost: {rate: 3, say: medium, num: ""}
+        cold: {rate: 2, say: fridge, num: ""}
+        scale: {rate: 3, say: medium, num: ""}
+      good: ["Very safe", "No live germ"]
+      bad: ["Often need boosters and adjuvants"]
+      end: result
+      steps:
+        - {name: Grow cells, note: yeast or insect}
+        - {name: Purify, note: protein}
+        - {name: Add adjuvant, note: and fill}
+    - id: mrna
+      name: mRNA
+      colour: 1
+      line: Make the genetic recipe in a test tube and wrap it in fat particles.
+      share: small
+      share_of: of doses since 2022
+      needs:
+        speed: {rate: 1, say: "weeks to a first batch", num: "", tone: good}
+        cost: {rate: 3, say: medium, num: ""}
+        cold: {rate: 5, say: "freezer for some", num: ""}
+        scale: {rate: 1, say: "fast to scale", num: "", tone: good}
+      facts:
+        where: "US, Germany; plants built in Australia, Canada, the UK, Rwanda"
+      good: ["Fastest to design and change"]
+      bad: ["Cold storage", "Public mistrust in places"]
+      end: result
+      steps:
+        - {name: DNA template}
+        - {name: mRNA in a tube, note: no cells}
+        - {name: Lipid wrap, note: and fill}
+  research:
+    - {name: "Self-amplifying mRNA", ready: early, line: "mRNA that copies itself in the body, so a smaller dose is needed.", promise: "Lower doses and longer protection.", catch: "New; few approvals.", who: "Arcturus and CSL (approved in Japan, 2023)"}
+    - {name: "Microneedle patches", ready: pilot, line: "A patch with tiny needles instead of a syringe.", promise: "No fridge or trained staff for some vaccines.", catch: "Making them cheaply at scale.", who: "Vaxxas (Australia), Micron Biomedical (US)"}
+  sources: WHO; Gavi; company reports.
+
+ships:
+  at: ships
+  verb: power
+  title: Ways of powering new ships
+  summary: >-
+    A cargo ship is built from steel blocks welded together in a dry dock, then fitted with
+    engines. The big change is fuel: most ships still burn heavy fuel oil, but a large share
+    of new orders can also run on LNG, and some on methanol or ammonia, as shipping tries to
+    cut its CO₂. China, Korea and Japan build over nine tenths of the world's ships.
+  per: large cargo ship
+  result: {name: Ships, note: ""}
+  needs: {ghg: Greenhouse gas, cost: Cost, fuel: Fuel available, space: Fuel tank space}
+  list:
+    - id: oil
+      name: Fuel oil
+      aka: heavy fuel oil and marine diesel
+      colour: 3
+      line: A big two-stroke diesel engine burning heavy fuel oil.
+      share: "~95%"
+      share_of: of the fleet
+      needs:
+        ghg: {rate: 4, say: high, num: ""}
+        cost: {rate: 1, say: lowest, num: ""}
+        fuel: {rate: 1, say: "every port", num: "", tone: good}
+        space: {rate: 1, say: smallest tanks, num: ""}
+      good: ["Cheap, fuel everywhere"]
+      bad: ["CO₂ and air pollution"]
+      end: result
+      steps:
+        - {name: Steel blocks, note: cut and welded}
+        - {name: Dry dock, note: blocks joined}
+        - {name: Engine and fit-out, note: "launch to delivery ~2–3 years"}
+    - id: lng
+      name: LNG dual fuel
+      colour: 2
+      line: Engines that burn LNG or fuel oil, with large insulated tanks.
+      share: "~40%"
+      share_of: of new orders by tonnage (2024)
+      needs:
+        ghg: {rate: 3, say: "lower, unless methane slips", num: ""}
+        cost: {rate: 3, say: higher, num: ""}
+        fuel: {rate: 2, say: "big ports", num: ""}
+        space: {rate: 3, say: bigger tanks, num: ""}
+      good: ["Less CO₂ and almost no sulfur"]
+      bad: ["Methane slip from engines"]
+      end: result
+      steps:
+        - {name: Hull, note: blocks}
+        - {name: LNG tanks, note: insulated}
+        - {name: Dual-fuel engine}
+    - id: methanol
+      name: Methanol and ammonia
+      colour: 1
+      line: Engines that run on methanol, or the first ones on ammonia; clean only if the fuel is made cleanly.
+      share: "~10%"
+      share_of: of new orders, mostly methanol
+      needs:
+        ghg: {rate: 1, say: "near zero with green fuel", num: "", tone: good}
+        cost: {rate: 5, say: "fuel two to four times dearer", num: ""}
+        fuel: {rate: 5, say: "very little green fuel yet", num: ""}
+        space: {rate: 4, say: "about twice the tank space", num: ""}
+      facts:
+        where: "Maersk's methanol ships (from 2023); first ammonia ships 2025–26"
+      good: ["Path to zero CO₂"]
+      bad: ["Fuel scarce and costly", "Ammonia is toxic"]
+      end: result
+      steps:
+        - {name: Hull, note: blocks}
+        - {name: Fuel tanks, note: larger}
+        - {name: Dual-fuel engine}
+  why:
+    - {title: Who builds, text: "China builds about half to two thirds of new ships by tonnage, Korea about a quarter, Japan about a tenth."}
+    - {title: Rules, text: "The IMO agreed in 2025 to a global fuel standard with a carbon price, but adoption was delayed."}
+  research:
+    - {name: "Wind-assisted ships", ready: early, line: "Rotor sails, wing sails or kites on cargo ships.", promise: "Cuts fuel by about 5–20%.", catch: "Deck space and port cranes.", who: "Anemoi, Norsepower, BAR Technologies"}
+    - {name: "Ammonia engines", ready: demo, line: "Two-stroke engines burning ammonia.", promise: "Zero-carbon fuel without the need for carbon.", catch: "Toxic; nitrous oxide emissions.", who: "MAN, WinGD, Wärtsilä; first vessels 2025–26"}
+    - {name: "Nuclear-powered cargo ships", ready: lab, line: "Small reactors to drive large ships.", promise: "No fuel for years.", catch: "Port rules, insurance, public trust.", who: "Studies in Korea, the UK, China and Norway"}
+  sources: UNCTAD Review of Maritime Transport; Clarksons summaries; DNV Alternative Fuels Insight.
+
+machinery:
+  at: machine_tools
+  title: Ways of shaping metal parts
+  summary: >-
+    Machine tools are the machines that make other machines. Most cut metal away (milling,
+    turning, grinding) under computer control. Others form metal by pressing and bending. A newer
+    way builds parts layer by layer by melting metal powder with lasers (3D printing). Japan,
+    Germany, China, Italy, Switzerland and Taiwan lead.
+  per: part
+  result: {name: Finished parts, note: ""}
+  needs: {waste: Material wasted, speed: Speed for many parts, shapes: Complex shapes, cost: Machine cost}
+  list:
+    - id: cutting
+      name: Cutting
+      aka: CNC milling, turning, grinding
+      colour: 1
+      line: Computer-controlled tools cut metal away from a solid block.
+      share: most
+      share_of: of machine tools
+      needs:
+        waste: {rate: 4, say: "chips of metal cut away", num: ""}
+        speed: {rate: 3, say: medium, num: ""}
+        shapes: {rate: 3, say: good, num: ""}
+        cost: {rate: 3, say: "US$50,000 to several million", num: ""}
+      facts:
+        where: "Japan (DMG Mori, Mazak, Okuma), Germany, China, Taiwan, Switzerland"
+      good: ["Precise, any metal"]
+      bad: ["Wastes material", "CNC controls from few makers (Fanuc, Siemens)"]
+      end: result
+      steps:
+        - {name: Block or bar}
+        - {name: CNC machine, note: cuts away}
+        - {name: Measure, note: to microns}
+    - id: forming
+      name: Pressing and forming
+      colour: 2
+      line: Presses stamp, bend or forge metal into shape.
+      share: some
+      share_of: of machine tools
+      needs:
+        waste: {rate: 2, say: little, num: ""}
+        speed: {rate: 1, say: "fastest for many parts", num: "", tone: good}
+        shapes: {rate: 2, say: "limited by the die", num: ""}
+        cost: {rate: 4, say: "costly dies", num: ""}
+      good: ["Very fast for car parts"]
+      bad: ["Dies cost a lot to change"]
+      end: result
+      steps:
+        - {name: Sheet or billet}
+        - {name: Press, note: with a die}
+    - id: additive
+      name: Metal 3D printing
+      aka: additive manufacturing
+      colour: 3
+      line: Lasers or electron beams melt metal powder layer by layer into a part.
+      share: small
+      share_of: of parts, growing
+      needs:
+        waste: {rate: 1, say: little, num: "", tone: good}
+        speed: {rate: 5, say: slow, num: ""}
+        shapes: {rate: 5, say: "shapes no other way can make", num: "", tone: good}
+        cost: {rate: 4, say: high, num: ""}
+      facts:
+        where: "Germany (EOS, Nikon SLM), the US, China"
+      good: ["Complex light parts", "Little waste"]
+      bad: ["Slow and costly per part"]
+      end: result
+      steps:
+        - {name: Powder, note: thin layer}
+        - {name: Laser, note: melts the pattern}
+        - {name: Finish, note: heat treat and machine}
+  research:
+    - {name: "Hybrid print-and-cut machines", ready: early, line: "One machine that adds metal and then machines it.", promise: "Repair and make parts in one set-up.", catch: "Costly; niche so far.", who: "DMG Mori, Mazak"}
+  sources: VDW and Gardner machine tool surveys; company reports.
+
+electronics:
+  at: phones
+  verb: assemble
+  title: Ways of making phones
+  summary: >-
+    A phone has over a thousand parts from hundreds of suppliers: chips from Taiwan and Korea,
+    screens from Korea and China, camera sensors from Japan. Most phones are put together by
+    contract assemblers such as Foxconn, mostly in China and increasingly in India and Vietnam.
+    Some brands, such as Samsung, assemble their own.
+  per: phone
+  result: {name: Phones, note: ""}
+  needs: {control: Brand control, cost: Cost, move: Easy to move country}
+  list:
+    - id: contract
+      name: Contract assembly
+      aka: EMS / ODM
+      colour: 1
+      line: Brands design the phone; giant contract factories buy parts and assemble it.
+      share: "~70%"
+      share_of: of phones
+      needs:
+        control: {rate: 3, say: medium, num: ""}
+        cost: {rate: 1, say: low, num: ""}
+        move: {rate: 3, say: "slow: years to move suppliers", num: ""}
+      facts:
+        where: "China (most), India (iPhones for export), Vietnam"
+      good: ["Huge scale and low cost"]
+      bad: ["Dependence on China's supplier network"]
+      end: result
+      steps:
+        - {name: Parts, note: hundreds of suppliers}
+        - {name: Board assembly, note: robots place chips}
+        - {name: Final assembly, note: by hand}
+        - {name: Test, note: and pack}
+    - id: own
+      name: Own factories
+      colour: 2
+      line: The brand runs its own assembly plants.
+      share: "~30%"
+      share_of: of phones
+      needs:
+        control: {rate: 5, say: high, num: ""}
+        cost: {rate: 2, say: low at big scale, num: ""}
+        move: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "Samsung (Vietnam, India), Xiaomi and Huawei (China)"
+      good: ["Control over quality"]
+      bad: ["Own capital tied up"]
+      end: result
+      steps:
+        - {name: Parts}
+        - {name: Assembly}
+        - {name: Test}
+  lists:
+    - title: Parts only a few can supply
+      items:
+        - {lead: Leading-edge chips, text: "TSMC (Taiwan)"}
+        - {lead: Memory, text: "Samsung, SK hynix (Korea), Micron (US)"}
+        - {lead: OLED screens, text: "Samsung Display, LG Display (Korea), BOE (China)"}
+        - {lead: Camera sensors, text: "Sony (Japan) about half"}
+  research:
+    - {name: "Robot final assembly", ready: early, line: "Robots doing the fiddly last steps now done by hand.", promise: "Assembly outside low-wage countries.", catch: "Phones change every year; robots are costly to retool.", who: "Apple and Foxconn, Chinese makers"}
+  sources: Counterpoint and IDC summaries; company reports.
+
+wind_turbines:
+  at: wind_turbines
+  title: Ways of building wind turbines
+  summary: >-
+    A wind turbine turns slow-spinning blades into electricity. Most use a gearbox to speed the
+    shaft up for a small generator. Others skip the gearbox with a large, slow generator full of
+    rare-earth magnets (direct drive), or use a small gearbox with a medium-speed generator.
+    China makes about two thirds of the world's turbines.
+  per: turbine
+  result: {name: Wind turbines, note: ""}
+  needs: {ree: Rare-earth magnets, upkeep: Upkeep, weight: Weight at the top, cost: Cost}
+  list:
+    - id: geared
+      name: Geared
+      aka: doubly-fed induction generator
+      colour: 2
+      line: A three-stage gearbox spins a small, fast generator.
+      share: "~55%"
+      share_of: of new turbines
+      needs:
+        ree: {rate: 1, say: "little or none", num: "", tone: good}
+        upkeep: {rate: 4, say: "gearbox failures", num: ""}
+        weight: {rate: 3, say: medium, num: ""}
+        cost: {rate: 1, say: low, num: ""}
+      facts:
+        where: "Onshore everywhere (Vestas, GE Vernova, Nordex, Envision)"
+      good: ["Cheap, few rare earths"]
+      bad: ["Gearboxes wear out"]
+      end: result
+      steps:
+        - {name: Blades, note: fibreglass}
+        - {name: Nacelle, note: gearbox and generator}
+        - {name: Tower, note: steel}
+    - id: medium
+      name: Medium-speed
+      aka: hybrid drive
+      colour: 3
+      line: A one- or two-stage gearbox with a medium-speed magnet generator.
+      share: "~25%"
+      share_of: of new turbines
+      needs:
+        ree: {rate: 3, say: some, num: ""}
+        upkeep: {rate: 3, say: medium, num: ""}
+        weight: {rate: 2, say: lighter, num: ""}
+        cost: {rate: 2, say: medium, num: ""}
+      facts:
+        where: "Offshore and large onshore (Vestas, Mingyang)"
+      good: ["Balance of size and reliability"]
+      bad: ["Still needs magnets"]
+      end: result
+      steps:
+        - {name: Blades}
+        - {name: Compact drive}
+        - {name: Tower}
+    - id: direct
+      name: Direct drive
+      aka: permanent magnet, no gearbox
+      colour: 1
+      line: The blades turn a large, slow generator with rare-earth magnets directly.
+      share: "~20%"
+      share_of: of new turbines; most offshore
+      needs:
+        ree: {rate: 5, say: "about 0.5–0.7 t of magnets per MW", num: ""}
+        upkeep: {rate: 1, say: "low: no gearbox", num: "", tone: good}
+        weight: {rate: 4, say: heavy, num: ""}
+        cost: {rate: 3, say: higher, num: ""}
+      facts:
+        where: "Offshore (Siemens Gamesa), China (Goldwind)"
+      good: ["Reliable offshore"]
+      bad: ["Rare earths from China"]
+      end: result
+      steps:
+        - {name: Blades}
+        - {name: Big generator, note: magnets}
+        - {name: Tower or foundation}
+  research:
+    - {name: "Floating offshore wind", ready: early, line: "Turbines on floating platforms anchored in deep water.", promise: "Opens deep coasts, including much of New Zealand's.", catch: "Costs about twice fixed offshore.", who: "Equinor (Hywind Tampen), Principle Power; projects in Japan, Korea, the UK"}
+    - {name: "Recyclable blades", ready: early, line: "Blade resins that can be dissolved so the fibres are recovered.", promise: "Blades no longer go to landfill.", catch: "Costs more.", who: "Siemens Gamesa, Vestas"}
+    - {name: "Superconducting generators", ready: pilot, line: "Generators with superconducting coils instead of magnets.", promise: "Lighter, no rare earths.", catch: "Cooling and reliability.", who: "Research projects in Europe and the US"}
+  sources: GWEC Global Wind Report; IEA; company reports.
+
+plastics:
+  at: plastics_primary
+  title: Ways of making plastic pellets
+  summary: >-
+    Almost all plastic is made new from oil and gas: ethylene and propylene are joined into long
+    chains in reactors and cut into pellets. Under a tenth comes from mechanical recycling, where
+    used plastic is sorted, washed and melted again. Plant-based and chemically recycled plastics
+    are about 1% each.
+  per: tonne of plastic
+  result: {name: Plastic pellets, note: ""}
+  then: {name: Plastic goods, note: ""}
+  needs: {ghg: Greenhouse gas, quality: Quality, cost: Cost, supply: Supply}
+  list:
+    - id: virgin
+      name: New from oil and gas
+      aka: virgin polymer
+      colour: 3
+      line: Join ethylene or propylene into polymer chains in reactors, add additives and pellet it.
+      share: "~90%"
+      share_of: of plastic
+      needs:
+        ghg: {rate: 4, say: "about 2–3 t CO₂ per tonne", num: ""}
+        quality: {rate: 5, say: "any grade, food safe", num: ""}
+        cost: {rate: 1, say: low, num: ""}
+        supply: {rate: 1, say: plentiful, num: ""}
+      facts:
+        where: "China, the US, the Middle East, Europe"
+      good: ["Cheap, consistent"]
+      bad: ["Fossil CO₂; plastic waste"]
+      end: result
+      steps:
+        - {name: Monomer, note: from crackers}
+        - {name: Reactor, note: polymerise}
+        - {name: Pellets, note: with additives}
+    - id: mechanical
+      name: Mechanical recycling
+      colour: 1
+      line: Sort, wash, shred and melt used plastic back into pellets.
+      share: "~9%"
+      share_of: of plastic
+      needs:
+        ghg: {rate: 1, say: low, num: "", tone: good}
+        quality: {rate: 3, say: "drops each time", num: ""}
+        cost: {rate: 2, say: "depends on oil prices", num: ""}
+        supply: {rate: 4, say: "collection and sorting limits it", num: ""}
+      facts:
+        where: "Bottles (PET) and milk bottles (HDPE) work best"
+      good: ["Much lower CO₂"]
+      bad: ["Quality falls each time", "Mixed and dirty plastic cannot be used"]
+      end: result
+      steps:
+        - {name: Collect and sort}
+        - {name: Wash and shred}
+        - {name: Melt and pellet}
+    - id: bio
+      name: Plant-based
+      aka: bio-based and biodegradable
+      colour: 2
+      line: Make plastic from sugarcane, corn or vegetable oils.
+      share: "~1%"
+      share_of: of plastic
+      needs:
+        ghg: {rate: 2, say: lower, num: ""}
+        quality: {rate: 3, say: "some grades", num: ""}
+        cost: {rate: 4, say: higher, num: ""}
+        supply: {rate: 3, say: "land and crops", num: ""}
+      facts:
+        where: "Brazil (Braskem), the US (NatureWorks PLA), Thailand"
+      good: ["Not from oil"]
+      bad: ["Costlier; uses farm land", "Biodegradable ones need special composting"]
+      end: result
+      steps:
+        - {name: Crop}
+        - {name: Ferment or convert}
+        - {name: Polymerise}
+  research:
+    - {name: "Enzyme recycling", ready: demo, line: "Enzymes break PET plastic back into its building blocks.", promise: "Recycles coloured and mixed PET to new quality.", catch: "Costs; first plant delayed.", who: "Carbios (France)"}
+    - {name: "Solvent purification", ready: early, line: "Dissolve used polypropylene, filter out dyes and smells, and recover clean plastic.", promise: "Near-new quality polypropylene.", catch: "Plant start-up problems.", who: "PureCycle (US)"}
+  sources: OECD Global Plastics Outlook; Plastics Europe; company reports.
+
+cement:
+  at: cement
+  title: Ways of making cement
+  summary: >-
+    Cement is made by baking limestone and clay at about 1,450 °C into clinker, then grinding it
+    with gypsum. Over half the CO₂ comes from the limestone itself, not the fuel, so the biggest
+    lever is using less clinker: replacing part of it with slag, fly ash or calcined clay.
+  per: tonne of cement
+  result: {name: Cement, note: ""}
+  then: {name: Concrete, note: ""}
+  needs: {ghg: Greenhouse gas, energy: Energy, supply: Supply of substitutes, strength: Early strength}
+  list:
+    - id: portland
+      name: Ordinary Portland
+      aka: dry kiln with preheater
+      colour: 3
+      line: Grind limestone and clay, bake them in a rotary kiln, and grind the clinker with a little gypsum.
+      share: "~60%"
+      share_of: of cement
+      needs:
+        ghg: {rate: 5, say: high, num: "~0.8–0.9 t CO₂/t"}
+        energy: {rate: 4, say: high, num: "~3.3 GJ/t clinker"}
+        supply: {rate: 1, say: "limestone is everywhere", num: ""}
+        strength: {rate: 1, say: "fast, strong", num: "", tone: good}
+      facts:
+        where: "Everywhere; China makes about half"
+      good: ["Proven, strong"]
+      bad: ["About 7% of world CO₂ from all cement"]
+      end: result
+      steps:
+        - {name: Quarry and mill, note: limestone and clay}
+        - {name: Kiln, note: "~1,450 °C", what: "In a long rotating kiln the limestone gives off CO₂ and fuses with clay into clinker nodules.", energy: "Coal, gas, waste tyres or plastics."}
+        - {name: Grind, note: with gypsum}
+    - id: blended
+      name: Blended cement
+      aka: slag, fly ash, calcined clay (LC3)
+      colour: 1
+      line: Replace a third to half of the clinker with slag, fly ash or clay baked at a lower heat.
+      share: "~40%"
+      share_of: of cement
+      needs:
+        ghg: {rate: 3, say: "up to 40% less", num: "~0.5–0.6 t CO₂/t", tone: good}
+        energy: {rate: 3, say: less, num: ""}
+        supply: {rate: 3, say: "slag and fly ash shrink as coal and blast furnaces close", num: ""}
+        strength: {rate: 3, say: "slower early strength", num: ""}
+      facts:
+        where: "Europe, India, Latin America"
+      good: ["Much less CO₂, often cheaper"]
+      bad: ["Builders and codes slow to accept", "Slag and fly ash running short"]
+      end: result
+      steps:
+        - {name: Clinker, note: less}
+        - {name: Substitute, note: "slag, ash or clay"}
+        - {name: Grind together}
+  why:
+    - {title: New Zealand, text: "Golden Bay Cement at Portland, Whangārei is New Zealand's only cement plant; it also burns waste tyres and wood."}
+    - {title: Hard to clean up, text: "Even with clean fuel, the limestone gives off CO₂, so deep cuts need capture or new binders."}
+  research:
+    - {name: "Carbon capture at cement plants", ready: early, line: "Catch the kiln's CO₂ and store it under the seabed.", promise: "Cuts most of a plant's CO₂.", catch: "Costly; needs storage nearby.", who: "Heidelberg Materials at Brevik, Norway (started 2025)"}
+    - {name: "Electrochemical cement", ready: pilot, line: "Make cement ingredients at room temperature with electricity, with no kiln.", promise: "No limestone CO₂ and no fuel.", catch: "Early stage; must match cement's strength and price.", who: "Sublime Systems (US)"}
+    - {name: "Storing CO₂ in concrete", ready: early, line: "Inject CO₂ into fresh concrete, where it turns into limestone.", promise: "Locks away some CO₂ and allows less cement.", catch: "Small amounts per tonne.", who: "CarbonCure (Canada)"}
+  sources: IEA Cement; GCCA; company reports.
+
+medical_devices:
+  at: medical_instruments
+  title: Ways of making medical devices
+  summary: >-
+    Medical devices range from syringes to scanners. Cheap single-use items are moulded from
+    plastic by the billion and sterilised, mostly with ethylene oxide gas. Implants and surgical
+    tools are machined from titanium and steel. Monitors, pumps and scanners are electronics.
+    All must pass strict approval.
+  per: device
+  result: {name: Medical devices, note: sterile and approved}
+  needs: {cost: Cost each, steril: Sterilising, approval: Approval needed}
+  list:
+    - id: moulded
+      name: Moulded single-use
+      aka: plastic injection moulding
+      colour: 1
+      line: Mould syringes, tubes and masks in clean rooms and sterilise them in sealed packs.
+      share: most
+      share_of: of items
+      needs:
+        cost: {rate: 1, say: cents to dollars, num: ""}
+        steril: {rate: 5, say: "ethylene oxide for about half", num: ""}
+        approval: {rate: 2, say: light, num: ""}
+      facts:
+        where: "China, Malaysia, Mexico, the US, Europe; New Zealand (Fisher & Paykel masks and tubes)"
+      good: ["Cheap, no cross-infection"]
+      bad: ["Plastic waste", "Sterilising plants are a bottleneck"]
+      end: result
+      steps:
+        - {name: Mould, note: clean room}
+        - {name: Pack, note: sealed}
+        - {name: Sterilise, note: gas or radiation}
+    - id: machined
+      name: Machined implants and tools
+      colour: 2
+      line: Machine hips, screws and surgical tools from titanium and steel, then finish and sterilise.
+      share: some
+      share_of: of value
+      needs:
+        cost: {rate: 4, say: high, num: ""}
+        steril: {rate: 3, say: steam or radiation, num: ""}
+        approval: {rate: 5, say: strict, num: ""}
+      facts:
+        where: "US, Switzerland, Germany, Ireland"
+      good: ["Long-lasting"]
+      bad: ["Costly, slow approval"]
+      end: result
+      steps:
+        - {name: Machine, note: CNC}
+        - {name: Finish, note: coat and polish}
+        - {name: Sterilise}
+    - id: electronic
+      name: Electronic devices
+      colour: 3
+      line: Monitors, pumps, breathing machines and scanners built like other electronics.
+      share: some
+      share_of: of value
+      needs:
+        cost: {rate: 5, say: "hundreds to millions", num: ""}
+        steril: {rate: 1, say: "cleaned, not sterilised", num: ""}
+        approval: {rate: 5, say: strict, num: ""}
+      facts:
+        where: "US, Germany, Japan, China, the Netherlands; New Zealand (Fisher & Paykel Healthcare)"
+      good: ["High value"]
+      bad: ["Chip shortages hit them"]
+      end: result
+      steps:
+        - {name: Electronics}
+        - {name: Assembly}
+        - {name: Test and certify}
+  research:
+    - {name: "3D-printed implants", ready: early, line: "Print implants shaped to each patient from titanium powder.", promise: "Better fit; porous surfaces bone grows into.", catch: "Approval and cost.", who: "Stryker, Johnson & Johnson, hospitals"}
+    - {name: "Alternatives to ethylene oxide", ready: pilot, line: "Sterilise with X-rays, electron beams or nitrogen dioxide instead of ethylene oxide gas.", promise: "Ethylene oxide causes cancer and plants face limits.", catch: "Not every material copes.", who: "Steris, Sotera; US FDA programme"}
+  sources: WHO; US FDA; company reports.
+
+defence:
+  at: ammunition
+  title: Ways of making ammunition
+  summary: >-
+    Artillery shells are forged from steel, filled with explosive, and fired with bags or
+    modules of propellant. Small-arms rounds are brass cases with lead and copper bullets and a
+    primer. The war in Ukraine showed how few plants make explosives and propellant: Europe and
+    the US have been building new ones since 2023.
+  per: round
+  result: {name: Ammunition, note: ""}
+  needs: {time: Time to scale up, bottleneck: Bottleneck, cost: Cost}
+  list:
+    - id: artillery
+      name: Artillery shells
+      aka: "155 mm and 152 mm"
+      colour: 1
+      line: Forge and machine steel shell bodies, fill them with TNT or newer explosives, add fuzes and propellant.
+      share: ""
+      share_of: ""
+      needs:
+        time: {rate: 5, say: "2–3 years for a new line", num: ""}
+        bottleneck: {rate: 5, say: "explosives and nitrocellulose propellant", num: ""}
+        cost: {rate: 4, say: "about US$3,000–8,000 a shell in the West", num: ""}
+      facts:
+        where: "US, Europe (Rheinmetall, Nammo, BAE), Russia, North Korea, Korea"
+      good: ["Proven, massed fires"]
+      bad: ["Few explosive and propellant plants", "Cotton linters for propellant"]
+      end: result
+      steps:
+        - {name: Forge, note: steel body}
+        - {name: Machine, note: to shape}
+        - {name: Fill, note: explosive}
+        - {name: Fuze and charge, note: propellant}
+    - id: small_arms
+      name: Small-arms rounds
+      colour: 2
+      line: Draw brass cases, make lead-core copper bullets and primers, then load with powder.
+      share: ""
+      share_of: ""
+      needs:
+        time: {rate: 3, say: months, num: ""}
+        bottleneck: {rate: 3, say: "primers and antimony", num: ""}
+        cost: {rate: 1, say: "cents to dollars", num: ""}
+      facts:
+        where: "Many countries"
+      good: ["Many makers"]
+      bad: ["Lead and antimony supply"]
+      end: result
+      steps:
+        - {name: Cases, note: brass}
+        - {name: Bullets, note: lead and copper}
+        - {name: Load, note: powder and primer}
+  why:
+    - {title: Ukraine, text: "Ukraine has at times fired thousands of shells a day; the EU set a goal of 2 million shells a year by 2025."}
+  research:
+    - {name: "New explosives plants", ready: early, line: "New TNT, RDX and nitrocellulose plants in Europe and the US.", promise: "Removes the biggest bottleneck.", catch: "Years to build, local objections.", who: "Rheinmetall, Nammo, Chemring, US Army"}
+  sources: SIPRI; EU and NATO statements; company reports.
+
+glass:
+  at: flat_glass
+  title: Ways of making flat glass
+  summary: >-
+    Almost all window and car glass is float glass: sand, soda ash and limestone are melted at
+    about 1,600 °C and poured onto a bath of molten tin, where it spreads into a perfectly flat
+    sheet. Solar panel glass is usually rolled instead, with a textured surface.
+  per: tonne of glass
+  result: {name: Flat glass, note: ""}
+  needs: {ghg: Greenhouse gas, energy: Energy, flat: Flatness}
+  list:
+    - id: float
+      name: Float glass
+      colour: 1
+      line: Molten glass floats on liquid tin, cools into flat sheets and is annealed.
+      share: "~85%"
+      share_of: of flat glass
+      needs:
+        ghg: {rate: 4, say: "about 0.6–0.8 t CO₂/t", num: ""}
+        energy: {rate: 4, say: "furnaces run nonstop for 15–20 years", num: ""}
+        flat: {rate: 5, say: perfect, num: "", tone: good}
+      facts:
+        where: "China (about half), Europe, the US, Japan"
+      good: ["Perfectly flat and clear"]
+      bad: ["Gas-fired furnaces"]
+      end: result
+      steps:
+        - {name: Melt, note: "~1,600 °C"}
+        - {name: Tin bath, note: floats flat}
+        - {name: Anneal, note: and cut}
+    - id: rolled
+      name: Rolled glass
+      aka: patterned and solar glass
+      colour: 2
+      line: Molten glass is squeezed between rollers, often textured.
+      share: "~15%"
+      share_of: of flat glass; most solar glass
+      needs:
+        ghg: {rate: 4, say: similar, num: ""}
+        energy: {rate: 4, say: similar, num: ""}
+        flat: {rate: 3, say: textured, num: ""}
+      facts:
+        where: "China (nearly all solar glass)"
+      good: ["Low-iron, high-light glass for solar panels"]
+      bad: ["Concentrated in China"]
+      end: result
+      steps:
+        - {name: Melt}
+        - {name: Rollers, note: textured}
+        - {name: Temper, note: strengthened}
+  research:
+    - {name: "Electric or hydrogen furnaces", ready: pilot, line: "Melt glass with electricity or hydrogen instead of gas.", promise: "Cuts most fuel CO₂.", catch: "Large float furnaces are hard to electrify.", who: "Pilkington (NSG) and Saint-Gobain trials in the UK and Europe"}
+    - {name: "More recycled glass", ready: early, line: "Melt more broken glass (cullet) in place of raw materials.", promise: "Each 10% cullet saves about 2–3% energy.", catch: "Collecting clean flat glass.", who: "Glassmakers in Europe"}
+  sources: Glass for Europe; IEA; company reports.
+
+trains_trucks:
+  at: trucks
+  verb: power
+  title: Ways of powering trucks
+  summary: >-
+    Trucks still run almost entirely on diesel. China is changing fastest: in 2025 about a
+    fifth of its new heavy trucks were battery electric and a similar share ran on LNG.
+    Hydrogen fuel-cell trucks exist but are few and costly.
+  per: heavy truck
+  result: {name: Trucks, note: ""}
+  needs: {ghg: Greenhouse gas, cost: Price, range: Range, fuel: Refuelling}
+  list:
+    - id: diesel
+      name: Diesel
+      colour: 3
+      line: A diesel engine; the standard everywhere.
+      share: "~90%"
+      share_of: of new trucks
+      needs:
+        ghg: {rate: 5, say: high, num: ""}
+        cost: {rate: 1, say: lowest, num: ""}
+        range: {rate: 1, say: "long", num: "", tone: good}
+        fuel: {rate: 1, say: everywhere, num: ""}
+      good: ["Cheap, long range"]
+      bad: ["CO₂ and air pollution"]
+      end: result
+      steps:
+        - {name: Engine}
+        - {name: Chassis}
+        - {name: Cab and body}
+    - id: lng_truck
+      name: Gas (LNG and CNG)
+      colour: 2
+      line: Engines burning natural gas.
+      share: "~5%"
+      share_of: of new trucks, mostly China
+      needs:
+        ghg: {rate: 4, say: "a little lower", num: ""}
+        cost: {rate: 2, say: medium, num: ""}
+        range: {rate: 2, say: good, num: ""}
+        fuel: {rate: 3, say: "China's main routes", num: ""}
+      good: ["Cheaper fuel in China"]
+      bad: ["Little CO₂ saving"]
+      end: result
+      steps:
+        - {name: Gas engine}
+        - {name: Tanks}
+    - id: bev_truck
+      name: Battery electric
+      colour: 1
+      line: Large batteries of 300–600 kWh, charged at depots or swapped.
+      share: "~5%"
+      share_of: of new trucks, rising fast in China
+      needs:
+        ghg: {rate: 1, say: low, num: "", tone: good}
+        cost: {rate: 4, say: "about twice diesel outside China", num: ""}
+        range: {rate: 3, say: "200–500 km", num: ""}
+        fuel: {rate: 4, say: "few fast chargers", num: ""}
+      facts:
+        where: "China (most), Europe, the US"
+      good: ["Cheap to run", "Quiet, no exhaust"]
+      bad: ["Heavy batteries, few chargers"]
+      end: result
+      steps:
+        - {name: Battery packs}
+        - {name: Electric axle}
+        - {name: Assembly}
+  countries:
+    title: "What new heavy trucks run on"
+    year: 2025
+    parts: [{name: Diesel, colour: 3}, {name: Gas, colour: 2}, {name: Battery electric, colour: 1}]
+    world: [88, 6, 6]
+    rows:
+      - {c: CHN, split: [58, 22, 20], note: "fast change"}
+      - {c: USA, split: [97, 1, 2]}
+      - {c: DEU, split: [94, 2, 4]}
+      - {c: IND, split: [97, 2, 1]}
+    source: "Very rough shares of new heavy truck sales from IEA and ICCT summaries; hand-checked."
+  research:
+    - {name: "Hydrogen fuel-cell trucks", ready: early, line: "Fuel cells and hydrogen tanks power electric motors.", promise: "Long range, fast refuelling, no exhaust.", catch: "Hydrogen is costly and stations are few.", who: "Hyundai (Switzerland, Korea, the US), Chinese makers"}
+    - {name: "Megawatt charging", ready: early, line: "Chargers over 1 MW that fill a truck battery in a driver's break.", promise: "Long-haul electric trucks.", catch: "Grid connections.", who: "Tesla Semi, Daimler, Volvo, Chinese makers"}
+  sources: IEA Global EV Outlook; ICCT; national data.
+
+forestry:
+  at: paper
+  title: Ways of making paper
+  summary: >-
+    Paper is made from fibres. Most new fibre is chemical (kraft) pulp, where wood chips are
+    cooked in chemicals to free strong fibres; the leftover lignin is burned to power the mill.
+    Mechanical pulp grinds wood into fibre, keeping more of the tree but making weaker paper.
+    Over half of all paper fibre is now recycled.
+  per: tonne of paper
+  result: {name: Paper and board, note: ""}
+  needs: {wood: Wood needed, energy: Energy, strength: Strength, water: Water}
+  list:
+    - id: kraft
+      name: Chemical pulp
+      aka: kraft
+      colour: 1
+      line: Cook wood chips in caustic chemicals; strong fibres come out, and the leftovers fuel the mill.
+      share: "~30%"
+      share_of: of paper fibre
+      needs:
+        wood: {rate: 5, say: "about 4–5 m³ of wood per tonne", num: ""}
+        energy: {rate: 2, say: "mostly self-made from bark and lignin", num: "", tone: good}
+        strength: {rate: 5, say: strongest, num: ""}
+        water: {rate: 4, say: high, num: ""}
+      facts:
+        where: "Brazil, Canada, the US, Scandinavia, Chile; New Zealand (Kinleith, Kawerau)"
+      good: ["Strong fibre", "Mills run largely on their own biofuel"]
+      bad: ["Uses about half the wood as fibre", "Smell and water use"]
+      end: result
+      steps:
+        - {name: Chips, note: from logs}
+        - {name: Cook, note: "kraft digester", what: "Chips are cooked in sodium hydroxide and sodium sulfide; lignin dissolves and the fibres are freed."}
+        - {name: Bleach and make paper}
+    - id: mechanical
+      name: Mechanical pulp
+      aka: thermomechanical (TMP)
+      colour: 2
+      line: Grind or refine wood into fibre with steam and electricity.
+      share: "~10%"
+      share_of: of paper fibre
+      needs:
+        wood: {rate: 2, say: "uses about 90% of the wood", num: "", tone: good}
+        energy: {rate: 5, say: "lots of electricity", num: ""}
+        strength: {rate: 2, say: weaker, num: ""}
+        water: {rate: 3, say: medium, num: ""}
+      good: ["Uses most of the tree"]
+      bad: ["Power-hungry, weaker paper"]
+      end: result
+      steps:
+        - {name: Chips}
+        - {name: Refiners, note: steam and electricity}
+        - {name: Make paper}
+    - id: recycled
+      name: Recycled fibre
+      colour: 3
+      line: Pulp used paper and cardboard, clean it and make new board.
+      share: "~55–60%"
+      share_of: of paper fibre
+      needs:
+        wood: {rate: 0, say: none, num: "", tone: good}
+        energy: {rate: 2, say: low, num: ""}
+        strength: {rate: 3, say: "drops each cycle", num: ""}
+        water: {rate: 2, say: lower, num: ""}
+      facts:
+        where: "Everywhere; China, Europe, the US"
+      good: ["No new wood"]
+      bad: ["Fibres wear out after 5–7 cycles"]
+      end: result
+      steps:
+        - {name: Collect}
+        - {name: Pulp and clean}
+        - {name: Make board}
+  why:
+    - {title: New Zealand, text: "New Zealand exports most of its pine as raw logs, mostly to China; only a few mills make pulp and paper."}
+  research:
+    - {name: "Textiles from wood", aka: "lyocell and new processes", ready: early, line: "Dissolve wood pulp into fibres for clothing.", promise: "Replaces some cotton and polyester.", catch: "Cost; some processes use harsh chemicals.", who: "Lenzing (Austria), Spinnova and Metsä (Finland)"}
+    - {name: "Lignin products", ready: pilot, line: "Use lignin from pulp mills for plastics, carbon fibre or battery carbon.", promise: "More value from each tree.", catch: "Lignin varies a lot.", who: "Stora Enso (Lignode), UPM"}
+  sources: FAO Forest Products; CEPI; Ministry for Primary Industries (New Zealand).
+
+aircraft:
+  at: aircraft
+  title: Ways of building airliners
+  summary: >-
+    Airliners are built from huge sections made by suppliers around the world and joined on final
+    assembly lines. Older designs use aluminium; newer wide-bodies use about half carbon-fibre
+    composite by weight, which is lighter but slow and costly to make. Airbus and Boeing build
+    almost all large airliners.
+  per: airliner
+  result: {name: Airliners, note: ""}
+  needs: {weight: Weight, rate: Build rate, cost: Cost to make}
+  list:
+    - id: aluminium
+      name: Aluminium airframe
+      colour: 2
+      line: Riveted aluminium skins and frames; single-aisle planes like the A320 and 737.
+      share: most
+      share_of: of airliners built
+      needs:
+        weight: {rate: 3, say: medium, num: ""}
+        rate: {rate: 1, say: "fast: 50–75 a month", num: "", tone: good}
+        cost: {rate: 2, say: lower, num: ""}
+      good: ["Fast to build"]
+      bad: ["Heavier"]
+      end: result
+      steps:
+        - {name: Sections, note: suppliers worldwide}
+        - {name: Final assembly, note: "Toulouse, Hamburg, Seattle, Tianjin, Mobile"}
+        - {name: Engines, note: "GE, CFM, Pratt & Whitney, Rolls-Royce"}
+    - id: composite
+      name: Carbon-fibre composite
+      colour: 1
+      line: Carbon fibre laid up and baked in autoclaves; wide-bodies like the 787 and A350.
+      share: some
+      share_of: of airliners (wide-bodies)
+      needs:
+        weight: {rate: 1, say: "about 20% lighter", num: "", tone: good}
+        rate: {rate: 4, say: "slow: about 5–10 a month", num: ""}
+        cost: {rate: 4, say: high, num: ""}
+      good: ["Lighter, no corrosion"]
+      bad: ["Slow and costly to make"]
+      end: result
+      steps:
+        - {name: Lay up, note: carbon fibre}
+        - {name: Autoclave, note: bake}
+        - {name: Final assembly}
+  why:
+    - {title: Backlog, text: "Airbus and Boeing have orders for about ten years of output; engine and parts shortages slow deliveries."}
+  research:
+    - {name: "Thermoplastic composites", ready: pilot, line: "Composites that can be welded instead of baked and bolted.", promise: "Faster building for the next single-aisle planes.", catch: "New tooling and certification.", who: "Airbus, GKN, Toray"}
+    - {name: "Hydrogen airliners", ready: lab, line: "Planes burning hydrogen or using fuel cells.", promise: "No CO₂ in flight.", catch: "Huge tanks; Airbus delayed its plans in 2025.", who: "Airbus (ZEROe), ZeroAvia"}
+  sources: Airbus and Boeing; IATA; company reports.
+
+space:
+  at: space_launches
+  verb: launch
+  title: Ways of launching to orbit
+  summary: >-
+    Rockets used to be thrown away after each launch. Since SpaceX began landing and reusing
+    Falcon 9 boosters, reusable rockets have made launch much cheaper, and SpaceX now flies
+    most of the world's launches. China launches the second most.
+  per: launch
+  result: {name: Payload in orbit, note: ""}
+  needs: {cost: Cost per kg, rate: Launches a year}
+  list:
+    - id: reusable
+      name: Reusable booster
+      colour: 1
+      line: The first stage lands back on a ship or pad and flies again.
+      share: "~60%+"
+      share_of: of world launches (2024–25)
+      needs:
+        cost: {rate: 1, say: lowest, num: "~US$2,000–3,000 per kg to low orbit", tone: good}
+        rate: {rate: 5, say: "over 100 a year", num: ""}
+      facts:
+        where: "US (SpaceX); China and others testing"
+      good: ["Far cheaper, very frequent"]
+      bad: ["One company dominates"]
+      end: result
+      steps:
+        - {name: Launch}
+        - {name: Booster lands, note: ship or pad}
+        - {name: Refurbish, note: fly again}
+    - id: expendable
+      name: Thrown away
+      aka: expendable
+      colour: 3
+      line: Each rocket is used once.
+      share: "~40%"
+      share_of: of world launches
+      needs:
+        cost: {rate: 4, say: higher, num: ""}
+        rate: {rate: 3, say: medium, num: ""}
+      facts:
+        where: "China, Russia, Europe (Ariane 6), Japan, India, New Zealand (Rocket Lab's Electron from Māhia)"
+      good: ["Proven, any country can build one"]
+      bad: ["Costly per kg"]
+      end: result
+      steps:
+        - {name: Build rocket}
+        - {name: Launch}
+  why:
+    - {title: New Zealand, text: "Rocket Lab launches its Electron rockets from Māhia Peninsula, making New Zealand one of the busier launch countries."}
+  research:
+    - {name: "Fully reusable rockets", ready: demo, line: "Both stages land and fly again.", promise: "Another big drop in cost per kg.", catch: "Heat shields and fast turnaround.", who: "SpaceX (Starship), Chinese firms"}
+    - {name: "Reusable medium rockets", ready: demo, line: "Rocket Lab's Neutron and Chinese rockets with landing boosters.", promise: "More competition for SpaceX.", catch: "First flights still being made.", who: "Rocket Lab, LandSpace, Blue Origin (New Glenn)"}
+  sources: Jonathan McDowell launch logs; BryceTech; company reports.

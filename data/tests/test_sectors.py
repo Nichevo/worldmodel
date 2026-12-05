@@ -72,11 +72,14 @@ def test_ways_of_making_it():
     assert {x["ready"] for x in steel["research"]} <= {"lab", "pilot", "demo", "early"} and len(steel["research"]) >= 3
     assert [r["at"] for r in sec.routes("oil")] == ["refined_products", "crude_oil"]
     for sid in ("gas", "coal", "uranium", "fertilizer_n", "fertilizer_p", "fertilizer_k", "cobalt", "graphite", "manganese",
-                "rare_earths", "tungsten", "antimony", "zinc", "lead", "tin", "gold", "silver", "platinum_metals"):
+                "rare_earths", "tungsten", "antimony", "zinc", "lead", "tin", "gold", "silver", "platinum_metals",
+                "cars", "ev_batteries", "ships", "machinery", "electronics", "wind_turbines", "plastics", "cement",
+                "medical_devices", "defence", "glass", "trains_trucks", "forestry", "aircraft", "space"):
         assert sec.routes(sid)
     assert [r["at"] for r in sec.routes("silicon_solar")] == ["silicon", "solar_cells"]
     assert [r["at"] for r in sec.routes("gallium_germanium")] == ["gallium", "germanium"]
     assert [r["at"] for r in sec.routes("titanium")] == ["titanium_pigment", "titanium_metal"]
+    assert [r["at"] for r in sec.routes("medicines")] == ["medicines", "vaccines_blood"]
     assert sec.hs_stage("850423") == "transformers" and sec.hs_stage("271112") == "lpg"
     gas = sec.sector("gas")["stages"]
     assert sec.hs_stage("271111") == "natural_gas" and sec.hs_stage("271112") == "lpg" and len(gas) == 2
