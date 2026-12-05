@@ -8,13 +8,13 @@ import re
 from datetime import date
 from typing import Literal
 
-from fastapi import Body, HTTPException, Query
+from fastapi import Body, HTTPException, Query, Response
 
 from worldmodel_contract import catalogue
 from worldmodel_contract.cities import CITY_INDICATORS
 from worldmodel_contract.queries import series_sql, stream_query
-from worldmodel_api import cityscore, core, crops, land, numbeo, userdata, wiki
-from worldmodel_api.core import _has_cities, _lh, api, rows, split
+from worldmodel_api import cityscore, core, crops, farm, land, numbeo, userdata, wiki
+from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 from worldmodel_api.routes.data import _respond
 
@@ -64,6 +64,38 @@ def crops_where(crop: str, level: str = "world", year: int | None = None):
 def crops_place(entity: str):
     """One country's, state's, county's or region's crops by land over the years held."""
     return crops.entity_crops(rows, entity)
+
+
+@api.get("/farm/choices")
+def farm_choices():
+    """The map's Crops and animals layer: the crops (biggest world area first) and farm animals that can be
+    picked, with their colours and world totals, and whether the grids are loaded."""
+    if not _has_table("farm_grids"):
+        return {"loaded": False, "crops": [], "animals": [], "note": "Not loaded yet: update.bat, then a refresh downloads the crop and livestock grids."}
+    return farm.choices(rows, _build_id())
+
+
+@api.get("/farm/tiles/{z}/{x}/{y}.png")
+def farm_tile(z: int, x: int, y: int, mode: Literal["pick", "crops", "animals"] = "pick", items: str = "", shade: Literal["share", "flat"] = "share"):
+    """A 256-pixel map tile of the Crops and animals layer (Web Mercator). mode pick: up to four crop or animal
+    ids in items (comma-separated), each square coloured by the strongest against its own busiest squares;
+    crops: the crop with the most land; animals: the animal with the most livestock units. shade flat draws
+    every square that shows at one strength."""
+    if not (0 <= z <= 12) or not (0 <= y < 2 ** z) or not _has_table("farm_grids"):
+        raise HTTPException(404, "no such tile")
+    png = farm.tile(rows, _build_id(), z, x, y, mode, split(items), shade)
+    if png is None:
+        raise HTTPException(404, "the crop and livestock grids are not loaded yet; a refresh downloads them")
+    return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=3600"})
+
+
+@api.get("/farm/square")
+def farm_square(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-540, le=540)):
+    """Everything grown and kept in the 10 km square at a place: crops in hectares and animals in head,
+    biggest first, with how busy each is against its own busiest squares, the farmed share and the country."""
+    if not _has_table("farm_grids"):
+        return {"loaded": False, "crops": [], "animals": []}
+    return farm.cell(rows, _build_id(), lat, lon)
 
 
 @api.get("/land/where")

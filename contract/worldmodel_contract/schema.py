@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.20.0"
+SCHEMA_VERSION = "1.21.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -262,6 +262,20 @@ TABLES: dict[str, Table] = {
             "Köppen-Geiger climate zones (Beck et al. 2023) as grids: one byte per cell (0 = sea or no data, 1-30 "
             "the zones in catalogue order), rows from 90°N, columns from 180°W, zlib-compressed. period is "
             "1901-1930 ... 2071-2099; scenario is historical, ssp126, ssp245 or ssp585. Absent before 1.9.0."),
+        Table("farm_grids", {
+            "item": "VARCHAR", "kind": "VARCHAR", "unit": "VARCHAR", "band": "INTEGER", "width": "INTEGER",
+            "height": "INTEGER", "band_rows": "INTEGER", "scale": "DOUBLE", "total": "DOUBLE", "grid": "BLOB",
+            "source_id": "VARCHAR", "vintage": "VARCHAR",
+        }, ("item", "band"),
+            "Where crops are grown and farm animals kept, as grids of 5 arc-minute squares (about 10 km; width "
+            "4320, height 2160, rows from 90°N, columns from 180°W) cut into bands of band_rows rows (band 0 the "
+            "northernmost). item is a crop id (contract crops.GRID_CROPS: hectares of the crop's land in the "
+            "square, MapSPAM 2020 physical area) or an animal id (crops.ANIMALS: head in the square, GLW 4 2020); "
+            "kind crop or animal; unit ha or head. grid: one byte a square, zlib-compressed, 0 none, else "
+            "crops.grid_value(code). Two more items: _top_crop (1 + the index in GRID_CROPS of the crop with the "
+            "most land) and _top_animal (1 + the index in ANIMALS of the most livestock units). scale is the "
+            "item's busiest squares' density (95th centile of amount per km² where there is any), total its "
+            "world total. Absent before 1.21.0."),
         Table("protected_areas", {
             "wdpa_id": "VARCHAR", "name": "VARCHAR", "designation": "VARCHAR", "iucn_cat": "VARCHAR",
             "entity_id": "VARCHAR", "marine": "VARCHAR", "area_km2": "DOUBLE", "year": "INTEGER", "lat": "DOUBLE",

@@ -1,4 +1,5 @@
 import { CARTO_RE } from "@/lib/cartogram";
+import { FARM_RE } from "@/lib/farm";
 import { SPIKES, spikeLettersOk } from "@/lib/spikes";
 // The map page's workspace: a layout of up to six panels, each a map, chart,
 // table, pyramid or scatter of one indicator, plus the countries selected across all of them.
@@ -38,6 +39,7 @@ export type Panel = {
   lv: string; // live panel: which table (LIVE_TABS), "" = ships; places panel: which map layer, "" = power plants
   kf: string; // a map's key: "1" folded to its chip, "" open (or as Settings > Map key starts it)
   sp: string; // map layers drawn as spikes, by letter ("/" for the map's country figure); "" = none (lib/spikes)
+  fa: string; // the map's Crops and animals layer: "<mode>:<item>+<item>:<shade>" (see lib/farm), "" = coffee, cattle and maize
   cg: string; // the map's cartogram layer: "indicator,shape,colour,under,fixed" (see lib/cartogram), "" = population, circles, by continent
 };
 
@@ -104,7 +106,7 @@ let nextId = 0;
 const newId = () => `p${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 const panel = (id: string, p: Partial<Panel> = {}): Panel => ({
-  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", ...p,
+  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", fa: "", ...p,
 });
 
 export const DEFAULT: Workspace = {
@@ -121,7 +123,7 @@ export const DEFAULT: Workspace = {
 
 export type Action =
   | { type: "layout"; layout: Layout }
-  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp">> }
+  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp" | "fa">> }
   | { type: "load"; ws: Workspace }
   | { type: "link"; id: string; key: LinkKey; on: boolean }
   | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv">> } // a copy, changed by patch
@@ -310,6 +312,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "f", id: "active_faults", label: "Active faults", group: "quakes" },
   { letter: "v", id: "volcanoes", label: "Volcanoes", group: "quakes" },
   { letter: "+", id: "map_landuse", label: "Land use (from the map)", group: "nature", hint: "Homes, shops and offices, industry, schools, parks, farms, forest, sport, cemeteries, military and more, each in its own colour, read from the map detail (OpenStreetMap); clearer as you zoom in. Needs map detail (online or local files), not Countries only" },
+  { letter: "Ú", id: "farm_areas", label: "Crops and animals (where they are)", group: "nature", made: true, hint: "Where crops are grown and farm animals kept, in squares of about 10 km: pick up to four (coffee, cattle and maize to start) and each square takes the colour of the strongest, or show the top crop or top animal everywhere. Click a square for everything grown and kept there (MapSPAM 2020 crop land, FAO livestock grids 2020)" },
   { letter: "k", id: "climate_zones", label: "Climate zones", group: "nature", made: true, hint: "Köppen-Geiger zones for 1991-2020 (five main groups), over the country colours; other periods and paths on Climate > Climate zones" },
   { letter: "x", id: "smoke", label: "Smoke, dust and haze (yesterday)", group: "now", made: true, hint: "NASA satellite aerosol map for two days ago (GIBS, MODIS); other days on the Pollution page" },
   { letter: "g", id: "tide_gauges", label: "Tide gauges (sea level trend)", group: "nature", hint: "How fast the sea has risen against the land at each long-running gauge (PSMSL)" },
@@ -432,7 +435,7 @@ export function windowDates(win: string, year: number | null, today = new Date()
 
 // URL form, kept readable:
 //   ?l=4&p=map.tfr.1970~chart.tfr~table.gdp_growth.2023.chsyk.B.-20&s=NZL,AUS&s2=FRA
-// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp]]]]]]]]]]]]]], trailing defaults dropped,
+// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp[.fa]]]]]]]]]]]]]]], trailing defaults dropped,
 // with extra table columns joined by ",";
 // sN holds panel N's own selection while its selection is unlinked;
 // pin=NZL:0:174.8:-41.3:tfr,AUS:1 holds pinned popups (country:panel number[:lng:lat][:indicator]);
@@ -442,7 +445,7 @@ const DEFAULT_LETTERS = LINKS.filter((l) => DEFAULT_LINKS[l.key]).map((l) => l.l
 function panelToken(p: Panel): string {
   const letters = LINKS.filter((l) => p.links[l.key]).map((l) => l.letter).join("") || "-";
   const parts = [p.view, p.indicator, p.year ?? "", letters === DEFAULT_LETTERS ? "" : letters, p.group === "A" ? "" : p.group,
-    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp];
+    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp, p.fa];
   while (parts.length > 2 && parts[parts.length - 1] === "") parts.pop();
   return parts.join(".");
 }
@@ -475,7 +478,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
     .filter(Boolean)
     .slice(0, MAX_PANELS)
     .map((s, i) => {
-      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp] = s.split(".");
+      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp, fa] = s.split(".");
       const l = letters === undefined || letters === "" ? DEFAULT_LETTERS : letters;
       return panel(`p${i}`, {
         view: VIEWS.includes(view as View) ? (view as View) : "map",
@@ -495,6 +498,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? "")) ? lv! : "",
         kf: kf === "1" || kf === "0" ? kf : "",
         cg: cg && CARTO_RE.test(cg) ? cg : "",
+        fa: fa && FARM_RE.test(fa) ? fa : "",
         sp: sp ? spikeLettersOk(sp, (c) => MAP_LAYERS.some((m) => m.letter === c && !!SPIKES[m.id])) : "",
       });
     });

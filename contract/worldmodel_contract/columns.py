@@ -172,6 +172,18 @@ TABLE_NOTES: dict[str, dict[str, tuple[str, str]]] = {
         "height": ("Grid rows", "cells"),
         "grid": ("One byte per cell: 0 sea, 1-30 the zones", "zlib-compressed bytes"),
     },
+    "farm_grids": {
+        "item": ("Crop or farm animal", "crop or animal id"),
+        "kind": ("crop or animal", ""),
+        "unit": ("What each square holds", "ha or head"),
+        "band": ("Band of rows (0 northernmost)", "5 degrees"),
+        "width": ("Grid columns", "cells"),
+        "height": ("Grid rows", "cells"),
+        "band_rows": ("Rows in each band", "rows"),
+        "scale": ("Density in the busiest squares (95th centile)", "unit per km2"),
+        "total": ("World total", "ha or head"),
+        "grid": ("One byte a square, log scale (crops.grid_value)", "zlib-compressed bytes"),
+    },
     "protected_areas": {
         "wdpa_id": ("Protected area", "WDPA id"),
         "designation": ("Kind of protection (national park, reserve...)", ""),
