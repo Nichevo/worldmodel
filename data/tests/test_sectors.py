@@ -262,3 +262,23 @@ def test_fao_land_bounds_fit_world_totals():
     for ind in fao_land_indicators("faostat", found):
         if ind["unit"] == "ha":
             assert ind["bounds"][1] >= 1.4e10, ind
+
+
+def test_gas_shrink_from_the_lpg_split_only_warns_at_that_stage_version(tmp_path):
+    """BACI stage_version 4 moved LPG out of natural gas: the first build after it must pass,
+    but the same drop at another stage_version still stops the build."""
+    import duckdb
+
+    from worldmodel_data import gates
+
+    prev = tmp_path / "prev.duckdb"
+    with duckdb.connect(str(prev)) as c:
+        c.execute("CREATE TABLE series AS SELECT * FROM (VALUES ('baci', 'sx_natural_gas'), "
+                  "('baci', 'sx_copper_ore')) t(source_id, indicator_id)")
+    now = duckdb.connect()
+    now.execute("CREATE TABLE series (source_id VARCHAR, indicator_id VARCHAR)")
+    got = {c.check_id: c for c in gates.shrinkage(now, prev, allow_shrink=False, stage_versions={"baci": 4})}
+    assert got["shrinkage:baci:sx_natural_gas"].status == "warn" and "LPG" in got["shrinkage:baci:sx_natural_gas"].detail
+    assert got["shrinkage:baci:sx_copper_ore"].status == "fail"
+    later = {c.check_id: c.status for c in gates.shrinkage(now, prev, allow_shrink=False, stage_versions={"baci": 5})}
+    assert later["shrinkage:baci:sx_natural_gas"] == "fail"

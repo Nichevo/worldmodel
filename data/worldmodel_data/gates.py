@@ -32,6 +32,13 @@ MAX_SHRINK = 0.10
 RETIRED = {
     "map_earthquakes_per_m",  # earthquakes now count magnitude 6+ per year, with no per-million figure
 }
+# Series a source shrinks on purpose when its stage_version goes up (codes moved to another stage):
+# (source_id, stage_version) -> {indicator: why}. Only warns while the source's staged files are at
+# exactly that version, so the first build after the change passes and later shrinks fail as usual.
+RESHAPED = {
+    ("baci", 4): {i: "LPG (HS 271112-271129) moved from natural gas to its own stage"
+                  for i in ("sx_natural_gas", "sxq_natural_gas", "sm_natural_gas", "smq_natural_gas")},
+}
 
 SOURCE_LINKS = {
     "un_wpp": "https://population.un.org/dataportal/data/indicators/49/locations/{m49}/start/{year}/end/{year}",
@@ -50,8 +57,9 @@ class Check:
 
 
 def run(con: duckdb.DuckDBPyConnection, previous: Path | None, allow_shrink: bool = False,
-        shrink_ok: set[str] | frozenset[str] = frozenset()) -> list[Check]:
-    return [*coverage(con), *spot_checks(con), *shrinkage(con, previous, allow_shrink, shrink_ok), *unmapped(con),
+        shrink_ok: set[str] | frozenset[str] = frozenset(), stage_versions: dict[str, int] | None = None) -> list[Check]:
+    return [*coverage(con), *spot_checks(con), *shrinkage(con, previous, allow_shrink, shrink_ok, stage_versions),
+            *unmapped(con),
             *implausible_variants(con), *divergence(con),
             *whatif_model(con), manual_sample(con)]
 
@@ -103,9 +111,13 @@ def spot_checks(con) -> list[Check]:
     return out
 
 
-def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str] | frozenset[str] = frozenset()) -> list[Check]:
+def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str] | frozenset[str] = frozenset(),
+              stage_versions: dict[str, int] | None = None) -> list[Check]:
     """Series that lost more than MAX_SHRINK of their rows since the live build. Sources in
-    `shrink_ok` (left out of this build on purpose, or whose smaller download was accepted) only warn."""
+    `shrink_ok` (left out of this build on purpose, or whose smaller download was accepted) only warn,
+    and so do series RESHAPED at the stage_version the source is staged at (`stage_versions`)."""
+    reshaped = {(s, i): why for (s, v), ids in RESHAPED.items() if (stage_versions or {}).get(s) == v
+                for i, why in ids.items()}
     if previous is None:
         return [Check("shrinkage", "shrinkage", "skip", "no previous build to compare with")]
     now = dict(((s, i), n) for s, i, n in con.execute(
@@ -121,9 +133,10 @@ def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str
     for key, n_before in sorted(before.items()):
         n_now = now.get(key, 0)
         if n_now < n_before * (1 - MAX_SHRINK):
-            status = "warn" if allow_shrink or key[0] in shrink_ok or key[1] in RETIRED else "fail"
+            status = "warn" if allow_shrink or key[0] in shrink_ok or key[1] in RETIRED or key in reshaped else "fail"
+            why = f" (expected: {reshaped[key]})" if key in reshaped else ""
             out.append(Check(f"shrinkage:{key[0]}:{key[1]}", "shrinkage", status,
-                             f"{n_before:,} rows before, {n_now:,} now"))
+                             f"{n_before:,} rows before, {n_now:,} now{why}"))
     return out or [Check("shrinkage", "shrinkage", "pass", f"no series lost more than {MAX_SHRINK:.0%} of its rows")]
 
 
