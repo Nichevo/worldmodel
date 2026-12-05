@@ -188,7 +188,8 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"Map layer details: {sum(lay.values()):,} items in {len(lay)} layers "
                                               f"({', '.join(f'{k} {v:,}' for k, v in sorted(lay.items()))})"))
                 checks += gates.run(con, previous=paths.current_build(), allow_shrink=allow_shrink,
-                                    shrink_ok=left_out | accepted_shrinks(paths, manifests))
+                                    shrink_ok=left_out | accepted_shrinks(paths, manifests),
+                                    stage_versions={m.source_id: m.stage_version for m in manifests})
             if cache.reused:
                 checks.append(gates.Check("build:reused", "build", "info",
                                           "Unchanged since the last build, so reused instead of worked out again: "
