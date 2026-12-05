@@ -56,12 +56,31 @@ function PriceRow({ p, color, open, onOpen }: { p: PriceItem; color: string; ope
 const SORTS = { group: "By group", trade: "Biggest trade", growth: "Fastest growing trade", move: "Biggest price move a year",
   concentrated: "Most concentrated", nz: "New Zealand's share" } as const;
 
+// Filter chips for the sector tiles: one per group, plus New Zealand's own sectors.
+export function GroupFilter({ groups, grp, setGrp, nzOnly, setNzOnly, shown }: { groups: Record<string, string>;
+  grp: string | null; setGrp: (g: string | null) => void; nzOnly: boolean; setNzOnly: (v: boolean) => void; shown: number }) {
+  return (
+    <div className="chips-row small sx-filter" role="group" aria-label="Filter sectors">
+      <button className={`chip${!grp ? " on" : ""}`} aria-pressed={!grp} onClick={() => setGrp(null)}>All</button>
+      {Object.entries(groups).map(([g, name]) => (
+        <button key={g} className={`chip${grp === g ? " on" : ""}`} aria-pressed={grp === g} style={{ ["--sg" as string]: groupVar(g) }}
+          onClick={() => setGrp(grp === g ? null : g)}>{name}</button>
+      ))}
+      <button className={`chip${nzOnly ? " on" : ""}`} aria-pressed={nzOnly} onClick={() => setNzOnly(!nzOnly)}
+        title="Only sectors where New Zealand has its own players">NZ only</button>
+      <span className="muted">{shown} shown</span>
+    </div>
+  );
+}
+
 export default function SectorsOverview({ list, openPrices, openGroup }: {
   list: SectorList; openPrices: (ids: string[]) => void; openGroup: (group: string) => void }) {
   const s = useSettings();
   const [d, setD] = useState<SectorOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [grp, setGrp] = useState<string | null>(null);
+  const [nzOnly, setNzOnly] = useState(false);
   const [sort, setSort] = useState<keyof typeof SORTS>("group");
   const [drill, setDrill] = useState<string | null>(null);
   useEffect(() => { api.sectorsOverview().then(setD).catch((e) => setError(String(e.message || e))); }, []);
@@ -70,7 +89,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
     if (!d) return [];
     const words = q.trim().toLowerCase();
     const order = Object.keys(list.groups);
-    const rows = list.sectors.filter((x) => !hidden.has(x.id) && (!words || `${x.name} ${x.feeds} ${x.stages.map((t) => t.name).join(" ")}`.toLowerCase().includes(words)))
+    const rows = list.sectors.filter((x) => !hidden.has(x.id) && (!grp || x.group === grp) && (!nzOnly || x.nz) && (!words || `${x.name} ${x.feeds} ${x.stages.map((t) => t.name).join(" ")}`.toLowerCase().includes(words)))
       .map((x) => ({ card: x, o: d.sectors[x.id] }));
     const by: Record<string, (r: (typeof rows)[number]) => number> = {
       group: (r) => order.indexOf(r.card.group) * 1000 + list.sectors.indexOf(r.card),
@@ -81,7 +100,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
       nz: (r) => -(r.o?.nz?.share ?? 0),
     };
     return rows.sort((a, b) => by[sort](a) - by[sort](b));
-  }, [d, list, hidden, q, sort]);
+  }, [d, list, hidden, q, grp, nzOnly, sort]);
   if (error) return <p className="error">{error}</p>;
   if (!d) return <p className="muted">Loading…</p>;
   const wt = d.heads.world_trade;
@@ -202,6 +221,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
           {hidden.size ? <span className="muted">{hidden.size} hidden (Every sector tab)</span> : null}
         </span>
       </div>
+      <GroupFilter groups={list.groups} grp={grp} setGrp={setGrp} nzOnly={nzOnly} setNzOnly={setNzOnly} shown={tiles.length} />
       <div className="sx-tiles">
         {tiles.map(({ card, o }) => {
           const color = groupVar(card.group);

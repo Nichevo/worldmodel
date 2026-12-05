@@ -8,7 +8,7 @@ import CommodityPrices from "@/components/CommodityPrices";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Help from "@/components/Help";
-import SectorsOverview from "@/components/SectorsOverview";
+import SectorsOverview, { GroupFilter } from "@/components/SectorsOverview";
 import { api, type SectorCard, type SectorList, type SectorsByCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { amount, chapterBars, money, yearLines } from "@/lib/sectors";
@@ -56,6 +56,8 @@ function SectorsList({ list, focus }: { list: SectorList; focus?: string }) {
   }, [focus]);
   const [showHidden, setShowHidden] = useState(false);
   const [q, setQ] = useState("");
+  const [grp, setGrp] = useState<string | null>(null);
+  const [nzOnly, setNzOnly] = useState(false);
   const hidden = useMemo(() => new Set((s.sectors_hidden || "").split(",").filter(Boolean)), [s.sectors_hidden]);
   const toggle = (id: string) => {
     const next = new Set(hidden);
@@ -72,7 +74,7 @@ function SectorsList({ list, focus }: { list: SectorList; focus?: string }) {
   };
   const words = q.trim().toLowerCase();
   const shown = list.sectors.map((x) => ({ ...x, hidden: hidden.has(x.id) }))
-    .filter((x) => (showHidden || !x.hidden) && (!words || `${x.name} ${x.feeds} ${x.stages.map((t) => t.name).join(" ")}`.toLowerCase().includes(words)));
+    .filter((x) => (showHidden || !x.hidden) && (!grp || x.group === grp) && (!nzOnly || x.nz) && (!words || `${x.name} ${x.feeds} ${x.stages.map((t) => t.name).join(" ")}`.toLowerCase().includes(words)));
   return (
     <>
       {!list.has_trade ? <NoTrade /> : null}
@@ -80,6 +82,7 @@ function SectorsList({ list, focus }: { list: SectorList; focus?: string }) {
         <input type="search" placeholder="Find a sector or product" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a sector" />
         {hidden.size ? <label><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show the {hidden.size} hidden</label> : null}
       </div>
+      <GroupFilter groups={list.groups} grp={grp} setGrp={setGrp} nzOnly={nzOnly} setNzOnly={setNzOnly} shown={shown.length} />
       {Object.entries(list.groups).map(([g, name]) => {
         const here = shown.filter((x) => x.group === g);
         if (!here.length) return null;
