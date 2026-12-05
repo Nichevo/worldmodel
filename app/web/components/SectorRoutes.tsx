@@ -236,6 +236,36 @@ function Before({ b }: { b: NonNullable<Routes["before"]> }) {
   );
 }
 
+const READY: { id: "lab" | "pilot" | "demo" | "early"; name: string }[] = [
+  { id: "lab", name: "Lab" }, { id: "pilot", name: "Pilot" }, { id: "demo", name: "Demo plant" }, { id: "early", name: "First plants" },
+];
+
+function Research({ list }: { list: NonNullable<Routes["research"]> }) {
+  return (
+    <>
+      <h4>Still being researched</h4>
+      <p className="small ink-2" style={{ margin: "0 0 6px" }}>Newer ways that are not yet used at scale, and how far each has got.</p>
+      <div className="route-research small">
+        {list.map((x) => {
+          const at = READY.findIndex((s) => s.id === x.ready);
+          return (
+            <div key={x.name}>
+              <b>{x.name}</b>{x.aka ? <span className="ink-3"> ({x.aka})</span> : null}
+              <ol className="route-ready" aria-label={`How far along: ${READY[at]?.name}`}>
+                {READY.map((s, i) => <li key={s.id} className={i < at ? "past" : i === at ? "on" : ""}>{s.name}</li>)}
+              </ol>
+              <p>{x.line}</p>
+              {x.promise ? <p><span className="ok">Could fix:</span> {x.promise}</p> : null}
+              {x.catch ? <p><span className="warn">Catch:</span> {x.catch}</p> : null}
+              {x.who || x.when ? <p className="ink-3">{x.who ? "Who: " : ""}{x.who}{x.who && x.when ? ". " : ""}{x.when}</p> : null}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function Machines({ m }: { m: NonNullable<Routes["machines"]> }) {
   const sizes = m.sizes ?? [];
   const does = m.rows.some((x) => x.does);
@@ -346,6 +376,8 @@ export default function SectorRoutes({ r, sector, country = "NZL" }: { r: Routes
       ...(r.before ? [{ key: "before", kind: "notes" as const, label: r.before.title, text: r.before.tiles.map((t) => `${t.big}: ${t.text}`).join("\n") }] : []),
       ...(r.machines ? [{ key: "machines", kind: "notes" as const, label: r.machines.title, text: r.machines.rows.map((m) =>
         `${m.name}: ${m.does ?? ""} Makers: ${m.makers}. Price: ${m.price ?? "?"}.${m.need ? ` Needed: ${m.need.map((n, i) => `${r.machines!.sizes?.[i]} ${n[1]}`).join("; ")}.` : ""}${m.hard ? ` ${m.hard[1]}.` : ""}`).join("\n") }] : []),
+      ...(r.research?.length ? [{ key: "research", kind: "notes" as const, label: "Still being researched", text: r.research.map((x) =>
+        `${x.name}${x.aka ? ` (${x.aka})` : ""}, ${READY.find((s) => s.id === x.ready)?.name ?? x.ready}: ${x.line}${x.promise ? ` Could fix: ${x.promise}` : ""}${x.catch ? ` Catch: ${x.catch}` : ""}${x.who ? ` Who: ${x.who}.` : ""}${x.when ? ` ${x.when}` : ""}`).join("\n") }] : []),
       ...(r.countries ? [{ key: "data", kind: "data" as const, label: r.countries.title, text: r.countries.rows.map((c) =>
         `${c.name}: ${c.split.map((v, i) => `${r.countries!.parts[i].name} ${v}%`).join(", ")}${c.note ? ` (${c.note})` : ""}`).join("\n") }] : []),
     ],
@@ -393,8 +425,8 @@ export default function SectorRoutes({ r, sector, country = "NZL" }: { r: Routes
           <div className="route-why small">{r.why.map((w) => <div key={w.title}><b>{w.title}</b>{w.text}</div>)}</div>
         </>
       ) : null}
-      {r.coming ? <><h4>Coming next</h4><p className="small ink-2" style={{ margin: 0 }}>{r.coming}</p></> : null}
-      <p className="caption">Rough, rounded figures, checked by hand; they vary a lot with the ore, the plant and where its power comes from.{r.sources ? ` Sources: ${r.sources}` : ""}</p>
+      {r.research?.length ? <Research list={r.research} /> : r.coming ? <><h4>Coming next</h4><p className="small ink-2" style={{ margin: 0 }}>{r.coming}</p></> : null}
+      <p className="caption">Rough, rounded figures, checked by hand; they vary a lot from place to place and plant to plant.{r.sources ? ` Sources: ${r.sources}` : ""}</p>
     </div>
   );
 }

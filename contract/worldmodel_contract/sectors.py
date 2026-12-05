@@ -101,6 +101,7 @@ def routes(sector_id: str) -> list[dict]:
 
 HARD = ("low", "med", "high")
 NEED = ("must", "opt", "no")
+READY = ("lab", "pilot", "demo", "early")  # how far a method still being researched has got
 
 
 def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
@@ -144,6 +145,22 @@ def _validate_set(sid: str, s: dict, r: dict) -> list[str]:
             need = row.get("need") or []
             if need and (len(need) != len(sizes) or any(n[0] not in NEED for n in need)):
                 problems.append(f"sector routes: {name} machine {row['name']} needs one [{'|'.join(NEED)}, text] per size")
+    # flow-style YAML splits an unquoted "a, b" into a stray key: catch it in the small mappings
+    shapes = [("result", [r.get("result")], {"name", "note"}), ("then", [r.get("then")], {"name", "note"}),
+              ("why", r.get("why", []), {"title", "text"}),
+              ("lists", [i for li in r.get("lists", []) for i in li.get("items", [])], {"lead", "text"}),
+              ("before", (r.get("before") or {}).get("tiles", []), {"big", "text"}),
+              ("countries", (r.get("countries") or {}).get("rows", []), {"c", "split", "note"})]
+    for part, items, keys in shapes:
+        for it in items:
+            if it and set(it) - keys:
+                problems.append(f"sector routes: {name} {part} has unknown parts {sorted(set(it) - keys)} (quote text with commas)")
+    for x in r.get("research", []):
+        if x.get("ready") not in READY or not x.get("name") or not x.get("line"):
+            problems.append(f"sector routes: {name} research {x.get('name')} needs name, line and ready ({'|'.join(READY)})")
+        extra = set(x) - {"name", "aka", "ready", "line", "promise", "catch", "who", "when"}
+        if extra:
+            problems.append(f"sector routes: {name} research {x.get('name')} has unknown parts {sorted(extra)}")
     c = r.get("countries")
     if c:
         n = len(c.get("parts", []))

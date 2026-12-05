@@ -59,14 +59,28 @@ def test_ways_of_making_it():
             assert len(r["list"]) >= 1 and all(set(x["needs"]) <= set(r["needs"]) for x in r["list"])
     chips = sec.routes("semiconductors")[0]
     assert len(chips["machines"]["sizes"]) == 3 and chips["machines"]["rows"][0]["need"][0][0] == "no"
-    assert sec.routes("wheat") == []
+    assert sec.routes("wheat")[0]["at"] == "wheat"
     # sectors added December 2026: filled in with routes, or trade-only placeholders
     for sid, at in [("power_grid", "transformers"), ("chemicals", "olefins"), ("hydrogen", "hydrogen_gas"),
                     ("magnesium", "magnesium_metal"), ("sulfur", "sulfuric_acid"), ("helium", "helium_gas")]:
         assert sec.routes(sid)[0]["at"] == at
     assert sec.routes("hydrogen")[0]["countries"]["world"] == [62, 21, 16, 1]
     for sid in ("barley_feed", "medical_devices", "defence", "glass", "trains_trucks"):
-        assert sec.sector(sid)["stages"] and sec.routes(sid) == []
+        assert sec.sector(sid)["stages"]
+    assert all(sec.routes(s["id"]) for s in sec.sectors())  # every sector now has at least one set
+    # methods still being researched, and the energy and fertiliser route sets
+    steel = sec.routes("steel")[0]
+    assert {x["ready"] for x in steel["research"]} <= {"lab", "pilot", "demo", "early"} and len(steel["research"]) >= 3
+    assert [r["at"] for r in sec.routes("oil")] == ["refined_products", "crude_oil"]
+    for sid in ("gas", "coal", "uranium", "fertilizer_n", "fertilizer_p", "fertilizer_k", "cobalt", "graphite", "manganese",
+                "rare_earths", "tungsten", "antimony", "zinc", "lead", "tin", "gold", "silver", "platinum_metals",
+                "cars", "ev_batteries", "ships", "machinery", "electronics", "wind_turbines", "plastics", "cement",
+                "medical_devices", "defence", "glass", "trains_trucks", "forestry", "aircraft", "space"):
+        assert sec.routes(sid)
+    assert [r["at"] for r in sec.routes("silicon_solar")] == ["silicon", "solar_cells"]
+    assert [r["at"] for r in sec.routes("gallium_germanium")] == ["gallium", "germanium"]
+    assert [r["at"] for r in sec.routes("titanium")] == ["titanium_pigment", "titanium_metal"]
+    assert [r["at"] for r in sec.routes("medicines")] == ["medicines", "vaccines_blood"]
     assert sec.hs_stage("850423") == "transformers" and sec.hs_stage("271112") == "lpg"
     gas = sec.sector("gas")["stages"]
     assert sec.hs_stage("271111") == "natural_gas" and sec.hs_stage("271112") == "lpg" and len(gas) == 2

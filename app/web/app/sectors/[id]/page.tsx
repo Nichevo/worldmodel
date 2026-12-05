@@ -281,7 +281,7 @@ function SectorPage() {
           </label>
         ) : null}
       </div>
-      {(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <SectorRoutes key={r.key} r={r} sector={d.name} country={country} /> : null; })()}
+      {(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <SectorRoutes key={`routes:${r.key}`} r={r} sector={d.name} country={country} /> : null; })()}
       <StageView key={st.id} d={d} st={st} country={country} year={year} />
       {LAND_SECTORS.has(d.id) ? <LandCard sector={d.id} country={country} /> : null}
       {d.electric ? <Electric e={d.electric} /> : null}
