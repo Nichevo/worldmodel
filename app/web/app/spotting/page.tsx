@@ -7,6 +7,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import WorldMap, { type MapMark } from "@/components/WorldMap";
+import { PICTURE_OPACITY } from "@/components/LayersPanel";
 import { logHistory } from "@/lib/history";
 import { saveSettings, useSettings } from "@/lib/settings";
 import {
@@ -150,8 +151,9 @@ function ChangeTab({ terms }: { terms: SpotTerms | null }) {
   const changes = terms?.changes ?? CHANGE_LEGEND.map(([label, colour], i) => ({ id: String(i), label, colour, hint: "" }));
   const range = lc.src === "lcyears" ? [1992, 2020] : [2017, 2025];
   const years = Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i);
-  const raster = useMemo(() => ({ tiles: kinds.length ? `${lc.tiles}&kinds=${kinds.join(",")}` : lc.tiles, attribution: lc.attribution, maxzoom: lc.maxzoom, over: true, opacity: 0.9 }),
-    [lc.tiles, kinds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fade = s.map_layer_opacity?.["8"] ?? PICTURE_OPACITY["8"];
+  const raster = useMemo(() => ({ tiles: kinds.length ? `${lc.tiles}&kinds=${kinds.join(",")}` : lc.tiles, attribution: lc.attribution, maxzoom: lc.maxzoom, over: true, opacity: fade }),
+    [lc.tiles, kinds, fade]); // eslint-disable-line react-hooks/exhaustive-deps
   const labels = Object.fromEntries(changes.map((c) => [c.id, [c.label, c.colour] as [string, string]]));
   const [status, setStatus] = useState<ChangeStatus | null>(null);
   const [showDone, setShowDone] = useState(true);
@@ -194,7 +196,9 @@ function ChangeTab({ terms }: { terms: SpotTerms | null }) {
               <i style={{ background: c.colour }} /> {c.label}</span>))}
           {kinds.length > 0 && <button className="link small" onClick={() => setKinds([])}>All</button>}
         </div>
+        <PictureControls letter="8" />
         <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} raster={raster} marks={spots} onPick={() => {}} areas={doneAreas}
+          look={s.spot_background === "satellite" ? "satellite" : null}
           onMap={(m) => { map.current = m; }} hideScale legend={changes.filter((c) => !kinds.length || kinds.includes(c.id)).map((c) => ({ label: c.label, color: c.colour, shape: "dot" as "dot" | "outline" }))
             .concat(doneAreas ? [{ label: "Worked out so far", color: "#1c7ed6", shape: "outline" as const }] : [])} /></div>
         <ChangeDone status={status} show={showDone} onShow={setShowDone} fly={(lo, la, z) => fly(lo, la, z)}
@@ -245,12 +249,40 @@ function ChangeDone({ status, show, onShow, onYears, fly }: {
   );
 }
 
+// What is under the change colours (the main map's look, or satellite) and how solid the colours are.
+// The opacity is shared with the same layer on the main map (8 land change, 9 water).
+function PictureControls({ letter }: { letter: "8" | "9" }) {
+  const s = useSettings();
+  const mine = s.map_layer_opacity?.[letter];
+  const v = mine ?? PICTURE_OPACITY[letter];
+  const put = (x: number | null) => {
+    const { [letter]: _old, ...rest } = s.map_layer_opacity ?? {};
+    void saveSettings({ map_layer_opacity: x === null ? rest : { ...rest, [letter]: x } }).catch(() => undefined);
+  };
+  const sat = s.spot_background === "satellite";
+  return (
+    <div className="chips-row small" style={{ marginTop: 6 }}>
+      <span className="muted">Under it</span>
+      <span className="seg" role="group" aria-label="Under the colours">
+        <button className={!sat ? "on" : ""} aria-pressed={!sat} onClick={() => void saveSettings({ spot_background: "map" })}
+          title="The same background as the main map (Layers > Map look)">As the map</button>
+        <button className={sat ? "on" : ""} aria-pressed={sat} onClick={() => void saveSettings({ spot_background: "satellite" })}>Satellite</button>
+      </span>
+      <span className="muted"> · How solid</span>
+      <input type="range" min={0} max={1} step={0.05} value={v} aria-label="How solid the change colours are" onChange={(e) => put(Number(e.target.value))} />
+      <span className="muted">{Math.round(v * 100)}%</span>
+      {mine !== undefined && <button className="link small" onClick={() => put(null)}>Reset</button>}
+    </div>
+  );
+}
+
 function WaterTab({ terms }: { terms: SpotTerms | null }) {
   const s = useSettings();
   const { map, bbox, fly } = useMapBox();
   const [spots, setSpots] = useState<MapMark[]>([]);
   const show = s.spot_water_show ?? "changes";
-  const raster = useMemo(() => ({ tiles: waterTiles(show), attribution: terms?.water_attribution ?? "EC JRC / Google, Global Surface Water", maxzoom: 13, over: true, opacity: 0.95 }), [show, terms]);
+  const fade = s.map_layer_opacity?.["9"] ?? PICTURE_OPACITY["9"];
+  const raster = useMemo(() => ({ tiles: waterTiles(show), attribution: terms?.water_attribution ?? "EC JRC / Google, Global Surface Water", maxzoom: 13, over: true, opacity: fade }), [show, terms, fade]);
   const labels = Object.fromEntries((terms?.water ?? []).map((w) => [String(w.code), [w.label, w.draw] as [string, string]]));
   return (
     <>
@@ -262,7 +294,9 @@ function WaterTab({ terms }: { terms: SpotTerms | null }) {
           {[["Aral Sea", 59.6, 45.2, 7], ["Lake Poopó", -67.0, -18.8, 9], ["Three Gorges", 110.3, 30.8, 8], ["Lake Pukaki", 170.17, -44.0, 10]].map(([n, lo, la, z]) => (
             <button key={n as string} className="link small" onClick={() => map.current?.flyTo({ center: [lo as number, la as number], zoom: z as number })}>{n as string}</button>))}
         </div>
+        <PictureControls letter="9" />
         <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} raster={raster} marks={spots} onPick={() => {}}
+          look={s.spot_background === "satellite" ? "satellite" : null}
           onMap={(m) => { map.current = m; }} hideScale legend={(terms?.water ?? []).filter((w) => show === "all" || w.group !== "same").map((w) => ({ label: w.label, color: w.draw, shape: "dot" as const }))
             .concat(terms ? [] : WATER_LEGEND.map(([label, color]) => ({ label, color, shape: "dot" as const })))} /></div>
         <p className="caption">{terms?.water_attribution ?? "EC JRC / Google, Global Surface Water"}. &quot;Seasonal&quot; means under water for part of the year. Changes

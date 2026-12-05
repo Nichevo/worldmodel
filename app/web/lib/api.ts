@@ -590,6 +590,7 @@ export type Settings = {
   spot_change_from: number; // Land change layer: first year
   spot_change_to: number; // ... last year
   spot_water_show: "changes" | "all"; // Water layer: only changes, or water that stayed too
+  spot_background: "map" | "satellite"; // under the Spotting change maps: as the main map, or satellite
   spot_ask_model: string; // Ask the picture: "" = the biggest model that can see pictures
   spot_scan_model: string; // Area scans: "" = the smallest model that can see pictures
   spot_min_sure: number; // Spotted by AI layer: at least this sure (0-1)
@@ -644,6 +645,7 @@ export type Settings = {
   map_window: "7d" | "30d" | "90d" | "1y"; // time window for timed map layers
   map_remember: "always" | "visit" | "off"; // the Map link opens the map as it was left
   map_layer_sets: Record<string, string>; // your own quick sets: name -> layer letters
+  map_layer_opacity: Record<string, number>; // how solid each picture layer is: layer letter -> 0-1 (Spotting shares 8 and 9)
   news_watch_words: string; // comma-separated words that put a news item on the map
   news_watch_outlets: number; // outlets needed before a reported item shows on the map
   news_previews: boolean; // opening a news item on the map reads its article's page once for a picture and summary

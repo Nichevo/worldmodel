@@ -26,7 +26,7 @@ import { CHANGE_LEGEND, changeLayer, spotLayer, waterTiles, WATER_LEGEND, type L
 import { setLayersPinned, useDensity, useLayersPinned } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { showCameraWall, useCameraWall } from "@/lib/cameraWall";
-import { forecastFields, hasWaves, hasWeather, useRadar, useWeatherStatus, useWeatherStep, weatherRasters } from "@/lib/weather";
+import { forecastFields, hasWaves, hasWeather, OPACITY as WX_OPACITY, useRadar, useWeatherStatus, useWeatherStep, weatherRasters, WX_LETTERS } from "@/lib/weather";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
 import { useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
 import { setAside } from "@/lib/historyMode";
@@ -253,51 +253,51 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     // Picture layers over the country colours: climate zones (this app's tiles) and smoke (NASA).
     const rasters: RasterTiles[] = [];
     if (on("k")) {
-      rasters.push({ tiles: zoneTiles("1991-2020", "historical", true), attribution: "Climate zones: Beck et al. 2023", maxzoom: 6, over: true, opacity: 0.75 });
+      rasters.push({ letter: "k", tiles: zoneTiles("1991-2020", "historical", true), attribution: "Climate zones: Beck et al. 2023", maxzoom: 6, over: true, opacity: 0.75 });
       legend.push(...ZONE_GROUPS.map(([label, c]) => ({ label, color: c, shape: "dot" as const })));
     }
     if (on("x")) {
       const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
-      rasters.push({ tiles: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Combined_Value_Added_AOD/default/${day}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`,
+      rasters.push({ letter: "x", tiles: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Combined_Value_Added_AOD/default/${day}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`,
         attribution: "Smoke and dust: NASA GIBS", maxzoom: 6, over: true, opacity: 0.7 });
     }
     if (on("Q")) {
       const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
-      rasters.push({ tiles: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHRSST_L4_MUR_Sea_Surface_Temperature_Anomalies/default/${day}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`,
+      rasters.push({ letter: "Q", tiles: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHRSST_L4_MUR_Sea_Surface_Temperature_Anomalies/default/${day}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`,
         attribution: "Sea temperature against usual: NASA GIBS, GHRSST MUR", maxzoom: 7, over: true, opacity: 0.7 });
       legend.push({ label: "Sea warmer than usual (red) or cooler (blue)", color: "#e8590c", shape: "dot" });
     }
     if (on("X")) {
-      rasters.push({ tiles: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202104/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png",
+      rasters.push({ letter: "X", tiles: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202104/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png",
         attribution: "Tree height: NASA GEDI (GIBS)", maxzoom: 7, over: true, opacity: 0.8 });
       legend.push({ label: "Tree height (darker green: taller, up to 40 m+)", color: "#1b5e20", shape: "dot" });
     }
     if (on("<")) {
-      rasters.push({ tiles: `${typeof location !== "undefined" ? location.origin : ""}/api/v1/congestion/traffic-tiles/{z}/{x}/{y}.png`, attribution: "Live traffic: TomTom",
+      rasters.push({ letter: "<", tiles: `${typeof location !== "undefined" ? location.origin : ""}/api/v1/congestion/traffic-tiles/{z}/{x}/{y}.png`, attribution: "Live traffic: TomTom",
         maxzoom: 18, over: true, opacity: 0.9 });
       legend.push({ label: "Traffic now: green flowing, orange slow, red queuing (TomTom)", color: "#e03131", shape: "dot" });
     }
     // Global Forest Watch: plant loss alerts (last 90 days) and tree cover lost each year.
     if (on("Ò") && st.watch_forest_alerts !== false) {
       const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
-      rasters.push({ tiles: `https://tiles.globalforestwatch.org/gfw_integrated_dist_alerts/latest/dynamic/{z}/{x}/{y}.png?start_date=${since}&render_type=true_color`,
+      rasters.push({ letter: "Ò", tiles: `https://tiles.globalforestwatch.org/gfw_integrated_dist_alerts/latest/dynamic/{z}/{x}/{y}.png?start_date=${since}&render_type=true_color`,
         attribution: "Plant loss alerts: Global Forest Watch (UMD GLAD DIST and WUR RADD)", maxzoom: 12, over: true, opacity: 0.9 });
       legend.push({ label: "Trees or plants lost in the last 90 days (Global Forest Watch alerts; darker: surer)", color: "#dc6699", shape: "dot" });
     }
     if (on("Ó") && st.watch_forest_alerts !== false) {
-      rasters.push({ tiles: "https://tiles.globalforestwatch.org/umd_tree_cover_loss/latest/dynamic/{z}/{x}/{y}.png?start_year=2001&render_type=true_color",
+      rasters.push({ letter: "Ó", tiles: "https://tiles.globalforestwatch.org/umd_tree_cover_loss/latest/dynamic/{z}/{x}/{y}.png?start_year=2001&render_type=true_color",
         attribution: "Tree cover loss: Hansen/UMD/Google/USGS/NASA, Global Forest Watch", maxzoom: 12, over: true, opacity: 0.85 });
       legend.push({ label: "Tree cover lost since 2001 (trees over 30% cover; includes forestry harvest)", color: "#e45796", shape: "dot" });
     }
     // Worked out here: land change and water from the pictures, and what local AI scans spotted.
     if (on("8")) {
       const lc = changeLayer(st);
-      rasters.push({ tiles: lc.tiles, attribution: lc.attribution, maxzoom: lc.maxzoom, over: true, opacity: 0.9 });
+      rasters.push({ letter: "8", tiles: lc.tiles, attribution: lc.attribution, maxzoom: lc.maxzoom, over: true, opacity: 0.9 });
       legend.push(...CHANGE_LEGEND.map(([label, c]) => ({ label: `${label} (${lc.from}-${lc.to})`, color: c, shape: "dot" as const })).slice(0, 1),
         ...CHANGE_LEGEND.slice(1).map(([label, c]) => ({ label, color: c, shape: "dot" as const })));
     }
     if (on("9")) {
-      rasters.push({ tiles: waterTiles(st.spot_water_show ?? "changes"), attribution: "Water: EC JRC / Google, Global Surface Water 1984-2021",
+      rasters.push({ letter: "9", tiles: waterTiles(st.spot_water_show ?? "changes"), attribution: "Water: EC JRC / Google, Global Surface Water 1984-2021",
         maxzoom: 13, over: true, opacity: 0.9 });
       legend.push(...WATER_LEGEND.map(([label, c]) => ({ label, color: c, shape: "dot" as const })));
     }
@@ -319,9 +319,12 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       ? `${wx.steps.length} of ${wx.all_steps.length} forecast hours in` : `next ${wx.days} days, ${wx.model_name}`;
     if (wx?.waves.run && hasWaves(letters)) all.wx_waves = all.wx_swell = wx.waves.steps.length < wx.waves.all_steps.length
       ? `${wx.waves.steps.length} of ${wx.waves.all_steps.length} wave steps in` : `next ${wx.days} days, every 6 hours`;
-    return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: world, rasters,
+    // How solid each picture layer is: your own choice from the Layers panel, else the layer's usual.
+    const fades = st.map_layer_opacity ?? {};
+    const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
+    return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: world, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -364,6 +367,45 @@ const MADE_SWATCH: Record<string, () => string> = {
 };
 
 // A layer's colour, as its dot and swatch show it.
+// The picture layers (tiles drawn over the map) and how solid each is unless you change it. Keep in step
+// with the rasters.push calls in useMapMarks and weatherRasters in lib/weather.
+export const PICTURE_OPACITY: Record<string, number> = {
+  k: 0.75, x: 0.7, Q: 0.7, X: 0.8, "<": 0.9, "Ò": 0.9, "Ó": 0.85, "8": 0.9, "9": 0.9, ":": 0.9, "@": 0.85,
+  ...Object.fromEntries(Object.entries(WX_LETTERS).filter(([, f]) => f in WX_OPACITY).map(([l, f]) => [l, WX_OPACITY[f as keyof typeof WX_OPACITY]])),
+};
+
+// A slider per picture layer that is on: how solid it is over the map, 0 (gone) to 100%.
+function PictureFades({ layers }: { layers: LayerDef[] }) {
+  const s = useSettings();
+  const fades = s.map_layer_opacity ?? {};
+  const pics = layers.filter((m) => m.letter in PICTURE_OPACITY);
+  if (!pics.length) return null;
+  const put = (letter: string, v: number | null) => {
+    const { [letter]: _old, ...rest } = fades;
+    void saveSettings({ map_layer_opacity: v === null ? rest : { ...rest, [letter]: v } }).catch(() => undefined);
+  };
+  return (
+    <div className="lp-section lp-fades">
+      <div className="lp-label">How solid the pictures are</div>
+      {pics.map((m) => {
+        const mine = fades[m.letter];
+        const v = mine ?? PICTURE_OPACITY[m.letter];
+        return (
+          <div key={m.letter} className="row small lp-fade">
+            <span className="lp-fade-name" title={m.label}><i className="lp-swatch" style={{ background: layerSwatch(m) }} />{m.label}</span>
+            <input type="range" min={0} max={1} step={0.05} value={v} aria-label={`How solid ${m.label} is`}
+              onChange={(e) => put(m.letter, Number(e.target.value))} />
+            <span className="muted lp-fade-pct">{Math.round(v * 100)}%</span>
+            <button className="link small" onClick={() => put(m.letter, null)} title={`Back to the usual ${Math.round(PICTURE_OPACITY[m.letter] * 100)}%`}
+              style={{ visibility: mine === undefined ? "hidden" : undefined }} tabIndex={mine === undefined ? -1 : undefined}>Reset</button>
+          </div>
+        );
+      })}
+      <p className="caption">Lower to see the map or satellite picture underneath. Kept for next time.</p>
+    </div>
+  );
+}
+
 export function layerSwatch(m: LayerDef): string {
   return (m.made || MADE_SWATCH[m.id] ? MADE_SWATCH[m.id]?.() : LAYER_STYLE[m.id]?.swatch()) ?? cssVar("--muted");
 }
@@ -698,6 +740,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
               </div>
             )}
           </div>
+
+          <PictureFades layers={onNow} />
 
           {timedOn && (
             <Fold title={`Time window: ${from} to ${to}`}>
