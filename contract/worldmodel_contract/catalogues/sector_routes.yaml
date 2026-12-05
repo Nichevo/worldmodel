@@ -6136,7 +6136,7 @@ fish:
     rows:
       - {c: CHN, split: [20, 80]}
       - {c: IND, split: [35, 65]}
-      - {c: IDN, split: [45, 55]}
+      - {c: IDN, split: [57, 43], note: "plus about 9 Mt of farmed seaweed, not counted"}
       - {c: PER, split: [98, 2], note: "anchovy for fishmeal"}
       - {c: NOR, split: [65, 35], note: "farmed salmon"}
       - {c: NZL, split: [77, 23], note: "mussels and salmon"}
