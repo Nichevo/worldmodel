@@ -174,3 +174,13 @@ def test_shrinkage_problems_name_the_source_once_and_can_be_accepted(tmp_path):
         (d / "manifest.json").write_text(json.dumps({"source_id": "wherenext", "vintage": v, "retrieved_at": at}))
     assert local.accept_shrink("wherenext", tmp_path)["vintage"] == "2026-12+1"
     assert local.accepted_shrinks(tmp_path)["wherenext"]["vintage"] == "2026-12+1"
+
+
+def test_layer_opacity_setting_is_held_to_0_1():
+    from worldmodel_contract import local
+    got = local.clean_settings({"map_layer_opacity": {"8": 0.4, "9": "2", "Ò": -1, "x": "nan", "": 0.5, "k": "soft"},
+                                "spot_background": "satellite"})
+    assert got["map_layer_opacity"] == {"8": 0.4, "9": 1.0, "Ò": 0.0}
+    assert got["spot_background"] == "satellite"
+    assert local.clean_settings({"map_layer_opacity": '{"k": 0.5}'})["map_layer_opacity"] == {"k": 0.5}
+    assert local.clean_settings({"spot_background": "plain"})["spot_background"] == "map"

@@ -401,6 +401,8 @@ SETTINGS: dict[str, object] = {
     "map_remember": "always",        # the Map link opens the map as it was left: "always" (kept in this browser), "visit" (until the browser closes) or "off"
     "map_window": "30d",             # time window for timed map layers (events, earthquakes, storms, news): 7d, 30d, 90d or 1y
     "map_layer_sets": {},            # your own quick sets in the Layers panel: name -> layer letters
+    "map_layer_opacity": {},         # how solid each picture layer is (0-1): layer letter -> opacity (Spotting shares 8 and 9); left out = the layer's usual
+    "spot_background": "map",        # under the Spotting page's change maps: "map" (as the main map's look) or "satellite"
     "news_watch_words": "assassination,assassinated,coup,protest,protests,riot,riots,uprising,martial law,state of emergency,"
                         "ceasefire,invasion,airstrike,air strike,massacre,hostage,blockade,sanctions,default,impeachment,resigns,"
                         "tsunami,eruption,famine,outbreak",  # news naming one of these words is put on the map, hollow until a dataset confirms it
@@ -449,7 +451,7 @@ CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "
            "base_map": ("online", "local", "plain"),
            "map_key": ("card", "below"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
-           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
+           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
            "start_page": ("briefing_after_refresh", "briefing", "map"), "map_window": ("7d", "30d", "90d", "1y"),
@@ -466,6 +468,7 @@ IDLISTS = {"history_map_groups", "profile_charts", "profile_cards_hidden", "voti
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
 LETTERS = {"map_open_layers"}  # map layer letters, each once
 LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
+FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most 100
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
@@ -597,6 +600,26 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
                 continue
             out[key] = {" ".join(str(name).split())[:40]: _letters(x) for name, x in list(v.items())[:30]
                         if str(name).strip() and _letters(x)}
+        elif key in FADES:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            fades: dict[str, float] = {}
+            for k, x in list(v.items())[:100]:
+                k = str(k)
+                if not 0 < len(k) <= 20 or k.strip() != k:
+                    continue
+                try:
+                    f = float(x)
+                except (TypeError, ValueError):
+                    continue
+                if f == f:  # not NaN
+                    fades[k] = round(min(1.0, max(0.0, f)), 2)
+            out[key] = fades
         elif key in LETTERS:
             out[key] = _letters(v)
         elif key in PHRASES:

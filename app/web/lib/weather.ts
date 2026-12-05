@@ -153,7 +153,7 @@ export function useRadar(on: boolean): { radar: RadarFrames | null; error: strin
 
 // ----------------------------------------------------------------------------- picture layers
 const origin = () => (typeof location !== "undefined" ? location.origin : "");
-const OPACITY: Record<WeatherField, number> = { temp: 0.75, rain: 0.95, cloud: 0.9, wind: 0.85, pressure: 1, waves: 0.85, swell: 0.85 };
+export const OPACITY: Record<WeatherField, number> = { temp: 0.75, rain: 0.95, cloud: 0.9, wind: 0.85, pressure: 1, waves: 0.85, swell: 0.85 };
 
 // The wave model's step nearest the forecast hour picked on the weather bar (its runs and steps are its own).
 export function waveStep(st: WeatherStatus | null, s: number | null): number | null {
@@ -170,24 +170,25 @@ export function weatherRasters(letters: string, st: WeatherStatus | null, s: num
   const fields = forecastFields(letters);
   const at = shownStep(st, s);
   const ws = waveStep(st, at);
+  const letterOf = (f: string) => Object.keys(WX_LETTERS).find((l) => WX_LETTERS[l] === f);
   for (const f of fields) {
     if (WAVE_FIELDS.includes(f)) {
       if (st?.on && st.waves.on && st.waves.run && ws !== null) {
-        out.push({ tiles: `${origin()}/api/v1/weather/tiles/${f}/${st.waves.run}/${ws}/{z}/{x}/{y}.png`, over: true, opacity: OPACITY[f],
+        out.push({ tiles: `${origin()}/api/v1/weather/tiles/${f}/${st.waves.run}/${ws}/{z}/{x}/{y}.png`, letter: letterOf(f), over: true, opacity: OPACITY[f],
           maxzoom: 8, attribution: "Waves: NOAA GFS-Wave" });
       }
     } else if (st?.on && st.run && at !== null) {
-      out.push({ tiles: `${origin()}/api/v1/weather/tiles/${f}/${st.run}/${at}/{z}/{x}/{y}.png`, over: true, opacity: OPACITY[f],
+      out.push({ tiles: `${origin()}/api/v1/weather/tiles/${f}/${st.run}/${at}/{z}/{x}/{y}.png`, letter: letterOf(f), over: true, opacity: OPACITY[f],
         maxzoom: st.detail === "0p25" ? 8 : 7, attribution: `Forecast: ${st.model_name}${st.model === "ecmwf" ? " (CC BY 4.0)" : ""}` });
     }
   }
   if (letters.includes(":") && st?.on !== false) {
-    out.push({ tiles: `${origin()}/api/v1/weather/clouds/{z}/{x}/{y}.png`, over: true, opacity: 0.9, maxzoom: 7,
+    out.push({ tiles: `${origin()}/api/v1/weather/clouds/{z}/{x}/{y}.png`, letter: ":", over: true, opacity: 0.9, maxzoom: 7,
       attribution: "Clouds: NASA GIBS (Himawari, GOES)" });
   }
   const last = rad?.frames.at(-1);
   if (letters.includes("@") && rad && last) {
-    out.push({ tiles: `${rad.host}${last.path}/256/{z}/{x}/{y}/2/1_1.png`, over: true, opacity: 0.85, maxzoom: 7, attribution: "Radar: RainViewer" });
+    out.push({ tiles: `${rad.host}${last.path}/256/{z}/{x}/{y}/2/1_1.png`, letter: "@", over: true, opacity: 0.85, maxzoom: 7, attribution: "Radar: RainViewer" });
   }
   return out;
 }

@@ -147,6 +147,7 @@ type Props = {
   // Routes as dated stops joined by straight lines (voyages), with a dot at each stop.
   paths?: MapPath[];
   pictures?: boolean; // relief, satellite or night lights under the colours when chosen (Settings > Maps); off for small maps
+  look?: Settings["map_look"] | null; // a picture under this map whatever Settings > Maps says (the Spotting maps' Satellite background)
   // A plain click on the map that hits no marker, dot or city (weather layers on): that place, in place of
   // the country's popup or selection. Shift-click still picks the country.
   onPoint?: ((lngLat: [number, number]) => void) | null;
@@ -182,7 +183,8 @@ export type MapKey = {
   extra?: React.ReactNode; // more under the layers (the cartogram's sizes)
 };
 
-export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number };
+// letter: the map page layer it draws (so the Layers panel's "How solid" slider can change its opacity).
+export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number; letter?: string };
 
 // curve: draw each leg along the great circle (the shortest way over the globe) rather than straight on the map.
 export type MapPath = { key: string; color: string; label: string; stops: { lng: number; lat: number; label: string }[]; curve?: boolean };
@@ -318,7 +320,7 @@ export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null,
+  pictures = true, look: lookOver = null, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null,
 }: Props) {
   const pointPick = useRef(onPoint);
   pointPick.current = onPoint;
@@ -491,7 +493,7 @@ export default function WorldMap({
   aiOn.current = settings.ai_enabled !== false;
   const { base_map: baseMap, map_centre: mapCentre } = settings;
   const look = {
-    map_look: pictures ? settings.map_look : "plain", relief_style: settings.relief_style, relief_shading: settings.relief_shading,
+    map_look: lookOver ?? (pictures ? settings.map_look : "plain"), relief_style: settings.relief_style, relief_shading: settings.relief_shading,
     map_colours_over: settings.map_colours_over, night_year: settings.night_year, land_cover_year: settings.land_cover_year, map_3d: pictures && settings.map_3d,
     map_3d_exaggeration: settings.map_3d_exaggeration, map_tiles: settings.map_tiles, sharp_outside_nz: settings.sharp_outside_nz,
   } as const;
@@ -961,7 +963,10 @@ export default function WorldMap({
 
   // Picture tiles under the countries, and outlined boxes over them.
   const rasterList = raster ? (Array.isArray(raster) ? raster : [raster]) : [];
-  const rasterKey = rasterList.map((r) => `${r.tiles}|${r.over ? 1 : 0}|${r.opacity ?? ""}`).join(",");
+  // A change of opacity alone keeps the layer and its tiles (the "How solid" sliders), see below.
+  const rasterId = (r: RasterTiles) => `wm-raster-${hashKey(`${r.tiles}|${r.over ? 1 : 0}`)}`;
+  const rasterKey = rasterList.map((r) => `${r.tiles}|${r.over ? 1 : 0}`).join(",");
+  const fadeKey = rasterList.map((r) => r.opacity ?? "").join(",");
   const boxesKey = JSON.stringify(boxes);
   const rasterDrop = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -971,7 +976,7 @@ export default function WorldMap({
       // Pictures already on the map stay; new ones are added; ones no longer wanted go once the new
       // ones have drawn (or after 3 seconds), so stepping through forecast hours doesn't flash.
       rasterDrop.current?.(); // the last change's leftovers go now
-      const want = rasterList.map((r) => ({ r, id: `wm-raster-${hashKey(`${r.tiles}|${r.over ? 1 : 0}|${r.opacity ?? ""}`)}` }));
+      const want = rasterList.map((r) => ({ r, id: rasterId(r) }));
       const keep = new Set(want.map((w) => w.id));
       const fresh: string[] = [];
       for (const { r, id } of want) {
@@ -1012,6 +1017,14 @@ export default function WorldMap({
     if (m.getSource("countries")) apply();
     else onLoad.current.push(apply);
   }, [rasterKey, boxesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    for (const r of rasterList) {
+      const id = rasterId(r);
+      if (m.getLayer(id)) m.setPaintProperty(id, "raster-opacity", r.opacity ?? 0.95);
+    }
+  }, [fadeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filters on overlays (kept for layers still loading).
   const filters = useRef<Record<string, unknown[] | null>>({});
