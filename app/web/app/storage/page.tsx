@@ -9,6 +9,9 @@ import { api, type StorageItem, type StorageSeries, type StorageTotals } from "@
 import { useSavePicture } from "@/lib/cards";
 import { formatValue } from "@/lib/format";
 import { dayLabel, storageAreas, storageClock, storageLines } from "@/lib/markets";
+import { cssVar, seriesColor } from "@/lib/colors";
+import { streamHeight, streamOption } from "@/lib/stream";
+import StreamDirectionPick, { useStreamDirection } from "@/components/StreamDirection";
 import { saveSettings, useSettings } from "@/lib/settings";
 
 // Storage: how full Europe's gas storage is, US oil and gas stocks week by week, and oil and
@@ -198,7 +201,17 @@ function Totals({ list }: { list: StorageItem[] }) {
       .catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
   }, [pick, by, within, step]);
-  const option = useCallback(() => (t ? storageAreas(t) : {}), [t]);
+  const [view, setView] = useState<"areas" | "stream">("areas");
+  const [dir, setDir] = useStreamDirection();
+  // As a stream, periods are numbered in order and labelled with their own names (a month or a year).
+  const option = useCallback(() => {
+    if (!t) return {};
+    if (view === "areas") return storageAreas(t);
+    const parts = t.parts.map((p, i) => ({ key: p.id, label: p.name, color: p.id === "other" ? cssVar("--muted") : seriesColor(i),
+      values: new Map(p.points.flatMap(([per, v]) => (v == null ? [] : [[t.periods.indexOf(per), v] as [number, number]]))) }));
+    return streamOption(parts, { unit: t.unit, direction: dir, years: t.periods.map((_, k) => k), yearLabel: (k) => t.periods[k] ?? "",
+      fmt: (v) => `${formatValue(v, t.unit, Math.min(t.decimals ?? 0, 1))} ${t.unit}` });
+  }, [t, view, dir]);
   if (!choices.length) return null;
   const meta = choices.find(([i]) => i === pick)?.[1];
   const label = t ? `${t.name}: ${t.group_name}, by ${t.by === "region" ? "continent" : t.by}` : "";
@@ -219,9 +232,15 @@ function Totals({ list }: { list: StorageItem[] }) {
           <button className={step === "year" ? "on" : ""} aria-pressed={step === "year"} onClick={() => setStep("year")}>By year</button>
           <button className={step === "month" ? "on" : ""} aria-pressed={step === "month"} onClick={() => setStep("month")}>By month</button>
         </div>
+        <div className="seg" role="group" aria-label="Chart">
+          <button className={view === "areas" ? "on" : ""} aria-pressed={view === "areas"} onClick={() => setView("areas")}>Areas</button>
+          <button className={view === "stream" ? "on" : ""} aria-pressed={view === "stream"} onClick={() => setView("stream")}
+            title="Growth and mix together: the stream's width is the total, the bands are the places">Stream</button>
+        </div>
+        {view === "stream" && <StreamDirectionPick value={dir} onChange={setDir} />}
       </div>
       {err && <p className="error small">{err}</p>}
-      {t && t.periods.length > 0 && <EChart option={option} height={380} label={label} />}
+      {t && t.periods.length > 0 && <EChart option={option} height={view === "stream" ? streamHeight(dir, t.periods.length, 380) : 380} label={label} />}
       <p className="caption">
         {meta?.name ?? ""} added up over the countries that report it{step === "year" ? ", the last figure of each year (the latest year so far)" : ", month-end"}.
         Countries joining or leaving the figures make steps, so check the country count in the tooltip. The EU and other blocs are left out so nothing is counted twice;

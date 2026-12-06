@@ -13,6 +13,7 @@ import EducationCard from "@/components/EducationCard";
 import EnergyFlowCard from "@/components/EnergyFlowCard";
 import GridNowCard, { GRID_COUNTRIES } from "@/components/GridNowCard";
 import EnergyMix from "@/components/EnergyMix";
+import PopulationStream from "@/components/PopulationStream";
 import FactbookCard from "@/components/FactbookCard";
 import HousingCard from "@/components/HousingCard";
 import MigrationCard from "@/components/MigrationCard";
@@ -149,6 +150,8 @@ export default function EntityPage() {
   const houseCountry = (["NZL", "AUS"] as const).find((c) => c === e || entity.subdivision?.parent_id === c);
   const cards: { key: string; title: string; section: string; on: boolean; el: React.ReactNode }[] = [
     { key: "region_facts", title: "Among the regions beside it", section: "people", on: entity.type === "subnational", el: <RegionFactsCard entity={e} name={nm} /> },
+    { key: "population_stream", title: "People by continent or member", section: "people",
+      on: ["world", "continent", "subregion", "intermediate_region", "bloc"].includes(entity.type), el: <PopulationStream entity={e} name={nm} /> },
     { key: "migration", title: "Migration in and out", section: "people", on: true, el: <MigrationCard entity={e} name={nm} indicators={byId} /> },
     { key: "education", title: "Education", section: "people", on: true, el: <EducationCard entity={e} name={nm} indicators={byId} /> },
     { key: "religion", title: "Religion", section: "people", on: !isGroup, el: <ReligionCard entity={e} name={nm} /> },
