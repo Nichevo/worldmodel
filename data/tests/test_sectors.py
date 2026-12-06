@@ -398,3 +398,13 @@ def test_grades_and_which_plants_take_them():
     assert any(r["c"] == "NZL" and r["fit"] == "bad" for r in oil["countries"]["rows"])
     assert sec.in_box({"x": 1.0}, {"x": [0, 2]}) and not sec.in_box({"x": 3, "y": 5}, {"x": [0, 4], "y": [10, 20]})
     assert any(r["c"] == "NZL" and r["status"] == "closed" for r in sec.refineries())
+
+
+def test_other_sectors_grades():
+    want = {"uranium", "steel", "coal", "copper", "aluminium", "gas", "wheat", "lithium", "rare_earths", "gold", "fertilizer_p", "forestry"}
+    assert want <= set(sec.grade_sectors())
+    assert [g["at"] for g in sec.grades("oil")] == ["crude_oil", "diesel"]
+    lithium = {p["id"]: set(p["takes"]) for p in sec.grades("lithium")[0]["plants"]}
+    assert "greenbushes" in lithium["spod_conv"] and "atacama" not in lithium["spod_conv"] and "atacama" in lithium["brine_plant"]
+    gold = {p["id"]: set(p["takes"]) for p in sec.grades("gold")[0]["plants"]}
+    assert "macraes" in gold["pox"] and "macraes" not in gold["cil"]

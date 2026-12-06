@@ -28,12 +28,19 @@ function inBox(g: Grade, p: GradePlant) {
 
 function scale(a: GradeAxis, lo: number, hi: number) {
   return (v: number) => {
-    const t = (v - a.min) / (a.max - a.min);
+    const t = a.log ? (Math.log10(Math.max(v, a.min)) - Math.log10(a.min)) / (Math.log10(a.max) - Math.log10(a.min))
+      : (v - a.min) / (a.max - a.min);
     return a.flip ? hi - t * (hi - lo) : lo + t * (hi - lo);
   };
 }
 
 function ticks(a: GradeAxis): number[] {
+  if (a.log) {
+    const out: number[] = [];
+    for (let e = Math.floor(Math.log10(a.min)); e <= Math.ceil(Math.log10(a.max)); e++)
+      for (const m of [1, 3]) { const v = m * 10 ** e; if (v >= a.min - 1e-9 && v <= a.max + 1e-9) out.push(+v.toPrecision(6)); }
+    return out;
+  }
   const span = a.max - a.min;
   const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => span / s <= 8) ?? span / 5;
   const out = [];
@@ -44,12 +51,28 @@ function ticks(a: GradeAxis): number[] {
 function Chart({ g, plant, sel, pick, colourOf }: { g: Grades; plant: GradePlant | null; sel: string; pick: (id: string) => void;
   colourOf: (cls: string) => string }) {
   const two = !!g.y;
-  const h = two ? H : STRIP;
   const x = scale(g.x, P.l, W - P.r);
-  const y = two ? scale({ ...g.y!, flip: !g.y!.flip }, P.t, h - P.b) : () => (h - P.b + P.t) / 2;
   const maxSize = Math.max(1, ...g.grades.map((q) => q.size ?? 1));
   const r = (q: Grade) => 4 + Math.sqrt((q.size ?? maxSize / 4) / maxSize) * 14;
-  const labelled = useMemo(() => new Set([...g.grades].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, 9).map((q) => q.id)), [g]);
+  // One-axis strip: put each dot in the first row where its label does not run into the one before.
+  const lanes = useMemo(() => {
+    const ends: number[] = [], lane: Record<string, number> = {}, left = new Set<string>();
+    for (const q of [...g.grades].sort((a, b) => a.x - b.x)) {
+      const text = 6 + q.name.split(" (")[0].length * 6.6;
+      const toLeft = x(q.x) + r(q) + text > W - P.r;
+      const x0 = x(q.x) - r(q) - (toLeft ? text : 0), x1 = x(q.x) + r(q) + (toLeft ? 0 : text);
+      let i = ends.findIndex((e) => e < x0);
+      if (i < 0) { i = ends.length; ends.push(0); }
+      ends[i] = x1; lane[q.id] = i;
+      if (toLeft) left.add(q.id);
+    }
+    return { lane, left, n: Math.max(1, ends.length) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g]);
+  const LANE = 30;
+  const h = two ? H : Math.max(STRIP, P.t + 18 + lanes.n * LANE + P.b);
+  const y = two ? scale({ ...g.y!, flip: !g.y!.flip }, P.t, h - P.b) : () => (h - P.b + P.t) / 2;
+  const labelled = useMemo(() => new Set([...g.grades].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, two ? 9 : 99).map((q) => q.id)), [g, two]);
   const box = plant?.box;
   return (
     <svg viewBox={`0 0 ${W} ${h}`} className="grade-chart" role="img"
@@ -68,10 +91,10 @@ function Chart({ g, plant, sel, pick, colourOf }: { g: Grades; plant: GradePlant
         <text x={x(c.at)} y={P.t + 12} textAnchor="middle" className="cut-label">{c.label}</text></g>)}
       {two ? (g.y!.cuts ?? []).map((c) => <g key={`cy${c.at}`}><line className="cut" x1={P.l} x2={W - P.r} y1={y(c.at)} y2={y(c.at)} />
         <text x={W - P.r - 4} y={y(c.at) + (c.side === "below" ? 14 : -5)} textAnchor="end" className="cut-label">{c.label}</text></g>) : null}
-      {g.grades.map((q, i) => {
+      {g.grades.map((q) => {
         const dim = plant ? !inBox(q, plant) : false;
-        const right = x(q.x) > W * 0.72;
-        const cy = two ? y(q.y ?? 0) : y(0) + ((i % 3) - 1) * 14;
+        const right = two ? x(q.x) > W * 0.72 : lanes.left.has(q.id);
+        const cy = two ? y(q.y ?? 0) : P.t + 18 + LANE / 2 + (lanes.n - 1 - lanes.lane[q.id]) * LANE;
         return (
           <g key={q.id} className={`grade-dot${dim ? " dim" : ""}${q.id === sel ? " on" : ""}`} onMouseEnter={() => pick(q.id)} onClick={() => pick(q.id)}
             tabIndex={0} onFocus={() => pick(q.id)} role="button" aria-label={`${q.name}: ${q.x} ${g.x.unit ?? ""}${two ? `, ${q.y} ${g.y!.unit ?? ""}` : ""}`}>
@@ -114,7 +137,7 @@ function Countries({ g, colourOf, country }: { g: Grades; colourOf: (cls: string
   const c = g.countries!;
   const [map, setMap] = useState(false);
   const css = useCss();
-  const gradeCols = g.classes.map((k) => colourOf(k.id));
+  const gradeCols = c.grade_parts.map((_, i) => (i < g.classes.length ? colourOf(g.classes[i].id) : IDLE));
   const plantCols = c.plant_parts.map((_, i) => (i === c.plant_parts.length - 1 ? IDLE : PLANT_COLOURS[i % PLANT_COLOURS.length]));
   const say = (parts: number[], names: string[]) => parts.map((v, i) => (v ? `${names[i]} ${v}%` : "")).filter(Boolean).join(", ");
   const fitHex = { good: css("--good") || "#18794e", mid: css("--warn") || "#b7791f", bad: css("--div-neg-3") || "#c92a2a" };
@@ -167,7 +190,14 @@ function WhoTakes({ g }: { g: Grades }) {
   const q = g.grades.find((x) => x.id === id) ?? g.grades[0];
   if (!q) return null;
   const buyers = g.buyers?.[q.id] ?? [];
-  const tooHeavy = g.y && g.plants.length ? (p: GradePlant) => (p.box.y && q.y != null && q.y < p.box.y[0]) : () => false;
+  const whyNot = (p: GradePlant) => {
+    const out = (["x", "y"] as const).flatMap((a) => {
+      const ax = g[a], b = p.box[a], v = q[a];
+      if (!ax || !b || v == null) return [];
+      return v < b[0] ? [`${ax.name.toLowerCase()} too low`] : v > b[1] ? [`${ax.name.toLowerCase()} too high`] : [];
+    });
+    return out.length ? out.join(", ") : "outside what it is built for";
+  };
   return (
     <>
       <div className="card-head" style={{ marginTop: 14 }}>
@@ -186,7 +216,7 @@ function WhoTakes({ g }: { g: Grades }) {
               <div key={p.id} className="grade-krow">
                 <span className="nm">{p.name}</span>
                 <span className={`fit ${ok ? "good" : "bad"}`}>{ok ? "Can run it" : "Cannot"}</span>
-                <span className="muted">{ok ? (!best && p.wasteful ? p.wasteful : "") : tooHeavy(p) ? "too heavy: too much is left at the bottom" : `outside what it is built for`}</span>
+                <span className="muted">{ok ? (!best && p.wasteful ? p.wasteful : "") : whyNot(p)}</span>
               </div>
             );
           })}
@@ -285,7 +315,7 @@ export default function SectorGrades({ g, sector, country = "NZL" }: { g: Grades
       </div>
       <div className="route-legend small">
         {g.classes.map((k) => <span key={k.id}><i style={{ background: colourOf(k.id) }} />{k.name}</span>)}
-        <span className="muted">Dot size: rough output.{plant ? ` Shaded: what a ${plant.name.toLowerCase()} can run; faded dots it cannot.` : ` Pick a kind of ${g.plant_noun ?? "plant"} to shade what it can run.`}</span>
+        <span className="muted">{g.grades.some((q) => q.size != null) ? "Dot size: rough output." : ""}{plant ? ` Shaded: what a ${plant.name.toLowerCase()} can run; faded dots it cannot.` : ` Pick a kind of ${g.plant_noun ?? "plant"} to shade what it can run.`}</span>
       </div>
       {g.countries ? <Countries g={g} colourOf={colourOf} country={country} /> : null}
       <WhoTakes g={g} />

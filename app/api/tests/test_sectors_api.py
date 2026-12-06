@@ -424,4 +424,4 @@ def test_oil_grades_and_refinery_cargoes(client):
     c = g["cargoes"]
     assert c["year"] == 2025 and [r["name"] for r in c["rows"]] == ["Whiting (BP)", "Linden (Phillips 66)"]
     assert c["kinds"]["deep"]["api"] == 23.8 and c["kinds"]["cracking"]["sulfur"] == 0.34
-    assert client.get("/api/v1/sectors/copper").json()["grades"] == []
+    assert client.get("/api/v1/sectors/cars").json()["grades"] == []
