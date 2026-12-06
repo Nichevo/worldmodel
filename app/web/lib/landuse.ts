@@ -15,7 +15,7 @@ export type Satellite = {
 } | null;
 export type ViewResult = {
   state: "done"; box: number[]; zoom: number; pieces: number; missing: number; area_km2: number; water_km2: number;
-  land_km2: number; mapped_km2: number; kinds: KindRow[]; satellite?: Satellite; worked_out: string; attribution: string;
+  land_km2: number; mapped_km2: number; kinds: KindRow[]; satellite?: Satellite | null; more?: boolean; step?: string; worked_out: string; attribution: string;
 };
 export type Shares = { land_km2: number; mapped_km2: number; share: Record<string, number>; share_full: Record<string, number> };
 export type CompareResult = ({ state: "done"; country: Shares; region_totals: (Shares & { name: string }) | null; worked_out: string }

@@ -47,7 +47,7 @@ function usePolled<T extends { state: string }>(ask: (() => Promise<T>) | null, 
       if (!live) return;
       setGot(r);
       setError(null);
-      if (r.state === "working") timer = setTimeout(go, 1500);
+      if (r.state === "working" || (r as { more?: boolean }).more) timer = setTimeout(go, 1500);
     }).catch((e) => live && setError(String(e?.message ?? e)));
     timer = setTimeout(go, 500); // the map settles before asking
     return () => { live = false; if (timer) clearTimeout(timer); };
@@ -223,7 +223,9 @@ function Now({ got, error, cmp, o, set, goTo }: {
       </div>
       {cmp && cmp.state !== "done" && cmp.state !== "none" && <Progress w={cmp} what={`the totals for ${cmp.country_name ?? "the country"} to compare with (once a month)`} />}
       {hidden.length > 0 && <button className="link small" onClick={() => saveSettings({ map_landuse_hidden: "" }).catch(() => undefined)}>Show every kind on the map again</button>}
-      {r.satellite ? <SatelliteBar sat={r.satellite} o={o} /> : <p className="muted small">The satellite land cover could not be read here.</p>}
+      {r.satellite ? <SatelliteBar sat={r.satellite} o={o} />
+        : r.more ? <p className="muted small" role="status">Reading what the satellites see here{r.step ? ` (${r.step})` : ""}…</p>
+        : <p className="muted small">The satellite land cover could not be read here.</p>}
       <p className="caption">{r.attribution}. Small areas the map leaves out at this zoom are not counted; zoom in for finer figures.
         Worked out {r.worked_out.slice(0, 10)} and kept for a month.</p>
     </>

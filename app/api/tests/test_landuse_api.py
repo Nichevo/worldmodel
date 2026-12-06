@@ -329,3 +329,35 @@ def test_country_and_region_totals(tmp_path, monkeypatch):
     reg = out["regions"]["NZ-AUK"]
     assert reg["land_km2"] == pytest.approx(out["country"]["land_km2"] / 2, rel=0.02)
     assert set(reg["share"]) == set(lu.KINDS) and reg["mapped_km2"] == 0
+
+
+def test_table_is_served_before_the_satellite_step(tmp_path):
+    """The view's table comes back as done (with more: true) while the satellite step still runs."""
+    import threading
+    import time
+
+    gate = threading.Event()
+
+    def work(prog, early):
+        early({"kinds": [], "satellite": None})
+        prog(1, 4, "satellite pieces read")
+        gate.wait(5)
+        return {"kinds": [], "satellite": {"year": 2025}}
+
+    path = tmp_path / "v.json"
+    landuse._run("t-early", path, work)
+    for _ in range(50):
+        st = landuse._run("t-early", path, work)
+        if st.get("more"):
+            break
+        time.sleep(0.02)
+    assert st["state"] == "done" and st["more"] and st["satellite"] is None
+    assert st["step"] == "1 of 4 satellite pieces read"
+    gate.set()
+    for _ in range(100):
+        if path.is_file():
+            break
+        time.sleep(0.02)
+    time.sleep(0.05)
+    st = landuse._run("t-early", path, work)
+    assert st["state"] == "done" and "more" not in st and st["satellite"] == {"year": 2025}
