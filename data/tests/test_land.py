@@ -457,3 +457,35 @@ def test_farm_grid_keeps_older_years_apart(tmp_path):
     assert "_all_crops@2010" in tot and "_top_crop" in tot and "_top_crop@2010" not in tot
     assert tot["cattle@2010"] == pytest.approx(50 * 576)  # GLW 3: animals a square, not per km²
     assert tot["cattle"] < 2 * 576 * 100  # GLW 4: per km², times about 85 km² a square
+
+
+def test_farm_grid_reads_bare_names_from_the_zip_name(tmp_path):
+    """SPAM 2000 style: files named by crop alone get their year and variable from the zip; a year on another
+    grid is left out rather than stopping the load."""
+    import zipfile
+
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from worldmodel_data.connectors.land import FarmGrid
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _grid_tif(tmp_path / "a.tif", np.full((24, 24), 100.0), -50, -10)
+    _grid_tif(tmp_path / "b.tif", np.full((24, 24), 40.0), -50, -10)
+    with rasterio.open(tmp_path / "c.tif", "w", driver="GTiff", height=10, width=10, count=1, dtype="float32",
+                       crs="EPSG:4326", transform=from_origin(-50, -10, 0.5, 0.5)) as dst:
+        dst.write(np.ones((10, 10), dtype="float32"), 1)
+    for zname, inner, src in (("spam2020V2r2_global_physical_area.geotiff.zip", "spam2020V2r2_global_A_WHEA_TA.tif", "a.tif"),
+                              ("spam2000v3.0.7_global_physical-area.geotiff.zip", "geotiff/whea.tif", "b.tif"),
+                              ("spam2000v3.0.7_global_harvested-area.geotiff.zip", "geotiff/whea.tif", "a.tif"),
+                              ("spam2005v3r2_global_phys_area.geotiff.zip", "SPAM2005V3r2_global_A_TA_WHEA_A.tif", "c.tif")):
+        with zipfile.ZipFile(raw / zname, "w") as z:
+            z.write(tmp_path / src, inner)
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    tot = dict(con.execute("SELECT item, max(total) FROM fg GROUP BY item").fetchall())
+    assert tot["wheat"] == pytest.approx(100 * 576)
+    assert tot["wheat@2000"] == pytest.approx(40 * 576)  # the physical area zip, not the harvested one
+    assert not any(k.endswith("@2005") for k in tot)  # half-degree grid: left out

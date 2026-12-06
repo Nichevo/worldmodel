@@ -604,22 +604,27 @@ GLW_URL = "https://storage.googleapis.com/fao-gismgr-glw4-2020-data/DATA/GLW4-20
 # leave the TECH part out or name the variable in lower case, so both are taken. Older releases (2000, 2005,
 # 2010) are read for their own year, which the name gives (spam2010V2r0_global_A_WHEA_A.tif).
 SPAM_TIF = re.compile(r"(?:^|[_\-])A_([A-Za-z]{4})(?:_(T?A))?\.tiff?$", re.I)
-SPAM_NOT = {"h", "y", "p", "v", "i", "l", "s", "r", "ti", "th", "tl", "ts", "tr", "harvested", "production", "yield",
-            "value", "irrigated", "rainfed"}
+SPAM_NOT = {"h", "y", "p", "v", "i", "l", "s", "r", "ti", "th", "tl", "ts", "tr", "harvested", "harv", "production", "prod",
+            "yield", "value", "val", "irrigated", "rainfed"}
 
 
-def spam_file(name: str) -> tuple[str, int] | None:
-    """(MapSPAM crop code, year) of a physical area GeoTIFF of all ways of farming, else None."""
+def spam_file(name: str, context: str = "") -> tuple[str, int] | None:
+    """(MapSPAM crop code, year) of a physical area GeoTIFF of all ways of farming, else None. context: the
+    name of the zip it came in (spam2000v3.0.7_global_physical-area.geotiff.zip), for the year and the
+    variable when the file's own name leaves them out."""
     from worldmodel_contract.crops import SPAM_CROPS
 
-    low = name.lower()
-    if not low.endswith((".tif", ".tiff")) or "spam" not in low and not SPAM_TIF.search(name):
+    low, ctx = name.lower(), context.lower()
+    if not low.endswith((".tif", ".tiff")) or ("spam" not in low and "spam" not in ctx and not SPAM_TIF.search(name)):
         return None
     toks = re.split(r"[_.\-]+", low.rsplit(".", 1)[0])
+    ctoks = re.split(r"[_.\-]+", ctx)
     crops = [t for t in toks if t in SPAM_CROPS]
-    if not crops or any(t in SPAM_NOT for t in toks) or not ("a" in toks or "physical" in toks):
+    if not crops or any(t in SPAM_NOT for t in toks + ctoks):
         return None
-    y = re.search(r"spam[_-]?((?:19|20)\d\d)", low)
+    if not ("a" in toks or {"physical", "phys"} & set(toks + ctoks)):
+        return None
+    y = re.search(r"spam[_-]?((?:19|20)\d\d)", low) or re.search(r"spam[_-]?((?:19|20)\d\d)", ctx)
     return crops[-1], int(y[1]) if y else 2020
 
 
@@ -718,6 +723,12 @@ def farm_rows(spam: dict, glw: dict) -> list[tuple]:
     rows: list[tuple] = []
     for n, year in enumerate(sorted(spam or {}, reverse=True)):
         tag = "" if n == 0 else f"{YEAR_SEP}{year}"
+        if tag:
+            try:  # an older release on another grid is left out, not the whole source
+                read_grid(next(iter(spam[year].values()))[0])
+            except ConnectorError as exc:
+                log.warning("farm_grid: MapSPAM %s left out: %s", year, exc)
+                continue
         best = np.zeros((GRID_H, GRID_W)); top = np.zeros((GRID_H, GRID_W), dtype="uint8"); allc = np.zeros((GRID_H, GRID_W))
         for i, crop in enumerate(GRID_CROPS):
             if crop not in spam[year]:
@@ -736,6 +747,12 @@ def farm_rows(spam: dict, glw: dict) -> list[tuple]:
             rows += grid_bands("_top_crop", "crop", "code", None, codes=top)
     for n, year in enumerate(sorted(glw or {}, reverse=True)):
         tag = "" if n == 0 else f"{YEAR_SEP}{year}"
+        if tag:
+            try:
+                read_grid(next(iter(glw[year].values()))[0])
+            except ConnectorError as exc:
+                log.warning("farm_grid: livestock %s left out: %s", year, exc)
+                continue
         best = np.zeros((GRID_H, GRID_W)); top = np.zeros((GRID_H, GRID_W), dtype="uint8"); lu = np.zeros((GRID_H, GRID_W))
         for i, (animal, (_, _, weight, _)) in enumerate(ANIMALS.items()):
             if animal not in glw[year]:
@@ -757,7 +774,7 @@ def farm_rows(spam: dict, glw: dict) -> list[tuple]:
     return rows
 
 
-def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0) -> list[Path]:
+def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0, context: str = "") -> list[Path]:
     """The MapSPAM crop and GLW animal GeoTIFFs in a zip, wherever they sit in it, also inside a zip in the zip. seen
     gets every file name looked at, for the log when none of them is a crop file."""
     out = []
@@ -772,10 +789,16 @@ def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0) -> list
                 inner = into / f"inner{depth}_{len(seen)}.zip"
                 with zf.open(n) as src, open(inner, "wb") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
-                out += _spam_unzip(inner, into, seen, depth + 1)
+                sub = into / f"in{depth}_{len(seen)}"
+                sub.mkdir(exist_ok=True)
+                out += _spam_unzip(inner, sub, seen, depth + 1, f"{context} {path.name} {n}")
                 inner.unlink(missing_ok=True)
-            elif spam_file(base) or glw_file(base):
-                t = into / base
+            else:
+                crop = spam_file(base, f"{context} {path.name} {n}")
+                if not crop and not glw_file(base):
+                    continue
+                # crop files under a plain name with their year, so they read the same when they lack one
+                t = into / (f"spam{crop[1]}_global_A_{crop[0].upper()}_TA.tif" if crop else base)
                 with zf.open(n) as src, open(t, "wb") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
                 out.append(t)
