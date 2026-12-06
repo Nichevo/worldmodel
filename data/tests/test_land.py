@@ -353,6 +353,35 @@ def test_farm_grid_stages_crops_animals_and_tops(tmp_path):
     assert by[("coffee", band)][4] == pytest.approx(150 / grid_km2()[1200], rel=0.01)  # its busiest squares' density
 
 
+@pytest.mark.parametrize("name", ["spam2010V2r0_global_A_{c}_A.tif", "spam2020_global_a_{c}.tiff",
+                                  "spam2020V2r2_global_A_{c}_TA.TIF"])
+def test_farm_grid_finds_crop_files_under_other_names(tmp_path, name):
+    """Crop files are found whatever the release calls them (TA or A for all ways of farming, no part at
+    all, .tiff, upper case), also in a zip inside the zip; parts of the area (_TI, _I) are still left out."""
+    import io
+    import zipfile
+
+    import numpy as np
+
+    from worldmodel_data.connectors.land import FarmGrid
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _grid_tif(tmp_path / "w.tif", np.full((24, 24), 100.0), -50, -10)
+    _grid_tif(tmp_path / "i.tif", np.full((24, 24), 30.0), -50, -10)
+    inner = io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as z:
+        z.write(tmp_path / "w.tif", "tifs/" + name.format(c="WHEA"))
+        z.write(tmp_path / "i.tif", "tifs/spam2020V2r2_global_A_WHEA_TI.tif")
+        z.write(tmp_path / "i.tif", "tifs/spam2010V2r0_global_A_WHEA_I.tif")
+    with zipfile.ZipFile(raw / "physical_area.zip", "w") as z:
+        z.writestr("physical_area/geotiff.zip", inner.getvalue())
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    total = con.execute("SELECT max(total) FROM fg WHERE item = 'wheat'").fetchone()[0]
+    assert total == pytest.approx(100 * 24 * 24)
+
+
 def test_nz_land_cover_grid(built):
     """The LCDB drawn onto 200 m squares (table land_grids): the 1 km exotic forest square near Auckland is
     25 squares of class 71 in 2018 and of class 40 in 2012."""
@@ -386,3 +415,77 @@ def test_lcdb_reads_class_names(tmp_path):
     assert _lcdb_year_cols(["Class_2018", "Name_2018"]) == {0: 2018}
     assert lcdb_code("Manuka and/or Kanuka") == 52 and lcdb_code("Urban Parkland/Open Space") == 2
     assert lcdb_code("Built-up Area (settlement)") == 1 and lcdb_code(71) == 71 and lcdb_code("Cloud") is None
+
+
+def test_farm_grid_keeps_older_years_apart(tmp_path):
+    """SPAM 2010 and GLW 3 (2010, animals a square) beside the 2020 files: 2020 makes the map's grids, 2010 is
+    kept as item@2010; the 2020 release in two zips (V2r2 and V2r0) is read once."""
+    import zipfile
+
+    import numpy as np
+
+    from worldmodel_data.connectors.land import FarmGrid, glw_file, spam_file
+
+    assert spam_file("spam2010V2r0_global_A_WHEA_A.tif") == ("whea", 2010)
+    assert spam_file("spam2010V2r0_global_H_WHEA_A.tif") is None  # harvested area
+    assert spam_file("spam2010V2r0_global_A_WHEA_I.tif") is None  # irrigated part
+    assert spam_file("spam2010V2r0_global_A_ACOF_A.tif") == ("acof", 2010)
+    assert glw_file("5_Ct_2010_Da.tif") == ("cattle", 2010, False)
+    assert glw_file("GLW4-2015.D-DA.SHP.tif") == ("sheep", 2015, True)
+    assert glw_file("5_Ct_2010_Aw.tif") is None
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _grid_tif(tmp_path / "a.tif", np.full((24, 24), 100.0), -50, -10)
+    _grid_tif(tmp_path / "b.tif", np.full((24, 24), 60.0), -50, -10)
+    for zname, inner, src in (("spam2020V2r2_global_physical_area.geotiff.zip", "spam2020V2r2_global_A_WHEA_TA.tif", "a.tif"),
+                              ("spam2020V2r0_global_physical_area.geotiff.zip", "spam2020V2r0_global_A_WHEA_TA.tif", "a.tif"),
+                              ("spam2010v2r0_global_phys_area.geotiff.zip", "spam2010V2r0_global_A_WHEA_A.tif", "b.tif")):
+        with zipfile.ZipFile(raw / zname, "w") as z:
+            z.write(tmp_path / src, inner)
+    a = np.full((2160, 4320), -3.4e38, dtype="float32")
+    a[1200:1224, 1560:1584] = 50.0
+    _grid_tif(raw / "5_Ct_2010_Da.tif", a, -180, 90, nodata=-3.4e38)
+    a[1200:1224, 1560:1584] = 2.0
+    _grid_tif(raw / "GLW4-2020.D-DA.CTL.tif", a, -180, 90, nodata=-3.4e38)
+
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    tot = dict(con.execute("SELECT item, max(total) FROM fg GROUP BY item").fetchall())
+    assert tot["wheat"] == pytest.approx(100 * 576)  # once, not from both 2020 zips
+    assert tot["wheat@2010"] == pytest.approx(60 * 576)
+    assert "_all_crops@2010" in tot and "_top_crop" in tot and "_top_crop@2010" not in tot
+    assert tot["cattle@2010"] == pytest.approx(50 * 576)  # GLW 3: animals a square, not per km²
+    assert tot["cattle"] < 2 * 576 * 100  # GLW 4: per km², times about 85 km² a square
+
+
+def test_farm_grid_reads_bare_names_from_the_zip_name(tmp_path):
+    """SPAM 2000 style: files named by crop alone get their year and variable from the zip; a year on another
+    grid is left out rather than stopping the load."""
+    import zipfile
+
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from worldmodel_data.connectors.land import FarmGrid
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _grid_tif(tmp_path / "a.tif", np.full((24, 24), 100.0), -50, -10)
+    _grid_tif(tmp_path / "b.tif", np.full((24, 24), 40.0), -50, -10)
+    with rasterio.open(tmp_path / "c.tif", "w", driver="GTiff", height=10, width=10, count=1, dtype="float32",
+                       crs="EPSG:4326", transform=from_origin(-50, -10, 0.5, 0.5)) as dst:
+        dst.write(np.ones((10, 10), dtype="float32"), 1)
+    for zname, inner, src in (("spam2020V2r2_global_physical_area.geotiff.zip", "spam2020V2r2_global_A_WHEA_TA.tif", "a.tif"),
+                              ("spam2000v3.0.7_global_physical-area.geotiff.zip", "geotiff/whea.tif", "b.tif"),
+                              ("spam2000v3.0.7_global_harvested-area.geotiff.zip", "geotiff/whea.tif", "a.tif"),
+                              ("spam2005v3r2_global_phys_area.geotiff.zip", "SPAM2005V3r2_global_A_TA_WHEA_A.tif", "c.tif")):
+        with zipfile.ZipFile(raw / zname, "w") as z:
+            z.write(tmp_path / src, inner)
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    tot = dict(con.execute("SELECT item, max(total) FROM fg GROUP BY item").fetchall())
+    assert tot["wheat"] == pytest.approx(100 * 576)
+    assert tot["wheat@2000"] == pytest.approx(40 * 576)  # the physical area zip, not the harvested one
+    assert not any(k.endswith("@2005") for k in tot)  # half-degree grid: left out

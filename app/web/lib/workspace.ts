@@ -9,7 +9,7 @@ import { SPIKES, spikeLettersOk } from "@/lib/spikes";
 // bookmarked. Countries can also be pinned as popups (up to eight, on their
 // panel) and sent to the side panel's pinboard; both are saved with the layout.
 
-export type View = "map" | "chart" | "table" | "pyramid" | "scatter" | "ranks" | "bands" | "shares" | "live" | "places" | "landuse";
+export type View = "map" | "chart" | "table" | "pyramid" | "scatter" | "ranks" | "bands" | "shares" | "live" | "places" | "landuse" | "farm";
 // What a "live" panel shows (the Ships and planes page's tabs).
 export const LIVE_TABS = ["ships", "planes", "ship-counts", "plane-counts", "schedules", "ports", "services"] as const;
 export type LiveTab = (typeof LIVE_TABS)[number];
@@ -91,7 +91,7 @@ export const CHANGE_COL = "chg10";
 
 export const DEFAULT_LINKS: Links = { camera: true, hover: true, select: true, year: false, indicator: false, scale: true, range: false };
 
-const VIEWS: View[] = ["map", "chart", "table", "pyramid", "scatter", "ranks", "bands", "shares", "live", "places", "landuse"];
+const VIEWS: View[] = ["map", "chart", "table", "pyramid", "scatter", "ranks", "bands", "shares", "live", "places", "landuse", "farm"];
 export const MAX_PANELS = 6;
 export const MAX_SELECTION = 8; // one categorical colour each
 export const MAX_PINS = 8;
@@ -312,7 +312,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "f", id: "active_faults", label: "Active faults", group: "quakes" },
   { letter: "v", id: "volcanoes", label: "Volcanoes", group: "quakes" },
   { letter: "+", id: "map_landuse", label: "Land use (from the map)", group: "nature", hint: "Homes, shops and offices, industry, schools, parks, farms, forest, sport, cemeteries, military and more, each in its own colour, read from the map detail (OpenStreetMap); clearer as you zoom in. Needs map detail (online or local files), not Countries only" },
-  { letter: "Ú", id: "farm_areas", label: "Crops and animals (where they are)", group: "nature", made: true, hint: "Where crops are grown and farm animals kept, in squares of about 10 km: pick up to four (coffee, cattle and maize to start) and each square takes the colour of the strongest, or show the top crop or top animal everywhere. Click a square for everything grown and kept there (MapSPAM 2020 crop land, FAO livestock grids 2020)" },
+  { letter: "Ú", id: "farm_areas", label: "Crops and animals (where they are)", group: "nature", made: true, hint: "Where crops are grown and farm animals kept, in squares of about 10 km: pick up to eight (coffee, cattle and maize to start) and each square takes the colour of the strongest, or show the top crop or top animal everywhere. Click a square for everything grown and kept there (MapSPAM 2020 crop land, FAO livestock grids 2020)" },
   { letter: "k", id: "climate_zones", label: "Climate zones", group: "nature", made: true, hint: "Köppen-Geiger zones for 1991-2020 (five main groups), over the country colours; other periods and paths on Climate > Climate zones" },
   { letter: "x", id: "smoke", label: "Smoke, dust and haze (yesterday)", group: "now", made: true, hint: "NASA satellite aerosol map for two days ago (GIBS, MODIS); other days on the Pollution page" },
   { letter: "g", id: "tide_gauges", label: "Tide gauges (sea level trend)", group: "nature", hint: "How fast the sea has risen against the land at each long-running gauge (PSMSL)" },
@@ -496,7 +496,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         layers: layers ? [...new Set(layers)].filter((c) => MAP_LAYERS.some((m) => m.letter === c)).join("") : "",
         rk: rk && RANK_RE.test(rk) ? rk : "",
         lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? ""))
-          || (view === "landuse" && /^t-(lcdb|lc10|lcyears|osm)$/.test(lv ?? "")) ? lv! : "",
+          || (view === "landuse" && /^t-(lcdb|lc10|lcyears|osm)$/.test(lv ?? "")) || (view === "farm" && /^(t[ca]?|[ca])$/.test(lv ?? "")) ? lv! : "",
         kf: kf === "1" || kf === "0" ? kf : "",
         cg: cg && CARTO_RE.test(cg) ? cg : "",
         fa: fa && FARM_RE.test(fa) ? fa : "",

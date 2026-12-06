@@ -10,10 +10,12 @@ export type FarmMode = "pick" | "crops" | "animals";
 export type FarmShade = "share" | "flat";
 export type FarmOptions = { mode: FarmMode; items: string[]; shade: FarmShade };
 export const FARM_DEFAULT: FarmOptions = { mode: "pick", items: ["coffee", "cattle", "maize"], shade: "share" };
-export const FARM_MAX_PICK = 4;
+// Picked things are coloured by pick order from this strong set (the same as the API's crops.PICK_COLOURS).
+export const PICK_COLOURS = ["#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#6a3d9a", "#b8860b"];
+export const FARM_MAX_PICK = PICK_COLOURS.length;
 // Panel token: "<mode>:<item>+<item>...:<shade>" with mode p, c or a and shade s or f, trailing defaults dropped
 // ("" = all defaults; "c" = top crop; "p:wheat+sheep" = wheat against sheep).
-export const FARM_RE = /^[pca]?(:([a-z_]{1,24}(\+[a-z_]{1,24}){0,3})?(:[sf]?)?)?$/;
+export const FARM_RE = /^[pca]?(:([a-z_]{1,24}(\+[a-z_]{1,24}){0,7})?(:[sf]?)?)?$/;
 const MODE_LETTER: Record<FarmMode, string> = { pick: "p", crops: "c", animals: "a" };
 
 export function farmOptions(token: string): FarmOptions {
@@ -58,7 +60,7 @@ export const farmSquare = (lat: number, lon: number) => get<FarmSquare>("/farm/s
 export function farmLegend(o: FarmOptions, c: FarmChoices | null): { label: string; color: string }[] {
   if (!c) return [];
   const all = [...c.crops, ...c.animals];
-  if (o.mode === "pick") return o.items.map((id) => all.find((x) => x.id === id)).filter((x): x is FarmChoice => !!x).map((x) => ({ label: x.name, color: x.colour }));
+  if (o.mode === "pick") return o.items.map((id, i) => ({ x: all.find((x) => x.id === id), i })).filter((r) => !!r.x).map(({ x, i }) => ({ label: x!.name, color: PICK_COLOURS[i] }));
   const list = o.mode === "crops" ? c.crops.slice(0, 10) : c.animals;
   return list.map((x) => ({ label: x.name, color: x.colour }));
 }
@@ -75,3 +77,17 @@ export function farmAmount(v: number, unit: string): string {
   const n = v >= 1e6 ? `${(v / 1e6).toFixed(1)} m` : v >= 100 ? Math.round(v).toLocaleString() : String(v);
   return `${n} ${unit === "ha" ? "ha" : "head"}`;
 }
+
+// "Crops and animals in view": the area the map shows, summed.
+export type FarmViewRow = { id: string; name: string; colour: string; amount: number; unit: "ha" | "head"; of_world: number | null;
+  share: number | null; livestock_units?: number };
+export type FarmView = { loaded: boolean; box?: number[]; squares_km2?: number; crop_land_ha?: number; livestock_units?: number;
+  crop_share_of_area?: number | null; crops: FarmViewRow[]; animals: FarmViewRow[]; has_crops?: boolean; has_animals?: boolean; note?: string };
+export const farmView = (box: string) => get<FarmView>("/farm/view", { box });
+
+// The same view year by year (FAOSTAT country figures, each country counted for its part in view).
+export type FarmTimeRow = { id: string; name: string; colour: string; unit: "ha" | "head"; values: (number | null)[]; latest: number;
+  grid?: Record<string, number>; livestock_units?: number };
+export type FarmTime = { loaded: boolean; years: number[]; crops: FarmTimeRow[]; animals: FarmTimeRow[]; grid_year?: number; grid_years?: number[];
+  countries?: { id: string; name: string; share: number }[]; note?: string; has_crops?: boolean };
+export const farmOverTime = (box: string) => get<FarmTime>("/farm/over-time", { box });

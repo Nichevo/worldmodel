@@ -56,6 +56,7 @@ import {
 import { LivePanel } from "@/components/LiveTables";
 import { PlacesTable } from "@/components/PlacesTable";
 import LandUsePanel from "@/components/LandUsePanel";
+import FarmViewPanel from "@/components/FarmViewPanel";
 import { csvTable, keep, openAsk, useRegisterChart, type AskPart } from "@/lib/ai";
 
 export type Value = { entity_id: string; value: number; status: string };
@@ -93,13 +94,13 @@ type Props = {
   onWin: (win: string) => void;
 };
 
-const VIEW_LABEL: Record<View, string> = { map: "Map", chart: "Chart", table: "Table", pyramid: "Pyramid", scatter: "Scatter", ranks: "Ranks", bands: "Bands", shares: "Shares", live: "Ships and planes", places: "Places in view", landuse: "Land use in view" };
+const VIEW_LABEL: Record<View, string> = { map: "Map", chart: "Chart", table: "Table", pyramid: "Pyramid", scatter: "Scatter", ranks: "Ranks", bands: "Bands", shares: "Shares", live: "Ships and planes", places: "Places in view", landuse: "Land use in view", farm: "Crops and animals in view" };
 // Shorter names for the compact toolbars, so the tabs keep to one line.
-const VIEW_SHORT: Partial<Record<View, string>> = { live: "Ships & planes", places: "Places", landuse: "Land use" };
+const VIEW_SHORT: Partial<Record<View, string>> = { live: "Ships & planes", places: "Places", landuse: "Land use", farm: "Crops & animals" };
 // The View list in narrow compact panels: charts and maps, then the live tables.
 const VIEW_GROUPS: { label: string; views: View[] }[] = [
   { label: "Maps and charts", views: ["map", "chart", "table", "pyramid", "scatter", "ranks", "bands", "shares"] },
-  { label: "Live tables", views: ["live", "places", "landuse"] },
+  { label: "Live tables", views: ["live", "places", "landuse", "farm"] },
 ];
 // Below this width a compact panel's toolbar folds its view tabs into a list and its buttons into ⋯
 // (wider when the toolbar also holds a year slider).
@@ -108,6 +109,7 @@ const NARROW_WITH_YEAR = 1300;
 const VIEW_HINT: Partial<Record<View, string>> = {
   bands: "Every country as a tile, stacked in columns by value band",
   live: "Ships and planes now: the ships and planes tables, their counts and port schedules, beside the map",
+  farm: "The crops (hectares) and farm animals (head) in the area the map shows, with each one's share of the crop land or livestock in view and of the world's total",
   landuse: "The land in the area the map shows by kind of use (homes, farms, forest, parks...): area, share, how many areas, the biggest, what satellites see, against the region and country, and how it changed over the years",
   places: "A table of the power plants (or ports, airports, hospitals...) in the area the map shows or in the selected countries: size, kind, owner and more",
   shares: "Each country's share of the world total, as a circle cut into continents (figures that add up only)",
@@ -150,7 +152,7 @@ export default function Panel({
   // "None" on a map: no colours, only the layers (the background indicator cleared).
   const plain = panel.view === "map" && panel.indicator === NO_INDICATOR;
   // Ships and planes, and Places in view: tables of their own, with no indicator or year.
-  const tableOnly = panel.view === "live" || panel.view === "places" || panel.view === "landuse";
+  const tableOnly = panel.view === "live" || panel.view === "places" || panel.view === "landuse" || panel.view === "farm";
   const narrow = compact && width > 0 && width < (year !== null && !tableOnly && !plain ? NARROW_WITH_YEAR : NARROW_PANEL);
   // Option: the map's toolbar floats over its top edge and shrinks to a label when the pointer leaves.
   const floatHead = compact && settings.map_toolbar_float && panel.view === "map" && !layersOpen;
@@ -315,6 +317,7 @@ export default function Panel({
         {panel.view === "live" && <LivePanel tab={(panel.lv || "ships") as LiveTab} setTab={(t) => set({ lv: t })} cameraBus={cameraBus} />}
         {panel.view === "landuse" && <LandUsePanel tab={panel.lv} setTab={(t) => set({ lv: t })} cameraBus={cameraBus} group={panel.group}
           selection={selection} names={names} />}
+        {panel.view === "farm" && <FarmViewPanel tab={panel.lv} setTab={(t) => set({ lv: t })} cameraBus={cameraBus} />}
         {panel.view === "places" && <PlacesTable layer={panel.lv} setLayer={(id) => set({ lv: id })} cameraBus={cameraBus} group={panel.group}
           selection={selection} names={names} />}
         {!indicator && !plain && !tableOnly && <p className="muted">{panel.indicator === NO_INDICATOR ? "Choose an indicator above." : "Loading…"}</p>}
