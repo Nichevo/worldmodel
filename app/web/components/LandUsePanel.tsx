@@ -64,7 +64,10 @@ function Seg<T extends string>({ value, set, items, label }: { value: T; set: (v
 }
 
 function Progress({ w, what }: { w: Working; what: string }) {
-  if (w.state === "working") return <p className="muted small">Working out {what}{w.of ? `: ${w.done} of ${w.of} map pieces read` : "…"}</p>;
+  if (w.state === "working") {
+    const step = w.step ?? "map pieces read";
+    return <p className="muted small" role="status">Working out {what}: {w.of ? `${w.done} of ${w.of} ${step}` : `${step}…`}</p>;
+  }
   if (w.state === "none") return <p className="muted small">{w.note}</p>;
   return <p className="small" role="alert">{w.error}</p>;
 }
