@@ -3,6 +3,16 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.22.0 (2026-12-06)
+
+- New table `land_grids`: land cover drawn onto squares, one byte a square in bands, for counting any
+  area over the survey years. First grid `nz_lcdb`: New Zealand's Land Cover Database on 200 m squares in
+  NZTM2000, one grid per survey year (source nz_lcdb). Absent before 1.22.0; readers should treat it as empty.
+- New contract module `landuse.py`: the map's 15 land use kinds (`KINDS`), LCDB classes grouped to them
+  (`LCDB_GROUPS`), the LCDB grid's shape and `lonlat_to_nztm`/`nztm_to_lonlat`, and the OpenStreetMap
+  tags counted for drawing history (`OSM_HISTORY`).
+- `land.lcdb_code` reads a class from its code or its name (LCDB v6 Name_<year> columns).
+
 ## 1.21.0 (2026-12-05)
 
 - New table `farm_grids`: where crops are grown (MapSPAM 2020, 44 crops, hectares) and farm animals

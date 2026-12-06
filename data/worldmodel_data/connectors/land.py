@@ -64,7 +64,7 @@ from pathlib import Path
 
 import duckdb
 import httpx
-from worldmodel_contract.land import COUNCILS, LCDB_CLASSES, nz_region
+from worldmodel_contract.land import COUNCILS, LCDB_CLASSES, lcdb_code, nz_region
 
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.cities import _values_table
@@ -1121,6 +1121,14 @@ class CouncilTrees(Connector):
 
 # ----------------------------------------------------------------------------- NZ Land Cover Database
 LCDB_CLASS_COL = re.compile(r"^class_?(\d{4})$", re.IGNORECASE)
+LCDB_NAME_COL = re.compile(r"^name_?(\d{4})$", re.IGNORECASE)
+
+
+def _lcdb_year_cols(names: list[str]) -> dict[int, int]:
+    """Column index -> survey year: the Class_<year> columns, else (a version that gives only the
+    class names) the Name_<year> columns."""
+    got = {i: int(m[1]) for i, n in enumerate(names) if (m := LCDB_CLASS_COL.match(n))}
+    return got or {i: int(m[1]) for i, n in enumerate(names) if (m := LCDB_NAME_COL.match(n))}
 
 
 def lcdb_records(raw_dir: Path, tmp: Path):
@@ -1134,7 +1142,7 @@ def lcdb_records(raw_dir: Path, tmp: Path):
     tables = [p for p in files if p.suffix.lower() in (".csv", ".xlsx") and "lcdb" in p.name.lower()]
     if gpkgs:
         for table, info in gpkg_layers(gpkgs[0]).items():
-            ycols = {c: int(m[1]) for c in info["columns"] if (m := LCDB_CLASS_COL.match(c))}
+            ycols = {info["columns"][i]: y for i, y in _lcdb_year_cols(info["columns"]).items()}
             if not ycols or not info["geom"]:
                 continue
             proj = info["proj"] or nztm_to_lonlat
@@ -1150,7 +1158,7 @@ def lcdb_records(raw_dir: Path, tmp: Path):
 
         with shapefile.Reader(str(shps[0])) as sf:
             names = [f[0] for f in sf.fields[1:]]
-            ycols = {i: int(m[1]) for i, n in enumerate(names) if (m := LCDB_CLASS_COL.match(n))}
+            ycols = _lcdb_year_cols(names)
             prj = shps[0].with_suffix(".prj")
             geographic = prj.exists() and "PROJCS" not in prj.read_text(errors="replace")
             proj = None if geographic else nztm_to_lonlat
@@ -1161,7 +1169,8 @@ def lcdb_records(raw_dir: Path, tmp: Path):
     for t in tables:
         rows = xlsx_rows(t) if t.suffix.lower() == ".xlsx" else read_table(t)
         head = [key(h) for h in rows[0]] if rows else []
-        ycols = {i: int(m[1]) for i, h in enumerate(head) if (m := re.fullmatch(r"class(\d{4})", h))}
+        ycols = ({i: int(m[1]) for i, h in enumerate(head) if (m := re.fullmatch(r"class(\d{4})", h))}
+                 or {i: int(m[1]) for i, h in enumerate(head) if (m := re.fullmatch(r"name(\d{4})", h))})
         ai = next((i for i, h in enumerate(head) if h in ("areaha", "area", "hectares", "shapearea")), None)
         if not ycols or ai is None:
             continue
@@ -1173,8 +1182,7 @@ def lcdb_records(raw_dir: Path, tmp: Path):
 
 
 def _code(v) -> int | None:
-    n = num(v)
-    return int(n) if n is not None else None
+    return lcdb_code(v)
 
 
 def _lcdb_one(classes: dict, g, proj):
@@ -1231,6 +1239,49 @@ def region_index(raw_dir: Path, tmp: Path):
                 return ids[i]
         return None
     return find
+
+
+def lcdb_grid_rows(records: list, years: list[int]) -> list[tuple]:
+    """The LCDB drawn onto 200 m squares in NZTM (contract landuse LCDB grid): rows of land_grids, one
+    per survey year and band of rows, one byte a square (the class code, 0 none), zlib-compressed.
+    Polygons held in longitude and latitude are turned into NZTM first."""
+    import numpy as np
+    import shapely
+    import zlib
+    from rasterio import features
+    from rasterio.transform import from_origin
+    from worldmodel_contract import landuse as lu
+
+    geoms, ids = [], []
+    for i, (_classes, _area, _lonlat, gp) in enumerate(records):
+        if gp is None:
+            continue
+        g, proj = gp
+        if proj is None:  # longitude and latitude
+            g = shapely.transform(g, lambda xy: np.array([lu.lonlat_to_nztm(x, y) for x, y in xy], dtype=float).reshape(-1, 2))
+        elif proj is not nztm_to_lonlat:
+            continue  # another projection: not drawn
+        geoms.append(g)
+        ids.append(i + 1)
+    if not geoms:
+        return []
+    tf = from_origin(lu.LCDB_X0, lu.LCDB_Y1, lu.LCDB_CELL, lu.LCDB_CELL)
+    which = features.rasterize(zip(geoms, ids), out_shape=(lu.LCDB_HEIGHT, lu.LCDB_WIDTH), transform=tf, fill=0, dtype="int32")
+    rows = []
+    for y in years:
+        lut = np.zeros(len(records) + 1, dtype=np.uint8)
+        for i, (classes, *_rest) in enumerate(records):
+            c = classes.get(y)
+            if c is not None and 0 < c < 256:
+                lut[i + 1] = c
+        grid = lut[which]
+        for b in range(0, lu.LCDB_HEIGHT, lu.LCDB_BAND_ROWS):
+            part = grid[b:b + lu.LCDB_BAND_ROWS]
+            if not part.any():
+                continue
+            rows.append((lu.LCDB_GRID, y, b // lu.LCDB_BAND_ROWS, lu.LCDB_WIDTH, lu.LCDB_HEIGHT, lu.LCDB_BAND_ROWS,
+                         lu.LCDB_X0, lu.LCDB_Y1, lu.LCDB_CELL, "EPSG:2193", zlib.compress(part.tobytes(), 6)))
+    return rows
 
 
 class NZLCDB(Connector):
@@ -1294,8 +1345,17 @@ class NZLCDB(Connector):
             rows.add("iso3", e, "nz_lcdb_ha", y, a, breakdown=f"class={c}")
         for (e, y, a, b), v in change.items():
             rows.add("iso3", e, "nz_lcdb_change_ha", y, v, breakdown=f"change={a}>{b}")
+        hq = {}
         if geo:
-            self.history_queries = {"geo_features": stage_geo(con, geo)}
+            hq["geo_features"] = stage_geo(con, geo)
+        grid = lcdb_grid_rows(records, years) if any(r[3] is not None for r in records) else []
+        if grid:
+            con.execute("""CREATE TABLE lcdb_grid (grid VARCHAR, year INTEGER, band INTEGER, width INTEGER, height INTEGER,
+                           band_rows INTEGER, x0 DOUBLE, y1 DOUBLE, cell DOUBLE, crs VARCHAR, data BLOB)""")
+            con.executemany("INSERT INTO lcdb_grid VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", grid)
+            hq["land_grids"] = "SELECT * FROM lcdb_grid"
+        if hq:
+            self.history_queries = hq
         self.listed_indicators = [
             indicator("nz_lcdb_ha", "Land cover by class (NZ LCDB)", "Hectares in each Land Cover Database class at each "
                       "survey year (breakdown class=<code>; the Land page groups them into 16 kinds and 7 groups).", "ha",
@@ -1306,8 +1366,8 @@ class NZLCDB(Connector):
                       "ha", "land", self.source_id, "nz_lcdb_change_ha", decimals=0, bounds=(0, 3e7), breakdowns=["change"],
                       notes="Manaaki Whenua – Landcare Research, LCDB (CC BY 4.0)."),
         ]
-        log.info("nz_lcdb: %s polygons, surveys %s, %s changed polygons mapped%s", len(records), years, len(geo),
-                 "" if where else " (no regional council file: national totals only)")
+        log.info("nz_lcdb: %s polygons, surveys %s, %s changed polygons mapped, %s grid bands%s", len(records), years, len(geo),
+                 len(grid), "" if where else " (no regional council file: national totals only)")
         return rows.stage(con, self.source_id, vintage)
 
 

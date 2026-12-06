@@ -217,3 +217,25 @@ CCI_CLASSES: dict[int, tuple[str, str, str]] = {
     200: ("Bare areas", "#fff5d7", "bare"), 201: ("Bare rock", "#dcdcdc", "bare"), 210: ("Water", "#0046c8", "water"),
     220: ("Permanent snow and ice", "#ffffff", "snow"),
 }
+
+
+def _lcdb_key(name: str) -> str:
+    import re
+    import unicodedata
+
+    s = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower()
+    return " ".join(w for w in re.split(r"[^a-z0-9]+", s) if w and w not in ("and", "or", "the"))
+
+
+_LCDB_BY_NAME = {_lcdb_key(n): c for c, (n, _, _) in LCDB_CLASSES.items()} | {"built up area": 1, "urban parkland": 2}
+
+
+def lcdb_code(value) -> int | None:
+    """An LCDB class code from a Class_<year> value (a number) or a Name_<year> value ("Built-up Area
+    (settlement)", "Manuka and/or Kanuka", "Urban Parkland/Open Space"), or None."""
+    if value is None or value == "":
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return _LCDB_BY_NAME.get(_lcdb_key(value))
