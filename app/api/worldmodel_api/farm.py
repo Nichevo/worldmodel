@@ -422,6 +422,18 @@ def _country_totals(q: Q, build: str, info: dict, cgrid: np.ndarray, n: int) -> 
             if g is not None:
                 tot += np.bincount(cgrid[b * br:(b + 1) * br].ravel(), weights=LUT[g].ravel(), minlength=n + 1)
         out[it] = tot
+    for y, items in older(q, build).items():  # which countries each older grid covers (SPAM 2017 is Africa south of the Sahara only)
+        for it in ("_all_crops", "_all_animals"):
+            m = items.get(it)
+            if not m:
+                continue
+            tot = np.zeros(n + 1)
+            br = m["band_rows"]
+            for b in range(m["height"] // br):
+                g = band(q, build, f"{it}{YEAR_SEP}{y}", b, m)
+                if g is not None:
+                    tot += np.bincount(cgrid[b * br:(b + 1) * br].ravel(), weights=LUT[g].ravel(), minlength=n + 1)
+            out[f"{it}{YEAR_SEP}{y}"] = tot
     with _lock:
         _totals.clear()
         _totals[build] = out
@@ -534,6 +546,10 @@ def over_time(q: Q, build: str, west: float, south: float, east: float, north: f
                    "unit": "head" if kind == "animal" else "ha", "values": vals, "latest": last}
             dots = {}
             for y, got in [(grid_year, inview), *past.items()]:  # the grids' own figures, for the same countries' parts in view
+                if y != grid_year:  # an older grid that leaves out some of these countries would read low: no dot
+                    cover = totals.get(f"_all_{'animals' if kind == 'animal' else 'crops'}{YEAR_SEP}{y}")
+                    if cover is None or any(c in index and cover[index[c]] <= 0 for c in from_[it]):
+                        continue
                 if it in got:
                     v = float(sum(got[it][index[c]] for c in from_[it] if c in index))
                     if v >= 1:

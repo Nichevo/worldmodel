@@ -158,7 +158,10 @@ def test_over_time_counts_each_country_for_its_part_in_view(tmp_path, monkeypatc
     rows = (_rows("coffee", "crop", "ha", [(coffee_box, 2000)], 10.0)
             + _rows("_all_crops", "crop", "ha", [(coffee_box, 2000), (maize_box, 4000)], 20.0)
             + _rows("cattle", "animal", "head", [(coffee_box, 400), (maize_box, 400)], 5.0)
-            + _rows("cattle@2010", "animal", "head", [(coffee_box, 300), (maize_box, 300)], 5.0))
+            + _rows("cattle@2010", "animal", "head", [(coffee_box, 300), (maize_box, 300)], 5.0)
+            + _rows("_all_animals@2010", "animal", "lu", [(coffee_box, 210), (maize_box, 210)], 5.0)
+            + _rows("coffee@2017", "crop", "ha", [(coffee_box, 1500)], 10.0)
+            + _rows("_all_crops@2017", "crop", "ha", [((-10, -5, 20, 25), 100)], 10.0))  # Africa only: Brazil not covered
     con.executemany("INSERT INTO farm_grids VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
     con.execute("CREATE TABLE fao_extra AS SELECT * FROM series LIMIT 0")
     for y, cof, cat in ((2000, 2.0e6, 1.6e8), (2010, 2.2e6, 2.0e8), (2020, 1.8e6, 2.2e8)):
@@ -183,7 +186,8 @@ def test_over_time_counts_each_country_for_its_part_in_view(tmp_path, monkeypatc
         cattle = next(r for r in got["animals"] if r["id"] == "cattle")
         assert cattle["values"][-1] == pytest.approx(2.2e8, rel=0.01)
         assert set(cattle["grid"]) == {"2010", "2020"} and cattle["grid"]["2010"] < cattle["grid"]["2020"]
-        assert got["grid_years"] == [2010, 2020]
+        assert got["grid_years"] == [2010, 2017, 2020]
+        assert set(coffee["grid"]) == {"2020"}  # the 2017 grid has nothing in Brazil, so no 2017 coffee dot
         assert [a["id"] for a in c.get("/api/v1/farm/choices").json()["animals"]] == ["cattle"]  # cattle@2010 not offered
         assert got["countries"][0]["id"] == "BRA"
         south = c.get("/api/v1/farm/over-time", params={"box": "-56,-32,-52,-28"}).json()
