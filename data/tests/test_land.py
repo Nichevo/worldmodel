@@ -415,3 +415,45 @@ def test_lcdb_reads_class_names(tmp_path):
     assert _lcdb_year_cols(["Class_2018", "Name_2018"]) == {0: 2018}
     assert lcdb_code("Manuka and/or Kanuka") == 52 and lcdb_code("Urban Parkland/Open Space") == 2
     assert lcdb_code("Built-up Area (settlement)") == 1 and lcdb_code(71) == 71 and lcdb_code("Cloud") is None
+
+
+def test_farm_grid_keeps_older_years_apart(tmp_path):
+    """SPAM 2010 and GLW 3 (2010, animals a square) beside the 2020 files: 2020 makes the map's grids, 2010 is
+    kept as item@2010; the 2020 release in two zips (V2r2 and V2r0) is read once."""
+    import zipfile
+
+    import numpy as np
+
+    from worldmodel_data.connectors.land import FarmGrid, glw_file, spam_file
+
+    assert spam_file("spam2010V2r0_global_A_WHEA_A.tif") == ("whea", 2010)
+    assert spam_file("spam2010V2r0_global_H_WHEA_A.tif") is None  # harvested area
+    assert spam_file("spam2010V2r0_global_A_WHEA_I.tif") is None  # irrigated part
+    assert spam_file("spam2010V2r0_global_A_ACOF_A.tif") == ("acof", 2010)
+    assert glw_file("5_Ct_2010_Da.tif") == ("cattle", 2010, False)
+    assert glw_file("GLW4-2015.D-DA.SHP.tif") == ("sheep", 2015, True)
+    assert glw_file("5_Ct_2010_Aw.tif") is None
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _grid_tif(tmp_path / "a.tif", np.full((24, 24), 100.0), -50, -10)
+    _grid_tif(tmp_path / "b.tif", np.full((24, 24), 60.0), -50, -10)
+    for zname, inner, src in (("spam2020V2r2_global_physical_area.geotiff.zip", "spam2020V2r2_global_A_WHEA_TA.tif", "a.tif"),
+                              ("spam2020V2r0_global_physical_area.geotiff.zip", "spam2020V2r0_global_A_WHEA_TA.tif", "a.tif"),
+                              ("spam2010v2r0_global_phys_area.geotiff.zip", "spam2010V2r0_global_A_WHEA_A.tif", "b.tif")):
+        with zipfile.ZipFile(raw / zname, "w") as z:
+            z.write(tmp_path / src, inner)
+    a = np.full((2160, 4320), -3.4e38, dtype="float32")
+    a[1200:1224, 1560:1584] = 50.0
+    _grid_tif(raw / "5_Ct_2010_Da.tif", a, -180, 90, nodata=-3.4e38)
+    a[1200:1224, 1560:1584] = 2.0
+    _grid_tif(raw / "GLW4-2020.D-DA.CTL.tif", a, -180, 90, nodata=-3.4e38)
+
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    tot = dict(con.execute("SELECT item, max(total) FROM fg GROUP BY item").fetchall())
+    assert tot["wheat"] == pytest.approx(100 * 576)  # once, not from both 2020 zips
+    assert tot["wheat@2010"] == pytest.approx(60 * 576)
+    assert "_all_crops@2010" in tot and "_top_crop" in tot and "_top_crop@2010" not in tot
+    assert tot["cattle@2010"] == pytest.approx(50 * 576)  # GLW 3: animals a square, not per km²
+    assert tot["cattle"] < 2 * 576 * 100  # GLW 4: per km², times about 85 km² a square

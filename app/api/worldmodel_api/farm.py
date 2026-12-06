@@ -18,11 +18,11 @@ import io
 import math
 import threading
 import zlib
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from typing import Callable
 
 import numpy as np
-from worldmodel_contract.crops import ANIMALS, CROPS, GRID_CROPS, MAX_PICK, PICK_COLOURS, grid_value
+from worldmodel_contract.crops import ANIMALS, CROPS, GRID_CROPS, MAX_PICK, PICK_COLOURS, YEAR_SEP, grid_value
 
 Q = Callable[[str, list], list[dict]]
 TILE = 256
@@ -33,6 +33,7 @@ FULL_SHARE = 0.4  # crops mode: a square two-fifths farmed is at full strength
 
 _lock = threading.Lock()
 _meta: dict[str, dict] = {}
+_older: dict[str, dict] = {}
 _bands: OrderedDict = OrderedDict()
 _tiles: OrderedDict = OrderedDict()
 
@@ -66,11 +67,26 @@ def meta(q: Q, build: str) -> dict[str, dict]:
                    FROM farm_grids GROUP BY item""", [])
     except Exception:  # noqa: BLE001 - warehouses before 1.21.0
         got = []
-    out = {r["item"]: r for r in got}
+    out = {r["item"]: r for r in got if YEAR_SEP not in r["item"]}
+    older: dict[int, dict[str, dict]] = {}
+    for r in got:
+        if YEAR_SEP in r["item"]:
+            it, _, y = r["item"].partition(YEAR_SEP)
+            if y.isdigit():
+                older.setdefault(int(y), {})[it] = r
     with _lock:
         _meta.clear()
         _meta[build] = out
+        _older.clear()
+        _older[build] = older
     return out
+
+
+def older(q: Q, build: str) -> dict[int, dict[str, dict]]:
+    """year -> item -> its meta, for the grids of years before the newest (kept as "<item>@<year>")."""
+    meta(q, build)
+    with _lock:
+        return _older.get(build, {})
 
 
 def band(q: Q, build: str, item: str, b: int, info: dict) -> np.ndarray | None:
@@ -344,3 +360,227 @@ def view(q: Q, build: str, west: float, south: float, east: float, north: float)
         while len(_views) > 200:
             _views.popitem(last=False)
     return out
+
+
+# ----------------------------------------------------------------------------- over time
+# The grids hold one year. For the years before and after, each country's yearly FAOSTAT figures (crop area
+# harvested by crop, live animals by kind) are counted for the part of that country's crop or animal that the
+# grids put in view: a view holding half of a country's sheep gets half of its sheep every year.
+FAO_ANIMALS = {"cattle": "livestock_cattle_head", "buffalo": "livestock_buffalo_head", "sheep": "livestock_sheep_head",
+               "goats": "livestock_goats_head", "pigs": "livestock_pigs_head", "chickens": "livestock_chickens_head"}
+LEAST_WEIGHT = 0.002  # a country with less of a crop or animal in view than this is left out
+_country: dict = {}
+_totals: dict = {}
+_times: OrderedDict = OrderedDict()
+
+
+def country_grid(w: int, h: int) -> tuple[np.ndarray, list[tuple[str, str]]]:
+    """Which country each grid square is in (0 = none, else 1 + its place in the list), from the map's
+    country outlines; bigger countries drawn first, so a country inside another (Lesotho) keeps its squares."""
+    k = (w, h)
+    with _lock:
+        if k in _country:
+            return _country[k]
+    from PIL import Image, ImageDraw
+
+    from worldmodel_api.spotting import _country_shapes
+
+    rows, _ = _country_shapes()
+    img = Image.new("I", (w, h), 0)
+    draw = ImageDraw.Draw(img)
+    sx, sy = w / 360, h / 180
+    pts = lambda ring: [((x + 180) * sx, (90 - y) * sy) for x, y in ring.coords]  # noqa: E731
+    order = sorted(range(len(rows)), key=lambda i: -rows[i][2].area)
+    for i in order:
+        g = rows[i][2]
+        for p in getattr(g, "geoms", [g]):
+            if p.geom_type != "Polygon" or len(p.exterior.coords) < 3:
+                continue
+            draw.polygon(pts(p.exterior), fill=i + 1)
+            for hole in p.interiors:
+                draw.polygon(pts(hole), fill=0)
+    grid = np.asarray(img, dtype=np.int32).astype(np.uint16)
+    out = (grid, [(r[0], r[1]) for r in rows])
+    with _lock:
+        _country[k] = out
+    return out
+
+
+def _country_totals(q: Q, build: str, info: dict, cgrid: np.ndarray, n: int) -> dict[str, np.ndarray]:
+    """item -> its whole amount in each country (by country number), for the build."""
+    with _lock:
+        if build in _totals:
+            return _totals[build]
+    out: dict[str, np.ndarray] = {}
+    for it, m in info.items():
+        if m["unit"] == "code":
+            continue
+        tot = np.zeros(n + 1)
+        br = m["band_rows"]
+        for b in range(m["height"] // br):
+            g = band(q, build, it, b, m)
+            if g is not None:
+                tot += np.bincount(cgrid[b * br:(b + 1) * br].ravel(), weights=LUT[g].ravel(), minlength=n + 1)
+        out[it] = tot
+    with _lock:
+        _totals.clear()
+        _totals[build] = out
+    return out
+
+
+def _spans(west: float, east: float, w: int) -> list[tuple[int, int]]:
+    if east - west >= 360:
+        return [(0, w)]
+    c0 = int(math.floor((((west + 180) % 360) / 360) * w))
+    c1 = int(math.ceil((((east + 180) % 360) / 360) * w)) or w
+    return [(c0, c1)] if c0 < c1 else [(c0, w), (0, c1)]
+
+
+def over_time(q: Q, build: str, west: float, south: float, east: float, north: float) -> dict:
+    """Crops (FAOSTAT hectares harvested) and farm animals (FAOSTAT head) in a map view, year by year, each
+    country counted for the part of it in view; with the grids' own figure for their year beside them."""
+    info = meta(q, build)
+    first = next((v for k, v in info.items() if not k.startswith("_")), None)
+    if not first:
+        return {"loaded": False, "years": [], "crops": [], "animals": []}
+    w, h = first["width"], first["height"]
+    south, north = max(-90.0, min(south, north)), min(90.0, max(south, north))
+    spans = _spans(west, east, w)
+    r0 = max(0, int(math.floor((90 - north) / 180 * h)))
+    r1 = min(h, max(r0 + 1, int(math.ceil((90 - south) / 180 * h))))
+    k = (build, r0, r1, tuple(spans))
+    with _lock:
+        if k in _times:
+            _times.move_to_end(k)
+            return _times[k]
+    cgrid, countries = country_grid(w, h)
+    n = len(countries)
+    totals = _country_totals(q, build, info, cgrid, n)
+    rows = np.arange(r0, r1)
+    inview: dict[str, np.ndarray] = {}
+    for it, m in info.items():
+        if m["unit"] == "code":
+            continue
+        acc = np.zeros(n + 1)
+        for a, b in spans:
+            vals = LUT[_codes(q, build, it, rows, np.arange(a, b), m)]
+            acc += np.bincount(cgrid[r0:r1, a:b].ravel(), weights=vals.ravel(), minlength=n + 1)
+        inview[it] = acc
+
+    past: dict[int, dict[str, np.ndarray]] = {}
+    for y, items in older(q, build).items():
+        for it, m in items.items():
+            if m["unit"] == "code":
+                continue
+            acc = np.zeros(n + 1)
+            for a, b in spans:
+                vals = LUT[_codes(q, build, f"{it}{YEAR_SEP}{y}", rows, np.arange(a, b), m)]
+                acc += np.bincount(cgrid[r0:r1, a:b].ravel(), weights=vals.ravel(), minlength=n + 1)
+            past.setdefault(y, {})[it] = acc
+
+    def weights(it: str) -> dict[str, float]:
+        """country id -> the part of its `it` that is in view."""
+        tot, got = totals.get(it), inview.get(it)
+        if tot is None or got is None:
+            return {}
+        out = {}
+        for i in np.nonzero(got)[0]:
+            if i and tot[i] > 0 and got[i] / tot[i] >= LEAST_WEIGHT and countries[i - 1][0]:
+                out[countries[i - 1][0]] = float(min(1.0, got[i] / tot[i]))
+        return out
+
+    base_crops = weights("_all_crops")
+    sums: dict[tuple[str, str], dict[int, float]] = {}
+    used: dict[str, float] = {}
+    from_: dict[str, set[str]] = defaultdict(set)  # item -> the countries its yearly figures came from
+    if base_crops:
+        want = set(base_crops)
+        for it in GRID_CROPS:
+            want |= set(weights(it)) if it in info else set()
+        per_crop = {it: weights(it) for it in GRID_CROPS if it in info}
+        got = q("""SELECT entity_id, year(period_start) AS y, substr(breakdown, 6) AS crop, value FROM series
+                   WHERE indicator_id = 'crop_area_ha' AND breakdown LIKE 'crop=%' AND variant = 'central' AND freq = 'A'
+                   AND value > 0 AND entity_id IN (SELECT unnest(?))""", [sorted(want)]) if _has_table(q, "series") else []
+        for r in got:
+            wt = per_crop.get(r["crop"], base_crops).get(r["entity_id"]) if r["crop"] in per_crop else base_crops.get(r["entity_id"])
+            if wt:
+                d = sums.setdefault(("crop", r["crop"]), {})
+                d[int(r["y"])] = d.get(int(r["y"]), 0.0) + r["value"] * wt
+                from_[r["crop"]].add(r["entity_id"])
+                used[r["entity_id"]] = max(used.get(r["entity_id"], 0.0), base_crops.get(r["entity_id"], 0.0))
+    for animal, ind in FAO_ANIMALS.items():
+        wts = weights(animal)
+        if not wts or not _has_table(q, "series"):
+            continue
+        got = q("""SELECT entity_id, year(period_start) AS y, value FROM series WHERE indicator_id = ? AND breakdown = ''
+                   AND variant = 'central' AND freq = 'A' AND value > 0 AND entity_id IN (SELECT unnest(?))""", [ind, sorted(wts)])
+        for r in got:
+            d = sums.setdefault(("animal", animal), {})
+            d[int(r["y"])] = d.get(int(r["y"]), 0.0) + r["value"] * wts[r["entity_id"]]
+            from_[animal].add(r["entity_id"])
+            used[r["entity_id"]] = max(used.get(r["entity_id"], 0.0), wts[r["entity_id"]])
+    years = sorted({y for d in sums.values() for y in d})
+    grid_year = _grid_year(info)
+    index = {c[0]: i + 1 for i, c in enumerate(countries) if c[0]}
+
+    def series(kind: str) -> list[dict]:
+        out = []
+        for (kd, it), d in sums.items():
+            if kd != kind:
+                continue
+            vals = [round(d[y]) if y in d else None for y in years]
+            last = next((v for v in reversed(vals) if v is not None), 0)
+            row = {"id": it, "name": name(it) if kind == "animal" else _crop_name(it), "colour": colour(it) if kind == "animal" else _crop_colour(it),
+                   "unit": "head" if kind == "animal" else "ha", "values": vals, "latest": last}
+            dots = {}
+            for y, got in [(grid_year, inview), *past.items()]:  # the grids' own figures, for the same countries' parts in view
+                if it in got:
+                    v = float(sum(got[it][index[c]] for c in from_[it] if c in index))
+                    if v >= 1:
+                        dots[str(y)] = _round(v)
+            if dots:
+                row["grid"] = dict(sorted(dots.items()))
+            if kind == "animal":
+                row["livestock_units"] = round(last * ANIMALS[it][2])
+            out.append(row)
+        key = (lambda r: -r["livestock_units"]) if kind == "animal" else (lambda r: -r["latest"])
+        return sorted(out, key=key)
+
+    names = dict(countries)
+    out = {"loaded": True, "years": years, "crops": series("crop"), "animals": series("animal"), "grid_year": grid_year,
+           "grid_years": sorted({grid_year, *past}),
+           "countries": [{"id": c, "name": names.get(c) or c, "share": round(s, 3)}
+                         for c, s in sorted(used.items(), key=lambda x: -x[1])][:40],
+           "has_crops": any(m["kind"] == "crop" for m in info.values()),
+           "note": "Crops: hectares harvested in the year (FAOSTAT; land cropped twice counts twice), so they run above the "
+                   "grid's land in crops. Animals: head counted in the year (FAOSTAT). Each country counts for the part of "
+                   "it in view, as the grids place its crops and animals."}
+    with _lock:
+        _times[k] = out
+        while len(_times) > 100:
+            _times.popitem(last=False)
+    return out
+
+
+def _crop_colour(crop: str) -> str:
+    from worldmodel_contract.crops import colour as crop_colour
+
+    return crop_colour(crop)
+
+
+def _crop_name(crop: str) -> str:
+    from worldmodel_contract.crops import name as crop_name
+
+    return crop_name(crop)
+
+
+def _grid_year(info: dict) -> int:
+    v = next((m.get("vintage") for m in info.values() if m.get("vintage")), "") or ""
+    return int(v[:4]) if v[:4].isdigit() else 2020
+
+
+def _has_table(q: Q, table: str) -> bool:
+    try:
+        return bool(q("SELECT 1 FROM information_schema.tables WHERE table_name = ?", [table]))
+    except Exception:  # noqa: BLE001
+        return False

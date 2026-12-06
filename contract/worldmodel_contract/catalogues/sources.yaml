@@ -2757,9 +2757,9 @@
   definition: exploratory
   manual:
     by_hand: false
-    files: ["spam2020*physical_area*", "GLW4-2020*"]
+    files: ["spam20*phys*", "SPAM20*phys*", "GLW4-20*", "?_??_2010_Da*"]
     get: https://www.mapspam.info/data/
-    what: "If the crop download fails: on the MapSPAM data page, under SPAM 2020, download the physical area GeoTIFF zip and save it as it comes (or from Harvard Dataverse, doi:10.7910/DVN/SWPENT, after its short form). The livestock files come from FAO's catalogue page for GLW 4 2020 (the six 'density' .tif files)."
+    what: "If the crop download fails: on the MapSPAM data page, under SPAM 2020, download the physical area GeoTIFF zip and save it as it comes (or from Harvard Dataverse, doi:10.7910/DVN/SWPENT, after its short form). The livestock files come from FAO's catalogue page for GLW 4 2020 (the six 'density' .tif files). For Crops and animals in view over time, older grids can go here too and are kept for their own year: the physical area GeoTIFF zips of SPAM 2010, 2005 and 2000 (same page, or Harvard Dataverse), GLW 3 for 2010 (the 'Da' dasymetric .tif of each animal, such as 5_Ct_2010_Da.tif) and GLW 4 for 2015 (the 'density' .tif files)."
 
 - id: gfw_treecover
   name: Global Forest Watch tree cover and tree cover loss by country

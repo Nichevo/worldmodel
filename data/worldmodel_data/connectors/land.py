@@ -601,9 +601,43 @@ SPAM_URLS = [
 GLW_URL = "https://storage.googleapis.com/fao-gismgr-glw4-2020-data/DATA/GLW4-2020/MAPSET/D-DA/GLW4-2020.D-DA.{code}.tif"
 # MapSPAM physical area files: ..._A_<CROP>_<TECH>.tif, where TECH is TA (all ways of farming) in SPAM 2020,
 # A in older releases; I, H, L, S, R (TI, TH, ...) are parts of the same area and are not read. Some copies
-# leave the TECH part out or name the variable in lower case, so both are taken.
+# leave the TECH part out or name the variable in lower case, so both are taken. Older releases (2000, 2005,
+# 2010) are read for their own year, which the name gives (spam2010V2r0_global_A_WHEA_A.tif).
 SPAM_TIF = re.compile(r"(?:^|[_\-])A_([A-Za-z]{4})(?:_(T?A))?\.tiff?$", re.I)
-GLW_TIF = re.compile(r"D-DA\.([A-Za-z]{3})\.tif$", re.I)
+SPAM_NOT = {"h", "y", "p", "v", "i", "l", "s", "r", "ti", "th", "tl", "ts", "tr", "harvested", "production", "yield",
+            "value", "irrigated", "rainfed"}
+
+
+def spam_file(name: str) -> tuple[str, int] | None:
+    """(MapSPAM crop code, year) of a physical area GeoTIFF of all ways of farming, else None."""
+    from worldmodel_contract.crops import SPAM_CROPS
+
+    low = name.lower()
+    if not low.endswith((".tif", ".tiff")) or "spam" not in low and not SPAM_TIF.search(name):
+        return None
+    toks = re.split(r"[_.\-]+", low.rsplit(".", 1)[0])
+    crops = [t for t in toks if t in SPAM_CROPS]
+    if not crops or any(t in SPAM_NOT for t in toks) or not ("a" in toks or "physical" in toks):
+        return None
+    y = re.search(r"spam[_-]?((?:19|20)\d\d)", low)
+    return crops[-1], int(y[1]) if y else 2020
+
+
+def glw_file(name: str) -> tuple[str, int, bool] | None:
+    """(animal, year, whether it holds head per km² rather than head a square) of a GLW GeoTIFF, else None.
+    GLW 4: GLW4-2020.D-DA.CTL.tif (dasymetric density); GLW 3: 5_Ct_2010_Da.tif (dasymetric, animals a square)."""
+    from worldmodel_contract.crops import ANIMALS, GLW3_CODES
+
+    codes = {v[3].lower(): k for k, v in ANIMALS.items()}
+    m = re.search(r"(?:GLW4-((?:19|20)\d\d)\.)?D-DA\.([A-Za-z]{3})\.tiff?$", name, re.I)
+    if m and m[2].lower() in codes:
+        return codes[m[2].lower()], int(m[1]) if m[1] else 2020, True
+    m = re.search(r"(?:^|_)([A-Za-z]{2})_((?:19|20)\d\d)_Da\.tiff?$", name, re.I)
+    if m and m[1].lower() in GLW3_CODES:
+        return GLW3_CODES[m[1].lower()], int(m[2]), False
+    return None
+
+
 
 
 def grid_km2():
@@ -669,46 +703,62 @@ def grid_bands(item: str, kind: str, unit: str, values, codes=None) -> list[tupl
     return out
 
 
-def farm_rows(spam: dict[str, list[Path]], glw: dict[str, Path]) -> list[tuple]:
-    """Every farm_grids row from MapSPAM's crop files (by crop id) and GLW's animal files (by animal id)."""
+def farm_rows(spam: dict, glw: dict) -> list[tuple]:
+    """Every farm_grids row from MapSPAM's crop files and GLW's animal files: spam {year: {crop id: [paths]}} (or
+    {crop id: [paths]} for one year), glw {year: {animal: (path, per km²)}} (or {animal: path}, per km²). The
+    newest year of each makes the map's grids and the top crop and animal; older years are kept as
+    "<item>@<year>" with their totals, for the view over time."""
     import numpy as np
-    from worldmodel_contract.crops import ANIMALS, GRID_CROPS, GRID_H, GRID_W
+    from worldmodel_contract.crops import ANIMALS, GRID_CROPS, GRID_H, GRID_W, YEAR_SEP
 
+    if spam and not isinstance(next(iter(spam)), int):
+        spam = {2020: spam}
+    if glw and not isinstance(next(iter(glw)), int):
+        glw = {2020: {a: (p, True) for a, p in glw.items()}}
     rows: list[tuple] = []
-    if spam:
+    for n, year in enumerate(sorted(spam or {}, reverse=True)):
+        tag = "" if n == 0 else f"{YEAR_SEP}{year}"
         best = np.zeros((GRID_H, GRID_W)); top = np.zeros((GRID_H, GRID_W), dtype="uint8"); allc = np.zeros((GRID_H, GRID_W))
         for i, crop in enumerate(GRID_CROPS):
-            if crop not in spam:
+            if crop not in spam[year]:
                 continue
-            v = sum(read_grid(p) for p in spam[crop])
-            rows += grid_bands(crop, "crop", "ha", v)
+            v = sum(read_grid(p) for p in spam[year][crop])
+            rows += grid_bands(crop + tag, "crop", "ha", v)
             allc += v
-            more = v > best
-            top[more], best[more] = i + 1, v[more]
-            del v, more
-        top[allc < 0.1] = 0
-        rows += grid_bands("_all_crops", "crop", "ha", allc)
-        rows += grid_bands("_top_crop", "crop", "code", None, codes=top)
-    if glw:
+            if not tag:
+                more = v > best
+                top[more], best[more] = i + 1, v[more]
+                del more
+            del v
+        rows += grid_bands("_all_crops" + tag, "crop", "ha", allc)
+        if not tag:
+            top[allc < 0.1] = 0
+            rows += grid_bands("_top_crop", "crop", "code", None, codes=top)
+    for n, year in enumerate(sorted(glw or {}, reverse=True)):
+        tag = "" if n == 0 else f"{YEAR_SEP}{year}"
         best = np.zeros((GRID_H, GRID_W)); top = np.zeros((GRID_H, GRID_W), dtype="uint8"); lu = np.zeros((GRID_H, GRID_W))
         for i, (animal, (_, _, weight, _)) in enumerate(ANIMALS.items()):
-            if animal not in glw:
+            if animal not in glw[year]:
                 continue
-            v = read_grid(glw[animal], per_km2=True)
-            rows += grid_bands(animal, "animal", "head", v)
+            path, per_km2 = glw[year][animal]
+            v = read_grid(path, per_km2=per_km2)
+            rows += grid_bands(animal + tag, "animal", "head", v)
             w = v * weight
             lu += w
-            more = w > best
-            top[more], best[more] = i + 1, w[more]
-            del v, w, more
-        top[lu < 0.1] = 0
-        rows += grid_bands("_all_animals", "animal", "lu", lu)
-        rows += grid_bands("_top_animal", "animal", "code", None, codes=top)
+            if not tag:
+                more = w > best
+                top[more], best[more] = i + 1, w[more]
+                del more
+            del v, w
+        rows += grid_bands("_all_animals" + tag, "animal", "lu", lu)
+        if not tag:
+            top[lu < 0.1] = 0
+            rows += grid_bands("_top_animal", "animal", "code", None, codes=top)
     return rows
 
 
 def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0) -> list[Path]:
-    """The MapSPAM crop GeoTIFFs in a zip, wherever they sit in it, also inside a zip in the zip. seen
+    """The MapSPAM crop and GLW animal GeoTIFFs in a zip, wherever they sit in it, also inside a zip in the zip. seen
     gets every file name looked at, for the log when none of them is a crop file."""
     out = []
     with zipfile.ZipFile(path) as zf:
@@ -724,7 +774,7 @@ def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0) -> list
                     shutil.copyfileobj(src, dst, 1 << 20)
                 out += _spam_unzip(inner, into, seen, depth + 1)
                 inner.unlink(missing_ok=True)
-            elif SPAM_TIF.search(base):
+            elif spam_file(base) or glw_file(base):
                 t = into / base
                 with zf.open(n) as src, open(t, "wb") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
@@ -734,7 +784,7 @@ def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0) -> list
 
 class FarmGrid(Connector):
     source_id = "farm_grid"
-    stage_version = 2  # 2: crop files found under more names (A or TA, .tiff, a zip in the zip)
+    stage_version = 3  # 2: crop files found under more names (A or TA, .tiff, a zip in the zip); 3: older years (SPAM 2000-2010, GLW 2010/2015)
     switch = "farm_grid_fetch"
     fetch_every_days = 365
     keeps_files = True  # a crop file saved by hand later keeps the animal files fetched before, and the other way round
@@ -777,26 +827,33 @@ class FarmGrid(Connector):
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         import shutil
 
-        from worldmodel_contract.crops import ANIMALS, SPAM_CROPS
+        from worldmodel_contract.crops import SPAM_CROPS
 
-        codes = {v[3].upper(): k for k, v in ANIMALS.items()}
         tmp = Path(tempfile.mkdtemp(prefix="farmgrid_"))
         try:
-            tifs = [p for p in raw_dir.iterdir() if p.suffix.lower() in (".tif", ".tiff")]
+            # Loose files first, then each zip (V2r2 before V2r0): a crop's file of a year is taken from the first
+            # place that has it, so two releases of the same year are not added up.
+            places: list[list[Path]] = [[p for p in sorted(raw_dir.iterdir()) if p.suffix.lower() in (".tif", ".tiff")]]
             seen: list[str] = []
             for z in sorted([*raw_dir.glob("*.zip"), *raw_dir.glob("*.ZIP")], key=lambda p: p.name, reverse=True):
-                if not any(SPAM_TIF.search(p.name) for p in tifs):  # V2r2 before V2r0
-                    tifs += _spam_unzip(z, tmp, seen)
-            spam: dict[str, list[Path]] = defaultdict(list)
-            glw: dict[str, Path] = {}
-            for p in tifs:
-                m = SPAM_TIF.search(p.name)
-                if m and m[1].lower() in SPAM_CROPS:
-                    spam[SPAM_CROPS[m[1].lower()]].append(p)
-                    continue
-                m = GLW_TIF.search(p.name)
-                if m and m[1].upper() in codes:
-                    glw[codes[m[1].upper()]] = p
+                sub = tmp / f"z{len(places)}"
+                sub.mkdir()
+                places.append(_spam_unzip(z, sub, seen))
+            spam_code: dict[tuple[int, str], Path] = {}
+            glw_by: dict[int, dict[str, tuple[Path, bool]]] = defaultdict(dict)
+            for files in places:
+                for p in files:
+                    got = spam_file(p.name)
+                    if got:
+                        spam_code.setdefault((got[1], got[0]), p)
+                        continue
+                    g = glw_file(p.name)
+                    if g:
+                        glw_by[g[1]].setdefault(g[0], (p, g[2]))
+            spam: dict[int, dict[str, list[Path]]] = defaultdict(lambda: defaultdict(list))
+            for (year, code), p in spam_code.items():
+                spam[year][SPAM_CROPS[code]].append(p)
+            glw = dict(glw_by)
             if not spam:
                 names = seen or [p.name for p in raw_dir.iterdir()]
                 log.warning("farm_grid: no MapSPAM physical area crop files found (looked at %s%s); the crops "
@@ -811,7 +868,9 @@ class FarmGrid(Connector):
                        band_rows INTEGER, scale DOUBLE, total DOUBLE, grid BLOB)""")
         con.executemany("INSERT INTO fg VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
         self.history_queries = {"farm_grids": "SELECT * FROM fg"}
-        log.info("farm_grid: %s crops, %s animals (%s bands kept)", len(spam), len(glw), len(rows))
+        log.info("farm_grid: crops for %s, animals for %s (%s bands kept)",
+                 ", ".join(f"{y} ({len(c)})" for y, c in sorted(spam.items())) or "no year",
+                 ", ".join(f"{y} ({len(a)})" for y, a in sorted(glw.items())) or "no year", len(rows))
         return Rows().stage(con, self.source_id, vintage)
 
 

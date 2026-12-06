@@ -168,6 +168,19 @@ def farm_view(box: str = Query(..., description="west,south,east,north in degree
     return farm.view(rows, _build_id(), w, s, e, n)
 
 
+@api.get("/farm/over-time")
+def farm_over_time(box: str = Query(..., description="west,south,east,north in degrees")):
+    """Crops and farm animals in a map view year by year: each country's FAOSTAT figures counted for the part of
+    its crops or animals that the grids put in view, with the grids' own figure for their year."""
+    try:
+        w, s, e, n = (float(x) for x in box.split(","))
+    except ValueError:
+        raise HTTPException(422, "box is west,south,east,north")
+    if not _has_table("farm_grids"):
+        return {"loaded": False, "years": [], "crops": [], "animals": [], "note": "Not loaded yet: a refresh downloads the crop and livestock grids."}
+    return farm.over_time(rows, _build_id(), w, s, e, n)
+
+
 @api.get("/land/where")
 def land_where(year: int | None = None):
     """Where the land goes: Earth's surface down to farmland for crops and for grazing."""

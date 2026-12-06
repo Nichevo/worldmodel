@@ -618,7 +618,7 @@ FAO_LAND_SHARES = {"land_forest_ha": "land_forest_pct", "land_agri_ha": "land_ag
                    "land_pasture_ha": "land_pasture_pct"}
 # Live animals (element "Stocks"); dairy cows come from raw milk of cattle, element "Milk Animals".
 FAO_STOCKS = {"cattle": "livestock_cattle_head", "sheep": "livestock_sheep_head", "goats": "livestock_goats_head",
-              "swine / pigs": "livestock_pigs_head"}
+              "swine / pigs": "livestock_pigs_head", "chickens": "livestock_chickens_head", "buffalo": "livestock_buffalo_head"}
 
 
 # Units kept: weight for crops and livestock, volume for forestry (logs, sawn timber). Counts (eggs as "1000 no") are left out.
@@ -629,7 +629,7 @@ class FAOSTAT(Connector):
     source_id = "faostat"
     # 3: production in tonnes only (eggs also come as counts); 4: forestry in cubic metres again (3 dropped it);
     # 5: land use, live animals, dairy cows, area harvested and nitrogen per hectare (version 4, PR 6)
-    stage_version = 10  # 10: rapeseed and sunflower seed; 9: beer, tobacco leaf and potatoes; 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
+    stage_version = 11  # 11: chickens and buffalo; 10: rapeseed and sunflower seed; 9: beer, tobacco leaf and potatoes; 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
     # totals (the world has about 13 billion hectares of land; the old upper bound of 2 billion fitted one country only)
     fetch_version = 3  # 2: the land use file; 3: the land cover file
     fetch_every_days = 90
@@ -772,11 +772,12 @@ def fao_land_indicators(source_id: str, found: set[str]) -> list[dict]:
                                  aggregation={"method": "ratio", "numerator": base, "denominator": "land_area_ha",
                                               "multiplier": 100}))
     animals = {"livestock_cattle_head": "Cattle", "livestock_sheep_head": "Sheep", "livestock_goats_head": "Goats",
-               "livestock_pigs_head": "Pigs", "livestock_dairy_cows": "Dairy cows (cows milked)"}
+               "livestock_pigs_head": "Pigs", "livestock_chickens_head": "Chickens",
+               "livestock_buffalo_head": "Buffalo", "livestock_dairy_cows": "Dairy cows (cows milked)"}
     for ind, name in animals.items():
         if ind in found:
             out.append(indicator(ind, f"{name} (FAOSTAT)", f"{name}: live animals counted in the year (FAOSTAT).", "head", "land",
-                                 source_id, ind, decimals=0, bounds=(0, 2e9), aggregation={"method": "sum"}, notes=note,
+                                 source_id, ind, decimals=0, bounds=(0, 1e11 if "chickens" in ind else 2e9), aggregation={"method": "sum"}, notes=note,
                                  default_on=False))
     for _, st in sec.stages():
         if f"sa_{st['id']}" in found:

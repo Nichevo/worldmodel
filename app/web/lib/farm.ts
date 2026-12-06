@@ -84,3 +84,10 @@ export type FarmViewRow = { id: string; name: string; colour: string; amount: nu
 export type FarmView = { loaded: boolean; box?: number[]; squares_km2?: number; crop_land_ha?: number; livestock_units?: number;
   crop_share_of_area?: number | null; crops: FarmViewRow[]; animals: FarmViewRow[]; has_crops?: boolean; has_animals?: boolean; note?: string };
 export const farmView = (box: string) => get<FarmView>("/farm/view", { box });
+
+// The same view year by year (FAOSTAT country figures, each country counted for its part in view).
+export type FarmTimeRow = { id: string; name: string; colour: string; unit: "ha" | "head"; values: (number | null)[]; latest: number;
+  grid?: Record<string, number>; livestock_units?: number };
+export type FarmTime = { loaded: boolean; years: number[]; crops: FarmTimeRow[]; animals: FarmTimeRow[]; grid_year?: number; grid_years?: number[];
+  countries?: { id: string; name: string; share: number }[]; note?: string; has_crops?: boolean };
+export const farmOverTime = (box: string) => get<FarmTime>("/farm/over-time", { box });

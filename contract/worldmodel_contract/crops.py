@@ -134,6 +134,8 @@ SPAM_CROPS = {
     "plnt": "plantains", "citr": "citrus", "trof": "tropical_fruit", "temf": "temperate_fruit", "toma": "tomatoes",
     "onio": "onions", "vege": "vegetables", "rubb": "rubber", "rest": "other_crops",
 }
+# Codes of older MapSPAM releases (2010: arabica coffee, small millet) for the same crops; not in GRID_CROPS twice.
+SPAM_CROPS.update({"acof": "coffee", "smil": "millet"})
 GRID_CROPS = list(dict.fromkeys(SPAM_CROPS.values()))  # the 44 crops of the map's crops and animals layer, in order
 
 # Farm animals of FAO's Gridded Livestock of the World (GLW 4, 2020): id -> (name, colour, livestock units a head,
@@ -150,6 +152,12 @@ ANIMALS: dict[str, tuple[str, str, float, str]] = {
 # Pick and compare on the map: up to eight crops or animals, coloured by the order they were picked in from
 # this strong set (told apart easily, also by most people with red-green colour blindness), rather than their
 # own colours, which are close for some crops.
+# Older grids, for "Crops and animals in view" over time: GLW 3 (2010) names its files by two letters
+# (5_Ct_2010_Da.tif, animals in each square), GLW 4 by three (GLW4-2015.D-DA.CTL.tif, head per km²).
+GLW3_CODES = {"ct": "cattle", "bf": "buffalo", "sh": "sheep", "gt": "goats", "pg": "pigs", "ch": "chickens"}
+# Items of years before the grids' newest are kept as "<item>@<year>" (cattle@2010, _all_crops@2005).
+YEAR_SEP = "@"
+
 PICK_COLOURS = ["#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#6a3d9a", "#b8860b"]
 MAX_PICK = len(PICK_COLOURS)
 

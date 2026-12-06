@@ -496,7 +496,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         layers: layers ? [...new Set(layers)].filter((c) => MAP_LAYERS.some((m) => m.letter === c)).join("") : "",
         rk: rk && RANK_RE.test(rk) ? rk : "",
         lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? ""))
-          || (view === "landuse" && /^t-(lcdb|lc10|lcyears|osm)$/.test(lv ?? "")) || (view === "farm" && /^[ca]$/.test(lv ?? "")) ? lv! : "",
+          || (view === "landuse" && /^t-(lcdb|lc10|lcyears|osm)$/.test(lv ?? "")) || (view === "farm" && /^(t[ca]?|[ca])$/.test(lv ?? "")) ? lv! : "",
         kf: kf === "1" || kf === "0" ? kf : "",
         cg: cg && CARTO_RE.test(cg) ? cg : "",
         fa: fa && FARM_RE.test(fa) ? fa : "",

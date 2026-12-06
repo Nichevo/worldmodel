@@ -145,3 +145,52 @@ def test_not_loaded_says_so(tmp_path, monkeypatch):
     got = c.get("/api/v1/farm/choices").json()
     assert got["loaded"] is False and "refresh" in got["note"]
     assert c.get("/api/v1/farm/tiles/3/1/1.png").status_code == 404
+
+
+def test_over_time_counts_each_country_for_its_part_in_view(tmp_path, monkeypatch):
+    """Brazil's yearly FAOSTAT coffee and cattle, counted in full for a view holding all of Brazil's coffee
+    and cattle on the grids, and for its share of cattle for a view holding only the southern box."""
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    db = tmp_path / "w.duckdb"
+    shutil.copy(SAMPLE, db)
+    con = duckdb.connect(str(db))
+    coffee_box, maize_box = (-21, -19, -48, -46), (-31, -29, -55, -53)
+    rows = (_rows("coffee", "crop", "ha", [(coffee_box, 2000)], 10.0)
+            + _rows("_all_crops", "crop", "ha", [(coffee_box, 2000), (maize_box, 4000)], 20.0)
+            + _rows("cattle", "animal", "head", [(coffee_box, 400), (maize_box, 400)], 5.0)
+            + _rows("cattle@2010", "animal", "head", [(coffee_box, 300), (maize_box, 300)], 5.0))
+    con.executemany("INSERT INTO farm_grids VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    con.execute("CREATE TABLE fao_extra AS SELECT * FROM series LIMIT 0")
+    for y, cof, cat in ((2000, 2.0e6, 1.6e8), (2010, 2.2e6, 2.0e8), (2020, 1.8e6, 2.2e8)):
+        con.execute("""INSERT INTO fao_extra (entity_id, indicator_id, period_start, freq, breakdown, variant, source_id, vintage, value)
+                       VALUES ('BRA', 'crop_area_ha', make_date(?, 1, 1), 'A', 'crop=coffee', 'central', 'faostat', 'v', ?),
+                              ('BRA', 'livestock_cattle_head', make_date(?, 1, 1), 'A', '', 'central', 'faostat', 'v', ?)""", [y, cof, y, cat])
+    view_sql = con.execute("SELECT sql FROM duckdb_views() WHERE view_name = 'series'").fetchone()[0]
+    con.execute("ALTER VIEW series RENAME TO series_base")
+    con.execute("CREATE VIEW series AS SELECT * FROM series_base UNION ALL SELECT * FROM fao_extra")
+    con.close()
+    assert view_sql
+    core.warehouse = Warehouse(str(db))
+    for cache in (farm._meta, farm._bands, farm._tiles, farm._views, farm._times, farm._totals):
+        cache.clear()
+    try:
+        c = TestClient(main.app)
+        got = c.get("/api/v1/farm/over-time", params={"box": "-60,-35,-40,-15"}).json()
+        assert got["years"] == [2000, 2010, 2020]
+        coffee = next(r for r in got["crops"] if r["id"] == "coffee")
+        assert coffee["values"] == [2000000, 2200000, 1800000]
+        assert coffee["grid"] == {"2020": pytest.approx(2000 * 576, rel=0.08)}
+        cattle = next(r for r in got["animals"] if r["id"] == "cattle")
+        assert cattle["values"][-1] == pytest.approx(2.2e8, rel=0.01)
+        assert set(cattle["grid"]) == {"2010", "2020"} and cattle["grid"]["2010"] < cattle["grid"]["2020"]
+        assert got["grid_years"] == [2010, 2020]
+        assert [a["id"] for a in c.get("/api/v1/farm/choices").json()["animals"]] == ["cattle"]  # cattle@2010 not offered
+        assert got["countries"][0]["id"] == "BRA"
+        south = c.get("/api/v1/farm/over-time", params={"box": "-56,-32,-52,-28"}).json()
+        cattle = next(r for r in south["animals"] if r["id"] == "cattle")
+        assert cattle["values"][-1] == pytest.approx(1.1e8, rel=0.02)  # half of Brazil's cattle on the grid
+        assert not any(r["id"] == "coffee" for r in south["crops"])
+    finally:
+        core.warehouse = Warehouse(str(SAMPLE))
+        for cache in (farm._meta, farm._bands, farm._tiles, farm._views, farm._times, farm._totals):
+            cache.clear()
