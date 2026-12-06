@@ -175,7 +175,7 @@ copper:
     leaching could take ore that today must be smelted. First commercial trials are running in
     Arizona and Chile.
   research:
-  - {name: "Leaching chalcopyrite", aka: "helper chemicals or microbes", ready: early, line: "Heap leaching that can dissolve chalcopyrite, the main copper ore, which today has to be smelted.", promise: "Copper plate straight from the mine, with no smelter or concentrate to ship, and from low-grade ore and old waste piles.", catch: "Heaps take months to years; how much copper comes out is still being proven at full size.", who: "Rio Tinto's Nuton made first copper at Johnson Camp, Arizona in December 2025; Jetti Resources at Pinto Valley; trials by BHP and Codelco in Chile"}
+  - {name: "Leaching chalcopyrite", aka: "helper chemicals or microbes", ready: early, line: "Heap leaching that can dissolve chalcopyrite, the main copper ore, which today has to be smelted.", promise: "Copper plate straight from the mine, with no smelter or concentrate to ship, and from low-grade ore and old waste piles.", catch: "Heaps take months to years; how much copper comes out is still being proven at full size.", who: "Rio Tinto's Nuton made first copper at Johnson Camp, Arizona in December 2025; Jetti Resources at Pinto Valley; trials by BHP and Codelco in Chile", inventions: [copper-leaching]}
   - {name: "Hydrogen in refining furnaces", ready: pilot, line: "Use hydrogen instead of natural gas or oil to take the last oxygen out of copper before it is cast into anodes.", promise: "Cuts the fossil fuel used in the smelter's last step.", catch: "Needs cheap clean hydrogen; only a small part of the smelter's CO₂.", who: "Aurubis tested it in Hamburg from 2021", inventions: [cheap-clean-hydrogen]}
   sources: International Copper Study Group; International Copper Association life-cycle data; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
 
@@ -336,8 +336,8 @@ steel:
   coming: "Hydrogen direct reduction (first big plant in Sweden), electrolysis of iron ore, and capturing blast furnace CO₂ are all at trial or early build."
   research:
   - {name: "Hydrogen direct reduction", aka: "green steel", ready: demo, line: "Take the oxygen out of iron ore pellets with hydrogen instead of coke, then melt the iron in an electric furnace.", promise: "Cuts CO₂ by up to 90–95% when the hydrogen and power are clean.", catch: "Needs huge amounts of cheap clean electricity and high-grade ore; steel costs about 20–30% more.", who: "Hybrit (SSAB, LKAB, Vattenfall) pilot since 2021; Stegra's first large plant at Boden, Sweden aims to start in 2026 after funding delays", inventions: [green-steel]}
-  - {name: "Molten oxide electrolysis", ready: pilot, line: "Run electricity through molten iron ore at about 1,600 °C; liquid iron collects at the bottom and oxygen bubbles off.", promise: "No coal and no hydrogen: just clean power.", catch: "Electrodes have to survive the heat; scaling up is years away.", who: "Boston Metal (US and Brazil)"}
-  - {name: "Low-temperature iron electrowinning", ready: pilot, line: "Dissolve iron ore and plate pure iron out of the liquid with electricity at about 60 °C.", promise: "Can use lower-grade ore and run on and off with wind and solar.", catch: "Very new; much electricity per tonne.", who: "Electra (US); ArcelorMittal's Siderwin project"}
+  - {name: "Molten oxide electrolysis", ready: pilot, line: "Run electricity through molten iron ore at about 1,600 °C; liquid iron collects at the bottom and oxygen bubbles off.", promise: "No coal and no hydrogen: just clean power.", catch: "Electrodes have to survive the heat; scaling up is years away.", who: "Boston Metal (US and Brazil)", inventions: [green-steel]}
+  - {name: "Low-temperature iron electrowinning", ready: pilot, line: "Dissolve iron ore and plate pure iron out of the liquid with electricity at about 60 °C.", promise: "Can use lower-grade ore and run on and off with wind and solar.", catch: "Very new; much electricity per tonne.", who: "Electra (US); ArcelorMittal's Siderwin project", inventions: [green-steel]}
   - {name: "Capturing blast furnace CO₂", ready: demo, line: "Keep the blast furnace but catch its CO₂ for storage, or turn the gas into ethanol.", promise: "Uses existing plants.", catch: "Costly and catches only part of the CO₂.", who: "ArcelorMittal at Dunkirk (3D project) and Ghent (Steelanol)"}
   sources: worldsteel (World Steel in Figures 2025, sustainability indicators); IEA Iron and Steel Technology Roadmap; EU reference document on best available techniques for iron and steel.
 
@@ -419,8 +419,8 @@ aluminium:
     - {title: Two places to be squeezed, text: "Guinea and Australia dig most bauxite and China refines over half the alumina."}
   coming: "Inert anodes that give off oxygen instead of CO₂ (trial pots in Canada), and carbon capture at alumina refineries."
   research:
-  - {name: "Inert anodes", ready: demo, line: "Anodes that do not burn away, so the smelter gives off oxygen instead of CO₂.", promise: "Removes the smelter's own CO₂ and the anode plant.", catch: "Anode life and cost; old smelters need rebuilding.", who: "ELYSIS (Alcoa and Rio Tinto) ran a commercial-size cell at Alma, Quebec in 2025; Rusal tests its own"}
-  - {name: "Clean heat for alumina refineries", aka: "hydrogen or electric calcination", ready: pilot, line: "Dry and roast alumina with hydrogen or electricity instead of gas or coal.", promise: "Alumina refining is about a fifth of aluminium's CO₂.", catch: "Needs cheap clean hydrogen or power.", who: "Rio Tinto's hydrogen calcination pilot at Yarwun, Queensland; Alcoa's electric trials in Western Australia"}
+  - {name: "Inert anodes", ready: demo, line: "Anodes that do not burn away, so the smelter gives off oxygen instead of CO₂.", promise: "Removes the smelter's own CO₂ and the anode plant.", catch: "Anode life and cost; old smelters need rebuilding.", who: "ELYSIS (Alcoa and Rio Tinto) ran a commercial-size cell at Alma, Quebec in 2025; Rusal tests its own", inventions: [carbon-free-aluminium]}
+  - {name: "Clean heat for alumina refineries", aka: "hydrogen or electric calcination", ready: pilot, line: "Dry and roast alumina with hydrogen or electricity instead of gas or coal.", promise: "Alumina refining is about a fifth of aluminium's CO₂.", catch: "Needs cheap clean hydrogen or power.", who: "Rio Tinto's hydrogen calcination pilot at Yarwun, Queensland; Alcoa's electric trials in Western Australia", inventions: [carbon-free-aluminium, cheap-clean-hydrogen]}
   sources: International Aluminium Institute; USGS Mineral Commodity Summaries; EU reference document on best available techniques for non-ferrous metals.
 
 nickel:
@@ -629,8 +629,8 @@ lithium:
     - {title: Batteries need hydroxide, text: "High-nickel batteries need hydroxide, which hard rock makes more directly."}
   coming: "Direct lithium extraction pulls lithium out of brine with filters or resins in days instead of ponds; the first commercial plants are running in Argentina and China. Lithium from geothermal brine is being tried in Germany, the UK and the US."
   research:
-  - {name: "Direct lithium extraction", aka: "DLE", ready: early, line: "Pull lithium out of brine with filters, resins or membranes in days instead of drying it in ponds for a year or more.", promise: "Recovers more lithium, uses far less land and starts faster.", catch: "Each brine is different; some methods use a lot of fresh water or chemicals.", who: "Eramet's Centenario plant in Argentina started in 2024; Rio Tinto in Argentina; several plants in China"}
-  - {name: "Lithium from geothermal water", ready: demo, line: "Take lithium out of hot water pumped up for geothermal power, then pump the water back down.", promise: "Lithium with clean heat and power on the same site, in Europe and the US.", catch: "Scaling and corrosive brines; small amounts per well.", who: "Vulcan Energy (Upper Rhine, Germany), Cornish Lithium (UK), Salton Sea projects (US)"}
+  - {name: "Direct lithium extraction", aka: "DLE", ready: early, line: "Pull lithium out of brine with filters, resins or membranes in days instead of drying it in ponds for a year or more.", promise: "Recovers more lithium, uses far less land and starts faster.", catch: "Each brine is different; some methods use a lot of fresh water or chemicals.", who: "Eramet's Centenario plant in Argentina started in 2024; Rio Tinto in Argentina; several plants in China", inventions: [direct-lithium-extraction]}
+  - {name: "Lithium from geothermal water", ready: demo, line: "Take lithium out of hot water pumped up for geothermal power, then pump the water back down.", promise: "Lithium with clean heat and power on the same site, in Europe and the US.", catch: "Scaling and corrosive brines; small amounts per well.", who: "Vulcan Energy (Upper Rhine, Germany), Cornish Lithium (UK), Salton Sea projects (US)", inventions: [direct-lithium-extraction, enhanced-geothermal]}
   sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; Columbia Center on Global Energy Policy lithium fact sheet; IISD commodity profile (2026).
 
 # ----------------------------------------------------------------------------- mining
@@ -725,7 +725,7 @@ copper/mining:
     - {title: Lead times are long, text: "A price jump today brings little new copper for a decade, which is why copper prices can stay high for years."}
     - {title: Grades are falling, text: "Older mines dig more rock for the same copper each year, using more diesel, power and water."}
   research:
-  - {name: "In-place leaching", aka: "in-situ recovery", ready: early, line: "Pump a weak acid through the ore underground and pump the copper-rich liquid back up, with no pit and no waste rock.", promise: "No open pit, far less waste, dust and diesel.", catch: "Groundwater has to be protected; only some ore bodies let liquid through.", who: "Florence Copper (Taseko) in Arizona is starting the first big commercial well field"}
+  - {name: "In-place leaching", aka: "in-situ recovery", ready: early, line: "Pump a weak acid through the ore underground and pump the copper-rich liquid back up, with no pit and no waste rock.", promise: "No open pit, far less waste, dust and diesel.", catch: "Groundwater has to be protected; only some ore bodies let liquid through.", who: "Florence Copper (Taseko) in Arizona is starting the first big commercial well field", inventions: [copper-leaching]}
   - {name: "Electric haul trucks", aka: "battery and trolley trucks", ready: demo, line: "Replace diesel in the giant haul trucks with batteries, or overhead lines on the ramps.", promise: "Diesel is most of a mine's own CO₂.", catch: "Huge batteries and fast charging; trucks cost more.", who: "BHP and Rio Tinto with Caterpillar and Komatsu; trolley lines at Boliden's Aitik mine in Sweden", inventions: [electric-heavy-trucks]}
   - {name: "Coarse particle flotation", ready: early, line: "Float the ore at a coarser grind, so less rock has to be ground fine.", promise: "Saves grinding power, the biggest energy use at a mine, and water.", catch: "Adds a step; works better on some ores than others.", who: "Eriez HydroFloat at Newmont's Cadia mine and others"}
   sources: "S&P Global (discovery to production times); International Copper Study Group; USGS; company reports."
@@ -798,7 +798,7 @@ steel/mining:
       - {name: Haul trucks and shovels, does: "Dig and move the ore", makers: "Caterpillar, Komatsu, Liebherr, Hitachi", price: "US$5–30 m", hard: [low, "Several makers"]}
       - {name: Driverless trains, does: "Carry ore to the port", makers: "Wabtec (US), CRRC (China)", price: "US$5–10 m per locomotive", hard: [low, "Several makers"]}
   research:
-  - {name: "Electric smelting of lower-grade ore", aka: "electric smelting furnace", ready: pilot, line: "Melt hydrogen-reduced iron from lower-grade Australian ore in an electric furnace that removes the impurities.", promise: "Most ore is too impure for hydrogen steel; this would let the Pilbara's ore be used.", catch: "Needs lots of clean power; first pilot still being built.", who: "NeoSmelt (BHP, Rio Tinto, BlueScope, Woodside) in Western Australia"}
+  - {name: "Electric smelting of lower-grade ore", aka: "electric smelting furnace", ready: pilot, line: "Melt hydrogen-reduced iron from lower-grade Australian ore in an electric furnace that removes the impurities.", promise: "Most ore is too impure for hydrogen steel; this would let the Pilbara's ore be used.", catch: "Needs lots of clean power; first pilot still being built.", who: "NeoSmelt (BHP, Rio Tinto, BlueScope, Woodside) in Western Australia", inventions: [green-steel]}
   - {name: "Battery haul trucks and trains", ready: demo, line: "Replace diesel in mine trucks and ore trains with batteries charged from wind and solar.", promise: "Diesel is most of an iron ore mine's CO₂.", catch: "Huge batteries and charging; trucks cost more.", who: "Fortescue with Liebherr; Rio Tinto and BHP", inventions: [electric-heavy-trucks]}
   sources: USGS; worldsteel; company reports.
 
@@ -979,7 +979,7 @@ lithium/mining:
     source: Rough shares from USGS and the IEA; hand-checked.
   research:
   - {name: "Lithium from clay", ready: demo, line: "Dig soft lithium-bearing clay and leach it with acid.", promise: "Large deposits in Nevada, outside the usual countries.", catch: "Needs lots of acid; no full plant running yet.", who: "Lithium Americas' Thacker Pass, Nevada, under construction (with General Motors)"}
-  - {name: "Oilfield brine", ready: demo, line: "Use the salty water from old oilfields, with direct extraction.", promise: "Uses existing wells and pipes.", catch: "Lower lithium content; still proving the costs.", who: "ExxonMobil, and Standard Lithium with Equinor, in the Smackover formation (Arkansas)"}
+  - {name: "Oilfield brine", ready: demo, line: "Use the salty water from old oilfields, with direct extraction.", promise: "Uses existing wells and pipes.", catch: "Lower lithium content; still proving the costs.", who: "ExxonMobil, and Standard Lithium with Equinor, in the Smackover formation (Arkansas)", inventions: [direct-lithium-extraction]}
   sources: USGS; IEA Global Critical Minerals Outlook.
 
 # ----------------------------------------------------------------------------- chips
@@ -1115,10 +1115,10 @@ semiconductors:
       - {c: JPN, split: [90, 10, 0], note: "Rapidus plans 2 nm"}
     source: "Very rough shares of each country's wafer capacity, from SIA/BCG and SEMI summaries; hand-checked."
   research:
-  - {name: "High-NA EUV", ready: early, line: "A newer EUV scanner with a bigger lens opening that prints finer lines in one pass.", promise: "Fewer passes for chips below 2 nm.", catch: "About US$400 million each; prints a smaller area at a time.", who: "ASML; Intel got the first ones, TSMC and Samsung are testing"}
+  - {name: "High-NA EUV", ready: early, line: "A newer EUV scanner with a bigger lens opening that prints finer lines in one pass.", promise: "Fewer passes for chips below 2 nm.", catch: "About US$400 million each; prints a smaller area at a time.", who: "ASML; Intel got the first ones, TSMC and Samsung are testing", inventions: [angstrom-chips]}
   - {name: "Nanoimprint", ready: demo, line: "Stamp the pattern into the resist with a mould instead of printing it with light.", promise: "Much cheaper and less power-hungry than EUV.", catch: "Defects from the stamp; so far mainly for memory.", who: "Canon (sells the tools), Kioxia"}
   - {name: "China's own EUV", ready: pilot, line: "China is trying to build its own EUV machines because it cannot buy them.", promise: "Leading-edge chips without ASML.", catch: "Optics and light source are extremely hard; production is years away.", who: "Reported prototypes linked to Huawei and Chinese research institutes"}
-  - {name: "2D-material transistors", ready: lab, line: "Channels made of sheets a few atoms thick (such as molybdenum disulfide) instead of silicon.", promise: "Keep shrinking past the limits of silicon.", catch: "Hard to grow perfect sheets on a whole wafer.", who: "TSMC, Intel, imec and university labs"}
+  - {name: "2D-material transistors", ready: lab, line: "Channels made of sheets a few atoms thick (such as molybdenum disulfide) instead of silicon.", promise: "Keep shrinking past the limits of silicon.", catch: "Hard to grow perfect sheets on a whole wafer.", who: "TSMC, Intel, imec and university labs", inventions: [angstrom-chips]}
   sources: ASML; TechInsights; CSET; SIA and Boston Consulting Group; company reports.
 
 # ----------------------------------------------------------------------------- power grid equipment
@@ -2701,7 +2701,7 @@ fertilizer_p:
     - {title: Few countries, text: "Morocco holds about 70% of the world's phosphate rock reserves; China limits exports."}
     - {title: Run-off, text: "Phosphate washed off farms feeds algae blooms in lakes and rivers."}
   research:
-    - {name: "Phosphorus from sewage", ready: early, line: "Recover phosphorus from sewage sludge and ash as struvite or phosphoric acid.", promise: "Recycles a finite resource and cleans water.", catch: "Small amounts so far; costs more.", who: "Ostara; Germany requires recovery at big plants from 2029"}
+    - {name: "Phosphorus from sewage", ready: early, line: "Recover phosphorus from sewage sludge and ash as struvite or phosphoric acid.", promise: "Recycles a finite resource and cleans water.", catch: "Small amounts so far; costs more.", who: "Ostara; Germany requires recovery at big plants from 2029", inventions: [phosphorus-recycling]}
     - {name: "Using phosphogypsum", ready: pilot, line: "Turn the waste gypsum into building materials, road base or soil improver.", promise: "Billions of tonnes sit in stacks.", catch: "Trace radioactivity and metals limit uses.", who: "OCP (Morocco), Ma'aden, Chinese plants"}
   sources: International Fertilizer Association; USGS; Ballance and Ravensdown.
 
@@ -2963,7 +2963,7 @@ graphite:
   research:
     - {name: "Silicon in the anode", ready: early, line: "Mix silicon into the graphite, or replace it, since silicon holds about ten times more lithium.", promise: "Longer range and faster charging.", catch: "Silicon swells and cracks; life is shorter.", who: "Sila, Group14, Amprius; Chinese cell makers blend it already"}
     - {name: "Heat purification instead of acid", ready: pilot, line: "Purify natural graphite in electric furnaces instead of hydrofluoric acid.", promise: "No acid waste, and a supply outside China.", catch: "More power.", who: "Projects in Mozambique, the US and Europe"}
-    - {name: "Graphite from methane or biomass", ready: pilot, line: "Make graphite as the by-product of splitting methane, or from wood waste.", promise: "Lower CO₂ graphite.", catch: "Quality still being proven.", who: "Hazer (Australia), start-ups in the US and Europe"}
+    - {name: "Graphite from methane or biomass", ready: pilot, line: "Make graphite as the by-product of splitting methane, or from wood waste.", promise: "Lower CO₂ graphite.", catch: "Quality still being proven.", who: "Hazer (Australia), start-ups in the US and Europe", inventions: [cheap-clean-hydrogen]}
   sources: IEA Global Critical Minerals Outlook; Benchmark Mineral Intelligence summaries; USGS.
 
 manganese:
@@ -3128,7 +3128,7 @@ rare_earths:
     - {title: Separation is the bottleneck, text: "Mines outside China often ship concentrate to China to be separated."}
   research:
     - {name: "Magnet recycling", ready: early, line: "Pull magnets out of old drives and motors and turn them back into magnet alloy, often with hydrogen.", promise: "Supply without mining or separation.", catch: "Collecting enough old magnets.", who: "HyProMag (UK, Germany), Noveon (US), Solvay", inventions: [battery-recycling]}
-    - {name: "Magnets without rare earths", aka: "iron nitride and others", ready: pilot, line: "New magnet materials made from iron and nitrogen.", promise: "No rare earths at all.", catch: "Weaker than neodymium magnets so far.", who: "Niron Magnetics (US)"}
+    - {name: "Magnets without rare earths", aka: "iron nitride and others", ready: pilot, line: "New magnet materials made from iron and nitrogen.", promise: "No rare earths at all.", catch: "Weaker than neodymium magnets so far.", who: "Niron Magnetics (US)", inventions: [rare-earth-free-magnets]}
     - {name: "Faster separation", ready: pilot, line: "Separate the elements with new chemicals, proteins or continuous columns instead of hundreds of tanks.", promise: "Smaller, cheaper plants outside China.", catch: "Not yet at full scale.", who: "US national labs, Ucore (Canada), university spin-outs"}
     - {name: "Deep-sea mud", ready: pilot, line: "Pump rare-earth-rich mud from 6,000 m down near Minamitorishima island.", promise: "Japan's own heavy rare earths.", catch: "Very deep and costly.", who: "Japan's JAMSTEC test lift in 2026", inventions: [deep-sea-mining]}
   sources: USGS Mineral Commodity Summaries; IEA Global Critical Minerals Outlook; company reports.
@@ -3926,7 +3926,7 @@ platinum_metals:
     - {title: Cars, text: "Catalytic converters use most palladium and much platinum; electric cars need none."}
     - {title: Hydrogen, text: "Fuel cells and some electrolysers use platinum and iridium."}
   research:
-    - {name: "Catalysts with less or no platinum", ready: lab, line: "Fuel cell and electrolyser catalysts made from iron, nickel or cobalt.", promise: "Cheaper hydrogen kit with no South African or Russian metal.", catch: "Wear out much faster so far.", who: "University and national labs; Toyota and others"}
+    - {name: "Catalysts with less or no platinum", ready: lab, line: "Fuel cell and electrolyser catalysts made from iron, nickel or cobalt.", promise: "Cheaper hydrogen kit with no South African or Russian metal.", catch: "Wear out much faster so far.", who: "University and national labs; Toyota and others", inventions: [cheap-clean-hydrogen]}
   sources: World Platinum Investment Council; Johnson Matthey PGM market reports; USGS.
 
 titanium:
@@ -4442,7 +4442,7 @@ ships:
     - {title: Who builds, text: "China builds about half to two thirds of new ships by tonnage, Korea about a quarter, Japan about a tenth."}
     - {title: Rules, text: "The IMO agreed in 2025 to a global fuel standard with a carbon price, but adoption was delayed."}
   research:
-    - {name: "Wind-assisted ships", ready: early, line: "Rotor sails, wing sails or kites on cargo ships.", promise: "Cuts fuel by about 5–20%.", catch: "Deck space and port cranes.", who: "Anemoi, Norsepower, BAR Technologies"}
+    - {name: "Wind-assisted ships", ready: early, line: "Rotor sails, wing sails or kites on cargo ships.", promise: "Cuts fuel by about 5–20%.", catch: "Deck space and port cranes.", who: "Anemoi, Norsepower, BAR Technologies", inventions: [zero-emission-shipping]}
     - {name: "Ammonia engines", ready: demo, line: "Two-stroke engines burning ammonia.", promise: "Zero-carbon fuel without the need for carbon.", catch: "Toxic; nitrous oxide emissions.", who: "MAN, WinGD, Wärtsilä; first vessels 2025–26", inventions: [cheap-clean-hydrogen]}
     - {name: "Nuclear-powered cargo ships", ready: lab, line: "Small reactors to drive large ships.", promise: "No fuel for years.", catch: "Port rules, insurance, public trust.", who: "Studies in Korea, the UK, China and Norway", inventions: [small-modular-reactors]}
   sources: UNCTAD Review of Maritime Transport; Clarksons summaries; DNV Alternative Fuels Insight.
@@ -4662,8 +4662,8 @@ wind_turbines:
         - {name: Big generator, note: magnets}
         - {name: Tower or foundation}
   research:
-    - {name: "Floating offshore wind", ready: early, line: "Turbines on floating platforms anchored in deep water.", promise: "Opens deep coasts, including much of New Zealand's.", catch: "Costs about twice fixed offshore.", who: "Equinor (Hywind Tampen), Principle Power; projects in Japan, Korea, the UK"}
-    - {name: "Recyclable blades", ready: early, line: "Blade resins that can be dissolved so the fibres are recovered.", promise: "Blades no longer go to landfill.", catch: "Costs more.", who: "Siemens Gamesa, Vestas"}
+    - {name: "Floating offshore wind", ready: early, line: "Turbines on floating platforms anchored in deep water.", promise: "Opens deep coasts, including much of New Zealand's.", catch: "Costs about twice fixed offshore.", who: "Equinor (Hywind Tampen), Principle Power; projects in Japan, Korea, the UK", inventions: [floating-wind]}
+    - {name: "Recyclable blades", ready: early, line: "Blade resins that can be dissolved so the fibres are recovered.", promise: "Blades no longer go to landfill.", catch: "Costs more.", who: "Siemens Gamesa, Vestas", inventions: [circular-plastics]}
     - {name: "Superconducting generators", ready: pilot, line: "Generators with superconducting coils instead of magnets.", promise: "Lighter, no rare earths.", catch: "Cooling and reliability.", who: "Research projects in Europe and the US", inventions: [room-temperature-superconductor]}
   sources: GWEC Global Wind Report; IEA; company reports.
 
@@ -5268,7 +5268,7 @@ space:
     - {title: New Zealand, text: "Rocket Lab launches its Electron rockets from Māhia Peninsula, making New Zealand one of the busier launch countries."}
   research:
     - {name: "Fully reusable rockets", ready: demo, line: "Both stages land and fly again.", promise: "Another big drop in cost per kg.", catch: "Heat shields and fast turnaround.", who: "SpaceX (Starship), Chinese firms", inventions: [moon-return, humans-on-mars]}
-    - {name: "Reusable medium rockets", ready: demo, line: "Rocket Lab's Neutron and Chinese rockets with landing boosters.", promise: "More competition for SpaceX.", catch: "First flights still being made.", who: "Rocket Lab, LandSpace, Blue Origin (New Glenn)"}
+    - {name: "Reusable medium rockets", ready: demo, line: "Rocket Lab's Neutron and Chinese rockets with landing boosters.", promise: "More competition for SpaceX.", catch: "First flights still being made.", who: "Rocket Lab, LandSpace, Blue Origin (New Glenn)", inventions: [fully-reusable-rocket]}
   sources: Jonathan McDowell launch logs; BryceTech; company reports.
 
 # ----------------------------------------------------------------------------- food and farming
@@ -5326,7 +5326,7 @@ wheat:
         - {name: Irrigate, note: canals or wells}
         - {name: Harvest}
   research:
-    - {name: "Drought-tolerant wheat", aka: "HB4", ready: early, line: "Wheat with a sunflower gene that helps it cope with drought.", promise: "Smaller losses in dry years.", catch: "GM rules and buyer acceptance.", who: "Bioceres (Argentina); approved in Argentina, Brazil and the US"}
+    - {name: "Drought-tolerant wheat", aka: "HB4", ready: early, line: "Wheat with a sunflower gene that helps it cope with drought.", promise: "Smaller losses in dry years.", catch: "GM rules and buyer acceptance.", who: "Bioceres (Argentina); approved in Argentina, Brazil and the US", inventions: [climate-ready-crops]}
     - {name: "Perennial grain", aka: "Kernza", ready: pilot, line: "A wheat relative that grows back for several years without replanting.", promise: "Less soil erosion and fertiliser.", catch: "Much lower yields so far.", who: "The Land Institute (US)"}
   sources: FAO; USDA; IGC.
 
@@ -5408,7 +5408,7 @@ rice:
     - {title: Export bans, text: "India, the biggest exporter, banned some rice exports in 2022–24, lifting world prices."}
   research:
     - {name: "Direct-seeded rice", ready: early, line: "Sow seed straight into the field instead of transplanting.", promise: "Less labour, water and methane.", catch: "Weeds are harder to control.", who: "India, the Philippines (IRRI), the US"}
-    - {name: "C4 rice", ready: lab, line: "Rice re-engineered to photosynthesise like maize.", promise: "Up to about 50% more yield.", catch: "Many genes to change.", who: "C4 Rice Project (Oxford and partners)"}
+    - {name: "C4 rice", ready: lab, line: "Rice re-engineered to photosynthesise like maize.", promise: "Up to about 50% more yield.", catch: "Many genes to change.", who: "C4 Rice Project (Oxford and partners)", inventions: [climate-ready-crops]}
   sources: FAO; IRRI; IEA Methane Tracker.
 
 maize:
@@ -5462,7 +5462,7 @@ maize:
         - {name: Grow}
         - {name: Harvest}
   research:
-    - {name: "Gene-edited maize", ready: early, line: "Small edits for drought, disease or shorter plants, without foreign genes.", promise: "Faster breeding.", catch: "Rules differ by country.", who: "Corteva, Bayer (short-stature corn)"}
+    - {name: "Gene-edited maize", ready: early, line: "Small edits for drought, disease or shorter plants, without foreign genes.", promise: "Faster breeding.", catch: "Rules differ by country.", who: "Corteva, Bayer (short-stature corn)", inventions: [climate-ready-crops]}
   sources: FAO; USDA; ISAAA.
 
 soybeans:
@@ -5591,7 +5591,7 @@ palm_oil:
         - {name: Trader}
         - {name: Mill}
   research:
-    - {name: "Microbial palm oil substitutes", ready: pilot, line: "Yeasts that make palm-like oils in fermenters.", promise: "No land or forest.", catch: "Costs several times palm oil.", who: "C16 Biosciences (US), NoPalm Ingredients (Netherlands)"}
+    - {name: "Microbial palm oil substitutes", ready: pilot, line: "Yeasts that make palm-like oils in fermenters.", promise: "No land or forest.", catch: "Costs several times palm oil.", who: "C16 Biosciences (US), NoPalm Ingredients (Netherlands)", inventions: [tank-grown-crops]}
   sources: FAO; RSPO; Global Forest Watch.
 
 sugar:
@@ -5724,7 +5724,7 @@ coffee:
       - {c: UGA, split: [20, 80]}
     source: "Rough shares from USDA and ICO; hand-checked."
   research:
-    - {name: "Heat-tolerant species", aka: "stenophylla, liberica, excelsa", ready: pilot, line: "Wild coffee species that taste like arabica but cope with heat.", promise: "Coffee in a hotter climate.", catch: "Little planting material; years to scale.", who: "Kew Gardens (UK), growers in Sierra Leone, Uganda"}
+    - {name: "Heat-tolerant species", aka: "stenophylla, liberica, excelsa", ready: pilot, line: "Wild coffee species that taste like arabica but cope with heat.", promise: "Coffee in a hotter climate.", catch: "Little planting material; years to scale.", who: "Kew Gardens (UK), growers in Sierra Leone, Uganda", inventions: [climate-ready-crops]}
     - {name: "Beanless coffee", ready: early, line: "Coffee-like drinks made from date seeds, chicory and other plants.", promise: "No coffee farms needed.", catch: "Taste; small market.", who: "Atomo, Minus Coffee (US)"}
   sources: USDA; International Coffee Organization; Kew.
 
@@ -5800,7 +5800,7 @@ cocoa:
   why:
     - {title: Price shock, text: "Cocoa prices roughly tripled in 2024 after poor West African harvests, then fell back."}
   research:
-    - {name: "Lab-grown cocoa", ready: pilot, line: "Grow cocoa cells in tanks to make cocoa without trees.", promise: "No forest clearing or child labour.", catch: "Cost and scale.", who: "California Cultured, Celleste Bio, Food Brewer"}
+    - {name: "Lab-grown cocoa", ready: pilot, line: "Grow cocoa cells in tanks to make cocoa without trees.", promise: "No forest clearing or child labour.", catch: "Cost and scale.", who: "California Cultured, Celleste Bio, Food Brewer", inventions: [tank-grown-crops]}
     - {name: "Cocoa-free chocolate", ready: early, line: "Chocolate flavour from roasted oats, sunflower or other seeds.", promise: "Cheaper and stable supply.", catch: "Taste; labelling rules.", who: "Planet A Foods (ChoViva), WNWN"}
   sources: ICCO; NORC child labour survey (2020); FAO.
 
@@ -6607,7 +6607,7 @@ cotton:
     - {title: Forced labour, text: "The US bans cotton goods linked to Xinjiang, which grows about a fifth of the world's cotton."}
   research:
     - {name: "Textile-to-textile recycling", ready: demo, line: "Dissolve old cotton clothes into pulp for new fibre.", promise: "Less new cotton and landfill.", catch: "Collection and sorting; Renewcell went bankrupt in 2024.", who: "Circulose (Sweden, restarted), Infinited Fiber (Finland)", inventions: [circular-plastics]}
-    - {name: "Lab-grown cotton", ready: lab, line: "Grow cotton fibres from plant cells in tanks.", promise: "No fields, water or pesticides.", catch: "Very early.", who: "Galy (US)"}
+    - {name: "Lab-grown cotton", ready: lab, line: "Grow cotton fibres from plant cells in tanks.", promise: "No fields, water or pesticides.", catch: "Very early.", who: "Galy (US)", inventions: [tank-grown-crops]}
   sources: ICAC; USDA; Textile Exchange.
 
 rubber:
@@ -6865,7 +6865,7 @@ airlines:
         - {name: Fast turnaround, note: "~25–35 minutes"}
   research:
     - {name: "Sustainable aviation fuel", aka: "SAF", ready: early, line: "Jet fuel from waste oils, crops or captured CO₂ and hydrogen.", promise: "Up to about 80% less CO₂ over its life.", catch: "Under 1% of jet fuel, at two to five times the price.", who: "Neste, World Energy; EU rules require a rising share from 2025", inventions: [clean-jet-fuel]}
-    - {name: "Electric regional planes", ready: demo, line: "Small battery-electric planes for short routes.", promise: "No CO₂ in flight.", catch: "Short range; few seats.", who: "Air New Zealand with BETA Technologies (cargo trials); Heart Aerospace, Eviation"}
+    - {name: "Electric regional planes", ready: demo, line: "Small battery-electric planes for short routes.", promise: "No CO₂ in flight.", catch: "Short range; few seats.", who: "Air New Zealand with BETA Technologies (cargo trials); Heart Aerospace, Eviation", inventions: [electric-airliners]}
   sources: IATA; OAG; ICAO.
 
 # December 2026: services, digital, electricity, ports, everyday goods, building and more materials
