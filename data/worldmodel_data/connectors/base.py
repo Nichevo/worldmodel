@@ -10,6 +10,7 @@ import time
 from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
+from typing import ClassVar
 
 import duckdb
 import httpx
@@ -160,6 +161,10 @@ class Connector(ABC):
     # Raise when download() starts fetching more files: the next refresh fetches the source
     # even if its schedule says it is not due yet (or it is a frozen archive).
     fetch_version = 1
+    # Series the source has stopped publishing: indicator_id -> why. A vintage without them takes their
+    # rows (and their entry in indicators.json) from the newest stored vintage that has them, so the
+    # last published figures stay in the app instead of vanishing (and failing the shrinkage check).
+    carried_series: ClassVar[dict[str, str]] = {}
 
     def __init__(self, client: httpx.Client | None = None):
         self._client = client
@@ -356,6 +361,7 @@ class Connector(ABC):
             query = self.stage(con, raw_dir, release, vintage)
             cols = ", ".join(f"CAST({c} AS {t}) AS {c}" for c, t in STAGED_COLUMNS.items())
             con.execute(f"CREATE TABLE staged AS SELECT {cols} FROM ({query}) WHERE value IS NOT NULL")
+            self._carry_series(store, manifest, con)
             rows = con.execute("SELECT count(*) FROM staged").fetchone()[0]
             texts = 0
             if self.texts_query:
@@ -422,6 +428,37 @@ class Connector(ABC):
         manifest.city_count, manifest.city_value_count, manifest.place_count = city_counts
         manifest.history_count = history
         manifest.write(out_dir / "manifest.json")
+
+    def _carry_series(self, store: VintageStore, manifest: Manifest, con: duckdb.DuckDBPyConnection) -> None:
+        """Copy into `staged` the rows of each carried series this vintage lacks, from the newest other
+        vintage that has them (one fetched earlier if there is one), under this vintage's name."""
+        if not self.carried_series:
+            return
+        have = {r[0] for r in con.execute("SELECT DISTINCT indicator_id FROM staged").fetchall()}
+        others = [m for m in store.manifests(self.source_id) if m.vintage != manifest.vintage]
+        others.sort(key=lambda m: (m.retrieved_at <= manifest.retrieved_at, m.retrieved_at), reverse=True)
+        cols = ", ".join(f"{sql_str(manifest.vintage)} AS vintage" if c == "vintage" else c for c in STAGED_COLUMNS)
+        for ind, why in self.carried_series.items():
+            if ind in have:
+                continue
+            for m in others:
+                folder = store.vintage_dir(self.source_id, m.vintage)
+                parquet = sql_str((folder / "observations.parquet").as_posix())
+                if not (folder / "observations.parquet").exists():
+                    continue
+                n = con.execute(f"SELECT count(*) FROM read_parquet({parquet}) WHERE indicator_id = ?", [ind]).fetchone()[0]
+                if not n:
+                    continue
+                con.execute(f"INSERT INTO staged SELECT {cols} FROM read_parquet({parquet}) WHERE indicator_id = ?", [ind])
+                try:
+                    listed = json.loads((folder / "indicators.json").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    listed = []
+                if not any(i.get("id") == ind for i in self.listed_indicators):
+                    self.listed_indicators += [i for i in listed if i.get("id") == ind]
+                log.info("%s: %s is no longer published (%s); kept %s rows from vintage %s",
+                         self.source_id, ind, why, f"{n:,}", m.vintage)
+                break
 
     def _carry_files(self, store: VintageStore, staging: Path) -> None:
         """Copy into `staging` the last vintage's files whose names it does not have."""
