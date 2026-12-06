@@ -586,6 +586,7 @@ export type Settings = {
   map_spike_label: boolean;
   map_tiles: "local_first" | "online";
   map_tiles_starter: boolean;
+  landuse_nz_ready: boolean;
   land_cover_years_keep: "every5" | "every" | "none";
   spot_change_source: "lc10" | "lcyears"; // Land change layer: Esri 10 m or ESA 300 m
   spot_change_from: number; // Land change layer: first year

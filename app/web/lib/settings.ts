@@ -319,6 +319,7 @@ export const DEFAULT_SETTINGS: Settings = {
   map_spike_label: true,
   map_tiles: "local_first",
   map_tiles_starter: true,
+  landuse_nz_ready: true,
   land_cover_years_keep: "every5",
   spot_change_source: "lc10",
   spot_change_from: 2017,

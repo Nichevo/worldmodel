@@ -78,6 +78,23 @@ def landuse_view(box: str):
     return landuse.view(b)
 
 
+@api.get("/landuse/ready")
+def landuse_ready_status():
+    """New Zealand's ready-made land use (worked out in the background once a month so NZ views answer at
+    once): when it was built, and how far a build in progress has got."""
+    from worldmodel_api import landuse_ready
+
+    return landuse_ready.status()
+
+
+@api.post("/landuse/ready")
+def landuse_ready_build():
+    """Starts working out New Zealand's ready-made land use now (unless it is already running)."""
+    from worldmodel_api import landuse_ready
+
+    return {"started": landuse_ready.start_build(), **landuse_ready.status()}
+
+
 @api.get("/landuse/compare")
 def landuse_compare(lon: float = Query(..., ge=-540, le=540), lat: float = Query(..., ge=-90, le=90)):
     """The land use shares of the region and the country at a place (the middle of the view), worked out in

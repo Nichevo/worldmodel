@@ -126,6 +126,12 @@ async def lifespan(_app: FastAPI):
         regionwatch.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Regions tab says what is wrong
         pass
+    try:  # New Zealand's ready-made land use, worked out once a month (Settings > Maps)
+        from worldmodel_api import landuse_ready
+
+        landuse_ready.start(local.load_settings)
+    except Exception:  # noqa: BLE001 - the Land use in view panel says what is wrong
+        pass
     try:
         spotting.recover()  # a scan left running when the app stopped waits, paused
     except Exception:  # noqa: BLE001 - shown on the Spotting page
