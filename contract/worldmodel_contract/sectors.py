@@ -370,6 +370,8 @@ def _validate_grades() -> list[str]:
                 ax = g[a]
                 if not ax.get("name") or not isinstance(ax.get("min"), (int, float)) or not isinstance(ax.get("max"), (int, float)) or ax["min"] >= ax["max"]:
                     problems.append(f"sector grades: {name} axis {a} needs name and min < max")
+                elif ax.get("log") and ax["min"] <= 0:
+                    problems.append(f"sector grades: {name} axis {a} is log, so min must be above 0")
             classes = {c["id"] for c in g.get("classes", [])}
             if not 1 <= len(classes) <= 4 or any(c.get("colour") not in (1, 2, 3, 4) for c in g.get("classes", [])):
                 problems.append(f"sector grades: {name} needs 1 to 4 classes with colour 1 to 4")

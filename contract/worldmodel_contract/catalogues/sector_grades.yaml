@@ -6,7 +6,8 @@
 #   noun, plant_noun, plant_plural   words for the grades and plants (crude, refinery, refineries)
 #   x, y                 the chart's axes: name, unit, min, max, flip (true: bigger values go left
 #                        or down), cuts [{at, label, side}] drawn as dashed lines with a label
-#                        on the side the label names; y may be left out for a one-axis strip
+#                        on the side the label names, log (true: a log scale, min above 0);
+#                        y may be left out for a one-axis strip
 #   classes              up to 4 kinds of grade, each {id, name, colour 1-4}
 #   grades               the named grades: id, name, where (countries, ISO3), x, y, size (rough
 #                        output, in `size_unit`), cls, note, year (when the figures were measured)
@@ -171,3 +172,677 @@ oil:
       - {name: "Saudi Arabia's own refineries", share: 20}
       - {name: "Europe, US", share: 10}
   sources: "Grades: company assay pages (Equinor, ExxonMobil, bp) and EIA, rounded; grades drift as fields age. Country and buyer shares: rough, from EIA country briefs, Kpler and Vortexa news, hand-checked."
+
+uranium:
+  at: uranium
+  title: Not all nuclear fuel is the same
+  noun: fuel
+  plant_noun: reactor
+  plant_plural: reactors
+  summary: >-
+    Mined uranium is all the same (0.7% of it is the uranium-235 that splits), but reactors are
+    built for one kind of fuel. Canadian-designed CANDU reactors burn natural uranium; most
+    others need it enriched to 3 to 5%, and many new small reactors need up to 20%. Even at the
+    same enrichment, fuel is shaped for one reactor design: Russian-designed VVER reactors could
+    only buy fuel from Russia until Westinghouse started making it.
+  x: {name: Uranium-235 in the fuel, unit: "%", min: 0, max: 21, more: more enriched,
+      cuts: [{at: 5, label: "5%: the usual limit for power reactors"}]}
+  size_unit: thousand tonnes a year (rough)
+  classes:
+    - {id: nat, name: Natural uranium, colour: 2}
+    - {id: leu, name: "Low-enriched (LEU), western design", colour: 1}
+    - {id: vver, name: Low-enriched for Russian-designed reactors, colour: 4}
+    - {id: haleu, name: "High-assay low-enriched (HALEU)", colour: 3}
+  grades:
+    - {id: natural, name: Natural uranium fuel, where: [CAN, IND], x: 0.71, size: 2, cls: nat,
+       note: "Uranium as mined, made into fuel bundles; burned only in heavy-water reactors (CANDU in Canada, Argentina, Romania, South Korea's Wolsong; India's own design)."}
+    - {id: repu, name: Recycled uranium (RepU), where: [FRA, RUS], x: 1.0, size: 0.5, cls: nat,
+       note: "Uranium recovered from used fuel; re-enriched before use, almost only in Russia."}
+    - {id: leu_pwr, name: Western light-water fuel, where: [USA, FRA, GBR, DEU, SWE, JPN, KOR, CHN], x: 4.4, size: 7, cls: leu,
+       note: "The fuel most of the world's reactors burn, from Westinghouse, Framatome, GNF and China's CNNC."}
+    - {id: leu_plus, name: LEU+ (higher burn-up), where: [USA], x: 6.5, size: 0.1, cls: leu,
+       note: "5 to 10% fuel that lasts longer in the reactor; being licensed in the US."}
+    - {id: vver_fuel, name: VVER fuel (hexagonal), where: [RUS], x: 4.4, size: 1.5, cls: vver,
+       note: "Same enrichment, different shape: six-sided assemblies made by Russia's TVEL. Westinghouse now makes it for Ukraine, the Czech Republic and Finland; Framatome is starting."}
+    - {id: haleu, name: HALEU, where: [RUS, USA], x: 19.75, size: 0.02, cls: haleu,
+       note: "Just under 20%. Needed by many new small and advanced reactors. Russia has been the only commercial maker; Centrus (US) and Urenco are starting small."}
+  plants:
+    - {id: phwr, name: "Heavy-water (CANDU)", box: {x: [0.6, 1.2]},
+       why: "Heavy water slows neutrons so well that natural uranium is enough: no enrichment needed."}
+    - {id: lwr, name: "Light-water (PWR, BWR)", box: {x: [2.5, 5.5]},
+       why: "Most reactors in the world: need fuel enriched to 3 to 5%, in the shape their maker designed (square for western designs, six-sided for VVERs)."}
+    - {id: smr, name: Advanced and small reactors, box: {x: [5, 20]},
+       why: "Many new designs (fast reactors, high-temperature gas reactors, microreactors) need HALEU, which few can make yet."}
+  countries:
+    title: Fuel it can make vs reactors it runs
+    grade_parts: [Natural uranium fuel, Enriches its own LEU, Makes HALEU, Buys its fuel]
+    plant_parts: [Heavy-water, Light-water (western), Light-water (Russian VVER), No reactors]
+    rows:
+      - {c: CAN, grades: [100, 0, 0, 0], plants: [100, 0, 0, 0], fit: good, label: Fits, note: "Mines uranium and burns it natural in its own CANDU reactors: no enrichment needed."}
+      - {c: USA, grades: [0, 30, 2, 68], plants: [0, 100, 0, 0], fit: mid, label: Partly, note: "Enriches only about a third of what its reactors need; Russian enriched uranium is banned from 2028 and new reactors wait for HALEU."}
+      - {c: FRA, grades: [0, 100, 0, 0], plants: [0, 100, 0, 0], fit: good, label: Fits, note: "Enriches (Orano, Tricastin) and makes its own fuel; buys the uranium."}
+      - {c: RUS, grades: [0, 85, 15, 0], plants: [0, 10, 90, 0], fit: good, label: Fits, note: "About 40% of the world's enrichment and the only big HALEU maker; makes VVER fuel for reactors abroad too."}
+      - {c: CHN, grades: [0, 100, 0, 0], plants: [5, 90, 5, 0], fit: good, label: Fits, note: "Enriches and makes its own fuel; its two Russian-built VVER sites still take Russian fuel."}
+      - {c: IND, grades: [80, 0, 0, 20], plants: [75, 0, 25, 0], fit: mid, label: Partly, note: "Makes natural-uranium fuel for its own heavy-water reactors; the Russian-built reactors at Kudankulam take Russian fuel."}
+      - {c: UKR, grades: [0, 0, 0, 100], plants: [0, 0, 100, 0], fit: mid, label: Switched, note: "All VVER reactors; dropped Russian fuel for Westinghouse fuel after 2022."}
+      - {c: HUN, grades: [0, 0, 0, 100], plants: [0, 0, 100, 0], fit: bad, label: Tied, note: "Paks (VVER-440) still runs on Russian fuel; the new reactors there are also Russian."}
+      - {c: KOR, grades: [0, 0, 0, 100], plants: [5, 95, 0, 0], fit: mid, label: Buys fuel, note: "Makes fuel assemblies but buys all enrichment abroad."}
+      - {c: KAZ, grades: [100, 0, 0, 0], plants: [0, 0, 0, 100], fit: bad, label: No reactors, note: "Mines about 40% of the world's uranium and has no power reactor (its first is planned with Russia)."}
+      - {c: AUS, grades: [100, 0, 0, 0], plants: [0, 0, 0, 100], fit: bad, label: No reactors, note: "Holds the world's biggest uranium reserves; nuclear power is banned by law."}
+  buyers:
+    natural:
+      - {name: "Canada's CANDU reactors", share: 60}
+      - {name: "India, South Korea, Argentina, Romania", share: 40}
+    vver_fuel:
+      - {name: "Made by Russia (TVEL)", share: 70}
+      - {name: Made by Westinghouse, share: 25}
+      - {name: Made by Framatome, share: 5}
+    haleu:
+      - {name: "Made in Russia", share: 90}
+      - {name: "Made in the US (Centrus, small)", share: 10}
+  sources: "World Nuclear Association, IAEA PRIS, Euratom Supply Agency, company reports; shares rough."
+
+steel:
+  at: iron_ore
+  title: Not all iron ore is the same
+  noun: ore
+  plant_noun: ironmaking plant
+  plant_plural: ironmaking plants
+  summary: >-
+    Iron ore is sold by how much iron it holds and how much rock (silica and alumina) comes with
+    it. Blast furnaces can take ordinary 58 to 62% ore, because they melt the rock out as slag.
+    The gas-based direct-reduction plants behind most "green steel" plans melt nothing, so every
+    bit of rock stays in the iron: they need rich, clean pellets of 67% or more, which only a few
+    mines make. Newer plants add an electric melter so poorer ore can be used too.
+  x: {name: Silica and alumina, unit: "%", min: 0, max: 14, more: more rock,
+      cuts: [{at: 3.5, label: "DR-grade limit"}]}
+  y: {name: Iron, unit: "%", min: 55, max: 70, more: richer,
+      cuts: [{at: 67, label: "DR-grade: 67% and more", side: above}, {at: 62, label: "the 62% price marker", side: below}]}
+  size_unit: million tonnes a year
+  classes:
+    - {id: dr, name: DR-grade pellets, colour: 2}
+    - {id: high, name: "High grade (64%+)", colour: 1}
+    - {id: mid, name: "Medium (60 to 64%)", colour: 4}
+    - {id: low, name: Low grade or awkward, colour: 3}
+  grades:
+    - {id: carajas, name: Carajás fines (IOCJ), where: [BRA], x: 2.8, y: 65, size: 180, cls: high, year: 2024, note: "Vale's richest ore, from the Amazon; mixed with poorer ore by mills in China and Japan."}
+    - {id: pilbara, name: Pilbara Blend fines, where: [AUS], x: 6.0, y: 61.5, size: 300, cls: mid, year: 2024, note: "Rio Tinto's main product and the backbone of China's steel. Too much rock for direct reduction."}
+    - {id: newman, name: Newman fines, where: [AUS], x: 6.0, y: 62.5, size: 80, cls: mid, year: 2024, note: "BHP's main Pilbara ore."}
+    - {id: fmg, name: Fortescue Blend, where: [AUS], x: 7.0, y: 60, size: 190, cls: low, year: 2024, note: "Cheaper, lower-grade Pilbara ore sold at a discount."}
+    - {id: simandou, name: Simandou, where: [GIN], x: 4.2, y: 65.5, size: 60, cls: high, year: 2025, note: "Started shipping in late 2025 from Guinea; rises to about 120 million tonnes a year."}
+    - {id: kumba, name: Kumba lump, where: [ZAF], x: 4.5, y: 64, size: 40, cls: high, year: 2024}
+    - {id: nmdc, name: Indian fines (NMDC), where: [IND], x: 5.5, y: 62, size: 200, cls: mid, year: 2024, note: "High in alumina, which makes blast furnaces work harder."}
+    - {id: lkab, name: LKAB pellets, where: [SWE], x: 1.5, y: 67.5, size: 25, cls: dr, year: 2024, note: "Magnetite from Kiruna, rich and clean; LKAB is turning to making sponge iron with hydrogen itself."}
+    - {id: samarco, name: Samarco DR pellets, where: [BRA], x: 1.8, y: 67.8, size: 15, cls: dr, year: 2024}
+    - {id: champion, name: Champion concentrate, where: [CAN], x: 4.5, y: 66.2, size: 15, cls: high, year: 2024, note: "Quebec; being upgraded to 69% DR-grade."}
+    - {id: snim, name: SNIM fines, where: [MRT], x: 5.0, y: 65, size: 13, cls: high, year: 2024}
+    - {id: ironsand, name: New Zealand ironsand, where: [NZL], x: 13, y: 57, size: 2, cls: low, year: 2024,
+       note: "Titanium-rich black sand from the Waikato coast. Blast furnaces cannot use much of it, so Glenbrook was built with kilns and melters made for it."}
+  plants:
+    - {id: bf, name: Blast furnace, route: bf, box: {x: [0, 10], y: [56, 70]},
+       why: "Melts the rock out as slag, so it takes ordinary ore, but needs coking coal."}
+    - {id: dri, name: Gas direct reduction, route: dri, box: {x: [0, 3.5], y: [66.5, 70]},
+       why: "Strips the oxygen with gas or hydrogen without melting, so any rock stays in the iron: needs DR-grade pellets.",
+       wasteful: "can run it, but pays for premium pellets"}
+    - {id: melter, name: Direct reduction plus electric melter, box: {x: [0, 8], y: [59, 70]},
+       why: "A newer pairing (Australia, Europe and Japan are testing it) that melts the rock out after reduction, so blast-furnace ore can go green."}
+  countries:
+    title: Ore mined vs ironmaking built
+    grade_parts: [DR-grade, "High (64%+)", Medium, Low or awkward, None mined]
+    plant_parts: [Blast furnaces, Direct reduction, Kilns and melters, Scrap furnaces or none]
+    rows:
+      - {c: AUS, grades: [0, 5, 60, 35, 0], plants: [95, 0, 0, 5], fit: mid, label: Ships it, note: "Mines over a third of the world's ore but makes little steel. Pilbara ore is too poor for direct reduction, so green iron plans there need melters or upgrading."}
+      - {c: BRA, grades: [10, 50, 40, 0, 0], plants: [85, 0, 0, 15], fit: good, label: Fits, note: "Rich ore for its own blast furnaces and pellets for direct-reduction plants abroad."}
+      - {c: CHN, grades: [0, 0, 20, 80, 0], plants: [90, 0, 0, 10], fit: mid, label: Imports most, note: "Home ore is poor and must be concentrated; about 80% of the ore its furnaces use is imported."}
+      - {c: IND, grades: [0, 10, 60, 30, 0], plants: [55, 35, 0, 10], fit: good, label: Fits, note: "Uses its own ore; much is made into sponge iron in small coal-fired kilns."}
+      - {c: SWE, grades: [80, 20, 0, 0, 0], plants: [70, 0, 0, 30], fit: good, label: Fits, note: "Rich ore suits the hydrogen direct-reduction plants being built (Stegra, HYBRIT)."}
+      - {c: IRN, grades: [30, 40, 30, 0, 0], plants: [10, 90, 0, 0], fit: good, label: Fits, note: "Cheap gas made Iran one of the biggest direct-reduction steelmakers."}
+      - {c: JPN, grades: [0, 0, 0, 0, 100], plants: [75, 0, 0, 25], fit: mid, label: Imports all, note: "Mines no ore; blast furnaces built on the coast for Australian and Brazilian ore."}
+      - {c: GIN, grades: [0, 90, 10, 0, 0], plants: [0, 0, 0, 100], fit: bad, label: No steelworks, note: "Simandou's rich ore goes almost all to China."}
+      - {c: NZL, grades: [0, 0, 0, 100, 0], plants: [0, 0, 100, 0], fit: good, label: Built for it, note: "NZ Steel's Glenbrook was built for local ironsand; a scrap electric furnace is being added to cut its coal use."}
+  buyers:
+    pilbara:
+      - {name: China, share: 85}
+      - {name: Japan, share: 6}
+      - {name: South Korea, share: 6}
+      - {name: Others, share: 3}
+    carajas:
+      - {name: China, share: 60}
+      - {name: "Japan, South Korea", share: 15}
+      - {name: Europe, share: 15}
+      - {name: Middle East, share: 10}
+    lkab:
+      - {name: "Europe (incl. SSAB)", share: 80}
+      - {name: "Middle East and North Africa (direct reduction)", share: 15}
+      - {name: Others, share: 5}
+  sources: "Company product specifications (Vale, Rio Tinto, BHP, Fortescue, LKAB), IEEFA and IEA on DR-grade ore; rounded and rough."
+
+coal:
+  at: coal
+  title: Not all coal is the same
+  noun: coal
+  plant_noun: user
+  plant_plural: users
+  summary: >-
+    Coking coal, which softens and swells into strong coke when heated, is needed by blast
+    furnaces and is worth far more than coal for burning. Steam coal is sold by its energy and
+    ash. Power stations are built around one kind: plants on the coast of Japan, Korea and
+    Taiwan burn high-energy imported coal, while lignite stations sit next to their mine because
+    their wet, weak coal is not worth carrying far.
+  x: {name: Ash, unit: "%", min: 0, max: 45, more: more ash}
+  y: {name: Energy, unit: MJ/kg, min: 8, max: 33, more: more energy,
+      cuts: [{at: 24, label: "high-energy steam coal", side: above}, {at: 18, label: "lignite and poor coal", side: below}]}
+  size_unit: million tonnes a year
+  classes:
+    - {id: coking, name: Coking coal, colour: 3}
+    - {id: steam, name: High-energy steam coal, colour: 1}
+    - {id: sub, name: Sub-bituminous, colour: 4}
+    - {id: low, name: Lignite or high-ash, colour: 2}
+  grades:
+    - {id: aus_hcc, name: Australian hard coking coal, where: [AUS], x: 9.5, y: 30, size: 170, cls: coking, note: "The price marker for steelmaking coal, from Queensland's Bowen Basin."}
+    - {id: nz_coking, name: West Coast coking coal, where: [NZL], x: 6, y: 31, size: 1.5, cls: coking, note: "From Stockton on New Zealand's West Coast; exported to steelmakers in Asia."}
+    - {id: mongolia, name: Mongolian coking coal, where: [MNG], x: 10.5, y: 28, size: 80, cls: coking, note: "Trucked and railed into China."}
+    - {id: newcastle, name: Newcastle steam coal, where: [AUS], x: 14, y: 25.1, size: 160, cls: steam, note: "The Asian price marker (6,000 kcal/kg)."}
+    - {id: rb1, name: Richards Bay steam coal, where: [ZAF], x: 15, y: 25, size: 70, cls: steam}
+    - {id: colombia, name: Colombian steam coal, where: [COL], x: 9, y: 25, size: 50, cls: steam}
+    - {id: kuzbass, name: Kuzbass steam coal, where: [RUS], x: 12, y: 25, size: 200, cls: steam}
+    - {id: indo, name: Indonesian sub-bituminous, where: [IDN], x: 5, y: 17.6, size: 500, cls: sub, note: "Cheap, low-ash, lower-energy coal; the world's most traded. New Zealand's Huntly power station burns it."}
+    - {id: prb, name: Powder River Basin, where: [USA], x: 5, y: 20.5, size: 250, cls: sub, note: "Low-sulfur coal from Wyoming, railed to power stations across the US."}
+    - {id: waikato, name: Waikato coal, where: [NZL], x: 6, y: 22, size: 1, cls: sub}
+    - {id: coal_india, name: Coal India steam coal, where: [IND], x: 38, y: 15, size: 800, cls: low, note: "Very high in ash; India's power stations were built for it, but steelmakers must import coking coal."}
+    - {id: china_steam, name: Chinese steam coal, where: [CHN], x: 20, y: 23, size: 3800, cls: steam}
+    - {id: lignite, name: German lignite, where: [DEU], x: 8, y: 9, size: 100, cls: low, note: "Over half water: burned beside the open pit it is dug from."}
+    - {id: latrobe, name: Latrobe Valley brown coal, where: [AUS], x: 2, y: 9, size: 40, cls: low, note: "Burned at Loy Yang and Yallourn, next to the mines."}
+  plants:
+    - {id: coke, name: Coke ovens (steel), box: {x: [0, 12], y: [27, 33]},
+       why: "Need coal that softens and swells into strong coke; ordinary coal crumbles."}
+    - {id: import_boiler, name: Power stations for good coal, box: {x: [0, 25], y: [17, 33]},
+       why: "Coastal plants in Japan, Korea, Taiwan and Europe, built for imported high-energy coal (many also take Indonesian sub-bituminous)."}
+    - {id: low_boiler, name: Power stations for poor coal, box: {x: [0, 45], y: [8, 26]},
+       why: "Big furnaces built for wet lignite or high-ash coal, usually next to the mine; they can burn better coal but were not built to buy it.",
+       wasteful: "can burn it, but would pay for energy it was built to do without"}
+  countries:
+    title: Coal mined vs coal users built
+    grade_parts: [Coking coal, High-energy steam, Sub-bituminous, Lignite or high-ash, None mined]
+    plant_parts: [Coke ovens (steel), Power stations for good coal, Power stations for poor coal, None]
+    rows:
+      - {c: AUS, grades: [35, 55, 0, 10, 0], plants: [5, 60, 35, 0], fit: good, label: Fits, note: "Exports most of its black coal; burns brown coal at home in Victoria."}
+      - {c: IDN, grades: [0, 10, 85, 5, 0], plants: [0, 30, 70, 0], fit: good, label: Fits, note: "The biggest exporter; home plants were built for its own sub-bituminous coal."}
+      - {c: IND, grades: [5, 0, 0, 95, 0], plants: [10, 25, 65, 0], fit: mid, label: Partly, note: "Home coal is high in ash: steelmakers import almost all their coking coal, and coastal plants import steam coal."}
+      - {c: CHN, grades: [10, 70, 15, 5, 0], plants: [20, 65, 15, 0], fit: good, label: Fits, note: "Mines half the world's coal, and still imports from Indonesia, Australia, Mongolia and Russia."}
+      - {c: JPN, grades: [0, 0, 0, 0, 100], plants: [30, 70, 0, 0], fit: mid, label: Imports all, note: "Coastal plants and steelworks built for imported Australian coal."}
+      - {c: NZL, grades: [40, 0, 55, 5, 0], plants: [5, 0, 95, 0], fit: mid, label: Partly, note: "Exports its West Coast coking coal, while Huntly power station burns Waikato and imported Indonesian coal."}
+      - {c: MNG, grades: [80, 10, 10, 0, 0], plants: [0, 0, 100, 0], fit: mid, label: Ships it, note: "Coking coal goes by truck and rail to Chinese steelmakers."}
+      - {c: DEU, grades: [0, 0, 0, 100, 0], plants: [10, 30, 60, 0], fit: good, label: Fits, note: "Lignite plants by the pits; the last hard coal mines closed in 2018, so steelworks import coking coal."}
+  buyers:
+    aus_hcc:
+      - {name: India, share: 30}
+      - {name: Japan, share: 20}
+      - {name: China, share: 15}
+      - {name: South Korea, share: 12}
+      - {name: "Taiwan, Europe, others", share: 23}
+    indo:
+      - {name: China, share: 40}
+      - {name: India, share: 30}
+      - {name: Southeast Asia, share: 20}
+      - {name: "Japan, South Korea, Taiwan, New Zealand", share: 10}
+    newcastle:
+      - {name: Japan, share: 35}
+      - {name: "Taiwan, South Korea", share: 30}
+      - {name: China, share: 15}
+      - {name: Others, share: 20}
+  sources: "IEA Coal, company and port specifications, MBIE (New Zealand coal); rounded and rough."
+
+copper/ore:
+  at: copper_ore
+  title: Not all copper concentrate is the same
+  noun: concentrate
+  plant_noun: smelter
+  plant_plural: smelters
+  summary: >-
+    Copper ore is ground and floated into a concentrate of 20 to 40% copper before it is
+    shipped to a smelter. Some mines' concentrate carries arsenic, which smelters must catch
+    and store safely. Most smelters can take only a little; China bans imports with more than
+    0.5%. "Dirty" concentrate from Chile and Peru is blended with clean concentrate or sent to
+    the few smelters built to handle arsenic.
+  x: {name: Arsenic, unit: "%", min: 0, max: 6, more: dirtier,
+      cuts: [{at: 0.5, label: "China's import limit"}]}
+  y: {name: Copper, unit: "%", min: 10, max: 60, more: richer}
+  size_unit: thousand tonnes of copper a year
+  classes:
+    - {id: rich, name: Very rich, colour: 2}
+    - {id: clean, name: Clean, colour: 1}
+    - {id: some, name: Some arsenic, colour: 4}
+    - {id: dirty, name: High arsenic, colour: 3}
+  grades:
+    - {id: escondida, name: Escondida, where: [CHL], x: 0.05, y: 38, size: 1100, cls: clean, note: "The world's biggest copper mine."}
+    - {id: collahuasi, name: Collahuasi, where: [CHL], x: 0.05, y: 30, size: 560, cls: clean}
+    - {id: las_bambas, name: Las Bambas, where: [PER], x: 0.05, y: 35, size: 300, cls: clean}
+    - {id: grasberg, name: Grasberg, where: [IDN], x: 0.04, y: 26, size: 800, cls: clean, note: "Now smelted in Indonesia after its export ban on concentrate."}
+    - {id: oyu_tolgoi, name: Oyu Tolgoi, where: [MNG], x: 0.1, y: 25, size: 300, cls: clean}
+    - {id: kamoa, name: Kamoa-Kakula, where: [COD], x: 0.02, y: 55, size: 400, cls: rich, note: "Unusually rich; a smelter at the mine started in 2025."}
+    - {id: antamina, name: Antamina, where: [PER], x: 0.4, y: 25, size: 450, cls: some, note: "Some cargoes carry arsenic and are blended before China will take them."}
+    - {id: toromocho, name: Toromocho, where: [PER], x: 0.6, y: 24, size: 250, cls: dirty, note: "Too much arsenic for most smelters: sold to blending hubs and Japanese smelters."}
+    - {id: ministro_hales, name: Ministro Hales, where: [CHL], x: 3.0, y: 26, size: 150, cls: dirty, note: "So much arsenic that Codelco roasts it at the mine before sending it on."}
+    - {id: chelopech, name: Chelopech, where: [BGR], x: 5.0, y: 15, size: 30, cls: dirty, note: "Gold-copper concentrate shipped to the Tsumeb smelter in Namibia, one of the few built for arsenic."}
+  plants:
+    - {id: standard, name: Most smelters, route: smelt, box: {x: [0, 0.3], y: [15, 60]},
+       why: "Can catch only a little arsenic in their gas cleaning and dust; above that it would end up in the copper or the air."}
+    - {id: blending, name: Smelters that blend, box: {x: [0, 1.2], y: [15, 60]},
+       why: "Japanese and some Chinese smelters mix dirty cargoes with clean ones and store the arsenic safely."}
+    - {id: arsenic, name: Arsenic specialists, box: {x: [0, 6], y: [10, 60]},
+       why: "A handful of plants (Tsumeb in Namibia, Codelco's roaster) built to take arsenic out first."}
+  countries:
+    title: Concentrate mined vs smelters built
+    grade_parts: [Very rich, Clean, Some arsenic, High arsenic, None mined]
+    plant_parts: [Standard smelters, Blending smelters, Arsenic specialists, None (ships it all)]
+    rows:
+      - {c: CHL, grades: [0, 70, 15, 15, 0], plants: [40, 0, 10, 50], fit: mid, label: Ships most, note: "The biggest miner, but its old smelters handle well under half its concentrate; the rest goes to China and Japan."}
+      - {c: PER, grades: [0, 60, 25, 15, 0], plants: [10, 0, 0, 90], fit: bad, label: Ships it, note: "One working smelter (Ilo); almost all concentrate is exported, the dirty part to blenders."}
+      - {c: CHN, grades: [0, 50, 30, 20, 0], plants: [60, 40, 0, 0], fit: good, label: Fits, note: "Smelts about half the world's copper, mostly from imported concentrate, blending dirty cargoes in bonded zones."}
+      - {c: JPN, grades: [0, 0, 0, 0, 100], plants: [0, 100, 0, 0], fit: good, label: Imports all, note: "Mines none; its smelters are known for taking awkward concentrate."}
+      - {c: IDN, grades: [0, 100, 0, 0, 0], plants: [100, 0, 0, 0], fit: good, label: Fits, note: "Banned concentrate exports and built two smelters (Gresik, Manyar)."}
+      - {c: COD, grades: [70, 30, 0, 0, 0], plants: [40, 0, 0, 60], fit: mid, label: Partly, note: "Most copper is leached to metal at the mines; concentrate went abroad until Kamoa's smelter opened."}
+      - {c: NAM, grades: [0, 0, 0, 0, 100], plants: [0, 0, 100, 0], fit: good, label: Imports it, note: "Tsumeb smelter takes arsenic-rich concentrate from Bulgaria and Peru."}
+  buyers:
+    escondida:
+      - {name: China, share: 55}
+      - {name: Japan, share: 20}
+      - {name: India, share: 10}
+      - {name: South Korea, share: 10}
+      - {name: "Chile's own smelters", share: 5}
+    toromocho:
+      - {name: "China (blending zones)", share: 60}
+      - {name: Japan, share: 25}
+      - {name: Others, share: 15}
+  sources: "ICSG, company reports, Fastmarkets and Reuters on arsenic limits; rounded and rough."
+
+aluminium/bauxite:
+  at: bauxite
+  title: Not all bauxite is the same
+  noun: bauxite
+  plant_noun: alumina refinery
+  plant_plural: alumina refineries
+  summary: >-
+    Alumina refineries dissolve the aluminium out of bauxite in hot caustic soda. Gibbsite
+    bauxite dissolves at about 145 °C; boehmite needs about 250 °C and diaspore (most of China's
+    own bauxite) even more, with lime added. Silica that dissolves too eats caustic soda. So a
+    refinery is built for one kind: switching to bauxite from another country can mean new
+    digesters.
+  x: {name: Boehmite and diaspore, unit: "% of the alumina", min: 0, max: 100, more: harder to dissolve}
+  y: {name: Reactive silica, unit: "%", min: 0, max: 14, more: costlier in caustic,
+      cuts: [{at: 6, label: "above this, caustic losses climb", side: above}]}
+  size_unit: million tonnes a year
+  classes:
+    - {id: gibbsite, name: Gibbsite (easy), colour: 2}
+    - {id: mixed, name: Mixed, colour: 1}
+    - {id: boehmite, name: Boehmite, colour: 4}
+    - {id: diaspore, name: Diaspore, colour: 3}
+  grades:
+    - {id: boke, name: Boké (CBG), where: [GIN], x: 3, y: 1.5, size: 130, cls: gibbsite, note: "Guinea's rich, easy bauxite: a quarter of the world's, almost all shipped to China."}
+    - {id: darling, name: Darling Range, where: [AUS], x: 1, y: 1.5, size: 40, cls: gibbsite, note: "Low-grade (about 30% usable alumina) but easy: refined next to the mines in Western Australia."}
+    - {id: weipa, name: Weipa, where: [AUS], x: 25, y: 5, size: 35, cls: mixed, note: "Queensland; a quarter of its alumina is boehmite, so refineries run hotter."}
+    - {id: trombetas, name: Trombetas, where: [BRA], x: 2, y: 4.5, size: 30, cls: gibbsite}
+    - {id: jamaica, name: Jamaican bauxite, where: [JAM], x: 12, y: 1.5, size: 6, cls: mixed}
+    - {id: odisha, name: Odisha (Panchpatmali), where: [IND], x: 2, y: 2, size: 25, cls: gibbsite}
+    - {id: indonesia, name: Indonesian bauxite, where: [IDN], x: 3, y: 5, size: 20, cls: gibbsite, note: "Exports banned since 2023 to make companies refine it at home."}
+    - {id: saudi, name: Al Ba'itha, where: [SAU], x: 50, y: 8, size: 15, cls: boehmite}
+    - {id: china, name: Chinese diasporic bauxite, where: [CHN], x: 90, y: 10, size: 90, cls: diaspore, note: "Hard to dissolve and running low, so China's coastal refineries switched to imported Guinean bauxite."}
+  plants:
+    - {id: low_t, name: Low-temperature refinery, box: {x: [0, 10], y: [0, 7]},
+       why: "Digests at about 145 °C: cheapest, but leaves boehmite undissolved."}
+    - {id: high_t, name: High-temperature refinery, box: {x: [0, 60], y: [0, 9]},
+       why: "Digests at about 250 °C so boehmite dissolves too; costs more energy."}
+    - {id: diasporic, name: Diasporic refinery (China), box: {x: [0, 100], y: [0, 14]},
+       why: "Hotter still, with lime: built for China's own diaspore.",
+       wasteful: "can run it, but burns energy that easy bauxite does not need"}
+  countries:
+    title: Bauxite mined vs refineries built
+    grade_parts: [Gibbsite, Mixed, Boehmite, Diaspore, None mined]
+    plant_parts: [Low-temperature, High-temperature, Diasporic, None]
+    rows:
+      - {c: GIN, grades: [95, 5, 0, 0, 0], plants: [5, 0, 0, 95], fit: bad, label: Ships it, note: "Mines about a quarter of the world's bauxite and refines almost none of it."}
+      - {c: AUS, grades: [45, 55, 0, 0, 0], plants: [60, 40, 0, 0], fit: good, label: Fits, note: "Refines about half its bauxite in refineries built for each mine's ore."}
+      - {c: CHN, grades: [0, 0, 10, 90, 0], plants: [45, 15, 40, 0], fit: mid, label: Imports most, note: "Coastal refineries were built for Guinean bauxite as home diaspore ran low."}
+      - {c: IND, grades: [95, 5, 0, 0, 0], plants: [100, 0, 0, 0], fit: good, label: Fits}
+      - {c: BRA, grades: [95, 5, 0, 0, 0], plants: [100, 0, 0, 0], fit: good, label: Fits, note: "Alunorte, one of the world's biggest refineries, takes Paragominas and Trombetas bauxite."}
+      - {c: IDN, grades: [100, 0, 0, 0, 0], plants: [30, 0, 0, 70], fit: mid, label: Building, note: "Export ban since 2023; new refineries are being built."}
+      - {c: NZL, grades: [0, 0, 0, 0, 100], plants: [0, 0, 0, 100], fit: mid, label: Imports alumina, note: "Tiwai Point smelter buys refined alumina from Australia."}
+  buyers:
+    boke:
+      - {name: China, share: 85}
+      - {name: "Ireland, Spain, others", share: 15}
+    weipa:
+      - {name: "Rio Tinto's Queensland refineries", share: 40}
+      - {name: China, share: 60}
+  sources: "International Aluminium Institute, USGS, company reports (Rio Tinto, Alcoa, CBG); rounded and rough."
+
+gas:
+  at: natural_gas
+  title: Not all gas is the same
+  noun: gas
+  plant_noun: network
+  plant_plural: networks
+  summary: >-
+    Gas is sold by its energy. Most gas networks and boilers are set up for "high" gas of
+    about 38 to 42 MJ a cubic metre. The Netherlands, northern Germany, Belgium and northern
+    France were built for Groningen's "low" gas with more nitrogen; since Groningen closed in
+    2024, millions of boilers and cookers are being converted, and nitrogen is added to
+    imported gas meanwhile. LNG is often richer than pipeline gas.
+  x: {name: Energy, unit: MJ per cubic metre, min: 32, max: 46, more: richer,
+      cuts: [{at: 37.5, label: "low | high gas"}]}
+  size_unit: billion cubic metres a year
+  classes:
+    - {id: low, name: Low (L-gas), colour: 3}
+    - {id: high, name: High (H-gas), colour: 1}
+    - {id: rich, name: Rich LNG, colour: 2}
+  grades:
+    - {id: groningen, name: Groningen gas, where: [NLD], x: 35.2, size: 0, cls: low, note: "Shut in 2024 after earthquakes; the low-gas networks it fed now get imported gas with nitrogen added."}
+    - {id: norway, name: Norwegian pipeline gas, where: [NOR], x: 40, size: 120, cls: high}
+    - {id: russia, name: Russian pipeline gas, where: [RUS], x: 38.5, size: 150, cls: high}
+    - {id: us_lng, name: US LNG, where: [USA], x: 39.5, size: 120, cls: high}
+    - {id: qatar_lng, name: Qatar LNG, where: [QAT], x: 42.5, size: 105, cls: rich}
+    - {id: aus_lng, name: Australian LNG, where: [AUS], x: 41.5, size: 110, cls: rich}
+    - {id: maui, name: New Zealand gas, where: [NZL], x: 39, size: 3, cls: high, note: "Taranaki fields, now running down; there is no LNG import terminal yet."}
+  plants:
+    - {id: l_net, name: Low-gas networks, box: {x: [33, 37.5]},
+       why: "Boilers and cookers tuned for Groningen gas; richer gas burns too hot in them unless nitrogen is added."}
+    - {id: h_net, name: High-gas networks, box: {x: [37, 43.5]},
+       why: "Most of the world; can take most LNG, sometimes after adding nitrogen or air."}
+    - {id: lng_city, name: "Japanese and Korean city gas", box: {x: [40, 46]},
+       why: "Built on rich LNG; lean gas needs propane added."}
+  countries:
+    title: Gas produced vs networks built
+    grade_parts: [Low gas, High gas, Rich LNG, None produced]
+    plant_parts: [Low-gas networks, High-gas networks, LNG city gas, None]
+    rows:
+      - {c: NLD, grades: [10, 90, 0, 0], plants: [70, 30, 0, 0], fit: mid, label: Converting, note: "Built its homes on Groningen gas; now imports high gas and adds nitrogen."}
+      - {c: DEU, grades: [0, 5, 0, 95], plants: [20, 80, 0, 0], fit: mid, label: Converting, note: "About 5 million boilers and cookers in the north-west are being switched to high gas by 2030."}
+      - {c: JPN, grades: [0, 0, 0, 100], plants: [0, 0, 100, 0], fit: good, label: Fits, note: "Imports all its gas as LNG; city gas is set for it."}
+      - {c: NZL, grades: [0, 100, 0, 0], plants: [0, 100, 0, 0], fit: mid, label: Running short, note: "Taranaki gas is running down and there is no LNG import terminal (one is being studied)."}
+      - {c: AUS, grades: [0, 30, 70, 0], plants: [0, 100, 0, 0], fit: good, label: Fits}
+  sources: "ENTSOG, Gasunie, German gas conversion programme (L-H-Gas-Marktraumumstellung), IGU; rounded."
+
+wheat:
+  at: wheat
+  title: Not all wheat is the same
+  noun: wheat
+  plant_noun: flour use
+  plant_plural: flour uses
+  summary: >-
+    Wheat differs in protein (which makes gluten) and in how hard the grain is. Bread needs
+    hard wheat with plenty of protein; noodles want medium wheat; cakes and biscuits want soft,
+    low-protein wheat; pasta needs very hard durum. A country can grow plenty of wheat and still
+    import the kind its bakers or pasta makers need.
+  x: {name: Protein, unit: "%", min: 8, max: 16, more: more gluten,
+      cuts: [{at: 11.5, label: "soft | bread wheat"}]}
+  y: {name: Hardness, unit: index, min: 0, max: 100, more: harder grain,
+      cuts: [{at: 50, label: hard above, side: above}]}
+  size_unit: million tonnes a year
+  classes:
+    - {id: soft, name: Soft, colour: 2}
+    - {id: medium, name: Medium hard, colour: 1}
+    - {id: hard, name: Hard, colour: 4}
+    - {id: durum, name: Durum, colour: 3}
+  grades:
+    - {id: hrs, name: US Hard Red Spring, where: [USA], x: 14, y: 75, size: 13, cls: hard, note: "Strong bread wheat; blended into weaker flours worldwide."}
+    - {id: cwrs, name: Canada Western Red Spring, where: [CAN], x: 13.5, y: 72, size: 20, cls: hard}
+    - {id: aph, name: Australian Prime Hard, where: [AUS], x: 13, y: 70, size: 3, cls: hard}
+    - {id: hrw, name: US Hard Red Winter, where: [USA], x: 11.5, y: 65, size: 20, cls: medium}
+    - {id: russia, name: Russian milling wheat, where: [RUS], x: 12.5, y: 60, size: 80, cls: medium, note: "The world's biggest export wheat; bread wheat for Egypt, Turkey and much of Africa."}
+    - {id: aus_white, name: Australian Standard White, where: [AUS], x: 10.5, y: 50, size: 15, cls: medium, note: "Made for Asian noodles and flat breads."}
+    - {id: france, name: French milling wheat, where: [FRA], x: 11, y: 40, size: 33, cls: soft}
+    - {id: sw, name: US Soft White, where: [USA], x: 9.5, y: 25, size: 6, cls: soft, note: "Cakes, biscuits and Asian sponge cakes."}
+    - {id: nz, name: New Zealand wheat, where: [NZL], x: 10.5, y: 35, size: 0.4, cls: soft, note: "Mostly soft, much of it fed to animals; New Zealand imports most of its bread wheat from Australia."}
+    - {id: durum, name: Canada Western Amber Durum, where: [CAN], x: 13, y: 92, size: 5, cls: durum, note: "Most traded durum; Italian pasta makers buy it."}
+    - {id: durum_it, name: Italian durum, where: [ITA], x: 12.5, y: 90, size: 4, cls: durum}
+  plants:
+    - {id: bread, name: Bread flour, box: {x: [11.5, 16], y: [55, 85]},
+       why: "Needs strong gluten to hold the gas as dough rises."}
+    - {id: noodle, name: "Noodles and all-purpose", box: {x: [10, 13], y: [40, 80]},
+       why: "Wants medium protein and a creamy colour."}
+    - {id: biscuit, name: "Cakes and biscuits", box: {x: [8, 11], y: [0, 45]},
+       why: "Soft, low-protein flour gives a tender crumb; strong flour makes biscuits tough."}
+    - {id: pasta, name: Pasta (semolina), box: {x: [11.5, 16], y: [82, 100]},
+       why: "Durum's hard grain grinds to semolina that keeps pasta firm when cooked."}
+  countries:
+    title: Wheat grown vs what millers need
+    grade_parts: [Soft, Medium hard, Hard, Durum, None grown]
+    plant_parts: [Bread, Noodles and other, Pasta, Cakes and biscuits]
+    rows:
+      - {c: NZL, grades: [80, 20, 0, 0, 0], plants: [60, 15, 5, 20], fit: bad, label: Imports bread wheat, note: "Grows mostly soft wheat; bread wheat comes from Australia."}
+      - {c: EGY, grades: [0, 60, 0, 10, 30], plants: [85, 5, 5, 5], fit: mid, label: Big importer, note: "World's biggest wheat buyer; subsidised bread uses Russian and Ukrainian wheat."}
+      - {c: ITA, grades: [40, 0, 0, 60, 0], plants: [35, 0, 55, 10], fit: mid, label: Imports durum, note: "Grows lots of durum but makes so much pasta it imports more from Canada."}
+      - {c: IDN, grades: [0, 0, 0, 0, 100], plants: [40, 50, 0, 10], fit: bad, label: Imports all, note: "Grows no wheat but is a top buyer for instant noodles."}
+      - {c: CAN, grades: [5, 10, 65, 20, 0], plants: [70, 10, 10, 10], fit: good, label: Fits}
+  sources: "US Wheat Associates, Canadian Grain Commission, GRDC (Australia); typical values, rounded."
+
+lithium:
+  at: lithium_raw
+  title: Not all lithium is the same
+  noun: lithium source
+  plant_noun: plant
+  summary: >-
+    Lithium comes from salty lake brines, from hard rock (spodumene, mostly shipped as a 6%
+    concentrate) and from lepidolite and clays. Each needs its own plant: brine is dried in
+    ponds or pulled out at the lake, while rock must be roasted and leached in a converter,
+    and most converters are in China. So Australia mines the most lithium but turns little of
+    it into chemicals itself.
+  x: {name: Lithium as shipped, unit: "% Li2O", min: 0.05, max: 10, log: true, more: richer}
+  size_unit: thousand tonnes LCE a year
+  classes:
+    - {id: brine, name: Brine, colour: 2}
+    - {id: clay, name: Clay, colour: 1}
+    - {id: lepi, name: Lepidolite, colour: 4}
+    - {id: spod, name: Spodumene, colour: 3}
+  grades:
+    - {id: atacama, name: Atacama brine, where: [CHL], x: 0.33, size: 250, cls: brine, note: "Richest big brine; dried in sun ponds by SQM and Albemarle."}
+    - {id: hombre, name: Argentine salt flats, where: [ARG], x: 0.15, size: 80, cls: brine}
+    - {id: qinghai, name: Qinghai brine, where: [CHN], x: 0.07, size: 100, cls: brine, note: "Thin and full of magnesium, so it needs special extraction."}
+    - {id: greenbushes, name: Greenbushes concentrate, where: [AUS], x: 6, size: 250, cls: spod, note: "World's biggest hard-rock mine; most goes to China to be converted."}
+    - {id: pilbara, name: Pilbara concentrate, where: [AUS], x: 5.5, size: 200, cls: spod}
+    - {id: zim, name: Zimbabwe concentrate, where: [ZWE], x: 4.5, size: 120, cls: spod, note: "Banned raw ore exports in 2022 to push for local processing."}
+    - {id: brazil, name: Brazilian concentrate, where: [BRA], x: 5.5, size: 40, cls: spod}
+    - {id: yichun, name: Yichun lepidolite, where: [CHN], x: 2.5, size: 100, cls: lepi, note: "Lower grade and messier (lots of waste); used when prices are high."}
+    - {id: thacker, name: Thacker Pass clay, where: [USA], x: 0.5, size: 0, cls: clay, note: "Being built; would be the first big clay project."}
+  plants:
+    - {id: brine_plant, name: Brine plants, box: {x: [0.05, 0.4]},
+       why: "Ponds or direct extraction at the lake; brine cannot be shipped."}
+    - {id: clay_plant, name: Clay leaching, box: {x: [0.42, 0.9]},
+       why: "Acid leaching of clay; still new."}
+    - {id: lepi_conv, name: Lepidolite converters, box: {x: [1.5, 4]},
+       why: "Roast and leach; mostly in Jiangxi, China."}
+    - {id: spod_conv, name: Spodumene converters, box: {x: [4, 7.5]},
+       why: "Roast at about 1,050 °C then acid; about two thirds of the world's are in China."}
+  countries:
+    title: Lithium mined vs plants built
+    grade_parts: [Brine, Clay, Lepidolite, Spodumene, None mined]
+    plant_parts: [Brine plants, Rock converters, None]
+    rows:
+      - {c: AUS, grades: [0, 0, 0, 100, 0], plants: [0, 15, 85], fit: bad, label: Ships it out, note: "Mines about a third of the world's lithium but has only a few converters; most concentrate goes to China."}
+      - {c: CHN, grades: [40, 0, 40, 20, 0], plants: [10, 90, 0], fit: mid, label: Imports rock, note: "Converts far more than it mines; imports concentrate from Australia, Africa and Brazil."}
+      - {c: CHL, grades: [100, 0, 0, 0, 0], plants: [100, 0, 0], fit: good, label: Fits}
+      - {c: ARG, grades: [100, 0, 0, 0, 0], plants: [90, 0, 10], fit: good, label: Fits}
+      - {c: ZWE, grades: [0, 0, 5, 95, 0], plants: [0, 10, 90], fit: bad, label: Ships it out, note: "Chinese-owned mines; the first local sulfate plants are being built."}
+  sources: "USGS Mineral Commodity Summaries, company reports, IEA Critical Minerals; rough and rounded."
+
+rare_earths:
+  at: rare_earths
+  title: Not all rare earth ore is the same
+  noun: ore
+  plant_noun: separation plant
+  summary: >-
+    Rare earth ores hold a mix of 15 metals. Most are rich in the "light" ones (neodymium,
+    praseodymium); the valuable "heavy" ones (dysprosium, terbium) for hot-running magnets
+    come mostly from clays in southern China and Myanmar. Separating heavies is harder, and
+    nearly all of it is done in China, so even mines outside China send their heavy share there.
+  x: {name: Heavy rare earths in the mix, unit: "%", min: 0, max: 60, more: more heavy,
+      cuts: [{at: 10, label: "light | heavy-rich"}]}
+  size_unit: thousand tonnes oxide a year
+  classes:
+    - {id: light, name: Light-rich rock, colour: 2}
+    - {id: sands, name: Mineral sands, colour: 1}
+    - {id: clay, name: Ionic clay (heavy-rich), colour: 3}
+  grades:
+    - {id: bayan, name: Bayan Obo, where: [CHN], x: 2, size: 120, cls: light, note: "World's biggest; a by-product of an iron mine."}
+    - {id: mtpass, name: Mountain Pass, where: [USA], x: 1, size: 45, cls: light, note: "Sent its ore to China until it began its own separation in 2023 to 2025."}
+    - {id: weld, name: Mount Weld, where: [AUS], x: 4, size: 12, cls: light, note: "Separated by Lynas in Malaysia, which began making dysprosium and terbium in 2025."}
+    - {id: sands, name: Monazite sands, where: [IND, BRA, VNM], x: 6, size: 5, cls: sands, note: "Carries thorium, so it is radioactive and tightly controlled."}
+    - {id: china_clay, name: Southern China clays, where: [CHN], x: 40, size: 20, cls: clay}
+    - {id: myanmar, name: Kachin clays, where: [MMR], x: 35, size: 30, cls: clay, note: "Mined in a war zone with heavy pollution; nearly all goes to China."}
+  plants:
+    - {id: light_sep, name: Light-only separation, box: {x: [0, 10]},
+       why: "Most plants outside China; the heavy share is left mixed or sold on."}
+    - {id: heavy_sep, name: Full separation incl. heavies, box: {x: [0, 60]},
+       why: "Hundreds of solvent steps; almost all in China, with Lynas in Malaysia the main other."}
+  countries:
+    title: Ore mined vs separation built
+    grade_parts: [Light-rich rock, Mineral sands, Heavy-rich clay, None mined]
+    plant_parts: [Full separation, Light-only, None]
+    rows:
+      - {c: CHN, grades: [80, 0, 20, 0], plants: [100, 0, 0], fit: good, label: Fits, note: "About 90% of the world's separation."}
+      - {c: MMR, grades: [0, 0, 100, 0], plants: [0, 0, 100], fit: bad, label: Ships it out}
+      - {c: USA, grades: [100, 0, 0, 0], plants: [5, 60, 35], fit: mid, label: Light only}
+      - {c: AUS, grades: [95, 5, 0, 0], plants: [0, 30, 70], fit: mid, label: Separated abroad, note: "Lynas separates in Malaysia; a plant at Kalgoorlie does the first step."}
+  sources: "USGS, IEA, Lynas and MP Materials reports; shares rough."
+
+gold:
+  at: gold
+  title: Not all gold ore is the same
+  noun: ore
+  plant_noun: plant
+  summary: >-
+    Some gold ore gives up its gold to plain cyanide ("free-milling"). In "refractory" ore the
+    gold is locked inside sulfide minerals, and the ore must first be roasted, cooked under
+    pressure or broken down by bacteria, which costs more and can only be done at big plants.
+    Low-grade ore is often piled up and sprayed instead (heap leaching).
+  x: {name: Gold grade, unit: grams a tonne, min: 0.3, max: 30, log: true, more: richer}
+  y: {name: Gold freed by plain cyanide, unit: "%", min: 20, max: 100, more: easier,
+      cuts: [{at: 80, label: refractory below, side: below}]}
+  size_unit: tonnes of gold a year
+  classes:
+    - {id: oxide, name: Oxide (heap leach), colour: 2}
+    - {id: free, name: Free-milling, colour: 1}
+    - {id: refr, name: Refractory, colour: 3}
+  grades:
+    - {id: macraes, name: Macraes, where: [NZL], x: 0.9, y: 50, size: 5, cls: refr, note: "New Zealand's biggest gold mine; its sulfide ore goes through a pressure oxidation plant."}
+    - {id: waihi, name: Waihi, where: [NZL], x: 5, y: 90, size: 3, cls: free}
+    - {id: carlin, name: Carlin trend sulfide ore, where: [USA], x: 4, y: 40, size: 40, cls: refr, note: "Roasters and autoclaves in Nevada; smaller mines sell their ore to them."}
+    - {id: nv_heap, name: Nevada oxide heaps, where: [USA], x: 0.5, y: 75, size: 20, cls: oxide}
+    - {id: yanacocha, name: Yanacocha heaps, where: [PER], x: 0.6, y: 72, size: 10, cls: oxide}
+    - {id: muruntau, name: Muruntau, where: [UZB], x: 1.5, y: 85, size: 60, cls: free}
+    - {id: witwatersrand, name: Witwatersrand reefs, where: [ZAF], x: 5, y: 95, size: 80, cls: free}
+    - {id: kalgoorlie, name: Kalgoorlie Super Pit, where: [AUS], x: 1.5, y: 60, size: 15, cls: refr, note: "Part of its ore is roasted or ground very fine."}
+    - {id: olimpiada, name: Olimpiada, where: [RUS], x: 3, y: 35, size: 40, cls: refr, note: "Uses bacteria (BIOX) to break down the sulfides."}
+    - {id: obuasi, name: Obuasi, where: [GHA], x: 8, y: 50, size: 8, cls: refr}
+  plants:
+    - {id: heap, name: Heap leach pads, box: {x: [0.3, 1.5], y: [65, 100]},
+       why: "Cheap, for low-grade oxide ore; recovers about 60 to 80%."}
+    - {id: cil, name: Cyanide mill (CIL), box: {x: [0.8, 30], y: [80, 100]},
+       why: "Grinds ore fine and leaches it; recovers 90% or more of free gold."}
+    - {id: pox, name: "Roaster, autoclave or bacteria + mill", box: {x: [0.8, 30], y: [20, 100]},
+       why: "Breaks the sulfides first; costs hundreds of millions to build."}
+  sources: "Company reports (OceanaGold, Newmont, Barrick, Polyus), World Gold Council; rounded."
+
+fertilizer_p:
+  at: phosphate_rock
+  title: Not all phosphate rock is the same
+  noun: rock
+  plant_noun: market
+  summary: >-
+    Phosphate rock carries some cadmium, a toxic metal that builds up in farm soil and food.
+    Rock from old seabeds (Morocco, Togo, the Pacific islands) can carry a lot; rock from
+    igneous deposits (Russia's Kola) carries almost none. The EU and New Zealand cap cadmium in
+    fertiliser, which rules some rock out unless the cadmium is removed. New Zealand's
+    farm soils still carry cadmium from decades of Nauru rock.
+  x: {name: Cadmium, unit: mg per kg of rock, min: 0.2, max: 200, log: true, more: more cadmium}
+  size_unit: million tonnes a year
+  classes:
+    - {id: igneous, name: Igneous (very low), colour: 2}
+    - {id: low, name: Sedimentary low, colour: 1}
+    - {id: high, name: Sedimentary high, colour: 3}
+  grades:
+    - {id: kola, name: Kola apatite, where: [RUS], x: 0.3, size: 14, cls: igneous}
+    - {id: yunnan, name: Chinese rock, where: [CHN], x: 2, size: 90, cls: low, note: "Mostly used in China."}
+    - {id: jordan, name: Jordan, where: [JOR], x: 5, size: 11, cls: low}
+    - {id: saudi, name: Saudi Arabia, where: [SAU], x: 4, size: 9, cls: low}
+    - {id: florida, name: Florida, where: [USA], x: 8, size: 20, cls: low}
+    - {id: peru, name: Sechura, where: [PER], x: 12, size: 4, cls: low}
+    - {id: morocco, name: Morocco, where: [MAR], x: 20, size: 35, cls: high, note: "Holds most of the world's reserves; New Zealand's main supplier today."}
+    - {id: togo, name: Togo, where: [TGO], x: 55, size: 1.5, cls: high}
+    - {id: nauru, name: Nauru (until the 1990s), where: [NRU], x: 90, size: 0, cls: high, note: "New Zealand and Australia spread it for decades; much of the cadmium in New Zealand farm soil came from it."}
+  plants:
+    - {id: eu, name: EU fertiliser (60 mg per kg P2O5), box: {x: [0.2, 20]},
+       why: "About 20 mg per kg of rock at 32% P2O5."}
+    - {id: nz, name: New Zealand (280 mg per kg P), box: {x: [0.2, 40]},
+       why: "About 40 mg per kg of rock; checked under the industry's cadmium management scheme."}
+    - {id: none, name: No limit, box: {x: [0.2, 200]},
+       why: "Most of the world; or remove the cadmium first, which few plants do."}
+  sources: "FAO, EU Fertilising Products Regulation 2019/1009, NZ Cadmium Working Group, IFDC; typical values, rough."
+
+forestry:
+  at: pulp
+  title: Not all pulp is the same
+  noun: pulp
+  plant_noun: paper type
+  summary: >-
+    Pulp is wood fibre. Softwoods (pine, spruce) give long fibres that make paper strong;
+    hardwoods (eucalyptus, birch) give short fibres that make it smooth and soft. Strong
+    packaging and sack paper need long fibre, while printing paper and tissue are mostly short
+    fibre with a little long fibre for strength. New Zealand's radiata pine gives long fibre.
+  x: {name: Fibre length, unit: mm, min: 0.5, max: 3.5, more: stronger}
+  size_unit: million tonnes a year
+  classes:
+    - {id: long, name: Long (softwood), colour: 3}
+    - {id: short, name: Short (hardwood), colour: 2}
+    - {id: recycled, name: Recycled, colour: 1}
+  grades:
+    - {id: nbsk, name: Northern softwood kraft, where: [CAN, SWE, FIN], x: 2.8, size: 20, cls: long}
+    - {id: southern, name: US southern pine, where: [USA], x: 3, size: 25, cls: long}
+    - {id: radiata, name: Radiata pine kraft, where: [NZL, CHL], x: 2.4, size: 4, cls: long, note: "New Zealand's pulp mills at Kinleith and Kawerau make it; much goes to China."}
+    - {id: euca, name: Eucalyptus kraft, where: [BRA, URY], x: 0.8, size: 30, cls: short, note: "Fast-growing plantations make Brazil the biggest pulp exporter."}
+    - {id: acacia, name: Acacia kraft, where: [IDN], x: 0.8, size: 9, cls: short}
+    - {id: birch, name: Birch kraft, where: [FIN, SWE], x: 1, size: 5, cls: short}
+    - {id: rcf, name: Recycled fibre, where: [CHN, USA, DEU], x: 1.3, size: 230, cls: recycled, note: "Shortens each time it is reused, after about 5 to 7 times."}
+  plants:
+    - {id: kraft_sack, name: "Sack and kraft paper", box: {x: [2, 3.5]},
+       why: "Needs long fibre to resist tearing."}
+    - {id: board, name: Cardboard, box: {x: [1, 3.5]},
+       why: "Mostly recycled fibre with a long-fibre top layer."}
+    - {id: printing, name: "Printing paper and tissue", box: {x: [0.6, 3.5]},
+       why: "Mostly short fibre, with 10 to 30% long fibre for strength."}
+  sources: "FAO forestry statistics, industry fibre data; typical values."
+
+oil/diesel:
+  at: diesel
+  title: Not all diesel is the same
+  noun: diesel
+  plant_noun: engine
+  summary: >-
+    Diesel is sold with very different amounts of sulfur. Most rich countries allow only 10
+    to 15 parts per million, because modern trucks' exhaust cleaners are ruined by more. Some
+    countries still allow 500 or even thousands, so they cannot use modern clean engines, and
+    their refineries or suppliers make dirtier fuel. Ships burn far dirtier fuel still.
+  x: {name: Sulfur, unit: parts per million, min: 5, max: 6000, log: true, more: dirtier,
+      cuts: [{at: 50, label: "ultra-low | higher"}]}
+  classes:
+    - {id: ulsd, name: Ultra-low (10 to 15), colour: 2}
+    - {id: low, name: Low (50), colour: 1}
+    - {id: high, name: High (500+), colour: 3}
+    - {id: ship, name: Ship fuel, colour: 4}
+  grades:
+    - {id: euro, name: "Europe, NZ, Australia", where: [NZL, AUS, DEU, FRA, GBR], x: 10, cls: ulsd, note: "New Zealand diesel has been 10 ppm since 2009."}
+    - {id: usa, name: US road diesel, where: [USA], x: 15, cls: ulsd}
+    - {id: china, name: "China, India (BS-VI)", where: [CHN, IND], x: 10, cls: ulsd}
+    - {id: nigeria, name: "Nigeria, Ghana and others", where: [NGA, GHA], x: 50, cls: low}
+    - {id: older, name: Older limits in some countries, x: 500, cls: high}
+    - {id: high_africa, name: Highest limits, x: 3000, cls: high, note: "A few countries still allow thousands of ppm; traders blend cheap 'African quality' fuel for them."}
+    - {id: mgo, name: Ships near coasts (ECA), x: 1000, cls: ship}
+    - {id: vlsfo, name: Ships at sea (IMO 2020), x: 5000, cls: ship}
+  plants:
+    - {id: euro6, name: Modern trucks (Euro VI and US 2010), box: {x: [5, 15]},
+       why: "Particle filters and SCR catalysts are poisoned by sulfur."}
+    - {id: euro4, name: Mid-2000s engines (Euro IV), box: {x: [5, 50]}}
+    - {id: old, name: Older engines, box: {x: [5, 6000]},
+       why: "Run on anything, but give off far more soot and sulfur."}
+  sources: "Stratas Advisors / UNEP global diesel sulfur map, IMO; rounded."

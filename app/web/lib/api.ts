@@ -1449,7 +1449,7 @@ export type ProcessRoute = { id: string; name: string; aka?: string; colour?: nu
   needs: Record<string, RouteNeed>; facts?: Record<string, string>; good?: string[]; bad?: string[]; end?: "result" | "then"; steps: RouteStep[];
   takes?: { noun: string; at: string; why: string; grades: string[]; of: number } };
 // Grades of a raw material and the plants that can use them (contract sector_grades.yaml).
-export type GradeAxis = { name: string; unit?: string; min: number; max: number; more?: string; flip?: boolean;
+export type GradeAxis = { name: string; unit?: string; min: number; max: number; more?: string; flip?: boolean; log?: boolean;
   cuts?: { at: number; label: string; side?: "above" | "below" }[] };
 export type MaterialGrade = { id: string; name: string; where?: string[]; where_names: string[]; x: number; y?: number; size?: number; cls: string;
   note?: string; year?: number };
