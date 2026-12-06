@@ -295,7 +295,7 @@ def test_gas_shrink_from_the_lpg_split_warns_until_a_build_with_lpg_is_live(tmp_
 
 def test_research_methods_link_to_expected_inventions_both_ways():
     steel = [x for r in sec.routes("steel") for x in r.get("research", []) if x["name"] == "Hydrogen direct reduction"][0]
-    assert steel["inventions"] == [{"id": "green-steel", "name": "Steel made with hydrogen"}]
+    assert steel["inventions"] == [{"id": "green-steel", "name": "Steel made without coal"}]
     back = sec.research_for_invention("cultivated-meat")
     assert {x["sector"] for x in back} == {"beef", "poultry"}
     assert all(x["stage"] and x["stage_name"] for x in back)

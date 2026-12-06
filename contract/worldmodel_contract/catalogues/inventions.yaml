@@ -423,6 +423,75 @@ inventions:
   - {id: deep-learning, name: Deep learning, year: 2012, category: computing, place: Toronto, where: CAN, who: "Krizhevsky, Sutskever and Hinton (AlexNet)",
      what: "Large neural networks trained on graphics chips began to beat other methods at seeing and hearing.", wiki: Deep_learning,
      spread: [ai_publications_per_million], related: []}
+  - {id: bitcoin, name: Bitcoin and the blockchain, year: 2009, category: money, place: Online, who: Satoshi Nakamoto (a pen name),
+     what: "Digital money kept on a shared public ledger (a blockchain) with no bank or government in charge.", wiki: Bitcoin, spread: [], related: []}
+  - {id: reusable-rocket, name: Rockets that land and fly again, year: 2015, category: transport, place: Florida, where: USA, who: "SpaceX (Falcon 9, December 2015)",
+     what: "A rocket's first stage flew back and landed upright, so it could be reused; most Falcon 9 flights now use a booster that has flown before.",
+     wiki: Reusable_launch_vehicle, spread: [space_launches], related: []}
+  - {id: gravitational-waves, name: Gravitational waves detected, year: 2015, category: science, place: United States, where: USA, who: LIGO (announced 2016),
+     what: "Giant laser rulers caught ripples in space from two black holes merging, a new way of watching the universe.", wiki: First_observation_of_gravitational_waves, spread: [], related: []}
+  - {id: alphago, name: AI that beat the best at Go, year: 2016, category: computing, place: London and Seoul, where: GBR, who: DeepMind (AlphaGo beat Lee Sedol),
+     what: "A program that taught itself to play the board game Go and beat a world champion, a decade sooner than many expected.", wiki: AlphaGo,
+     spread: [ai_publications_per_million], related: []}
+  - {id: instant-payments, name: Instant phone payments (UPI), year: 2016, category: money, place: India, where: IND, who: National Payments Corporation of India; Brazil's Pix (2020),
+     what: "Free, instant payments between any bank accounts from a phone, using a scanned code; now billions of payments a month in India.",
+     wiki: Unified_Payments_Interface, spread: [], related: [mobile_subscriptions_per_100]}
+  - {id: drone-delivery, name: Drone delivery of medical supplies, year: 2016, category: transport, place: Rwanda, where: RWA, who: Zipline,
+     what: "Small fixed-wing drones dropping blood and medicines by parachute at rural clinics.", wiki: Zipline_(drone_delivery), spread: [], related: []}
+  - {id: plant-based-meat, name: Plant-based meat that bleeds, year: 2016, category: food, place: California, where: USA, who: Impossible Foods; Beyond Meat (2009),
+     what: "Burgers from plants with a yeast-made heme protein so they look and taste more like beef.", wiki: Impossible_Foods, spread: [], related: []}
+  - {id: car-t, name: CAR-T cell therapy, year: 2017, category: medicine, place: United States, where: USA, who: Carl June and others; Novartis (Kymriah),
+     what: "A patient's own immune cells changed in a lab to hunt their cancer, then put back; can cure some blood cancers.", wiki: CAR_T_cell, spread: [], related: []}
+  - {id: grid-battery, name: Big batteries on the power grid, year: 2017, category: energy, place: South Australia, where: AUS, who: Tesla and Neoen (Hornsdale Power Reserve),
+     what: "A 100 MW lithium battery farm steadying the grid in fractions of a second; grid batteries have since spread worldwide.",
+     wiki: Hornsdale_Power_Reserve, spread: [], related: [renewables_share_elec, wind_share_elec, solar_share_elec]}
+  - {id: electric-bus, name: All-electric city bus fleets, year: 2017, category: transport, place: Shenzhen, where: CHN, who: Shenzhen Bus Group; BYD,
+     what: "Shenzhen swapped all of its 16,000 or so city buses for battery buses, the first large city to do so.", wiki: Electric_bus, spread: [], related: [co2_per_capita]}
+  - {id: 5g, name: 5G mobile networks, year: 2019, category: communication, place: South Korea, where: KOR, who: "SK Telecom, KT and LG U+ (April 2019)",
+     what: "Mobile data many times faster than 4G, with room for far more connected devices.", wiki: 5G, spread: [mobile_subscriptions_per_100], related: []}
+  - {id: satellite-internet, name: Satellite internet from low orbit, year: 2019, category: communication, place: United States, where: USA, who: SpaceX (Starlink); service from 2020,
+     what: "Thousands of small satellites close to Earth giving fast internet almost anywhere, including remote farms and ships.",
+     wiki: Starlink, spread: [internet_users_share], related: [space_launches]}
+  - {id: quantum-supremacy, name: Quantum computer beats a supercomputer, year: 2019, category: computing, place: California, where: USA, who: Google (Sycamore chip),
+     what: "A 53-qubit chip did one specially chosen sum far faster than the biggest ordinary computer, though the sum had no practical use.",
+     wiki: Quantum_supremacy, spread: [], related: []}
+  - {id: alphafold, name: AI predicts protein shapes, year: 2020, category: science, place: London, where: GBR, who: "DeepMind (AlphaFold 2); Nobel Prize 2024",
+     what: "AI working out the 3D shape of proteins from their recipe, which used to take years of lab work; shapes for 200 million proteins published free.",
+     wiki: AlphaFold, spread: [], related: [ai_publications_per_million]}
+  - {id: robotaxi-service, name: Driverless taxi rides for the public, year: 2020, category: transport, place: Phoenix, Arizona, where: USA, who: Waymo,
+     what: "Paid taxi rides with nobody in the driver's seat, open to the public; later in San Francisco and Los Angeles, and from other firms in Chinese cities.", wiki: Waymo, spread: [], related: [road_deaths_rate]}
+  - {id: drought-wheat, name: Drought-tolerant GM wheat, year: 2020, category: food, place: Argentina, where: ARG, who: Bioceres and CONICET (HB4 wheat),
+     what: "Wheat carrying a sunflower gene that helps it cope with drought; the first genetically modified wheat approved for farming.",
+     wiki: Genetically_modified_wheat, spread: [], related: [cereal_yield]}
+  - {id: cultivated-meat-sale, name: Lab-grown meat first sold, year: 2020, category: food, place: Singapore, where: SGP, who: Eat Just (GOOD Meat chicken),
+     what: "Chicken grown from animal cells in tanks went on sale in a restaurant after Singapore approved it, though only in tiny amounts.", wiki: Cultured_meat, spread: [], related: []}
+  - {id: glp1-weight-loss, name: Weight-loss jabs (GLP-1 drugs), year: 2021, category: medicine, place: Denmark, where: DNK, who: Novo Nordisk (Wegovy); Eli Lilly (Zepbound, 2023),
+     what: "Weekly injections copying a gut hormone that cut appetite; people lose about 15-20% of their weight on average.",
+     wiki: Semaglutide, spread: [], related: [diabetes_prevalence]}
+  - {id: malaria-vaccine, name: Malaria vaccines, year: 2021, category: medicine, place: Africa, where: GBR, who: GSK (RTS,S); Oxford and the Serum Institute (R21, 2023),
+     what: "The first vaccines against malaria recommended by WHO for children in Africa; rolled out from 2024.", wiki: Malaria_vaccine,
+     spread: [], related: [malaria_incidence, under5_mortality]}
+  - {id: gene-edited-food, name: Gene-edited food on sale, year: 2021, category: food, place: Japan, where: JPN, who: Sanatech Seed (GABA tomato),
+     what: "A tomato edited with CRISPR to hold more of a calming amino acid, the first CRISPR-edited food sold to shoppers.", wiki: Genetically_modified_tomato, spread: [], related: []}
+  - {id: mars-helicopter, name: Flight on another planet, year: 2021, category: science, place: Mars, where: USA, who: NASA (Ingenuity),
+     what: "A small drone helicopter made the first powered flight on another planet, then flew 72 times.", wiki: Ingenuity_(helicopter), spread: [], related: []}
+  - {id: webb-telescope, name: James Webb Space Telescope, year: 2021, category: science, place: Space, where: USA, who: "NASA, ESA and the Canadian Space Agency",
+     what: "A space telescope with a 6.5 m gold mirror seeing infrared light from the first galaxies.", wiki: James_Webb_Space_Telescope, spread: [], related: []}
+  - {id: ai-pictures, name: AI that makes pictures from words, year: 2022, category: computing, place: United States and Europe, who: "OpenAI (DALL-E 2), Midjourney, Stability AI",
+     what: "Type a description and get a picture in seconds; later also video and music.", wiki: Text-to-image_model, spread: [ai_use_enterprises], related: []}
+  - {id: asteroid-deflection, name: Pushing an asteroid off course, year: 2022, category: science, place: Space, where: USA, who: NASA (DART),
+     what: "A spacecraft rammed a small asteroid and shortened its orbit, showing a way to protect Earth.", wiki: Double_Asteroid_Redirection_Test, spread: [], related: []}
+  - {id: fusion-ignition, name: Fusion gives out more than it took in, year: 2022, category: energy, place: California, where: USA, who: National Ignition Facility (Lawrence Livermore),
+     what: "Lasers squeezed a fuel pellet until fusion released more energy than the lasers put in, a first; the whole plant still used far more power.",
+     wiki: National_Ignition_Facility, spread: [], related: []}
+  - {id: crispr-medicine, name: First CRISPR cure approved, year: 2023, category: medicine, place: United Kingdom, where: GBR, who: Vertex and CRISPR Therapeutics (Casgevy),
+     what: "A one-off treatment editing a patient's blood stem cells to cure sickle cell disease; approved in the UK, then the US.", wiki: Exagamglogene_autotemcel, spread: [], related: []}
+  - {id: booster-catch, name: Rocket caught by the launch tower, year: 2024, category: transport, place: Texas, where: USA, who: SpaceX (Starship); the upper stage was caught in 2026,
+     what: "The giant first stage of Starship flew back and was caught in mid-air by arms on its launch tower, a step to fully reusable rockets.",
+     wiki: SpaceX_Starship, spread: [space_launches], related: []}
+  - {id: hiv-jab, name: Twice-a-year HIV prevention jab, year: 2025, category: medicine, place: United States, where: USA, who: Gilead (lenacapavir),
+     what: "An injection every six months that stopped almost all HIV infections in trials; WHO recommended it the same year.", wiki: Lenacapavir,
+     spread: [], related: [hiv_prevalence]}
   - {id: transformer-ai, name: Large language models, year: 2017, category: computing, place: Google and others, who: Vaswani et al. (the Transformer); ChatGPT (2022),
      what: "AI models trained on huge amounts of text that write and answer questions.", wiki: Large_language_model,
      spread: [ai_use_enterprises, ai_claude_use_per_capita_index, ai_publications_per_million], related: [gdp_per_worker]}
@@ -560,11 +629,11 @@ future:
     built_on: [oil-well]
     wiki: Enhanced_geothermal_system
   - id: green-steel
-    name: Steel made with hydrogen
+    name: Steel made without coal
     category: materials
     range: [2026, 2030, 2045]
-    what: "Making iron with hydrogen instead of coal, so steelmaking gives off water instead of CO₂."
-    now: "Pilot plants in Sweden (HYBRIT); the first commercial plant (Stegra, Boden) is being built."
+    what: "Making iron with hydrogen or straight from electricity instead of coal, so steelmaking gives off water or oxygen instead of CO₂."
+    now: "Pilot hydrogen plants in Sweden (HYBRIT); the first commercial plant (Stegra, Boden) is being built. Making iron with electricity alone (Boston Metal, Electra) is at pilot scale."
     sources:
       - {name: "Stegra", year: 2025, says: "First steel from its Boden plant in 2026 to 2027."}
     effects: "Might cut one of the largest industrial sources of CO₂ (about 7% of the world's)."
@@ -1010,3 +1079,169 @@ future:
     crowd: "long.duration (energy )?storage|iron.air|pumped hydro"
     built_on: [battery]
     wiki: Grid_energy_storage
+  - id: carbon-free-aluminium
+    name: Aluminium smelted with no CO₂
+    category: materials
+    range: [2027, 2032, 2045]
+    what: "Smelters whose anodes do not burn away, so making aluminium gives off oxygen instead of CO₂, with alumina refined using clean heat."
+    now: "A full-size 450 kA inert anode cell started at Alma, Quebec, in late 2025; a 10-cell demonstration plant is being built at Arvida."
+    sources:
+      - {name: "Rio Tinto", year: 2024, says: "First metal from the 10-cell ELYSIS demonstration plant at Arvida (up to 2,500 tonnes a year) targeted for 2027."}
+      - {name: "ELYSIS (Alcoa and Rio Tinto)", year: 2025, says: "Started a commercial-size 450 kA inert anode cell; testing continues before commercial use."}
+    effects: "Would remove most direct emissions from aluminium smelting, which with power use is about 2% of the world's greenhouse gas; New Zealand's Tiwai Point smelter runs on hydro power already."
+    measures: []
+    crowd: "inert anode|elysis|(green|low.carbon|zero.carbon) alumin"
+    built_on: [power-station]
+    wiki: Inert_anode
+  - id: direct-lithium-extraction
+    name: Lithium from brine in days, not years
+    category: materials
+    range: [2025, 2030, 2040]
+    what: "Pulling lithium out of salty underground water with filters, resins or membranes in hours or days, instead of drying it in ponds for 12-18 months."
+    now: "China already uses it on some salt lakes; Eramet's Centenario plant in Argentina, built for 24,000 tonnes a year, began ramping up in July 2025."
+    sources:
+      - {name: "BloombergNEF", year: 2024, says: "Direct extraction could make about 526,000 tonnes a year by 2030, nearly as much as evaporation ponds (about 563,000)."}
+      - {name: "Adamas Intelligence", year: 2025, says: "About 1 million tonnes a year of direct-extraction capacity could reach market by 2035."}
+    effects: "More lithium from places without big salt flats (oilfield and geothermal water in the US and Europe), using less land and water."
+    measures: []
+    crowd: "direct lithium extraction|\\bdle\\b"
+    built_on: [lithium-battery]
+    wiki: Lithium
+  - id: copper-leaching
+    name: Copper from hard ore without a smelter
+    category: materials
+    range: [2026, 2032, 2045]
+    what: "Microbes or helper chemicals that dissolve copper out of the common sulfide ores in heaps at the mine, so the copper is plated pure on site with no concentrator or smelter."
+    now: "Rio Tinto's Nuton process made its first copper cathode at Johnson Camp, Arizona, in late 2025, aiming for about 30,000 tonnes over four years."
+    sources:
+      - {name: "Rio Tinto (Nuton)", year: 2025, says: "First copper at Johnson Camp; recoveries of up to about 85% reported from primary sulfide ore."}
+    effects: "Could open up low-grade ore and old waste heaps, add copper for power grids faster, and need less water and energy than smelting."
+    measures: []
+    crowd: "copper (leach|bioleach)|nuton"
+    built_on: [battery, power-station]
+    wiki: Bioleaching
+  - id: rare-earth-free-magnets
+    name: Strong magnets without rare earths
+    category: materials
+    range: [2027, 2032, 2045]
+    maybe_never: true
+    what: "Permanent magnets for motors and wind turbines made from common elements such as iron and nitrogen, instead of neodymium and dysprosium."
+    now: "Iron nitride magnets are made in a pilot plant in Minneapolis; they are weaker than the best rare-earth magnets, so first uses are in lower-demand motors."
+    sources:
+      - {name: "Niron Magnetics", year: 2025, says: "Broke ground on a plant at Sartell, Minnesota, to start in early 2027 and make up to 1,500 tons a year."}
+    effects: "Would make electric motors and turbines less dependent on China, which refines about 90% of rare earths."
+    measures: []
+    crowd: "rare.earth.free|iron nitride"
+    built_on: [power-station]
+    wiki: Iron_nitride
+  - id: angstrom-chips
+    name: Chips with 1-nanometre-class transistors
+    category: computing
+    range: [2030, 2033, 2038]
+    what: "Chips whose transistors are stacked in pairs and printed with the newest high-NA EUV machines, with channels a few atoms thick further out."
+    now: "The best chips in 2026 are '2 nm class'; ASML's first high-NA EUV machines went to Intel, TSMC and Samsung for testing."
+    sources:
+      - {name: "imec chip roadmap", year: 2026, says: "A10 (1 nm class) around 2030-31, stacked CFET transistors around 2033 (A7), A3 around 2038."}
+    effects: "More computing per watt for AI and phones; only a handful of firms (TSMC, Samsung, Intel) can afford the factories."
+    measures: [high_tech_share_exports]
+    crowd: "\\b(1|one).?nm\\b|angstrom|high.na euv"
+    built_on: [microchip, microprocessor]
+    wiki: Extreme_ultraviolet_lithography
+  - id: electric-airliners
+    name: Electric planes on regional routes
+    category: transport
+    range: [2028, 2031, 2040]
+    maybe_never: true
+    what: "Battery-electric (or hybrid) planes with 20-30 seats flying short routes of a few hundred kilometres."
+    now: "Heart Aerospace's X1 demonstrator, the largest battery-electric plane so far, first flew in August 2026; small electric planes carry cargo and train pilots."
+    sources:
+      - {name: "Heart Aerospace", year: 2026, says: "X1 flew on 12 August 2026; the 30-seat ES-30 aimed at airline service in 2031."}
+    effects: "Quieter, lower-cost short flights, such as between New Zealand's regional airports; batteries still limit range."
+    measures: []
+    crowd: "electric (plane|aircraft|airliner)|battery.electric aircraft"
+    built_on: [aeroplane, lithium-battery]
+    wiki: Electric_aircraft
+  - id: zero-emission-shipping
+    name: Cargo ships with net-zero emissions
+    category: transport
+    range: [2040, 2050, 2060]
+    maybe_never: true
+    what: "Ships running on ammonia, methanol, hydrogen or batteries made with clean power, helped by sails, so world shipping adds no CO₂."
+    now: "Some new ships can burn methanol and a few carry rotor or wing sails; almost all still burn heavy fuel oil. Global rules to price shipping emissions were put off in 2025 and again in 2026."
+    sources:
+      - {name: "International Maritime Organization strategy", year: 2023, says: "Net-zero shipping emissions by or around 2050; at least 5% zero or near-zero fuel by 2030."}
+      - {name: "IMO talks (MEPC 85)", year: 2026, says: "The Net-Zero Framework was again not adopted; talks continue in 2027."}
+    effects: "Would cut about 3% of the world's greenhouse gas; freight could cost more, which matters for far-off exporters like New Zealand."
+    measures: []
+    crowd: "shipping emissions|net.zero framework|ammonia.(fuelled|powered) ship"
+    built_on: [container]
+    wiki: Environmental_impact_of_shipping
+  - id: climate-ready-crops
+    name: Crops edited to cope with heat and drought
+    category: food
+    range: [2026, 2030, 2045]
+    what: "Gene-edited and engineered varieties of staple crops that keep their yield in hotter, drier seasons, grown widely including in Europe."
+    now: "Drought-tolerant HB4 wheat is approved in Argentina and the US; gene-edited foods are sold in Japan and the US; Europe agreed looser rules for edited plants."
+    sources:
+      - {name: "EU new genomic techniques rules", year: 2025, says: "Deal reached in December 2025; plants with small edits treated like normal ones from about 2028."}
+      - {name: "C4 Rice Project (Oxford)", year: 2015, says: "Began its third phase of work to give rice maize-like photosynthesis; no date given for farmers."}
+    effects: "Might steady harvests as the climate warms; who owns the seeds and how they are labelled is disputed."
+    measures: [cereal_yield]
+    crowd: "gene.edited (crops?|wheat|rice|food)|new genomic techniques"
+    built_on: [gene-engineering, crispr]
+    wiki: Genetically_modified_crops
+  - id: tank-grown-crops
+    name: Cocoa, palm oil and cotton grown in tanks
+    category: food
+    range: [2026, 2032, 2045]
+    maybe_never: true
+    what: "Plant cells or microbes grown in fermenters to make cocoa, palm-like oils or cotton fibre, without plantations."
+    now: "Cell-grown cocoa makers (California Cultured with Puratos and others) planned their first sales in 2026; amounts are tiny next to the 5 million tonnes of cocoa beans grown a year."
+    sources:
+      - {name: "California Cultured", year: 2025, says: "Filed for US food safety clearance and planned to launch cell-grown cocoa powder in 2026."}
+      - {name: "Puratos", year: 2025, says: "Planned the first cell-based chocolate for chocolatiers in 2026."}
+    effects: "Could ease pressure on rainforests in West Africa and Southeast Asia, and hit farmers who grow these crops."
+    measures: []
+    crowd: "(cell.(based|grown)|lab.grown) (cocoa|chocolate|coffee|cotton)"
+    built_on: [gene-engineering]
+    wiki: Cellular_agriculture
+  - id: phosphorus-recycling
+    name: Fertiliser phosphorus recovered from sewage
+    category: food
+    range: [2026, 2029, 2040]
+    what: "Taking phosphorus out of sewage sludge or its ash and making fertiliser from it, instead of mining only phosphate rock."
+    now: "A few plants in Europe make struvite or phosphoric acid from sewage; most sludge is still burnt, spread or landfilled."
+    sources:
+      - {name: "Germany, Sewage Sludge Ordinance", year: 2017, says: "Water treatment and sludge burning plants must recover phosphorus from 2029 at the latest."}
+    effects: "Less dependence on phosphate rock, which a few countries (Morocco above all) hold most of."
+    measures: []
+    crowd: "phosphorus recovery|struvite"
+    built_on: [haber-bosch]
+    wiki: Phosphorus_recovery
+  - id: floating-wind
+    name: Floating wind farms at full scale
+    category: energy
+    range: [2030, 2035, 2045]
+    what: "Wind turbines on anchored floating platforms in water too deep for fixed towers, built as cheaply as fixed offshore wind."
+    now: "Only about 280 MW of floating wind was running worldwide at the end of 2025, in small farms off Scotland, Norway, Portugal, France and China; forecasts have been cut."
+    sources:
+      - {name: "DNV survey of 244 wind professionals", year: 2023, says: "60% expect floating wind to be fully commercial without subsidies by 2035, 25% by 2030."}
+      - {name: "GWEC Global Offshore Wind Report", year: 2026, says: "278 MW of floating wind installed by end 2025; the first pause in new installs in a decade."}
+    effects: "Would open deep coastal waters, such as off Japan, South Korea and California, to wind power."
+    measures: [wind_share_elec]
+    crowd: "floating (offshore )?wind"
+    built_on: [wind-turbine]
+    wiki: Floating_wind_turbine
+  - id: fully-reusable-rocket
+    name: Fully reusable rockets
+    category: transport
+    range: [2027, 2029, 2035]
+    what: "Rockets whose both stages come back and fly again within days, like aircraft, making space launches far cheaper."
+    now: "SpaceX has reflown Starship boosters and caught a Starship upper stage for the first time in November 2026, but has not yet reflown an upper stage."
+    sources:
+      - {name: "SpaceX", year: 2026, says: "Plans to catch both stages on operational flights so they can be inspected and reflown quickly."}
+    effects: "Cheaper launches for satellites and space stations; more satellites raise the risk of space debris."
+    measures: [space_launches]
+    crowd: "starship|fully reusable"
+    built_on: [reusable-rocket, satellite]
+    wiki: SpaceX_Starship
