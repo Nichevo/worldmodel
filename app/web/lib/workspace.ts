@@ -9,7 +9,7 @@ import { SPIKES, spikeLettersOk } from "@/lib/spikes";
 // bookmarked. Countries can also be pinned as popups (up to eight, on their
 // panel) and sent to the side panel's pinboard; both are saved with the layout.
 
-export type View = "map" | "chart" | "table" | "pyramid" | "scatter" | "ranks" | "bands" | "shares" | "live" | "places";
+export type View = "map" | "chart" | "table" | "pyramid" | "scatter" | "ranks" | "bands" | "shares" | "live" | "places" | "landuse";
 // What a "live" panel shows (the Ships and planes page's tabs).
 export const LIVE_TABS = ["ships", "planes", "ship-counts", "plane-counts", "schedules", "ports", "services"] as const;
 export type LiveTab = (typeof LIVE_TABS)[number];
@@ -36,7 +36,7 @@ export type Panel = {
   range: string; // chart years: "" all, "h10f5" ten years back and five ahead of today, "1990-2030" a dragged span (see chartRange)
   layers: string; // map overlays, one letter each (see MAP_LAYERS): "pv" plate boundaries and volcanoes
   rk: string; // ranks options: "years,who,among+order,top" (see rankOptions)
-  lv: string; // live panel: which table (LIVE_TABS), "" = ships; places panel: which map layer, "" = power plants
+  lv: string; // live panel: which table (LIVE_TABS), "" = ships; places panel: which map layer, "" = power plants; land use panel: "" now, "t-<source>" over time
   kf: string; // a map's key: "1" folded to its chip, "" open (or as Settings > Map key starts it)
   sp: string; // map layers drawn as spikes, by letter ("/" for the map's country figure); "" = none (lib/spikes)
   fa: string; // the map's Crops and animals layer: "<mode>:<item>+<item>:<shade>" (see lib/farm), "" = coffee, cattle and maize
@@ -91,7 +91,7 @@ export const CHANGE_COL = "chg10";
 
 export const DEFAULT_LINKS: Links = { camera: true, hover: true, select: true, year: false, indicator: false, scale: true, range: false };
 
-const VIEWS: View[] = ["map", "chart", "table", "pyramid", "scatter", "ranks", "bands", "shares", "live", "places"];
+const VIEWS: View[] = ["map", "chart", "table", "pyramid", "scatter", "ranks", "bands", "shares", "live", "places", "landuse"];
 export const MAX_PANELS = 6;
 export const MAX_SELECTION = 8; // one categorical colour each
 export const MAX_PINS = 8;
@@ -495,7 +495,8 @@ export function fromQuery(q: URLSearchParams): Workspace {
         range: range && RANGE_RE.test(range) ? range : "",
         layers: layers ? [...new Set(layers)].filter((c) => MAP_LAYERS.some((m) => m.letter === c)).join("") : "",
         rk: rk && RANK_RE.test(rk) ? rk : "",
-        lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? "")) ? lv! : "",
+        lv: (LIVE_TABS as readonly string[]).includes(lv ?? "") || (view === "places" && /^[a-z_]{1,40}$/.test(lv ?? ""))
+          || (view === "landuse" && /^t-(lcdb|lc10|lcyears|osm)$/.test(lv ?? "")) ? lv! : "",
         kf: kf === "1" || kf === "0" ? kf : "",
         cg: cg && CARTO_RE.test(cg) ? cg : "",
         fa: fa && FARM_RE.test(fa) ? fa : "",

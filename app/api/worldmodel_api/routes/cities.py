@@ -13,7 +13,7 @@ from fastapi import Body, HTTPException, Query, Response
 from worldmodel_contract import catalogue
 from worldmodel_contract.cities import CITY_INDICATORS
 from worldmodel_contract.queries import series_sql, stream_query
-from worldmodel_api import cityscore, core, crops, farm, land, numbeo, userdata, wiki
+from worldmodel_api import cityscore, core, crops, farm, land, landuse, numbeo, userdata, wiki
 from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 from worldmodel_api.routes.data import _respond
@@ -64,6 +64,46 @@ def crops_where(crop: str, level: str = "world", year: int | None = None):
 def crops_place(entity: str):
     """One country's, state's, county's or region's crops by land over the years held."""
     return crops.entity_crops(rows, entity)
+
+
+@api.get("/landuse/view")
+def landuse_view(box: str):
+    """Land use in view (the map panel): each of the map's 15 land use kinds in the box west,south,east,north,
+    with area, overlaps counted once and in full, counts, biggest areas, the map tags behind each, and what
+    satellites see there. Worked out in the background: answers state working (done, of) until done."""
+    try:
+        b = landuse.parse_box(box)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    return landuse.view(b)
+
+
+@api.get("/landuse/compare")
+def landuse_compare(lon: float = Query(..., ge=-540, le=540), lat: float = Query(..., ge=-90, le=90)):
+    """The land use shares of the region and the country at a place (the middle of the view), worked out in
+    the background once a month from the whole country's map detail."""
+    return landuse.compare(rows, ((lon + 180) % 360) - 180, lat)
+
+
+@api.get("/landuse/totals/{entity}")
+def landuse_totals(entity: str):
+    """A country's or region's land use shares (Land use in view > Selected places), from the whole country's
+    map detail, worked out in the background once a month."""
+    return landuse.totals(rows, entity)
+
+
+@api.get("/landuse/time")
+def landuse_time(box: str, src: Literal["lcdb", "lc10", "lcyears", "osm"] = "lcdb"):
+    """How the land in the box changed: lcdb (NZ Land Cover Database surveys), lc10 (Esri 10 m yearly 2017-2025),
+    lcyears (ESA 300 m 1992-2020) or osm (how much land use was drawn in OpenStreetMap, ohsome)."""
+    try:
+        b = landuse.parse_box(box)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    if src == "lcdb" and not _has_table("land_grids"):
+        return {"state": "done", "source": src, "about": landuse.TIME_SOURCES[src], "years": [],
+                "note": "Not loaded yet: run update.bat, save the NZ Land Cover Database in var\\manual\\nz_lcdb and run load.bat nz_lcdb."}
+    return landuse.over_time(rows, b, src)
 
 
 @api.get("/farm/choices")

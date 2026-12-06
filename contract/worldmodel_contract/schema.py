@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.21.0"
+SCHEMA_VERSION = "1.22.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -276,6 +276,16 @@ TABLES: dict[str, Table] = {
             "most land) and _top_animal (1 + the index in ANIMALS of the most livestock units). scale is the "
             "item's busiest squares' density (95th centile of amount per km² where there is any), total its "
             "world total. Absent before 1.21.0."),
+        Table("land_grids", {
+            "grid": "VARCHAR", "year": "INTEGER", "band": "INTEGER", "width": "INTEGER", "height": "INTEGER",
+            "band_rows": "INTEGER", "x0": "DOUBLE", "y1": "DOUBLE", "cell": "DOUBLE", "crs": "VARCHAR", "data": "BLOB",
+            "source_id": "VARCHAR", "vintage": "VARCHAR",
+        }, ("grid", "year", "band"),
+            "Land cover drawn onto squares, one byte a square, for counting any area over the survey years. grid "
+            "nz_lcdb: New Zealand's Land Cover Database (class codes as contract land.LCDB_CLASSES, 0 none) on 200 m "
+            "squares in NZTM2000 (crs EPSG:2193); x0 is the west edge and y1 the north edge in metres, cell the "
+            "square's size, width x height squares in bands of band_rows rows (band 0 the northernmost), data "
+            "zlib-compressed bytes; bands with nothing in them are left out. Absent before 1.22.0."),
         Table("protected_areas", {
             "wdpa_id": "VARCHAR", "name": "VARCHAR", "designation": "VARCHAR", "iucn_cat": "VARCHAR",
             "entity_id": "VARCHAR", "marine": "VARCHAR", "area_km2": "DOUBLE", "year": "INTEGER", "lat": "DOUBLE",

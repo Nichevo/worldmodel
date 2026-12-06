@@ -179,6 +179,12 @@ HISTORY_COLUMNS = {
         "band": "INTEGER", "width": "INTEGER", "height": "INTEGER", "band_rows": "INTEGER", "scale": "DOUBLE",
         "total": "DOUBLE", "grid": "BLOB",
     },
+    # Land cover drawn onto squares (connectors/land.py nz_lcdb), made into land_grids by nature_tables.py
+    "land_grids": {
+        "source_id": "VARCHAR", "vintage": "VARCHAR", "grid": "VARCHAR", "year": "INTEGER", "band": "INTEGER",
+        "width": "INTEGER", "height": "INTEGER", "band_rows": "INTEGER", "x0": "DOUBLE", "y1": "DOUBLE", "cell": "DOUBLE",
+        "crs": "VARCHAR", "data": "BLOB",
+    },
     "protected_areas": {
         "source_id": "VARCHAR", "vintage": "VARCHAR", "wdpa_id": "VARCHAR", "name": "VARCHAR", "designation": "VARCHAR",
         "iucn_cat": "VARCHAR", "country_code": "VARCHAR", "marine": "VARCHAR", "area_km2": "DOUBLE", "year": "INTEGER",

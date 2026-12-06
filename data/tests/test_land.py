@@ -351,3 +351,38 @@ def test_farm_grid_stages_crops_animals_and_tops(tmp_path):
     assert by[("maize", band)][1:3] == ("crop", "ha") and by[("cattle", band)][2] == "head"
     assert by[("maize", band)][5] == pytest.approx(100 * 24 * 24)
     assert by[("coffee", band)][4] == pytest.approx(150 / grid_km2()[1200], rel=0.01)  # its busiest squares' density
+
+
+def test_nz_land_cover_grid(built):
+    """The LCDB drawn onto 200 m squares (table land_grids): the 1 km exotic forest square near Auckland is
+    25 squares of class 71 in 2018 and of class 40 in 2012."""
+    import zlib
+
+    import numpy as np
+    from worldmodel_contract import landuse as lu
+
+    _, con = built
+    years = [r[0] for r in con.execute("SELECT DISTINCT year FROM land_grids WHERE grid = 'nz_lcdb' ORDER BY 1").fetchall()]
+    assert years == [2012, 2018]
+    col, row = int((1756500 - lu.LCDB_X0) / lu.LCDB_CELL), int((lu.LCDB_Y1 - 5920500) / lu.LCDB_CELL)
+    band = row // lu.LCDB_BAND_ROWS
+
+    def grid(y):
+        data = con.execute("SELECT data FROM land_grids WHERE grid = 'nz_lcdb' AND year = ? AND band = ?", [y, band]).fetchone()[0]
+        return np.frombuffer(zlib.decompress(data), dtype=np.uint8).reshape(-1, lu.LCDB_WIDTH)
+
+    g18, g12 = grid(2018), grid(2012)
+    r = row - band * lu.LCDB_BAND_ROWS
+    assert g18[r, col] == 71 and g12[r, col] == 40
+    assert (g18 == 71).sum() == 25 and (g18 == 69).sum() == 100
+
+
+def test_lcdb_reads_class_names(tmp_path):
+    """LCDB v6 may give only Name_<year> columns: the class codes come from the names."""
+    from worldmodel_contract.land import lcdb_code
+    from worldmodel_data.connectors.land import _lcdb_year_cols
+
+    assert _lcdb_year_cols(["LCDB_UID", "Name_2023", "Name_2018"]) == {1: 2023, 2: 2018}
+    assert _lcdb_year_cols(["Class_2018", "Name_2018"]) == {0: 2018}
+    assert lcdb_code("Manuka and/or Kanuka") == 52 and lcdb_code("Urban Parkland/Open Space") == 2
+    assert lcdb_code("Built-up Area (settlement)") == 1 and lcdb_code(71) == 71 and lcdb_code("Cloud") is None
