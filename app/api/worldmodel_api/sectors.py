@@ -8,6 +8,7 @@ Bank Pink Sheet. Each function takes `q`, the API's rows(sql, params) helper.
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from typing import Callable
 
@@ -191,7 +192,8 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "companies": [{"nz": False, "note": "", **c, "country_name": names.get(c["country"], c["country"]),
                           "step_name": next((st["name"] for st in s["stages"] if st["id"] == c["step"]), c["step"])}
                          for c in s.get("companies", [])],
-           "high_hhi": HIGH_HHI, "routes": _with_names(sec.routes(s["id"]), names, q),
+           "high_hhi": HIGH_HHI, "routes": _with_takes(_with_names(sec.routes(s["id"]), names, q), sec.grades(s["id"])),
+           "grades": _grades(q, sec.grades(s["id"]), names),
            "explain": sec.explain(s["id"]), "nav": _nav(s)}
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
@@ -250,6 +252,78 @@ def _with_names(sets: list[dict], names: dict[str, str], q: Q | None = None) -> 
             c = (_split_from_data(q, c) if q else None) or c
             r = {**r, "countries": {**c, "rows": [{**row, "name": names.get(row["c"], row["c"])} for row in c.get("rows", [])]}}
         out.append(r)
+    return out
+
+
+def _with_takes(sets: list[dict], grades: list[dict]) -> list[dict]:
+    """Each way of making it that a grade set's plant names gets what it can take: the grades
+    inside the plant's box (named), with the set's noun ("crude") and where the card lives."""
+    by_route = {p["route"]: (g, p) for g in grades for p in g["plants"] if p.get("route")}
+    if not by_route:
+        return sets
+    out = []
+    for r in sets:
+        items = []
+        for m in r.get("list", []):
+            hit = by_route.get(m["id"])
+            if hit:
+                g, p = hit
+                names = {x["id"]: x["name"] for x in g["grades"]}
+                m = {**m, "takes": {"noun": g.get("noun", "grade"), "at": g["at"], "why": p.get("why", ""),
+                                    "grades": [names[i] for i in p["takes"]], "of": len(g["grades"])}}
+            items.append(m)
+        out.append({**r, "list": items})
+    return out
+
+
+def _layer_features(q: Q, layer_id: str) -> list[dict]:
+    try:
+        got = q("SELECT geojson FROM layers WHERE layer_id = ?", [layer_id])
+    except Exception:  # noqa: BLE001 - no layers table yet
+        return []
+    if not got:
+        return []
+    data = got[0]["geojson"]
+    return (json.loads(data) if isinstance(data, str) else data).get("features") or []
+
+
+def refinery_cargoes(q: Q) -> dict | None:
+    """US refineries with the barrel-weighted grade of the crude they imported (EIA company
+    imports) and their kind from their units (EIA capacity report): the real-world check that
+    refineries with a coker buy heavy, sour crude."""
+    rows = []
+    for f in _layer_features(q, "refineries"):
+        p = f.get("properties") or {}
+        if p.get("country") != "USA" or p.get("imports_api") is None:
+            continue
+        rows.append({"name": p.get("name"), "state": p.get("state"), "kind": p.get("kind"), "kbd": p.get("kbd"),
+                     "imports_kbd": p.get("imports_kbd"), "api": p["imports_api"], "sulfur": p.get("imports_sulfur"),
+                     "from": p.get("imports_from") or [], "year": p.get("imports_year"), "note": p.get("note")})
+    if not rows:
+        return None
+    rows.sort(key=lambda r: -(r["imports_kbd"] or 0))
+    kinds = {}
+    for k in sec.REFINERY_KINDS:
+        mine = [r for r in rows if r["kind"] == k]
+        kb = sum(r["imports_kbd"] or 0 for r in mine)
+        if kb:
+            kinds[k] = {"count": len(mine), "api": round(sum(r["api"] * (r["imports_kbd"] or 0) for r in mine) / kb, 1),
+                        "sulfur": round(sum((r["sulfur"] or 0) * (r["imports_kbd"] or 0) for r in mine) / kb, 2)}
+    return {"year": max((r["year"] or 0) for r in rows) or None, "rows": rows, "kinds": kinds}
+
+
+def _grades(q: Q, sets: list[dict], names: dict[str, str]) -> list[dict]:
+    """Grade sets with country names, and for a set with `evidence: us_refineries` the US
+    refinery cargo check (None until the eia_refineries source is read)."""
+    out = []
+    for g in sets:
+        g = {**g, "grades": [{**x, "where_names": [names.get(c, c) for c in x.get("where", [])]} for x in g["grades"]]}
+        if g.get("countries"):
+            c = g["countries"]
+            g["countries"] = {**c, "rows": [{**row, "name": names.get(row["c"], row["c"])} for row in c["rows"]]}
+        if g.get("evidence") == "us_refineries":
+            g["cargoes"] = refinery_cargoes(q)
+        out.append(g)
     return out
 
 

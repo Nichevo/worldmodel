@@ -100,6 +100,11 @@ LAYERS: tuple[LayerDetail, ...] = (
     LayerDetail("lng_terminals", "LNG terminal", "LNG terminals", "stored", "energy",
                 Size("capacity", "Capacity", "Mt a year", 1, bands=(1, 5, 10, 20)), ("status", "Status"),
                 (("facility", "Import or export"), ("owner", "Owner"), ("start", "Start"))),
+    LayerDetail("refineries", "oil refinery", "oil refineries", "stored", "energy",
+                Size("kbd", "Crude capacity", "thousand barrels a day", 0, bands=(50, 150, 300, 500)), ("kind", "Kind"),
+                (("status", "Status"), ("imports_api", "Crude imported, API"), ("imports_sulfur", "Crude imported, sulfur %")),
+                indicators=False,
+                note="Every US refinery (EIA), but only the biggest elsewhere (hand-checked): counts outside the US are a starting list, not all."),
     LayerDetail("datacentres", "data centre", "data centres", "stored", "economy", None, ("operator", "Operator"),
                 (("website", "Website"),), country_from="place",
                 note="Only the data centres mapped in OpenStreetMap (tagged telecom or building = data_center): many are missing, "

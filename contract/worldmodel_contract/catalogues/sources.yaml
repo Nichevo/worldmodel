@@ -2556,6 +2556,26 @@
   standing: 4
   definition: established
 
+- id: eia_refineries
+  name: EIA Refinery Capacity Report and Company Level Imports (US refineries and the crude they buy)
+  short_name: EIA refineries
+  publisher: U.S. Energy Information Administration
+  url: https://www.eia.gov/petroleum/refinerycapacity/
+  licence: Public domain (US government)
+  licence_url: https://www.eia.gov/about/copyrights_reuse.php
+  commercial_use: true
+  cadence: Capacity yearly (June, as of 1 January); imports monthly, the last full year used; checked every three months
+  attribution: "U.S. Energy Information Administration, Refinery Capacity Report and Company Level Imports; town positions from GeoNames (CC BY 4.0); refineries outside the US hand-checked."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+  manual:
+    by_hand: false
+    files: ["refcap*.xlsx", "impa*d.xlsx", "cities500.zip"]
+    get: https://www.eia.gov/petroleum/imports/companylevel/
+    what: "If the download fails, save refcapYY.xlsx (Refinery Capacity Report page), the last full year's impaYYd.xlsx (Company Level Imports page) and https://download.geonames.org/export/dump/cities500.zip here."
+
 - id: gridfinder
   name: gridfinder, predictive mapping of the global power system
   short_name: gridfinder

@@ -1446,7 +1446,24 @@ export type RouteNeed = { rate: number; say: string; num: string; tone?: "good" 
 export type RouteStep = { name: string; note?: string; what?: string; in?: string; energy?: string; time?: string; out?: string; watch?: string;
   col?: number; span?: number };
 export type ProcessRoute = { id: string; name: string; aka?: string; colour?: number; line: string; share?: string; share_of?: string;
-  needs: Record<string, RouteNeed>; facts?: Record<string, string>; good?: string[]; bad?: string[]; end?: "result" | "then"; steps: RouteStep[] };
+  needs: Record<string, RouteNeed>; facts?: Record<string, string>; good?: string[]; bad?: string[]; end?: "result" | "then"; steps: RouteStep[];
+  takes?: { noun: string; at: string; why: string; grades: string[]; of: number } };
+// Grades of a raw material and the plants that can use them (contract sector_grades.yaml).
+export type GradeAxis = { name: string; unit?: string; min: number; max: number; more?: string; flip?: boolean;
+  cuts?: { at: number; label: string; side?: "above" | "below" }[] };
+export type MaterialGrade = { id: string; name: string; where?: string[]; where_names: string[]; x: number; y?: number; size?: number; cls: string;
+  note?: string; year?: number };
+export type GradePlant = { id: string; name: string; route?: string; box: { x: [number, number]; y?: [number, number] }; why?: string;
+  wasteful?: string; takes: string[] };
+export type RefineryCargo = { name: string; state?: string; kind: string; kbd?: number; imports_kbd?: number; api: number; sulfur?: number;
+  from: [string, number][]; year?: number; note?: string };
+export type SectorGrades = { key: string; at: string; title: string; summary: string; noun?: string; plant_noun?: string; plant_plural?: string;
+  x: GradeAxis; y?: GradeAxis; size_unit?: string;
+  classes: { id: string; name: string; colour: number }[]; grades: MaterialGrade[]; plants: GradePlant[];
+  countries?: { title: string; grade_parts: string[]; plant_parts: string[];
+    rows: { c: string; name: string; grades: number[]; plants: number[]; fit: "good" | "mid" | "bad"; label: string; note?: string }[] };
+  buyers?: Record<string, { name: string; share: number }[]>; sources?: string; evidence?: string;
+  cargoes?: { year: number | null; rows: RefineryCargo[]; kinds: Record<string, { count: number; api: number; sulfur: number }> } | null };
 export type SectorRoutes = { at: string; title: string; summary: string; per: string;
   result: { name: string; note?: string }; then?: { name: string; note?: string };
   needs: Record<string, string>; list: ProcessRoute[]; links?: { from: string; to: string; text: string }[];
@@ -1479,7 +1496,7 @@ export type SectorFind = {
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
   stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes[];
-  explain: SectorExplain | null;
+  grades: SectorGrades[]; explain: SectorExplain | null;
   nav: { prev: { id: string; name: string } | null; next: { id: string; name: string } | null; position: number; of: number };
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };

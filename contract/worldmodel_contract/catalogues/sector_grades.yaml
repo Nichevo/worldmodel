@@ -1,0 +1,173 @@
+# Grades of a raw material and which kinds of plant can use them ("Not all crude is the same").
+#
+# Keyed like sector_routes.yaml: the sector id, or "<sector>/<name>" for a second set on another
+# step. Each set is shown as one card on the step named `at`:
+#   title, summary       the card's heading and plain "In short" sentence
+#   noun, plant_noun, plant_plural   words for the grades and plants (crude, refinery, refineries)
+#   x, y                 the chart's axes: name, unit, min, max, flip (true: bigger values go left
+#                        or down), cuts [{at, label, side}] drawn as dashed lines with a label
+#                        on the side the label names; y may be left out for a one-axis strip
+#   classes              up to 4 kinds of grade, each {id, name, colour 1-4}
+#   grades               the named grades: id, name, where (countries, ISO3), x, y, size (rough
+#                        output, in `size_unit`), cls, note, year (when the figures were measured)
+#   plants               the kinds of plant: id, name, route (a route id in this sector's route set
+#                        on another step, whose card then shows what it can take), box {x: [lo, hi],
+#                        y: [lo, hi]} = the grades it can run, why, and wasteful (text: what is lost
+#                        when it runs a grade it could take but is not built for)
+#   countries            "Can a country use its own?": title, grade_parts (names for the grade
+#                        split, in class order), plant_parts (names for the plant split, the last
+#                        one is "none or idle"), rows [{c, grades, plants, fit good|mid|bad,
+#                        label, note}]; splits are rough shares adding to 100
+#   buyers               {grade id: [{name, share}]}: who takes that grade today (rough shares)
+#   evidence             us_refineries: add the real US check (refineries' kind vs the crude
+#                        they imported, from the eia_refineries source)
+#   sources              where the figures come from
+# Validate with sectors._validate_grades() (the contract tests do).
+
+oil:
+  at: crude_oil
+  title: Not all crude is the same
+  noun: crude
+  plant_noun: refinery
+  plant_plural: refineries
+  evidence: us_refineries
+  summary: >-
+    Crude comes thin or thick (light or heavy) and with little or a lot of sulfur (sweet or
+    sour). Light, sweet crude gives more petrol and diesel with little work, so it costs more.
+    Heavy, sour crude is cheaper but needs a refinery with a coker or hydrocracker and plenty of
+    hydrogen to clean out the sulfur. Each refinery is built for a range of crude, so a country
+    can pump plenty of oil and still be unable to refine its own.
+  x: {name: Sulfur, unit: "% by weight", min: 0, max: 4, more: more sour,
+      cuts: [{at: 0.5, label: "sweet | sour"}]}
+  y: {name: API gravity, unit: "°", min: 10, max: 48, more: lighter,
+      cuts: [{at: 31.1, label: light above, side: above}, {at: 22.3, label: heavy below, side: below}]}
+  size_unit: million barrels a day
+  classes:
+    - {id: ls, name: Light sweet, colour: 2}
+    - {id: m, name: "Medium, a little sour", colour: 1}
+    - {id: ms, name: Medium sour, colour: 4}
+    - {id: hs, name: Heavy sour, colour: 3}
+  grades:
+    - {id: wti, name: WTI (US shale), where: [USA], x: 0.25, y: 40, size: 8, cls: ls, year: 2025,
+       note: "US shale oil. So light that US Gulf refineries, built for heavy crude before shale, cannot use it all, so the US exports about 4 million barrels a day of it."}
+    - {id: brent, name: Brent / North Sea, where: [GBR, NOR], x: 0.4, y: 38, size: 1, cls: ls, year: 2025,
+       note: "The world's price marker. Light and sweet, easy for any refinery."}
+    - {id: bonny, name: Bonny Light, where: [NGA], x: 0.15, y: 35, size: 1, cls: ls, year: 2024,
+       note: "Very sweet. Nigeria's old state refineries barely ran, so it was shipped out and petrol bought back, until the Dangote refinery opened in 2024."}
+    - {id: es_sider, name: Es Sider, where: [LBY], x: 0.4, y: 37, size: 0.5, cls: ls, year: 2023,
+       note: "Light and sweet, mostly to Italy and Spain."}
+    - {id: tapis, name: Tapis, where: [MYS], x: 0.03, y: 45, size: 0.2, cls: ls, year: 2023,
+       note: "Very light with almost no sulfur; the Asia-Pacific price marker."}
+    - {id: taranaki, name: Taranaki crude, where: [NZL], x: 0.05, y: 45, size: 0.02, cls: ls, year: 2023,
+       note: "Light condensate from Taranaki. All exported: New Zealand has had no refinery since Marsden Point stopped refining in 2022."}
+    - {id: cpc, name: CPC Blend, where: [KAZ], x: 0.55, y: 45, size: 1.5, cls: ls, year: 2024,
+       note: "Kazakh light crude, shipped from the Russian Black Sea port of Novorossiysk."}
+    - {id: azeri, name: Azeri Light, where: [AZE], x: 0.15, y: 35, size: 0.5, cls: ls, year: 2023,
+       note: "Light and sweet, by pipe to Ceyhan in Türkiye."}
+    - {id: murban, name: Murban, where: [ARE], x: 0.8, y: 40, size: 1.8, cls: m, year: 2024,
+       note: "Light but a little sour. A favourite of Asian refiners."}
+    - {id: arab_light, name: Arab Light, where: [SAU], x: 1.9, y: 33, size: 4, cls: ms, year: 2024,
+       note: "Saudi Arabia's main export. Medium sour: it needs a cracking refinery that can clean out sulfur."}
+    - {id: arab_heavy, name: Arab Heavy, where: [SAU], x: 2.8, y: 27, size: 1, cls: ms, year: 2024,
+       note: "The heavy end of the Saudi range, mostly for complex refineries in Asia."}
+    - {id: dubai, name: Dubai / Oman, where: [ARE, OMN], x: 2.0, y: 31, size: 1, cls: ms, year: 2024,
+       note: "The price marker for Middle East crude sold to Asia."}
+    - {id: basrah, name: Basrah Medium, where: [IRQ], x: 2.9, y: 29, size: 3.3, cls: ms, year: 2024,
+       note: "Iraq's main export, mostly to India and China."}
+    - {id: kuwait, name: Kuwait Export, where: [KWT], x: 2.6, y: 30.5, size: 2.4, cls: ms, year: 2024,
+       note: "Medium sour."}
+    - {id: iran_heavy, name: Iran Heavy, where: [IRN], x: 1.8, y: 30, size: 1.5, cls: ms, year: 2023,
+       note: "Mostly to small refineries in Shandong, China, despite sanctions."}
+    - {id: urals, name: Urals, where: [RUS], x: 1.5, y: 31, size: 3, cls: ms, year: 2024,
+       note: "Russia's main export. After 2022 it went mostly to India's big refineries instead of Europe."}
+    - {id: sverdrup, name: Johan Sverdrup, where: [NOR], x: 0.8, y: 28, size: 0.75, cls: m, year: 2024,
+       note: "Medium and a little sour; a good fit for European cracking refineries."}
+    - {id: buzios, name: Búzios / Tupi, where: [BRA], x: 0.35, y: 29, size: 2.5, cls: m, year: 2024,
+       note: "Deep-water crude from under the salt, medium and sweet; much of it goes to China."}
+    - {id: liza, name: Liza, where: [GUY], x: 0.5, y: 32, size: 0.6, cls: m, year: 2024,
+       note: "Guyana's crude since 2019: medium and sweet."}
+    - {id: mars, name: Mars, where: [USA], x: 1.9, y: 29, size: 0.5, cls: ms, year: 2024,
+       note: "US offshore sour crude from the Gulf of Mexico."}
+    - {id: wcs, name: Western Canadian Select, where: [CAN], x: 3.5, y: 20.5, size: 4, cls: hs, year: 2025,
+       note: "Oil-sands bitumen thinned with lighter oil. Only refineries with a coker can run it, mostly in the US Midwest and Gulf Coast."}
+    - {id: maya, name: Maya, where: [MEX], x: 3.4, y: 21.5, size: 0.9, cls: hs, year: 2024,
+       note: "Heavy sour. Mexico's older refineries turned much of it into fuel oil."}
+    - {id: castilla, name: Castilla, where: [COL], x: 2.0, y: 19, size: 0.3, cls: hs, year: 2024,
+       note: "Heavy; to US Gulf cokers and China."}
+    - {id: merey, name: Merey, where: [VEN], x: 2.5, y: 16, size: 0.7, cls: hs, year: 2024,
+       note: "Very heavy. Needs imported thinner even to flow in pipes; only deep-conversion refineries can use it."}
+  plants:
+    - {id: simple, name: Simple refinery, route: simple, box: {x: [0, 0.6], y: [33, 50]},
+       why: "Needs light, sweet crude: heavy crude would come out as fuel oil worth less than the crude, and it can strip out only a little sulfur."}
+    - {id: cracking, name: Cracking refinery, route: cracking, box: {x: [0, 2.2], y: [25, 50]},
+       why: "Runs light and medium crude with some sulfur; very heavy crude leaves too much heavy oil that it cannot break down."}
+    - {id: deep, name: Deep conversion, route: deep, box: {x: [0, 4.2], y: [10, 50]},
+       why: "Can run almost any crude, and earns most on cheap heavy, sour crude.",
+       wasteful: "can run it, but its coker sits idle and it pays for crude it did not need"}
+  countries:
+    title: Crude made vs refineries built
+    grade_parts: [Light sweet, Medium, Medium sour, Heavy sour]
+    plant_parts: [Simple, Cracking, Deep conversion, None or idle]
+    rows:
+      - {c: USA, grades: [70, 15, 10, 5], plants: [5, 30, 65, 0], fit: mid, label: Partly,
+         note: "Refineries were built for heavy imports before shale. The US exports about 4 million barrels a day of light shale oil and imports about 6, mostly heavy from Canada."}
+      - {c: CAN, grades: [30, 5, 0, 65], plants: [10, 50, 40, 0], fit: mid, label: Partly,
+         note: "Too few cokers at home: most oil-sands crude goes by pipe to US refineries, while the east coast imports light crude."}
+      - {c: VEN, grades: [0, 5, 5, 90], plants: [10, 40, 10, 40], fit: bad, label: Mismatch,
+         note: "Very heavy crude and refineries that mostly stand idle. Venezuela imports thinner and petrol; its crude goes to China and US Gulf cokers."}
+      - {c: NGA, grades: [95, 5, 0, 0], plants: [0, 75, 0, 25], fit: good, label: Fits now,
+         note: "The crude suits almost any refinery, but the state refineries barely ran. Dangote (650,000 barrels a day, 2024) now refines it, and also buys US crude."}
+      - {c: MEX, grades: [15, 25, 0, 60], plants: [10, 55, 35, 0], fit: mid, label: Partly,
+         note: "Maya is heavy; older refineries without cokers turn much of it into fuel oil, and petrol is imported from the US."}
+      - {c: SAU, grades: [20, 10, 60, 10], plants: [20, 35, 45, 0], fit: good, label: Fits,
+         note: "New export refineries (SATORP, YASREF, Jazan) were built to run Arab Heavy."}
+      - {c: RUS, grades: [15, 5, 80, 0], plants: [35, 45, 20, 0], fit: mid, label: Partly,
+         note: "Many simple refineries make lots of fuel oil from Urals; diesel and fuel oil are exported."}
+      - {c: IND, grades: [5, 10, 60, 25], plants: [5, 35, 60, 0], fit: good, label: Fits,
+         note: "Little crude of its own, but Jamnagar and other big refineries can take almost any crude, so India buys the cheapest: Urals, Iraqi, Venezuelan."}
+      - {c: CHN, grades: [20, 30, 40, 10], plants: [5, 45, 50, 0], fit: good, label: Fits,
+         note: "Imports about 11 million barrels a day of every grade; small Shandong refineries take sanctioned Iranian and Venezuelan heavy oil."}
+      - {c: AUS, grades: [100, 0, 0, 0], plants: [0, 100, 0, 0], fit: mid, label: Partly,
+         note: "Mostly light condensate, exported. Only two refineries are left (Geelong, Lytton); they import crude from Asia, and about 90% of fuel is imported."}
+      - {c: NZL, grades: [100, 0, 0, 0], plants: [0, 0, 0, 100], fit: bad, label: No refinery,
+         note: "Taranaki crude is all exported. Marsden Point stopped refining in 2022, so all petrol, diesel and jet fuel are imported."}
+      - {c: NOR, grades: [45, 55, 0, 0], plants: [0, 100, 0, 0], fit: good, label: Fits,
+         note: "One refinery (Mongstad) for home use; almost all crude is exported to Europe."}
+      - {c: GBR, grades: [90, 10, 0, 0], plants: [0, 100, 0, 0], fit: mid, label: Partly,
+         note: "North Sea crude is mostly exported and refineries import other crude; Grangemouth stopped refining in 2025."}
+  buyers:
+    wcs:
+      - {name: "US Midwest (coking refineries)", share: 62}
+      - {name: "US Gulf Coast (coking refineries)", share: 25}
+      - {name: "China (by the Trans Mountain pipe since 2024)", share: 8}
+      - {name: "Canada's own refineries and upgraders", share: 5}
+    merey:
+      - {name: "China (small Shandong refiners)", share: 55}
+      - {name: "US Gulf Coast (Chevron, under licence)", share: 25}
+      - {name: "India (Jamnagar)", share: 12}
+      - {name: "Cuba and others", share: 8}
+    urals:
+      - {name: "India (Jamnagar, Vadinar)", share: 48}
+      - {name: China, share: 25}
+      - {name: Türkiye, share: 12}
+      - {name: "Russia's own refineries", share: 15}
+    wti:
+      - {name: US refineries, share: 60}
+      - {name: Europe, share: 15}
+      - {name: "South Korea, Japan, Taiwan", share: 13}
+      - {name: "China, India", share: 8}
+      - {name: "Nigeria (Dangote)", share: 4}
+    bonny:
+      - {name: "Europe (Spain, Netherlands)", share: 40}
+      - {name: India, share: 25}
+      - {name: "Nigeria (Dangote)", share: 25}
+      - {name: Others, share: 10}
+    taranaki:
+      - {name: Australia, share: 60}
+      - {name: "Asia (Singapore, South Korea)", share: 40}
+    arab_light:
+      - {name: "China, Japan, South Korea", share: 55}
+      - {name: India, share: 15}
+      - {name: "Saudi Arabia's own refineries", share: 20}
+      - {name: "Europe, US", share: 10}
+  sources: "Grades: company assay pages (Equinor, ExxonMobil, bp) and EIA, rounded; grades drift as fields age. Country and buyer shares: rough, from EIA country briefs, Kpler and Vortexa news, hand-checked."
