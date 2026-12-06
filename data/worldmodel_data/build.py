@@ -132,7 +132,8 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"Pollution and nature: {nat['zone_grids']} climate zone maps, "
                                               f"{nat['protected_areas']:,} protected areas, {nat['species_status']:,} "
                                               f"species by name, {nat['pest_presence']:,} pest records, "
-                                              f"{nat['farm_grids']:,} crop and farm animal grid bands"))
+                                              f"{nat['farm_grids']:,} crop and farm animal grid bands, "
+                                              f"{nat['land_grids']:,} land cover grid bands"))
                 net = network_tables.compute(con)
                 if any(net.values()):
                     checks.append(gates.Check("networks:loaded", "networks", "info",
@@ -269,7 +270,7 @@ def _load_sources(con: duckdb.DuckDBPyConnection, paths: Paths, manifests, cache
         con.executemany(f"INSERT INTO src.memberships ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
                         [[r.get(c) or None for c in cols] for r in rows])
         listed |= {r["group_id"] for r in rows}
-    inds = all_indicators(paths, latest.values())
+    inds = all_indicators(paths, latest.values(), manifests)
     con.execute(_create("indicators"))
     con.executemany(f"INSERT INTO src.indicators VALUES ({', '.join('?' * len(TABLES['indicators'].columns))})", [
         (i.id, i.name, i.description, "|".join(i.synonyms), i.domain, i.unit, i.decimals, i.frequency,
@@ -340,17 +341,28 @@ def accepted_shrinks(paths: Paths, manifests) -> set[str]:
             if isinstance(e, dict) and e.get("vintage") and latest.get(sid) == e["vintage"]}
 
 
-def all_indicators(paths: Paths, latest) -> list:
+def all_indicators(paths: Paths, latest, manifests=()) -> list:
     """The contract's indicators, then those the latest vintage of each source
     lists itself (indicators.json beside its observations), leaving out any whose
     source series the contract already covers. A listed indicator whose id is
     already known (the Factbook's population, say) adds its source to that one,
-    after the sources it has. Sources are taken in their default rank order."""
+    after the sources it has. Sources are taken in their default rank order.
+
+    Observations come from every vintage, so a series a source has since dropped
+    (World Bank WDI's marine protected areas, say) still has rows from its older
+    vintages: those indicators are then taken from the newest older vintage that
+    lists them, so their rows do not point at nothing."""
     inds = {i.id: i for i in catalogue.indicators().values()}
     mapped = {(s.source_id, s.series) for i in inds.values() for s in i.sources}
     rank = {k: v.default_rank for k, v in catalogue.sources().items()}
-    for m in sorted(latest, key=lambda m: (rank.get(m.source_id, 99), m.source_id)):
+    latest = list(latest)
+    now = {(m.source_id, m.vintage) for m in latest}
+    older = [m for m in reversed(list(manifests)) if (m.source_id, m.vintage) not in now]  # newest first
+    ranked = sorted(latest, key=lambda m: (rank.get(m.source_id, 99), m.source_id))
+    for old, m in [*((False, m) for m in ranked), *((True, m) for m in older)]:
         for i in catalogue.source_indicators(paths.vintages / m.source_id / m.vintage.replace("/", "_") / "indicators.json"):
+            if old and i.id in inds:
+                continue  # an older vintage only fills in ids nothing newer lists
             new = [s for s in i.sources if (s.source_id, s.series) not in mapped]
             if not new:
                 continue

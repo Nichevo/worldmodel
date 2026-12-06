@@ -282,3 +282,29 @@ def test_group_totals_may_pass_the_one_country_bound(home, monkeypatch):
                        "AND value > 3").fetchone()[0]
     assert over > 0
     assert not [c for c in result.checks if c.status == "fail"]
+
+
+def test_indicator_a_source_dropped_is_kept_from_its_older_vintage(tmp_path):
+    """Rows of every vintage go into the build, so an indicator that only an older vintage
+    lists must still be in the indicators table (else its rows point at nothing)."""
+    import json
+
+    from worldmodel_data.build import all_indicators
+    from worldmodel_data.vintage_store import Manifest
+
+    paths = Paths(tmp_path / "var")
+
+    def vintage(name: str, ids: list[str]) -> Manifest:
+        folder = paths.vintages / "world_bank_wdi" / name
+        folder.mkdir(parents=True)
+        (folder / "indicators.json").write_text(json.dumps([
+            {"id": i, "name": i.replace("_", " "), "description": "", "domain": "environment", "unit": "%",
+             "aggregation": {"method": "none"}, "bounds": [0, 100],
+             "sources": [{"source_id": "world_bank_wdi", "series": i.upper()}]} for i in ids]), encoding="utf-8")
+        return Manifest("world_bank_wdi", name, name, name, "", "", "")
+
+    old = vintage("v1", ["test_sea_share", "test_land_share"])
+    new = vintage("v2", ["test_land_share"])
+    got = {i.id: i for i in all_indicators(paths, [new], [old, new])}
+    assert "test_sea_share" in got and "test_land_share" in got
+    assert len(got["test_land_share"].sources) == 1
