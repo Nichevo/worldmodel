@@ -297,11 +297,56 @@ def polygons(feature: dict, z: int, x: int, y: int):
             holes.append(r)
     if shell is not None:
         polys.append(Polygon(to_m(shell), [to_m(h) for h in holes]))
-    good = [p if p.is_valid else p.buffer(0) for p in polys]
-    good = [p for p in good if not p.is_empty]
+    good = [g for p in polys for g in _areas(p)]
     if not good:
         return None
-    return good[0] if len(good) == 1 else MultiPolygon([g for p in good for g in getattr(p, "geoms", [p])])
+    return good[0] if len(good) == 1 else MultiPolygon(good)
+
+
+GRID = 0.01  # metres: shapes are snapped to this grid in every overlay, which keeps the overlays robust
+
+
+def _areas(g) -> list:
+    """The polygons of a geometry, made valid (map tiles hold self-touching and crossing rings)."""
+    import shapely
+
+    if g is None or g.is_empty:
+        return []
+    if not g.is_valid:
+        g = shapely.make_valid(g)
+    parts = getattr(g, "geoms", [g])
+    out = []
+    for p in parts:
+        if p.geom_type == "Polygon" and not p.is_empty and p.area > 0:
+            out.append(p)
+        elif p.geom_type in ("MultiPolygon", "GeometryCollection"):
+            out += _areas(p)
+    return out
+
+
+def _clean(g):
+    """A geometry as valid polygons only (or None)."""
+    from shapely.geometry import MultiPolygon
+
+    parts = _areas(g)
+    if not parts:
+        return None
+    return parts[0] if len(parts) == 1 else MultiPolygon(parts)
+
+
+def _overlay(op: str, a, b):
+    """a op b (intersection, difference, union) snapped to GRID; on a topology error both are made valid
+    and it is tried again, so one bad shape from the map cannot stop the whole table."""
+    import shapely
+
+    fn = getattr(shapely, op)
+    try:
+        return _clean(fn(a, b, grid_size=GRID))
+    except shapely.errors.GEOSException:
+        a, b = _clean(a), _clean(b)
+        if a is None or b is None:
+            return {"intersection": None, "difference": a, "union": a or b}[op]
+        return _clean(fn(a, b, grid_size=GRID))
 
 
 # ----------------------------------------------------------------------------- the map pieces
@@ -398,16 +443,16 @@ def read_pieces(area, z: int, fetch: Fetch | None = None, progress: Callable[[in
                 missing += 1
                 continue
             x, y, layers, tb = got
-            clip = area.intersection(tb)
-            if clip.is_empty:
+            clip = _overlay("intersection", area, tb)
+            if clip is None:
                 continue
             for name, feats in layers.items():
                 for f in feats:
                     g = polygons(f, z, x, y)
                     if g is None:
                         continue
-                    g = g.intersection(clip)
-                    if g.is_empty or g.area <= 0:
+                    g = _overlay("intersection", g, clip)
+                    if g is None or g.area <= 0:
                         continue
                     if name == "water":
                         water.append(g)
@@ -424,8 +469,11 @@ def _union(geoms):
 
     if not geoms:
         return None
-    u = shapely.union_all([shapely.set_precision(g, 0.01) for g in geoms])
-    return None if u.is_empty else u
+    try:
+        u = shapely.union_all(geoms, grid_size=GRID)
+    except shapely.errors.GEOSException:
+        u = shapely.union_all([c for g in geoms if (c := _clean(g)) is not None], grid_size=GRID)
+    return _clean(u)
 
 
 def tally(area, got: dict, biggest: int = 5) -> dict:
@@ -447,9 +495,9 @@ def tally(area, got: dict, biggest: int = 5) -> dict:
         if u is None:
             once = 0.0
         else:
-            rest = u if claimed is None else u.difference(claimed)
+            rest = u if claimed is None else _overlay("difference", u, claimed)
             once = true_km2(rest)
-            claimed = u if claimed is None else claimed.union(u)
+            claimed = u if claimed is None else _overlay("union", claimed, u)
         made: dict[str, float] = {}
         for g, c, _ in pieces:
             made[c or "other"] = made.get(c or "other", 0.0) + true_km2(g)
@@ -462,7 +510,7 @@ def tally(area, got: dict, biggest: int = 5) -> dict:
             if tree is not None:
                 best = 0.0
                 for i in tree.query(p):
-                    ov = named[i][0].intersection(p).area
+                    ov = true_km2(_overlay("intersection", named[i][0], p))
                     if ov > best:
                         best, nm = ov, named[i][1]
             lon, lat = unmerc(p.representative_point().x, p.representative_point().y)
@@ -755,11 +803,12 @@ def work_totals(q: Q | None, iso3: str, fetch: Fetch | None = None, progress=Non
     for f in (regions_fc or {}).get("features", []):
         if not f.get("geometry"):
             continue
-        rg = shapely.transform(shape(f["geometry"]), _to_merc)
-        if not rg.is_valid:
-            rg = rg.buffer(0)
-        sub = {"kinds": {k: [(g.intersection(rg), c, None) for g, c, _ in v if g.intersects(rg)] for k, v in got["kinds"].items()},
-               "water": [g.intersection(rg) for g in got["water"] if g.intersects(rg)]}
+        rg = _clean(shapely.transform(shape(f["geometry"]), _to_merc))
+        if rg is None:
+            continue
+        sub = {"kinds": {k: [(p, c, None) for g, c, _ in v if g.intersects(rg) and (p := _overlay("intersection", g, rg))]
+                         for k, v in got["kinds"].items()},
+               "water": [p for g in got["water"] if g.intersects(rg) and (p := _overlay("intersection", g, rg))]}
         sub["kinds"] = {k: [p for p in v if not p[0].is_empty] for k, v in sub["kinds"].items()}
         rt = tally(rg, sub, biggest=0)
         rt.pop("_unions")
