@@ -481,6 +481,19 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-color": cssVar("--series-2"), "circle-stroke-width": 1.4,
     }),
   },
+  refineries: {
+    legend: "Oil refinery, sized by crude capacity: gold simple, blue cracking, dark deep conversion (can run heavy, sour crude); hollow: closed or idle",
+    swatch: () => "#3b4a6b", dot: true,
+    paint: () => {
+      const kind = ["match", ["get", "kind"], "simple", "#c9a227", "cracking", "#6f8fb8", "deep", "#3b4a6b", "#868e96"] as unknown as ExpressionSpecification;
+      const open = ["==", ["coalesce", ["get", "status"], "running"], "running"] as unknown as ExpressionSpecification;
+      return {
+        "circle-color": ["case", open, kind, cssVar("--surface")] as ExpressionSpecification, "circle-opacity": 0.9,
+        "circle-stroke-color": ["case", open, cssVar("--surface"), kind] as ExpressionSpecification, "circle-stroke-width": ["case", open, 0.8, 1.6] as ExpressionSpecification,
+        "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "kbd"], 20]], 0, 2.5, 10, 4.5, 20, 8, 40, 15],
+      };
+    },
+  },
   heritage_sites: {
     legend: "World Heritage site (red ring: in danger)", swatch: () => cssVar("--series-3"), dot: true,
     paint: () => ({
@@ -840,6 +853,17 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "cable_landings") return `<b>${esc(p.name)}</b> (cable landing)`;
   if (layer === "lng_terminals") return `<b>${esc(p.name)}</b> (LNG ${esc(String(p.facility ?? "").toLowerCase() || "terminal")})`
     + `${p.status ? `<br/>${esc(p.status)}` : ""}${typeof p.capacity === "number" ? ` · ${p.capacity} Mt a year` : ""}`;
+  if (layer === "refineries") {
+    const kinds: Record<string, string> = { simple: "Simple refinery (needs light, sweet crude)", cracking: "Cracking refinery", deep: "Deep conversion (coker: takes heavy, sour crude)" };
+    const units = [["coking_kbd", "coker"], ["cracking_kbd", "cat cracker"], ["hydrocracking_kbd", "hydrocracker"]].filter(([k]) => typeof p[k] === "number")
+      .map(([k, n]) => `${n} ${num(p[k] as number)}`).join(", ");
+    const from = Array.isArray(p.imports_from) ? (p.imports_from as [string, number][]).map(([c, s]) => `${esc(c)} ${s}%`).join(", ") : "";
+    return `<b>${esc(p.name)}</b><br/>${esc(kinds[String(p.kind)] ?? p.kind)}${typeof p.kbd === "number" ? `, ${num(p.kbd)} thousand barrels a day` : ""}`
+      + `${p.status && p.status !== "running" ? `<br/><b>${p.status === "closed" ? `Closed${p.closed ? ` ${esc(p.closed)}` : ""}` : "Idle or barely running"}</b>` : ""}`
+      + `${units ? `<br/><span class="muted">Units (thousand barrels a day): ${units}</span>` : ""}`
+      + `${typeof p.imports_api === "number" ? `<br/>Crude imported${p.imports_year ? ` in ${esc(p.imports_year)}` : ""}: ${num(p.imports_kbd as number)} thousand barrels a day, ${p.imports_api}° API, ${p.imports_sulfur}% sulfur${from ? `<br/>From ${from}` : ""}` : ""}`
+      + `${p.note ? `<br/>${esc(p.note)}` : ""}${p.placed === "town" ? `<br/><span class="muted">Placed at its town's centre</span>` : ""}`;
+  }
   if (layer === "heritage_sites") return `<b>${esc(p.name)}</b><br/>World Heritage (${esc(p.type)}), ${esc(p.year)}${p.danger ? "<br/><b>In danger</b>" : ""}`;
   if (layer === "visited_sites") return `<b>${esc(p.name)}</b><br/>${num(p.visitors)} visitors${p.year ? ` (${esc(p.year)})` : ""}`;
   if (layer === "live_planes") return `<b>${esc(p.callsign ?? p.id)}</b>${p.airline ? ` ${esc(p.airline)}` : ""} (${esc(p.country)})${typeof p.altitude_m === "number" ? `<br/>${num(p.altitude_m)} m` : ""}`

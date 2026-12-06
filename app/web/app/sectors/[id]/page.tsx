@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import LandCard from "@/components/LandCard";
+import SectorGrades from "@/components/SectorGrades";
 import SectorRoutes from "@/components/SectorRoutes";
 import { Connected, PriceParts, StartHere, WhatIf } from "@/components/SectorExplain";
 import CountryChoice from "@/components/CountryChoice";
@@ -38,7 +39,8 @@ function Chain({ d, stage, pick }: { d: SectorDetail; stage: string; pick: (id: 
         <span key={st.id} className="sector-flow-step">
           {i ? <span className="sector-arrow" aria-hidden>→</span> : null}
           <button role="tab" aria-selected={st.id === stage} className={st.id === stage ? "on" : ""} onClick={() => pick(st.id)}>
-            <b>{st.name}{(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <span className="route-tag">{r.tag ?? `${r.list.length} ways to ${r.verb ?? "make"} it`}</span> : null; })()}</b>
+            <b>{st.name}{(() => { const r = d.routes.find((x) => x.at === st.id); return r ? <span className="route-tag">{r.tag ?? `${r.list.length} ways to ${r.verb ?? "make"} it`}</span> : null; })()}
+              {d.grades.some((g) => g.at === st.id) ? <span className="route-tag">{d.grades.find((g) => g.at === st.id)!.grades.length} grades</span> : null}</b>
             <span className="small ink-2">
               {st.production?.rows[0] ? `${st.production.rows[0].name} makes ${Math.round(st.production.rows[0].share ?? 0)}%` : ""}
               {st.production?.rows[0] && st.exports?.rows[0] ? " · " : ""}
@@ -290,7 +292,7 @@ function SectorPage() {
         <h1>{d.name}</h1> <Help note="sectors" />
       </div>
       <nav className="sx-jump small" aria-label="On this page">
-        {[["start", "Start here", !!d.explain], ["how", "How it's made", d.routes.length > 0], ["price", "What's in the price", !!d.explain?.price],
+        {[["start", "Start here", !!d.explain], ["how", "How it's made", d.routes.length > 0], ["grades", "Grades", d.grades.some((g) => g.at === st.id)], ["price", "What's in the price", !!d.explain?.price],
           ["connected", "Connected sectors", !!(d.explain && (d.explain.needs.length || d.explain.into.length))], ["whatif", "What if", !!d.explain?.whatif.length],
           ["trade", "Trade and makers", true], ["prices", "Prices", d.prices.length > 0], ["companies", "Companies", d.companies.length > 0]]
           .filter(([, , on]) => on).map(([id, label]) => <a key={id as string} href={`#${id}`}>{label}</a>)}
@@ -313,7 +315,8 @@ function SectorPage() {
       <div id="how" className="sx-anchor" />
       {(() => {
         const r = d.routes.find((x) => x.at === st.id);
-        if (r) return <SectorRoutes key={`routes:${r.key}`} r={r} sector={d.name} country={country} />;
+        const toGrades = (at: string) => { setStage(at); sync({ stage: at }); setTimeout(() => document.getElementById("grades")?.scrollIntoView({ behavior: "smooth" }), 50); };
+        if (r) return <SectorRoutes key={`routes:${r.key}`} r={r} sector={d.name} country={country} toGrades={toGrades} />;
         // The route cards live on one stage each; point to them from the other stages so they aren't missed.
         const elsewhere = d.routes.filter((x, i) => d.routes.findIndex((y) => y.at === x.at) === i && d.stages.some((s) => s.id === x.at));
         return elsewhere.length ? (
@@ -324,6 +327,17 @@ function SectorPage() {
               return <button key={x.key} className="chip" onClick={() => { setStage(at.id); sync({ stage: at.id }); }}>
                 {at.name}: {x.tag ?? `${x.list.length} ways to ${x.verb ?? "make"} it`} →</button>;
             })}
+          </div>
+        ) : null;
+      })()}
+      {d.grades.filter((g) => g.at === st.id).map((g) => <SectorGrades key={`grades:${g.key}`} g={g} sector={d.name} country={country} />)}
+      {(() => {
+        const elsewhere = d.grades.filter((g) => g.at !== st.id && d.stages.some((s) => s.id === g.at));
+        return elsewhere.length && !d.routes.some((x) => x.at === st.id) ? (
+          <div className="card route-jump">
+            <span className="ink-2">Grades:</span>
+            {elsewhere.map((g) => { const at = d.stages.find((s) => s.id === g.at)!;
+              return <button key={g.key} className="chip" onClick={() => { setStage(at.id); sync({ stage: at.id }); }}>{at.name}: {g.title.toLowerCase()} →</button>; })}
           </div>
         ) : null;
       })()}

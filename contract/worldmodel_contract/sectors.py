@@ -311,6 +311,139 @@ def _validate_routes() -> list[str]:
     return problems
 
 
+# Grades and the plants that can use them (sector_grades.yaml), keyed like the route sets.
+FITS = ("good", "mid", "bad")
+
+
+@lru_cache
+def _grades() -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for key, g in (catalogue._yaml("sector_grades.yaml") or {}).items():
+        out.setdefault(str(key).split("/")[0], []).append({**g, "key": str(key)})
+    return out
+
+
+def in_box(g: dict, box: dict) -> bool:
+    """Whether a grade lies inside a plant's box (a one-axis set has no y)."""
+    x0, x1 = box["x"]
+    if not x0 <= g["x"] <= x1:
+        return False
+    if "y" in box and g.get("y") is not None:
+        y0, y1 = box["y"]
+        return y0 <= g["y"] <= y1
+    return True
+
+
+def grades(sector_id: str) -> list[dict]:
+    """A sector's grade sets: the named grades of its raw material and the kinds of plant that
+    can use each (each plant lists the grade ids inside its box)."""
+    out = []
+    for g in _grades().get(sector_id, []):
+        plants = [{**p, "takes": [x["id"] for x in g["grades"] if in_box(x, p["box"])]} for p in g.get("plants", [])]
+        out.append({**g, "plants": plants})
+    return out
+
+
+def grade_sectors() -> list[str]:
+    return list(_grades())
+
+
+def _validate_grades() -> list[str]:
+    problems = []
+    ents = catalogue.entities()
+    for sid, sets in _grades().items():
+        s = sector(sid)
+        if s is None:
+            problems.append(f"sector grades: {sid} is not a sector")
+            continue
+        stages = {st["id"] for st in s["stages"]}
+        route_ids = {m["id"] for r in _routes().get(sid, []) for m in r.get("list", [])}
+        for g in sets:
+            name = g["key"]
+            if g.get("at") not in stages:
+                problems.append(f"sector grades: {name} stage {g.get('at')} unknown")
+            if not g.get("title") or not g.get("summary") or "x" not in g:
+                problems.append(f"sector grades: {name} needs title, summary and x")
+                continue
+            axes = [a for a in ("x", "y") if a in g]
+            for a in axes:
+                ax = g[a]
+                if not ax.get("name") or not isinstance(ax.get("min"), (int, float)) or not isinstance(ax.get("max"), (int, float)) or ax["min"] >= ax["max"]:
+                    problems.append(f"sector grades: {name} axis {a} needs name and min < max")
+            classes = {c["id"] for c in g.get("classes", [])}
+            if not 1 <= len(classes) <= 4 or any(c.get("colour") not in (1, 2, 3, 4) for c in g.get("classes", [])):
+                problems.append(f"sector grades: {name} needs 1 to 4 classes with colour 1 to 4")
+            ids = set()
+            for x in g.get("grades", []):
+                gid = x.get("id")
+                if gid in ids:
+                    problems.append(f"sector grades: {name} grade {gid} twice")
+                ids.add(gid)
+                if x.get("cls") not in classes:
+                    problems.append(f"sector grades: {name} grade {gid} class {x.get('cls')} unknown")
+                for a in axes:
+                    v = x.get(a)
+                    if not isinstance(v, (int, float)) or not g[a]["min"] <= v <= g[a]["max"]:
+                        problems.append(f"sector grades: {name} grade {gid} {a} must be a number on the axis")
+                for c in x.get("where", []):
+                    if c not in ents:
+                        problems.append(f"sector grades: {name} grade {gid} country {c} unknown")
+                extra = set(x) - {"id", "name", "where", "x", "y", "size", "cls", "note", "year"}
+                if extra:
+                    problems.append(f"sector grades: {name} grade {gid} has unknown parts {sorted(extra)} (quote text with commas)")
+            for p in g.get("plants", []):
+                box = p.get("box") or {}
+                if any(not (isinstance(box.get(a), list) and len(box[a]) == 2) for a in axes):
+                    problems.append(f"sector grades: {name} plant {p.get('id')} box needs [lo, hi] for {', '.join(axes)}")
+                if p.get("route") and p["route"] not in route_ids:
+                    problems.append(f"sector grades: {name} plant {p.get('id')} route {p['route']} not in {sid}'s route sets")
+                extra = set(p) - {"id", "name", "route", "box", "why", "wasteful"}
+                if extra:
+                    problems.append(f"sector grades: {name} plant {p.get('id')} has unknown parts {sorted(extra)} (quote text with commas)")
+            cs = g.get("countries")
+            if cs:
+                ng, npl = len(cs.get("grade_parts", [])), len(cs.get("plant_parts", []))
+                for row in cs.get("rows", []):
+                    if row.get("c") not in ents:
+                        problems.append(f"sector grades: {name} country {row.get('c')} unknown")
+                    if len(row.get("grades", [])) != ng or abs(sum(row.get("grades", [])) - 100) > 1:
+                        problems.append(f"sector grades: {name} country {row.get('c')} grades must have {ng} parts adding to 100")
+                    if len(row.get("plants", [])) != npl or abs(sum(row.get("plants", [])) - 100) > 1:
+                        problems.append(f"sector grades: {name} country {row.get('c')} plants must have {npl} parts adding to 100")
+                    if row.get("fit") not in FITS:
+                        problems.append(f"sector grades: {name} country {row.get('c')} fit must be one of {FITS}")
+            for gid, rows in (g.get("buyers") or {}).items():
+                if gid not in ids:
+                    problems.append(f"sector grades: {name} buyers for unknown grade {gid}")
+                if any(set(r) - {"name", "share"} for r in rows):
+                    problems.append(f"sector grades: {name} buyers of {gid} have unknown parts (quote text with commas)")
+    return problems
+
+
+def refineries() -> list[dict]:
+    """Refineries outside the US, hand-checked (refineries.yaml)."""
+    return list((catalogue._yaml("refineries.yaml") or {}).get("refineries", []))
+
+
+REFINERY_KINDS = ("simple", "cracking", "deep")
+
+
+def _validate_refineries() -> list[str]:
+    problems = []
+    ents = catalogue.entities()
+    for r in refineries():
+        n = r.get("name")
+        if r.get("c") not in ents:
+            problems.append(f"refineries: {n} country {r.get('c')} unknown")
+        if r.get("kind") not in REFINERY_KINDS or r.get("status") not in ("running", "idle", "closed"):
+            problems.append(f"refineries: {n} kind or status unknown")
+        if not (-90 <= r.get("lat", 99) <= 90 and -180 <= r.get("lon", 999) <= 180):
+            problems.append(f"refineries: {n} lat/lon out of range")
+        if r.get("status") == "closed" and not r.get("closed"):
+            problems.append(f"refineries: {n} closed needs the year")
+    return problems
+
+
 MINERAL_GROUPS = ("metals", "battery", "chemicals", "fertilizer", "energy")
 LEADER_WORDS = {"mine": "mine output", "smelter": "smelter output", "refinery": "refinery output", "plant": "plant output"}
 

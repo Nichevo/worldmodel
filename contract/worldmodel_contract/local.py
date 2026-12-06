@@ -184,7 +184,7 @@ SETTINGS: dict[str, object] = {
     "sea_borders_fetch": True,           # Marine Regions economic zone lines (twice a year) and VATSIM flight region outlines (every three months)
     "undersea_names_fetch": True,        # GEBCO gazetteer of undersea feature names (seamounts, ridges, trenches; about 2 MB twice a year)
     "timezones_fetch": True,             # time zone outlines (timezone-boundary-builder, about 50 MB twice a year)
-    "power_fetch": True,                 # WRI power plants (a 10 MB file twice a year) and gridfinder power lines (700 MB once)
+    "power_fetch": True,                 # WRI power plants (a 10 MB file twice a year) and gridfinder power lines (700 MB once), EIA refineries (a few MB every three months)
     "power_sites_fetch": True,           # power plant grounds from OpenStreetMap (Overpass, 40 squares a month, ten seconds apart)
     "datacentres_fetch": True,           # data centres from OpenStreetMap (one Overpass query a year)
     "energy_flows_fetch": True,          # UN energy statistics for every country (about 100 MB, every three months) and Eurostat power trade

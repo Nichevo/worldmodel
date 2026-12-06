@@ -1,0 +1,86 @@
+# Oil refineries outside the United States for the Refineries map layer (the US ones come from
+# EIA's Refinery Capacity Report, with their real units). A starting list of the biggest and of
+# the ones that matter to New Zealand and Australia, checked by hand from company pages and news.
+#   name, c (ISO3), lat, lon (approximate: the site, to within a few km), kbd (crude capacity,
+#   thousand barrels a day), kind simple|cracking|deep (as on the Oil sector's "Ways of refining
+#   oil" card), status running|idle|closed, closed (year it stopped refining), note
+refineries:
+  # New Zealand, Australia and the Pacific
+  - {name: Marsden Point, c: NZL, lat: -35.84, lon: 174.50, kbd: 135, kind: cracking, status: closed, closed: 2022,
+     note: "New Zealand's only refinery (hydrocracker, ran mostly Middle East and Asian crude). Now an import terminal."}
+  - {name: Geelong (Viva Energy), c: AUS, lat: -38.09, lon: 144.37, kbd: 120, kind: cracking, status: running,
+     note: "One of Australia's two refineries left; government fuel-security payments keep it running."}
+  - {name: Lytton (Ampol), c: AUS, lat: -27.42, lon: 153.15, kbd: 109, kind: cracking, status: running,
+     note: "Brisbane; imports crude mostly from Asia and the Middle East."}
+  - {name: Kwinana (BP), c: AUS, lat: -32.21, lon: 115.77, kbd: 146, kind: cracking, status: closed, closed: 2021, note: Now an import terminal.}
+  - {name: Altona (ExxonMobil), c: AUS, lat: -37.86, lon: 144.82, kbd: 90, kind: cracking, status: closed, closed: 2021, note: "Ran Bass Strait crude until it ran low."}
+  - {name: Kurnell (Caltex), c: AUS, lat: -34.02, lon: 151.20, kbd: 135, kind: cracking, status: closed, closed: 2014}
+  - {name: Clyde (Shell), c: AUS, lat: -33.83, lon: 151.02, kbd: 79, kind: cracking, status: closed, closed: 2012}
+  - {name: Napa Napa (Puma), c: PNG, lat: -9.47, lon: 147.08, kbd: 32, kind: simple, status: running, note: Runs light local crude.}
+  # Asia
+  - {name: Jamnagar (Reliance), c: IND, lat: 22.35, lon: 69.85, kbd: 1400, kind: deep, status: running,
+     note: "The world's biggest refining site; can run almost any crude, so it buys the cheapest heavy and sour grades."}
+  - {name: Vadinar (Nayara), c: IND, lat: 22.42, lon: 69.68, kbd: 400, kind: deep, status: running, note: "Part-owned by Rosneft; runs much Russian Urals."}
+  - {name: Paradip (IndianOil), c: IND, lat: 20.25, lon: 86.60, kbd: 300, kind: deep, status: running}
+  - {name: Kochi (BPCL), c: IND, lat: 9.98, lon: 76.28, kbd: 310, kind: cracking, status: running}
+  - {name: Ulsan (SK Energy), c: KOR, lat: 35.48, lon: 129.38, kbd: 840, kind: deep, status: running}
+  - {name: Yeosu (GS Caltex), c: KOR, lat: 34.85, lon: 127.70, kbd: 800, kind: deep, status: running}
+  - {name: Onsan (S-Oil), c: KOR, lat: 35.42, lon: 129.35, kbd: 669, kind: deep, status: running, note: Majority-owned by Saudi Aramco.}
+  - {name: Mizushima (ENEOS), c: JPN, lat: 34.50, lon: 133.73, kbd: 320, kind: cracking, status: running}
+  - {name: Mailiao (Formosa), c: TWN, lat: 23.78, lon: 120.18, kbd: 540, kind: deep, status: running}
+  - {name: Zhoushan (Zhejiang Petrochemical), c: CHN, lat: 30.00, lon: 122.10, kbd: 800, kind: deep, status: running, note: Built mainly to make plastics feedstocks.}
+  - {name: Changxing Island (Hengli), c: CHN, lat: 39.55, lon: 121.48, kbd: 400, kind: deep, status: running}
+  - {name: Zhenhai (Sinopec), c: CHN, lat: 29.97, lon: 121.70, kbd: 540, kind: deep, status: running}
+  - {name: Shandong small refiners (teapots), c: CHN, lat: 37.45, lon: 118.50, kbd: 3500, kind: cracking, status: running,
+     note: "About 40 independent refineries around Dongying; the main buyers of sanctioned Iranian and Venezuelan crude, often labelled as bitumen blend."}
+  - {name: Jurong Island (ExxonMobil), c: SGP, lat: 1.26, lon: 103.69, kbd: 592, kind: cracking, status: running, note: "A big supplier of New Zealand's fuel."}
+  - {name: Bukom (Shell, now Chandra Asri), c: SGP, lat: 1.23, lon: 103.77, kbd: 237, kind: cracking, status: running}
+  - {name: Pengerang (Petronas), c: MYS, lat: 1.37, lon: 104.13, kbd: 300, kind: cracking, status: running}
+  - {name: Cilacap (Pertamina), c: IDN, lat: -7.70, lon: 109.00, kbd: 348, kind: cracking, status: running}
+  - {name: Balikpapan (Pertamina), c: IDN, lat: -1.25, lon: 116.82, kbd: 360, kind: cracking, status: running}
+  - {name: Sriracha (Thai Oil), c: THA, lat: 13.12, lon: 100.90, kbd: 275, kind: cracking, status: running}
+  - {name: Bataan (Petron), c: PHL, lat: 14.50, lon: 120.62, kbd: 180, kind: cracking, status: running}
+  # Middle East
+  - {name: Ras Tanura (Aramco), c: SAU, lat: 26.64, lon: 50.16, kbd: 550, kind: simple, status: running}
+  - {name: Jubail (SATORP), c: SAU, lat: 27.00, lon: 49.60, kbd: 460, kind: deep, status: running, note: Built to run Arab Heavy.}
+  - {name: Yanbu (YASREF), c: SAU, lat: 23.97, lon: 38.25, kbd: 400, kind: deep, status: running, note: Built to run Arab Heavy.}
+  - {name: Jazan (Aramco), c: SAU, lat: 16.75, lon: 42.70, kbd: 400, kind: deep, status: running}
+  - {name: Al-Zour (KIPIC), c: KWT, lat: 28.70, lon: 48.37, kbd: 615, kind: deep, status: running}
+  - {name: Ruwais (ADNOC), c: ARE, lat: 24.10, lon: 52.73, kbd: 922, kind: cracking, status: running}
+  - {name: Abadan, c: IRN, lat: 30.34, lon: 48.29, kbd: 400, kind: simple, status: running}
+  - {name: Persian Gulf Star, c: IRN, lat: 27.15, lon: 56.08, kbd: 480, kind: simple, status: running, note: Splits light condensate into petrol.}
+  - {name: Karbala, c: IRQ, lat: 32.50, lon: 44.10, kbd: 140, kind: cracking, status: running}
+  # Africa
+  - {name: Lekki (Dangote), c: NGA, lat: 6.44, lon: 4.08, kbd: 650, kind: cracking, status: running,
+     note: "Opened 2024; built for light, sweet Nigerian crude and also buys US WTI."}
+  - {name: Port Harcourt, c: NGA, lat: 4.77, lon: 7.13, kbd: 210, kind: cracking, status: idle, note: "State refinery; barely ran for years despite repeated rebuilds."}
+  - {name: Warri, c: NGA, lat: 5.50, lon: 5.73, kbd: 125, kind: cracking, status: idle}
+  - {name: Kaduna, c: NGA, lat: 10.45, lon: 7.42, kbd: 110, kind: cracking, status: idle}
+  - {name: Natref, c: ZAF, lat: -26.66, lon: 27.83, kbd: 108, kind: cracking, status: running}
+  - {name: Sapref, c: ZAF, lat: -29.93, lon: 31.02, kbd: 180, kind: cracking, status: closed, closed: 2022}
+  # Europe
+  - {name: Pernis (Shell), c: NLD, lat: 51.88, lon: 4.38, kbd: 400, kind: cracking, status: running}
+  - {name: Antwerp (ExxonMobil), c: BEL, lat: 51.29, lon: 4.33, kbd: 300, kind: deep, status: running, note: Added a coker in 2023.}
+  - {name: Schwedt (PCK), c: DEU, lat: 53.07, lon: 14.27, kbd: 220, kind: cracking, status: running,
+     note: "Built for Russian Urals by the Druzhba pipe; since 2023 it runs Kazakh and seaborne crude instead."}
+  - {name: Leuna (TotalEnergies), c: DEU, lat: 51.29, lon: 12.03, kbd: 240, kind: cracking, status: running}
+  - {name: Mongstad (Equinor), c: NOR, lat: 60.82, lon: 5.03, kbd: 200, kind: cracking, status: running}
+  - {name: Fawley (ExxonMobil), c: GBR, lat: 50.83, lon: -1.34, kbd: 270, kind: cracking, status: running}
+  - {name: Pembroke (Valero), c: GBR, lat: 51.68, lon: -5.03, kbd: 270, kind: cracking, status: running}
+  - {name: Grangemouth, c: GBR, lat: 56.02, lon: -3.69, kbd: 150, kind: cracking, status: closed, closed: 2025, note: Now an import terminal.}
+  - {name: Cartagena (Repsol), c: ESP, lat: 37.58, lon: -0.98, kbd: 220, kind: deep, status: running}
+  - {name: Sarroch (Saras), c: ITA, lat: 39.08, lon: 9.02, kbd: 300, kind: deep, status: running}
+  - {name: Omsk (Gazprom Neft), c: RUS, lat: 55.07, lon: 73.23, kbd: 420, kind: cracking, status: running}
+  - {name: Kirishi (Surgutneftegas), c: RUS, lat: 59.48, lon: 32.05, kbd: 400, kind: cracking, status: running}
+  - {name: Tuapse (Rosneft), c: RUS, lat: 44.10, lon: 39.08, kbd: 240, kind: simple, status: running, note: Makes mostly fuel oil and diesel for export.}
+  - {name: Atyrau, c: KAZ, lat: 47.10, lon: 51.90, kbd: 110, kind: cracking, status: running}
+  # The Americas (outside the US)
+  - {name: Saint John (Irving), c: CAN, lat: 45.26, lon: -66.02, kbd: 320, kind: cracking, status: running, note: "Canada's biggest; imports light crude by sea."}
+  - {name: Strathcona (Imperial), c: CAN, lat: 53.58, lon: -113.37, kbd: 190, kind: cracking, status: running}
+  - {name: Dos Bocas (Olmeca), c: MEX, lat: 18.40, lon: -93.17, kbd: 340, kind: deep, status: running}
+  - {name: Salina Cruz (Pemex), c: MEX, lat: 16.18, lon: -95.20, kbd: 330, kind: cracking, status: running}
+  - {name: Tula (Pemex), c: MEX, lat: 20.05, lon: -99.32, kbd: 315, kind: cracking, status: running}
+  - {name: Cadereyta (Pemex), c: MEX, lat: 25.58, lon: -99.98, kbd: 275, kind: deep, status: running}
+  - {name: Paraguaná (PDVSA), c: VEN, lat: 11.75, lon: -70.20, kbd: 955, kind: cracking, status: idle, note: "Once among the world's biggest; runs at a small part of capacity."}
+  - {name: Puerto La Cruz (PDVSA), c: VEN, lat: 10.20, lon: -64.63, kbd: 187, kind: cracking, status: idle}
+  - {name: REPLAN (Petrobras), c: BRA, lat: -22.72, lon: -47.13, kbd: 434, kind: deep, status: running}

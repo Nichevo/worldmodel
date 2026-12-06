@@ -166,8 +166,19 @@ function StepPanel({ rt, si }: { rt: ProcessRoute; si: number }) {
   );
 }
 
-function Compare({ r, numbers }: { r: Routes; numbers: boolean }) {
+function Takes({ t, toGrades, short }: { t: NonNullable<ProcessRoute["takes"]>; toGrades?: (stage: string) => void; short?: boolean }) {
+  const shown = short ? t.grades.slice(0, 4) : t.grades;
+  return (
+    <span className="route-takes" title={t.why}>
+      <b>{t.grades.length} of {t.of}</b> named {t.noun} grades{shown.length ? `: ${shown.join(", ")}${t.grades.length > shown.length ? "…" : ""}` : ""}
+      {toGrades ? <> <button className="link" onClick={() => toGrades(t.at)}>See the grades</button></> : null}
+    </span>
+  );
+}
+
+function Compare({ r, numbers, toGrades }: { r: Routes; numbers: boolean; toGrades?: (stage: string) => void }) {
   const facts = Object.entries(r.fact_names).filter(([k]) => r.list.some((rt) => rt.facts?.[k]));
+  const takes = r.list.find((rt) => rt.takes)?.takes;
   return (
     <div className="card">
       <h3>What each route needs</h3>
@@ -185,6 +196,10 @@ function Compare({ r, numbers }: { r: Routes; numbers: boolean }) {
             {facts.map(([k, label]) => (
               <tr key={k}><td className="need">{label}</td>{r.list.map((rt) => <td key={rt.id}>{rt.facts?.[k] ?? "–"}</td>)}</tr>
             ))}
+            {takes ? (
+              <tr><td className="need">Named {takes.noun} grades it can run</td>
+                {r.list.map((rt) => <td key={rt.id}>{rt.takes ? <Takes t={rt.takes} toGrades={toGrades} short /> : "–"}</td>)}</tr>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -193,12 +208,13 @@ function Compare({ r, numbers }: { r: Routes; numbers: boolean }) {
   );
 }
 
-function RouteCard({ rt, i, r, numbers }: { rt: ProcessRoute; i: number; r: Routes; numbers: boolean }) {
+function RouteCard({ rt, i, r, numbers, toGrades }: { rt: ProcessRoute; i: number; r: Routes; numbers: boolean; toGrades?: (stage: string) => void }) {
   return (
     <div className="card route-card" style={{ ["--c" as string]: colourOf(rt) }}>
       <h3>{i + 1} · {rt.name} {rt.aka ? <span className="muted small">({rt.aka})</span> : null}</h3>
       <p className="small ink-2 route-line">{rt.line}</p>
       {rt.share ? <><div className="route-share">{rt.share}</div><div className="small muted">{rt.share_of}</div></> : null}
+      {rt.takes ? <div className="route-takes-box small"><b>Which {rt.takes.noun} it can run</b><br />{rt.takes.why}<br /><Takes t={rt.takes} toGrades={toGrades} /></div> : null}
       <h4>Needs, per {r.per}</h4>
       {Object.entries(r.needs).map(([k, label]) => {
         const n = rt.needs[k];
@@ -393,7 +409,7 @@ function Countries({ c, country }: { c: NonNullable<Routes["countries"]>; countr
   );
 }
 
-export default function SectorRoutes({ r, sector, country = "NZL" }: { r: Routes; sector: string; country?: string }) {
+export default function SectorRoutes({ r, sector, country = "NZL", toGrades }: { r: Routes; sector: string; country?: string; toGrades?: (stage: string) => void }) {
   const [view, setView] = useState<View>("map");
   const [numbers, setNumbers] = useState(false);
   const [sel, setSel] = useState<[number, number]>(() => {
@@ -452,11 +468,11 @@ export default function SectorRoutes({ r, sector, country = "NZL" }: { r: Routes
             {r.links?.length ? <span><i className="dash" />dashed: one route feeds another</span> : null}
           </div>
           <StepPanel rt={r.list[ri]} si={si} />
-          <Compare r={r} numbers={numbers} />
+          <Compare r={r} numbers={numbers} toGrades={toGrades} />
         </>
       ) : (
         <div className="route-cards">
-          {r.list.map((rt, i) => <RouteCard key={rt.id} rt={rt} i={i} r={r} numbers={numbers} />)}
+          {r.list.map((rt, i) => <RouteCard key={rt.id} rt={rt} i={i} r={r} numbers={numbers} toGrades={toGrades} />)}
         </div>
       )}
       {r.before ? <Before b={r.before} /> : null}

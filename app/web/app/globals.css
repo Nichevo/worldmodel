@@ -2463,3 +2463,36 @@ a.sx-node:hover { border-color: var(--accent); }
 .leader-big.pick { color: var(--lead-pick); }
 .leader-big.other { color: var(--lead-other); }
 .leader-what, .leader-next, .leader-then { font-size: 0.74rem; line-height: 1.3; }
+
+/* Grades and who can use them (SectorGrades) */
+.grade-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .grade-wrap { grid-template-columns: 1fr; } }
+.grade-chart { width: 100%; max-width: 760px; height: auto; display: block; }
+.grade-chart text { fill: var(--ink-2); font-size: 12px; }
+.grade-chart .ax { stroke: var(--border); }
+.grade-chart .cut { stroke: var(--muted); stroke-dasharray: 4 4; }
+.grade-chart .cut-label { fill: var(--muted); }
+.grade-chart .grade-zone { fill: var(--accent); opacity: 0.12; stroke: var(--accent); stroke-width: 1.5; }
+.grade-dot { cursor: pointer; outline: none; }
+.grade-dot circle { stroke: var(--surface); stroke-width: 1.5; }
+.grade-dot.dim { opacity: 0.18; }
+.grade-dot.on circle { stroke: var(--ink); stroke-width: 2.5; }
+.grade-cargo { stroke: var(--surface); stroke-width: 1; opacity: 0.85; cursor: pointer; }
+.grade-cargo.on { stroke: var(--ink); stroke-width: 2; opacity: 1; }
+.grade-side { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-2, var(--bg)); min-height: 220px; }
+.grade-side h3 { margin: 2px 0 4px; }
+.grade-side p { margin: 6px 0; }
+.fit { display: inline-block; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.fit.good { background: color-mix(in srgb, var(--good, #18794e) 15%, transparent); color: var(--good, #18794e); }
+.fit.mid { background: color-mix(in srgb, var(--warn, #b7791f) 18%, transparent); color: var(--warn, #b7791f); }
+.fit.bad { background: color-mix(in srgb, var(--div-neg-3, #c92a2a) 15%, transparent); color: var(--div-neg-3, #c92a2a); }
+.grade-split { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--border); min-width: 120px; }
+.grade-split i { display: block; height: 100%; }
+.grade-table td { vertical-align: middle; }
+.grade-who { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 800px) { .grade-who { grid-template-columns: 1fr; } }
+.grade-krow { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.grade-krow .nm { min-width: 130px; font-weight: 600; }
+.grade-brow { display: grid; grid-template-columns: minmax(120px, 1fr) 1fr 40px; gap: 8px; align-items: center; padding: 3px 0; }
+.grade-brow .bar i { display: block; height: 11px; border-radius: 3px; background: var(--series-1); }
+.route-takes-box { border-left: 3px solid var(--c); padding: 4px 8px; margin: 8px 0; background: var(--surface-2, transparent); }

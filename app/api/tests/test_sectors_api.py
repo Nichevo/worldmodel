@@ -2,6 +2,7 @@
 added: the list, one sector's rankings, concentration, routes, reliance and prices,
 the cars and EV battery extras, and one country's trade by chapter."""
 
+import json
 import shutil
 from datetime import date
 
@@ -91,6 +92,18 @@ def add_sector_rows(path):
         con.execute("INSERT INTO indicator_sources BY NAME SELECT ? AS indicator_id, ? AS source_id, ? AS series, 1.0 AS scale, 1 AS rank",
                     [i, src, i])
     con.execute("INSERT INTO indicator_sources BY NAME SELECT 'sp_bauxite' AS indicator_id, 'wmd' AS source_id, 'sp_bauxite' AS series, 1.0 AS scale, 2 AS rank")
+    refs = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-87.5, 41.7]},
+             "properties": {"name": "Whiting (BP)", "country": "USA", "state": "Indiana", "kind": "deep", "kbd": 435, "imports_kbd": 336,
+                            "imports_api": 23.8, "imports_sulfur": 3.24, "imports_from": [["Canada", 98]], "imports_year": 2025}},
+            {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-74.2, 40.6]},
+             "properties": {"name": "Linden (Phillips 66)", "country": "USA", "kind": "cracking", "kbd": 275, "imports_kbd": 218,
+                            "imports_api": 35.0, "imports_sulfur": 0.34, "imports_from": [["Nigeria", 60]], "imports_year": 2025}},
+            {"type": "Feature", "geometry": {"type": "Point", "coordinates": [174.5, -35.8]},
+             "properties": {"name": "Marsden Point", "country": "NZL", "kind": "cracking", "status": "closed"}}]
+    con.execute("DELETE FROM layers WHERE layer_id = 'refineries'")
+    con.execute("INSERT INTO layers BY NAME SELECT 'refineries' AS layer_id, 'Oil refineries' AS name, '' AS description, 'point' AS kind, "
+                "'eia_refineries' AS source_id, 't' AS vintage, 3 AS feature_count, ? AS geojson",
+                [json.dumps({"type": "FeatureCollection", "features": refs})])
     con.close()
 
 
@@ -393,3 +406,22 @@ def test_who_uses_which_way_from_data(monkeypatch):
     assert all(sum(r["split"]) == 100 for r in got["rows"])
     # nothing newer than the hand rows: they stay
     assert s._split_from_data(lambda *a: [], {**c, "year": 2027}) is None
+
+
+def test_oil_grades_and_refinery_cargoes(client):
+    d = client.get("/api/v1/sectors/oil").json()
+    g = d["grades"][0]
+    assert g["at"] == "crude_oil" and len(g["grades"]) >= 20
+    wcs = next(x for x in g["grades"] if x["id"] == "wcs")
+    assert wcs["where_names"] and wcs["cls"] == "hs"
+    assert next(r for r in g["countries"]["rows"] if r["c"] == "NZL")["name"]
+    deep = next(p for p in g["plants"] if p["id"] == "deep")
+    assert "wcs" in deep["takes"]
+    refining = next(r for r in d["routes"] if r["at"] == "refined_products")
+    simple = next(m for m in refining["list"] if m["id"] == "simple")
+    assert simple["takes"]["noun"] == "crude" and "Western Canadian Select" not in simple["takes"]["grades"]
+    assert "Brent / North Sea" in simple["takes"]["grades"]
+    c = g["cargoes"]
+    assert c["year"] == 2025 and [r["name"] for r in c["rows"]] == ["Whiting (BP)", "Linden (Phillips 66)"]
+    assert c["kinds"]["deep"]["api"] == 23.8 and c["kinds"]["cracking"]["sulfur"] == 0.34
+    assert client.get("/api/v1/sectors/copper").json()["grades"] == []

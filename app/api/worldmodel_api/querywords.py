@@ -35,6 +35,7 @@ LAYER_WORDS: dict[str, list[str]] = {
     "universities": ["university", "universities", "unis"],
     "companies": ["company", "companies", "big companies", "head offices", "firms"],
     "lng_terminals": ["lng terminal", "lng terminals", "lng"],
+    "refineries": ["oil refinery", "oil refineries", "refinery", "refineries"],
     "heritage_sites": ["world heritage sites", "heritage sites", "unesco sites"],
     "visited_sites": ["most visited places", "tourist attractions", "attractions", "visited places"],
     "volcanoes": ["volcano", "volcanoes"],

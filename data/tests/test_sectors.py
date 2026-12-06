@@ -385,3 +385,16 @@ def test_usgs_2026_long_table():
 def test_usgs_2026_in_the_warehouse(con):
     assert value(con, "CHN", "sp_gallium", "2025-01-01", source="usgs_mcs") == 760_000
     assert value(con, "world", "sp_gallium", "2025-01-01", source="usgs_mcs") == 770_000
+
+
+def test_grades_and_which_plants_take_them():
+    assert sec._validate_grades() == []
+    assert sec._validate_refineries() == []
+    oil = sec.grades("oil")[0]
+    assert oil["at"] == "crude_oil"
+    takes = {p["id"]: set(p["takes"]) for p in oil["plants"]}
+    assert "wcs" in takes["deep"] and "wcs" not in takes["cracking"] and "wcs" not in takes["simple"]
+    assert "brent" in takes["simple"] and "urals" in takes["cracking"] and "urals" not in takes["simple"]
+    assert any(r["c"] == "NZL" and r["fit"] == "bad" for r in oil["countries"]["rows"])
+    assert sec.in_box({"x": 1.0}, {"x": [0, 2]}) and not sec.in_box({"x": 3, "y": 5}, {"x": [0, 4], "y": [10, 20]})
+    assert any(r["c"] == "NZL" and r["status"] == "closed" for r in sec.refineries())
