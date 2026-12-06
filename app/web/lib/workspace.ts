@@ -319,6 +319,9 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "1", id: "eez_lines", label: "Economic zones (sea borders)", group: "borders", hint: "Countries' exclusive economic zones out to 200 nautical miles, and where neighbours' zones meet (Marine Regions)" },
   { letter: "R", id: "rivers", label: "Rivers", group: "water", hint: "Rivers by size (HydroRIVERS, named from Natural Earth): the biggest and best-known first, down to 1 m³/s (0.1 in New Zealand) as you zoom in" },
   { letter: "B", id: "basins", label: "River basins", group: "water", hint: "Whole river basins (HydroBASINS); click one for its countries and people" },
+  { letter: "À", id: "sea_floor", label: "Sea floor depth", group: "water", made: true, hint: "How deep the sea is, shaded so undersea mountains, ridges, trenches and canyons stand out: pale blue shallow shelves to dark blue deep ocean (GEBCO's latest world grid, about 450 m detail; land is under the country colours)" },
+  { letter: "Õ", id: "depth_lines", label: "Depth lines", group: "water", made: true, hint: "Lines of equal depth under the sea, with their depths in metres: every 2,000 m zoomed out, 1,000 m and then 500 m closer in, plus the shallow ones near the coast (GEBCO grid, drawn by NOAA)" },
+  { letter: "Ö", id: "undersea_features", label: "Undersea mountains, ridges and trenches", group: "water", hint: "About 5,400 named shapes on the sea floor, with their names: ridges, rises, trenches, plateaus and fracture zones zoomed out, seamounts, guyots, banks and canyons closer in, small hills and knolls closest (the official GEBCO gazetteer of undersea feature names)" },
   { letter: "D", id: "nz_land_change", label: "Land cover change (NZ)", group: "nature", hint: "Land whose cover changed between New Zealand's last two LCDB surveys, coloured by what it became (red built-up, orange harvested, green forest)" },
   { letter: "T", id: "street_trees", label: "Street trees", group: "nature", hint: "Every tree in a council's list (Auckland first), from street level (zoom 12 and closer)" },
   { letter: "M", id: "electricity_mix", label: "Electricity mix (pies)", group: "energy", made: true, hint: "A pie of each place's electricity by source, sized by how much it makes: continents zoomed out, countries zoomed in; or main-source dots, or the map shaded by one source" },
@@ -399,7 +402,7 @@ export const LAYER_GROUPS: { id: LayerGroup; label: string }[] = [
   { id: "quakes", label: "Earthquakes, volcanoes, storms" }, { id: "cities", label: "Cities, health and education" },
   { id: "ports", label: "Ports and shipping" }, { id: "airrail", label: "Air, rail and cables" },
   { id: "energy", label: "Energy and pipelines" }, { id: "nature", label: "Climate, land and nature" },
-  { id: "water", label: "Rivers and water" }, { id: "sights", label: "Sights and heritage" },
+  { id: "water", label: "Rivers, water and the sea floor" }, { id: "sights", label: "Sights and heritage" },
   { id: "borders", label: "Borders, Antarctica and the past" }, { id: "spotted", label: "Spotted from space (worked out here)" },
 ];
 export const QUICK_SETS: { name: string; letters: string; hint: string }[] = [

@@ -372,6 +372,15 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "fill-color": ["case", ["boolean", ["get", "transboundary"], false], cssVar("--series-1"), cssVar("--series-3")],
       "fill-opacity": 0.18, "fill-outline-color": cssVar("--series-1") }),
   },
+  // Named shapes on the sea floor (GEBCO gazetteer): a dot and name for each; ridges' and trenches' lines and
+  // seamounts' outlines are drawn from the same features by the map (WorldMap adds them with this layer).
+  undersea_features: {
+    legend: "Undersea feature (seamount, ridge, trench...), named; lines and outlines where mapped", swatch: () => "#6741d9", dot: true, fetch: "window",
+    filter: () => ["==", ["geometry-type"], "Point"],
+    paint: () => ({ "circle-color": ["match", ["get", "kind"], ["trench", "trough", "deep", "basin", "canyon", "canyons", "valley", "channel", "seachannel", "hole", "gap"], "#1864ab", "#6741d9"],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["match", ["get", "rank"], 1, 3, 2], 6, ["match", ["get", "rank"], 1, 5, 3.5]],
+      "circle-opacity": 0.9, "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.8 }),
+  },
   eez_lines: {
     legend: "Economic zone limits (200 nautical miles; darker: borders between countries' zones)", swatch: () => "#3b6ea5", fetch: "window",
     paint: () => ({ "line-color": ["case", ["boolean", ["get", "outer"], false], "#5f8fc4", "#2c4f7c"],
@@ -758,6 +767,25 @@ export function windowData(id: string, b: { west: number; south: number; east: n
   return id === "timezones" ? got.then((fc) => withOffsets(fc) as Got) : got;
 }
 
+// What each kind of undersea feature is (the GEBCO / IHO standard terms, shortened).
+const UNDERSEA_KIND: Record<string, string> = {
+  seamount: "an undersea mountain rising 1,000 m or more from the sea floor", seamounts: "a group of undersea mountains",
+  guyot: "a seamount with a flat top, once an island worn down by the waves", guyots: "a group of flat-topped seamounts",
+  knoll: "an undersea hill rising less than 1,000 m", knolls: "a group of undersea hills", hill: "a small rise of the sea floor, under 500 m", hills: "a group of small rises",
+  ridge: "a long, narrow rise of the sea floor (some are where plates pull apart)", rise: "a broad, gentle rise of the sea floor",
+  trench: "a long, deep, narrow trough where one plate dives under another", trough: "a long, broad dip in the sea floor",
+  plateau: "a broad, flat-topped rise standing above the sea floor around it", basin: "a large, bowl-shaped dip in the sea floor",
+  "fracture zone": "a long line of ridges and troughs where the sea floor has slid sideways", zone: "a long band of broken sea floor",
+  canyon: "a steep-sided valley cut into a continental slope", canyons: "a group of undersea canyons", valley: "a long dip in the sea floor",
+  bank: "a raised area of the sea floor, shallow enough for ships to notice", reef: "rock or coral at or near the surface",
+  shoal: "shallow ground, a danger to ships", escarpment: "a long, steep slope", spur: "a ridge running out from a larger rise",
+  plain: "a flat, almost level area of deep sea floor", "abyssal plain": "a flat, almost level area of deep sea floor",
+  fan: "a fan of mud and sand spread out at the foot of a slope", terrace: "a flat step on a slope",
+  seachannel: "a long channel in the deep sea floor", channel: "a long channel in the sea floor", deep: "the deepest part of a trench or basin",
+  gap: "a narrow break in a ridge", saddle: "a low point between two rises", caldera: "a collapsed volcanic crater under the sea",
+  chain: "a line of seamounts", "seamount chain": "a line of seamounts", province: "an area of many similar features",
+};
+
 const num = (v: unknown, d = 0) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "");
 
 // How full a train is (GTFS Realtime occupancy, as the server names it).
@@ -787,6 +815,12 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "cables") return `<b>${esc(p.name)}</b> (undersea cable)${p.rfs ? `<br/>In service ${esc(p.rfs)}` : ""}${p.planned ? " (planned)" : ""}${more}`;
   if (layer === "gas_pipelines" || layer === "oil_pipelines") return `<b>${esc(p.name)}</b> (${layer === "gas_pipelines" ? "gas" : "oil"} pipeline)`
     + `${p.status ? `<br/>${esc(p.status)}` : ""}${more}`;
+  if (layer === "undersea_features") {
+    const kind = String(p.kind ?? "");
+    const what = UNDERSEA_KIND[kind];
+    return `<b>${esc(p.name)}</b><br/>${esc(kind ? kind[0].toUpperCase() + kind.slice(1) : "Undersea feature")}${what ? `: ${esc(what)}` : ""}`
+      + "<br/><span class=\"muted\">GEBCO gazetteer of undersea feature names</span>";
+  }
   if (layer === "eez_lines") return `<b>${esc(p.name)}</b><br/>${p.outer ? "Outer limit of an economic zone" : esc(p.type || "Border between economic zones")}`
     + `${p.eez1 && p.eez2 ? `<br/>${esc(p.eez1)} | ${esc(p.eez2)}` : ""}${typeof p.km === "number" ? ` · ${num(p.km)} km` : ""}`;
   if (layer === "airspace") return p.kind === "country"

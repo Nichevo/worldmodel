@@ -530,6 +530,8 @@ export default function SettingsPage() {
           on={s.cables_fetch} set={(v) => save({ cables_fetch: v })} />
         <Toggle label="Sea borders: economic zones and flight regions" hint="Marine Regions' maritime boundary lines and zone list (about 50 MB, twice a year) and VATSIM's flight information region outlines (3 MB, every three months). Off: no economic zones or flight regions layers and no sea area figures; what is stored stays."
           on={s.sea_borders_fetch} set={(v) => save({ sea_borders_fetch: v })} />
+        <Toggle label="Undersea mountains, ridges and trenches (GEBCO)" hint="The official list of about 5,400 named shapes on the sea floor (seamounts, ridges, trenches, canyons and more) with their lines and outlines: about 2 MB twice a year, no key. Off before the first read: no Undersea mountains, ridges and trenches map layer; what is stored stays. The Sea floor depth and Depth lines layers are read from the internet as you look and don't need this."
+          on={s.undersea_names_fetch} set={(v) => save({ undersea_names_fetch: v })} />
         <Toggle label="Time zones" hint="Every time zone's outline, out at sea too (timezone-boundary-builder, about 50 MB twice a year, about 5 MB kept). Local times and daylight saving are worked out on your computer, so they are always current. Off before the first read: no Time zones map layer."
           on={s.timezones_fetch} set={(v) => save({ timezones_fetch: v })} />
         <Toggle label="Power plants and power lines" hint="WRI's Global Power Plant Database (10 MB, twice a year) and gridfinder's power lines (700 MB downloaded once, about 150 MB kept). Off before the first read: no power plants or power lines layers."
@@ -1832,6 +1834,7 @@ const LIBRARIES: [string, [string, string][]][] = [
     ["Next.js", "The framework the pages are built with (on port 3030)."],
     ["React", "Draws the pages and updates them as you click."],
     ["MapLibre GL", "Draws the maps: countries, layers, satellite and relief, 3D."],
+    ["maplibre-contour", "Works out the depth lines under the sea from the relief height tiles."],
     ["PMTiles", "Reads the map tiles kept on this PC in one file, for maps that work offline."],
     ["Apache ECharts", "Draws the charts."],
     ["flag-icons", "The country flags (pictures, not emoji)."],

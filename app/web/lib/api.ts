@@ -429,6 +429,7 @@ export type Settings = {
   us_fetch: boolean; // US states and counties
   cables_fetch: boolean; // TeleGeography undersea cables
   sea_borders_fetch: boolean; // Marine Regions economic zones and VATSIM flight regions
+  undersea_names_fetch: boolean; // GEBCO gazetteer of undersea feature names
   timezones_fetch: boolean; // timezone-boundary-builder time zone outlines
   energy_infrastructure_fetch: boolean; // GEM pipelines and LNG terminals
   live_planes: boolean; // the map's Planes now layer
@@ -591,6 +592,7 @@ export type Settings = {
   spot_change_source: "lc10" | "lcyears"; // Land change layer: Esri 10 m or ESA 300 m
   spot_change_from: number; // Land change layer: first year
   spot_change_to: number; // ... last year
+  sea_floor_style: "colour" | "grey"; // Sea floor depth layer: GEBCO's colours, or grey shading only
   spot_water_show: "changes" | "all"; // Water layer: only changes, or water that stayed too
   spot_background: "map" | "satellite"; // under the Spotting change maps: as the main map, or satellite
   spot_ask_model: string; // Ask the picture: "" = the biggest model that can see pictures
