@@ -46,12 +46,12 @@ Q = Callable[[str, list], list[dict]]
 ONLINE = "https://tiles.openfreemap.org/planet"
 USER_AGENT = "worldmodel/0.1 (personal local tool) httpx"
 OHSOME = "https://api.ohsome.org/v1/elements/area/groupBy/tag"
-MAX_TILES = 400        # map pieces read for one view
+MAX_TILES = 160        # map pieces read for one view (a wide view uses the next zoom out)
 MIN_ZOOM, MAX_ZOOM = 8, 14
 WIDE_TILES = 1500      # map pieces read for a whole country's totals
 SAT_TILES = 24         # satellite pictures for one view and year
 KEEP_DAYS = 30
-WORKERS = 4
+WORKERS = 16           # map pieces asked for at once
 EXTENT_DEFAULT = 4096
 R = 6378137.0
 HALF = math.pi * R
@@ -629,8 +629,10 @@ def _key(*parts) -> str:
     return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:20]
 
 
-def _run(key: str, path: Path, work: Callable[[Callable[[int, int], None]], dict], max_age_days: float = KEEP_DAYS) -> dict:
-    """The kept answer at path if fresh; else starts work in the background (once) and says how far it has got."""
+def _run(key: str, path: Path, work: Callable[..., dict], max_age_days: float = KEEP_DAYS) -> dict:
+    """The kept answer at path if fresh; else starts work in the background (once) and says how far it has got.
+    A work that takes `early` may hand over a first answer (the table) while it goes on (the satellite step):
+    that answer is served as done, with "more": true, until the whole one is kept."""
     if path.is_file() and time.time() - path.stat().st_mtime < max_age_days * 86400:
         try:
             return {"state": "done", **json.loads(path.read_text(encoding="utf-8"))}
@@ -638,15 +640,26 @@ def _run(key: str, path: Path, work: Callable[[Callable[[int, int], None]], dict
             pass
     with _JOBS.lock:
         st = _JOBS.state.get(key)
+        if st and st.get("early") is not None:
+            step = st.get("step") or ""
+            if st.get("of"):
+                step = f"{st['done']} of {st['of']} {step}"
+            return {"state": "done", **st["early"], "more": True, "step": step}
         if st and (st["state"] == "working" or time.time() - st.get("at", 0) < 60):
             return {**st}
         _JOBS.state[key] = {"state": "working", "done": 0, "of": 0, "at": time.time()}
 
     def go() -> None:
         def prog(i: int, of: int, step: str = "map pieces read") -> None:
-            _JOBS.state[key] = {"state": "working", "done": i, "of": of, "step": step, "at": time.time()}
+            with _JOBS.lock:
+                early = (_JOBS.state.get(key) or {}).get("early")
+                _JOBS.state[key] = {"state": "working", "done": i, "of": of, "step": step, "at": time.time(), "early": early}
+
+        def early(out: dict) -> None:
+            with _JOBS.lock:
+                _JOBS.state[key] = {**(_JOBS.state.get(key) or {}), "early": out, "at": time.time()}
         try:
-            out = work(prog)
+            out = work(prog, early) if _takes_early(work) else work(prog)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(out), encoding="utf-8")
             with _JOBS.lock:
@@ -661,6 +674,15 @@ def _run(key: str, path: Path, work: Callable[[Callable[[int, int], None]], dict
         return {**_JOBS.state.get(key, {"state": "working", "done": 0, "of": 0})}
 
 
+def _takes_early(work) -> bool:
+    import inspect
+
+    try:
+        return len(inspect.signature(work).parameters) >= 2
+    except (TypeError, ValueError):
+        return False
+
+
 def parse_box(box: str) -> tuple[float, float, float, float]:
     w, s, e, n = (float(v) for v in box.split(","))
     if not (-540 <= w <= 540 and -540 <= e <= 540 and -90 <= s < n <= 90):
@@ -673,7 +695,7 @@ def parse_box(box: str) -> tuple[float, float, float, float]:
 
 
 # ----------------------------------------------------------------------------- Now
-def work_view(box, fetch: Fetch | None = None, progress=None, sat: bool = True) -> dict:
+def work_view(box, fetch: Fetch | None = None, progress=None, sat: bool = True, early=None) -> dict:
     z = zoom_for(box, MAX_TILES)
     if z is None:
         raise ValueError("too_big")
@@ -688,6 +710,8 @@ def work_view(box, fetch: Fetch | None = None, progress=None, sat: bool = True) 
     out = {"box": list(box), "zoom": z, "pieces": got["pieces"], "missing": got["missing"], **t,
            "worked_out": datetime.now(UTC).isoformat(timespec="seconds"),
            "attribution": "Land use: OpenStreetMap contributors (ODbL), via OpenFreeMap's map detail; worked out here"}
+    if sat and early:
+        early({**out, "satellite": None})
     if sat:
         try:
             out["satellite"] = satellite_now(box, unions, progress=progress)
@@ -725,7 +749,7 @@ def view(box: tuple[float, float, float, float]) -> dict:
         return {"state": "too_big", "error": "The map shows too wide an area to count piece by piece. Zoom in, or pick "
                 "'Selected places' to see a region's or country's totals."}
     key = _key("view", *box)
-    return _run(key, _folder() / "view" / f"{key}.json", lambda prog: work_view(box, progress=prog))
+    return _run(key, _folder() / "view" / f"{key}.json", lambda prog, early: work_view(box, progress=prog, early=early))
 
 
 # ----------------------------------------------------------------------------- Compare (region and country totals)
