@@ -54,6 +54,7 @@ import json
 import logging
 import math
 import re
+import shutil
 import sqlite3
 import tempfile
 import time
@@ -598,7 +599,10 @@ SPAM_URLS = [
     "?rlkey=wdhsdftegjxakqox90cpoi5se&dl=1",
 ]
 GLW_URL = "https://storage.googleapis.com/fao-gismgr-glw4-2020-data/DATA/GLW4-2020/MAPSET/D-DA/GLW4-2020.D-DA.{code}.tif"
-SPAM_TIF = re.compile(r"_A_([A-Za-z]{4})_TA\.tif$", re.I)
+# MapSPAM physical area files: ..._A_<CROP>_<TECH>.tif, where TECH is TA (all ways of farming) in SPAM 2020,
+# A in older releases; I, H, L, S, R (TI, TH, ...) are parts of the same area and are not read. Some copies
+# leave the TECH part out or name the variable in lower case, so both are taken.
+SPAM_TIF = re.compile(r"(?:^|[_\-])A_([A-Za-z]{4})(?:_(T?A))?\.tiff?$", re.I)
 GLW_TIF = re.compile(r"D-DA\.([A-Za-z]{3})\.tif$", re.I)
 
 
@@ -703,8 +707,34 @@ def farm_rows(spam: dict[str, list[Path]], glw: dict[str, Path]) -> list[tuple]:
     return rows
 
 
+def _spam_unzip(path: Path, into: Path, seen: list[str], depth: int = 0) -> list[Path]:
+    """The MapSPAM crop GeoTIFFs in a zip, wherever they sit in it, also inside a zip in the zip. seen
+    gets every file name looked at, for the log when none of them is a crop file."""
+    out = []
+    with zipfile.ZipFile(path) as zf:
+        for n in zf.namelist():
+            base = n.rsplit("/", 1)[-1]
+            if not base or n.startswith("__MACOSX"):
+                continue
+            seen.append(base)
+            low = base.lower()
+            if low.endswith(".zip") and depth < 2:
+                inner = into / f"inner{depth}_{len(seen)}.zip"
+                with zf.open(n) as src, open(inner, "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                out += _spam_unzip(inner, into, seen, depth + 1)
+                inner.unlink(missing_ok=True)
+            elif SPAM_TIF.search(base):
+                t = into / base
+                with zf.open(n) as src, open(t, "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                out.append(t)
+    return out
+
+
 class FarmGrid(Connector):
     source_id = "farm_grid"
+    stage_version = 2  # 2: crop files found under more names (A or TA, .tiff, a zip in the zip)
     switch = "farm_grid_fetch"
     fetch_every_days = 365
     keeps_files = True  # a crop file saved by hand later keeps the animal files fetched before, and the other way round
@@ -753,9 +783,10 @@ class FarmGrid(Connector):
         tmp = Path(tempfile.mkdtemp(prefix="farmgrid_"))
         try:
             tifs = [p for p in raw_dir.iterdir() if p.suffix.lower() in (".tif", ".tiff")]
-            for z in sorted(raw_dir.glob("*.zip"), key=lambda p: p.name, reverse=True):  # V2r2 before V2r0
-                if not any(SPAM_TIF.search(p.name) for p in tifs):
-                    tifs += _unzip(z, ("_ta.tif",), tmp)
+            seen: list[str] = []
+            for z in sorted([*raw_dir.glob("*.zip"), *raw_dir.glob("*.ZIP")], key=lambda p: p.name, reverse=True):
+                if not any(SPAM_TIF.search(p.name) for p in tifs):  # V2r2 before V2r0
+                    tifs += _spam_unzip(z, tmp, seen)
             spam: dict[str, list[Path]] = defaultdict(list)
             glw: dict[str, Path] = {}
             for p in tifs:
@@ -766,6 +797,11 @@ class FarmGrid(Connector):
                 m = GLW_TIF.search(p.name)
                 if m and m[1].upper() in codes:
                     glw[codes[m[1].upper()]] = p
+            if not spam:
+                names = seen or [p.name for p in raw_dir.iterdir()]
+                log.warning("farm_grid: no MapSPAM physical area crop files found (looked at %s%s); the crops "
+                            "layer needs spam2020V2r2_global_physical_area.geotiff.zip", ", ".join(names[:8]),
+                            f" and {len(names) - 8} more" if len(names) > 8 else "")
             if not spam and not glw:
                 raise ConnectorError(f"farm_grid: no MapSPAM physical area or GLW 4 GeoTIFFs in {raw_dir}")
             rows = farm_rows(spam, glw)

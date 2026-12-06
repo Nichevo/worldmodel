@@ -147,6 +147,12 @@ ANIMALS: dict[str, tuple[str, str, float, str]] = {
     "pigs": ("Pigs", "#f783ac", 0.2, "PGS"),
     "chickens": ("Chickens", "#fcc419", 0.01, "CHK"),
 }
+# Pick and compare on the map: up to eight crops or animals, coloured by the order they were picked in from
+# this strong set (told apart easily, also by most people with red-green colour blindness), rather than their
+# own colours, which are close for some crops.
+PICK_COLOURS = ["#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#6a3d9a", "#b8860b"]
+MAX_PICK = len(PICK_COLOURS)
+
 # How each square's amount is kept: one byte, 0 for none, else 10 ** ((code - 1) / GRID_STEPS - 1), so 0.1 to
 # about 9 million (hectares or head in a square) in steps of about 7.5%.
 GRID_STEPS = 32

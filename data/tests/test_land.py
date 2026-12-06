@@ -353,6 +353,35 @@ def test_farm_grid_stages_crops_animals_and_tops(tmp_path):
     assert by[("coffee", band)][4] == pytest.approx(150 / grid_km2()[1200], rel=0.01)  # its busiest squares' density
 
 
+@pytest.mark.parametrize("name", ["spam2010V2r0_global_A_{c}_A.tif", "spam2020_global_a_{c}.tiff",
+                                  "spam2020V2r2_global_A_{c}_TA.TIF"])
+def test_farm_grid_finds_crop_files_under_other_names(tmp_path, name):
+    """Crop files are found whatever the release calls them (TA or A for all ways of farming, no part at
+    all, .tiff, upper case), also in a zip inside the zip; parts of the area (_TI, _I) are still left out."""
+    import io
+    import zipfile
+
+    import numpy as np
+
+    from worldmodel_data.connectors.land import FarmGrid
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _grid_tif(tmp_path / "w.tif", np.full((24, 24), 100.0), -50, -10)
+    _grid_tif(tmp_path / "i.tif", np.full((24, 24), 30.0), -50, -10)
+    inner = io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as z:
+        z.write(tmp_path / "w.tif", "tifs/" + name.format(c="WHEA"))
+        z.write(tmp_path / "i.tif", "tifs/spam2020V2r2_global_A_WHEA_TI.tif")
+        z.write(tmp_path / "i.tif", "tifs/spam2010V2r0_global_A_WHEA_I.tif")
+    with zipfile.ZipFile(raw / "physical_area.zip", "w") as z:
+        z.writestr("physical_area/geotiff.zip", inner.getvalue())
+    con = duckdb.connect()
+    FarmGrid().stage(con, raw, "2020", "v1")
+    total = con.execute("SELECT max(total) FROM fg WHERE item = 'wheat'").fetchone()[0]
+    assert total == pytest.approx(100 * 24 * 24)
+
+
 def test_nz_land_cover_grid(built):
     """The LCDB drawn onto 200 m squares (table land_grids): the 1 km exotic forest square near Auckland is
     25 squares of class 71 in 2018 and of class 40 in 2012."""

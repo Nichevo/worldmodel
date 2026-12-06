@@ -3,7 +3,7 @@ farm_grids table (MapSPAM 2020 crop land and FAO GLW 4 2020 animals in 5 arc-min
 what can be picked, and everything grown and kept in one clicked square.
 
 Three ways to colour the land:
-  pick     up to four crops or animals; each square takes the colour of whichever is strongest there,
+  pick     up to eight crops or animals, coloured by pick order (crops.PICK_COLOURS); each square takes the colour of whichever is strongest there,
            each measured against its own busiest squares (amount per km² over the 95th centile of its
            squares), so hectares of coffee and head of cattle can be set side by side
   crops    the crop with the most land in each square, stronger where more of the square is farmed
@@ -22,7 +22,7 @@ from collections import OrderedDict
 from typing import Callable
 
 import numpy as np
-from worldmodel_contract.crops import ANIMALS, CROPS, GRID_CROPS, grid_value
+from worldmodel_contract.crops import ANIMALS, CROPS, GRID_CROPS, MAX_PICK, PICK_COLOURS, grid_value
 
 Q = Callable[[str, list], list[dict]]
 TILE = 256
@@ -30,7 +30,6 @@ MODES = ("pick", "crops", "animals")
 LUT = np.array([0.0] + [grid_value(c) for c in range(1, 256)])
 LEAST = 0.05  # strength under which a square is left clear
 FULL_SHARE = 0.4  # crops mode: a square two-fifths farmed is at full strength
-MAX_PICK = 4
 
 _lock = threading.Lock()
 _meta: dict[str, dict] = {}
@@ -168,7 +167,7 @@ def tile(q: Q, build: str, z: int, x: int, y: int, mode: str = "pick", items: li
         s = strengths(q, build, want, z, x, y, info)
         win = s.argmax(axis=0)
         st = s.max(axis=0)
-        pal = np.array([_hex(colour(i)) for i in want], dtype=np.uint8)
+        pal = np.array([_hex(PICK_COLOURS[n]) for n in range(len(want))], dtype=np.uint8)
         rgba[..., :3] = pal[win]
     elif mode in ("crops", "animals"):
         top, total = ("_top_crop", "_all_crops") if mode == "crops" else ("_top_animal", "_all_animals")
@@ -277,3 +276,71 @@ def _round(v: float) -> float:
         return round(v, 1)
     d = 10 ** (int(math.log10(v)) - 1)
     return round(round(v / d) * d)
+
+
+_views: OrderedDict = OrderedDict()
+
+
+def view(q: Q, build: str, west: float, south: float, east: float, north: float) -> dict:
+    """The crops and farm animals in a map view (a box in degrees; west may be above east across 180°):
+    each crop's hectares and share of the crop land in view, each animal's head and share of the livestock
+    units in view, and the share of the world's total that is in view. The last 200 answers kept."""
+    info = meta(q, build)
+    first = next((v for k, v in info.items() if not k.startswith("_")), None)
+    if not first:
+        return {"loaded": False, "crops": [], "animals": []}
+    w, h = first["width"], first["height"]
+    south, north = max(-90.0, min(south, north)), min(90.0, max(south, north))
+    if east - west >= 360:
+        spans = [(0, w)]
+    else:
+        c0 = int(math.floor((((west + 180) % 360) / 360) * w))
+        c1 = int(math.ceil((((east + 180) % 360) / 360) * w)) or w
+        spans = [(c0, c1)] if c0 < c1 else [(c0, w), (0, c1)]
+    r0 = max(0, int(math.floor((90 - north) / 180 * h)))
+    r1 = min(h, max(r0 + 1, int(math.ceil((90 - south) / 180 * h))))
+    k = (build, r0, r1, tuple(spans))
+    with _lock:
+        if k in _views:
+            _views.move_to_end(k)
+            return _views[k]
+    rows = np.arange(r0, r1)
+    km2 = square_km2(rows, h)
+    land_km2 = float(sum(km2.sum() * (b - a) for a, b in spans))
+    sums: dict[str, float] = {}
+    for it, m in info.items():
+        if m["unit"] == "code":
+            continue
+        total = 0.0
+        for a, b in spans:
+            cols = np.arange(a, b)
+            total += float(LUT[_codes(q, build, it, rows, cols, m)].sum())
+        sums[it] = total
+    crop_land = sums.get("_all_crops") or 0.0
+    lu_all = sums.get("_all_animals") or 0.0
+
+    def row(it: str) -> dict:
+        m = info[it]
+        v = sums[it]
+        r = {"id": it, "name": name(it), "colour": colour(it), "amount": _round(v) if v else 0, "unit": m["unit"],
+             "of_world": round(v / m["total"], 4) if m["total"] else None}
+        if m["kind"] == "crop":
+            r["share"] = round(v / crop_land, 4) if crop_land else None
+        else:
+            r["livestock_units"] = _round(v * ANIMALS[it][2]) if v else 0
+            r["share"] = round(v * ANIMALS[it][2] / lu_all, 4) if lu_all else None
+        return r
+    crops = sorted((row(i) for i in sums if not i.startswith("_") and info[i]["kind"] == "crop" and sums[i] >= 1), key=lambda r: -r["amount"])
+    animals = sorted((row(i) for i in sums if not i.startswith("_") and info[i]["kind"] == "animal" and sums[i] >= 1),
+                     key=lambda r: -(r["livestock_units"] or 0))
+    out = {"loaded": True, "box": [west, south, east, north], "squares_km2": round(land_km2),
+           "crop_land_ha": _round(crop_land) if crop_land else 0, "livestock_units": _round(lu_all) if lu_all else 0,
+           "crop_share_of_area": round(crop_land / 100 / land_km2, 4) if land_km2 else None,
+           "crops": crops, "animals": animals,
+           "has_crops": any(m["kind"] == "crop" for m in info.values()),
+           "has_animals": any(m["kind"] == "animal" for m in info.values())}
+    with _lock:
+        _views[k] = out
+        while len(_views) > 200:
+            _views.popitem(last=False)
+    return out

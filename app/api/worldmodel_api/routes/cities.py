@@ -134,7 +134,7 @@ def farm_choices():
 
 @api.get("/farm/tiles/{z}/{x}/{y}.png")
 def farm_tile(z: int, x: int, y: int, mode: Literal["pick", "crops", "animals"] = "pick", items: str = "", shade: Literal["share", "flat"] = "share"):
-    """A 256-pixel map tile of the Crops and animals layer (Web Mercator). mode pick: up to four crop or animal
+    """A 256-pixel map tile of the Crops and animals layer (Web Mercator). mode pick: up to eight crop or animal
     ids in items (comma-separated), each square coloured by the strongest against its own busiest squares;
     crops: the crop with the most land; animals: the animal with the most livestock units. shade flat draws
     every square that shows at one strength."""
@@ -153,6 +153,19 @@ def farm_square(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., 
     if not _has_table("farm_grids"):
         return {"loaded": False, "crops": [], "animals": []}
     return farm.cell(rows, _build_id(), lat, lon)
+
+
+@api.get("/farm/view")
+def farm_view(box: str = Query(..., description="west,south,east,north in degrees")):
+    """The crops and farm animals in a map view: each crop's hectares and share of the crop land in view,
+    each animal's head and share of the livestock units, and the share of the world's total in view."""
+    try:
+        w, s, e, n = (float(x) for x in box.split(","))
+    except ValueError:
+        raise HTTPException(422, "box is west,south,east,north")
+    if not _has_table("farm_grids"):
+        return {"loaded": False, "crops": [], "animals": [], "note": "Not loaded yet: a refresh downloads the crop and livestock grids."}
+    return farm.view(rows, _build_id(), w, s, e, n)
 
 
 @api.get("/land/where")

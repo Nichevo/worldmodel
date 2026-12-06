@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from worldmodel_contract.crops import ANIMALS, GRID_BAND, GRID_CROPS, GRID_H, GRID_W, grid_code
+from worldmodel_contract.crops import GRID_BAND, GRID_CROPS, GRID_H, GRID_W, PICK_COLOURS, grid_code
 
 from worldmodel_api import core, farm, main
 from worldmodel_api.warehouse import SAMPLE, Warehouse
@@ -52,10 +52,10 @@ def client(tmp_path, monkeypatch):
     con.executemany("INSERT INTO farm_grids VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
     con.close()
     core.warehouse = Warehouse(str(db))
-    farm._meta.clear(); farm._bands.clear(); farm._tiles.clear()
+    farm._meta.clear(); farm._bands.clear(); farm._tiles.clear(); farm._views.clear()
     yield TestClient(main.app)
     core.warehouse = Warehouse(str(SAMPLE))
-    farm._meta.clear(); farm._bands.clear(); farm._tiles.clear()
+    farm._meta.clear(); farm._bands.clear(); farm._tiles.clear(); farm._views.clear()
 
 
 def _tile_at(client, lat, lon, z=6, **params):
@@ -83,16 +83,39 @@ def test_choices_list_crops_and_animals(client):
 
 
 def test_pick_colours_each_square_by_the_strongest(client):
+    """Picked items take the strong pick colours by the order picked, not their own colours."""
     hex_ = lambda c: tuple(int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
     near_coffee = _tile_at(client, -20, -47, items="coffee,cattle,maize")
     # Coffee: 2000 ha against a busiest of 10/km2 beats cattle (400 head, busiest 5/km2) and maize
-    assert hex_(farm.colour("coffee")) in _colours(near_coffee)
+    assert hex_(PICK_COLOURS[0]) in _colours(near_coffee)
     near_maize = _tile_at(client, -30, -54, items="coffee,cattle,maize")
-    assert _colours(near_maize) == {hex_(farm.colour("maize"))}
+    assert _colours(near_maize) == {hex_(PICK_COLOURS[2])}
     only_cattle = _tile_at(client, -30, -54, items="cattle")
-    assert _colours(only_cattle) == {hex_(ANIMALS["cattle"][1])}
+    assert _colours(only_cattle) == {hex_(PICK_COLOURS[0])}
     empty = _tile_at(client, 50, 10, items="coffee")
     assert not _colours(empty)
+
+
+def test_eight_picks_allowed(client):
+    eight = ",".join(["coffee", "maize", "cattle"] + [g for g in GRID_CROPS if g not in ("coffee", "maize")][:5])
+    assert len(PICK_COLOURS) == 8
+    assert client.get("/api/v1/farm/tiles/6/20/36.png", params={"items": eight}).status_code == 200
+
+
+def test_view_sums_the_box(client):
+    """Crops and animals in view: amounts and shares over the map's box; the coffee box alone, then both."""
+    got = client.get("/api/v1/farm/view", params={"box": "-48,-21,-46,-19"}).json()
+    assert got["loaded"] is True
+    crops = {c["id"]: c for c in got["crops"]}
+    # 2000 ha a square over 24 x 24 squares
+    assert crops["coffee"]["amount"] == pytest.approx(2000 * 576, rel=0.08)
+    assert crops["coffee"]["share"] == pytest.approx(2000 / 2300, rel=0.05)
+    assert got["animals"][0]["id"] == "cattle" and got["animals"][0]["unit"] == "head"
+    both = client.get("/api/v1/farm/view", params={"box": "-60,-35,-40,-15"}).json()
+    assert {c["id"]: c for c in both["crops"]}["maize"]["amount"] > crops.get("maize", {"amount": 0})["amount"]
+    wrap = client.get("/api/v1/farm/view", params={"box": "170,-50,-170,-30"}).json()  # across 180°
+    assert wrap["crops"] == [] and wrap["animals"] == []
+    assert client.get("/api/v1/farm/view", params={"box": "1,2,3"}).status_code == 422
 
 
 def test_top_crop_and_animal_modes(client):

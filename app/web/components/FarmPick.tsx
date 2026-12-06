@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  FARM_MAX_PICK, farmAmount, farmCaption, farmChoices, farmOptions, farmSquare, farmToken,
+  FARM_MAX_PICK, PICK_COLOURS, farmAmount, farmCaption, farmChoices, farmOptions, farmSquare, farmToken,
   type FarmChoices, type FarmMode, type FarmOptions, type FarmShade, type FarmSquare,
 } from "@/lib/farm";
 
@@ -42,18 +42,22 @@ export default function FarmPick({ token, onChange }: { token: string; onChange:
     </div>
   );
   const q = find.trim().toLowerCase();
-  const chip = (x: { id: string; name: string; colour: string }) => (
+  const chip = (x0: { id: string; name: string; colour: string }) => {
+    const at = o.items.indexOf(x0.id);
+    const x = at >= 0 ? { ...x0, colour: PICK_COLOURS[at] } : x0; // picked: its colour on the map
+    return (
     <button key={x.id} className={`chip kind${o.items.includes(x.id) ? "" : " off"}`} style={{ borderLeftColor: x.colour, textDecoration: "none" }}
       aria-pressed={o.items.includes(x.id)} onClick={() => flip(x.id)}
       title={o.items.includes(x.id) ? `Take ${x.name} off` : o.items.length >= FARM_MAX_PICK ? `Add ${x.name} (the first picked goes)` : `Add ${x.name}`}>
       <i style={{ background: x.colour }} /> {x.name}
     </button>
-  );
+    );
+  };
   const shown = (list: typeof all) => list.filter((x) => (q ? x.name.toLowerCase().includes(q) : true));
   return (
     <div className="lp-section lp-carto">
       <div className="lp-label">Crops and animals: what to show</div>
-      {seg<FarmMode>("Show", o.mode, [["pick", "Pick and compare", "Up to four crops or animals; each square takes the colour of the strongest"],
+      {seg<FarmMode>("Show", o.mode, [["pick", "Pick and compare", "Up to eight crops or animals, in strong colours by the order picked; each square takes the colour of the strongest"],
         ["crops", "Top crop", "The crop on most of each square's farmland"], ["animals", "Top animal", "The farm animal with the most livestock units in each square"]],
       (mode) => set({ mode }))}
       {o.mode === "pick" && (
