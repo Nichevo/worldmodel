@@ -308,3 +308,48 @@ def test_indicator_a_source_dropped_is_kept_from_its_older_vintage(tmp_path):
     got = {i.id: i for i in all_indicators(paths, [new], [old, new])}
     assert "test_sea_share" in got and "test_land_share" in got
     assert len(got["test_land_share"].sources) == 1
+
+
+def test_series_a_source_stopped_publishing_is_carried_forward(tmp_path):
+    """A carried series missing from a new download keeps its rows from the newest vintage that had it,
+    so the shrinkage gate does not stop the build and the app keeps the last published figures."""
+    import json
+    from datetime import datetime, timezone
+
+    import pyarrow.parquet as pq
+
+    from worldmodel_data.connectors.base import Connector
+    from worldmodel_data.vintage_store import Manifest
+
+    class Fake(Connector):
+        source_id = "world_bank_wdi"
+        carried_series = {"test_sea": "stopped"}
+
+        def default_release(self, fetched_at): return "r"
+        def download(self, raw_dir, release): return ""
+        def release_from_files(self, files): return None
+
+        def stage(self, con, raw_dir, release, vintage):
+            ids = json.loads((raw_dir / "ids.json").read_text())
+            self.listed_indicators = [{"id": i, "name": i} for i in ids]
+            rows = " UNION ALL ".join(
+                f"SELECT 'world_bank_wdi' AS source_id, '{vintage}' AS vintage, 'iso3' AS scheme, 'NZL' AS source_code, "
+                f"'{i}' AS indicator_id, DATE '2020-01-01' AS period_start, 'A' AS freq, '' AS breakdown, "
+                f"'central' AS variant, 1.5 AS value, 'E' AS status" for i in ids)
+            return rows
+
+    store = VintageStore(Paths(tmp_path / "var"))
+
+    def stage(name: str, ids: list[str], when: str) -> Path:
+        raw = store.new_raw_dir("world_bank_wdi", name, datetime.fromisoformat(when))
+        (raw / "ids.json").write_text(json.dumps(ids))
+        m = Manifest("world_bank_wdi", name, name, when, "", "", str(raw.relative_to(store.paths.home)))
+        conn = Fake()
+        conn._stage_vintage(store, m)
+        return store.vintage_dir("world_bank_wdi", name)
+
+    stage("v1", ["test_sea", "test_land"], datetime(2026, 10, 1, tzinfo=timezone.utc).isoformat())
+    new = stage("v2", ["test_land"], datetime(2026, 11, 1, tzinfo=timezone.utc).isoformat())
+    rows = pq.read_table(new / "observations.parquet").to_pylist()
+    assert {(r["indicator_id"], r["vintage"]) for r in rows} == {("test_sea", "v2"), ("test_land", "v2")}
+    assert {i["id"] for i in json.loads((new / "indicators.json").read_text())} == {"test_sea", "test_land"}
