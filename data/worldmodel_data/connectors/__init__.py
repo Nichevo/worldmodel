@@ -5,6 +5,7 @@ from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.cia_factbook import CIAFactbook
 from worldmodel_data.connectors.internet import OoklaSpeedtest
 from worldmodel_data.connectors.climate import CCKP, CCKPNormals, GDACS, GISTEMP, IBTrACS, NIWA7Station, NOAAEnso, NOAAGML, OWIDCO2, CarbonPricing, MfEGHG, NetZeroTracker, OWIDClimate
+from worldmodel_data.connectors.seafloor import GEBCOGazetteer
 from worldmodel_data.connectors.seas import MarineRegionsEEZ, VatsimAirspace
 from worldmodel_data.connectors.timezones import TimezoneBoundaries
 from worldmodel_data.connectors.conflict_events import ACLED, UCDPGED, UCDPCandidate
@@ -77,7 +78,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     Coups, UCDPConflicts, EMDAT, BIS, OECD, DallasFedIHPD, IMFGDD, NZPropertySales, ABSDwellings, UNIMS, UNHCR, Wittgenstein, UNDPHDR,
     IDEATurnout, PlatesBird, GEMFaults, GVPVolcanoes, USGSEarthquakes, OECDEO, WorldBankGEP, EurostatAI, AnthropicAEI,
     MicrosoftAIDiffusion, RBNZ, NZCorrections, MBIEEnergy, USCensusVoting, NZElectionTurnout,
-    GeoNames, UNWUP, WhereNext, ILOEarnings, ILOHours, WalkFreeGSI, WIDGender, RemoteLifeWork, NatixisGRI, Numbeo, WHOAirQuality, TomTomTraffic, MarineRegionsEEZ, VatsimAirspace, TimezoneBoundaries,
+    GeoNames, UNWUP, WhereNext, ILOEarnings, ILOHours, WalkFreeGSI, WIDGender, RemoteLifeWork, NatixisGRI, Numbeo, WHOAirQuality, TomTomTraffic, MarineRegionsEEZ, VatsimAirspace, GEBCOGazetteer, TimezoneBoundaries,
     UCDPGED, UCDPCandidate, ACLED, Oryx, UAClaimedLosses, DeepState, KielUkraine, PredictionArchive, IODA, CloudflareRadar, KeepItOn,
     OpenSanctions, GlobalFirepower, SIPRIArms, WikidataPlaces,
     UNGAVotes, UNVetoes, GlobalSanctions, IMFMona, WTODisputes, UNTreaties, CrisisWatch, NSIDCSeaIce, CelesTrakSatcat,

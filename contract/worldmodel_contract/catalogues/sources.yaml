@@ -2973,6 +2973,26 @@
   standing: 3
   definition: exploratory
 
+- id: gebco_gazetteer
+  name: IHO-IOC GEBCO Gazetteer of Undersea Feature Names
+  short_name: GEBCO undersea names
+  publisher: IHO-IOC GEBCO Sub-Committee on Undersea Feature Names, hosted by NOAA NCEI
+  url: https://www.ngdc.noaa.gov/gazetteer/
+  licence: Free to use with credit (GEBCO)
+  licence_url: https://www.gebco.net/data-products/undersea-feature-names
+  commercial_use: true
+  cadence: New names approved once or twice a year; checked twice a year
+  attribution: "Undersea feature names: IHO-IOC GEBCO Gazetteer of Undersea Feature Names, www.gebco.net (NOAA NCEI)."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: established
+  manual:
+    by_hand: false
+    files: ["gebco_gazetteer*"]
+    get: https://www.ngdc.noaa.gov/gazetteer/api/v1/feature-topo
+    what: "If the download fails, open the address in a browser and save the page as gebco_gazetteer.json here."
+
 - id: tz_boundaries
   name: Time zone boundaries (timezone-boundary-builder, IANA zones with the seas)
   short_name: Time zone boundaries

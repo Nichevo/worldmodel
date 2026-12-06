@@ -50,6 +50,8 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     # rank 1: a square kilometre and more (big solar and wind farms, the biggest stations), 2: 5 ha, 3: the rest
     "power_sites": ("Power plant grounds", [(6, 0), (8, 1), (10, 2), (99, 3)], 5000),
     "eez_lines": ("Economic zones", [(99, 1)], 6000),
+    # rank 1: ridges, rises, trenches, plateaus, basins, fracture zones; 2: seamounts, guyots, banks, canyons; 3: hills, knolls...
+    "undersea_features": ("Undersea mountains, ridges and trenches", [(2.5, 1), (4.5, 2), (99, 3)], 4000),
     # rank 1: solar farms of 10 ha and more, squares with 10 turbines or more; 2: the rest
     "renewables": ("Solar farms and wind turbines", [(5, 1), (99, 2)], 8000),
     "airspace": ("Flight information regions", [(3.5, 1), (99, 2)], 3000),
@@ -65,6 +67,7 @@ NOT_LOADED = {
     "nz_land_change": "none loaded yet: save the LCDB file into var\\manual\\nz_lcdb, then run load.bat nz_lcdb",
     "pop_grid": "none loaded yet: a refresh downloads the GHSL population grid (Settings > Land: Population grid)",
     "rail_freight": "none loaded yet: a refresh reads Australia's freight trains from the National Freight Data Hub (Settings > Transport, tourism and networks: Freight trains in Australia)",
+    "undersea_features": "none loaded yet: a refresh reads the GEBCO gazetteer of undersea feature names (about 2 MB; Settings > Transport, tourism and networks)",
     "power_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over about four monthly refreshes)",
 }
 COVID = {"kind": "band", "title": "COVID-19 border closures", "start_date": "2020-03-01", "end_date": "2022-06-30"}

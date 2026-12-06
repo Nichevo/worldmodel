@@ -537,6 +537,24 @@ the globe) with a label giving the distance and the bearing each way, in km, nau
 or miles. Points can be dragged; Backspace takes off the last one and Esc stops. A route of
 several legs shows its total and a rough flight time at 850 km/h.
 
+**The sea floor** (Map layers À, Õ and Ö, under "Rivers, water and the sea floor"):
+- *Sea floor depth* (À): GEBCO's latest world depth grid (about 450 m detail), as GEBCO's own
+  shaded pictures under the country colours, so undersea mountains, ridges, trenches and
+  canyons stand out. Colours by depth, or grey shading only (the picker beside the layer).
+  Read from GEBCO's map service as you look; nothing to download and no key.
+- *Depth lines* (Õ): lines of equal depth with their depths in metres (every 2,000 m zoomed
+  out, then 1,000, 500, 200 and 100 m closer in), worked out in the browser from the same
+  height tiles as the Shaded relief background (AWS Terrain Tiles: ETOPO1 and GEBCO sea
+  depths, about 1.8 km apart), so saved relief copies are used first.
+- *Undersea mountains, ridges and trenches* (Ö): the IHO-IOC GEBCO Gazetteer of Undersea
+  Feature Names, about 5,400 named seamounts, guyots, knolls, ridges, rises, trenches,
+  plateaus, basins, canyons and fracture zones, with ridge and trench lines and seamount
+  outlines where mapped. The big shapes show when zoomed out, seamounts from an ocean's zoom
+  and small hills closer in; hover one for what its kind means. A refresh reads it (about
+  2 MB, twice a year; Settings > Transport, tourism and networks). If the download fails,
+  open https://www.ngdc.noaa.gov/gazetteer/api/v1/feature-topo in a browser and save it as
+  `gebco_gazetteer.json` in `var\manual\gebco_gazetteer`.
+
 **Sea borders** (Map layers 1 and 2, switched off together in Settings > Sea borders):
 - *Economic zones*: the lines where countries' 200-nautical-mile zones end or meet, from
   Marine Regions (CC BY 4.0), fetched every six months. It also gives each country's sea

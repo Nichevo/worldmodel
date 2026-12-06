@@ -18,7 +18,9 @@ import { cssVar } from "@/lib/colors";
 import { countryCentres } from "@/lib/geo";
 import { DETAIL_LAYERS, detailsHref, layerApi, type LayerItem } from "@/lib/layerDetails";
 import { CAMERA_KIND, CAMERA_SOURCE, cameraFilter, LAYER_STYLE, layerData, mapLayers, type MapLayerInfo } from "@/lib/layers";
-import { LAND_COVER } from "@/lib/maplook";
+import { LAND_COVER, tileUrl } from "@/lib/maplook";
+import { depthLineTiles } from "@/lib/depthLines";
+import { GEBCO_ATTRIBUTION, SEA_FLOOR_LEGEND, SEA_FLOOR_STYLES, seaFloorTiles } from "@/lib/seafloor";
 import { PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIcons";
 import { PLACE_LOOK } from "@/lib/placeIcons";
 import { LAND_USE } from "@/lib/siteOutlines";
@@ -291,6 +293,17 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         attribution: "Tree cover loss: Hansen/UMD/Google/USGS/NASA, Global Forest Watch", maxzoom: 12, over: true, opacity: 0.85 });
       legend.push({ label: "Tree cover lost since 2001 (trees over 30% cover; includes forestry harvest)", color: "#e45796", shape: "dot" });
     }
+    // The sea floor: GEBCO's world depth grid as a shaded picture under the country colours (so only the sea shows),
+    // and depth lines worked out here from the relief background's height tiles, over it.
+    if (on("À")) {
+      rasters.push({ letter: "À", tiles: seaFloorTiles(st.sea_floor_style ?? "colour"), attribution: GEBCO_ATTRIBUTION, maxzoom: 10, opacity: 0.95 });
+      legend.push(...SEA_FLOOR_LEGEND.map(([label, c]) => ({ label, color: c, shape: "dot" as const })));
+    }
+    if (on("Õ")) {
+      rasters.push({ letter: "Õ", tiles: depthLineTiles(tileUrl("relief", st)), attribution: "Depth lines: worked out from AWS Terrain Tiles (ETOPO1, GEBCO)",
+        over: true, opacity: 0.8, contours: true });
+      legend.push({ label: "Depth line (metres below the sea)", color: "#4a4a4a", shape: "outline" });
+    }
     // Worked out here: land change and water from the pictures, and what local AI scans spotted.
     if (on("8")) {
       const lc = changeLayer(st);
@@ -326,7 +339,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: world, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -362,7 +375,7 @@ const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
   crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", stress_now: () => "#f76707", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
   history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e", cartogram: () => "#b5891b",
-  land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c",
+  land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c", sea_floor: () => "#1f5f9e", depth_lines: () => "#4a4a4a",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
   wx_pressure: () => "#283040", wx_radar: () => "#1fa34a", wx_satellite: () => "#d0d8e0",
   map_landuse: () => "#f2c14e", map_schools: () => "#ae3ec9", map_fun: () => "#f76707", map_rail: () => "#1971c2", sector_routes: () => cssVar("--accent") || cssVar("--series-1"), road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
@@ -372,7 +385,7 @@ const MADE_SWATCH: Record<string, () => string> = {
 // The picture layers (tiles drawn over the map) and how solid each is unless you change it. Keep in step
 // with the rasters.push calls in useMapMarks and weatherRasters in lib/weather.
 export const PICTURE_OPACITY: Record<string, number> = {
-  k: 0.75, x: 0.7, Q: 0.7, X: 0.8, "<": 0.9, "Ò": 0.9, "Ó": 0.85, "8": 0.9, "9": 0.9, ":": 0.9, "@": 0.85,
+  k: 0.75, x: 0.7, Q: 0.7, X: 0.8, "<": 0.9, "Ò": 0.9, "Ó": 0.85, "8": 0.9, "9": 0.9, ":": 0.9, "@": 0.85, "À": 0.95, "Õ": 0.8,
   ...Object.fromEntries(Object.entries(WX_LETTERS).filter(([, f]) => f in WX_OPACITY).map(([l, f]) => [l, WX_OPACITY[f as keyof typeof WX_OPACITY]])),
 };
 
@@ -503,6 +516,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       if (m.id === "tree_height") return { ok: true, why: "", source: "NASA GIBS (GEDI), read from the internet" };
       if (m.id === "land_change") return { ok: true, why: "", source: "Worked out here from the land cover maps (Esri or ESA), read from the internet; kept once worked out" };
       if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
+      if (m.id === "sea_floor") return { ok: true, why: "", source: "GEBCO's map service (the latest GEBCO grid), read from the internet, no key" };
+      if (m.id === "depth_lines") return { ok: true, why: "", source: "Worked out here from the relief background's height tiles (AWS Terrain Tiles; saved copies first)" };
       if (m.id === "forest_alerts" || m.id === "tree_loss") return s.watch_forest_alerts === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
         : { ok: true, why: "", source: "Global Forest Watch map tiles, read from the internet (no key)" };
       if (m.id === "road_traffic") return !s.road_traffic_live ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
@@ -564,6 +579,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
     if (m.id === "map_landuse" || m.id === "map_schools" || m.id === "map_fun" || m.id === "map_rail") return s.base_map !== "plain" ? { ok: true, why: "", source: "The map detail (OpenStreetMap, via OpenFreeMap or your local map files)" }
       : { ok: false, why: "Needs map detail: pick online or local map files in Settings > Map (Countries only has none)", source: "" };
     if (m.id === "night") return { ok: true, why: "", source: "Worked out here from the time and the Sun's position, every minute" };
+    if (m.id === "undersea_features") return s.undersea_names_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
+      : { ok: true, why: "", source: "GEBCO gazetteer of undersea feature names (a refresh loads it, about 2 MB)" };
     if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
     if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
     if (m.id === "historic_outlines") return { ok: true, why: "", source: "OpenStreetMap outlines from about a town's zoom (a refresh reads them, NZ first)" };
@@ -615,6 +632,12 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {checked && counts[m.id] ? <small className="muted">{counts[m.id]}</small> : null}
         </label>
         <span className="lp-row-end">
+          {checked && m.id === "sea_floor" && (
+            <select className="small" value={s.sea_floor_style ?? "colour"} aria-label="Sea floor look" title="Colours by depth, or grey shading that shows the shapes most plainly"
+              onChange={(e) => saveSettings({ sea_floor_style: e.target.value as "colour" | "grey" }).catch(() => undefined)}>
+              {SEA_FLOOR_STYLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+          )}
           {checked && SPIKES[m.id] && <SpikeSwitch on={panel.sp.includes(m.letter)} label={m.label} onChange={(v) => setSp(flipSpike(panel.sp, m.letter, v))} />}
           {DETAIL_LAYERS.has(m.id) && <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link>}
         </span>

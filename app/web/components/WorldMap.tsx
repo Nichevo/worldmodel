@@ -21,6 +21,7 @@ import { toggleWall } from "@/lib/cameraWall";
 import { hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
+import { DEPTH_LINE_MAXZOOM, depthLineLayers } from "@/lib/depthLines";
 import { addGlobeButton, applyGlobe, noDataColour } from "@/lib/globe";
 import { MeasureTool, greatCircle } from "@/lib/measure";
 import { readSettings, saveSettings, useSettings } from "@/lib/settings";
@@ -184,7 +185,8 @@ export type MapKey = {
 };
 
 // letter: the map page layer it draws (so the Layers panel's "How solid" slider can change its opacity).
-export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number; letter?: string };
+// contours: tiles are depth line vector tiles (lib/depthLines), drawn as lines with their depths, not a picture.
+export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number; letter?: string; contours?: boolean };
 
 // curve: draw each leg along the great circle (the shortest way over the globe) rather than straight on the map.
 export type MapPath = { key: string; color: string; label: string; stops: { lng: number; lat: number; label: string }[]; curve?: boolean };
@@ -981,12 +983,21 @@ export default function WorldMap({
       const fresh: string[] = [];
       for (const { r, id } of want) {
         if (m.getSource(id)) continue;
+        if (r.contours) {
+          m.addSource(id, { type: "vector", tiles: [r.tiles], maxzoom: r.maxzoom ?? DEPTH_LINE_MAXZOOM, attribution: r.attribution });
+          for (const l of depthLineLayers(id, id, r.opacity ?? 0.8)) m.addLayer(l, r.over && m.getLayer("line") ? "line" : "fill");
+          fresh.push(id);
+          continue;
+        }
         m.addSource(id, { type: "raster", tiles: [r.tiles], tileSize: 256, maxzoom: r.maxzoom ?? 7, attribution: r.attribution });
         m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": r.opacity ?? 0.95, "raster-fade-duration": 0 } },
           r.over && m.getLayer("line") ? "line" : "fill");
         fresh.push(id);
       }
-      for (const { r, id } of want) m.moveLayer(id, r.over && m.getLayer("line") ? "line" : "fill"); // in the order given
+      for (const { r, id } of want) { // in the order given
+        m.moveLayer(id, r.over && m.getLayer("line") ? "line" : "fill");
+        if (m.getLayer(`${id}-label`)) m.moveLayer(`${id}-label`, r.over && m.getLayer("line") ? "line" : "fill");
+      }
       const stale = Object.keys(m.getStyle().sources ?? {}).filter((id) => id.startsWith("wm-raster") && !keep.has(id));
       const drop = () => {
         m.off("sourcedata", check);
@@ -994,6 +1005,7 @@ export default function WorldMap({
         if (rasterDrop.current === drop) rasterDrop.current = null;
         try {
           for (const id of stale) {
+            if (m.getLayer(`${id}-label`)) m.removeLayer(`${id}-label`);
             if (m.getLayer(id)) m.removeLayer(id);
             if (m.getSource(id)) m.removeSource(id);
           }
@@ -1022,7 +1034,11 @@ export default function WorldMap({
     if (!m) return;
     for (const r of rasterList) {
       const id = rasterId(r);
-      if (m.getLayer(id)) m.setPaintProperty(id, "raster-opacity", r.opacity ?? 0.95);
+      if (!m.getLayer(id)) continue;
+      if (r.contours) {
+        m.setPaintProperty(id, "line-opacity", r.opacity ?? 0.8);
+        if (m.getLayer(`${id}-label`)) m.setPaintProperty(`${id}-label`, "text-opacity", r.opacity ?? 0.8);
+      } else m.setPaintProperty(id, "raster-opacity", r.opacity ?? 0.95);
     }
   }, [fadeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1089,6 +1105,17 @@ export default function WorldMap({
           layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": 11, "text-offset": [0.6, -0.6], "text-anchor": "bottom-left",
             "text-optional": true, "symbol-sort-key": ["-", 0, ["coalesce", ["get", "to_focus"], 0]] },
           paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1.4 } }, "hover");
+      }
+      // Undersea features: ridges' and trenches' lines and seamounts' outlines under the dots, and the names beside them.
+      if (id === "undersea_features") {
+        m.addLayer({ id: `${lid}-shape`, type: "line", source: lid, filter: ["!=", ["geometry-type"], "Point"],
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": ["match", ["get", "kind"], ["trench", "trough", "deep", "canyon", "canyons", "valley", "channel", "seachannel"], "#1864ab", "#6741d9"],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 1, 1, 6, 2], "line-opacity": 0.75 } }, lid);
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid, filter: ["==", ["geometry-type"], "Point"],
+          layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": ["match", ["get", "rank"], 1, 12, 10.5],
+            "text-offset": [0, 0.7], "text-anchor": "top", "text-optional": true, "symbol-sort-key": ["get", "rank"] },
+          paint: { "text-color": "#3b2a8a", "text-halo-color": "#ffffff", "text-halo-width": 1.4 } }, "hover");
       }
       if (id === "timezones") {
         m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,
@@ -1221,6 +1248,7 @@ export default function WorldMap({
           dropSpikes(m, id);
           if (m.getLayer(`${lid}-badge`)) m.removeLayer(`${lid}-badge`);
           if (m.getLayer(`${lid}-icon`)) m.removeLayer(`${lid}-icon`);
+          if (m.getLayer(`${lid}-shape`)) m.removeLayer(`${lid}-shape`);
           if (m.getLayer(lid)) m.removeLayer(lid);
           if (m.getSource(lid)) m.removeSource(lid);
           continue;

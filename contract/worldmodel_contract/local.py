@@ -182,6 +182,7 @@ SETTINGS: dict[str, object] = {
     "us_fetch": True,                    # US states and counties: Census, BEA, FRED, BLS, FHFA, MIT, County Health Rankings, EIA
     "cables_fetch": True,                # TeleGeography undersea cables (each cable's details read a few at a time)
     "sea_borders_fetch": True,           # Marine Regions economic zone lines (twice a year) and VATSIM flight region outlines (every three months)
+    "undersea_names_fetch": True,        # GEBCO gazetteer of undersea feature names (seamounts, ridges, trenches; about 2 MB twice a year)
     "timezones_fetch": True,             # time zone outlines (timezone-boundary-builder, about 50 MB twice a year)
     "power_fetch": True,                 # WRI power plants (a 10 MB file twice a year) and gridfinder power lines (700 MB once)
     "power_sites_fetch": True,           # power plant grounds from OpenStreetMap (Overpass, 40 squares a month, ten seconds apart)
@@ -286,6 +287,7 @@ SETTINGS: dict[str, object] = {
     "spot_change_source": "lc10",        # Land change layer: "lc10" (Esri 10 m, 2017-2025) or "lcyears" (ESA 300 m, 1992-2020)
     "spot_change_from": 2017,            # Land change layer: the first year
     "spot_change_to": 2025,              # Land change layer: the last year (a change must also hold the year before it)
+    "sea_floor_style": "colour",         # Sea floor depth layer: "colour" (GEBCO's colours by depth) or "grey" (shading only)
     "spot_water_show": "changes",        # Water layer: "changes" (only water gained, lost or changed) or "all" (also water that stayed)
     "spot_ask_model": "",                # Ask the picture: a model that can see pictures; "" = your biggest one
     "spot_scan_model": "",               # Area scans: "" = your smallest (fastest) model that can see pictures
@@ -453,7 +455,7 @@ CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "
            "base_map": ("online", "local", "plain"),
            "map_key": ("card", "below"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
-           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
+           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
            "start_page": ("briefing_after_refresh", "briefing", "map"), "map_window": ("7d", "30d", "90d", "1y"),
