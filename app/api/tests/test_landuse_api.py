@@ -145,6 +145,36 @@ def test_tally_counts_overlaps_once_and_in_full():
     assert k["forest"]["made_of"] == {"wood": pytest.approx(sixteenth, rel=0.02)}
 
 
+def test_tally_survives_invalid_map_shapes(monkeypatch):
+    """Map tiles hold crossing rings (a bow-tie) and shapes that touch along a line; they must not stop
+    the table with a TopologyException, and an overlay that still fails is retried on cleaned shapes."""
+    import shapely
+    from shapely.geometry import Polygon, box
+
+    area = box(0, 0, 1000, 1000)
+    bowtie = Polygon([(0, 0), (500, 500), (500, 0), (0, 500)])  # self-crossing
+    homes = [(bowtie, "residential", None), (box(100, 100, 600, 600), "residential", "A")]
+    parks = [(box(400, 400, 900, 900), "park", "B"), (Polygon([(0, 0), (900, 0), (900, 900), (0, 0)]), "park", None)]
+    got = {"kinds": {k: [] for k in lu.KINDS}, "water": [Polygon([(0, 900), (1000, 900), (1000, 1000), (0, 900), (0, 1000)])]}
+    got["kinds"]["homes"], got["kinds"]["parks"] = homes, parks
+    t = landuse.tally(area, got)
+    k = {r["id"]: r for r in t["kinds"]}
+    assert k["homes"]["km2"] > 0 and k["parks"]["once_km2"] > 0
+    assert t["mapped_km2"] <= t["area_km2"]
+
+    real = shapely.difference
+    calls = {"n": 0}
+
+    def flaky(a, b, **kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise shapely.errors.GEOSException("TopologyException: side location conflict")
+        return real(a, b, **kw)
+
+    monkeypatch.setattr(shapely, "difference", flaky)
+    assert landuse._overlay("difference", box(0, 0, 2, 2), box(1, 1, 3, 3)).area == pytest.approx(3)
+
+
 def test_work_view_without_satellite(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
     minx, miny, maxx, maxy = landuse.tile_box(Z, X, Y)

@@ -297,11 +297,56 @@ def polygons(feature: dict, z: int, x: int, y: int):
             holes.append(r)
     if shell is not None:
         polys.append(Polygon(to_m(shell), [to_m(h) for h in holes]))
-    good = [p if p.is_valid else p.buffer(0) for p in polys]
-    good = [p for p in good if not p.is_empty]
+    good = [g for p in polys for g in _areas(p)]
     if not good:
         return None
-    return good[0] if len(good) == 1 else MultiPolygon([g for p in good for g in getattr(p, "geoms", [p])])
+    return good[0] if len(good) == 1 else MultiPolygon(good)
+
+
+GRID = 0.01  # metres: an overlay that fails is tried again snapped to this grid, which keeps it robust
+
+
+def _areas(g) -> list:
+    """The polygons of a geometry, made valid (map tiles hold self-touching and crossing rings)."""
+    import shapely
+
+    if g is None or g.is_empty:
+        return []
+    if not g.is_valid:
+        g = shapely.make_valid(g)
+    parts = getattr(g, "geoms", [g])
+    out = []
+    for p in parts:
+        if p.geom_type == "Polygon" and not p.is_empty and p.area > 0:
+            out.append(p)
+        elif p.geom_type in ("MultiPolygon", "GeometryCollection"):
+            out += _areas(p)
+    return out
+
+
+def _clean(g):
+    """A geometry as valid polygons only (or None)."""
+    from shapely.geometry import MultiPolygon
+
+    parts = _areas(g)
+    if not parts:
+        return None
+    return parts[0] if len(parts) == 1 else MultiPolygon(parts)
+
+
+def _overlay(op: str, a, b):
+    """a op b (intersection, difference, union) as valid polygons; on a topology error both are made valid
+    and it is tried again snapped to GRID, so one bad shape from the map cannot stop the whole table."""
+    import shapely
+
+    fn = getattr(shapely, op)
+    try:
+        return _clean(fn(a, b))
+    except shapely.errors.GEOSException:
+        a, b = _clean(a), _clean(b)
+        if a is None or b is None:
+            return {"intersection": None, "difference": a, "union": a or b}[op]
+        return _clean(fn(a, b, grid_size=GRID))
 
 
 # ----------------------------------------------------------------------------- the map pieces
@@ -354,7 +399,7 @@ def fetch_tile(z: int, x: int, y: int) -> bytes | None:
 Fetch = Callable[[int, int, int], "bytes | None"]
 
 
-def read_pieces(area, z: int, fetch: Fetch | None = None, progress: Callable[[int, int], None] | None = None) -> dict:
+def read_pieces(area, z: int, fetch: Fetch | None = None, progress: Callable[..., None] | None = None) -> dict:
     """Every land use area and the water in an area (a Web Mercator shapely geometry) from the map pieces
     at zoom z: {"kinds": {kind: [(geom, class, name)]}, "water": [geom], "pieces", "missing"}."""
     from shapely.geometry import box as sbox
@@ -390,24 +435,24 @@ def read_pieces(area, z: int, fetch: Fetch | None = None, progress: Callable[[in
     with ThreadPoolExecutor(WORKERS) as pool:
         for got in pool.map(one, todo):
             done += 1
-            if progress and done % 5 == 0:
-                progress(done, len(todo))
+            if progress and (done % 5 == 0 or done == len(todo)):
+                progress(done, len(todo), "map pieces read")
             if got is None:
                 continue
             if got == "missing":
                 missing += 1
                 continue
             x, y, layers, tb = got
-            clip = area.intersection(tb)
-            if clip.is_empty:
+            clip = _overlay("intersection", area, tb)
+            if clip is None:
                 continue
             for name, feats in layers.items():
                 for f in feats:
                     g = polygons(f, z, x, y)
                     if g is None:
                         continue
-                    g = g.intersection(clip)
-                    if g.is_empty or g.area <= 0:
+                    g = _overlay("intersection", g, clip)
+                    if g is None or g.area <= 0:
                         continue
                     if name == "water":
                         water.append(g)
@@ -424,8 +469,11 @@ def _union(geoms):
 
     if not geoms:
         return None
-    u = shapely.union_all([shapely.set_precision(g, 0.01) for g in geoms])
-    return None if u.is_empty else u
+    try:
+        u = shapely.union_all(geoms)
+    except shapely.errors.GEOSException:
+        u = shapely.union_all([c for g in geoms if (c := _clean(g)) is not None], grid_size=GRID)
+    return _clean(u)
 
 
 def tally(area, got: dict, biggest: int = 5) -> dict:
@@ -447,9 +495,9 @@ def tally(area, got: dict, biggest: int = 5) -> dict:
         if u is None:
             once = 0.0
         else:
-            rest = u if claimed is None else u.difference(claimed)
+            rest = u if claimed is None else _overlay("difference", u, claimed)
             once = true_km2(rest)
-            claimed = u if claimed is None else claimed.union(u)
+            claimed = u if claimed is None else _overlay("union", claimed, u)
         made: dict[str, float] = {}
         for g, c, _ in pieces:
             made[c or "other"] = made.get(c or "other", 0.0) + true_km2(g)
@@ -462,7 +510,7 @@ def tally(area, got: dict, biggest: int = 5) -> dict:
             if tree is not None:
                 best = 0.0
                 for i in tree.query(p):
-                    ov = named[i][0].intersection(p).area
+                    ov = true_km2(_overlay("intersection", named[i][0], p))
                     if ov > best:
                         best, nm = ov, named[i][1]
             lon, lat = unmerc(p.representative_point().x, p.representative_point().y)
@@ -476,7 +524,7 @@ def tally(area, got: dict, biggest: int = 5) -> dict:
 
 
 # ----------------------------------------------------------------------------- satellite (Esri 10 m, ESA 300 m)
-def sat_grid(box, year: int, src: str = "lc10", most: int = SAT_TILES):
+def sat_grid(box, year: int, src: str = "lc10", most: int = SAT_TILES, progress=None):
     """The land cover kinds over a box for one year: (kinds array H x W of index into SAT_KINDS or -1,
     (minx, maxy, px) Web Mercator origin and pixel size, mask inside the box), or None when no picture could be had."""
     import numpy as np
@@ -493,8 +541,12 @@ def sat_grid(box, year: int, src: str = "lc10", most: int = SAT_TILES):
     H, W = len(ys) * 256, len(xs) * 256
     grid = np.full((H, W), -1, dtype=np.int16)
     got = 0
+    n = 0
     for j, y in enumerate(ys):
         for i, x in enumerate(xs):
+            if progress:
+                progress(n, len(xs) * len(ys), f"satellite pieces read ({year})")
+            n += 1
             t = tiles.tile(src, z, x, y, str(year))
             if not t:
                 continue
@@ -591,8 +643,8 @@ def _run(key: str, path: Path, work: Callable[[Callable[[int, int], None]], dict
         _JOBS.state[key] = {"state": "working", "done": 0, "of": 0, "at": time.time()}
 
     def go() -> None:
-        def prog(i: int, of: int) -> None:
-            _JOBS.state[key] = {"state": "working", "done": i, "of": of, "at": time.time()}
+        def prog(i: int, of: int, step: str = "map pieces read") -> None:
+            _JOBS.state[key] = {"state": "working", "done": i, "of": of, "step": step, "at": time.time()}
         try:
             out = work(prog)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -629,21 +681,27 @@ def work_view(box, fetch: Fetch | None = None, progress=None, sat: bool = True) 
     got = read_pieces(area, z, fetch, progress)
     if got["missing"] == got["pieces"] and got["pieces"]:
         raise RuntimeError("the map detail (tiles.openfreemap.org) could not be reached")
+    if progress:
+        progress(0, 0, "adding up the areas")
     t = tally(area, got)
     unions = t.pop("_unions")
     out = {"box": list(box), "zoom": z, "pieces": got["pieces"], "missing": got["missing"], **t,
            "worked_out": datetime.now(UTC).isoformat(timespec="seconds"),
            "attribution": "Land use: OpenStreetMap contributors (ODbL), via OpenFreeMap's map detail; worked out here"}
     if sat:
-        out["satellite"] = satellite_now(box, unions)
+        try:
+            out["satellite"] = satellite_now(box, unions, progress=progress)
+        except Exception as exc:  # noqa: BLE001 - the table stands without the satellite bar
+            log.info("landuse: satellite: %s", exc)
+            out["satellite"] = None
     return out
 
 
-def satellite_now(box, unions: dict, year: int = 2025) -> dict | None:
+def satellite_now(box, unions: dict, year: int = 2025, progress=None) -> dict | None:
     """Esri's newest land cover over the view, and inside each kind's areas."""
-    got = sat_grid(box, year)
+    got = sat_grid(box, year, progress=progress)
     if got is None:
-        got = sat_grid(box, year - 1)
+        got = sat_grid(box, year - 1, progress=progress)
         year -= 1
     if got is None:
         return None
@@ -755,11 +813,12 @@ def work_totals(q: Q | None, iso3: str, fetch: Fetch | None = None, progress=Non
     for f in (regions_fc or {}).get("features", []):
         if not f.get("geometry"):
             continue
-        rg = shapely.transform(shape(f["geometry"]), _to_merc)
-        if not rg.is_valid:
-            rg = rg.buffer(0)
-        sub = {"kinds": {k: [(g.intersection(rg), c, None) for g, c, _ in v if g.intersects(rg)] for k, v in got["kinds"].items()},
-               "water": [g.intersection(rg) for g in got["water"] if g.intersects(rg)]}
+        rg = _clean(shapely.transform(shape(f["geometry"]), _to_merc))
+        if rg is None:
+            continue
+        sub = {"kinds": {k: [(p, c, None) for g, c, _ in v if g.intersects(rg) and (p := _overlay("intersection", g, rg))]
+                         for k, v in got["kinds"].items()},
+               "water": [p for g in got["water"] if g.intersects(rg) and (p := _overlay("intersection", g, rg))]}
         sub["kinds"] = {k: [p for p in v if not p[0].is_empty] for k, v in sub["kinds"].items()}
         rt = tally(rg, sub, biggest=0)
         rt.pop("_unions")
@@ -866,7 +925,7 @@ def sat_years(box, src: str, progress=None) -> dict:
     held = []
     for i, y in enumerate(years):
         if progress:
-            progress(i, len(years))
+            progress(i, len(years), "satellite years read")
         got = sat_grid(box, y, src)
         if got is None:
             continue

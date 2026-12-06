@@ -1,7 +1,7 @@
 // Land use in view (the map page's panel): what the API works out and the ways it can be shown.
 import { get } from "@/lib/api";
 
-export type Working = { state: "working"; done: number; of: number } | { state: "failed"; error: string }
+export type Working = { state: "working"; done: number; of: number; step?: string } | { state: "failed"; error: string }
   | { state: "too_big"; error: string } | { state: "none"; note: string };
 
 export type Biggest = { name: string | null; km2: number; lon: number; lat: number };
