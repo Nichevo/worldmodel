@@ -341,6 +341,7 @@ SETTINGS: dict[str, object] = {
     "map_spike_scale": "linear",         # spikes: height "linear" (in proportion) or "sqrt" (square root, so small ones show)
     "map_spike_label": True,             # spikes: write the tallest spike's value on it
     "map_tiles": "local_first",          # relief, satellite and night pictures: "local_first" (saved copies, online for the rest) or "online"
+    "landuse_nz_ready": True,            # Land use in view: work out all of New Zealand once a month in the background (NZ views answer at once)
     "map_tiles_starter": True,           # download the starter copies once: world relief to zoom 6, NZ relief, satellite and land cover closer, newest night lights
     "land_cover_years_keep": "every5",   # yearly land cover maps saved for the world to zoom 6: "every5" (1992, 1995 ... 2020, about 350 MB), "every" (about 1.5 GB) or "none" (online only)
     "map_true_size": True,               # Map shapes page: true size, equal-area view and cartograms

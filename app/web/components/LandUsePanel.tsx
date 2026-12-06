@@ -10,7 +10,7 @@ import type { CameraBus } from "@/lib/camera";
 import { csvText, fileName, saveText } from "@/lib/download";
 import {
   fmtArea, fmtPct, landUseApi, TIME_SOURCES, UNITS,
-  type CompareResult, type KindRow, type TimeResult, type TotalsResult, type Unit, type ViewResult, type Working,
+  type CompareResult, type ReadyStatus, type KindRow, type TimeResult, type TotalsResult, type Unit, type ViewResult, type Working,
 } from "@/lib/landuse";
 import { saveSettings, useSettings } from "@/lib/settings";
 import EChart from "@/components/EChart";
@@ -61,6 +61,28 @@ function Seg<T extends string>({ value, set, items, label }: { value: T; set: (v
       {items.map(([v, l, hint]) => <button key={v} className={value === v ? "on" : ""} aria-pressed={value === v} title={hint} onClick={() => set(v)}>{l}</button>)}
     </div>
   );
+}
+
+function ReadyNote() {
+  const [st, setSt] = useState<ReadyStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const go = () => landUseApi.ready().then((r) => {
+      if (!live) return;
+      setSt(r);
+      if (r.state === "working") timer = setTimeout(go, 15000);
+    }).catch(() => undefined);
+    go();
+    return () => { live = false; if (timer) clearTimeout(timer); };
+  }, []);
+  if (!st) return null;
+  if (st.state === "working") {
+    return <p className="caption" role="status">Working out the ready-made New Zealand land use in the background
+      {st.of ? `: ${(st.done ?? 0).toLocaleString()} of ${st.of.toLocaleString()} ${st.step ?? "map pieces read"}` : "…"}. New Zealand views answer at once when it is done.</p>;
+  }
+  if (st.state === "failed") return <p className="caption warn-text">The ready-made New Zealand land use could not be worked out: {st.error}. It is tried again in a few hours.</p>;
+  return null;
 }
 
 function Progress({ w, what }: { w: Working; what: string }) {
@@ -226,8 +248,12 @@ function Now({ got, error, cmp, o, set, goTo }: {
       {r.satellite ? <SatelliteBar sat={r.satellite} o={o} />
         : r.more ? <p className="muted small" role="status">Reading what the satellites see here{r.step ? ` (${r.step})` : ""}…</p>
         : <p className="muted small">The satellite land cover could not be read here.</p>}
-      <p className="caption">{r.attribution}. Small areas the map leaves out at this zoom are not counted; zoom in for finer figures.
-        Worked out {r.worked_out.slice(0, 10)} and kept for a month.</p>
+      {r.ready
+        ? <p className="caption">{r.attribution}. Read from the ready-made New Zealand land use worked out {r.ready.built.slice(0, 10)}, on
+          squares about {r.ready.square_m} m across; zoom in close for figures read live from the map&apos;s shapes.</p>
+        : <p className="caption">{r.attribution}. Small areas the map leaves out at this zoom are not counted; zoom in for finer figures.
+          Worked out {r.worked_out.slice(0, 10)} and kept for a month.</p>}
+      <ReadyNote />
     </>
   );
 }

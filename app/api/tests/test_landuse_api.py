@@ -361,3 +361,54 @@ def test_table_is_served_before_the_satellite_step(tmp_path):
     time.sleep(0.05)
     st = landuse._run("t-early", path, work)
     assert st["state"] == "done" and "more" not in st and st["satellite"] == {"year": 2025}
+
+
+def test_ready_made_new_zealand_squares(tmp_path, monkeypatch):
+    """New Zealand worked out once into squares and areas, then a view added up from them."""
+    from shapely.geometry import box as sbox
+
+    from worldmodel_api import landuse_ready as ready
+
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    x0, y0 = 2 * X, 2 * Y
+    pair = {(x0, y0), (x0 + 1, y0)}
+    a = landuse.tile_box(13, x0, y0)
+    b = landuse.tile_box(13, x0 + 1, y0)
+    land = sbox(a[0] + 1, a[1] + 1, b[2] - 1, b[3] - 1)
+    r = ready.build(fetch=lambda z, x, y: _tile() if (z, x, y) in {(13, *p) for p in pair} else b"", land=land)
+    assert r["pieces"] == 2 and ready.ready() and ready.status()["built"] == r["built"]
+    w, s = landuse.unmerc(a[0] + 1, a[1] + 1)
+    e, n = landuse.unmerc(b[2] - 1, b[3] - 1)
+    box = (w, s, e, n)
+    assert ready.covers(box)
+    got = ready.view(box)
+    got.pop("_bits")
+    k = {row["id"]: row for row in got["kinds"]}
+    sixteenth = got["area_km2"] / 32  # a sixteenth of each of the two pieces
+    assert got["water_km2"] == pytest.approx(got["area_km2"] / 2, rel=0.02)
+    assert k["homes"]["km2"] == pytest.approx(2 * sixteenth, rel=0.03)
+    assert k["schools"]["once_km2"] == pytest.approx(2 * sixteenth / 16, rel=0.1)
+    assert k["homes"]["once_km2"] == pytest.approx(2 * sixteenth * 15 / 16, rel=0.03)
+    assert k["homes"]["count"] == 2 and k["homes"]["biggest"][0]["name"] == "Ponsonby"
+    assert k["forest"]["made_of"]["wood"] == pytest.approx(2 * sixteenth, rel=0.03)
+
+
+def test_view_uses_ready_made_squares_inside_new_zealand(tmp_path, monkeypatch):
+    from worldmodel_api import landuse_ready as ready
+
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    monkeypatch.setattr(ready, "ready", lambda: True)
+    monkeypatch.setattr(ready, "status", lambda: {"built": "2026-12-06T00:00:00+00:00", "state": "idle"})
+    called = {}
+
+    def fake_run(key, path, work):
+        called["key"] = "ready" if "work_ready" in work.__code__.co_names else "view"
+        return {"state": "working", "done": 0, "of": 0}
+
+    monkeypatch.setattr(landuse, "_run", fake_run)
+    landuse.view((174.6, -37.0, 174.9, -36.8))   # wide: read from the ready-made squares
+    assert called["key"].startswith("ready")
+    landuse.view((174.76, -36.85, 174.77, -36.84))  # close in: read live
+    assert called["key"].startswith("view")
+    landuse.view((151.1, -34.0, 151.3, -33.8))  # Sydney: live
+    assert called["key"].startswith("view")

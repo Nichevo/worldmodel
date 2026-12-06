@@ -1507,6 +1507,8 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
       </Field>
       <Toggle label="Starter copies" hint={`Downloaded once in the background after the app starts: world relief to zoom 6, New Zealand's relief and satellite closer in, the whole world's satellite at overview zoom, 2016 night lights and land cover (the world at overview zoom, New Zealand closer in) (about ${st?.starter_size ?? "1 GB"}). Off: nothing is downloaded until you save an area below.`}
         on={s.map_tiles_starter} set={(v) => save({ map_tiles_starter: v })} />
+      <Toggle label="Ready-made New Zealand land use" hint="The Land use in view table works out all of New Zealand once a month in the background (tens of thousands of the map's zoom 13 pieces, read and not kept), so New Zealand views answer in about a second. Off: every view is read piece by piece as you look, which takes longer for wide views."
+        on={s.landuse_nz_ready} set={(v) => save({ landuse_nz_ready: v })} />
       <Field label="Yearly land cover maps" hint="ESA's land cover maps for the whole world to zoom 6, saved with the starter copies so the Land page's year slider is quick. Online only: each year is fetched as you look (slower, nothing stored). Esri's 10 m maps are always online unless you save an area below.">
         <div className="seg" role="group" aria-label="Yearly land cover maps">
           {([["every5", "Every 5 years (about 350 MB)"], ["every", "Every year (about 1.5 GB)"], ["none", "Online only"]] as const).map(([v, t]) => (

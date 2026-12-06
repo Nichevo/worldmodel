@@ -568,13 +568,18 @@ def sat_grid(box, year: int, src: str = "lc10", most: int = SAT_TILES, progress=
     return grid, (minx, maxy, px), mask
 
 
-def _mask(geom, origin, shape):
-    """A boolean array of the pixels inside a Web Mercator geometry (holes left out)."""
+def _mask(geom, origin, shape, fine: int = 1):
+    """A boolean array of the pixels inside a Web Mercator geometry (holes left out). With fine > 1 each
+    pixel is drawn as fine x fine smaller ones and counts when at least half of them are inside, which
+    keeps areas true (drawn straight, a pixel on the outline counts whole)."""
     import numpy as np
     from PIL import Image, ImageDraw
 
     minx, maxy, px = origin
     H, W = shape
+    if fine > 1:
+        m = _mask(geom, (minx, maxy, px / fine), (H * fine, W * fine))
+        return m.reshape(H, fine, W, fine).mean(axis=(1, 3)) >= 0.5
     img = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(img)
     if geom is not None and not geom.is_empty:
@@ -721,8 +726,9 @@ def work_view(box, fetch: Fetch | None = None, progress=None, sat: bool = True, 
     return out
 
 
-def satellite_now(box, unions: dict, year: int = 2025, progress=None) -> dict | None:
-    """Esri's newest land cover over the view, and inside each kind's areas."""
+def satellite_now(box, unions: dict, year: int = 2025, progress=None, masks=None) -> dict | None:
+    """Esri's newest land cover over the view, and inside each kind's areas (`masks(origin, shape)` gives
+    each kind's pixels instead of drawing `unions`, for the ready-made squares)."""
     got = sat_grid(box, year, progress=progress)
     if got is None:
         got = sat_grid(box, year - 1, progress=progress)
@@ -732,10 +738,9 @@ def satellite_now(box, unions: dict, year: int = 2025, progress=None) -> dict | 
     grid, origin, mask = got
     whole = sat_counts(grid, origin, mask)
     inside = {}
-    for k, u in unions.items():
-        if u is None:
-            continue
-        m = _mask(u, origin, grid.shape) & mask
+    drawn = masks(origin, grid.shape) if masks else {k: _mask(u, origin, grid.shape) for k, u in unions.items() if u is not None}
+    for k, m in drawn.items():
+        m = m & mask
         if m.sum() < 4:
             continue
         inside[k] = {c: round(v, 4) for c, v in sat_counts(grid, origin, m).items()}
@@ -748,8 +753,32 @@ def view(box: tuple[float, float, float, float]) -> dict:
     if z is None:
         return {"state": "too_big", "error": "The map shows too wide an area to count piece by piece. Zoom in, or pick "
                 "'Selected places' to see a region's or country's totals."}
+    from worldmodel_api import landuse_ready as ready
+
+    if z <= ready.ZOOM and ready.covers(box) and ready.ready():
+        built = ready.status().get("built") or ""
+        key = _key("ready", built, *box)
+        return _run(key, _folder() / "view" / f"{key}.json", lambda prog, early: work_ready(box, progress=prog, early=early))
     key = _key("view", *box)
     return _run(key, _folder() / "view" / f"{key}.json", lambda prog, early: work_view(box, progress=prog, early=early))
+
+
+def work_ready(box, progress=None, early=None) -> dict:
+    """A New Zealand view from the ready-made squares; the satellite bar follows as for a live view."""
+    from worldmodel_api import landuse_ready as ready
+
+    if progress:
+        progress(0, 0, "adding up the ready-made squares")
+    out = ready.view(box)
+    bits = out.pop("_bits")
+    if early:
+        early({**out, "satellite": None})
+    try:
+        out["satellite"] = satellite_now(box, {}, progress=progress, masks=lambda o, sh: ready.masks_on(bits, o, sh))
+    except Exception as exc:  # noqa: BLE001 - the table stands without the satellite bar
+        log.info("landuse: satellite: %s", exc)
+        out["satellite"] = None
+    return out
 
 
 # ----------------------------------------------------------------------------- Compare (region and country totals)
