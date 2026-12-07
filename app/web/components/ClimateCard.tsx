@@ -8,6 +8,10 @@ import Help from "@/components/Help";
 import { api, type ClimateCountry, type Pledges } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { fanOption, lines, stripesOption } from "@/lib/climate";
+import { seriesColor } from "@/lib/colors";
+import { formatValue } from "@/lib/format";
+import { streamHeight, streamOption, streamYears, type StreamPart } from "@/lib/stream";
+import StreamDirectionPick, { useStreamDirection } from "@/components/StreamDirection";
 
 // A country's climate on its page: how much warmer it has got, its emissions by gas and
 // sector (with the net zero line), what the models project, its biggest disasters and
@@ -53,6 +57,14 @@ export default function ClimateCard({ entity, name }: { entity: string; name: st
     }
     return o;
   }, [d, pledges]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The same gases as a stream: the width is the total, the bands the gases.
+  const [gasView, setGasView] = useState<"areas" | "stream">("areas");
+  const [dir, setDir] = useStreamDirection();
+  const gasParts: StreamPart[] = Object.entries(d?.gases ?? {}).map(([i, pts], k) => ({
+    key: i, label: nm(i).replace(/ \(.*\)$/, ""), color: seriesColor(k), values: new Map(pts) }));
+  const gasYears = streamYears(gasParts);
+  const gasStream = useCallback(() => streamOption(gasParts, { unit: "Mt CO2e", direction: dir, fmt: (v) => `${formatValue(v, "Mt CO2e", 1)} Mt CO2e` }),
+    [d, dir]); // eslint-disable-line react-hooks/exhaustive-deps
   const sectors = useCallback(() => lines(Object.entries(d?.sectors ?? {}).map(([i, pts]) => ({ name: nm(i).replace(/^Greenhouse gases from |^New Zealand greenhouse gases from /, ""), points: pts })),
     d?.names[Object.keys(d?.sectors ?? {})[0]]?.unit ?? "", { decimals: 1 }), [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const cons = useCallback(() => lines(["co2_gcp", "co2_consumption"].filter((i) => d?.consumption[i]).map((i) => ({ name: i === "co2_gcp" ? "Made at home" : "Counted where goods are used", points: d!.consumption[i] })),
@@ -80,8 +92,18 @@ export default function ClimateCard({ entity, name }: { entity: string; name: st
         ) : null}
         {Object.keys(d.gases).length ? (
           <div>
-            <h4>Emissions by gas{d.net_zero ? `, and net zero by ${d.net_zero.year}` : ""}</h4>
-            <EChart option={gases} height={240} label={`${name} greenhouse gas emissions`} />
+            <h4>Emissions by gas{d.net_zero && gasView === "areas" ? `, and net zero by ${d.net_zero.year}` : ""}</h4>
+            <div className="chips-row small">
+              <div className="seg" role="group" aria-label="Chart">
+                <button className={gasView === "areas" ? "on" : ""} aria-pressed={gasView === "areas"} onClick={() => setGasView("areas")}>Areas</button>
+                <button className={gasView === "stream" ? "on" : ""} aria-pressed={gasView === "stream"} onClick={() => setGasView("stream")}
+                  title="Growth and mix together: the stream's width is the total, the bands are the gases">Stream</button>
+              </div>
+              {gasView === "stream" && <StreamDirectionPick value={dir} onChange={setDir} />}
+            </div>
+            {gasView === "areas"
+              ? <EChart option={gases} height={240} label={`${name} greenhouse gas emissions`} />
+              : <EChart option={gasStream} height={streamHeight(dir, gasYears.length, 280)} label={`${name} greenhouse gas emissions as a stream`} />}
             {d.net_zero ? <p className="caption">Net zero target {d.net_zero.year}{d.net_zero.status != null && STATUS[d.net_zero.status] ? `, ${STATUS[d.net_zero.status]}` : ""}. The dotted line is a straight path to it, for comparison, not the country&apos;s own plan.
               {d.carbon_price.length ? ` Carbon price ${d.carbon_price[d.carbon_price.length - 1][1].toFixed(0)} US$ a tonne (${d.carbon_price[d.carbon_price.length - 1][0]}).` : ""}</p> : null}
             {pledges?.pledges.some((p) => p.target != null) ? <p className="caption">Diamonds: climate pledges under the Paris Agreement ({pledges.pledges.map((p) => p.note).join(" ")}) {pledges.note}</p> : null}
