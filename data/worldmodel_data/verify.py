@@ -329,6 +329,14 @@ def downloads_dir() -> Path:
     return Path.home() / "Downloads"
 
 
+def _move(src: Path, dest: Path) -> None:
+    """Move a file into the manual folder, also from Downloads on another drive."""
+    import shutil
+
+    dest.unlink(missing_ok=True)
+    shutil.move(str(src), str(dest))
+
+
 def _arrived_at(f: Path) -> float:
     """When a file arrived. Some browsers (Firefox) stamp a saved file with the server's
     last-modified time, so on Windows the file's creation time counts too."""
@@ -379,8 +387,7 @@ def _by_hand(t: Target, folder: Path, wait: int, echo, opener: Callable[[str], o
                              f" finished loading); still waiting. You can save it again.")
                         continue
                 if f != dest:
-                    dest.unlink(missing_ok=True)
-                    f.replace(dest)
+                    _move(f, dest)
                 return dest
         time.sleep(pause)
     return None
@@ -424,39 +431,60 @@ def pdf_archive(t: Target, folder: Path, wait: int, echo, limit: int = PDF_LIMIT
     echo(f"    {len(links)} PDFs listed, {len(links) - len(todo)} saved already; opening up to {min(limit, len(todo))} now.")
     if not todo:
         return []
-    echo("    Tip: in Edge, Settings > Cookies and site permissions > PDF documents > 'Always download PDF files'\n"
-         "    saves each one by itself. Otherwise press Ctrl+S on each and save it into Downloads.")
+    echo("    Tip: have the browser save PDFs instead of showing them. Edge: Settings > Cookies and site permissions >\n"
+         "    PDF documents > 'Always download PDF files'. Firefox: Settings > Applications > Portable Document Format\n"
+         "    (PDF) > Save File. Otherwise press Ctrl+S on each and save it into Downloads.")
     places = watch if watch is not None else [folder, downloads_dir()]
     saved: list[Path] = []
     misses = 0
+    names = {pdf_name(u).lower() for u in todo}
+    run_start = time.time() - 1
+    shown = min(limit, len(todo))
+
+    def arrivals(since: float) -> list[Path]:
+        out = []
+        for place in places:
+            if not place.is_dir() or place == folder:
+                continue
+            for f in place.iterdir():
+                if (f.is_file() and f.suffix.lower() == ".pdf" and _arrived_at(f) >= since
+                        and f.name.lower() not in have and not f.name.lower().endswith((".crdownload", ".part"))):
+                    out.append(f)
+        return out
+
     for n, url in enumerate(todo[:limit], 1):
+        dest = folder / pdf_name(url)
+        if dest.name.lower() in have:  # it came in late, while an earlier one was being waited for
+            continue
         start = time.time() - 1
         (opener or webbrowser.open)(url)
-        dest = folder / pdf_name(url)
-        got = None
         end = time.time() + min(wait, 120)
-        while time.time() < end and not got:
-            for place in places:
-                if not place.is_dir():
+        while time.time() < end and dest.name.lower() not in have:
+            if dest.is_file() and _arrived_at(dest) >= start:  # saved straight into the manual folder
+                have.add(dest.name.lower())
+                saved.append(dest)
+                echo(f"    [{n}/{shown}] saved {dest.name}")
+                break
+            for f in arrivals(run_start):
+                # A PDF the site names is kept under that name (one that was slow to arrive, or
+                # this one); an unknown name that arrived since this one opened is taken as this one.
+                if f.name.lower() in names:
+                    to = folder / f.name
+                elif _arrived_at(f) >= start and dest.name.lower() not in have:
+                    to = dest
+                else:
                     continue
-                for f in place.iterdir():
-                    if (f.is_file() and f.suffix.lower() == ".pdf" and _arrived_at(f) >= start and f != dest
-                            and f.name.lower() not in have and not f.name.lower().endswith((".crdownload", ".part"))):
-                        got = f
-                        break
-                if got:
-                    break
-            if not got:
+                _move(f, to)
+                have.add(to.name.lower())
+                saved.append(to)
+                echo(f"    [{n}/{shown}] saved {to.name}")
+            if dest.name.lower() not in have:
                 time.sleep(poll)
-        if got:
-            got.replace(dest)
-            have.add(dest.name.lower())
-            saved.append(dest)
-            echo(f"    [{n}/{min(limit, len(todo))}] saved {dest.name}")
+        if dest.name.lower() in have:
             misses = 0
         else:
             misses += 1
-            echo(f"    [{n}/{min(limit, len(todo))}] {pdf_name(url)} did not arrive; skipped")
+            echo(f"    [{n}/{shown}] {dest.name} did not arrive; skipped")
             if misses >= 3:
                 echo("    Three in a row did not arrive, so stopping here. Check the tip above, then run it again.")
                 break
