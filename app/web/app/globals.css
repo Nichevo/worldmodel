@@ -2496,3 +2496,30 @@ a.sx-node:hover { border-color: var(--accent); }
 .grade-brow { display: grid; grid-template-columns: minmax(120px, 1fr) 1fr 40px; gap: 8px; align-items: center; padding: 3px 0; }
 .grade-brow .bar i { display: block; height: 11px; border-radius: 3px; background: var(--series-1); }
 .route-takes-box { border-left: 3px solid var(--c); padding: 4px 8px; margin: 8px 0; background: var(--surface-2, transparent); }
+
+/* How sure is a figure (components/SureDot.tsx, lib/sure.ts): a dot beside a figure and its card. */
+.sure { position: relative; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; cursor: help; }
+.sure-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.sure-solid { background: var(--good); }
+.sure-some { background: #d29a00; }
+.sure-disputed { background: var(--bad); }
+.sure-differ { background: #4a5fc1; }
+.sure-none { background: transparent; }
+.sure-kind { background-image: repeating-linear-gradient(45deg, #8a3ea8 0 2px, transparent 2px 4px); box-shadow: 0 0 0 1.5px #8a3ea8 inset; }
+.sure-some.sure-kind, .sure-disputed.sure-kind, .sure-solid.sure-kind, .sure-differ.sure-kind { box-shadow: 0 0 0 1.5px #8a3ea8; }
+.sure-label { font-size: 0.8rem; color: var(--ink-2); }
+.sure-pop { position: absolute; z-index: 60; top: calc(100% + 6px); left: -8px; width: min(340px, 80vw); display: flex; flex-direction: column; gap: 6px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14); font-size: 0.85rem; font-weight: normal; text-align: left; white-space: normal; cursor: default; }
+.sure-head { font-size: 0.9rem; }
+.sure-t-solid { color: var(--good); } .sure-t-some { color: #a77a00; } .sure-t-disputed { color: var(--bad); } .sure-t-differ { color: #4a5fc1; }
+.sure-table { border-collapse: collapse; width: 100%; }
+.sure-table td { padding: 2px 4px; border-bottom: 1px solid var(--grid); }
+.sure-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sure-line { display: block; line-height: 1.4; }
+td.sure-greyed { opacity: 0.35; }
+.sure-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; color: var(--ink-2); align-items: center; }
+.sure-key span { display: inline-flex; align-items: center; gap: 5px; }
+.sure-bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--grid); }
+.sure-bar span { display: block; height: 100%; }
+.sure-bar span.sure-none { background: var(--border); }

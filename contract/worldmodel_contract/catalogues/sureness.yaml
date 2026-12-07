@@ -1,0 +1,123 @@
+# How sure is a figure: what the "how sure" marks are worked out from.
+#
+# A figure gets two separate answers (worldmodel_contract.sureness):
+#   agreement  how far apart the independent sources are for that country, measure and year:
+#              solid, some (some disagreement), disputed, differ (sources measure different
+#              things), or one (only one source, nothing to compare)
+#   kind       whether the measure is a kind of number argued about by its nature (expert
+#              scores, unreported crime, war deaths...), whatever its sources say
+#
+# Fields
+#   thresholds   gaps that split solid / some / disputed: relative (share of the middle
+#                value) for levels; points for rates in percent, which must also be that
+#                far apart as a share
+#   points_for   rates compared in points although their unit is not percent
+#   weak         sources whose figures are often stale projections: on their own (no other
+#                independent source disagreeing) they can raise a figure to "some" at most
+#   copies       source B repeats source A's figures for these indicators ("*" = all), so B
+#                is not a second opinion; listed in the hover card as "repeats A"
+#   differ       indicators whose sources count different things: shown side by side, never graded
+#   disputes     known disputes even where sources agree: indicator ids (regex, full match) and
+#                countries ("*" = every country), with the reason shown on the hover card
+#   kinds        kinds of number argued about by their nature: name, why, the indicators of
+#                that kind (regex, full match), and optional countries for which a measure
+#                is of that kind only there
+
+thresholds:
+  relative: [0.03, 0.15]
+  points: [0.3, 1.0]
+
+weak: [cia_factbook]
+
+# Rates compared in points although not in percent: ones that cross zero, where a share of the
+# middle value means nothing (net migration of 0.2 against 0.5 per 1,000 people).
+points_for: ["net_migration_rate"]
+
+copies:
+  - {source: world_bank_wdi, repeats: un_wpp, indicators: ["pop_.*", "net_migration", "cbr", "cdr", "tfr",
+      "life_expectancy.*", "infant_mortality", "old_age_dependency_ratio"]}
+  - {source: world_bank_wdi, repeats: unodc_crime, indicators: [homicide_rate]}
+
+differ:
+  - indicators: [sp_iron_ore]
+    why: "USGS counts the weight of usable ore; World Mining Data counts the iron in it."
+  - indicators: [sp_phosphate_rock]
+    why: "USGS counts the weight of phosphate rock; World Mining Data counts its phosphate (P2O5) content."
+  - indicators: [sp_lithium_raw]
+    why: "USGS counts lithium metal; World Mining Data counts lithium compounds, so its tonnes run two to three times higher."
+  - indicators: [rel_none_share, rel_share, rel_largest_share, rel_people]
+    why: "Pew and Correlates of War draw the line between religious and not differently, most of all for Chinese folk religion."
+
+disputes:
+  - indicators: ["pop_.*", "births", "deaths", "cbr", "cdr", "tfr", "net_migration.*"]
+    countries: [LBN]
+    why: "Lebanon's last census was in 1932; every figure since is an estimate, and the count is politically charged."
+  - indicators: ["pop_.*", "births", "deaths", "cbr", "cdr", "tfr", "net_migration.*"]
+    countries: [NGA]
+    why: "Nigeria has not held a census since 2006 and earlier ones were disputed; figures are projections."
+  - indicators: ["pop_.*", "births", "deaths", "cbr", "cdr", "tfr", "net_migration.*"]
+    countries: [AFG]
+    why: "Afghanistan has had no full census since 1979; figures are estimates from surveys and projections."
+  - indicators: ["pop_.*", "births", "deaths", "cbr", "cdr", "tfr", "net_migration.*"]
+    countries: [ERI]
+    why: "Eritrea has never held a full national census, so estimates of its population differ widely."
+  - indicators: ["pop_.*", "births", "deaths", "cbr", "cdr", "tfr", "net_migration.*"]
+    countries: [ETH, COD, SOM, SSD]
+    why: "No recent census (Ethiopia 2007, DR Congo 1984, Somalia 1975, South Sudan 2008); figures are projections."
+  - indicators: [gdp_growth, gdp_usd, gdp_ppp, gdp_per_capita_usd, gdp_ppp_per_capita]
+    countries: [CHN]
+    why: "Every source repeats China's official figures; estimates from other signals (power use, trade, satellite light) often run lower."
+  - indicators: [gdp_growth, gdp_usd, gdp_ppp, gdp_per_capita_usd, gdp_ppp_per_capita, inflation]
+    countries: [VEN]
+    why: "Venezuela's central bank stopped publishing national accounts for years and the bolivar collapsed, so dollar figures depend on which estimate and exchange rate you trust."
+  - indicators: [gdp_growth, gdp_usd, gdp_ppp, gdp_per_capita_usd, gdp_ppp_per_capita, inflation, unemployment]
+    countries: [PRK, ERI, TKM]
+    why: "The government publishes almost nothing; every figure is an outside estimate."
+  - indicators: [inflation]
+    countries: [ARG]
+    why: "Argentina's official inflation was widely judged too low from 2007 to 2015 and was rebuilt after."
+  - indicators: [military_spending_gdp, military_spending_usd, gfp_budget_usd]
+    countries: [CHN, RUS, SAU, IRN, PRK]
+    why: "Much military spending sits outside the published defence budget, so outside estimates run well above official ones."
+  - indicators: [fb_oil_reserves]
+    countries: [SAU, IRN, IRQ, KWT, ARE, VEN]
+    why: "These OPEC members raised their stated reserves sharply in the 1980s without matching discoveries, when quotas were set by reserves."
+
+kinds:
+  opinion:
+    name: Expert opinion score
+    why: "Experts rate something that can't be counted directly, and other indexes rank the same countries differently."
+    indicators: ["vdem_.*", "fh_.*", "gfp_power_index", "hdi", "inequality_adjusted_hdi", "planetary_hdi",
+                 "gender_development_index", "gender_inequality_index", "lwb_score", "lwb_peace_index", "lwb_happiness",
+                 "lwb_lgbtq_inclusivity", "gri_score", "nd_gain", "wbl_index", "whr_happiness", "wvs_trust"]
+  unreported:
+    name: Crime that often goes unreported
+    why: "Counts follow how many victims report and how police record it, so a high rate can mean better reporting rather than more crime."
+    indicators: ["crime_.*"]
+  war_deaths:
+    name: Deaths in wars
+    why: "Counted by rules about what can be confirmed; the true number is usually higher and argued over."
+    indicators: ["fighting_deaths", "owid_number_deaths_ongoing_conflicts.*", "battle_deaths.*", "conflict_deaths.*"]
+  modelled:
+    name: Modelled where nobody counts
+    why: "Filled in by a model for countries without good records, and can move a lot when the model changes."
+    indicators: ["cause_death_rate_.*", "air_pollution_death_rate_who", "wid_wealth_.*", "excess_deaths_pct",
+                 "suicide_rate", "road_deaths_rate"]
+  surveys:
+    name: Surveys years apart
+    why: "Comes from household surveys every few years, with different methods by country."
+    indicators: ["gini", "fb_gini", "poverty_.*", "fb_poverty_national"]
+  land_carbon:
+    name: Land and forest emissions
+    why: "Carbon from forests and soils is estimated, with wide error bands and different accounting rules."
+    indicators: ["ghg_sector_land_use_change_and_forestry_ghg_emissions", "co2_land_use", "co2_with_land_use",
+                 "methane_emissions", "tree_cover_loss"]
+  government:
+    name: Government's own figure on a sensitive topic
+    why: "Only the government reports it, and it has reasons to shade it."
+    indicators: ["idps", "military_spending_.*", "gfp_budget_usd", "gfp_personnel_.*"]
+    countries: [CHN, RUS, IRN, PRK, SAU, MMR, SYR, ETH, SDN]
+  reserves:
+    name: Stated reserves
+    why: "Reserves are what owners say can be extracted at today's prices; methods differ and some are political."
+    indicators: ["fb_oil_reserves", "fb_gas_reserves", "fb_coal_reserves"]

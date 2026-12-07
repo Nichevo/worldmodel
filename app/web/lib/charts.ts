@@ -55,6 +55,7 @@ function tooltipFormatter(labels: Map<string, string>, fmt: Map<string, (v: numb
     const seen = new Set<string>();
     const lines = list
       .filter((p) => {
+        if (p.seriesId?.startsWith("sure-band")) return false; // the shaded range between sources
         if (seen.has(p.seriesName)) return false;
         seen.add(p.seriesName);
         return true;
@@ -78,6 +79,23 @@ export type Layer = { id: string; name: string; unit: string; decimals: number; 
 // A line per entity and indicator. Indicators in the first layer's unit share
 // the left axis; one other unit gets a right axis (callers keep it to two units).
 // Each series is named "entity|indicator" so hover can find its entity.
+// The range between a country's sources, shaded behind its line (Settings > How sure: Range
+// between sources on charts): an invisible lower edge with the gap stacked on top of it. Only
+// years where the sources are more than a hair apart are drawn, so solid figures stay clean.
+export function sureBands(ranges: { id: string; years: [number, number, number, string][] }[], colors: string[]): SeriesOption[] {
+  const out: SeriesOption[] = [];
+  ranges.forEach((r, i) => {
+    const ys = r.years.filter(([, lo, hi]) => hi > lo);
+    if (!ys.some(([, , , m]) => m !== "solid")) return;
+    const common = { type: "line" as const, stack: `sure-band-${r.id}`, symbol: "none", silent: true, z: 1,
+      lineStyle: { opacity: 0 }, emphasis: { disabled: true }, connectNulls: false };
+    out.push({ ...common, id: `sure-band-${r.id}-lo`, name: `sure-band-${r.id}-lo`, data: ys.map(([y, lo]) => [y, lo]) });
+    out.push({ ...common, id: `sure-band-${r.id}-gap`, name: `sure-band-${r.id}-gap`, data: ys.map(([y, lo, hi]) => [y, hi - lo]),
+      areaStyle: { color: colors[i] ?? cssVar("--muted"), opacity: 0.16 } });
+  });
+  return out;
+}
+
 export function linesOption(layers: Layer[], entities: Named[]): EChartsOption {
   const multi = layers.length > 1;
   const units = [...new Set(layers.map((l) => l.unit))].slice(0, 2);

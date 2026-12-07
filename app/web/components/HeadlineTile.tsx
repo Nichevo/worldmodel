@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ProfileRow } from "@/lib/api";
 import { formatValue, SOURCE_SHORT } from "@/lib/format";
 import { changeTone, sparkPath } from "@/lib/look";
+import SureDot from "@/components/SureDot";
 
 // A headline figure: the big number, the change since the year before (green when better,
 // red when worse, grey when neither way is better), a ten-year sparkline and the world rank.
@@ -24,7 +25,8 @@ export default function HeadlineTile({ p, entity }: { p: ProfileRow; entity: str
     <Link href={`/indicator/${p.indicator_id}?e=${entity}`} className="card tile htile" style={{ color: "inherit", textDecoration: "none" }}
       title={`${p.name}: open the indicator page`}>
       <div className="label">{p.name}</div>
-      <div className="value">{formatValue(p.value, p.unit, p.decimals)}</div>
+      <div className="value">{formatValue(p.value, p.unit, p.decimals)}{" "}
+        <SureDot indicator={p.indicator_id} entity={entity} year={Number(p.period) || null} /></div>
       <div className="row">
         {chg ? <span className={`chg ${same ? "flat" : tone}`} title={`Change since ${prev![0]}`}>{chg}</span> : <span />}
         {path && (

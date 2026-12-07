@@ -164,6 +164,8 @@ type Props = {
   // Layers drawn as upright spikes instead of dots (ids in lib/spikes SPIKES), and the country figure as one
   // spike per country (lib/spikes). The dots stay, see-through, for hover and click.
   spikes?: { layers: string[]; country: boolean } | null;
+  // Countries whose figure sources disagree about (lib/sure): light hatching over their colour.
+  hatched?: string[];
 };
 
 export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
@@ -322,7 +324,7 @@ export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, look: lookOver = null, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null,
+  pictures = true, look: lookOver = null, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [],
 }: Props) {
   const pointPick = useRef(onPoint);
   pointPick.current = onPoint;
@@ -1376,6 +1378,39 @@ export default function WorldMap({
   };
   const journeyCard = info?.layer === "live_ships" || info?.layer === "live_planes" || info?.layer === "live_trains" ? info.title : "";
   useEffect(() => { if (!journeyCard) drawJourney.current(null); }, [journeyCard]);
+
+  // Disputed figures: thin diagonal stripes over the country's colour, so the colour still reads.
+  const hatchKey = hatched.join(",");
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const apply = () => {
+      const ids = hatchKey ? hatchKey.split(",") : [];
+      if (!m.hasImage("sure-hatch")) {
+        const n = 8;
+        const c = document.createElement("canvas");
+        c.width = n; c.height = n;
+        const g = c.getContext("2d");
+        if (!g) return;
+        g.strokeStyle = cssVar("--ink");
+        g.globalAlpha = 0.45;
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(0, n); g.lineTo(n, 0);
+        g.moveTo(-1, 1); g.lineTo(1, -1);
+        g.moveTo(n - 1, n + 1); g.lineTo(n + 1, n - 1);
+        g.stroke();
+        m.addImage("sure-hatch", g.getImageData(0, 0, n, n), { pixelRatio: 1 });
+      }
+      const filter: maplibregl.FilterSpecification = ["in", ["get", "iso3"], ["literal", ids]];
+      if (!m.getLayer("sure-hatch")) {
+        m.addLayer({ id: "sure-hatch", type: "fill", source: "countries", filter,
+          paint: { "fill-pattern": "sure-hatch", "fill-opacity": 0.8 } }, m.getLayer("line") ? "line" : undefined);
+      } else m.setFilter("sure-hatch", filter);
+    };
+    if (m.getSource("countries")) apply();
+    else onLoad.current.push(apply);
+  }, [hatchKey]);
 
   // The countries that rely on the clicked feature, outlined.
   const dependsKey = info?.countries?.map((c) => c.id).join(",") ?? "";

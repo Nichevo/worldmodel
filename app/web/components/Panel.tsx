@@ -11,7 +11,8 @@ import Flag from "@/components/Flag";
 import Help from "@/components/Help";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import SectorBar from "@/components/SectorBar";
-import MultiTable, { cellText, useTableModel } from "@/components/MultiTable";
+import MultiTable, { cellText, useTableModel, type SureFilter } from "@/components/MultiTable";
+import { sureOf, useSureKinds, useSureMarks } from "@/lib/sure";
 import LayersPanel, { LayersRail, layerSwatch, useMapMarks } from "@/components/LayersPanel";
 import { DETAIL_LAYERS, detailsHref } from "@/lib/layerDetails";
 import WeatherOverlay from "@/components/WeatherOverlay";
@@ -33,6 +34,7 @@ import MixOverlay, { type MixShade } from "@/components/MixOverlay";
 import { useGovernments, withParties } from "@/lib/parties";
 import { useDensity, useLayersPinned } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
+import { entityColors } from "@/lib/look";
 import HistoryBar from "@/components/history/HistoryBar";
 import HistoryHere from "@/components/history/HistoryHere";
 import { THEN_LETTER, isThen, setAside, thenLetters, useBattleMarks, useEventYears, useHistoryHere, useViewBox, useWeaponAreas } from "@/lib/historyMode";
@@ -43,7 +45,7 @@ import { money } from "@/lib/sectors";
 import { EXACT_FLAG, FILL_BACK, MAX_COLS, SHADE_FLAG, SORT_TOKEN, colSpecs, parseSort, sortToken, colToken, useTableColumns, type ColSpec, type TableColumn } from "@/lib/tablecols";
 import { isStarred, passes, useStars } from "@/lib/quality";
 import { forecastCaption, useForecastsFor, withForecast } from "@/lib/forecast";
-import { linesOption, outlierFence, pyramidCompareOption, scatterExtent, scatterOption, type Extent, type ScatterPoint } from "@/lib/charts";
+import { linesOption, sureBands, outlierFence, pyramidCompareOption, scatterExtent, scatterOption, type Extent, type ScatterPoint } from "@/lib/charts";
 import { DIVERGING, cssVar, seriesColor, seriesVar } from "@/lib/colors";
 import { credits, csvText, fileName, saveText, saveUrl, sourcesOf, tablePng, titledPng, type Exporter } from "@/lib/download";
 import { SOURCE_SHORT, compact, formatValue, shortUnit } from "@/lib/format";
@@ -674,6 +676,16 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const routesOn = letters.includes(ROUTES_LETTER) && hasRoutes(indicator?.indicator_id);
   const focusOn = popups.find((p) => !p.pinned)?.entity ?? (selection.length === 1 ? selection[0] : null);
   const routes = useSectorRoutes(routesOn ? indicator!.indicator_id : null, year, focusOn);
+  // Countries whose figure this year sources disagree about, hatched (Settings > Look of charts).
+  const sureSettings = useSettings();
+  const hatchOn = !!indicator && sureSettings.sure_map_hatch !== false && (sureSettings.sure_marks ?? "disagree") !== "off";
+  const sureKinds = useSureKinds();
+  const hatchMarks = useSureMarks(hatchOn && indicator ? [indicator.indicator_id] : []);
+  const hatched = useMemo(() => {
+    if (!hatchOn || !indicator || year === null) return [];
+    const mk = hatchMarks.get(indicator.indicator_id) ?? null;
+    return values.filter((v) => sureOf(sureKinds, mk, indicator.indicator_id, v.entity_id, year).mark === "disputed").map((v) => v.entity_id);
+  }, [hatchOn, indicator, year, values, hatchMarks, sureKinds]);
   useEffect(() => { onValues(panel.id, values); }, [panel.id, values, onValues]);
   useEffect(() => () => onValues(panel.id, null), [panel.id, onValues]);
   const range = useRange(sparkline && indicator ? indicator.indicator_id : null);
@@ -741,7 +753,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
     <>
       {thenOn ? <>Then, {yl(pastYear)}: states and empires from Seshat&apos;s Cliopatria{panelSettings.history_map_weapons ? " coloured by the weapons they had" : ""}, events within {panelSettings.history_map_window ?? 25} years, castles and forts standing then, rings for battles that changed weapons.
         {!panelSettings.history_keep_today && setAside(asked) ? ` Put aside until Now: ${MAP_LAYERS.filter((m) => setAside(asked).includes(m.letter)).map((m) => m.label).join(", ")}.` : ""} </> : null}
-      {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{!shaded && indicator && isSector(indicator.indicator_id) ? <SectorCaption indicator={indicator} values={values} routes={routes} /> : null}{shaded || thenOn ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}
+      {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{!shaded && indicator && isSector(indicator.indicator_id) ? <SectorCaption indicator={indicator} values={values} routes={routes} /> : null}{shaded || thenOn ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}{!shaded && hatched.length ? ` Hatched: ${hatched.length} where sources disagree.` : ""}
       {timed ? ` Events and timed layers: ${marks.start} to ${marks.end}.` : ""} {hint}
     </>
   );
@@ -768,6 +780,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         overlays={overlays}
         spark={spark}
         onMap={onMap}
+        hatched={shaded ? [] : hatched}
         layers={withHistoric(MAP_LAYERS.filter((m) => !m.made && letters.includes(m.letter)).map((m) => m.id),
           letters.includes("y") && historicOn)}
         layerFilter={marks.filters}
@@ -903,6 +916,10 @@ function TableView({ panel, indicator, indicators, year, names, selection, dispa
   const { columns, error } = useTableColumns(specs, year, indicators, fill);
   const [pin, setPin] = useState(true);
   const [only, setOnly] = useState(false);
+  const [sureFilter, setSureFilter] = useState<SureFilter>("all");
+  const sureSetting = useSettings().sure_marks ?? "disagree";
+  const sureKinds = useSureKinds();
+  const sureMarks = useSureMarks(columns.map((c) => c.indicator ?? ""));
   // The sort is kept in the panel's cols (so in the link), as a column position.
   const sorted = parseSort(panel.cols);
   const sortKey = sorted.col === "name" ? "name" : (columns[sorted.col] ?? columns[0])?.key ?? "";
@@ -985,6 +1002,16 @@ function TableView({ panel, indicator, indicators, year, names, selection, dispa
           <input type="checkbox" checked={fill} onChange={(e) => setFlag(EXACT_FLAG, !e.target.checked)} /> Fill gaps from earlier years</label>
         <label className="small" title="Tint each cell by where it stands in its column: darker is higher">
           <input type="checkbox" checked={shade} onChange={(e) => setFlag(SHADE_FLAG, e.target.checked)} /> Shade</label>
+        {sureSetting !== "off" && (
+          <label className="small" title="How sure each figure is: whether its sources agree (Settings > Look of charts)">How sure
+            <select value={sureFilter} onChange={(e) => setSureFilter(e.target.value as SureFilter)}>
+              <option value="all">All figures</option>
+              <option value="hide">Grey out disputed</option>
+              <option value="disputed">Only rows with a disputed figure</option>
+              <option value="solid">Only rows where sources agree</option>
+            </select>
+          </label>
+        )}
         <label className="small"><input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} /> Selected first</label>
         <label className={`small${selection.length ? "" : " muted"}`} title={selection.length ? "Show only the selected countries" : "Select countries first"}>
           <input type="checkbox" checked={only && selection.length > 0} disabled={!selection.length} onChange={(e) => setOnly(e.target.checked)} /> Only selected</label>
@@ -1013,6 +1040,16 @@ function TableView({ panel, indicator, indicators, year, names, selection, dispa
             {model.sort.by === "name" ? (model.sort.desc ? "Z–A" : "A–Z") : model.sort.desc ? "Highest first ↓" : "Lowest first ↑"}
           </button>
         </label>
+        {sureSetting !== "off" && (
+          <label className="small" title="How sure each figure is: whether its sources agree (Settings > Look of charts)">How sure
+            <select value={sureFilter} onChange={(e) => setSureFilter(e.target.value as SureFilter)}>
+              <option value="all">All figures</option>
+              <option value="hide">Grey out disputed</option>
+              <option value="disputed">Only rows with a disputed figure</option>
+              <option value="solid">Only rows where sources agree</option>
+            </select>
+          </label>
+        )}
         <label className="small"><input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} /> Selected first</label>
         <label className={`small${selection.length ? "" : " muted"}`} title={selection.length ? "Show only the selected countries" : "Select countries first"}>
           <input type="checkbox" checked={only && selection.length > 0} disabled={!selection.length} onChange={(e) => setOnly(e.target.checked)} /> Only selected</label>
@@ -1021,7 +1058,8 @@ function TableView({ panel, indicator, indicators, year, names, selection, dispa
       )}
       <div className="table-scroll">
         <MultiTable model={model} names={names} selection={selection} hovered={hovered} onHover={onHover} shade={shade}
-          onRowClick={(id, e) => handlers.click(id, e)} onRowDouble={(id, e) => handlers.double(id, e)} headTools={headTools} />
+          onRowClick={(id, e) => handlers.click(id, e)} onRowDouble={(id, e) => handlers.double(id, e)} headTools={headTools}
+          sure={{ kinds: sureKinds, marks: sureMarks, setting: sureSetting, filter: sureFilter }} />
       </div>
       <p className="caption">
         {[...new Set(specs.map((sp) => { const i = indicators.find((x) => x.indicator_id === sp.indicator); return i ? sourceLine(i) : ""; }).filter(Boolean))].join(", ")}.
@@ -1187,12 +1225,23 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
   }, [rows, forecastSets]);
   const span = extent ? [Math.max(extent[0], Math.min(extent[1], from ?? extent[0])), Math.min(extent[1], Math.max(extent[0], to ?? extent[1]))] as const : null;
 
+  // The range between sources behind each line (one indicator, up to three countries).
+  const bandOn = settings.sure_band !== false && settings.sure_marks !== "off" && shown.length === 1 && entities.length <= 3;
+  const [bands, setBands] = useState<{ id: string; years: [number, number, number, string][] }[]>([]);
+  useEffect(() => {
+    if (!bandOn) { setBands([]); return; }
+    let live = true;
+    Promise.all(key.split(",").map((id) => api.sureRange(indicator.indicator_id, id).then((r) => ({ id, years: r.years })).catch(() => ({ id, years: [] }))))
+      .then((b) => { if (live) setBands(b); });
+    return () => { live = false; };
+  }, [bandOn, key, indicator.indicator_id]);
   const inView = useMemo(() => (extent ? chartEvents.filter((e) => +e.start_date.slice(0, 4) <= extent[1] + 1
     && +(e.end_date ?? e.start_date).slice(0, 4) >= extent[0]) : []), [chartEvents, extent]);
   const option = useCallback(() => {
     const layers = shown.map((i, n) => ({ id: i.indicator_id, name: i.name, unit: i.unit, decimals: i.decimals, rows: rows?.[n] ?? [] }));
     const o = linesOption(layers, entities);
     const series: object[] = (o.series as object[]).map((x) => ({ ...x, triggerLineEvent: true }));
+    if (bands.length) series.push(...sureBands(bands, entityColors(entities.map((e) => e.id))));
     // A thin rule at the panel's year, so a linked or playing year shows here too.
     if (year !== null) series.push({
       type: "line" as const, id: "year-marker", data: [], silent: true,
@@ -1241,7 +1290,7 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
         borderColor: cssVar("--border"), textStyle: { color: cssVar("--muted") },
       }] : undefined,
     } as typeof o, inView, shownNames);
-  }, [rows, entities, shown, year, opts.trim, span?.[0], span?.[1], inView, extent, terms, oneCountry, forecasts, forecastSets, settings.forecast_ranges]);
+  }, [rows, entities, shown, year, opts.trim, span?.[0], span?.[1], inView, extent, terms, oneCountry, forecasts, forecastSets, settings.forecast_ranges, bands]);
   const hasRows = rows?.some((r) => r.length > 0);
   const units = [...new Set(shown.map((i) => i.unit))];
 

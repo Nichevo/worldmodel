@@ -3,6 +3,16 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.23.0 (2026-12-07)
+
+- New table `source_agreement`: for every country, measure and year with two or more sources, how far
+  apart the independent sources are and a mark (solid, some, disputed, differ, one). Absent before
+  1.23.0; readers should treat it as empty.
+- New catalogue `sureness.yaml` and module `sureness.py`: thresholds, sources that copy others, measures
+  whose sources count different things, hand-kept disputes with reasons, and disputed kinds of number
+  (expert scores, unreported crime, war deaths, modelled figures...) that apply even with one source.
+- New setting `sure_marks` (off, disagree, all).
+
 ## 1.22.0 (2026-12-06)
 
 - New table `land_grids`: land cover drawn onto squares, one byte a square in bands, for counting any
