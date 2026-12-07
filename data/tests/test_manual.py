@@ -436,3 +436,28 @@ def test_a_real_page_that_mentions_recaptcha_is_not_taken_for_a_check(tmp_path):
     got = verify._by_hand(t, folder, 5, said.append, opener=lambda url: (downloads / "CrisisWatch PDF archive.html").write_text(real),
                           watch=[folder, downloads], pause=0.05)
     assert got == folder / "pdf-archive.html"
+
+
+def test_a_pdf_that_arrives_late_keeps_its_own_name(tmp_path):
+    """The first PDF is slow and lands while the second is awaited: each keeps the site's name."""
+    from worldmodel_data import verify
+
+    folder, downloads = tmp_path / "manual", tmp_path / "Downloads"
+    folder.mkdir()
+    downloads.mkdir()
+    t = next(x for x in verify.targets() if x.pdf_archive)
+    (folder / t.save_as).write_text('<a href="/f/a.pdf">A</a><a href="/f/b.pdf">B</a><a href="/f/c.pdf">C</a>', encoding="utf-8")
+    opened = []
+
+    def opener(url):
+        opened.append(url)
+        if url.endswith("b.pdf"):  # a.pdf only now, then b.pdf
+            (downloads / "a.pdf").write_bytes(b"%PDF a")
+            (downloads / "b.pdf").write_bytes(b"%PDF b")
+        if url.endswith("c.pdf"):
+            (downloads / "c.pdf").write_bytes(b"%PDF c")
+
+    got = verify.pdf_archive(t, folder, 1, lambda s: None, limit=5, opener=opener, watch=[downloads], pause=0, poll=0.01)
+    assert sorted(p.name for p in got) == ["a.pdf", "b.pdf", "c.pdf"]
+    assert (folder / "a.pdf").read_bytes() == b"%PDF a" and (folder / "b.pdf").read_bytes() == b"%PDF b"
+    assert not list(downloads.iterdir())
