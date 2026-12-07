@@ -419,3 +419,20 @@ def test_a_file_for_another_source_is_moved_to_old(home):
     assert [f.name for f in manual.files(d)] == ["WUP2025-F21-DEGURBA-Cities_Pop.xlsx"]
     assert (d / manual.OLD / "WPP2024_GEN_F01_DEMOGRAPHIC_INDICATORS_FULL.xlsx").exists()
     assert manual.set_aside(paths(), "rbnz") == []
+
+
+def test_a_real_page_that_mentions_recaptcha_is_not_taken_for_a_check(tmp_path):
+    from worldmodel_data import verify
+
+    t = next(x for x in verify.targets() if x.pdf_archive)
+    real = "<script src='https://www.google.com/recaptcha/api.js'></script>" + "x" * 50000 + "<a href='/a.pdf'>PDF</a>"
+    assert not verify.looks_like_check(real, t.expect)
+    assert verify.looks_like_check("<title>Just a moment...</title> <a href='/a.pdf'>", t.expect)
+    assert verify.looks_like_check("x" * 50000, t.expect)  # no PDFs: the page had not loaded
+    folder, downloads = tmp_path / "manual", tmp_path / "Downloads"
+    folder.mkdir()
+    downloads.mkdir()
+    said = []
+    got = verify._by_hand(t, folder, 5, said.append, opener=lambda url: (downloads / "CrisisWatch PDF archive.html").write_text(real),
+                          watch=[folder, downloads], pause=0.05)
+    assert got == folder / "pdf-archive.html"

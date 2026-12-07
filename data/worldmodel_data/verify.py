@@ -13,6 +13,7 @@ It reads a handful of pages, once each, only when you run it.
 from __future__ import annotations
 
 import re
+import sys
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -310,7 +311,39 @@ def _host(url: str) -> str:
 
 
 def downloads_dir() -> Path:
+    """Your Downloads folder: where Windows says it is (it can be moved to another drive), else ~/Downloads."""
+    import os
+
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+                raw, _ = winreg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")
+            moved = Path(os.path.expandvars(raw))
+            if moved.is_dir():
+                return moved
+        except OSError:
+            pass
     return Path.home() / "Downloads"
+
+
+def _arrived_at(f: Path) -> float:
+    """When a file arrived. Some browsers (Firefox) stamp a saved file with the server's
+    last-modified time, so on Windows the file's creation time counts too."""
+    st = f.stat()
+    born = getattr(st, "st_birthtime", st.st_ctime if sys.platform == "win32" else 0.0)
+    return max(st.st_mtime, born or 0.0)
+
+
+def looks_like_check(text: str, expect: str = "") -> bool:
+    """A "prove you are a person" page rather than the real one. A real page can mention
+    reCAPTCHA (a newsletter form) or "access denied" in its scripts, so a page that has the
+    text the real page has and is far bigger than a check page is taken as real."""
+    if expect and not re.search(expect, text):
+        return True
+    return bool(CHECK_WORDS.search(text[:20000])) and not (expect and len(text) > 40000)
 
 
 def _by_hand(t: Target, folder: Path, wait: int, echo, opener: Callable[[str], object] | None = None,
@@ -327,20 +360,23 @@ def _by_hand(t: Target, folder: Path, wait: int, echo, opener: Callable[[str], o
     (opener or webbrowser.open)(t.url)
     what = "the file it offers" if t.download or t.link else "the page with Ctrl+S (Save as type: Webpage, HTML only)"
     echo(f"    Opened in your own browser. Pass any check there, then save {what} into {folder} or Downloads.")
+    echo(f"    Watching for it in: {', '.join(str(p) for p in places)}")
     end = time.time() + wait
-    seen: set[Path] = set()
+    seen: dict[Path, float] = {}  # pages turned down, by when they arrived (saved again: looked at again)
     while time.time() < end:
         for place in places:
             if not place.is_dir():
                 continue
             for f in place.iterdir():
-                if (f in seen or not f.is_file() or f.suffix.lower() not in suffixes
-                        or f.stat().st_mtime < start or f.name.lower().endswith((".crdownload", ".part", ".tmp"))):
+                if (not f.is_file() or f.suffix.lower() not in suffixes or seen.get(f) == f.stat().st_mtime
+                        or _arrived_at(f) < start or f.name.lower().endswith((".crdownload", ".part", ".tmp"))):
                     continue
                 if not (t.download or t.link):
                     text = f.read_text(encoding="utf-8", errors="replace")
-                    if CHECK_WORDS.search(text[:20000]) or (t.expect and not re.search(t.expect, text)):
-                        seen.add(f)  # the check page, or some other page
+                    if looks_like_check(text, t.expect):
+                        seen[f] = f.stat().st_mtime  # the check page, or some other page
+                        echo(f"    {f.name} arrived but is not the page wanted (a check page, or the page had not"
+                             f" finished loading); still waiting. You can save it again.")
                         continue
                 if f != dest:
                     dest.unlink(missing_ok=True)
@@ -404,7 +440,7 @@ def pdf_archive(t: Target, folder: Path, wait: int, echo, limit: int = PDF_LIMIT
                 if not place.is_dir():
                     continue
                 for f in place.iterdir():
-                    if (f.is_file() and f.suffix.lower() == ".pdf" and f.stat().st_mtime >= start and f != dest
+                    if (f.is_file() and f.suffix.lower() == ".pdf" and _arrived_at(f) >= start and f != dest
                             and f.name.lower() not in have and not f.name.lower().endswith((".crdownload", ".part"))):
                         got = f
                         break
