@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import EChart from "@/components/EChart";
+import SureDot from "@/components/SureDot";
 import { api, type ComparedIndicator, type Divergence, type Entity, type SourceComparison } from "@/lib/api";
 import { sourcesOption } from "@/lib/charts";
 import { formatValue } from "@/lib/format";
@@ -109,7 +110,7 @@ function Sources() {
       </div>
 
       <div className="card">
-        <h3>{info?.name ?? indicator}: {cmp?.name ?? entity}</h3>
+        <h3>{info?.name ?? indicator}: {cmp?.name ?? entity}{" "}{indicator && entity && <SureDot indicator={indicator} entity={entity} label />}</h3>
         {option ? <EChart option={option} height={340} label={`${info?.name ?? indicator} for ${cmp?.name ?? entity}, by source`} />
           : <p className="muted">Loading…</p>}
         {cmp && !cmp.differences.length && <p className="caption">These sources have no years in common for this country.</p>}

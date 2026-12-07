@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.22.0"
+SCHEMA_VERSION = "1.23.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -546,6 +546,16 @@ TABLES: dict[str, Table] = {
             "none (placed true), the one the item sits in or within about 20 km of; empty at sea. size is the "
             "layer's size figure (beds, MW, ship calls...) where the source gives one; props is the item's other "
             "properties as JSON. Absent before 1.14.0."),
+        Table("source_agreement", {
+            "indicator_id": "VARCHAR", "entity_id": "VARCHAR", "year": "INTEGER", "mark": "VARCHAR", "gap": "DOUBLE",
+            "in_points": "BOOLEAN", "low": "DOUBLE", "high": "DOUBLE", "independent": "INTEGER", "sources": "VARCHAR",
+        }, ("indicator_id", "entity_id", "year"),
+            "How far apart the sources are for every country, measure and year with two or more sources' published "
+            "estimates (latest vintage, central, annual, from 1960): mark is solid, some, disputed, differ (the sources "
+            "count different things) or one (only one independent source, the rest copy it); gap is the spread of the "
+            "independent sources as a share of their middle value, or in points where in_points (rates in percent); "
+            "sources is JSON [[source_id, value, source it repeats or null], ...] in rank order. Rules: "
+            "worldmodel_contract.sureness and catalogues/sureness.yaml. Absent before 1.23.0."),
         Table("build_checks", {
             "check_id": "VARCHAR", "kind": "VARCHAR", "status": "VARCHAR", "detail": "VARCHAR",
         }, ("check_id",), "Validation gate results for this build."),

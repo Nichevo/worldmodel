@@ -66,6 +66,10 @@ def test_unodc_targets():
     assert _unodc_target("Offences", "by type", "Robbery", "Total", "Total") == "crime_violent"
     assert _unodc_target("Offences", "by type", "Theft: of a Motorized Land Vehicle", "Total", "Total") is None
     assert _unodc_target("Offences", "by type", "Robbery", "Male", "Total") is None
+    # Only victims count as homicides; people convicted and deaths in prison were once added in.
+    assert _unodc_target("Victims of intentional homicide", "Total", "Total", "Total", "Total") == "homicide"
+    assert _unodc_target("Persons convicted for intentional homicide", "Total", "Total", "Total", "Total") is None
+    assert _unodc_target("Death due to intentional homicide in prison", "Total", "Total", "Total", "Total") is None
 
 
 def test_same_sex_marriage_year_by_year(con):

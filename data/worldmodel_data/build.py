@@ -20,7 +20,7 @@ from pathlib import Path
 
 import duckdb
 
-from worldmodel_contract import SCHEMA_VERSION, catalogue
+from worldmodel_contract import SCHEMA_VERSION, catalogue, sureness
 from worldmodel_contract.schema import TABLES
 from worldmodel_data import (__version__, cities, crowd_tables, episodes, gates, history, hospitals, layer_tables, nature_tables, network_tables,
                              osint_tables, port_causes, port_pressure, stepcache)
@@ -184,6 +184,18 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                     checks.append(gates.Check("port_causes:computed", "networks", "info",
                                               f"Port slowdowns: {pc['port_strikes']:,} port strikes ({pc['strike_impacts']:,} measured), "
                                               f"{pc['port_cause_weeks']:,} port weeks set beside strikes, storms, weather and holidays"))
+                try:
+                    agree = sureness.compute(con)
+                except Exception as exc:  # noqa: BLE001 -- a slip here must not stop the build
+                    log.warning("source agreement left out of this build: %s", exc)
+                    con.execute(sureness.TABLE_DDL)
+                    agree = {}
+                if any(agree.values()):
+                    checks.append(gates.Check("sureness:computed", "sureness", "info",
+                                              f"How sure: {sum(agree.values()):,} country-years with two or more sources; "
+                                              f"{agree['solid']:,} solid, {agree['some']:,} some disagreement, "
+                                              f"{agree['disputed']:,} disputed, {agree['differ']:,} measured differently, "
+                                              f"{agree['one']:,} only one independent source"))
                 lay = layer_tables.compute(con)
                 if lay:
                     checks.append(gates.Check("layer_items:loaded", "map layers", "info",

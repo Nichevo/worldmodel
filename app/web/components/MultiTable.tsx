@@ -9,6 +9,14 @@ import { useMemo, useState } from "react";
 import Flag from "@/components/Flag";
 import { formatValue } from "@/lib/format";
 import type { Cell, TableColumn } from "@/lib/tablecols";
+import type { SureKinds, SureMarks } from "@/lib/api";
+import { showsDot, sureOf, type SureState } from "@/lib/sure";
+import { SureMarkDot } from "@/components/SureDot";
+
+// "How sure" marks for a table's cells, and the filter: all rows; disputed cells greyed;
+// only rows with a disputed figure; only rows whose figures are all solid.
+export type SureFilter = "all" | "hide" | "disputed" | "solid";
+export type TableSure = { kinds: SureKinds | null; marks: Map<string, SureMarks>; setting: string; filter: SureFilter };
 
 export type TableSort = { by: string; desc: boolean }; // by: a column key, or "name"
 
@@ -65,13 +73,26 @@ function standing(c: TableColumn): Map<string, number> {
 }
 
 export default function MultiTable({ model, names, selection = [], hovered = null, onHover, onRowClick, onRowDouble,
-  shade = false, rowLabel = "Country", rank = true, headTools }: {
+  shade = false, rowLabel = "Country", rank = true, headTools, sure }: {
   model: TableModel; names: Map<string, string>; selection?: string[]; hovered?: string | null;
   onHover?: (id: string | null) => void; onRowClick?: (id: string, e: React.MouseEvent) => void; onRowDouble?: (id: string, e: React.MouseEvent) => void;
   shade?: boolean; rowLabel?: string; rank?: boolean;
   headTools?: (c: TableColumn, i: number) => React.ReactNode; // a small menu under a column's name
+  sure?: TableSure;
 }) {
-  const { columns, rows, ranks, sort, setSort } = model;
+  const { columns, ranks, sort, setSort } = model;
+  const cellSure = (c: TableColumn, id: string): SureState | null => {
+    if (!sure || sure.setting === "off" || !c.indicator || c.change) return null;
+    const v = c.values.get(id);
+    if (!v) return null;
+    return sureOf(sure.kinds, sure.marks.get(c.indicator) ?? null, c.indicator, id, v.year ?? c.year);
+  };
+  const rows = !sure || sure.setting === "off" || sure.filter === "all" || sure.filter === "hide" ? model.rows
+    : model.rows.filter((id) => {
+      const st = columns.map((c) => cellSure(c, id)).filter((x): x is SureState => x !== null);
+      return sure.filter === "disputed" ? st.some((x) => x.mark === "disputed" || !!x.kind)
+        : st.length > 0 && st.every((x) => x.mark === "solid" && !x.kind);
+    });
   const tints = useMemo(() => (shade ? new Map(columns.map((c) => [c.key, standing(c)])) : null), [columns, shade]);
   const head = (by: string, label: React.ReactNode, sub: string | null, cls: string, tools?: React.ReactNode) => (
     <th key={by} className={cls} aria-sort={sort.by === by ? (sort.desc ? "descending" : "ascending") : "none"}>
@@ -105,9 +126,13 @@ export default function MultiTable({ model, names, selection = [], hovered = nul
               {columns.map((c) => {
                 const v = c.values.get(id);
                 const t = tints?.get(c.key)?.get(id);
+                const ss = cellSure(c, id);
+                const dot = ss && showsDot(ss, sure?.setting) ? ss : null;
+                const grey = sure?.filter === "hide" && ss?.mark === "disputed";
                 return (
-                  <td key={c.key} className="num" title={v?.year ? `No ${c.year} figure: this is from ${v.year}` : undefined}
+                  <td key={c.key} className={`num${grey ? " sure-greyed" : ""}`} title={v?.year ? `No ${c.year} figure: this is from ${v.year}` : undefined}
                     style={t !== undefined ? { background: `color-mix(in srgb, var(--accent) ${Math.round(4 + t * 34)}%, transparent)` } : undefined}>
+                    {dot && c.indicator && <><SureMarkDot s={dot} indicator={c.indicator} entity={id} year={v?.year ?? c.year} />{" "}</>}
                     {cellText(c, v, false)}{v?.year ? <span className="mt-year"> {v.year}</span> : null}
                   </td>
                 );

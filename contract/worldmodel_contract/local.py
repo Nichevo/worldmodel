@@ -62,6 +62,9 @@ SETTINGS: dict[str, object] = {
     "profile_average": "",           # a group (oecd, g20, world...) whose average joins a country page's rate charts
     "projections_on_charts": True,   # years after the last estimate (UN projections and the like) on charts
     "year_strips": True,             # indicator drop-downs show each indicator's years: history, forecasts, how many countries
+    "sure_marks": "disagree",        # "how sure" marks beside figures: "disagree" (only where sources disagree or the kind of number is disputed), "all" (also a green dot on solid figures) or "off"
+    "sure_band": True,               # charts that show one source shade the range between all sources where they differ
+    "sure_map_hatch": True,          # coloured maps hatch countries whose figure is disputed
     "chart_end_labels": True,        # line charts name each line at its end, with its latest value, instead of a legend
     "chart_values": True,            # bar charts write their values on the bars
     "chart_findings": True,          # chart titles lead with what the chart shows ("lowest since 1960")
@@ -459,7 +462,7 @@ CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
            "start_page": ("briefing_after_refresh", "briefing", "map"), "map_window": ("7d", "30d", "90d", "1y"),
-           "map_remember": ("always", "visit", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
+           "map_remember": ("always", "visit", "off"), "sure_marks": ("disagree", "all", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
            "schedule_often": ("weekly", "daily"), "schedule_day": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
            "schedule_time": tuple(f"{h:02d}:{m}" for h in range(24) for m in ("00", "30"))}
 # Free text settings (addresses and model names), kept to one line.

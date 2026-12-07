@@ -382,6 +382,7 @@ class UNODCCrime(Connector):
         return None
 
     fetch_version = 2  # 2: files linked from data.unodc.org's report pages
+    stage_version = 2  # 2: homicide counts victims only (not people convicted or deaths in prison)
 
     def _links(self) -> dict[str, str]:
         """Each file's current address, read from the portal's report pages."""
@@ -433,8 +434,10 @@ class UNODCCrime(Connector):
 def _unodc_target(ind: str, dim: str, cat: str, sex: str, age: str) -> str | None:
     i, d, c = ind.lower(), dim.lower(), cat.lower()
     total = lambda s: s.lower() in ("total", "", "all")  # noqa: E731
-    if "homicide" in i and total(d) and total(c) and total(sex) and total(age):
-        return "homicide"
+    if "homicide" in i:
+        # Only victims: the same file also has people convicted of homicide and deaths by homicide in
+        # prison, which were once added in, putting the Netherlands at 5 a year per 100,000, not 0.7.
+        return "homicide" if i.startswith("victims") and total(d) and total(c) and total(sex) and total(age) else None
     if "persons held" in i or "prison" in i:
         if not total(age):
             return "prisoners_young" if "juvenile" in age.lower() or "minor" in age.lower() else None

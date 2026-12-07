@@ -309,6 +309,9 @@ export type Settings = {
   events_on_charts: boolean;
   projections_on_charts: boolean; // projected years (dashed) on charts
   year_strips: boolean; // indicator drop-downs show each indicator's years (history, forecasts)
+  sure_marks: "disagree" | "all" | "off"; // "how sure" marks beside figures (off hides dots, chart bands, table column and filter)
+  sure_band: boolean; // shade the range between sources on charts that show one source
+  sure_map_hatch: boolean; // hatch disputed countries on coloured maps
   chart_end_labels: boolean; // names and latest values at the line ends instead of a legend
   chart_values: boolean; // values written on bars
   chart_findings: boolean; // chart titles say what the chart shows
@@ -2035,7 +2038,39 @@ export const api = {
   longCountry: (id: string) => get<LongCountry>(`/long/country/${encodeURIComponent(id)}`),
   divergence: (q: { indicator?: string; entity?: string; flagged?: boolean; limit?: number }) =>
     get<Divergence[]>("/sources/divergence", { ...q, flagged: q.flagged ? "true" : undefined }),
+  sureKinds: () => get<SureKinds>("/sure/kinds"),
+  sure: (indicator: string, entity: string, year?: number) => get<SureFigure>("/sure", { indicator, entity, year }),
+  sureMarks: (indicator: string) => get<SureMarks>("/sure/marks", { indicator }),
+  sureRange: (indicator: string, entity: string) => get<SureRange>("/sure/range", { indicator, entity }),
+  sureSummary: (yearFrom?: number) => get<SureSummary>("/sure/summary", { year_from: yearFrom }),
 };
+
+// ----------------------------------------------------------------------------- how sure is a figure
+export type SureMark = "solid" | "some" | "disputed" | "differ" | "one";
+export type SureKind = { id: string; name: string; why: string; countries?: string[] | null };
+export type SureKinds = {
+  kinds: Record<string, SureKind>; differ: Record<string, string>;
+  disputes: Record<string, Record<string, string>>; // indicator -> country ("*" every one) -> why
+  marks: Record<SureMark, string>;
+};
+export type SureFigure = {
+  indicator: string; entity: string; year: number | null; unit: string; decimals: number;
+  mark: SureMark; data_mark: SureMark; gap: number | null; in_points: boolean;
+  sources: { source_id: string; name: string; value: number; repeats: string | null; repeats_name: string | null }[];
+  source_count: number; dispute: string | null; differ: string | null; kind: SureKind | null;
+};
+export type SureMarks = {
+  indicator: string; marks: Record<string, Record<string, string>>; // entity -> year -> letter (s m d f o)
+  disputes: Record<string, string>; kind: SureKind | null; differ: string | null;
+};
+export type SureRange = { indicator: string; entity: string; years: [number, number, number, SureMark][] };
+export type SureMeasure = {
+  indicator_id: string; name: string; unit: string; domain: string; in_points: boolean;
+  sources: { source_id: string; name: string }[]; countries: number; median_gap: number | null; over_20: number;
+  counts: Record<SureMark, number>; differ: string | null; kind: SureKind | null;
+  top: { entity_id: string; name: string; year: number; gap: number; mark: SureMark; values: [string, number, string | null][] }[];
+};
+export type SureSummary = { measures: SureMeasure[]; check: { indicator_id: string; name: string; why: string }[]; year_from: number };
 
 // ----------------------------------------------------------------------------- public API (Settings > API access)
 export type PublicKey = { id: string; name: string; start: string; made: string; last_used: string | null; today: number; total: number; daily_limit: number | null };

@@ -6,6 +6,7 @@ import ManualFilesCard from "@/components/ManualFiles";
 import ScrapersCard from "@/components/ScrapersCard";
 import FetchMethodsCard from "@/components/FetchMethods";
 import ProblemsCard from "@/components/Problems";
+import SureTab from "@/components/SureTab";
 import QualityTab from "@/components/QualityTab";
 import { RefreshHistoryCard, StorageCard } from "@/components/RefreshHistory";
 import { api, type AddressCheck, type Dataset, type Meta, type Source } from "@/lib/api";
@@ -52,12 +53,15 @@ export default function DataPage() {
   const [checks, setChecks] = useState<Check[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<"status" | "quality">("status");
+  const [tab, setTab] = useState<"status" | "quality" | "disagree">("status");
   const { job, start } = useJob();
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "quality") setTab("quality"); }, []);
-  const switchTab = (t: "status" | "quality") => {
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "quality" || t === "disagree") setTab(t);
+  }, []);
+  const switchTab = (t: "status" | "quality" | "disagree") => {
     setTab(t);
-    window.history.replaceState(null, "", t === "quality" ? "/data?tab=quality" : "/data");
+    window.history.replaceState(null, "", t === "status" ? "/data" : `/data?tab=${t}`);
   };
 
   useEffect(() => {
@@ -86,8 +90,9 @@ export default function DataPage() {
       <div className="seg" role="tablist">
         <button role="tab" aria-selected={tab === "status"} className={tab === "status" ? "on" : ""} onClick={() => switchTab("status")}>Sources and checks</button>
         <button role="tab" aria-selected={tab === "quality"} className={tab === "quality" ? "on" : ""} onClick={() => switchTab("quality")}>Quality</button>
+        <button role="tab" aria-selected={tab === "disagree"} className={tab === "disagree" ? "on" : ""} onClick={() => switchTab("disagree")}>Where sources disagree</button>
       </div>
-      {tab === "quality" ? <QualityTab /> : <>
+      {tab === "quality" ? <QualityTab /> : tab === "disagree" ? <SureTab /> : <>
       <p className="small" style={{ margin: 0 }}>What needs you is gathered on the <Link href="/todo">To do</Link> page.
         Something not working? <Link href="/selfcheck">Run a self check</Link> of every page, map layer, API call and collector.</p>
       <JobPanel job={job} />

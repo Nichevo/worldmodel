@@ -9,3 +9,6 @@ NZL,New Zealand,Oceania,Australia and New Zealand,Offences,by type of offence,Se
 NZL,New Zealand,Oceania,Australia and New Zealand,Persons held,Total,Total,Total,Total,2020,Counts,9500,CTS
 NZL,New Zealand,Oceania,Australia and New Zealand,Persons held,by sentencing status,Unsentenced,Total,Total,2020,Counts,3500,CTS
 NZL,New Zealand,Oceania,Australia and New Zealand,Persons held,Total,Total,Female,Total,2020,Counts,600,CTS
+NZL,New Zealand,Oceania,Australia and New Zealand,Persons convicted for intentional homicide,Total,Total,Total,Total,2020,Counts,40,CTS
+NZL,New Zealand,Oceania,Australia and New Zealand,Persons convicted for intentional homicide,Total,Total,Total,Total,2020,Rate per 100000 population,0.79,CTS
+NZL,New Zealand,Oceania,Australia and New Zealand,Death due to intentional homicide in prison,Total,Total,Total,Total,2020,Rate per 100000 population,0.01,CTS

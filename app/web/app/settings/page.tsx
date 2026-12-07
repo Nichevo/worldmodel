@@ -921,6 +921,19 @@ export default function SettingsPage() {
         <Toggle label="Name event bands on the chart"
           hint="Recession and crisis bands carry a short name standing up their left edge (when a chart has 10 or fewer). Off leaves names to hovering."
           on={s.event_labels} set={(v) => save({ event_labels: v })} />
+        <Field label="How sure marks" hint="A small dot beside a figure that sources disagree about, or that is a kind of number people argue over (a striped dot); hover it for each source's figure. Off hides the dots, the bands on charts, the hatching on maps and the How sure filter on tables. Data status > Where sources disagree still lists them.">
+          <div className="seg" role="group" aria-label="How sure marks">
+            {([["disagree", "Only when sources disagree"], ["all", "On every figure"], ["off", "Off"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.sure_marks ?? "disagree") === v ? "on" : ""} aria-pressed={(s.sure_marks ?? "disagree") === v} onClick={() => save({ sure_marks: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
+        <Toggle label="Band between sources on charts"
+          hint="On a chart of one measure for up to three countries, a pale band from the lowest to the highest source each year where they differ. Off: only the line."
+          on={s.sure_band !== false} set={(v) => save({ sure_band: v })} />
+        <Toggle label="Hatch disputed countries on maps"
+          hint="Light stripes over a country whose figure that year sources disagree about by more than 15%, or that is disputed by hand (no census for decades, say). Off: plain colours."
+          on={s.sure_map_hatch !== false} set={(v) => save({ sure_map_hatch: v })} />
       </section>
 
       <section className="card" id="events">
