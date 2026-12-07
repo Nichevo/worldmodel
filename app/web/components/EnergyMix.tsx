@@ -7,10 +7,13 @@ import EChart from "@/components/EChart";
 import { api, type Indicator } from "@/lib/api";
 import { energyMixOption, mixYears, type MixPart } from "@/lib/charts";
 import { seriesColor } from "@/lib/colors";
+import { formatValue } from "@/lib/format";
 import { credits, fileName, saveUrl, titledPng } from "@/lib/download";
+import { streamHeight, streamOption } from "@/lib/stream";
+import StreamDirectionPick, { useStreamDirection } from "@/components/StreamDirection";
 
 // A country's energy mix: electricity generation and primary energy by fuel, as
-// stacked areas in TWh or as shares. Eight groups at most, each with a fixed colour
+// stacked areas in TWh or as shares, or as a stream (width = the total, bands = the mix). Eight groups at most, each with a fixed colour
 // (fossil fuels first, then nuclear and the renewables), so a fuel looks the same
 // on every country's chart.
 type Group = { key: string; label: string; ids: string[]; color: number };
@@ -39,7 +42,9 @@ const MIXES: { key: string; title: string; groups: Group[]; note: string }[] = [
 
 export default function EnergyMix({ entity, name, indicators }: { entity: string; name: string; indicators: Map<string, Indicator> }) {
   const [mix, setMix] = useState("elec");
-  const [share, setShare] = useState(false);
+  const [view, setView] = useState<"twh" | "share" | "stream">("twh");
+  const share = view === "share";
+  const [dir, setDir] = useStreamDirection();
   const [parts, setParts] = useState<MixPart[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const def = MIXES.find((m) => m.key === mix)!;
@@ -68,7 +73,10 @@ export default function EnergyMix({ entity, name, indicators }: { entity: string
     return () => { live = false; };
   }, [entity, idKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const option = useCallback(() => energyMixOption(parts ?? [], share), [parts, share]);
+  const option = useCallback(() => (view === "stream"
+    ? streamOption(parts ?? [], { unit: "TWh", direction: dir, years: mixYears(parts ?? []),
+      fmt: (v) => formatValue(v, "TWh", v < 10 ? 1 : 0) + " TWh" })
+    : energyMixOption(parts ?? [], share)), [parts, share, view, dir]);
   const years = useMemo(() => {
     const ys = mixYears(parts ?? []);
     return ys.length ? [ys[0], ys[ys.length - 1]] : null;
@@ -80,7 +88,7 @@ export default function EnergyMix({ entity, name, indicators }: { entity: string
     if (!c || c.isDisposed()) return;
     try {
       const url = await titledPng(c.getDataURL({ type: "svg" }), c.getWidth(), c.getHeight(), `${def.title}: ${name}`,
-        `${share ? "Share of the total" : "TWh"}${years ? `, ${years[0]}–${years[1]}` : ""}.`, await credits(["owid_energy"]));
+        `${share ? "Share of the total" : view === "stream" ? "TWh; the stream's width is the total" : "TWh"}${years ? `, ${years[0]}–${years[1]}` : ""}.`, await credits(["owid_energy"]));
       saveUrl(url, `${fileName("energy-mix", mix, entity)}.png`);
     } catch (e) {
       setError(String((e as Error).message || e));
@@ -101,15 +109,18 @@ export default function EnergyMix({ entity, name, indicators }: { entity: string
           ))}
         </div>
         <div className="seg">
-          <button className={!share ? "on" : ""} aria-pressed={!share} onClick={() => setShare(false)}>TWh</button>
-          <button className={share ? "on" : ""} aria-pressed={share} onClick={() => setShare(true)}>Share</button>
+          <button className={view === "twh" ? "on" : ""} aria-pressed={view === "twh"} onClick={() => setView("twh")}>TWh</button>
+          <button className={view === "share" ? "on" : ""} aria-pressed={view === "share"} onClick={() => setView("share")}>Share</button>
+          <button className={view === "stream" ? "on" : ""} aria-pressed={view === "stream"} onClick={() => setView("stream")}
+            title="Growth and mix together: the stream's width is the total, the bands are the fuels">Stream</button>
         </div>
+        {view === "stream" && <StreamDirectionPick value={dir} onChange={setDir} />}
       </div>
       {error && <p className="error">{error}</p>}
       {parts && parts.length === 0 && <p className="muted">No figures by fuel for {name} yet.</p>}
-      {parts && parts.length > 0 && <EChart option={option} height={320} label={`${def.title} in ${name}`} onReady={onReady} />}
+      {parts && parts.length > 0 && <EChart option={option} height={view === "stream" ? streamHeight(dir, mixYears(parts).length) : 320} label={`${def.title} in ${name}`} onReady={onReady} />}
       <p className="caption">
-        {def.note} Source: Our World in Data energy dataset (Ember for electricity, Energy Institute for primary energy). Hover for each fuel&apos;s figure.
+        {def.note} Source: Our World in Data energy dataset (Ember for electricity, Energy Institute for primary energy). Hover for each fuel&apos;s figure.{view === "stream" && " In the stream, the width of each year's slice is the total and each band is one fuel, so growth and the change in mix read together."}
       </p>
     </div>
   );
