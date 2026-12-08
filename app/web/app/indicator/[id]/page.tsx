@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { connectionsHref } from "@/lib/connections";
 import AskButton from "@/components/AskButton";
 import ChartCard from "@/components/ChartCard";
 import CountryBands from "@/components/CountryBands";
@@ -62,7 +63,7 @@ export default function IndicatorPage() {
     <div className="grid">
       <div>
         <p className="small muted" style={{ margin: 0 }}>
-          <Link href="/indicators">Indicators</Link> · {ind.domain}
+          <Link href="/indicators">Indicators</Link> · {ind.domain} · <Link href={connectionsHref(`indicator:${ind.indicator_id}`)}>Connections</Link>
           {topics.map((t) => <span key={t.id}> · <Link href={`/topic/${t.id}`}>{t.name}</Link></span>)}
         </p>
         <div className="title-row">

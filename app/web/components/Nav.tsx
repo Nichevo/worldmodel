@@ -57,6 +57,7 @@ export const GROUPS: { label: string; hint: string; links: { href: string; label
     { href: "/space", label: "Solar system", hint: "Planets on any date, asteroids by what they are made of, and where spacecraft have flown" },
     { href: "/military", label: "Military strength", hint: "Troops, aircraft, tanks, ships and budgets side by side, with ranks (Global Firepower)" },
     { href: "/relationships", label: "Relationships" },
+    { href: "/connections", label: "Connections", hint: "How everything joins up: areas of data that move together, and any figure, sector or page with its sources, forecasts, news and the places that use it" },
   ] },
   { label: "Predict", hint: "Your predictions, crowd forecasts, forecasts and what-if", links: [
     { href: "/outlook", label: "Outlook", hint: "Recession odds, this quarter's growth before the official figure, the release calendar and Wikipedia attention" },

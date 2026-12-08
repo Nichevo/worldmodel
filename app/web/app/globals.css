@@ -2523,3 +2523,49 @@ td.sure-greyed { opacity: 0.35; }
 .sure-bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--grid); }
 .sure-bar span { display: block; height: 100%; }
 .sure-bar span.sure-none { background: var(--border); }
+
+/* Connections (app/connections): the whole web, one thing in the middle, search */
+.cx-depth { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; }
+.cx-depth div { border-left: 2px solid var(--grid); padding-left: 8px; }
+.cx-depth b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cx-depth span { color: var(--ink-2); font-size: 0.8rem; }
+.cx-webwrap { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .cx-webwrap { grid-template-columns: minmax(0, 1fr); } }
+.cx-fig { position: relative; height: 580px; }
+@media (max-width: 600px) { .cx-fig { height: 420px; } }
+.cx-fig svg { position: absolute; inset: 0; }
+.cx-fig text { font-size: 12px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.cx-node { cursor: pointer; outline: none; }
+.cx-node:focus-visible circle { stroke: var(--ink); }
+.cx-side h3.cx-h, .cx-h { font-size: 0.9rem; margin: 12px 0 4px; }
+.cx-bars { display: grid; gap: 4px; }
+.cx-bar { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; border: 0; background: none; padding: 1px 0; text-align: left; font-size: 0.85rem; }
+.cx-bar i { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.cx-bar em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip.cx-model { border-color: var(--series-8); }
+.cx-ego { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px 44px; align-items: start; }
+.cx-mid { display: grid; gap: 12px; align-content: start; position: relative; }
+.cx-fh { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 1rem; }
+.cx-fh small { font-weight: 400; color: var(--muted); }
+.cx-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cx-lines path { fill: none; stroke-width: 1.5; opacity: 0.6; }
+.cx-col { display: grid; gap: 12px; align-content: start; position: relative; }
+.cx-card { border-top: 3px solid var(--border); padding: 10px 12px; position: relative; }
+.cx-card h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 0.95rem; }
+.cx-card h3 small { font-weight: 400; color: var(--muted); white-space: nowrap; }
+.cx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 0.88rem; }
+.cx-list li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.cx-list li > span { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cx-list button.link { text-align: left; }
+.cx-open { font-size: 0.75rem; }
+.cx-lead { color: var(--series-4); font-weight: 600; }
+.cx-centre { position: relative; display: grid; gap: 4px; justify-items: center; text-align: center; padding: 22px 14px; border: 2px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.cx-centre b { font-size: 1.5rem; line-height: 1.15; }
+@media (max-width: 760px) { .cx-ego { grid-template-columns: minmax(0, 1fr); } .cx-mid { order: -1; } .cx-lines { display: none; } }
+.cx-forecasts { border: 2px solid var(--series-8); }
+.cx-fc { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cx-fc > li { border-left: 3px solid var(--series-8); padding-left: 10px; }
+.chip.cx-role { background: color-mix(in srgb, var(--series-8) 12%, var(--surface)); }
+.cx-news { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cx-news li { display: grid; }
+.cx-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; }

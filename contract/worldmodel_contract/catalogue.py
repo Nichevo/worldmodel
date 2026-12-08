@@ -443,6 +443,16 @@ def driver_graph() -> dict:
     return _yaml("driver_graph.yaml")
 
 
+@lru_cache
+def connections() -> dict:
+    """The Connections page's own joins (connections.yaml): the forecast models and what each
+    reads and forecasts, the menu's pages with the data areas each shows, and the stories with
+    the figures each draws."""
+    data = _yaml("connections.yaml") or {}
+    return {"models": list(data.get("models", [])), "pages": list(data.get("pages", [])),
+            "stories": list(data.get("stories", []))}
+
+
 def validate() -> list[str]:
     """Cross-check the catalogues. Returns a list of problems; empty means fine."""
     problems: list[str] = []

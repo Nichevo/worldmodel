@@ -1,5 +1,6 @@
 "use client";
 
+import { connectionsHref } from "@/lib/connections";
 import ElectricityMap from "@/components/ElectricityMap";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -35,7 +36,7 @@ export default function TopicPage() {
   return (
     <div className="grid">
       <div>
-        <p className="small muted" style={{ margin: 0 }}><Link href="/topics">Topics</Link></p>
+        <p className="small muted" style={{ margin: 0 }}><Link href="/topics">Topics</Link> · <Link href={connectionsHref(`topic:${topic.id}`)}>Connections</Link></p>
         <div className="title-row">
           <h1 style={{ marginBottom: 4 }}>{topic.name}</h1>
           <AskButton title={`Topic: ${topic.name}`} parts={async () => {
