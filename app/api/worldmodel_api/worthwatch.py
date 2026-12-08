@@ -8,7 +8,7 @@ the Briefing opens at once. Your Looks right / Wrong marks decide how loud each 
 * right under half the time at high too: the watch goes quiet (the card says so);
 * right 80% or more at low (5 marks or more): low comes through too.
 
-Each watch can be set by hand instead (Settings > Spotting or the Checks table). The list takes at
+Each watch can be set by hand instead (Settings > Satellite or the Checks table). The list takes at
 most two finds from one watch, sorts by confidence, then by whether the find differs from the
 official figures, then by place (New Zealand first, then the key countries) and size. "Not now"
 hides a find for a month; it comes back sooner only if it grows by half.
@@ -162,7 +162,8 @@ def _field_finds(today: date) -> list[dict]:
                         "confidence": fl["confidence"], "why": fl["reasons"], "check": check, "check_words": check_words,
                         "lon": lon, "lat": lat, "size": f.get("ha") or 0, "place": _place(lon, lat),
                         "open": f"/spotting?tab=fields&field={f['id']}", "open_label": "Field line",
-                        "mark_kind": "field", "mark_id": f"{f['id']}:{fl['flag']}"})
+                        "mark_kind": "field", "mark_id": f"{f['id']}:{fl['flag']}",
+                        "when": (f.get("latest") or {}).get("day"), "when_kind": "picture"})
     return out
 
 
@@ -202,14 +203,16 @@ def _region_finds(today: date) -> list[dict]:
                                f"in the last {regionwatch.RECENT_DAYS} days",
                         "check": chk["check"], "check_words": chk["check_words"], "lon": lon, "lat": lat,
                         "size": abs(sig["diff"] or 0), "place": _place(lon, lat, r["country"]),
-                        "open": f"/spotting?tab=regions&region={r['id']}", "open_label": "Region line"})
+                        "open": f"/spotting?tab=regions&region={r['id']}", "open_label": "Region line",
+                        "region": r["id"], "country": r["country"], "when": None, "when_kind": "recent", "days": regionwatch.RECENT_DAYS})
         elif sig.get("verdict") == "usual" and chk.get("check") == "differs":
             lon, lat = r["point"]
             out.append({"id": f"region:{r['id']}:dry-but-usual:{today:%Y-%m}", "watch": "region", "group": "Fields",
                         "title": f"{r['name']}: fields look usual in a dry spell", "confidence": "low",
                         "why": f"sample fields {sig['diff']:+.2f} against usual", "check": "differs", "check_words": chk["check_words"],
                         "lon": lon, "lat": lat, "size": 0, "place": _place(lon, lat, r["country"]),
-                        "open": f"/spotting?tab=regions&region={r['id']}", "open_label": "Region line"})
+                        "open": f"/spotting?tab=regions&region={r['id']}", "open_label": "Region line",
+                        "region": r["id"], "country": r["country"], "when": None, "when_kind": "recent", "days": regionwatch.RECENT_DAYS})
     return out
 
 
@@ -231,7 +234,8 @@ def _official_finds() -> list[dict]:
                     "confidence": conf, "why": f"built-up land in the {r['built_from']} and {r['built_to']} yearly maps; homes consented in {r['district']} "
                                                f"{r['homes_from']} to {r['homes_to']}", "check": "differs", "check_words": "Differs: " + r["words"],
                     "lon": lon, "lat": lat, "size": abs(r["built_added_ha"]), "place": 2,
-                    "open": f"/spotting?tab=regions&view=official", "open_label": "Both figures"})
+                    "open": f"/spotting?tab=regions&view=official", "open_label": "Both figures",
+                    "country": "NZL", "district": r["district"], "when": str(r["built_to"]), "when_kind": "yearly map"})
     return out
 
 
@@ -255,7 +259,8 @@ def _land_finds() -> list[dict]:
                         "title": f"{p['label']}: {p['ha']:.1f} ha" + (f", was {p['was']}" if p.get("was") else ""),
                         "confidence": p["confidence"], "why": f"first seen in the {p['year']} map; {p['reasons']}", "check": None, "check_words": None,
                         "lon": p["lon"], "lat": p["lat"], "size": p["ha"], "place": _place(p["lon"], p["lat"]),
-                        "open": f"/spotting?tab=land&lon={p['lon']}&lat={p['lat']}", "open_label": "Then and now"})
+                        "open": f"/spotting?tab=land&lon={p['lon']}&lat={p['lat']}", "open_label": "Then and now",
+                        "when": str(p["year"]), "when_kind": "yearly map"})
     return out
 
 
@@ -278,7 +283,8 @@ def _radar_finds(now: float) -> list[dict]:
             out.append({"id": key, "watch": "radar", "group": "Ships", "mark_kind": "radar", "mark_id": p.get("id") or key,
                         "title": f"Possible ship without AIS" + (f", about {round(L)} m" if L else ""), "confidence": p.get("confidence"),
                         "why": p.get("reasons") or "", "check": None, "check_words": None, "lon": lon, "lat": lat, "size": L or 0,
-                        "place": _place(lon, lat), "open": f"/map?layers=radar_ships&lon={lon}&lat={lat}&z=9", "open_label": "Radar spot on the map"})
+                        "place": _place(lon, lat), "open": f"/?at={lon},{lat},9&show=radar_ships", "open_label": "Radar spot on the map",
+                        "sea": True, "when": p.get("when"), "when_kind": "picture"})
     return out
 
 
@@ -308,7 +314,8 @@ def _dark_finds(now: float) -> list[dict]:
             out.append({"id": f"dark:{p['id']}", "watch": "dark", "group": "Ships", "mark_kind": "dark", "mark_id": p["id"],
                         "title": f"{p.get('name') or 'A ship'} went silent at sea for {p['silent_hours']:.0f} hours", "confidence": p["confidence"],
                         "why": p["reasons"], "check": None, "check_words": None, "lon": lon, "lat": lat, "size": p["silent_hours"],
-                        "place": 2, "open": f"/map?layers=went_dark&lon={lon}&lat={lat}&z=8", "open_label": "Where it went quiet"})
+                        "place": 2, "open": f"/?at={lon},{lat},8&show=went_dark", "open_label": "Where it went quiet",
+                        "sea": True, "when": p.get("last_heard"), "when_kind": "reports"})
     return out
 
 
@@ -331,7 +338,8 @@ def _slick_finds(now: float) -> list[dict]:
                         "title": f"Possible oil slick, {p.get('length_km', 0)} km long", "confidence": p.get("confidence"),
                         "why": f"seen {p['when'][:10]} in a radar picture; " + _words(p.get("reasons")),
                         "check": None, "check_words": None, "lon": pt[0], "lat": pt[1], "size": p.get("area_km2") or 0,
-                        "place": _place(*pt), "open": f"/map?layers=oil_slicks&lon={pt[0]}&lat={pt[1]}&z=8", "open_label": "Radar picture"})
+                        "place": _place(*pt), "open": f"/?at={pt[0]},{pt[1]},8&show=oil_slicks", "open_label": "Radar picture",
+                        "sea": True, "when": p.get("when"), "when_kind": "picture"})
     return out
 
 
@@ -371,7 +379,8 @@ def _event_finds(now: float) -> list[dict]:
             out.append({"id": f"event:{r['source']}:{r['id']}", "watch": "event", "group": "Event", "title": title, "confidence": conf,
                         "mark_kind": "event", "mark_id": r["id"],
                         "why": why, "check": None, "check_words": None, "lon": r["lon"], "lat": r["lat"], "size": 1,
-                        "place": _place(r["lon"], r["lat"], iso), "open": f"/spotting?tab=events&event={r['id']}", "open_label": "Pictures"})
+                        "place": _place(r["lon"], r["lat"], iso), "open": f"/spotting?tab=events&event={r['id']}", "open_label": "Pictures",
+                        "country": iso, "when": r.get("when"), "when_kind": "alert"})
     return out
 
 
@@ -460,7 +469,7 @@ def worth_a_look(count: int | None = None, visit: bool = False, today: date | No
     count = int(s.get("worth_a_look_count", 5) if count is None else count)
     now = now or datetime.now(UTC)
     if count <= 0:
-        return {"items": [], "off": True, "note": "Worth a look is switched off (Settings > Spotting)."}
+        return {"items": [], "off": True, "note": "Worth a look is switched off (Settings > Satellite)."}
     st = state()
     rl = rules(levels=st["levels"])
     levels = {r["watch"]: r["lets"] for r in rl}

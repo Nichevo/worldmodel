@@ -28,6 +28,10 @@ const nextConfig = {
   // (a first read of outside data, big tables) can take longer, so it waits up to 2 minutes.
   experimental: { proxyTimeout: 120_000 },
   // As a fallback, so app/api/public (the public API, which passes on who is calling) is matched first.
+  // /satellite is the Satellite page's own name; the page lives at /spotting so older links keep working.
+  async redirects() {
+    return [{ source: "/satellite", destination: "/spotting", permanent: false }];
+  },
   async rewrites() {
     return { beforeFiles: [], afterFiles: [], fallback: [{ source: "/api/:path*", destination: `${api}/api/:path*` }] };
   },

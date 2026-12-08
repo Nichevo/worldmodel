@@ -1,0 +1,166 @@
+"use client";
+
+// Satellite > What changed?: the satellite watches' finds behind three ways in (near places you
+// watch, in the news, for a commodity). Each find says how sure, how old its picture is, and
+// "so what": the places the map knows near it and the figures it bears on.
+
+import Link from "next/link";
+import type * as maplibregl from "maplibre-gl";
+import { useEffect, useMemo, useRef, useState } from "react";
+import AskButton from "@/components/AskButton";
+import WorldMap, { type MapMark } from "@/components/WorldMap";
+import { saveSettings, useSettings } from "@/lib/settings";
+import { CONF_LABEL, confClass, notNow, satHome, type SatDoor, type SatFind, type SatHome, setWatchMark, type MarkKind } from "@/lib/watches";
+
+const DOORS: { id: SatDoor; label: string; hint: string }[] = [
+  { id: "near", label: "Near places I watch", hint: "New Zealand, your fields, the farming regions and places you add" },
+  { id: "news", label: "In the news", hint: "Disasters and events, possible oil slicks, ships without position reports" },
+  { id: "commodity", label: "For a commodity", hint: "Wheat, dairy, oil, gas, coal and more: finds where they are grown, refined or burnt" },
+];
+const COLOUR: Record<string, string> = { field: "#2b8a3e", region: "#2b8a3e", official: "#1c7ed6", built: "#1c7ed6", gone: "#e8590c", bare: "#862e9c",
+  radar: "#f08c00", dark: "#c92a2a", slick: "#5f3dc4", event: "#e03131" };
+const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "check-differs", unclear: "check-unclear", usual: "check-agrees" };
+const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
+
+export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { door?: string | null; pick?: string | null; onDoor?: (door: SatDoor, pick: string) => void }) {
+  const s = useSettings();
+  const [door, setDoor] = useState<SatDoor>(DOORS.some((d) => d.id === door0) ? (door0 as SatDoor) : "near");
+  const [pick, setPick] = useState<string | null>(pick0 ?? null);
+  const [got, setGot] = useState<SatHome | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<Record<string, string>>({});
+  const [naming, setNaming] = useState<string | null>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const places = s.sat_places ?? {};
+  const placeKey = JSON.stringify(places);
+
+  useEffect(() => {
+    let live = true;
+    setErr(null);
+    satHome(door, pick).then((d) => { if (live) { setGot(d); if (d.pick !== pick) setPick(d.pick); } })
+      .catch((e) => { if (live) setErr(errText(e)); });
+    return () => { live = false; };
+  }, [door, pick, placeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choose = (d: SatDoor, p: string | null) => { setDoor(d); setPick(p); setGot(null); onDoor?.(d, p ?? ""); };
+  const finds = got && got.door === door ? got.finds : [];
+
+  const marks: MapMark[] = useMemo(() => finds.filter((f) => f.lon != null && f.lat != null).map((f, i) => ({
+    key: f.id, lng: f.lon as number, lat: f.lat as number, color: COLOUR[f.watch] ?? "#495057", r: 9, opacity: f.confidence === "high" ? 1 : 0.75,
+    text: String(i + 1), label: `<b>${i + 1}. ${f.title.replace(/[<>&]/g, "")}</b>${f.age ? `<br/>${f.age}` : ""}`, href: f.open,
+  })), [finds]);
+
+  // Fit the map to the finds (or the place picked) each time the list changes.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const fit = () => {
+      const box = pick?.startsWith("place:") ? places[pick.slice(6)] : null;
+      if (box) { m.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 30, duration: 0 }); return; }
+      if (!marks.length) return;
+      const lons = marks.map((k) => k.lng), lats = marks.map((k) => k.lat);
+      const b: [[number, number], [number, number]] = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+      if (b[1][0] - b[0][0] < 0.5 && b[1][1] - b[0][1] < 0.5) m.jumpTo({ center: [lons[0], lats[0]], zoom: 8 });
+      else m.fitBounds(b, { padding: 40, maxZoom: 9, duration: 0 });
+    };
+    if (m.loaded()) fit(); else m.once("load", fit);
+  }, [marks, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mark = (f: SatFind, v: "yes" | "no") => {
+    setDone((d) => ({ ...d, [f.id]: v === "yes" ? "Marked right" : "Marked wrong" }));
+    setWatchMark((f.mark_kind || f.watch) as MarkKind, f.mark_id || f.id, v, { confidence: f.confidence, lon: f.lon, lat: f.lat, label: f.title }).catch(() => undefined);
+  };
+  const later = (f: SatFind) => { setDone((d) => ({ ...d, [f.id]: "Put aside for a month" })); notNow(f.id, f.size).catch(() => undefined); };
+  const addPlace = (name: string) => {
+    const m = map.current;
+    const n = name.trim().slice(0, 40);
+    if (!m || !n) return;
+    const b = m.getBounds();
+    const box = [Math.max(-180, b.getWest()), Math.max(-90, b.getSouth()), Math.min(180, b.getEast()), Math.min(90, b.getNorth())].map((v) => Math.round(v * 1e4) / 1e4);
+    saveSettings({ sat_places: { ...places, [n]: box } }).then(() => { setNaming(null); choose("near", `place:${n}`); }).catch((e) => setErr(errText(e)));
+  };
+  const dropPlace = (n: string) => {
+    const { [n]: _gone, ...rest } = places;
+    saveSettings({ sat_places: rest }).then(() => choose("near", "all")).catch((e) => setErr(errText(e)));
+  };
+  const boxes = Object.entries(places).map(([name, b]) => ({ name, west: b[0], south: b[1], east: b[2], north: b[3] }));
+
+  return (
+    <div className="sat-home">
+      <div className="sat-doors" role="tablist" aria-label="Ways in">
+        {DOORS.map((d) => (
+          <button key={d.id} role="tab" aria-selected={door === d.id} className={`sat-door${door === d.id ? " on" : ""}`} onClick={() => choose(d.id, null)}>
+            <b>{d.label}{got ? <span className="muted small"> · {got.doors[d.id] ?? 0}</span> : null}</b>
+            <span className="small muted">{d.hint}</span>
+          </button>))}
+      </div>
+      {got && got.door === door && (
+        <div className="chips-row" style={{ margin: "10px 0" }}>
+          {got.chips.map((c) => (
+            <span key={c.id} className="row" style={{ gap: 2 }}>
+              <button className={`chip${got.pick === c.id ? " on" : ""}`} aria-pressed={got.pick === c.id} onClick={() => choose(door, c.id)}>
+                {c.label} <span className={got.pick === c.id ? "small" : "muted small"}>{c.count}</span></button>
+              {c.id.startsWith("place:") && got.pick === c.id && (
+                <button className="link small" title={`Stop watching ${c.label}`} aria-label={`Stop watching ${c.label}`} onClick={() => dropPlace(c.id.slice(6))}>×</button>)}
+            </span>))}
+          {door === "near" && (naming == null
+            ? <button className="chip" onClick={() => setNaming("")} title="Watch the area the map shows now">+ Watch the map&apos;s view</button>
+            : <form onSubmit={(e) => { e.preventDefault(); addPlace(naming); }} className="row small" style={{ gap: 6 }}>
+                <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Name this place" aria-label="Place name" maxLength={40} />
+                <button type="submit" disabled={!naming.trim()}>Watch it</button>
+                <button type="button" onClick={() => setNaming(null)}>Cancel</button>
+              </form>)}
+        </div>)}
+      {got?.commodity && got.door === "commodity" && (
+        <p className="small" style={{ margin: "0 0 8px" }}><b>{got.commodity.name}</b>: <Link href={got.commodity.href}>production, trade and prices</Link></p>)}
+      {err && <p className="small error">{err}</p>}
+      <div className="sat-body">
+        <div className="map-box sat-map">
+          <WorldMap fill values={[]} unit="" decimals={0} diverging={false} marks={marks} boxes={boxes} onPick={() => {}} hideScale
+            onMap={(m) => { map.current = m; }} />
+        </div>
+        <div className="sat-finds">
+          {!got && !err && <p className="muted small">Looking at what the watches found…</p>}
+          {got && got.door === door && !finds.length && (
+            <p className="muted small">Nothing here at the moment. Finds come from the watches (fields, farming regions, buildings and land, ships, slicks and events);
+              {door === "near" ? " watch the map's view to add a place of your own." : " try another choice above."}</p>)}
+          {finds.map((f, i) => (
+            <div key={f.id} className={`sat-find${done[f.id] ? " worth-done" : ""}`}>
+              <div className="worth-head">
+                <span className="sat-num" style={{ background: COLOUR[f.watch] ?? "#495057" }}>{i + 1}</span>
+                <b>{f.title}</b>
+                {f.confidence && <span className={`chip-conf ${confClass(f.confidence)}`}>{CONF_LABEL[f.confidence]}</span>}
+              </div>
+              {f.age && <div className="small muted">{f.age}</div>}
+              <p className="small" style={{ margin: "2px 0" }}>{f.why ? `${f.why[0].toUpperCase()}${f.why.slice(1)}.` : ""}</p>
+              {f.check_words && <p className={`small ${CHECK_CLASS[f.check ?? ""] ?? ""}`} style={{ margin: "2px 0" }}>{f.check_words}</p>}
+              {(f.so_what.text || f.so_what.links.length > 0) && (
+                <p className="small sat-so"><b>So what: </b>{f.so_what.text}
+                  {f.so_what.links.map((l, k) => <span key={l.href}>{k ? " · " : " "}<Link href={l.href}>{l.label}</Link></span>)}</p>)}
+              {done[f.id] ? <p className="small muted">{done[f.id]}.</p> : (
+                <div className="chips-row small">
+                  <Link href={f.open}>{f.open_label}</Link>
+                  <AskButton title={`Satellite: ${f.title}`} parts={() => [
+                    { key: "find", kind: "description", label: "The find", text: `${f.title}. How sure: ${f.confidence ?? "not given"}. Why: ${f.why}. ${f.age ?? ""}` },
+                    { key: "sowhat", kind: "description" as const, label: "Near it and what it bears on", text: `${f.so_what.text} ${f.near.map((n) => `${n.name} (${n.layer}, ${n.km} km)`).join("; ")}` },
+                    ...(f.check_words ? [{ key: "check", kind: "description" as const, label: "Against official figures", text: f.check_words }] : []),
+                  ]} />
+                  <button onClick={() => mark(f, "yes")} title="Mark this find right: the watch gets louder if it is often right">✓ Looks right</button>
+                  <button onClick={() => mark(f, "no")} title="Mark this find wrong: a watch often wrong lets through only its surest finds">✗ Wrong</button>
+                  <button onClick={() => later(f)} title="Hide it for a month; it comes back only if it grows">Not now</button>
+                </div>)}
+            </div>))}
+          {!!got?.more && <p className="small muted">{got.more} more not shown; pick a narrower choice above.</p>}
+        </div>
+      </div>
+      {got?.notes.map((n) => <p key={n} className="caption">{n}</p>)}
+      {!!got?.setup.length && (
+        <div className="card sat-setup">
+          <b className="small">Get more from it</b>
+          <ul className="small">{got.setup.map((x) => <li key={x.text}>{x.text} <Link href={x.href}>{x.label}</Link></li>)}</ul>
+        </div>)}
+      <p className="caption">Possibilities to check, not findings: each says how sure and how old its picture is. Your ✓ and ✗ set how loud each watch is
+        (<Link href="/spotting?tab=regions&view=checks">how these are picked</Link>).</p>
+    </div>
+  );
+}

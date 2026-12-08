@@ -1,6 +1,6 @@
 "use client";
 
-// Spotting > Field watch: your fields' greenness (NDVI) from every clear Sentinel-2 picture this
+// Satellite > My fields: your fields' greenness (NDVI) from every clear Sentinel-2 picture this
 // year against the same weeks of the three years before, with flags (possibly bare, greener than
 // usual, sudden drop), each with how sure and why, and your marks on the flags.
 
@@ -82,7 +82,7 @@ export default function FieldWatchTab({ focus }: { focus?: string | null }) {
   return (
     <>
       <div className="card">
-        {s.watch_fields === false && <p className="small warn-text">Field watch is switched off in <Link href="/settings#spotting">Settings &gt; Spotting</Link>.</p>}
+        {s.watch_fields === false && <p className="small warn-text">Field watch is switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
           <input placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} style={{ width: 160 }} />
           <label>a square <select value={size} onChange={(e) => setSize(+e.target.value)}>

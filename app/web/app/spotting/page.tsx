@@ -16,6 +16,7 @@ import {
   summaries, type SummaryReq, summaryKey, visionModels, type VisionModels, WATER_LEGEND, waterTiles, type HitRate, scanTowns, type TownCount,
 } from "@/lib/spotting";
 import ThenNow from "@/components/ThenNow";
+import SatelliteHome from "@/components/SatelliteHome";
 import DarkShipsTab from "@/components/DarkShipsTab";
 import EventsTab from "@/components/EventsTab";
 import FieldWatchTab from "@/components/FieldWatchTab";
@@ -24,19 +25,30 @@ import LandWatchTab from "@/components/LandWatchTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
 
-// Spotting: layers the app works out itself from the satellite pictures and land cover maps,
-// and local AI looking at the pictures.
+// Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
+// then the tools: compare two dates, change maps, events and ships, your local AI, things you watch.
 
-type Tab = "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions";
-const TABS: [Tab, string][] = [["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land change"], ["water", "Water gained and lost"],
-  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["land", "Buildings and land"], ["fields", "Field watch"],
-  ["regions", "Regions and checks"]];
+type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions";
+const TABS: [Tab, string][] = [["home", "What changed?"], ["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land cover changes"], ["water", "Water gained and lost"],
+  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["land", "New buildings and bare ground"], ["fields", "My fields"],
+  ["regions", "Farming regions and checks"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
   "Dunedin": [170.42, -45.92, 170.56, -45.84], "Auckland": [174.60, -37.05, 174.95, -36.75],
 };
+// The tabs in groups by what you want to do, so the page has one way in (What changed?) and a few tools.
+const GROUPS: { id: string; label: string; tabs: Tab[]; hint: string }[] = [
+  { id: "home", label: "What changed?", tabs: ["home"], hint: "The watches' finds near places you watch, in the news, or for a commodity" },
+  { id: "dates", label: "Compare two dates", tabs: ["thennow", "timelapse"], hint: "Then and now pictures, and a film of every year since 1984" },
+  { id: "maps", label: "Change maps", tabs: ["change", "water", "land"], hint: "Land, water and buildings that changed, worked out from the yearly maps" },
+  { id: "news", label: "Events and ships", tabs: ["events", "darkships"], hint: "Disasters with before and after pictures, and possible dark ships" },
+  { id: "ai", label: "Ask your local AI", tabs: ["ask", "scans"], hint: "Ask about one picture, or scan an area square by square" },
+  { id: "watch", label: "Things I watch", tabs: ["fields", "regions"], hint: "Your fields, the farming regions, and how loud each watch is" },
+];
+const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? GROUPS[0];
 const INTRO: Record<Tab, string> = {
+  home: "Every satellite watch's finds in one place, sorted by the question you came with. Each says how sure it is, how old its picture is, and what it bears on: the ports, plants and farming regions near it and the figures they feed. The tools above let you look for yourself.",
   thennow: "Two pictures of the same place from different years, wiped with a slider, side by side or flicking between them. In New Zealand every LINZ aerial survey of the spot is offered, back to the 1930s in places; everywhere, Esri's archive of versions since 2014 (for looking only) and Sentinel-2 at 10 m each year since 2016. What changed? gives both pictures to your local AI.",
   timelapse: "One Landsat picture a year since 1984 for a box you choose, played as a film, with the water, green land and built-up or bare land measured from the same pictures each year. Made once on this PC and kept.",
   change: "Land whose cover changed between two years, read pixel by pixel from the land cover maps (Esri 10 m every year since 2017, or ESA 300 m since 1992). A change only counts if it already held the year before the last year, and specks of a pixel or two are dropped, because the yearly maps flicker. Map layer 8 shows the same.",
@@ -311,7 +323,7 @@ function ModelsLine({ models }: { models: VisionModels | null }) {
   if (!models) return <p className="small muted">Checking your models…</p>;
   if (models.error) return <p className="small error">{models.error}</p>;
   return <p className="small">Your models that can see pictures: {models.models.map((m) => m.name).join(", ")}. Asking uses <b>{models.ask}</b>, scans use <b>{models.scan}</b>
-    {" "}(change them in <Link href="/settings#spotting">Settings &gt; Spotting</Link>).</p>;
+    {" "}(change them in <Link href="/settings#spotting">Settings &gt; Satellite</Link>).</p>;
 }
 
 function AskTab({ models }: { models: VisionModels | null }) {
@@ -562,23 +574,32 @@ function ScansTab({ terms, models }: { terms: SpotTerms | null; models: VisionMo
 function SpottingView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "thennow");
+  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "home");
   const [tlStart, setTlStart] = useState<{ bbox: number[]; name: string } | null>(null);
   const at = params.get("lon") && params.get("lat") ? { lon: +params.get("lon")!, lat: +params.get("lat")!, zoom: +(params.get("z") ?? 15) } : undefined;
   const [terms, setTerms] = useState<SpotTerms | null>(null);
   const [models, setModels] = useState<VisionModels | null>(null);
   const urlTab = params.get("tab") as Tab | null;
   useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab(urlTab); }, [urlTab]);
-  useEffect(() => { logHistory({ kind: "page", title: "Spotting", url: "/spotting", detail: "page" }); spotTerms().then(setTerms).catch(() => undefined); }, []);
+  useEffect(() => { logHistory({ kind: "page", title: "Satellite", url: "/spotting", detail: "page" }); spotTerms().then(setTerms).catch(() => undefined); }, []);
   useEffect(() => { if ((tab === "ask" || tab === "scans" || tab === "thennow" || tab === "events") && !models) visionModels().then(setModels).catch((e) => setModels({ models: [], ask: null, scan: null, error: errText(e) })); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const group = groupOf(tab);
   const go = (t: Tab) => { setTab(t); router.replace(`/spotting?tab=${t}`, { scroll: false }); };
   return (
     <div className="grid sector-page">
-      <div className="title-row"><h1>Spotting</h1>
-        <AskButton title={`Spotting: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
+      <div className="title-row"><h1>Satellite</h1>
+        <span className="muted small">What changed, seen from space</span>
+        <AskButton title={`Satellite: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+      <div className="seg sat-groups" role="tablist" aria-label="Satellite">{GROUPS.map((g) => (
+        <button key={g.id} role="tab" aria-selected={group.id === g.id} className={group.id === g.id ? "on" : ""} title={g.hint} onClick={() => go(g.tabs[0])}>{g.label}</button>))}</div>
+      {group.tabs.length > 1 && (
+        <div className="seg" role="tablist" aria-label={group.label}>{group.tabs.map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{TABS.find((x) => x[0] === t)?.[1]}</button>))}</div>)}
+      {tab === "home" ? <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO.home}</p> : (
+        <details className="sat-how small" style={{ maxWidth: 860 }}><summary>How this is made</summary><p className="ink-2" style={{ margin: "4px 0 0" }}>{INTRO[tab]}</p></details>)}
+      {tab === "home" && <SatelliteHome door={params.get("door")} pick={params.get("pick")}
+        onDoor={(d, p) => router.replace(`/spotting?tab=home&door=${d}${p ? `&pick=${encodeURIComponent(p)}` : ""}`, { scroll: false })} />}
       {tab === "thennow" && <ThenNow start={at} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); go("timelapse"); }} />}
       {tab === "timelapse" && <TimelapseView start={tlStart} />}
       {tab === "change" && <ChangeTab terms={terms} />}

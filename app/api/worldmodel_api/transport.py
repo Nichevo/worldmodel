@@ -61,7 +61,7 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {
-    "renewables": "none loaded yet: a refresh reads Global Renewables Watch (about 450 MB; Settings > Spotting, 'Solar farms and wind turbines')",
+    "renewables": "none loaded yet: a refresh reads Global Renewables Watch (about 450 MB; Settings > Satellite, 'Solar farms and wind turbines')",
     "gas_pipelines": "none loaded yet: save Global Energy Monitor's gas tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "oil_pipelines": "none loaded yet: save Global Energy Monitor's oil tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "nz_land_change": "none loaded yet: save the LCDB file into var\\manual\\nz_lcdb, then run load.bat nz_lcdb",

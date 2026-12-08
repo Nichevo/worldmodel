@@ -1,5 +1,5 @@
 // Spotting: layers the app works out itself from the satellite pictures and land cover maps
-// (map layers 8 Land change, 9 Water gained and lost, 0 Spotted by AI), the Spotting page,
+// (map layers 8 Land change, 9 Water gained and lost, 0 Spotted by AI), the Satellite page,
 // and "What is here?" (Ask the picture) on any map.
 
 import { get, send, type Settings } from "@/lib/api";

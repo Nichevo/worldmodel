@@ -32,14 +32,14 @@ export default function WorthALook() {
     <section className="worth card" aria-label="Worth a look">
       <div className="title-row" style={{ marginBottom: 4 }}>
         <h2 style={{ margin: 0 }}>Worth a look</h2>
-        {w && !w.off && <span className="muted small">{w.shown ?? 0} of {w.new ?? 0} new finds this week · {Math.max(0, (w.total ?? 0) - (w.shown ?? 0))} more in Spotting</span>}
+        {w && !w.off && <span className="muted small">{w.shown ?? 0} of {w.new ?? 0} new finds this week · {Math.max(0, (w.total ?? 0) - (w.shown ?? 0))} more on the Satellite page</span>}
         <span className="spacer" />
         <Link href="/spotting?tab=regions&view=checks" className="small muted" title="How loud each watch is, from your checks">How these are picked</Link>
       </div>
       {err && <p className="small error">{err}</p>}
       {!w && !err && <p className="muted small">Loading…</p>}
       {w && !w.items.length && (
-        <p className="muted small">Nothing new worth a look this week. Finds come from Spotting: field watch, region signals, buildings and land, dark ships, oil slicks and events.</p>)}
+        <p className="muted small">Nothing new worth a look this week. Finds come from the Satellite page's watches: field watch, region signals, buildings and land, dark ships, oil slicks and events.</p>)}
       {w?.items.map((f) => (
         <div key={f.id} className={`worth-item${done[f.id] ? " worth-done" : ""}`}>
           <div className="worth-head">
@@ -63,7 +63,7 @@ export default function WorthALook() {
             </div>)}
         </div>))}
       {!!w?.notes?.length && <p className="caption">{w.notes.join(" ")}</p>}
-      <p className="caption">Possibilities to check, not findings: each says how sure and why. At most two from one watch. <Link href="/settings#spotting">Settings &gt; Spotting</Link></p>
+      <p className="caption">Possibilities to check, not findings: each says how sure and why. At most two from one watch. <Link href="/settings#spotting">Settings &gt; Satellite</Link></p>
     </section>
   );
 }

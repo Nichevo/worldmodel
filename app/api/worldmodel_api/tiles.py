@@ -14,7 +14,7 @@ with copies saved on this PC so the maps draw quickly and work offline where sav
     lc10       Esri Land Cover 10 m (Impact Observatory, Microsoft and Esri; CC BY 4.0), every year from 2017,
                drawn by Esri's ArcGIS image service.
     water      EC JRC Global Surface Water "transitions" (1984-1999 against 2000-2021, 30 m), the JRC's own
-               tiles; the Spotting page and map layer 9 recolour them (spotting.py).
+               tiles; the Satellite page and map layer 9 recolour them (spotting.py).
     aerial     LINZ aerial photos of New Zealand (CC BY 4.0) from LINZ Basemaps, with your free key: the best
                picture everywhere ("aerial"), or one survey by its name (?t=christchurch-2023-0.075m) for
                Then and now. Outside the photos the tiles are see-through.

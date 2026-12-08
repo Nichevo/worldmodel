@@ -1,6 +1,6 @@
 "use client";
 
-// Spotting > Dark ships: radar spots with no AIS (Global Fishing Watch, checked against the ships
+// Satellite > Dark ships: radar spots with no AIS (Global Fishing Watch, checked against the ships
 // this app saved) and ships that went silent at sea, for the area in view, each with how sure
 // to be and why, and your marks (looks right / wrong) kept as hit rates.
 
@@ -110,7 +110,7 @@ export default function DarkShipsTab({ start }: { start?: { lon: number; lat: nu
           <label>At least <select value={minConf} onChange={(e) => setMinConf(e.target.value as Confidence)}>
             <option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select> confidence</label>
         </div>
-        {s.watch_dark_ships === false && <p className="small warn-text">Dark ship watches are switched off in <Link href="/settings#spotting">Settings &gt; Spotting</Link>.</p>}
+        {s.watch_dark_ships === false && <p className="small warn-text">Dark ship watches are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         {noKey && <p className="small warn-text">Radar spots need a free Global Fishing Watch key (non-commercial use): make an account at globalfishingwatch.org, request an API token,
           and add it as GFW_API_TOKEN under <Link href="/data">Data status</Link> &gt; Keys you can add. Ships gone silent below work without it.</p>}
         {err && <p className="small error">{err}</p>}
@@ -146,7 +146,7 @@ export default function DarkShipsTab({ start }: { start?: { lon: number; lat: nu
       <div className="card">
         <h3>Ships gone silent at sea ({silences.length.toLocaleString()})</h3>
         <p className="small muted" style={{ marginTop: 0 }}>{gaps?.note ?? ""} Moving, more than {s.watch_dark_port_km ?? 20} km from a port, then nothing for {s.watch_dark_hours ?? 12} hours or more
-          (Settings &gt; Spotting).</p>
+          (Settings &gt; Satellite).</p>
         {!!silences.length && (
           <div className="scroll"><table className="summary-table small">
             <thead><tr><th>Ship</th><th>Last heard</th><th className="num">Silent</th><th>Heard again</th><th>How sure</th><th>Why</th><th>Your check</th></tr></thead>

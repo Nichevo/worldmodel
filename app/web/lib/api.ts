@@ -463,6 +463,7 @@ export type Settings = {
   watch_regions: boolean; // region signals: sample fields per farming region with rain and soil moisture
   watch_consents: boolean; // built-up land in NZ growth areas against homes consented (Stats NZ)
   worth_a_look_count: number; // finds on the Briefing's Worth a look card (0 off)
+  sat_places: Record<string, number[]>; // Satellite page: your own places to watch, name -> [west, south, east, north]
   watch_forest_alerts: boolean; // forest loss alert and tree cover loss layers (Global Forest Watch tiles)
   renewables_fetch: boolean; // refresh reads Global Renewables Watch (solar farms and wind turbines)
   datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly

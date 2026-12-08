@@ -1123,10 +1123,10 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
   const years = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   return (
     <section className="card" id="spotting">
-      <h2>Spotting</h2>
+      <h2>Satellite</h2>
       <p className="small ink-2" style={{ marginTop: 0 }}>
         Map layers the app works out from the pictures (8 Land change, 9 Water gained and lost) and what your local AI spots in them (0 Spotted by AI).
-        Scans only run when you start one on the <Link href="/spotting?tab=scans">Spotting page</Link>.
+        Scans only run when you start one on the <Link href="/spotting?tab=scans">Satellite page</Link>.
       </p>
       <Field label="Land change from" hint="Esri: every year since 2017 at 10 m, sharp but flickers between years. ESA: every year 1992-2020 at 300 m, coarse but goes back further.">
         <div className="seg" role="group" aria-label="Land change maps">
@@ -1166,7 +1166,7 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         save={(v) => save({ spot_min_sure: v })} />
       <h3>Satellite watches</h3>
       <p className="small ink-2" style={{ marginTop: 0 }}>
-        Spotting &gt; Dark ships, Disasters and events, Buildings and land and Field watch, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks,
+        Satellite &gt; Dark ships, Disasters and events, New buildings and bare ground and My fields, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks,
         Í Disasters and events, Ï Possible new buildings, Ð Watched fields, Ò Forest alerts, Ó Tree cover lost and Ô Solar farms and wind turbines.
         Everything they show is a possible find with how sure it is and why, never a verdict.
       </p>
@@ -1193,7 +1193,7 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       <NumberField label="Read fields again every" unit="days" value={s.watch_fields_days} min={1} max={60} step={1}
         note="Sentinel-2 passes every 2 to 5 days; reading more often finds nothing new." save={(v) => save({ watch_fields_days: v })} />
       <NumberField label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}
-        note="The best few new finds from every watch, at most two from one watch. 0 switches the card off. How loud each watch is follows your checks (Spotting > Regions and checks)." save={(v) => save({ worth_a_look_count: v })} />
+        note="The best few new finds from every watch, at most two from one watch. 0 switches the card off. How loud each watch is follows your checks (Satellite > Farming regions and checks)." save={(v) => save({ worth_a_look_count: v })} />
       <Toggle label="Region signals" hint="12 sample fields in each of 8 NZ farming regions and 4 overseas, read once a week from Sentinel-2 (Planetary Computer), rolled into one greener or browner than usual line per region and checked against rain and soil moisture (Open-Meteo, no key). The first reading takes several hours in the background. Off: nothing is read and the Regions tab is empty."
         on={s.watch_regions} set={(v) => save({ watch_regions: v })} />
       <Toggle label="Homes consented check" hint="Built-up land added in 10 NZ growth areas against new homes consented in the district (Stats NZ's monthly download, about 25 MB, no key). Off: not downloaded, and the check is empty."

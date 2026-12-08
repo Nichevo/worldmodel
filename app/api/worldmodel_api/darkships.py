@@ -248,7 +248,7 @@ class RadarSpots:
             on: bool = True, now: float | None = None) -> dict:
         empty = {"type": "FeatureCollection", "features": [], "attribution": ATTRIBUTION}
         if not on:
-            return {**empty, "note": "Radar ship spots are switched off (Settings > Spotting)."}
+            return {**empty, "note": "Radar ship spots are switched off (Settings > Satellite)."}
         if not token():
             return {**empty, "error": "Radar ship spots need a free Global Fishing Watch key: add GFW_API_TOKEN under Data status > Keys you can add."}
         west, east = max(-180.0, west), min(180.0, east)

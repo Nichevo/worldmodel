@@ -114,13 +114,13 @@ async def lifespan(_app: FastAPI):
         forecast_scores.start(rows, core._build_id, _wh_version, userdata.settings)
     except Exception:  # noqa: BLE001 - the Scores tab says what is wrong
         pass
-    try:  # field watch: fields read again every few days while the app runs (Settings > Spotting)
+    try:  # field watch: fields read again every few days while the app runs (Settings > Satellite)
         from worldmodel_api import fieldwatch
 
         fieldwatch.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Field watch tab says what is wrong
         pass
-    try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Spotting)
+    try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Satellite)
         from worldmodel_api import regionwatch
 
         regionwatch.start(local.load_settings)
@@ -134,12 +134,12 @@ async def lifespan(_app: FastAPI):
         pass
     try:
         spotting.recover()  # a scan left running when the app stopped waits, paused
-    except Exception:  # noqa: BLE001 - shown on the Spotting page
+    except Exception:  # noqa: BLE001 - shown on the Satellite page
         pass
     try:
         from worldmodel_api import thennow
         thennow.timelapse_recover()  # a timelapse being made when the app stopped carries on
-    except Exception:  # noqa: BLE001 - shown on the Spotting page
+    except Exception:  # noqa: BLE001 - shown on the Satellite page
         pass
     yield
     background.close()

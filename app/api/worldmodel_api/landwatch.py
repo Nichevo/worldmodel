@@ -2,7 +2,7 @@
 quarries, building sites), and New Zealand's building outlines by district.
 
     Building patches   Esri's 10 m land cover for every year 2017-2025, read back into kinds of
-                       cover pixel by pixel (as Spotting > Land change does). A pixel is "new
+                       cover pixel by pixel (as Satellite > Land cover changes does). A pixel is "new
                        built-up" when it was not built-up in the first year and has been built-up
                        every year since some year, the last two at least; "built-up gone" the other
                        way round; "new bare ground" likewise for bare land that is not now built-up.
@@ -324,7 +324,7 @@ def layer(west: float, south: float, east: float, north: float, kinds: set[str] 
                     seen.add(p["id"])
                     feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]},
                                   "properties": {k: v for k, v in p.items() if k not in ("lon", "lat")}})
-    note = None if feats else "No worked-out areas here yet: open Spotting > Buildings and land and look at the area in view."
+    note = None if feats else "No worked-out areas here yet: open Satellite > New buildings and bare ground and look at the area in view."
     return {"type": "FeatureCollection", "features": feats[:5000], "note": note}
 
 

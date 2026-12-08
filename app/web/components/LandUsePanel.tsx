@@ -412,7 +412,7 @@ function OverTime({ got, error, src, setSrc, o, set, goTo }: {
                 ))}</tbody></table>
               </div>
             )}
-            {src === "lc10" && <p className="small"><a href="/spot?tab=change">Spotting › Land change</a> colours where it changed on a map.</p>}
+            {src === "lc10" && <p className="small"><a href="/spotting?tab=change">Satellite › Land cover changes</a> colours where it changed on a map.</p>}
           </>
         )}
       {got?.about && <p className="caption">{got.about}</p>}

@@ -194,6 +194,7 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_regions: true,
   watch_consents: true,
   worth_a_look_count: 5,
+  sat_places: {},
   watch_forest_alerts: true,
   renewables_fetch: true,
   datacentres_fetch: true,

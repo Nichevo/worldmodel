@@ -1,6 +1,6 @@
 "use client";
 
-// Spotting > Buildings and land: possible new buildings, buildings gone and new bare ground (mines,
+// Satellite > New buildings and bare ground: possible new buildings, buildings gone and new bare ground (mines,
 // quarries, building sites) in an area, from Esri's yearly 10 m land cover maps, with built-up land
 // each year, your marks, and in New Zealand the buildings in LINZ's outlines per district.
 
@@ -106,7 +106,7 @@ export default function LandWatchTab({ start }: { start?: { lon: number; lat: nu
           <label>At least <select value={minConf} onChange={(e) => setMinConf(e.target.value as Confidence)}>
             <option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select> confidence</label>
         </div>
-        {s.watch_buildings === false && <p className="small warn-text">Building and land watches are switched off in <Link href="/settings#spotting">Settings &gt; Spotting</Link>.</p>}
+        {s.watch_buildings === false && <p className="small warn-text">Building and land watches are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         {err && <p className="small error">{err}</p>}
         {got?.state === "working" && <p className="small">Reading the yearly maps: {got.done ?? 0} of {got.of ?? "?"} squares (the first look at a place reads nine years of pictures; later looks are quick)…</p>}
         {(got?.state === "failed" || got?.state === "too_big" || got?.state === "off") && <p className="small error">{got.error}</p>}
@@ -153,7 +153,7 @@ export default function LandWatchTab({ start }: { start?: { lon: number; lat: nu
 
       <div className="card">
         <h3>New Zealand: buildings in LINZ&apos;s outlines by district</h3>
-        {s.watch_linz_outlines === false ? <p className="small muted">Switched off in <Link href="/settings#spotting">Settings &gt; Spotting</Link>.</p> : <>
+        {s.watch_linz_outlines === false ? <p className="small muted">Switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p> : <>
           <p className="small muted" style={{ marginTop: 0 }}>LINZ draws every building&apos;s outline from aerial photos and updates them as new photos come in. Counting them each month here builds up each
             district&apos;s growth; &quot;added or changed in the last year&quot; includes outlines redrawn from newer photos, not only new buildings.</p>
           <div className="chips-row small">

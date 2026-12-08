@@ -638,7 +638,7 @@ export default function WorldMap({
     });
     // Right-click a place: "What is here?" asks your local AI about its satellite picture (Ask the picture).
     let askPop: maplibregl.Popup | null = null;
-    // "Then and now here" opens the Spotting page's before and after pictures of the place.
+    // "Then and now here" opens the Satellite page's before and after pictures of the place.
     m.on("contextmenu", (e) => {
       if (measure.on) return;
       e.preventDefault();

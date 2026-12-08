@@ -31,7 +31,7 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
     """Ships this app saved that fell silent at sea, away from ports, for a while."""
     s = _s()
     if not s.get("watch_dark_ships", True):
-        return {"type": "FeatureCollection", "features": [], "note": "Dark ship watches are switched off (Settings > Spotting)."}
+        return {"type": "FeatureCollection", "features": [], "note": "Dark ship watches are switched off (Settings > Satellite)."}
     from worldmodel_api import live
 
     return darkships.went_dark(live._store(), west, south, east, north, days=days,
@@ -66,7 +66,7 @@ def watch_mark(body: dict = Body(...)):
 def watch_events(months: int = Query(6, ge=1, le=24)):
     """GDACS orange and red events and Copernicus EMS activations, newest first."""
     if not _s().get("watch_disasters", True):
-        return {"rows": [], "notes": ["Disasters and events are switched off (Settings > Spotting)."]}
+        return {"rows": [], "notes": ["Disasters and events are switched off (Settings > Satellite)."]}
     return disasters.events(months)
 
 
@@ -157,7 +157,7 @@ def watch_land(west: float, south: float, east: float, north: float):
     """Possible new buildings, buildings gone and new bare ground in a box (about 30 x 30 km at most), with
     built-up hectares per year; worked out in the background the first time (state working, done of)."""
     if not _s().get("watch_buildings", True):
-        return {"state": "off", "error": "Building and land watches are switched off (Settings > Spotting)."}
+        return {"state": "off", "error": "Building and land watches are switched off (Settings > Satellite)."}
     return landwatch.look(west, south, east, north)
 
 
@@ -165,7 +165,7 @@ def watch_land(west: float, south: float, east: float, north: float):
 def watch_land_layer(west: float, south: float, east: float, north: float, kinds: str | None = None):
     """Map points for the patches already worked out in the window."""
     if not _s().get("watch_buildings", True):
-        return {"type": "FeatureCollection", "features": [], "note": "Building and land watches are switched off (Settings > Spotting)."}
+        return {"type": "FeatureCollection", "features": [], "note": "Building and land watches are switched off (Settings > Satellite)."}
     return landwatch.layer(west, south, east, north, _kinds(kinds))
 
 
@@ -173,7 +173,7 @@ def watch_land_layer(west: float, south: float, east: float, north: float, kinds
 def watch_linz(start: bool = False):
     """New Zealand: buildings in LINZ's outlines per district, kept each time they are counted (start=true counts now)."""
     if not _s().get("watch_linz_outlines", True):
-        return {"rows": [], "error": "LINZ building counts are switched off (Settings > Spotting)."}
+        return {"rows": [], "error": "LINZ building counts are switched off (Settings > Satellite)."}
     return landwatch.linz_table(start)
 
 
@@ -188,7 +188,7 @@ def _field_id(fid: str) -> str:
 def watch_fields():
     """Your fields with their latest greenness and flags."""
     if not _s().get("watch_fields", True):
-        return {"fields": [], "working": None, "note": "Field watch is switched off (Settings > Spotting)."}
+        return {"fields": [], "working": None, "note": "Field watch is switched off (Settings > Satellite)."}
     return fieldwatch.overview()
 
 
@@ -197,7 +197,7 @@ def watch_field_add(body: dict = Body(...)):
     """Add a field: {name, lon, lat, metres} for a square, or {name, geometry} for an outline. It is read at once."""
     s = _s()
     if not s.get("watch_fields", True):
-        raise HTTPException(409, "Field watch is switched off (Settings > Spotting)")
+        raise HTTPException(409, "Field watch is switched off (Settings > Satellite)")
     try:
         f = fieldwatch.add_field(str(body.get("name") or ""), body.get("geometry"), body.get("lon"), body.get("lat"),
                                  float(body.get("metres") or 200), limit=int(s.get("watch_fields_max", 50) or 50))
@@ -299,7 +299,7 @@ def watch_week_count():
 def watch_regions():
     """Every farming region's greenness against usual, with the rain and soil moisture check."""
     if not _s().get("watch_regions", True):
-        return {"regions": [], "note": "Region signals are switched off (Settings > Spotting)."}
+        return {"regions": [], "note": "Region signals are switched off (Settings > Satellite)."}
     return regionwatch.overview()
 
 
@@ -327,7 +327,7 @@ def watch_region_drop(rid: str, fid: str):
 def watch_regions_run():
     """Starts a round now: picks missing sample fields, reads due ones, refreshes rain, consents and growth areas."""
     if not _s().get("watch_regions", True):
-        raise HTTPException(409, "Region signals are switched off (Settings > Spotting).")
+        raise HTTPException(409, "Region signals are switched off (Settings > Satellite).")
     return {"started": regionwatch.run_now(_s), "working": regionwatch._STATE.get("working")}
 
 
@@ -335,5 +335,15 @@ def watch_regions_run():
 def watch_official():
     """Built-up land added in NZ growth areas against homes consented in the district (Stats NZ)."""
     if not _s().get("watch_consents", True):
-        return {"rows": [], "note": "The homes consented check is switched off (Settings > Spotting)."}
+        return {"rows": [], "note": "The homes consented check is switched off (Settings > Satellite)."}
     return regionwatch.consents_check()
+
+
+# ----------------------------------------------------------------------------- the Satellite home page
+@api.get("/watch/home")
+def watch_home(door: str = Query("near", pattern=r"^(near|news|commodity)$"), pick: str | None = Query(None, max_length=60)):
+    """What changed, by the way in: near places you watch, in the news, or for a commodity."""
+    from worldmodel_api import sathome
+    from worldmodel_api.core import rows
+
+    return sathome.home(rows, door=door, pick=pick)

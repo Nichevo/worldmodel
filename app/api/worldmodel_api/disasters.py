@@ -530,7 +530,7 @@ def slicks(west: float, south: float, east: float, north: float, days: int = 60,
            now: float | None = None) -> dict:
     empty = {"type": "FeatureCollection", "features": [], "attribution": "Oil slicks: SkyTruth Cerulean (CC BY 4.0), Sentinel-1 (Copernicus)"}
     if not on:
-        return {**empty, "note": "Oil slicks are switched off (Settings > Spotting)."}
+        return {**empty, "note": "Oil slicks are switched off (Settings > Satellite)."}
     if (east - west) * (north - south) > 900:
         return {**empty, "note": "Zoom in to about a region (30 x 30 degrees or less) to see oil slicks."}
     step = 1.0
@@ -556,7 +556,7 @@ def events_layer(on: bool = True, months: int = 3) -> dict:
     """The Events list as map points: GDACS events and EMS activations."""
     empty = {"type": "FeatureCollection", "features": []}
     if not on:
-        return {**empty, "note": "Disasters and events are switched off (Settings > Spotting)."}
+        return {**empty, "note": "Disasters and events are switched off (Settings > Satellite)."}
     got = events(months)
     feats = []
     for r in got["rows"]:
