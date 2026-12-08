@@ -248,6 +248,7 @@ SETTINGS: dict[str, object] = {
     "wildlife_plants": False,            # ...plants and fungi too (many more dots)
     "satellites_on": True,               # the map's Satellites now layer and the passes card on /space read CelesTrak's orbit elements twice a day
     "satellites_starlink": False,        # ...Starlink too (about 9,000 satellites)
+    "satellites_debris": False,          # ...and the debris from the four biggest breakups (several thousand pieces)
     "radio_on": True,                    # the map's World radio layer reads Radio Browser's station list once a week; nothing plays until you press play
     # Congestion (the API's airbusy.py, roads.py, trains.py; Transport > Congestion)
     "airport_hours_fetch": True,         # count each airport's flights by hour once a day (OpenSky flight lists, about 150 airports)
@@ -351,6 +352,7 @@ SETTINGS: dict[str, object] = {
     "land_cover_years_keep": "every5",   # yearly land cover maps saved for the world to zoom 6: "every5" (1992, 1995 ... 2020, about 350 MB), "every" (about 1.5 GB) or "none" (online only)
     "map_true_size": True,               # Map shapes page: true size, equal-area view and cartograms
     "space_fetch": True,                 # Solar system page: asteroids (JPL), mission paths (JPL Horizons), about 50 MB
+    "orbit_approaches": True,            # Space > Earth orbit: read CelesTrak SOCRATES' close approach list (about 20 MB) at most once a day, keeping a summary
     "space_values": False,               # Solar system page: Asterank's guessed dollar values for asteroids
     "zones_scenario": "ssp245",          # the emissions path the climate zone maps and city twins use for future periods
     # Internet speeds

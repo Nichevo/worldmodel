@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import MoonsView from "@/components/MoonsView";
+import OrbitView from "@/components/OrbitView";
 import PassesView from "@/components/PassesView";
 import { get } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
@@ -43,7 +44,7 @@ export default function SpacePage() {
   const [tilt, setTilt] = useState(0);
   const [show, setShow] = useState({ asteroids: true, neo: true, trojans: true, missions: true });
   const [fact, setFact] = useState<Fact | null>(FACTS.find((f) => f.id === "earth") ?? null);
-  const [tab, setTab] = useState<"above" | "moons" | "passes">("above");
+  const [tab, setTab] = useState<"above" | "moons" | "passes" | "orbit">("above");
   const [jplMoons, setJplMoons] = useState<[string, string, number | null][] | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const spots = useRef<{ id: string; x: number; y: number }[]>([]);
@@ -51,9 +52,9 @@ export default function SpacePage() {
   const status = () => get<SpaceStatus>("/space").then(setSt).catch(() => setSt(null));
   useEffect(() => {
     const v = new URLSearchParams(location.search).get("view");
-    if (v === "moons" || v === "passes") setTab(v);
+    if (v === "moons" || v === "passes" || v === "orbit") setTab(v);
   }, []);
-  const pickTab = (t: "above" | "moons" | "passes") => {
+  const pickTab = (t: "above" | "moons" | "passes" | "orbit") => {
     setTab(t);
     const u = new URL(location.href);
     if (t !== "above") u.searchParams.set("view", t); else u.searchParams.delete("view");
@@ -197,15 +198,16 @@ export default function SpacePage() {
           ...(fact ? [{ key: "fact", kind: "data" as const, label: fact.name, text: `${fact.facts.map((f) => f.join(": ")).join("; ")}. ${fact.note}` }] : []),
         ]} /></div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>
-        The planets from above on any date since Sputnik, the asteroids coloured by what they are made of, and where spacecraft have flown; or every planet with its moons packed around it. Click a planet, moon or spacecraft for its card.
+        The planets from above on any date since Sputnik, the asteroids coloured by what they are made of, and where spacecraft have flown; or every planet with its moons packed around it, or how crowded Earth orbit is getting with debris. Click a planet, moon or spacecraft for its card.
         Part of <Link href="/zones">Beyond borders</Link>; launches and satellites by country are on <Link href="/sectors/space">Sectors &gt; Space</Link>.
       </p>
       <div><div className="seg" role="tablist" aria-label="Views">
         <button role="tab" className={tab === "above" ? "on" : ""} aria-selected={tab === "above"} onClick={() => pickTab("above")}>From above</button>
         <button role="tab" className={tab === "moons" ? "on" : ""} aria-selected={tab === "moons"} onClick={() => pickTab("moons")}>Planets and moons</button>
         <button role="tab" className={tab === "passes" ? "on" : ""} aria-selected={tab === "passes"} onClick={() => pickTab("passes")}>Space stations overhead</button>
+        <button role="tab" className={tab === "orbit" ? "on" : ""} aria-selected={tab === "orbit"} onClick={() => pickTab("orbit")}>Earth orbit</button>
       </div></div>
-      {tab === "passes" ? <PassesView /> : tab === "moons" ? <MoonsView jpl={jplMoons} fetched={st?.moons_have?.fetched} /> : (<>
+      {tab === "orbit" ? <OrbitView /> : tab === "passes" ? <PassesView /> : tab === "moons" ? <MoonsView jpl={jplMoons} fetched={st?.moons_have?.fetched} /> : (<>
       <div className="chips-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <div className="seg" role="group" aria-label="How far out">
           {VIEW_TEXT.map(([v, t]) => <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>{t}</button>)}

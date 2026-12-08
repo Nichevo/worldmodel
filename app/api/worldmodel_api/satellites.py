@@ -6,7 +6,8 @@ Positions are worked out here with SGP4 (the sgp4 package, the standard model th
 for) and turned from the TEME frame to latitude, longitude and height.
 
 Groups: space stations, navigation (GPS, Galileo, GLONASS, BeiDou), weather, Earth imaging and,
-off by default as it is about 9,000 satellites, Starlink.
+off by default as it is about 9,000 satellites, Starlink; also off by default, the debris from the
+four biggest breakups (CelesTrak's debris groups).
 """
 
 from __future__ import annotations
@@ -30,6 +31,11 @@ GROUPS = {  # id: (label, CelesTrak group, colour)
     "weather": ("Weather", "weather", "#0ca678"),
     "resource": ("Earth imaging", "resource", "#f08c00"),
     "starlink": ("Starlink", "starlink", "#868e96"),
+    # debris from the biggest breakups (Settings > Map > "...debris from the biggest breakups", off by default)
+    "debris_fy1c": ("Debris: Fengyun-1C (2007 Chinese test)", "fengyun-1c-debris", "#e0432b"),
+    "debris_c1408": ("Debris: Cosmos 1408 (2021 Russian test)", "cosmos-1408-debris", "#c92a2a"),
+    "debris_ir33": ("Debris: Iridium 33 (2009 crash)", "iridium-33-debris", "#f76707"),
+    "debris_c2251": ("Debris: Cosmos 2251 (2009 crash)", "cosmos-2251-debris", "#e8590c"),
 }
 EARTH_R = 6378.137   # km (WGS84 equator)
 EARTH_F = 1 / 298.257223563
