@@ -56,8 +56,14 @@ def _series_from(cur) -> str:
     if not estimates_shown() or not warehouse.has_filled():
         return f'"{db}".main.series'
     key = "entity_id, indicator_id, period_start, freq, breakdown, variant, source_id"
-    return f"""(SELECT s.* FROM "{db}".main.series s
+    # The anti join is only over group rows (every row it can drop is one: aggregates are the group
+    # rows of series). Over all of series it stopped DuckDB narrowing scans by indicator and made
+    # wide reads (the Scorecard) about 20 times slower on a full warehouse.
+    return f"""(SELECT * FROM "{db}".main.series WHERE NOT coalesce(is_aggregate, false)
+        UNION ALL BY NAME
+        SELECT s.* FROM "{db}".main.series s
         ANTI JOIN (SELECT {key} FROM "{db}".main.aggregates WHERE members_estimated > 0) f USING ({key})
+        WHERE coalesce(s.is_aggregate, false)
         UNION ALL BY NAME
         SELECT * FROM "{db}".main.series_filled WHERE status = 'I' AND NOT is_aggregate
         UNION ALL BY NAME

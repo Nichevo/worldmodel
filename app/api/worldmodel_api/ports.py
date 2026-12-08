@@ -145,10 +145,12 @@ def place(q: Q, kind: str, ident: str, start: int = 2019, event: str | None = No
     return out
 
 
-def links(q: Q, ident: str, n: int = 12) -> list[dict]:
+def links(q: Q, ident: str, n: int = 12, names: dict[str, dict] | None = None) -> list[dict]:
     """The ports most tied to this one by ship: where its ships go next (out) and where the
-    ships it gets come from (in), by capacity at risk, with sailing days."""
-    names = _layer_props(q, "ports")
+    ships it gets come from (in), by capacity at risk, with sailing days. names: the ports layer's
+    properties when the caller already has them (reading them is the slow part, so a caller
+    asking for many ports passes them once)."""
+    names = _layer_props(q, "ports") if names is None else names
     out = []
     for direction, me, other in (("out", "from_port", "to_port"), ("in", "to_port", "from_port")):
         for r in q(f"""SELECT {other} AS port, transit_days, capacity_at_risk, share_at_risk FROM port_links

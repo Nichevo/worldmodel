@@ -45,6 +45,7 @@ import statistics
 import threading
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Callable
 
@@ -534,23 +535,30 @@ def compute(q: Q, today: date | None = None, settings: dict | None = None, get: 
     if _has(q, "port_weather"):
         weather_ids = {r["port_id"] for r in q("SELECT DISTINCT port_id FROM port_weather", [])}
     fc: dict[str, list[dict]] = {}
-    if settings.get("risk_watch_forecast", True) and weather_ids:
-        pts = [(pid, ports[pid]["lat"], ports[pid]["lon"]) for pid in weather_ids
-               if pid in ports and ports[pid].get("lat") is not None and stand.get(("port", pid), {}).get("weekly", 0) >= MIN_WEEKLY]
+    # the two live reads (Open-Meteo forecasts, GDACS alerts) go side by side: GDACS alone can take most of a minute
+    with ThreadPoolExecutor(2) as pool:
+        fc_job = None
+        if settings.get("risk_watch_forecast", True) and weather_ids:
+            pts = [(pid, ports[pid]["lat"], ports[pid]["lon"]) for pid in weather_ids
+                   if pid in ports and ports[pid].get("lat") is not None and stand.get(("port", pid), {}).get("weekly", 0) >= MIN_WEEKLY]
+            fc_job = pool.submit(forecasts, pts, get)
+        elif not weather_ids:
+            notes.append("No port weather history yet (Settings > Transport > Weather at ports), so forecast weather is left out.")
+        alerts_job = pool.submit(alerts_fn if alerts_fn else lambda: disasters.gdacs_recent(10)["rows"])
+    if fc_job is not None:
         try:
-            fc = forecasts(pts, get)
+            fc = fc_job.result()
         except Exception as exc:  # noqa: BLE001 - offline: the weather part is left out
             notes.append(f"The weather forecast could not be read ({str(exc)[:120]}), so forecast gales, waves and rain are left out.")
-    elif not weather_ids:
-        notes.append("No port weather history yet (Settings > Transport > Weather at ports), so forecast weather is left out.")
     alerts: list[dict] = []
     try:
-        alerts = [a for a in (alerts_fn() if alerts_fn else disasters.gdacs_recent(10)["rows"]) if a["kind"] in STORM_KM and a["alert"] in ("orange", "red")
+        alerts = [a for a in alerts_job.result() if a["kind"] in STORM_KM and a["alert"] in ("orange", "red")
                   and (a.get("to") or a.get("when") or "")[:10] >= (today - timedelta(days=1)).isoformat()]
     except Exception as exc:  # noqa: BLE001
         notes.append(f"GDACS storm alerts could not be read ({str(exc)[:120]}).")
 
     trade = _lane_trade(q, keys)
+    has_links = _has(q, "port_links")
     out = []
     for (kind, ident), s in stand.items():
         props = (ports if kind == "port" else chokes).get(ident, {})
@@ -662,7 +670,8 @@ def compute(q: Q, today: date | None = None, settings: dict | None = None, get: 
         row["chance"], row["level"] = round(chance, 3), level(chance)
         for p in parts:
             p["p"] = round(p["p"], 3)
-        row["impact"] = _impact(row, s, own_hits.get((kind, ident)), pooled.get(kind), goods.get(ident), q if kind == "port" else None)
+        row["impact"] = _impact(row, s, own_hits.get((kind, ident)), pooled.get(kind), goods.get(ident),
+                                q if kind == "port" and has_links else None, ports)
         row["score"] = round(chance * ((row["impact"] or {}).get("lost") or 0), 2)
         if not row["tags"]:
             row["tags"].append("Nothing unusual")
@@ -672,7 +681,8 @@ def compute(q: Q, today: date | None = None, settings: dict | None = None, get: 
             "alerts": len(alerts), "forecast_ports": len(fc), "crisiswatch_month": cw_month, "key_countries": keys}
 
 
-def _impact(row: dict, s: dict, own: dict | None, pooled: dict | None, goods: dict | None, q: Q | None) -> dict | None:
+def _impact(row: dict, s: dict, own: dict | None, pooled: dict | None, goods: dict | None, q: Q | None,
+            names: dict[str, dict] | None = None) -> dict | None:
     weekly = s["weekly"] or 0
     unit = "calls" if row["kind"] == "port" else "transits"
     if own and own["n"] >= 1:
@@ -694,9 +704,9 @@ def _impact(row: dict, s: dict, own: dict | None, pooled: dict | None, goods: di
         lines.append(f"Goods through it: {_money(goods['value'], goods['currency'])} in the year to {goods['to'][:7]}")
     if own:
         lines.append(f"Worst here: {own['worst']}")
-    if q is not None and _has(q, "port_links"):
+    if q is not None:  # given only when the port_links table is there
         from worldmodel_api.ports import links
-        nxt = [r["name"] for r in links(q, row["id"], 3) if r["direction"] == "out"][:3]
+        nxt = [r["name"] for r in links(q, row["id"], 3, names) if r["direction"] == "out"][:3]
         if nxt:
             lines.append(f"Knock-on: {', '.join(nxt)}")
     if row.get("detour"):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 from datetime import date
 from functools import lru_cache
@@ -129,9 +130,23 @@ def _csv(name: str) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
+# libyaml's C loader reads the catalogues about eight times faster than the pure-Python one.
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def _yaml(name: str):
     with (CATALOGUE_DIR / name).open(encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        return yaml.load(f, Loader=YAML_LOADER)  # noqa: S506 - a safe loader
+
+
+@lru_cache
+def _yaml_kept(name: str):
+    return _yaml(name)
+
+
+def _yaml_copy(name: str):
+    """A catalogue read once and then handed out as a fresh copy, for callers that may change it."""
+    return copy.deepcopy(_yaml_kept(name))
 
 
 def _none_if_blank(row: dict[str, str]) -> dict[str, str | None]:
@@ -200,17 +215,17 @@ def notable_episodes() -> list[dict[str, str | None]]:
 
 
 def streams() -> list[dict]:
-    return _yaml("streams.yaml")
+    return _yaml_copy("streams.yaml")
 
 
 def topics() -> list[dict]:
     """Topic pages: id, name, intro, map (an indicator) and indicators, in reading order."""
-    return _yaml("topics.yaml")
+    return _yaml_copy("topics.yaml")
 
 
 def api_keys() -> list[dict]:
     """The API key register: which sources need a key, where to get it, what it unlocks."""
-    return _yaml("api_keys.yaml")
+    return _yaml_copy("api_keys.yaml")
 
 
 @lru_cache
