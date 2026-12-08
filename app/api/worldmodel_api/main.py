@@ -120,6 +120,13 @@ async def lifespan(_app: FastAPI):
         fieldwatch.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Field watch tab says what is wrong
         pass
+    try:  # are the plants running (FIRMS heat at plants, once a day) and ships meeting at sea (GFW, twice a day)
+        from worldmodel_api import gfwevents, plantheat
+
+        plantheat.start(local.load_settings, rows)
+        gfwevents.start(local.load_settings)
+    except Exception:  # noqa: BLE001 - the Satellite page says what is wrong
+        pass
     try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Satellite)
         from worldmodel_api import regionwatch
 

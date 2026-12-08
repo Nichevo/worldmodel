@@ -23,15 +23,16 @@ import EventsTab from "@/components/EventsTab";
 import FieldWatchTab from "@/components/FieldWatchTab";
 import RegionsTab from "@/components/RegionsTab";
 import LandWatchTab from "@/components/LandWatchTab";
+import MeetingsTab from "@/components/MeetingsTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
 
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
 // then the tools: compare two dates, change maps, events and ships, your local AI, things you watch.
 
-type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions";
+type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings";
 const TABS: [Tab, string][] = [["home", "What changed?"], ["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land cover changes"], ["water", "Water gained and lost"],
-  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["land", "New buildings and bare ground"], ["fields", "My fields"],
+  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["meetings", "Meetings and fishing"], ["land", "New buildings and bare ground"], ["fields", "My fields"],
   ["regions", "Farming regions and checks"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
@@ -43,7 +44,7 @@ const GROUPS: { id: string; label: string; tabs: Tab[]; hint: string }[] = [
   { id: "home", label: "What changed?", tabs: ["home"], hint: "The watches' finds near places you watch, in the news, or for a commodity" },
   { id: "dates", label: "Compare two dates", tabs: ["thennow", "timelapse"], hint: "Then and now pictures, and a film of every year since 1984" },
   { id: "maps", label: "Change maps", tabs: ["change", "water", "land"], hint: "Land, water and buildings that changed, worked out from the yearly maps" },
-  { id: "news", label: "Events and ships", tabs: ["events", "darkships"], hint: "Disasters with before and after pictures, and possible dark ships" },
+  { id: "news", label: "Events and ships", tabs: ["events", "darkships", "meetings"], hint: "Disasters with what is inside them, possible dark ships, ships meeting at sea and fishing" },
   { id: "ai", label: "Ask your local AI", tabs: ["ask", "scans"], hint: "Ask about one picture, or scan an area square by square" },
   { id: "watch", label: "Things I watch", tabs: ["fields", "regions"], hint: "Your fields, the farming regions, and how loud each watch is" },
 ];
@@ -57,9 +58,10 @@ const INTRO: Record<Tab, string> = {
   ask: "Right-click any place on any map in the app (or this one) and pick \"What is here?\". Your local AI gets the satellite picture, what the land cover map says is there, and the app's own places nearby, so it can name what it sees rather than guess.",
   scans: "Your local AI looks at an area square by square (about 4-5 km each) for the things you tick, or checks the map's own places (power plants, airports …) against the picture. Scans run in the background, one at a time, only when you start them, and can be paused. What they report is map layer 0, Spotted by AI; mark each find right or wrong and the hit rates show how far to trust it.",
   darkships: "Possible dark ships: boats seen on Sentinel-1 radar (Global Fishing Watch's detections) that no ship's position report explains, and ships whose reports stopped at sea for hours while ships around them were still heard. These are possibilities, not findings: a spot can be a small boat that never needs to report, an oil rig or a false echo, and a silence can be a gap in receiver cover. Each has a confidence and the reasons for it. Map layers Ë and Ì show the same.",
-  events: "Disasters and other big events from Copernicus Emergency Management (with their mapped damage, flood and burnt areas) and GDACS, with satellite pictures from before and after: Sentinel-2, Sentinel-1 radar (sees through cloud), NASA's daily picture and night lights (power cuts show as lights going out). UNOSAT and Maxar Open Data are linked where they cover the event. What changed? gives both pictures to your local AI. Map layers Í (events) and Î (possible oil slicks) show the same.",
+  events: "Disasters and other big events from Copernicus Emergency Management (with their mapped damage, flood and burnt areas) and GDACS, with satellite pictures from before and after: Sentinel-2, Sentinel-1 radar (sees through cloud), NASA's daily picture and night lights (power cuts show as lights going out). What is inside counts the people, ports, plants, crops and animals the app holds in the event's area and the commodities it bears on. UNOSAT and Maxar Open Data are linked where they cover the event. What changed? gives both pictures to your local AI. Map layers Í (events) and Î (possible oil slicks) show the same.",
   land: "Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites) in an area of up to about 30 km across, worked out from Esri's yearly 10 m land cover maps since 2017, with built-up land each year. Each change says when it first held, how long it has held, its size and how sure to be; check it in the Then and now pictures and mark it. In New Zealand, buildings in LINZ's outlines are counted per district too. Map layers Ï, Ò (forest loss alerts), Ó (tree cover lost) and Ô (solar farms and wind turbines) go with it.",
   regions: "Twelve sample fields in each farming region (eight in New Zealand, four overseas) rolled into one line, greener or browner than usual for the date, each checked against rain and soil moisture; built-up land in New Zealand growth areas against homes consented; and how loud each watch is, set by your ✓ and ✗ checks. Where the satellite and the official figures differ, the Briefing's Worth a look card shows it.",
+  meetings: "Ships meeting at sea and ships waiting about, from Global Fishing Watch's encounters and loitering events (worked out from ships' position reports, so ships that send none are missing; see Dark ships for those), round New Zealand, places you watch and the spots where oil and catch are most often moved ship to ship. Below, hours of fishing in a country's sea zone by the boats' flags, month by month. Read twice a day while the app runs; meetings near you reach What changed?.",
   fields: "Add fields (click the middle of one on the map) and the app reads how green each is in every clear Sentinel-2 picture, this year against the same weeks of the three years before, and flags fields that look bare, greener than usual, or suddenly cut or harvested. Read again every few days while the app runs. Map layer Ð shows your fields.",
 };
 const ha = (v: number) => (v >= 1e5 ? `${Math.round(v / 100).toLocaleString()} km²` : `${Math.round(v).toLocaleString()} ha`);
@@ -750,6 +752,7 @@ function SpottingView() {
       {tab === "land" && <LandWatchTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "fields" && <FieldWatchTab focus={params.get("field")} />}
       {tab === "regions" && <RegionsTab view={params.get("view")} focus={params.get("region")} />}
+      {tab === "meetings" && <MeetingsTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "events" && <EventsTab model={models?.ask}
         start={at || params.get("event") || params.get("day") ? { lon: at?.lon, lat: at?.lat, day: params.get("day") ?? undefined, event: params.get("event") ?? undefined } : undefined} />}
     </div>

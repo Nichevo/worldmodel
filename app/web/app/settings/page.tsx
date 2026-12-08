@@ -1184,6 +1184,10 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.watch_disasters} set={(v) => save({ watch_disasters: v })} />
       <Toggle label="Oil slicks" hint="Possible slicks found in radar pictures by SkyTruth Cerulean. Off: the layer stays empty."
         on={s.watch_slicks} set={(v) => save({ watch_slicks: v })} />
+      <Toggle label="Are the plants running" hint="Once a day, NASA FIRMS's hot spots (no key) are matched against the refineries, LNG terminals and coal, gas and oil power plants of 300 MW or more on the map. After a few weeks each plant has a usual share of hot days, and a plant that goes quiet, or shows heat for the first time, becomes a find. Off: nothing is read."
+        on={s.watch_plant_heat} set={(v) => save({ watch_plant_heat: v })} />
+      <Toggle label="Ships meeting at sea" hint="Global Fishing Watch's encounters (two ships side by side far from port) and loitering (ships waiting about) around New Zealand, your places and the busiest ship-to-ship transfer spots, read twice a day (needs the free GFW_API_TOKEN). Off: nothing is read and the Meetings tab only answers when you ask."
+        on={s.watch_meetings} set={(v) => save({ watch_meetings: v })} />
       <Toggle label="Buildings and land" hint="Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites), worked out from Esri's yearly 10 m land cover maps for the areas you look at. Off: the tab and layer stay empty."
         on={s.watch_buildings} set={(v) => save({ watch_buildings: v })} />
       <Toggle label="NZ building counts from LINZ" hint="Buildings in LINZ's outlines per district, counted when you press Count now (needs a free LINZ_DATA_API_KEY). Off: the table is hidden."

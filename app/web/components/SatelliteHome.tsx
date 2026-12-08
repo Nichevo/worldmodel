@@ -10,15 +10,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import WorldMap, { type MapMark } from "@/components/WorldMap";
 import { saveSettings, useSettings } from "@/lib/settings";
-import { CONF_LABEL, confClass, notNow, satHome, type SatDoor, type SatFind, type SatHome, setWatchMark, type MarkKind } from "@/lib/watches";
+import { CONF_LABEL, confClass, notNow, PLANT_STATE, satHome, type SatCommodity, type SatDoor, type SatFind, type SatHome, setWatchMark, type MarkKind } from "@/lib/watches";
 
 const DOORS: { id: SatDoor; label: string; hint: string }[] = [
   { id: "near", label: "Near places I watch", hint: "New Zealand, your fields, the farming regions and places you add" },
-  { id: "news", label: "In the news", hint: "Disasters and events, possible oil slicks, ships without position reports" },
+  { id: "news", label: "In the news", hint: "Disasters and what is inside them, oil slicks, ships meeting at sea, plants gone quiet" },
   { id: "commodity", label: "For a commodity", hint: "Wheat, dairy, oil, gas, coal and more: finds where they are grown, refined or burnt" },
 ];
 const COLOUR: Record<string, string> = { field: "#2b8a3e", region: "#2b8a3e", official: "#1c7ed6", built: "#1c7ed6", gone: "#e8590c", bare: "#862e9c",
-  radar: "#f08c00", dark: "#c92a2a", slick: "#5f3dc4", event: "#e03131" };
+  radar: "#f08c00", dark: "#c92a2a", slick: "#5f3dc4", event: "#e03131", meet: "#0b7285", heat: "#d9480f" };
 const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "check-differs", unclear: "check-unclear", usual: "check-agrees" };
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 
@@ -153,6 +153,7 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
           {!!got?.more && <p className="small muted">{got.more} more not shown; pick a narrower choice above.</p>}
         </div>
       </div>
+      {got?.commodity && got.door === "commodity" && <CommodityWatch c={got.commodity} />}
       {got?.notes.map((n) => <p key={n} className="caption">{n}</p>)}
       {!!got?.setup.length && (
         <div className="card sat-setup">
@@ -161,6 +162,48 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
         </div>)}
       <p className="caption">Possibilities to check, not findings: each says how sure and how old its picture is. Your ✓ and ✗ set how loud each watch is
         (<Link href="/spotting?tab=regions&view=checks">how these are picked</Link>).</p>
+    </div>
+  );
+}
+
+const VERDICT: Record<string, string> = { browner: "Browner than usual", greener: "Greener than usual", usual: "About usual", off_season: "Out of season" };
+const STATE_CLASS: Record<string, string> = { quiet: "check-differs", new: "check-unclear", running: "check-agrees" };
+
+// For a commodity: where it is grown (the farming regions' season so far) and the plants that make
+// or burn it, with whether heat was seen at each lately (NASA FIRMS, read once a day).
+function CommodityWatch({ c }: { c: SatCommodity }) {
+  if (!c.regions.length && !c.plants) return null;
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12, marginTop: 12 }}>
+      {c.regions.length > 0 && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Where {c.name.toLowerCase()} is grown: the season so far</h3>
+          <table className="summary-table small"><thead><tr><th>Farming region</th><th>Fields against usual</th></tr></thead>
+            <tbody>{c.regions.map((r) => (
+              <tr key={r.id}><td><Link href={r.href}>{r.name}</Link> <span className="muted">{r.country}</span></td>
+                <td>{r.verdict ? `${VERDICT[r.verdict] ?? r.verdict}${r.diff != null ? ` (${r.diff > 0 ? "+" : ""}${r.diff.toFixed(2)})` : ""}` : <span className="muted">Not read yet</span>}</td></tr>))}
+            </tbody></table>
+          <p className="caption">Twelve sample fields per region from Sentinel-2, against the same weeks of past years. A browner season shows up months later in output and prices.</p>
+        </div>)}
+      {c.plants && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Are the plants running?</h3>
+          {c.plants.days_kept < 5 ? (
+            <p className="small muted">Heat at the plants is read once a day while the app runs ({c.plants.days_kept} day{c.plants.days_kept === 1 ? "" : "s"} so far).
+              Each plant needs a few weeks before &quot;gone quiet&quot; means anything.</p>) : null}
+          {c.plants.rows.length ? (
+            <div className="scroll" style={{ maxHeight: 360 }}><table className="summary-table small">
+              <thead><tr><th>Plant</th><th>Size</th><th>Lately</th><th>Usually hot</th><th>Heat last seen</th></tr></thead>
+              <tbody>{c.plants.rows.map((p) => (
+                <tr key={p.id}><td><Link href={`/?at=${p.lon},${p.lat},12&show=fires_week`}>{p.name}</Link> <span className="muted">{p.kind}{p.country ? `, ${p.country}` : ""}</span></td>
+                  <td>{p.size ? `${Math.round(p.size).toLocaleString()}${p.kind.includes("power") ? " MW" : ""}` : ""}</td>
+                  <td className={STATE_CLASS[p.state] ?? "muted"}>{PLANT_STATE[p.state]}{p.recent_days ? ` (${p.hot_recent} of ${p.recent_days} days)` : ""}</td>
+                  <td>{p.usual != null ? `${Math.round(p.usual * 100)}% of days` : ""}</td>
+                  <td>{p.last_hot ?? ""}</td></tr>))}
+              </tbody></table></div>) : <p className="small muted">No {c.name.toLowerCase()} plants on the map yet (a refresh loads them).</p>}
+          <p className="caption">Hot spots from NASA FIRMS (VIIRS, about 375 m) within 1.5 km of each plant. Cloud hides heat, and plants without flares may never show any,
+            so only a change against a plant&apos;s own usual counts. Steel mills and smelters are not on the map yet.</p>
+        </div>)}
     </div>
   );
 }
