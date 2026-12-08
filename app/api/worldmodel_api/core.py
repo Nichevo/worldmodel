@@ -20,12 +20,55 @@ warehouse = Warehouse()  # tests swap it: read it as core.warehouse, never impor
 
 
 def cursor():
-    """A cursor on the warehouse that also sees your ratios as indicators (see _ratio_views)."""
+    """A cursor on the warehouse that also sees your ratios as indicators (see _ratio_views) and,
+    unless the setting show_estimates is off, our estimates (see _estimate_view)."""
     cur = warehouse.cursor()
+    _estimate_view(cur)
     found = userdata.ratios()
     if found:
         _ratio_views(cur, found)
     return cur
+
+
+_shown: dict[str, object] = {"mtime": None, "on": True}
+
+
+def estimates_shown() -> bool:
+    """The setting show_estimates (Settings > Look of charts), read again when the settings file changes."""
+    from worldmodel_contract import local
+    path = local.user_dir() / "settings.json"
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = 0
+    if (str(path), mtime) != _shown["mtime"]:
+        _shown.update(mtime=(str(path), mtime), on=bool(local.load_settings().get("show_estimates", True)))
+    return bool(_shown["on"])
+
+
+def _series_from(cur) -> str:
+    """series as the app reads it, as something to select from: the warehouse's own series
+    (sourced values only) when estimates are hidden or the build has none (before 1.24.0), else
+    series plus our estimates (status 'I', with how each was made) and group figures with members
+    filled in place of their sourced-only rows. Built on the warehouse's series rather than copied
+    from series_filled, so anything layered on series keeps working."""
+    db = cur.execute("SELECT current_database()").fetchone()[0].replace('"', '""')
+    if not estimates_shown() or not warehouse.has_filled():
+        return f'"{db}".main.series'
+    key = "entity_id, indicator_id, period_start, freq, breakdown, variant, source_id"
+    return f"""(SELECT s.* FROM "{db}".main.series s
+        ANTI JOIN (SELECT {key} FROM "{db}".main.aggregates WHERE members_estimated > 0) f USING ({key})
+        UNION ALL BY NAME
+        SELECT * FROM "{db}".main.series_filled WHERE status = 'I' AND NOT is_aggregate
+        UNION ALL BY NAME
+        SELECT * FROM "{db}".main.series_filled WHERE is_aggregate AND members_estimated > 0)"""
+
+
+def _estimate_view(cur) -> None:
+    """Show our estimates as part of series, unless the setting show_estimates is off."""
+    src = _series_from(cur)
+    if src.startswith("("):
+        cur.execute(f"CREATE OR REPLACE TEMP VIEW series AS SELECT * FROM {src} AS s")
 
 
 def _ratio_views(cur, found: list[dict]) -> None:
@@ -52,7 +95,7 @@ def _ratio_views(cur, found: list[dict]) -> None:
         JOIN {best(r["denominator"])} b
             ON b.entity_id = a.entity_id AND b.period_start = a.period_start AND b.freq = a.freq AND b.variant = a.variant
         WHERE b.value <> 0""" for r in found]
-    cur.execute(f"CREATE OR REPLACE TEMP VIEW series AS SELECT * FROM {main('series')} UNION ALL BY NAME "
+    cur.execute(f"CREATE OR REPLACE TEMP VIEW series AS SELECT * FROM {_series_from(cur)} AS s UNION ALL BY NAME "
                 + " UNION ALL ".join(parts))
     cur.execute(f"CREATE OR REPLACE TEMP TABLE ratio_indicators AS SELECT * FROM {main('indicators')} LIMIT 0")
     names = dict(cur.execute(f"SELECT indicator_id, name FROM {main('indicators')}").fetchall())

@@ -88,13 +88,16 @@ export function seriesTable(rows: SeriesRow[], names: Map<string, string>): { co
   const ids = [...new Set(rows.map((r) => r.entity_id))];
   const years = [...new Set(rows.map((r) => +r.period))].sort((a, b) => a - b);
   const at = new Map(rows.map((r) => [`${r.entity_id}|${+r.period}`, r]));
-  const anyP = rows.some((r) => r.status === "P");
+  const anyNote = rows.some((r) => r.status === "P" || r.status === "I");
   return {
-    columns: ["Year", ...ids.map((id) => names.get(id) ?? id), ...(anyP ? ["Note"] : [])],
+    columns: ["Year", ...ids.map((id) => names.get(id) ?? id), ...(anyNote ? ["Note"] : [])],
     rows: years.map((y) => {
       const cells = ids.map((id) => at.get(`${id}|${y}`)?.value ?? null);
       const proj = ids.some((id) => at.get(`${id}|${y}`)?.status === "P");
-      return [y, ...cells.map((v) => (v === null ? null : +v.toPrecision(6))), ...(anyP ? [proj ? "projection" : ""] : [])];
+      // our estimates are named, so a reader (or Ask AI) never takes them for sourced figures
+      const ours = ids.filter((id) => at.get(`${id}|${y}`)?.status === "I").map((id) => names.get(id) ?? id);
+      const note = [proj ? "projection" : "", ours.length ? `our estimate (source has no figure): ${ours.join(" ")}` : ""].filter(Boolean).join("; ");
+      return [y, ...cells.map((v) => (v === null ? null : +v.toPrecision(6))), ...(anyNote ? [note] : [])];
     }),
   };
 }

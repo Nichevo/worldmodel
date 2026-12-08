@@ -228,6 +228,10 @@ def compute(con, today: date | None = None) -> dict[str, dict]:
     """Scores, notes, grade and measure type for every indicator in the warehouse behind con."""
     today = today or date.today()
     standing, src_def, ind_def = _catalogue_terms()
+    try:  # our estimates per indicator (not counted in the scores; absent before schema 1.24.0)
+        ours = dict(con.execute("SELECT indicator_id, count(*) FROM estimates GROUP BY 1").fetchall())
+    except Exception:  # noqa: BLE001
+        ours = {}
     cur = con.execute(SQL)
     cols = [d[0] for d in cur.description]
     out = {}
@@ -243,6 +247,10 @@ def compute(con, today: date | None = None) -> dict[str, dict]:
             span = r["y1"] - r["y0"] + 1
             fill = r["cy"] / max(1, r["countries"] * span)
             sc["history"], notes["history"] = _history(span, fill)
+            if ours.get(iid):
+                n = ours[iid]
+                notes["history"] += (f"; our estimates fill {n:,} more country-years "
+                                     f"({round(100 * n / max(1, r['countries'] * span))}%, not counted in the grade)")
             last = r["last"] if isinstance(r["last"], date) else None
             sc["up_to_date"], notes["up_to_date"] = _up_to_date(r["freq"] or r["frequency"] or "A", last, today)
             sc["coverage"], notes["coverage"] = _coverage(r["recent"], list(r["keys"] or []))

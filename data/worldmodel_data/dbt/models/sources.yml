@@ -13,6 +13,7 @@ sources:
       - name: subdivisions
       - name: indicators
       - name: indicator_sources
+      - name: fillable
       - name: sources
       - name: vintages
       - name: raw_observations

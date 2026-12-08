@@ -146,6 +146,41 @@ models:
                 low: 0
                 high: 1.000001
 
+  - name: series_filled
+    description: series plus our estimates (status I) and group figures with members filled.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [entity_id, indicator_id, period_start, freq, breakdown, variant, source_id]
+      - within_indicator_bounds:
+          arguments:
+            has_aggregates: true
+    columns:
+      - name: coverage
+        tests:
+          - between:
+              arguments:
+                low: 0
+                high: 1.000001
+
+  - name: estimates
+    description: Our estimates for countries' missing years (worldmodel_contract/estimates.py).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [entity_id, indicator_id, period_start]
+    columns:
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [I]
+      - name: method
+        tests:
+          - accepted_values:
+              arguments:
+                values: [between, second_source]
+
   - name: unmapped_codes
     description: Source codes the crosswalk does not know. Listed in the build report.
 

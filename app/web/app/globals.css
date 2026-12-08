@@ -2569,3 +2569,8 @@ td.sure-greyed { opacity: 0.35; }
 .cx-news { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .cx-news li { display: grid; }
 .cx-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; }
+
+/* Our estimates (lib/estimates.ts): "≈ 34.6 est." in italics with a small boxed tag. */
+.est-tag { display: inline-block; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px;
+  font-size: 10px; font-weight: 600; font-style: normal; line-height: 1.4; vertical-align: 1px; opacity: .85; cursor: help; }
+.est-num { font-style: italic; }

@@ -911,6 +911,9 @@ export default function SettingsPage() {
           How charts across the app show their figures. New Zealand, Australia, the UK, the US, the world and the main groups always
           keep the same colour on every chart, and continents keep theirs on every map.
         </p>
+        <Toggle label="Show our estimates"
+          hint="Where a source has no figure, the app fills a year between two sourced years, takes a second source's change, or fills a group's missing members, always marked: dotted lines with hollow dots, hatched bars and map areas, and “≈ … est.” in numbers, with how it was made on hover. Off shows sourced figures only everywhere (charts, maps, tables, cards, downloads and Ask AI), and group figures go back to the members that reported. Each chart also has its own switch."
+          on={s.show_estimates} set={(v) => save({ show_estimates: v })} />
         <Toggle label="Name lines at their ends"
           hint="Each line ends with its name and latest value. Off brings back the legend at the top (charts with more than 12 lines always use it)."
           on={s.chart_end_labels} set={(v) => save({ chart_end_labels: v })} />

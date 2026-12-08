@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.23.0"
+SCHEMA_VERSION = "1.24.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
 STATUS_PROJECTION = "P"  # the source's own projection or forecast
+STATUS_OURS = "I"  # our estimate where the source has no value (series_filled only; see estimates.py)
 
 # Variant labels in observations.variant / series.variant
 VARIANT_CENTRAL = "central"
@@ -141,18 +142,50 @@ TABLES: dict[str, Table] = {
             "coverage": "DOUBLE",
             "members_total": "INTEGER",
             "members_reporting": "INTEGER",
+            "members_estimated": "INTEGER",
+            "value_sourced": "DOUBLE",
+            "status_sourced": "VARCHAR",
+            "coverage_sourced": "DOUBLE",
+            "members_sourced": "INTEGER",
         }, OBSERVATION_KEY,
             "Region and bloc values computed from the latest vintage of member countries, by each "
-            "indicator's aggregation rule, where the source publishes no value for that group itself. "
-            "coverage is the share of the group's population living in members that reported."),
+            "indicator's aggregation rule (or, for an indicator with none, an average weighted by GDP for "
+            "shares of GDP and by people for per-person figures), where the source publishes no value for that "
+            "group itself. coverage is the share of the group's population living in members that reported. "
+            "value, status, coverage and members_reporting count our estimates for members too "
+            "(members_estimated of them); the *_sourced columns count sourced values only. Estimate columns "
+            "absent before 1.24.0."),
+        Table("estimates", {
+            **OBSERVATION_COLUMNS,
+            "method": "VARCHAR", "from_year": "INTEGER", "from_value": "DOUBLE", "to_year": "INTEGER",
+            "to_value": "DOUBLE", "other_source": "VARCHAR", "other_change": "DOUBLE",
+        }, ("entity_id", "indicator_id", "period_start"),
+            "Our estimates for countries' missing years (status I; rules in estimates.py): method between "
+            "(a straight line from from_year/from_value to to_year/to_value, same source) or second_source "
+            "(other_source's change other_change since from_year, applied to from_value). Never where the "
+            "first-ranked source has a value. Absent before 1.24.0."),
         Table("series", {
             **OBSERVATION_COLUMNS,
             "is_aggregate": "BOOLEAN",
             "coverage": "DOUBLE",
             "members_total": "INTEGER",
             "members_reporting": "INTEGER",
+            "members_estimated": "INTEGER",
+            "how": "VARCHAR",
         }, OBSERVATION_KEY,
-            "View. What the app shows: the latest vintage of each source as published, plus aggregates."),
+            "View. The latest vintage of each source as published, plus aggregates from members' sourced "
+            "values (members_estimated 0, how empty)."),
+        Table("series_filled", {
+            **OBSERVATION_COLUMNS,
+            "is_aggregate": "BOOLEAN",
+            "coverage": "DOUBLE",
+            "members_total": "INTEGER",
+            "members_reporting": "INTEGER",
+            "members_estimated": "INTEGER",
+            "how": "VARCHAR",
+        }, OBSERVATION_KEY,
+            "View. What the app shows by default: series plus our estimates (status I, how says how each was "
+            "made) and group figures with members filled. Absent before 1.24.0."),
         Table("texts", {
             "entity_id": "VARCHAR", "source_id": "VARCHAR", "vintage": "VARCHAR", "edition": "INTEGER",
             "section": "VARCHAR", "field": "VARCHAR", "field_key": "VARCHAR", "content": "VARCHAR",

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import duckdb
 
-from worldmodel_contract import SCHEMA_VERSION, catalogue, sureness
+from worldmodel_contract import SCHEMA_VERSION, catalogue, estimates, sureness
 from worldmodel_contract.schema import TABLES
 from worldmodel_data import (__version__, cities, crowd_tables, episodes, gates, history, hospitals, layer_tables, nature_tables, network_tables,
                              osint_tables, port_causes, port_pressure, stepcache)
@@ -286,8 +286,13 @@ def _load_sources(con: duckdb.DuckDBPyConnection, paths: Paths, manifests, cache
     con.execute(_create("indicators"))
     con.executemany(f"INSERT INTO src.indicators VALUES ({', '.join('?' * len(TABLES['indicators'].columns))})", [
         (i.id, i.name, i.description, "|".join(i.synonyms), i.domain, i.unit, i.decimals, i.frequency,
-         "|".join(i.breakdowns), i.aggregation.method, i.aggregation.weight, i.aggregation.numerator,
-         i.aggregation.denominator, i.aggregation.multiplier, i.bounds[0], i.bounds[1], i.default_on) for i in inds])
+         "|".join(i.breakdowns), *estimates.group_rule(i.aggregation.method, i.aggregation.weight, i.unit, i.id),
+         i.aggregation.numerator, i.aggregation.denominator, i.aggregation.multiplier, i.bounds[0], i.bounds[1], i.default_on)
+        for i in inds])
+    # Which indicators the build may fill itself (estimates.fillable; our estimates, never over a sourced value).
+    con.execute("CREATE TABLE src.fillable (indicator_id VARCHAR)")
+    con.executemany("INSERT INTO src.fillable VALUES (?)",
+                    [(i.id,) for i in inds if estimates.fillable(i.id, i.domain, i.frequency)])
     con.execute(_create("indicator_sources"))
     con.executemany("INSERT INTO src.indicator_sources VALUES (?, ?, ?, ?, ?, ?)", [
         (i.id, s.source_id, s.series, s.scale, rank, s.notes) for i in inds for rank, s in enumerate(i.sources, 1)])

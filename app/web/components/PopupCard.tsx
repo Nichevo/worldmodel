@@ -1,5 +1,6 @@
 "use client";
 
+import EstTag from "@/components/EstTag";
 import Flag from "@/components/Flag";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -97,7 +98,8 @@ export default function PopupCard({
       {shown && (
         <>
           <div className="popup-value">
-            <b>{formatValue(shown.value, ind.unit, ind.decimals)}</b>
+            <b className={shown.status === "I" ? "est-num" : undefined}>{shown.status === "I" ? "≈ " : ""}{formatValue(shown.value, ind.unit, ind.decimals)}</b>
+            {shown.status === "I" && <EstTag />}
             {shown.status === "P" && <span className="chip" title="The source's projection">proj.</span>}
             {variant === "popup" && shown.status !== "P" && <RecordBadge points={shown.series.entity.filter((pt) => pt[0] <= shown.year && pt[2] !== "P").map(([year, value]) => ({ year, value }))} />}
           </div>

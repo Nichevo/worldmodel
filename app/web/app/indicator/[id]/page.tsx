@@ -1,5 +1,6 @@
 "use client";
 
+import EstTag from "@/components/EstTag";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -143,7 +144,7 @@ export default function IndicatorPage() {
                   <tr key={r.entity_id} className={KEY_COUNTRIES.some((k) => k.id === r.entity_id) ? "selected" : ""}>
                     <td className="num">{r.rank}</td>
                     <td><Link href={`/entity/${r.entity_id}`}>{r.name}</Link>{r.status === "P" ? <span className="small muted"> (projection)</span> : null}</td>
-                    <td className="num">{fmt(r.value)}</td>
+                    <td className={r.status === "I" ? "num est-num" : "num"}>{r.status === "I" ? "≈ " : ""}{fmt(r.value)}{r.status === "I" ? <EstTag /> : null}</td>
                     <td className="num muted">{fmt(r.ten_years_before)}</td>
                   </tr>
                 ))}
