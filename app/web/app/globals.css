@@ -2574,3 +2574,27 @@ td.sure-greyed { opacity: 0.35; }
 .est-tag { display: inline-block; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px;
   font-size: 10px; font-weight: 600; font-style: normal; line-height: 1.4; vertical-align: 1px; opacity: .85; cursor: help; }
 .est-num { font-style: italic; }
+
+/* Swipe between two maps (components/SwipeMaps.tsx) */
+.swipe-over { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; }
+.swipe-over .map-wrap { border: 0; border-radius: 0; }
+.swipe-over .map-fill > :not(.map-wrap), .swipe-over .maplibregl-ctrl-bottom-right, .swipe-over .maplibregl-ctrl-bottom-left { display: none; }
+.swipe-handle { position: absolute; top: 0; bottom: 0; width: 28px; z-index: 3; cursor: ew-resize; display: flex; justify-content: center; touch-action: none; }
+.swipe-line { width: 3px; background: #fff; box-shadow: 0 0 4px rgba(0, 0, 0, .6); }
+.swipe-grip { position: absolute; top: 50%; width: 30px; height: 30px; margin-top: -15px; border-radius: 15px; background: #fff; color: #222;
+  box-shadow: 0 0 4px rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.swipe-handle:focus-visible .swipe-grip { outline: 2px solid var(--accent, #1c7ed6); }
+.swipe-tag { position: absolute; top: 8px; z-index: 3; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(0, 0, 0, .6); color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 12px; pointer-events: none; }
+.spot-compare { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 12px; align-items: start; }
+.spot-compare .map-box { margin: 0; }
+.spot-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+.spot-side .map-box { aspect-ratio: 0.95; }
+.spot-compare > * { min-width: 0; }
+.spot-key h4 { margin: 6px 0 4px; font-size: 13px; }
+.spot-key label { display: flex; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; }
+.spot-key i { width: 11px; height: 11px; border-radius: 2px; flex: none; display: inline-block; }
+.spot-key .ha { margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spot-key .grp { color: var(--ink-2); margin-top: 6px; font-size: 12px; }
+.spot-ramp { height: 10px; border-radius: 2px; margin: 4px 0 2px; }
+@media (max-width: 900px) { .spot-compare { grid-template-columns: 1fr; } }

@@ -349,13 +349,16 @@ def water_classes(data: bytes):
     return _nearest(_rgba(data), _WATER, 45)
 
 
-def water_tile(z: int, x: int, y: int, show: str = "changes", fetch: Fetch | None = None) -> bytes | None:
-    """Map layer 9: JRC's transitions recoloured; with show="changes" water that stayed is left out."""
+def water_tile(z: int, x: int, y: int, show: str = "changes", fetch: Fetch | None = None, classes: str | None = None) -> bytes | None:
+    """Map layer 9: JRC's transitions recoloured; with show="changes" water that stayed is left out.
+    classes: JRC class codes to draw ("2,3"); others are left clear (the key's tick boxes)."""
     t = (fetch or _fetch)("water", z, x, y, None)
     if not t:
         return None
     idx = water_classes(t[0])
-    return _palette_png(idx, [w.draw for w in WATER_CLASSES], [show == "all" or w.group != "same" for w in WATER_CLASSES])
+    want = {c for c in (classes or "").split(",") if c}
+    return _palette_png(idx, [w.draw for w in WATER_CLASSES],
+                        [(show == "all" or w.group != "same") and (not want or str(w.code) in want) for w in WATER_CLASSES])
 
 
 # ----------------------------------------------------------------------------- countries (where a point or square is)

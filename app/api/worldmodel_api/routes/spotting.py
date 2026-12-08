@@ -27,7 +27,9 @@ def spot_terms():
     from worldmodel_contract import thennow as tn
     return {"changes": [vars(c) for c in sp.CHANGES], "water": [vars(w) for w in sp.WATER_CLASSES],
             "tags": [vars(t) for t in sp.SCAN_TAGS], "checkable": sp.CHECKABLE, "sources": sp.CHANGE_SOURCES,
-            "water_attribution": sp.WATER_ATTRIBUTION, "aerial_tags": [vars(t) for t in tn.AERIAL_TAGS]}
+            "water_attribution": sp.WATER_ATTRIBUTION,
+            "water_looks": [{"id": k, "label": v[0], "hint": v[1], "ramp": list(v[2]), "ends": list(v[3])} for k, v in sp.WATER_LOOKS.items()],
+            "aerial_tags": [vars(t) for t in tn.AERIAL_TAGS]}
 
 
 @api.get("/spot/change/{src}/{z}/{x}/{y}")
@@ -51,9 +53,12 @@ def spot_change_status(src: str, y0: int = Query(2017, alias="from"), y1: int = 
 
 
 @api.get("/spot/water/{z}/{x}/{y}")
-def spot_water_tile(z: int, x: int, y: int, show: Literal["changes", "all"] = "changes"):
-    """Map layer 9: water gained (blue) and lost (red) since the 1980s (JRC Global Surface Water)."""
-    return _spot_png(spotting.water_tile(z, x, y, show))
+def spot_water_tile(z: int, x: int, y: int, show: Literal["changes", "all"] = "changes", classes: str | None = None):
+    """Map layer 9: water gained (blue) and lost (red) since the 1980s (JRC Global Surface Water);
+    classes keeps only those JRC class codes ("2,3,5")."""
+    if classes is not None and not all(c.isdigit() for c in classes.split(",") if c):
+        classes = None
+    return _spot_png(spotting.water_tile(z, x, y, show, classes=classes))
 
 
 @api.get("/spot/summary")

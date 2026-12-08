@@ -14,6 +14,8 @@ import SectorBar from "@/components/SectorBar";
 import MultiTable, { cellText, useTableModel, type SureFilter } from "@/components/MultiTable";
 import { sureOf, useSureKinds, useSureMarks } from "@/lib/sure";
 import LayersPanel, { LayersRail, layerSwatch, useMapMarks } from "@/components/LayersPanel";
+import { SwipeOver, useMapSync } from "@/components/SwipeMaps";
+import { useSwipe } from "@/lib/swipe";
 import { DETAIL_LAYERS, detailsHref } from "@/lib/layerDetails";
 import WeatherOverlay from "@/components/WeatherOverlay";
 import NewsPanel from "@/components/NewsPanel";
@@ -719,6 +721,15 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
     ? [{ letter: FARM_LETTER, tiles: farmTiles(farmOpts, farmChoicesNow.vintage), attribution: "Crops: MapSPAM 2020 (IFPRI); farm animals: FAO GLW 4",
       maxzoom: 10, over: true, opacity: farmFade ?? 1 }, ...marks.rasters]
     : marks.rasters), [farmOn, farmChoicesNow, farmOpts, farmFade, marks.rasters]);
+  // Swipe two picture layers (Layers > How solid the pictures are): the right one on a second map over this one.
+  const swipe = useSwipe(panel.id);
+  const swipeOn = !!swipe && swipe.left !== swipe.right && rasters.some((r) => r.letter === swipe.left) && rasters.some((r) => r.letter === swipe.right);
+  const [swipePos, setSwipePos] = useState(50);
+  const [swipeMap, setSwipeMap] = useState<maplibregl.Map | null>(null);
+  useMapSync(swipeOn ? mapObj : null, swipeOn ? swipeMap : null);
+  const mainRasters = useMemo(() => (swipeOn ? rasters.filter((r) => r.letter !== swipe!.right) : rasters), [swipeOn, swipe, rasters]);
+  const swipeRasters = useMemo(() => (swipeOn ? rasters.filter((r) => r.letter === swipe!.right) : []), [swipeOn, swipe, rasters]);
+  const layerName = (l: string) => MAP_LAYERS.find((m) => m.letter === l)?.label ?? l;
   const legend = useMemo(() => (farmOn
     ? [...marks.legend, ...farmLegend(farmOpts, farmChoicesNow).map((l) => ({ ...l, shape: "dot" as const }))]
     : marks.legend), [farmOn, farmOpts, farmChoicesNow, marks.legend]);
@@ -791,7 +802,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? undefined}
         legend={legend}
         areas={thenOn ? thenAreas : marks.areas}
-        raster={rasters}
+        raster={mainRasters}
         onPoint={wxOn ? setWxPoint : farmOn ? setFarmPoint : null}
         onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
         cartogram={carto.layer}
@@ -807,6 +818,10 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           onSelect: keyOpts.onSelect, onCounts: keyOpts.onCounts, extra: cartoKey,
         } : null}
       />
+      {swipeOn && (
+        <SwipeOver host={mapObj} pos={swipePos} setPos={setSwipePos} left={`${layerName(swipe!.left)} and the rest`} right={layerName(swipe!.right)}>
+          <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} hideScale legend={[]} raster={swipeRasters} onMap={setSwipeMap} />
+        </SwipeOver>)}
       {thenOn && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
       {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
         onNow={onNow} />}

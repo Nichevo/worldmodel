@@ -44,7 +44,7 @@ from pathlib import Path
 import httpx
 
 from worldmodel_contract import local
-from worldmodel_contract.spotting import WATER_ATTRIBUTION, WATER_MAXZOOM, WATER_TILES
+from worldmodel_contract.spotting import WATER_ATTRIBUTION, WATER_LOOK_TILES, WATER_LOOKS, WATER_MAXZOOM, WATER_TILES
 from worldmodel_contract.thennow import (EOX_ATTRIBUTION, EOX_TILES, EOX_YEARS, LINZ_ATTRIBUTION, LINZ_KEY_ENV,
                                          LINZ_MAXZOOM, LINZ_TILES, layer_ok)
 
@@ -77,6 +77,8 @@ SETS: dict[str, dict] = {
              "attribution": "Land cover: Esri Land Cover 10 m (Impact Observatory, Microsoft, Esri), CC BY 4.0"},
     "water": {"url": WATER_TILES, "ext": "png", "maxzoom": WATER_MAXZOOM, "kb": 6, "label": "Water gained and lost (JRC)",
               "attribution": WATER_ATTRIBUTION},
+    "waterlook": {"url": WATER_LOOK_TILES, "ext": "png", "maxzoom": WATER_MAXZOOM, "kb": 6, "label": "Water: how often wet and more (JRC)",
+                  "times": {k: (k, k) for k in WATER_LOOKS}, "attribution": WATER_ATTRIBUTION},
     # Saved copies stop at Settings > Maps > "Sharp pictures saved to zoom" (a city at full detail is tens of GB).
     "aerial": {"url": "linz", "ext": "webp", "maxzoom": LINZ_MAXZOOM, "kb": 25, "label": "Aerial photos (LINZ, New Zealand)",
                "attribution": LINZ_ATTRIBUTION, "save_setting": "sharp_save_maxzoom"},
