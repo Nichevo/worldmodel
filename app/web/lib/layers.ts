@@ -657,7 +657,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-opacity": ["case", ["get", "sunlit"], 0.95, 0.5] as unknown as ExpressionSpecification,
       "circle-stroke-color": "#ffffff", "circle-stroke-width": ["match", ["get", "group"], "stations", 1.5, "starlink", 0, 0.6] as unknown as ExpressionSpecification }),
   },
-  // ---- satellite watches (Spotting > Dark ships, Disasters and events)
+  // ---- satellite watches (Satellite > Dark ships, Disasters and events)
   radar_ships: {
     legend: "Ship seen by radar satellite (Global Fishing Watch, 3+ days old): grey had AIS; orange, possibly dark (deeper orange: surer)", swatch: () => "#e8590c", dot: true,
     fetch: "live", every: 3600, click: "here",
@@ -684,7 +684,7 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#1971c2"] as unknown as ExpressionSpecification,
       "circle-radius": zoomWidth(4, 8), "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 }),
   },
-  // ---- satellite watches on land (Spotting > Buildings and land, Field watch)
+  // ---- satellite watches on land (Satellite > New buildings and bare ground, Field watch)
   building_changes: {
     legend: "Possible new building (blue), building gone (orange) or new bare ground (purple), from the yearly 10 m land cover maps; worked-out areas only", swatch: () => "#1c7ed6", dot: true,
     fetch: "live", every: 600, click: "here",
@@ -1042,8 +1042,8 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
     const why = String(p.reasons ?? "").split(" · ").filter(Boolean);
     return { title: p.matched ? "Ship seen by radar (it had AIS)" : `Possible dark ship (${p.confidence} confidence)`,
       lines: [`${p.kind === "optical" ? "Sentinel-2 optical" : "Sentinel-1 radar"} picture, ${when} UTC${typeof p.length_m === "number" ? `; about ${Math.round(p.length_m)} m long` : ""}${typeof p.speed_kn === "number" ? `, about ${Math.round(p.speed_kn)} knots` : ""}`,
-        ...why, p.matched ? "" : "A spot with no AIS is not proof of anything: AIS is not required for every boat, receivers miss some, and the picture model makes mistakes. Mark it on the Spotting page if you check it."].filter(Boolean),
-      links: [{ label: "Dark ships on the Spotting page", hint: "This area's spots, with Looks right / Wrong", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` },
+        ...why, p.matched ? "" : "A spot with no AIS is not proof of anything: AIS is not required for every boat, receivers miss some, and the picture model makes mistakes. Mark it on the Satellite page if you check it."].filter(Boolean),
+      links: [{ label: "Dark ships on the Satellite page", hint: "This area's spots, with Looks right / Wrong", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` },
         { label: "Before and after pictures here", hint: "Sentinel pictures round that day", href: `/spotting?tab=events&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
         { label: "Global Fishing Watch map here", hint: "Their own map with the same spots", href: `https://globalfishingwatch.org/map/?latitude=${at.lat.toFixed(3)}&longitude=${at.lng.toFixed(3)}&zoom=9` }] };
   }
@@ -1053,7 +1053,7 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         ...String(p.reasons ?? "").split(" · ").filter(Boolean),
         "Ships often fall silent because no receiver hears them, or AIS is switched off for safety in some waters; this is a reason to look, not a finding."],
       links: [{ label: "The ship's card", hint: "Its details and past track", href: `/live?tab=ships&id=${encodeURIComponent(String(p.mmsi ?? ""))}` },
-        { label: "Radar spots round then", hint: "Spotting > Dark ships for this area", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` }] };
+        { label: "Radar spots round then", hint: "Satellite > Dark ships for this area", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` }] };
   }
   if (layer === "oil_slicks") {
     return { title: `Possible oil slick (${p.confidence} confidence)`,
@@ -1073,7 +1073,7 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
     return { title: String(p.name ?? "Field"),
       lines: [p.flag ? `${p.flag} (${p.confidence} confidence)` : "Nothing flagged", typeof p.ndvi === "number" ? `Greenness ${Number(p.ndvi).toFixed(2)} in the last clear picture (${p.last})` : "No clear picture yet",
         `${p.ha} ha`].filter(Boolean),
-      links: [{ label: "The field's greenness line", hint: "Spotting > Field watch", href: `/spotting?tab=fields&field=${encodeURIComponent(String(p.id ?? ""))}` }] };
+      links: [{ label: "The field's greenness line", hint: "Satellite > My fields", href: `/spotting?tab=fields&field=${encodeURIComponent(String(p.id ?? ""))}` }] };
   }
   if (layer === "renewables") {
     const wind = p.kind === "wind";
@@ -1087,7 +1087,7 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
     const ems = p.source === "ems";
     return { title: String(p.label ?? "Event"),
       lines: [`${p.kind ?? ""}${p.when ? `, ${String(p.when).slice(0, 10)}` : ""}${p.country ? `, ${p.country}` : ""}`, ems ? "Copernicus EMS mapped it from satellite pictures." : `GDACS ${p.alert ?? ""} alert.`].filter(Boolean),
-      links: [{ label: "Before and after pictures", hint: "Spotting > Disasters and events", href: `/spotting?tab=events&event=${encodeURIComponent(String(p.id ?? ""))}&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
+      links: [{ label: "Before and after pictures", hint: "Satellite > Disasters and events", href: `/spotting?tab=events&event=${encodeURIComponent(String(p.id ?? ""))}&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
         ...(p.page ? [{ label: ems ? "On Copernicus EMS" : "On GDACS", hint: "Their own page", href: String(p.page) }] : [])] };
   }
   if (layer === "radio") {

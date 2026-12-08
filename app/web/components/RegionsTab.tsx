@@ -1,6 +1,6 @@
 "use client";
 
-// Spotting > Regions and checks: a dozen sample fields per farming region rolled into one line
+// Satellite > Farming regions and checks: a dozen sample fields per farming region rolled into one line
 // against the usual range, each checked against rain and soil moisture; built-up land in NZ growth
 // areas against homes consented; and how loud each watch is, from your checks.
 
@@ -87,7 +87,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   return (
     <>
       <div className="card">
-        {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Spotting</Link>.</p>}
+        {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
           <button onClick={run} disabled={!!list?.working || s.watch_regions === false}>Run a round now</button>
           <span className="muted">{list?.working ? `Working: ${list.working}…` : "Rounds run every six hours while the app is open; sample fields are read again weekly."}</span>

@@ -1,4 +1,4 @@
-"""Then and now (Spotting page, part 2): which pictures of a place there are and when they were taken,
+"""Then and now (Satellite page, part 2): which pictures of a place there are and when they were taken,
 a place's before and after pictures side by side for the local AI, and Landsat timelapses since 1984.
 
     Surveys       LINZ's list of aerial photo surveys of New Zealand (about 760, from the 1930s to now)

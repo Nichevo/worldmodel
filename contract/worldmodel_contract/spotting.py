@@ -1,6 +1,6 @@
 """Spotting things in the satellite pictures and maps: layers the app works out itself.
 
-Shared by the app's server (worldmodel_api/spotting.py) and the web app (the Spotting page and
+Shared by the app's server (worldmodel_api/spotting.py) and the web app (the Satellite page and
 map layers 8 Land change, 9 Water gained and lost, 0 Spotted by AI).
 
     Land change    two years of land cover compared pixel by pixel (Esri 10 m 2017-2025, or ESA

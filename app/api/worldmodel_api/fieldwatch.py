@@ -93,7 +93,7 @@ def add_field(name: str, geometry: dict | None = None, lon: float | None = None,
               limit: int = MAX_FIELDS) -> dict:
     rows = fields()
     if len(rows) >= limit:
-        raise ValueError(f"you are watching {len(rows)} fields already (at most {limit}; Settings > Spotting)")
+        raise ValueError(f"you are watching {len(rows)} fields already (at most {limit}; Settings > Satellite)")
     if geometry is None:
         if lon is None or lat is None:
             raise ValueError("a field needs a place (lon, lat) or an outline")

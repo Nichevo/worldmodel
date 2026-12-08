@@ -535,12 +535,12 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
       if (m.id === "sea_floor") return { ok: true, why: "", source: "GEBCO's map service (the latest GEBCO grid), read from the internet, no key" };
       if (m.id === "depth_lines") return { ok: true, why: "", source: "Worked out here from the relief background's height tiles (AWS Terrain Tiles; saved copies first)" };
-      if (m.id === "forest_alerts" || m.id === "tree_loss") return s.watch_forest_alerts === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+      if (m.id === "forest_alerts" || m.id === "tree_loss") return s.watch_forest_alerts === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
         : { ok: true, why: "", source: "Global Forest Watch map tiles, read from the internet (no key)" };
       if (m.id === "road_traffic") return !s.road_traffic_live ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
         : { ok: true, why: "", source: "TomTom traffic flow, read from the internet while on, not saved (needs TOMTOM_API_KEY)" };
       if (m.id === "sector_routes") return { ok: true, why: "", source: "CEPII BACI trade by partner, for the sector the map shows (pick one under Sectors in the drop-down)" };
-      if (m.id === "ai_spotted") return { ok: true, why: "", source: "Your area scans with a local model (Spotting page)" };
+      if (m.id === "ai_spotted") return { ok: true, why: "", source: "Your area scans with a local model (Satellite page)" };
       return { ok: true, why: "", source: "Your watch words in the news (Settings > Briefing)" };
     }
     if (m.id === "power_links") return { ok: true, why: "", source: "Eurostat electricity trade by partner, the latest year (a refresh loads it)" };
@@ -557,17 +557,17 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: true, why: "", source: "iNaturalist, the area in view, kept ten minutes" };
     if (m.id === "satellites") return s.satellites_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
       : { ok: true, why: "", source: "CelesTrak orbits read twice a day; positions worked out here every 10 seconds" };
-    if (m.id === "radar_ships") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+    if (m.id === "radar_ships") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
       : { ok: true, why: "", source: "Global Fishing Watch (free GFW_API_TOKEN), asked once per area every 6 hours; checked against the ships this app saved" };
-    if (m.id === "went_dark") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+    if (m.id === "went_dark") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
       : { ok: true, why: "", source: "Worked out here from the ships this app saved (aisstream and Open Waters)" };
-    if (m.id === "oil_slicks") return s.watch_slicks === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+    if (m.id === "oil_slicks") return s.watch_slicks === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
       : { ok: true, why: "", source: "SkyTruth Cerulean, asked once per area every 6 hours (it can be slow)" };
-    if (m.id === "building_changes") return s.watch_buildings === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
-      : { ok: true, why: "", source: "Worked out here from Esri's yearly land cover maps, for the areas you looked at on Spotting > Buildings and land" };
-    if (m.id === "watched_fields") return s.watch_fields === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
-      : { ok: true, why: "", source: "Your fields on Spotting > Field watch, read from Sentinel-2 every few days" };
-    if (m.id === "disaster_events") return s.watch_disasters === false ? { ok: false, why: "Switched off in Settings > Spotting", source: "" }
+    if (m.id === "building_changes") return s.watch_buildings === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+      : { ok: true, why: "", source: "Worked out here from Esri's yearly land cover maps, for the areas you looked at on Satellite > New buildings and bare ground" };
+    if (m.id === "watched_fields") return s.watch_fields === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+      : { ok: true, why: "", source: "Your fields on Satellite > My fields, read from Sentinel-2 every few days" };
+    if (m.id === "disaster_events") return s.watch_disasters === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
       : { ok: true, why: "", source: "GDACS and Copernicus EMS, read hourly while on" };
     if (m.id === "radio") return s.radio_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
       : { ok: true, why: "", source: "Radio Browser station list, read once a week; nothing plays until you press Play" };
@@ -643,6 +643,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
         <label htmlFor={`lp-${panel.id}-${m.letter}`} className="lp-name">
           {m.label}
           {m.timed && <span className="lp-tag" title="Follows the time window">timed</span>}
+          {m.age && <span className="lp-tag" title="How old its satellite pictures are">{m.age}</span>}
           {LIVE.has(m.id) && <span className="lp-tag" title="Read from the internet while it is on">live</span>}
           {LAYER_STYLE[m.id]?.fetch === "window" && m.id !== "night" && <span className="lp-tag" title="Big: read for the area in view as you move">big</span>}
           {!st.ok && <small className="muted">{st.why}</small>}

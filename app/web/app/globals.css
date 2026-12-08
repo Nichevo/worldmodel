@@ -2575,6 +2575,22 @@ td.sure-greyed { opacity: 0.35; }
   font-size: 10px; font-weight: 600; font-style: normal; line-height: 1.4; vertical-align: 1px; opacity: .85; cursor: help; }
 .est-num { font-style: italic; }
 
+/* Satellite > What changed? (SatelliteHome) */
+.sat-doors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sat-door { text-align: left; display: grid; gap: 2px; padding: 10px 12px; border: 2px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; cursor: pointer; min-height: 44px; }
+.sat-door.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.sat-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sat-map { aspect-ratio: auto; height: 520px; min-height: 0; overflow: hidden; position: sticky; top: 8px; }
+.sat-finds { display: grid; gap: 8px; max-height: 720px; overflow-y: auto; padding-right: 4px; }
+.sat-find { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
+.sat-num { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 600; margin-right: 4px; }
+.sat-so { margin: 4px 0; padding-top: 4px; border-top: 1px dashed var(--border); }
+.sat-setup ul { margin: 4px 0 0; padding-left: 18px; }
+.sat-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.sat-how summary { cursor: pointer; }
+@media (max-width: 900px) { .sat-body { grid-template-columns: minmax(0, 1fr); } .sat-map { position: static; height: 360px; } .sat-finds { max-height: none; } }
+@media (max-width: 640px) { .sat-doors { grid-template-columns: minmax(0, 1fr); } }
+
 /* Swipe between two maps (components/SwipeMaps.tsx) */
 .swipe-over { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; }
 .swipe-over .map-wrap { border: 0; border-radius: 0; }

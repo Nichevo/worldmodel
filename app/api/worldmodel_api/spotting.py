@@ -208,7 +208,7 @@ def change_folder(src: str, y0: int, y1: int) -> str:
     return f"change-{src}-v{CHANGE_READ_VERSION}-{y0}-{y1}" if src == "lc10" else f"change-{src}-{y0}-{y1}"
 
 
-# What the land change layer is doing now (Spotting > Land change shows it).
+# What the land change layer is doing now (Satellite > Land cover changes shows it).
 _warned: set[str] = set()
 _stat_lock = threading.Lock()
 _stat: dict = {"working": 0, "made": 0, "failed": 0, "last_error": None, "last_error_at": None}

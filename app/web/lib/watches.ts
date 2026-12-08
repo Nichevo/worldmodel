@@ -1,4 +1,4 @@
-// Satellite watches (Spotting > Dark ships, Disasters and events, Buildings and land, Field watch):
+// Satellite watches (Satellite > Dark ships, Disasters and events, Buildings and land, Field watch):
 // possible dark ships, ships gone silent at sea, disasters and events with before and after pictures,
 // possible new buildings and bare ground, your fields' greenness, and your marks on the finds.
 
@@ -151,3 +151,12 @@ export const runRegions = () => send<{ started: boolean; working: string | null 
 export type OfficialRow = { district: string; area: string; box: number[]; check: "agrees" | "differs" | null; built_from?: number; built_to?: number;
   built_added_ha?: number; homes?: number; homes_from?: number; homes_to?: number; m2_per_home?: number; words?: string };
 export const officialCheck = () => get<{ rows: OfficialRow[]; release?: string | null; fetched?: string | null; attribution?: string; note?: string }>("/watch/official");
+
+// ----------------------------------------------------------------------------- the Satellite home page
+export type SatDoor = "near" | "news" | "commodity";
+export type SoWhat = { text: string; links: { label: string; href: string }[]; sectors: string[] };
+export type SatFind = WorthFind & { age: string | null; so_what: SoWhat; near: { layer: string; name: string; km: number }[]; doors: SatDoor[]; picks: string[] };
+export type SatHome = { door: SatDoor; pick: string; doors: Record<SatDoor, number>; chips: { id: string; label: string; count: number }[];
+  finds: SatFind[]; more: number; setup: { text: string; label: string; href: string }[]; notes: string[]; places: Record<string, number[]>;
+  commodity: { id: string; name: string; href: string; prices: string[] } | null };
+export const satHome = (door: SatDoor, pick?: string | null) => get<SatHome>("/watch/home", pick ? { door, pick } : { door });

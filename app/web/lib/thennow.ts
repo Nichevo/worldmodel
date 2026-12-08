@@ -1,4 +1,4 @@
-// Then and now (Spotting page): which pictures of a place there are, the before and after slider's
+// Then and now (Satellite page): which pictures of a place there are, the before and after slider's
 // tile addresses, What changed? (Ask AI with both pictures), and Landsat timelapses since 1984.
 
 import { get, send } from "@/lib/api";

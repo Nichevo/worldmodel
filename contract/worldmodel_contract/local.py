@@ -289,7 +289,7 @@ SETTINGS: dict[str, object] = {
     "land_nz_fetch": True,               # read the NZ Land Cover Database and MPI forestry files you save by hand
     "land_city_cover": True,             # city land cover worked out from the WorldCover map pictures (on request, a few dozen tiles a city)
     "land_cover_year": "2021",           # WorldCover year for the land cover background and city shares: "2021" or "2020"
-    # Spotting (the Spotting page; map layers 8 Land change, 9 Water gained and lost, 0 Spotted by AI)
+    # Spotting (the Satellite page; map layers 8 Land change, 9 Water gained and lost, 0 Spotted by AI)
     "spot_change_source": "lc10",        # Land change layer: "lc10" (Esri 10 m, 2017-2025) or "lcyears" (ESA 300 m, 1992-2020)
     "spot_change_from": 2017,            # Land change layer: the first year
     "spot_change_to": 2025,              # Land change layer: the last year (a change must also hold the year before it)
@@ -298,7 +298,7 @@ SETTINGS: dict[str, object] = {
     "spot_ask_model": "",                # Ask the picture: a model that can see pictures; "" = your biggest one
     "spot_scan_model": "",               # Area scans: "" = your smallest (fastest) model that can see pictures
     "spot_min_sure": 0.6,                # Spotted by AI layer: show what the model was at least this sure of (0 to 1)
-    # Satellite watches (Spotting > Dark ships, Disasters and events; map layers Ë, Ì, Í, Î)
+    # Satellite watches (Satellite > Dark ships, Disasters and events; map layers Ë, Ì, Í, Î)
     "watch_dark_ships": True,            # radar ship spots (Global Fishing Watch, needs GFW_API_TOKEN) and ships gone silent at sea (from saved ships)
     "watch_optical_ships": False,        # ...also Sentinel-2 optical ship spots (smaller and wooden boats, daylight and clear sky only)
     "watch_dark_hours": 12,              # a ship counts as gone silent after this many hours with nothing heard
@@ -313,9 +313,10 @@ SETTINGS: dict[str, object] = {
     "watch_regions": True,               # region signals: 12 sample fields per farming region (8 NZ, 4 overseas) read every week, with rain and soil moisture (Open-Meteo)
     "watch_consents": True,              # built-up land in NZ growth areas against homes consented (Stats NZ download, about 25 MB a month)
     "worth_a_look_count": 5,             # finds on the Briefing's Worth a look card (0 switches it off)
+    "sat_places": {},                    # Satellite page, "Near places I watch": your own places, name -> [west, south, east, north]
     "watch_forest_alerts": True,         # forest loss alerts and yearly tree cover loss map layers (Global Forest Watch tiles)
     "renewables_fetch": True,            # refresh reads Global Renewables Watch: every solar farm and wind turbine seen from space (about 450 MB)
-    # Then and now (Spotting page): sharper pictures and pictures from the past (contract thennow.py)
+    # Then and now (Satellite page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)
     "timelapse_summers": True,           # timelapse: pick each year's picture from the summer months (fewer clouds and snow, greener land)
@@ -413,7 +414,7 @@ SETTINGS: dict[str, object] = {
     "map_window": "30d",             # time window for timed map layers (events, earthquakes, storms, news): 7d, 30d, 90d or 1y
     "map_layer_sets": {},            # your own quick sets in the Layers panel: name -> layer letters
     "map_layer_opacity": {},         # how solid each picture layer is (0-1): layer letter -> opacity (Spotting shares 8 and 9); left out = the layer's usual
-    "spot_background": "map",        # under the Spotting page's change maps: "map" (as the main map's look) or "satellite"
+    "spot_background": "map",        # under the Satellite page's change maps: "map" (as the main map's look) or "satellite"
     "news_watch_words": "assassination,assassinated,coup,protest,protests,riot,riots,uprising,martial law,state of emergency,"
                         "ceasefire,invasion,airstrike,air strike,massacre,hostage,blockade,sanctions,default,impeachment,resigns,"
                         "tsunami,eruption,famine,outbreak",  # news naming one of these words is put on the map, hollow until a dataset confirms it
@@ -479,6 +480,7 @@ IDLISTS = {"history_map_groups", "profile_charts", "profile_cards_hidden", "voti
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
 LETTERS = {"map_open_layers"}  # map layer letters, each once
 LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
+BOXES = {"sat_places"}  # name -> [west, south, east, north] in degrees, at most 20
 FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most 100
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
@@ -561,6 +563,17 @@ def _letters(v) -> str:
                                  or c in LAYER_MARKS))[:80]
 
 
+def _box(v) -> list[float] | None:
+    """[west, south, east, north] in degrees, west below east and south below north, else None."""
+    try:
+        w, so, e, n = (float(x) for x in v)
+    except (TypeError, ValueError):
+        return None
+    if not (-180 <= w < e <= 180 and -90 <= so < n <= 90):
+        return None
+    return [round(w, 4), round(so, 4), round(e, 4), round(n, 4)]
+
+
 def clean_settings(data: dict, base: dict | None = None) -> dict:
     """The known settings from data, each checked and held to its range; the rest
     (and anything invalid) come from base, else the defaults."""
@@ -611,6 +624,15 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
                 continue
             out[key] = {" ".join(str(name).split())[:40]: _letters(x) for name, x in list(v.items())[:30]
                         if str(name).strip() and _letters(x)}
+        elif key in BOXES:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            out[key] = {n: b for n, b in ((" ".join(str(name).split())[:40], _box(x)) for name, x in list(v.items())[:20]) if n and b}
         elif key in FADES:
             if isinstance(v, str):
                 try:

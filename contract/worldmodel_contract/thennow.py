@@ -1,4 +1,4 @@
-"""Then and now: sharper pictures and pictures from the past (Spotting page, part 2).
+"""Then and now: sharper pictures and pictures from the past (Satellite page, part 2).
 
 Where the pictures come from, and what each may be used for:
 

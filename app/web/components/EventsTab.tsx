@@ -1,6 +1,6 @@
 "use client";
 
-// Spotting > Disasters and events: GDACS alerts and Copernicus EMS emergency maps, and for any event
+// Satellite > Disasters and events: GDACS alerts and Copernicus EMS emergency maps, and for any event
 // (or any place and day) before and after satellite pictures with the mappers' outlines on top,
 // their counts of damage, UNOSAT's assessments and Maxar's sharp pictures as links.
 
@@ -102,7 +102,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
     setPlace({ lon, lat, day: form.day, zoom: 12 });
   };
 
-  if (s.watch_disasters === false) return <div className="card"><p className="small">Disasters and events are switched off in <Link href="/settings#spotting">Settings &gt; Spotting</Link>.</p></div>;
+  if (s.watch_disasters === false) return <div className="card"><p className="small">Disasters and events are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p></div>;
   return (
     <>
       <div className="grid" style={{ gridTemplateColumns: "minmax(260px, 1fr) minmax(0, 2.4fr)", alignItems: "start", gap: 12 }}>
