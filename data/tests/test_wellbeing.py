@@ -63,3 +63,14 @@ def test_scorecard_series_are_fetched():
         assert ind in MAIN
     ids = {c[2] for c in CHARTS}
     assert {"cardio_death_rate_ghe", "diabetes_death_rate_ghe", "communicable_ncd_death_rate", "whr_happiness"} <= ids
+
+
+def test_hours_from_ilostats_rds_file_with_a_missing_factor_level():
+    # ILOSTAT's own .rds download (Dec 2026) has a factor level that is missing, which pandas
+    # refused ("Categorical categories cannot be null") so every refresh failed for weeks.
+    from worldmodel_data.connectors.wellbeing import hours_rows
+
+    got = hours_rows(FIXTURES / "ilostat_hours_rds" / "HOW_TEMP_SEX_NB_A.rds")
+    assert len(got) > 10_000 and {"SEX_T", "SEX_F", "SEX_M"} <= {r["sex"] for r in got}
+    us = [r for r in got if r["ref_area"] == "USA" and r["sex"] == "SEX_T"]
+    assert us and all(20 < float(r["obs_value"]) < 60 for r in us if r["obs_value"])

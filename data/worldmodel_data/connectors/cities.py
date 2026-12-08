@@ -516,7 +516,14 @@ def _ilo_rows(path: Path) -> list[dict]:
     if path.suffix.lower() == ".rds":
         import rdata  # reads R's .rds files; only needed here
 
-        frame = rdata.read_rds(str(path))
+        # Factors (coded text columns) are read as plain text: ILOSTAT's files can carry a missing
+        # level, which pandas refuses as a category ("Categorical categories cannot be null").
+        def factor_as_text(codes, attrs):
+            levels = list(attrs["levels"]) if attrs.get("levels") is not None else []
+            return [levels[int(i) - 1] if 1 <= int(i) <= len(levels) else None for i in codes]
+
+        frame = rdata.read_rds(str(path), constructor_dict={**rdata.conversion.DEFAULT_CLASS_MAP,
+                                                            "factor": factor_as_text, "ordered": factor_as_text})
         cols = [str(c) for c in frame.columns]
         return [{c: ("" if v is None or (isinstance(v, float) and v != v) else str(v)) for c, v in zip(cols, r)}
                 for r in frame.itertuples(index=False, name=None)]
