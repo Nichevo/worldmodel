@@ -93,8 +93,14 @@ class Warehouse:
         """Whether the live build has series_filled (our estimates; schema 1.24.0 and later)."""
         o = self.current()
         if "has_filled" not in o.meta:
-            o.meta["has_filled"] = "1" if o.con.execute(
-                "SELECT count(*) FROM information_schema.tables WHERE table_name = 'series_filled'").fetchone()[0] else ""
+            # on a cursor of its own: the shared connection refuses a second call while another
+            # thread's request is using it
+            cur = o.con.cursor()
+            try:
+                o.meta["has_filled"] = "1" if cur.execute(
+                    "SELECT count(*) FROM information_schema.tables WHERE table_name = 'series_filled'").fetchone()[0] else ""
+            finally:
+                cur.close()
         return bool(o.meta["has_filled"])
 
     def cursor(self) -> duckdb.DuckDBPyConnection:
