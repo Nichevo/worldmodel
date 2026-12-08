@@ -11,6 +11,9 @@ Four kinds of forecast are scored:
                deaths in fighting next month, coup attempts within 12 months, aftershocks within 7
                days of a big quake, fires next week and commodity prices in 3 months (event_models.py,
                which says how each is made and back-tested)
+    monthly, policy, market, storage
+               next month's economic figures, central bank cuts and rises within 3 months, market ranges
+               30 days ahead and gas storage in 4 weeks (econ_forecasts.py, through event_models.py)
 
 Back-test ("rolling origin")
     The forecast is made again at each past point using only the figures there were then, and set

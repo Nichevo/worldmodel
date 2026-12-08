@@ -289,3 +289,17 @@ def test_grades_against_the_better_plain_guess():
                lo=None, hi=None) for i in range(25)]
     g = C.grades(cs)["disease:flu"]
     assert g["key"] == "weak" and g["skill"] < 0
+
+
+def test_expert_forecasts_from_the_imf_on_key_countries():
+    con = duckdb.connect(str(SAMPLE), read_only=True)
+
+    def q(sql, params=None):
+        cur = con.execute(sql, params or [])
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+    got = C.expert_calls(q, ["NZL", "USA", "GBR"], {"GBR": "United Kingdom"}, date(2016, 6, 1))
+    assert got and all(c["src"] == "expert" and c["who_kind"] == "expert" and c["group"].startswith("expert:") for c in got)
+    gb = next(c for c in got if c["entity"] == "GBR" and c["measure"] == "gdp_growth" and c["horizon"] == 1)
+    assert gb["question"] == "GDP growth, United Kingdom, 2016" and gb["due"] == "2017-04-30" and gb["usual"] is not None
+    assert C.expert_calls(q, [], {}, date(2016, 6, 1)) == []
