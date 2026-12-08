@@ -437,6 +437,19 @@
   limits: Free; CC BY 4.0. About 140 small counting requests a second apart when you press Count now; nothing is downloaded.
   status: active
 
+- source: night_lights_blackmarble
+  name: NASA Earthdata (Black Marble night lights)
+  env: [EARTHDATA_TOKEN]
+  needs_key: true
+  signup: https://urs.earthdata.nasa.gov/users/new
+  how: Make a free NASA Earthdata Login account, then open your profile, Generate Token, and paste the token here.
+    Tokens last 60 days; when night lights stop, generate a new one the same way.
+  unlocks: "Satellite > Night lights: New Zealand's main cities and your places brighter or darker at night than a year before,
+    and lights going out after a disaster (power cuts), on What changed? and the Briefing."
+  limits: Free. A few Black Marble tiles (about 10 to 60 MB each) a month for the places, and up to about 20 a disaster
+    for its nights; each is read and thrown away.
+  status: active
+
 - source: linz_basemaps
   name: LINZ Basemaps (New Zealand aerial photos)
   env: [LINZ_BASEMAPS_API_KEY]

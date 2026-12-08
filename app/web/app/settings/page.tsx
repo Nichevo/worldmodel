@@ -1188,6 +1188,10 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.watch_plant_heat} set={(v) => save({ watch_plant_heat: v })} />
       <Toggle label="Ships meeting at sea" hint="Global Fishing Watch's encounters (two ships side by side far from port) and loitering (ships waiting about) around New Zealand, your places and the busiest ship-to-ship transfer spots, read twice a day (needs the free GFW_API_TOKEN). Off: nothing is read and the Meetings tab only answers when you ask."
         on={s.watch_meetings} set={(v) => save({ watch_meetings: v })} />
+      <Toggle label="Night lights" hint="NASA Black Marble (needs the free EARTHDATA_TOKEN): New Zealand's main cities and your places, this month against the same month a year before, and disasters night by night (lights going out). A few tiles of 10 to 60 MB a month, read and thrown away. Off: nothing is read."
+        on={s.watch_night_lights} set={(v) => save({ watch_night_lights: v })} />
+      <Toggle label="Crop health by province" hint="NOAA's Vegetation Health Index (no key), weekly, for every province of the main growers of wheat, maize, rice and soybeans and New Zealand's farm land, about 600 small requests a second apart once a week. Off: nothing is read."
+        on={s.watch_crop_health} set={(v) => save({ watch_crop_health: v })} />
       <Toggle label="Buildings and land" hint="Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites), worked out from Esri's yearly 10 m land cover maps for the areas you look at. Off: the tab and layer stay empty."
         on={s.watch_buildings} set={(v) => save({ watch_buildings: v })} />
       <Toggle label="NZ building counts from LINZ" hint="Buildings in LINZ's outlines per district, counted when you press Count now (needs a free LINZ_DATA_API_KEY). Off: the table is hidden."

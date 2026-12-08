@@ -1352,6 +1352,24 @@ watch_forest:
     tile server.
   ask: 'GET https://tiles.globalforestwatch.org/gfw_integrated_dist_alerts/latest/dynamic/{z}/{x}/{y}.png?start_date=<day>&render_type=true_color'
   sign_in: No key.
+night_lights_blackmarble:
+  name: NASA Black Marble night lights (LAADS DAAC)
+  site: https://blackmarble.gsfc.nasa.gov/
+  unlocks: Satellite > Night lights, and night light finds on What changed? and the Briefing.
+  limits: Free Earthdata token (EARTHDATA_TOKEN), lasting 60 days. A few 10 x 10 degree tiles (10 to 60 MB) a month for the places, up to about 20 per disaster.
+  licence: NASA open data (no restrictions; credit NASA Black Marble)
+  explain: >-
+    The app asks LAADS for the Black Marble tile files covering each place (monthly VNP46A3, moonlight and snow removed)
+    or a disaster's area (nightly VNP46A2), downloads each file, adds up the light over the clear 500 m squares inside the
+    box, and throws the file away. Only the sums are kept, so a place can be compared with the same month a year before.
+  ask: >-
+    GET https://ladsweb.modaps.eosdis.nasa.gov/api/v2/content/details?products=VNP46A3&archiveSet=5200&temporalRanges=2026-10-01..2026-10-31&regions=[BBOX]W174.60 N-36.75 E175.00 S-37.05
+  sign_in: "Authorization: Bearer <token> on the list and on each file download."
+  fields:
+    - [NearNadir_Composite_Snow_Free, "monthly light, moonlight and snow removed (x 0.1)", nW/cm²/sr, "142"]
+    - [DNB_BRDF-Corrected_NTL, "one night's light (x 0.1)", nW/cm²/sr, "98"]
+    - [Mandatory_Quality_Flag, "0 or 1 clear, 2 poor, 255 no data", flag, "0"]
+
 linz_data:
   name: LINZ Data Service (NZ Building Outlines counts)
   site: https://data.linz.govt.nz/layer/101290-nz-building-outlines/

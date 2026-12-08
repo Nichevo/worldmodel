@@ -314,6 +314,8 @@ SETTINGS: dict[str, object] = {
     "watch_consents": True,              # built-up land in NZ growth areas against homes consented (Stats NZ download, about 25 MB a month)
     "watch_plant_heat": True,            # are the plants running: NASA FIRMS hot spots at refineries, LNG terminals and big coal, gas and oil plants, read once a day
     "watch_meetings": True,              # ships meeting at sea and waiting about (Global Fishing Watch events, needs GFW_API_TOKEN), read twice a day
+    "watch_night_lights": True,          # night lights (NASA Black Marble, needs EARTHDATA_TOKEN): your places monthly, disasters nightly
+    "watch_crop_health": True,           # crop health by province (NOAA Vegetation Health Index, no key), for the main growers, read once a week
     "worth_a_look_count": 5,             # finds on the Briefing's Worth a look card (0 switches it off)
     "sat_places": {},                    # Satellite page, "Near places I watch": your own places, name -> [west, south, east, north]
     "watch_forest_alerts": True,         # forest loss alerts and yearly tree cover loss map layers (Global Forest Watch tiles)

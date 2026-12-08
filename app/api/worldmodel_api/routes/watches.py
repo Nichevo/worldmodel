@@ -39,7 +39,7 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
                                port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
 
 
-MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet")
+MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet", "lights", "crop")
 
 
 @api.get("/watch/marks")
@@ -415,3 +415,25 @@ def watch_plants(sector: str | None = Query(None, pattern=r"^[a-z_]{2,30}$")):
     d = plantheat.kept()
     return {"rows": plantheat.table(rows, sector), "days_kept": len(d["read"]), "last_read": d["read"][-1] if d["read"] else None,
             "on": bool(_s().get("watch_plant_heat", True)), "attribution": plantheat.ATTRIBUTION}
+
+
+# ----------------------------------------------------------------------------- night lights, crop health
+@api.get("/watch/night-lights")
+def watch_night_lights():
+    """Night lights: your places this month against a year before, and disasters night by night."""
+    from worldmodel_api import nightlights
+
+    d = nightlights.kept()
+    s = _s()
+    return {"places": nightlights.place_table(s), "events": sorted(d["events"].values(), key=lambda e: e.get("when") or "", reverse=True),
+            "latest": d.get("latest"), "has_key": bool(nightlights.token()), "on": bool(s.get("watch_night_lights", True)),
+            "attribution": nightlights.ATTRIBUTION}
+
+
+@api.get("/watch/crop-health")
+def watch_crop_health(sector: str | None = Query(None, pattern=r"^[a-z_]{2,30}$")):
+    """Crop health (NOAA Vegetation Health Index) for the main growers, latest week, by country with its provinces under stress."""
+    from worldmodel_api import crophealth
+
+    return {"rows": crophealth.board(sector), "watch": {k: list(v[1]) for k, v in crophealth.WATCH.items()},
+            "on": bool(_s().get("watch_crop_health", True)), "page": crophealth.PAGE, "attribution": crophealth.ATTRIBUTION}

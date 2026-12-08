@@ -102,6 +102,10 @@ def age(f: dict, now: datetime) -> str | None:
         return f"Alert {_ago(d)} old"
     if kind == "reports":
         return f"Last heard {_ago(d)} ago"
+    if kind == "month" and when:
+        return f"Monthly picture, {datetime.strptime(str(when)[:7], '%Y-%m'):%B %Y}"
+    if kind == "week":
+        return f"Weekly reading {_ago(d)} old"
     if kind == "heat":
         return f"Heat last seen {_ago(d)} ago"
     return f"Picture {_ago(d)} old"
@@ -239,6 +243,24 @@ def so_what(f: dict, items: list[dict]) -> dict:
                 "for repairs or by an outage, which can move fuel and power prices; one newly hot may be starting up. "
                 "Cloud can hide heat for days, so check the next clear days.")
         links.append({"label": "All plants watched", "href": f"/spotting?tab=home&door=commodity&pick=commodity:{f.get('sector') or 'oil'}"})
+    elif w == "lights":
+        if str(f.get("mark_id") or "").startswith("event:"):
+            text = ("Lights going out after a disaster mean power cut or people gone; how fast they come back shows how fast the place "
+                    "recovers. Clouds hide nights, so it counts clear nights only.")
+            links.append({"label": "The event", "href": f.get("open") or "/spotting?tab=events"})
+        else:
+            text = ("Light at night follows people and work: a town growing, a plant or mine opening or shutting, a place in trouble. "
+                    "Against the same month a year before, so the season does not count.")
+            port = next((r for r in items if r["layer_id"] == "ports"), None)
+            if port:
+                links.append({"label": f"{port['name']}: ships against normal", "href": f"/transport?tab=pressure&place=port:{port['item_id']}"})
+        links.append({"label": "Night lights", "href": "/spotting?tab=lights"})
+        sectors = _near_sectors(items)
+    elif w == "crop":
+        sectors = [f["sector"]] if f.get("sector") else []
+        text = ("Crops under stress now show up as smaller harvests months later, then in exports and prices. "
+                "The index compares each week with the same week of every year since 1982.")
+        links.append({"label": "Every grower", "href": f.get("open") or "/spotting?tab=home&door=commodity"})
     elif w == "event" and f.get("inside"):
         ins = f["inside"]
         text = ins["words"]
@@ -284,6 +306,9 @@ def tags(f: dict, places: dict[str, list[float]]) -> dict:
         if _in_box(lon, lat, b):
             doors.add("near")
             picks.add(f"place:{name}")
+    if f["watch"] == "lights" and str(f.get("mark_id") or "").startswith("event:"):
+        doors.add("news")
+        picks.add("events")
     if f["watch"] in NEWS_WATCHES:
         doors.add("news")
         picks.add({"event": "events", "slick": "spills", "radar": "ships", "dark": "ships", "meet": "ships", "heat": "plants"}[f["watch"]])
@@ -301,13 +326,17 @@ def setup(s: dict, counts: dict[str, int]) -> list[dict]:
     if s.get("watch_dark_ships", True) and not (os.environ.get("GFW_API_TOKEN") or "").strip():
         out.append({"text": "Radar ship spots, ships meeting at sea and fishing by sea zone need a free Global Fishing Watch key (GFW_API_TOKEN).",
                     "label": "Keys you can add", "href": "/data#keys"})
+    if s.get("watch_night_lights", True) and not (os.environ.get("EARTHDATA_TOKEN") or "").strip():
+        out.append({"text": "Night lights (places brighter or darker than a year before, lights out after a disaster) need a free NASA Earthdata token (EARTHDATA_TOKEN).",
+                    "label": "Keys you can add", "href": "/data#keys"})
     if s.get("watch_fields", True) and not counts.get("fields"):
         out.append({"text": "No fields watched yet: click the middle of a field you care about and the app reads how green it is every few days.",
                     "label": "Add a field", "href": "/spotting?tab=fields"})
     off = [label for key, label in (("watch_disasters", "disasters and events"), ("watch_slicks", "oil slicks"), ("watch_dark_ships", "dark ships"),
                                     ("watch_buildings", "buildings and land"), ("watch_fields", "field watch"), ("watch_regions", "farming regions"),
                                     ("watch_consents", "homes consented"), ("watch_plant_heat", "plants running"),
-                                    ("watch_meetings", "ships meeting at sea")) if not s.get(key, True)]
+                                    ("watch_meetings", "ships meeting at sea"), ("watch_night_lights", "night lights"),
+                                    ("watch_crop_health", "crop health")) if not s.get(key, True)]
     if off:
         out.append({"text": f"Switched off: {', '.join(off)}.", "label": "Settings > Satellite", "href": "/settings#spotting"})
     return out
@@ -443,4 +472,13 @@ def _commodity(q: Rows, pick: str, today: date | None = None) -> dict | None:
                       "last_read": d["read"][-1] if d["read"] else None}
         except Exception:  # noqa: BLE001
             plants = None
-    return {"id": sid, "name": s["name"], "href": f"/sectors/{sid}", "prices": sec.price_ids(s), "regions": regions, "plants": plants}
+    crops = None
+    from worldmodel_api import crophealth
+
+    if sid in crophealth.WATCH:
+        try:
+            crops = crophealth.board(sid)
+        except Exception:  # noqa: BLE001
+            crops = []
+    return {"id": sid, "name": s["name"], "href": f"/sectors/{sid}", "prices": sec.price_ids(s), "regions": regions, "plants": plants,
+            "crops": crops, "crop_page": crophealth.PAGE if crops is not None else None}

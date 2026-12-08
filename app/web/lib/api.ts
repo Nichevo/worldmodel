@@ -464,6 +464,8 @@ export type Settings = {
   watch_regions: boolean; // region signals: sample fields per farming region with rain and soil moisture
   watch_consents: boolean; // built-up land in NZ growth areas against homes consented (Stats NZ)
   watch_plant_heat: boolean; // are the plants running: FIRMS hot spots at refineries, LNG terminals and big fossil plants
+  watch_night_lights: boolean; // night lights from NASA Black Marble (EARTHDATA_TOKEN)
+  watch_crop_health: boolean; // crop health by province (NOAA Vegetation Health Index)
   watch_meetings: boolean; // ships meeting at sea and waiting about (Global Fishing Watch events)
   worth_a_look_count: number; // finds on the Briefing's Worth a look card (0 off)
   sat_places: Record<string, number[]>; // Satellite page: your own places to watch, name -> [west, south, east, north]

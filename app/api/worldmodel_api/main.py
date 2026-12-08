@@ -125,6 +125,10 @@ async def lifespan(_app: FastAPI):
 
         plantheat.start(local.load_settings, rows)
         gfwevents.start(local.load_settings)
+        from worldmodel_api import crophealth, nightlights
+
+        crophealth.start(local.load_settings)
+        nightlights.start(local.load_settings)
     except Exception:  # noqa: BLE001 - the Satellite page says what is wrong
         pass
     try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Satellite)
