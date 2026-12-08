@@ -306,3 +306,12 @@ def test_expert_forecasts_from_the_imf_on_key_countries(tmp_path):
     gb = next(c for c in got if c["entity"] == "GBR" and c["measure"] == "gdp_growth" and c["horizon"] == 1)
     assert gb["question"] == "GDP growth, United Kingdom, 2016" and gb["due"] == "2017-04-30" and gb["usual"] is not None
     assert C.expert_calls(q, [], {}, date(2016, 6, 1)) == []
+
+
+def test_key_countries_keep_the_best_crowd_questions_elsewhere_per_topic():
+    elsewhere = [crowd(40 + i, 0.3 + 0.05 * i, f"Ceasefire {i}?", week_ago=0.1, entity="IRN", topic="geopolitics",
+                       group=f"crowd:polymarket:{i}") for i in range(4)]
+    sure = crowd(50, 0.01, "Sure thing?", entity="IRN", topic="geopolitics")
+    got = C.coming([*elsewhere, sure], place="key", keys=["NZL"], topic=None, who=None, hide_weak=False, today=TODAY)
+    picked = [c for ln in got["lanes"] for c in ln["calls"]]
+    assert len(picked) == C.CROWD_ELSEWHERE and all(c.get("elsewhere") for c in picked) and "c50" not in {c["id"] for c in picked}

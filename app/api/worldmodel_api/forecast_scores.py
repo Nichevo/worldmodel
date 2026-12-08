@@ -14,6 +14,10 @@ Four kinds of forecast are scored:
     monthly, policy, market, storage
                next month's economic figures, central bank cuts and rises within 3 months, market ranges
                30 days ahead and gas storage in 4 weeks (econ_forecasts.py, through event_models.py)
+    weekly, quake, crisis, crop, port
+               COVID, measles, dengue and other weekly diseases, big quakes near a country next month,
+               CrisisWatch rating a country Deteriorated, crop health in 4 weeks and port traffic in 2
+               weeks (more_forecasts.py, through event_models.py)
 
 Back-test ("rolling origin")
     The forecast is made again at each past point using only the figures there were then, and set

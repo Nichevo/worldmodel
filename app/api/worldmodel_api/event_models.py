@@ -45,16 +45,19 @@ import numpy as np
 from worldmodel_contract import local
 
 from worldmodel_api import econ_forecasts as EF
+from worldmodel_api import more_forecasts as MF
 
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
 OWN = ("fighting", "coup", "aftershock", "fires", "price")
-FAMILIES = (*OWN, *EF.FAMILIES)  # the economic ones (monthly figures, central banks, markets, storage) live in econ_forecasts.py
-ODDS = {"coup", "aftershock", *EF.ODDS}
-HORIZONS = {"fighting": (1,), "coup": (12,), "aftershock": (7,), "fires": (7,), "price": (3,), **EF.HORIZONS}
-HORIZON_UNIT = {"fighting": "months", "coup": "months", "aftershock": "days", "fires": "days", "price": "months", **EF.HORIZON_UNIT}
-BASES = {"fighting": ("last", "views"), "coup": (), "aftershock": (), "fires": ("last",), "price": ("naive",), **EF.BASES}
+# the economic ones (monthly figures, central banks, markets, storage) live in econ_forecasts.py; other diseases by week,
+# big quakes, CrisisWatch, crop health and ports in more_forecasts.py
+FAMILIES = (*OWN, *EF.FAMILIES, *MF.FAMILIES)
+ODDS = {"coup", "aftershock", *EF.ODDS, *MF.ODDS}
+HORIZONS = {"fighting": (1,), "coup": (12,), "aftershock": (7,), "fires": (7,), "price": (3,), **EF.HORIZONS, **MF.HORIZONS}
+HORIZON_UNIT = {"fighting": "months", "coup": "months", "aftershock": "days", "fires": "days", "price": "months", **EF.HORIZON_UNIT, **MF.HORIZON_UNIT}
+BASES = {"fighting": ("last", "views"), "coup": (), "aftershock": (), "fires": ("last",), "price": ("naive",), **EF.BASES, **MF.BASES}
 LABELS = {"fighting": "Deaths in fighting next month", "coup": "Coup attempt within 12 months (chance)",
           "aftershock": "Aftershock within 7 days (chance)", "fires": "Fires seen in the next 7 days"}
 VIOLENT = ("state", "nonstate", "onesided", "battle", "explosion", "civilians")
@@ -914,12 +917,14 @@ def now_rows(q: Q) -> list[dict]:
             rows += fn(q)
         except Exception as exc:  # noqa: BLE001 - one model failing leaves the others
             log.warning("event forecasts %s failed: %s", fn.__name__, exc)
-    return rows + EF.now_rows(q)
+    return rows + EF.now_rows(q) + MF.now_rows(q)
 
 
 def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
     if family in EF.FAMILIES:
         return EF.actuals(q, family, m, rs)
+    if family in MF.FAMILIES:
+        return MF.actuals(q, family, m, rs)
     if family == "fighting":
         return fighting_actuals(q)
     if family == "coup":
@@ -936,6 +941,8 @@ def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
 def about(q: Q, family: str, m: str) -> dict:
     if family in EF.FAMILIES:
         return EF.about(q, family, m)
+    if family in MF.FAMILIES:
+        return MF.about(q, family, m)
     if family == "fighting":
         return {"label": LABELS["fighting"], "unit": "deaths", "decimals": 0}
     if family == "coup":
@@ -950,6 +957,8 @@ def about(q: Q, family: str, m: str) -> dict:
 def backtest(q: Q, family: str, names: dict[str, str], table: Callable):
     if family in EF.FAMILIES:
         return EF.backtest(q, family, names, table)
+    if family in MF.FAMILIES:
+        return MF.backtest(q, family, names, table)
     if family == "fighting":
         return fighting_backtest(q, names, table)
     if family == "coup":
