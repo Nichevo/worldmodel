@@ -55,6 +55,7 @@ from worldmodel_contract import local
 
 from worldmodel_api import econ_forecasts as EF
 from worldmodel_api import forecast_scores as FS
+from worldmodel_api import more_forecasts as MF
 from worldmodel_api import predictions as P
 
 Q = Callable[..., list[dict]]
@@ -69,14 +70,18 @@ FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly fore
               "recession": "App · recession odds", "fighting": "App · fighting model", "coup": "App · coup risk model",
               "aftershock": "App · aftershock model", "fires": "App · fire model", "price": "App · price model",
               "monthly": "App · monthly figures", "policy": "App · central bank model", "market": "App · market ranges",
-              "storage": "App · storage model"}
+              "storage": "App · storage model", "weekly": "App · weekly disease model", "quake": "App · quake chance model",
+              "crisis": "App · CrisisWatch model", "crop": "App · crop health model", "port": "App · port traffic model"}
 USUAL_LABEL = {"usual": "usual for the week", "last": "last week", "naive": "last figure", "prev": "last quarter",
                "rate": "base rate"}
 FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week"}, "price": {"naive": "no change"},
                 "aftershock": {"rate": "a usual week there"}, "monthly": {"naive": "last month"},
-                "policy": {"rate": "base rate"}, "market": {"naive": "now"}, "storage": {"usual": "usual for the date", "last": "now"}}
+                "policy": {"rate": "base rate"}, "market": {"naive": "now"}, "storage": {"usual": "usual for the date", "last": "now"},
+                "weekly": {"last": "last week"}, "quake": {"rate": "base rate there"}, "crisis": {"rate": "base rate"},
+                "crop": {"usual": "a usual week (50)", "last": "now"}, "port": {"usual": "normal", "last": "now"}}
 TOPIC_OF = {"fighting": "geopolitics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics",
-            "monthly": "economics", "policy": "economics", "market": "economics", "storage": "energy"}
+            "monthly": "economics", "policy": "economics", "market": "economics", "storage": "energy",
+            "weekly": "science", "quake": "climate", "crisis": "geopolitics", "crop": "climate", "port": "economics"}
 TOPICS["energy"] = "Energy"
 RANGE_ONLY = {"market"}  # calls of "no change" whose worth is the range: graded on how often about 8 in 10 land inside it
 MIN_GRADED = 20
@@ -118,6 +123,13 @@ def due_for(family: str, target: str) -> date | None:
         if family == "policy":  # the rate for the last of the three months, out early the month after
             y, m = (int(x) for x in target.split("-"))
             return date(y + m // 12, m % 12 + 1, 15)
+        if family in ("quake", "crisis"):  # once the month is over (CrisisWatch's ratings a few days later)
+            y, m = (int(x) for x in target.split("-"))
+            return date(y + m // 12, m % 12 + 1, 1) + timedelta(days=1 if family == "quake" else 7)
+        if family in ("weekly", "crop"):  # the week's figure, out within about ten days
+            return date.fromisoformat(target[:10]) + timedelta(days=10)
+        if family == "port":  # the week's end, and PortWatch's week behind
+            return date.fromisoformat(target[:10]) + timedelta(days=14)
     except (ValueError, IndexError):
         return None
     return None
@@ -177,6 +189,8 @@ def _question(family: str, label: str, name: str, target: str, origin: str, base
     base = base or {}
     if family in EF.FAMILIES:
         return EF.question(family, label, name, target, base)
+    if family in MF.FAMILIES:
+        return MF.question(family, label, name, target, base)
     if family == "fighting":
         return f"Deaths in fighting in {name}, {_when(target)}"
     if family == "coup":
@@ -218,7 +232,7 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
             pick = next((k for k in ("usual", "naive", "prev", "rate", "last") if base.get(k) is not None), None)
             due = due_for(family, r["target"])
             # one group per model (graded and mixed as one), except flu/RSV and yearly figures, one per measure
-            group = (f"aftershock:{m.split('|')[0]}" if family == "aftershock" else f"{family}:all" if family in ("price", "market")
+            group = (f"aftershock:{m.split('|')[0]}" if family == "aftershock" else f"{family}:all" if family in ("price", "market", "port")
                      else f"{family}:{m}")
             c = {"id": "m" + cid(family, m, r["entity"], r["origin"], r["target"]), "src": "model", "family": family,
                  "measure": m, "group": group, "entity": None if r["entity"] == "world" and family == "aftershock" else r["entity"],
@@ -270,6 +284,16 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
         return "/sectors?tab=markets"
     if family == "storage":
         return f"/indicator/gas_storage_fill?country={e}"
+    if family == "weekly":
+        return f"/disease?country={e}&measure={m}"
+    if family == "quake":
+        return "/?show=earthquakes"
+    if family == "crisis":
+        return "/crisiswatch"
+    if family == "crop":
+        return "/spotting"
+    if family == "port":
+        return "/transport?tab=pressure"
     if family == "fires":
         return "/?show=fires_week"
     if family == "aftershock":
@@ -472,8 +496,10 @@ def _backtest(done: dict, family: str, m: str) -> tuple[int, float | None]:
             r = done[f"stat:{m}"]["result"]
         elif family == "price":  # every price pooled
             r = {"pooled": [p for t in done["price"]["result"].values() for p in t.get("pooled", [])]}
-        elif family == "monthly":
-            r = done["monthly"]["result"][m]
+        elif family in ("monthly", "weekly"):
+            r = done[family]["result"][m]
+        elif family == "crop":
+            r = done["crop"]["result"][m.split("|", 1)[-1]]
         elif family == "policy":
             r = done["policy"]["result"][m.split("_")[0]]
         else:
@@ -670,7 +696,8 @@ def lane(due: str | None, today: date) -> str:
 
 
 WORLD = (None, "world")
-ELSEWHERE = {"fighting": 3, "coup": 3}  # with Key countries: the most notable calls elsewhere from these models
+ELSEWHERE = {"fighting": 3, "coup": 3, "crisis": 3, "quake": 2, "port": 2, "crop": 2}  # with Key countries: the most notable calls elsewhere from these models
+CROWD_ELSEWHERE = 2  # with Key countries: the most worth a look crowd questions elsewhere, per topic
 SURE = 0.03          # crowd chances this near 0 or 1 are hidden ...
 SURE_MOVED = 0.05    # ... unless they moved this much in a week
 MODEL_CAP = 2        # at most this many cards from one model in a lane's first page
@@ -806,12 +833,14 @@ def coming(calls: list[dict], *, place: str, keys: list[str], topic: str | None,
         if not _place_ok(c, place, keys):
             if place == "key" and c["src"] == "model" and c["family"] in ELSEWHERE:
                 elsewhere[c["family"]].append(c)
+            elif place == "key" and c["src"] == "crowd" and not (c["value"] <= SURE or c["value"] >= 1 - SURE):
+                elsewhere[f"crowd:{c['topic']}"].append(c)
             continue
         k = (c["group"], c.get("entity"), c.get("target")) if c["src"] == "model" else (c["id"],)
         if k not in latest or (c.get("origin") or "") > (latest[k].get("origin") or ""):
             latest[k] = c
     for fam, cs in elsewhere.items():  # the most notable few from models whose places are rarely key countries
-        for c in sorted(cs, key=lambda c: -interest(c))[: ELSEWHERE[fam]]:
+        for c in sorted(cs, key=lambda c: -interest(c))[: ELSEWHERE.get(fam, CROWD_ELSEWHERE)]:
             latest[("elsewhere", c["id"])] = dict(c, elsewhere=True)
     hidden = hidden_sure = 0
     pool = []

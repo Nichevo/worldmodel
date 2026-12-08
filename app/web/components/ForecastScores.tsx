@@ -12,23 +12,24 @@ import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, t
 import { formatValue } from "@/lib/format";
 
 type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "coup" | "aftershock" | "fires" | "price"
-  | "monthly" | "policy" | "market" | "storage" | "live";
+  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "live";
 const FAMILIES: [Family, string][] = [
   ["disease", "Flu and RSV"], ["stat", "Yearly figures"], ["nowcast", "Nowcasts"], ["recession", "Recession odds"],
   ["fighting", "Fighting"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
   ["monthly", "Monthly figures"], ["policy", "Central banks"], ["market", "Market ranges"], ["storage", "Gas storage"],
+  ["weekly", "Other diseases"], ["quake", "Big quakes"], ["crisis", "CrisisWatch"], ["crop", "Crop health"], ["port", "Port traffic"],
   ["live", "Running record"],
 ];
-const ODDS = ["recession", "coup", "aftershock", "policy"];
+const ODDS = ["recession", "coup", "aftershock", "policy", "quake", "crisis"];
 // Back-tests kept as one table per measure (a picker above the table), not one table for the family.
-const PER_MEASURE = ["disease", "price", "monthly", "policy", "market"];
+const PER_MEASURE = ["disease", "price", "monthly", "policy", "market", "weekly", "crop"];
 const FAMILY_BASES: Record<string, string[]> = {
   disease: ["last", "usual"], stat: ["naive"], nowcast: ["prev"], fighting: ["last", "views"], fires: ["last"], price: ["naive"],
-  monthly: ["naive"], market: ["naive"], storage: ["usual", "last"],
+  monthly: ["naive"], market: ["naive"], storage: ["usual", "last"], weekly: ["last"], crop: ["last", "usual"], port: ["last", "usual"],
 };
 const EVENTS: Record<string, [string, string]> = { // column, and "mean chance before ..."
   recession: ["Recessions", "a recession"], coup: ["Coup attempts", "an attempt"], aftershock: ["Aftershocks", "an aftershock"],
-  policy: ["Moves", "a move"],
+  policy: ["Moves", "a move"], quake: ["Quakes", "a quake"], crisis: ["Got worse", "a worse rating"],
 };
 const STAT_DEFAULT = ["gdp_growth", "inflation", "unemployment", "pop_total", "life_expectancy", "tfr", "govt_debt_gdp", "gdp_per_capita_usd"];
 const BASES: Record<string, string> = {
@@ -38,11 +39,14 @@ const BASES: Record<string, string> = {
 const baseName = (fam: string, b: string) =>
   fam === "fighting" && b === "last" ? "Same as last month" : fam === "fires" && b === "last" ? "Same as this week"
     : (fam === "price" || fam === "market") && b === "naive" ? "No change" : fam === "monthly" && b === "naive" ? "Same as last month"
-    : fam === "storage" && b === "last" ? "No change" : fam === "storage" && b === "usual" ? "Usual for the date" : BASES[b] ?? b;
+    : fam === "storage" && b === "last" ? "No change" : fam === "storage" && b === "usual" ? "Usual for the date"
+    : (fam === "crop" || fam === "port") && b === "last" ? "Same as now" : fam === "crop" && b === "usual" ? "A usual week (50)"
+    : fam === "port" && b === "usual" ? "Normal for the week" : BASES[b] ?? b;
 const UNIT: Record<string, [string, string]> = {
   disease: ["week", "weeks"], stat: ["year", "years"], nowcast: ["", ""], recession: ["month", "months"], fighting: ["month", "months"],
   coup: ["month", "months"], aftershock: ["day", "days"], fires: ["day", "days"], price: ["month", "months"],
   monthly: ["month", "months"], policy: ["month", "months"], market: ["day", "days"], storage: ["day", "days"],
+  weekly: ["week", "weeks"], quake: ["month", "months"], crisis: ["month", "months"], crop: ["week", "weeks"], port: ["week", "weeks"],
 };
 
 const pct = (v: number | null | undefined, d = 0) => (v === null || v === undefined ? "–" : `${(100 * v).toFixed(d)}%`);
@@ -152,6 +156,8 @@ function DiseaseScores({ res, entity, at, fam = "disease" }: { res: Record<strin
   useEffect(() => { if (!ids.includes(m) && ids.length) setM(ids[0]); }, [ids.join(","), m]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ids.length) return <p className="muted">{fam === "price" ? "No monthly prices with enough years to back-test (the World Bank Pink Sheet comes with refresh)."
     : fam === "disease" ? "No weekly flu or RSV figures with enough past seasons to back-test."
+    : fam === "weekly" ? "No weekly COVID, measles, dengue, whooping cough or norovirus figures with enough weeks to back-test yet."
+    : fam === "crop" ? "Not enough weeks of crop health kept yet (the Crop health board on the Satellite page reads them once a week)."
     : "No figures with enough history to back-test yet; they come with refresh (Settings > Sources: monthly economic figures and markets)."}</p>;
   const t = res[m] ?? res[ids[0]];
   return (
@@ -220,6 +226,11 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
             : fam === "policy" ? `The chance of a move within three months for every central bank in each of the last four years' months, from a model fitted only on the years before (${span}).`
             : fam === "market" ? `The last year's days, each with a 30-day range from the five years before it. The call is "no change"; what counts is that about 8 in 10 land inside the range (${span}).`
             : fam === "storage" ? `Every Monday of the last two years, the fill four weeks on from the usual change at that time of year in the five years before (${span}).`
+            : fam === "weekly" ? `Every week of the last two years forecast 1, 2 and 4 weeks ahead from the weeks before it, with the trend share learned on the years before those (${span}).`
+            : fam === "quake" ? `The chance of a quake of 6 or more in or near each country, for each of the last ten years' months, from a model fitted only on the years before (${span}). Countries with none since 1900 are left out.`
+            : fam === "crisis" ? `The chance CrisisWatch rates each listed country Deteriorated the month after, for each of the last four years' months, from a model fitted only on the years before (${span}).`
+            : fam === "crop" ? `The kept weeks of crop health (about a year), the later two fifths forecast four weeks ahead from a pull back toward 50 fitted on the earlier weeks (${span}).`
+            : fam === "port" ? `Every port with 30 or more calls in a normal week, each week of the last year forecast two weeks ahead from a fade rate fitted on the years before (${span}).`
             : `The model refitted every third month of the last ${t.years} years on the recessions known by then, and its odds of a recession starting within a year (to ${span.split(" to ")[1] ?? ""}).`}
           {!live && at ? ` Worked out ${at.slice(0, 16).replace("T", " ")} UTC.` : ""}
         </p>
@@ -230,7 +241,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
               <tbody>
                 {t.pooled.map((r) => (
                   <tr key={`${r.h}-${r.group}`}>
-                    <td>{hs.length > 1 ? `${ahead(fam, r.h)}, ` : ""}{r.group === "all" ? (fam === "aftershock" ? "all quakes" : fam === "price" ? "this price" : fam === "market" ? "this market" : "all countries") : "NZ, Australia, UK, US"}</td>
+                    <td>{hs.length > 1 ? `${ahead(fam, r.h)}, ` : ""}{r.group === "all" ? (fam === "aftershock" ? "all quakes" : fam === "price" ? "this price" : fam === "market" ? "this market" : fam === "port" ? "all ports" : "all countries") : "NZ, Australia, UK, US"}</td>
                     {cells(r)}
                   </tr>
                 ))}
@@ -277,7 +288,8 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
 
 const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds",
   fighting: "Fighting", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices", monthly: "Monthly figures",
-  policy: "Central banks", market: "Market ranges", storage: "Gas storage" };
+  policy: "Central banks", market: "Market ranges", storage: "Gas storage", weekly: "Other diseases", quake: "Big quakes",
+  crisis: "CrisisWatch", crop: "Crop health", port: "Port traffic" };
 
 function LiveView({ res, entity }: { res: LiveScores; entity: string }) {
   const list = useMemo(() => Object.entries(res?.families ?? {}).flatMap(([f, ms]) => Object.entries(ms).map(([m, t]) => ({ f, m, t }))), [res]);
