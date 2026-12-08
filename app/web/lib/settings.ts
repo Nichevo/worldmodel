@@ -196,6 +196,8 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_consents: true,
   watch_plant_heat: true,
   watch_meetings: true,
+  watch_night_lights: true,
+  watch_crop_health: true,
   worth_a_look_count: 5,
   sat_places: {},
   watch_forest_alerts: true,

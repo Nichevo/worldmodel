@@ -18,7 +18,7 @@ const DOORS: { id: SatDoor; label: string; hint: string }[] = [
   { id: "commodity", label: "For a commodity", hint: "Wheat, dairy, oil, gas, coal and more: finds where they are grown, refined or burnt" },
 ];
 const COLOUR: Record<string, string> = { field: "#2b8a3e", region: "#2b8a3e", official: "#1c7ed6", built: "#1c7ed6", gone: "#e8590c", bare: "#862e9c",
-  radar: "#f08c00", dark: "#c92a2a", slick: "#5f3dc4", event: "#e03131", meet: "#0b7285", heat: "#d9480f" };
+  radar: "#f08c00", dark: "#c92a2a", slick: "#5f3dc4", event: "#e03131", meet: "#0b7285", heat: "#d9480f", lights: "#f59f00", crop: "#5c940d" };
 const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "check-differs", unclear: "check-unclear", usual: "check-agrees" };
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 
@@ -172,9 +172,23 @@ const STATE_CLASS: Record<string, string> = { quiet: "check-differs", new: "chec
 // For a commodity: where it is grown (the farming regions' season so far) and the plants that make
 // or burn it, with whether heat was seen at each lately (NASA FIRMS, read once a day).
 function CommodityWatch({ c }: { c: SatCommodity }) {
-  if (!c.regions.length && !c.plants) return null;
+  if (!c.regions.length && !c.plants && !c.crops) return null;
   return (
     <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12, marginTop: 12 }}>
+      {c.crops && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Crop health in the main growing countries</h3>
+          {c.crops.length ? (
+            <table className="summary-table small"><thead><tr><th>Country</th><th>Vegetation health</th><th>A year before</th><th>Provinces under stress</th></tr></thead>
+              <tbody>{[...c.crops].sort((a, b) => a.vhi - b.vhi).map((r) => (
+                <tr key={r.country}><td><Link href={`/entity/${r.country}`}>{r.country}</Link></td>
+                  <td className={r.vhi < 40 ? "check-differs" : r.vhi > 60 ? "check-agrees" : ""}>{r.vhi} <span className="muted">{r.words}</span></td>
+                  <td>{r.year_before ?? ""}</td>
+                  <td>{r.stressed_share}% of {r.provinces}{r.stressed.length ? <span className="muted"> ({r.stressed.slice(0, 3).map((x) => x.name).join(", ")})</span> : null}</td></tr>))}
+              </tbody></table>) : <p className="small muted">Read once a week while the app runs; the first reading takes a while (each province is asked a second apart).</p>}
+          <p className="caption">NOAA&apos;s Vegetation Health Index for the week, over each crop&apos;s land only: 50 is a usual week for the time of year, under 40 is stress from drought or heat,
+            over 60 is good. {c.crop_page && <a href={c.crop_page} target="_blank" rel="noreferrer">NOAA&apos;s province maps</a>} · <a href="https://www.cropmonitor.org/" target="_blank" rel="noreferrer">GEOGLAM Crop Monitor</a> (monthly expert report).</p>
+        </div>)}
       {c.regions.length > 0 && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Where {c.name.toLowerCase()} is grown: the season so far</h3>

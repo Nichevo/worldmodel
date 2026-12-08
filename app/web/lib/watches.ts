@@ -22,7 +22,7 @@ const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3]
 export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
 export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
 export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
-export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet";
+export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet" | "lights" | "crop";
 export const setWatchMark = (kind: MarkKind, id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
   send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
 
@@ -161,7 +161,7 @@ export type SatHome = { door: SatDoor; pick: string; doors: Record<SatDoor, numb
   commodity: SatCommodity | null };
 export type SatCommodity = { id: string; name: string; href: string; prices: string[];
   regions: { id: string; name: string; country: string; verdict: string | null; diff: number | null; href: string }[];
-  plants: { rows: PlantRow[]; days_kept: number; last_read: string | null } | null };
+  plants: { rows: PlantRow[]; days_kept: number; last_read: string | null } | null; crops: CropHealthRow[] | null; crop_page: string | null };
 export const satHome = (door: SatDoor, pick?: string | null) => get<SatHome>("/watch/home", pick ? { door, pick } : { door });
 
 // ----------------------------------------------------------------------------- what is inside a disaster
@@ -192,3 +192,14 @@ export type PlantRow = { id: string; name: string; kind: string; sector: string 
   state: "running" | "quiet" | "new" | "cold" | "unknown"; days_kept: number; hot_recent: number; recent_days: number; usual: number | null; last_hot: string | null };
 export const PLANT_STATE: Record<PlantRow["state"], string> = { running: "Running: heat seen lately", quiet: "Gone quiet", new: "Newly hot",
   cold: "No heat seen (says nothing)", unknown: "Too few days yet" };
+
+// ----------------------------------------------------------------------------- crop health, night lights
+export type CropHealthRow = { sector: string; country: string; year: number; week: number; vhi: number; words: string; year_before: number | null;
+  provinces: number; stressed: { name: string; vhi: number }[]; stressed_share: number; read: string };
+export const cropHealth = (sector?: string) => get<{ rows: CropHealthRow[]; watch: Record<string, string[]>; on: boolean; page: string; attribution: string }>(
+  "/watch/crop-health", sector ? { sector } : {});
+export type LightsPlace = { place: string; box: number[]; month: string; mean: number | null; year_before: number | null; change: number | null; lit_share: number | null };
+export type LightsEvent = { id: string; name: string; kind: string | null; when: string; lon: number; lat: number; country: string | null; box: number[];
+  nights: Record<string, { mean: number; lit_share: number; squares: number }>; read: string; before: number | null; after: number | null; drop: number | null;
+  clear_before?: number; clear_after?: number };
+export const nightLights = () => get<{ places: LightsPlace[]; events: LightsEvent[]; latest: string | null; has_key: boolean; on: boolean; attribution: string }>("/watch/night-lights");

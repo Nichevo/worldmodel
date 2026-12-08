@@ -43,6 +43,8 @@ WATCHES: dict[str, tuple[str, tuple[str, ...], str]] = {
     "event": ("Disasters and events", ("event",), "Event"),
     "meet": ("Ships meeting at sea", ("meet",), "Ships"),
     "heat": ("Plants gone quiet or newly hot", ("heat",), "Plants"),
+    "lights": ("Night lights", ("lights",), "Lights"),
+    "crop": ("Crop health by province", ("crop",), "Fields"),
 }
 LEVELS = ("auto", "all", "medium", "high", "off")
 RANK = {"high": 3, "medium": 2, "low": 1, None: 0}
@@ -407,6 +409,24 @@ def _heat_finds(today: date) -> list[dict]:
     return out
 
 
+def _lights_finds(s: dict) -> list[dict]:
+    from worldmodel_api import nightlights
+
+    out = nightlights.finds(s)
+    for f in out:
+        f["place"] = _place(f["lon"], f["lat"], f.get("country"))
+    return out
+
+
+def _crop_finds() -> list[dict]:
+    from worldmodel_api import crophealth
+
+    out = crophealth.finds()
+    for f in out:
+        f["place"] = _place(None, None, f.get("country"))
+    return out
+
+
 _POOL: dict = {}
 POOL_KEEP = 600  # seconds: the Briefing and the Spotting menu count share one look at the watches
 
@@ -436,7 +456,8 @@ def _pool(today: date, now: float) -> list[dict]:
              ("watch_consents", _official_finds), ("watch_buildings", _land_finds), ("watch_dark_ships", lambda: _radar_finds(now)),
              ("watch_dark_ships", lambda: _dark_finds(now)), ("watch_slicks", lambda: _slick_finds(now)),
              ("watch_disasters", lambda: _event_finds(now)), ("watch_meetings", lambda: _meet_finds(s)),
-             ("watch_plant_heat", lambda: _heat_finds(today))]
+             ("watch_plant_heat", lambda: _heat_finds(today)), ("watch_night_lights", lambda: _lights_finds(s)),
+             ("watch_crop_health", _crop_finds)]
     for switch, fn in parts:
         if not s.get(switch, True):
             continue
