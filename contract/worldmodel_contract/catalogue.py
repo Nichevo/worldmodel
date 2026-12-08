@@ -637,6 +637,13 @@ def learn() -> dict:
 
 
 @lru_cache
+def economy_now() -> dict:
+    """The Economy now card's figures in groups and the World grid's country sets (economy_now.yaml)."""
+    data = _yaml("economy_now.yaml") or {}
+    return {"groups": data.get("groups") or [], "sets": data.get("sets") or []}
+
+
+@lru_cache
 def scorecard() -> dict:
     """The Scorecard page's measures in groups, its ready-made country sets and default countries (scorecard.yaml)."""
     return _yaml("scorecard.yaml") or {"groups": [], "sets": [], "default_countries": []}

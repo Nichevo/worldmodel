@@ -11,6 +11,17 @@ export type HelpNote = {
 };
 
 export const HELP = {
+  economy_now: {
+    title: "Economy now",
+    what: "The country's latest economic figures in one table, like a markets terminal's country page: growth, jobs, prices, interest rates, trade, the currency, government finances, business and consumer confidence and housing. Each shows the month (or quarter, or year) it is for, the figure before, the change, the last two years as a small line and, where known, when the next one comes out. Chart puts one figure on a month-by-month chart beside the key countries.",
+    how: "Each row tries its sources in order and takes the first with a figure from the last three years: the OECD's key short-term indicators and confidence surveys (monthly, about 45 countries), the World Bank's Global Economic Monitor (monthly, about 150), the BIS (policy rates, exchange rates, house prices), then the yearly IMF and World Bank figures. Within a figure the best-ranked source that has the country is used, and named. Change is from the period before: points for rates and growth, per cent for amounts. Release dates come from the Outlook page's calendar (official schedules; a ? marks an estimated date). The list of figures is contract economy_now.yaml.",
+    sources: [{ label: "OECD key short-term indicators", indicator: "m_cpi_yoy" }, { label: "World Bank Global Economic Monitor" }, { label: "BIS", indicator: "bis_policy_rate_m" }],
+  },
+  economy_grid: {
+    title: "World grid",
+    what: "Every country of a set side by side: the newest value of each headline figure, with the month or quarter it is for in small type. Cells are shaded against the set's middle value (blue above, orange below). Click a heading to sort, a country to open its page.",
+    how: "The same figures and sources as the Economy now card on country pages (contract economy_now.yaml). A grey dash means the country has no figure from the last three years. Sets: the G20 and key countries, OECD, EU and ASEAN members today, Pacific countries, or every country.",
+  },
   about: {
     title: "About",
     what: "The opening of the country's Wikipedia article, with its photo, flag and location map.",

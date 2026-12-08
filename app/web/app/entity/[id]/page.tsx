@@ -47,6 +47,7 @@ import TransportCard from "@/components/TransportCard";
 import ZonesCard from "@/components/ZonesCard";
 import InternetCard from "@/components/InternetCard";
 import CurrencyCard from "@/components/CurrencyCard";
+import EconomyNowCard from "@/components/EconomyNowCard";
 import RegionFactsCard from "@/components/RegionFactsCard";
 import RegionHousePricesCard from "@/components/RegionHousePricesCard";
 import RegionsCard from "@/components/RegionsCard";
@@ -158,6 +159,7 @@ export default function EntityPage() {
     { key: "languages", title: "Languages", section: "people", on: !isGroup, el: <LanguagesCard entity={e} name={nm} /> },
     { key: "disease", title: "Disease now", section: "people", on: !isGroup || e === "eu", el: <DiseaseCard entity={e} name={nm} /> },
     { key: "voters", title: "Who votes", section: "people", on: !isGroup, el: <VotersCard entity={e} name={nm} indicators={byId} /> },
+    { key: "economy_now", title: "Economy now", section: "money", on: !isGroup || e === "eu", el: <EconomyNowCard entity={e} name={nm} indicators={byId} /> },
     { key: "currency", title: "Currency", section: "money", on: !isGroup || e === "eu", el: <CurrencyCard entity={e} name={nm} /> },
     { key: "outlook", title: "Outlook", section: "money", on: !isGroup, el: <OutlookCard entity={e} name={nm} /> },
     { key: "debt", title: "Debt", section: "money", on: !isGroup, el: <DebtCard entity={e} name={nm} indicators={byId} /> },

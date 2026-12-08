@@ -345,6 +345,7 @@ export type Settings = {
   power_sites_fetch: boolean; // refresh reads power plant grounds from OpenStreetMap (Overpass, 40 squares a month)
   energy_flows_fetch: boolean; // refresh reads UN energy statistics and Eurostat power trade
   grid_now: boolean; // Grid now cards read live while open
+  econ_monthly_fetch: boolean; // OECD short-term indicators and confidence, World Bank Global Economic Monitor, monthly
   outlook_fetch: boolean; // OECD leading indicators, quarterly GDP, US yield curve and GDPNow downloaded at refresh
   calendar_live: boolean; // the release calendar reads the ONS and ABS calendars once a day
   attention_on: boolean; // Wikipedia page views per country
@@ -1730,7 +1731,26 @@ export type HistoricPhoto = { file: string; thumb: string; page: string | null; 
 export type HistoricPhotos = { photos: HistoricPhoto[]; main?: HistoricPhoto | null; then?: HistoricPhoto | null; now?: HistoricPhoto | null;
   count?: number; note?: string | null };
 
+// Economy now (country card) and the World grid (/economy): latest economic figures.
+export type EconFigure = {
+  id: string; label: string; key: boolean; indicator_id: string; name: string; unit: string; decimals: number | null; freq: string;
+  latest: { period: string; value: number }; previous: { period: string; value: number } | null;
+  change: number | null; change_kind: "pt" | "pct"; year_ago: { period: string; value: number } | null; change_year: number | null;
+  spark: [string, number][]; source_id: string; source: string; stale: boolean;
+  next: { date: string; title: string; period: string; estimated: boolean; url?: string } | null;
+};
+export type EconNow = { entity: string; groups: { name: string; figures: EconFigure[] }[]; missing: { id: string; label: string; group: string }[]; count: number };
+export type EconCell = { value: number; period: string; indicator_id: string; change: number | null; stale: boolean };
+export type EconGrid = {
+  set: string; sets: string[];
+  columns: { id: string; label: string; group: string; change_kind: "pt" | "pct"; unit: string; decimals: number | null }[];
+  rows: { entity_id: string; name: string; cells: Record<string, EconCell> }[];
+  figures: { id: string; label: string; group: string }[];
+};
+
 export const api = {
+  economyNow: (entity: string) => get<EconNow>("/economy/now", { entity }),
+  economyGrid: (o: { set?: string; countries?: string; figures?: string } = {}) => get<EconGrid>("/economy/grid", o),
   briefing: (days?: number) => get<Briefing>("/briefing", { days }),
   entityLatest: (id: string, days = 30) => get<EntityLatest>(`/entities/${encodeURIComponent(id)}/latest`, { days }),
   mapEvents: (start: string, end: string) => get<MapEvents>("/map-events", { start, end }),

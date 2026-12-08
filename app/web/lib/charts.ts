@@ -2,6 +2,7 @@
 // dashed (lines) or faded (bars), so forecasts never pass for data; our estimates
 // (status I) are dotted with hollow dots (lines) or hatched (bars): see lib/estimates.ts.
 
+import { px, xLabel, xTick } from "@/lib/period";
 import type { EChartsOption, SeriesOption } from "echarts";
 import type { SeriesRow } from "@/lib/api";
 import { cssVar, seriesColor } from "@/lib/colors";
@@ -22,7 +23,7 @@ export function chrome(): EChartsOption {
       type: "value",
       min: "dataMin",
       max: "dataMax",
-      axisLabel: { color: muted, formatter: (v: number) => String(v) },
+      axisLabel: { color: muted, formatter: (v: number) => xTick(v), hideOverlap: true },
       axisLine: { lineStyle: { color: cssVar("--axis") } },
       splitLine: { show: false },
     },
@@ -79,7 +80,7 @@ function tooltipFormatter(labels: Map<string, string>, fmt: Map<string, (v: numb
           `${labels.get(p.seriesName) ?? p.seriesName}: <b>${ours ? "≈ " : ""}${v}</b>${proj}${ours ? ` ${EST_TAG}` : ""}`;
       });
     const told = [...new Set(notes.filter(Boolean))];
-    return [`<b>${year}</b>`, ...lines, ...told.map((t) => `<span style='display:inline-block;max-width:320px;white-space:normal;opacity:.8;font-size:11px'>${esc(t)}</span>`)].join("<br/>");
+    return [`<b>${xLabel(year)}</b>`, ...lines, ...told.map((t) => `<span style='display:inline-block;max-width:320px;white-space:normal;opacity:.8;font-size:11px'>${esc(t)}</span>`)].join("<br/>");
   };
 }
 
@@ -128,17 +129,17 @@ export function linesOption(layers: Layer[], entities: Named[]): EChartsOption {
       labels.set(key, multi ? (entities.length > 1 ? `${e.name} · ${l.name}` : l.name) : e.name);
       fmt.set(key, (v) => formatValue(v, l.unit, l.decimals));
       const pts = l.rows.filter((r) => r.entity_id === e.id);
-      const est = pts.filter((p) => p.status !== "P").map((p) => [+p.period, p.value]);
+      const est = pts.filter((p) => p.status !== "P").map((p) => [px(p.period), p.value]);
       // Our estimates: a break in the solid line, drawn dotted with hollow dots in its own series.
-      const ours = estimateRuns(pts.filter((p) => p.status !== "P").map((p) => [+p.period, p.value, p.status === "I"] as [number, number, boolean]));
-      for (const p of pts) if (p.status === "I") how.set(`${key}|${+p.period}`, p.how || "Our estimate.");
+      const ours = estimateRuns(pts.filter((p) => p.status !== "P").map((p) => [px(p.period), p.value, p.status === "I"] as [number, number, boolean]));
+      for (const p of pts) if (p.status === "I") how.set(`${key}|${px(p.period)}`, p.how || "Our estimate.");
       const solid = ours.solid;
       const projRows = pts.filter((p) => p.status === "P");
       // Start the dashed line at the last estimate so the two parts join.
-      const proj = projRows.length && est.length ? [est[est.length - 1], ...projRows.map((p) => [+p.period, p.value])]
-        : projRows.map((p) => [+p.period, p.value]);
-      if (projRows.length) projFrom = Math.min(projFrom ?? Infinity, est.length ? est[est.length - 1][0] : +projRows[0].period);
-      for (const p of pts) lastYear = Math.max(lastYear, +p.period);
+      const proj = projRows.length && est.length ? [est[est.length - 1], ...projRows.map((p) => [px(p.period), p.value])]
+        : projRows.map((p) => [px(p.period), p.value]);
+      if (projRows.length) projFrom = Math.min(projFrom ?? Infinity, est.length ? est[est.length - 1][0] : px(projRows[0].period));
+      for (const p of pts) lastYear = Math.max(lastYear, px(p.period));
       const color = fixed ? fixed[ei] : seriesColor(n);
       n++;
       const base = { type: "line" as const, name: key, showSymbol: false, symbolSize: 8, color,
@@ -197,7 +198,7 @@ export function barOption(rows: SeriesRow[], entity: Named, unit: string, decima
     keyBars.add(est.reduce((a, b) => (b.value < a.value ? b : a)));
   }
   const data = rows.map((r) => ({
-    value: [+r.period, r.value],
+    value: [px(r.period), r.value],
     itemStyle: r.status === "I"
       ? { color: hatch, borderColor: color, borderWidth: 1, borderType: "dotted" as const, borderRadius: r.value >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3] }
       : { color, opacity: r.status === "P" ? 0.4 : 1, borderRadius: r.value >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3] },
@@ -706,7 +707,7 @@ export function trackOption(actual: [number, number][], paths: { release: string
         const year = list[0].value[0];
         const happened = list.find((p) => p.seriesId === "actual");
         const made = list.filter((p) => p.seriesId !== "actual").slice(-8).reverse();
-        return [`<b>${year}</b>`,
+        return [`<b>${xLabel(year)}</b>`,
           happened ? `What happened: <b>${formatValue(happened.value[1], unit, decimals)}</b>` : "Not known yet",
           ...(made.length ? ["Forecast in:", ...made.map((p) => `&nbsp;&nbsp;${p.seriesName}: ${formatValue(p.value[1], unit, decimals)}`)] : []),
         ].join("<br/>");
