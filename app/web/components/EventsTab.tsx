@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from "react";
 import ThenNow, { type Overlay } from "@/components/ThenNow";
 import { useSettings } from "@/lib/settings";
 import {
-  askEventChange, type Ems, emsActivation, eventList, eventPair, eventPictures, type EventPicture, type EventRow, maxarList, pictureSources, type Unosat, unosatList,
+  askEventChange, type Ems, emsActivation, eventList, eventPair, eventPictures, type EventPicture, type EventRow, type Inside, insideEvent, maxarList, pictureSources,
+  type Unosat, unosatList,
 } from "@/lib/watches";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
@@ -35,6 +36,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   const [emsErr, setEmsErr] = useState<string | null>(null);
   const [layersOn, setLayersOn] = useState<Record<string, boolean>>({});
   const [unosat, setUnosat] = useState<Unosat[] | null>(null);
+  const [inside, setInside] = useState<Inside | null>(null);
   const [maxar, setMaxar] = useState<{ id: string; title: string; page: string }[]>([]);
   const [form, setForm] = useState({ lon: start?.lon?.toFixed(4) ?? "", lat: start?.lat?.toFixed(4) ?? "", day: start?.day ?? "" });
 
@@ -65,8 +67,10 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
     setEmsErr(null);
     setLayersOn({});
     setUnosat(null);
+    setInside(null);
     if (r.lon != null && r.lat != null) setPlace({ lon: r.lon, lat: r.lat, day: day(r.when), zoom: r.source === "ems" ? 11 : 9 });
     const code = r.source === "ems" ? r.id : nearbyEms(r)[0]?.id;
+    if (r.lon != null && r.lat != null) insideEvent({ lon: r.lon, lat: r.lat, kind: r.kind, ems: code, name: r.name }).then(setInside).catch(() => setInside(null));
     if (code) {
       emsActivation(code).then((d) => {
         setEms(d);
@@ -145,6 +149,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
               {sel.source === "gdacs" && !ems && !emsErr && nearbyEms(sel).length === 0 && <p className="small muted">Copernicus EMS has not mapped this one (none within 600 km and three weeks).</p>}
               {emsErr && <p className="small warn-text">{emsErr}</p>}
             </div>)}
+          {sel && inside && <InsideCard d={inside} />}
           {ems && (
             <div className="card">
               <h3 style={{ marginTop: 0 }}>Mapped by Copernicus EMS: {ems.code} {ems.name !== sel?.label ? `(${ems.name})` : ""}</h3>
@@ -200,5 +205,35 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
         </div>
       </div>
     </>
+  );
+}
+
+const PLACE_NAMES: Record<string, string> = { major_cities: "Big cities", ports: "Ports", airports: "Airports", power_plants: "Power plants", refineries: "Refineries",
+  lng_terminals: "LNG terminals", hospitals: "Hospitals", datacentres: "Data centres" };
+
+// What is inside the event's area: people, places, crops and animals the app already holds, and
+// the commodities that makes it matter to.
+function InsideCard({ d }: { d: Inside }) {
+  const places = Object.entries(d.places).sort((a, b) => Object.keys(PLACE_NAMES).indexOf(a[0]) - Object.keys(PLACE_NAMES).indexOf(b[0]));
+  const crops = (d.farming?.crops ?? []).filter((c) => (c.of_world ?? 0) >= 0.0005).slice(0, 5);
+  const animals = (d.farming?.animals ?? []).filter((c) => (c.of_world ?? 0) >= 0.0005).slice(0, 4);
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>What is inside</h3>
+      <p className="small" style={{ margin: "2px 0 6px" }}>{d.words}</p>
+      {places.length > 0 && (
+        <div className="scroll"><table className="summary-table small"><tbody>
+          {places.map(([lid, o]) => (
+            <tr key={lid}><td>{PLACE_NAMES[lid] ?? lid}</td><td>{o.count}</td>
+              <td>{o.items.slice(0, 5).map((i) => i.name).join(", ")}{o.count > 5 ? " …" : ""}
+                {Object.keys(o.mw_by_fuel).length > 0 && <span className="muted"> ({Object.entries(o.mw_by_fuel).map(([f, mw]) => `${f} ${mw.toLocaleString()} MW`).join(", ")})</span>}</td></tr>))}
+        </tbody></table></div>)}
+      {(crops.length > 0 || animals.length > 0) && (
+        <p className="small" style={{ margin: "6px 0" }}><b>Farming: </b>{[...crops, ...animals].map((c) => `${c.name} ${((c.of_world ?? 0) * 100).toFixed(1)}% of the world's`).join(" · ")}</p>)}
+      {d.sectors.length > 0 && (
+        <p className="small" style={{ margin: "6px 0" }}><b>So what: </b>it bears on {d.sectors.slice(0, 6).map((s, i) => (
+          <span key={s.id}>{i ? ", " : ""}<Link href={`/sectors/${s.id}`}>{s.name}</Link> <span className="muted">({s.why.join("; ")})</span></span>))}.</p>)}
+      {d.notes.map((n) => <p key={n} className="caption">{n}</p>)}
+    </div>
   );
 }

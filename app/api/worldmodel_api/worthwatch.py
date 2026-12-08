@@ -41,6 +41,8 @@ WATCHES: dict[str, tuple[str, tuple[str, ...], str]] = {
     "dark": ("Ships gone silent", ("dark",), "Ships"),
     "slick": ("Oil slicks", ("slick",), "Sea"),
     "event": ("Disasters and events", ("event",), "Event"),
+    "meet": ("Ships meeting at sea", ("meet",), "Ships"),
+    "heat": ("Plants gone quiet or newly hot", ("heat",), "Plants"),
 }
 LEVELS = ("auto", "all", "medium", "high", "off")
 RANK = {"high": 3, "medium": 2, "low": 1, None: 0}
@@ -380,7 +382,28 @@ def _event_finds(now: float) -> list[dict]:
                         "mark_kind": "event", "mark_id": r["id"],
                         "why": why, "check": None, "check_words": None, "lon": r["lon"], "lat": r["lat"], "size": 1,
                         "place": _place(r["lon"], r["lat"], iso), "open": f"/spotting?tab=events&event={r['id']}", "open_label": "Pictures",
-                        "country": iso, "when": r.get("when"), "when_kind": "alert"})
+                        "country": iso, "when": r.get("when"), "when_kind": "alert", "kind": r.get("kind"),
+                        "ems": r.get("code") if r["source"] == "ems" else None})
+    return out
+
+
+def _meet_finds(s: dict) -> list[dict]:
+    """Ships meeting at sea, from what the twice-a-day read kept (nothing is asked of GFW here)."""
+    from worldmodel_api import gfwevents
+
+    out = gfwevents.meeting_finds(gfwevents.meeting_boxes(s), fetch=False)
+    for f in out:
+        f["place"] = _place(f["lon"], f["lat"])
+    return out
+
+
+def _heat_finds(today: date) -> list[dict]:
+    from worldmodel_api import plantheat
+    from worldmodel_api.core import rows
+
+    out = plantheat.finds(rows, today)
+    for f in out:
+        f["place"] = _place(f["lon"], f["lat"], f.get("country"))
     return out
 
 
@@ -412,7 +435,8 @@ def _pool(today: date, now: float) -> list[dict]:
     parts = [("watch_fields", lambda: _field_finds(today)), ("watch_regions", lambda: _region_finds(today)),
              ("watch_consents", _official_finds), ("watch_buildings", _land_finds), ("watch_dark_ships", lambda: _radar_finds(now)),
              ("watch_dark_ships", lambda: _dark_finds(now)), ("watch_slicks", lambda: _slick_finds(now)),
-             ("watch_disasters", lambda: _event_finds(now))]
+             ("watch_disasters", lambda: _event_finds(now)), ("watch_meetings", lambda: _meet_finds(s)),
+             ("watch_plant_heat", lambda: _heat_finds(today))]
     for switch, fn in parts:
         if not s.get(switch, True):
             continue
