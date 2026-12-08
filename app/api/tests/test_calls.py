@@ -291,8 +291,11 @@ def test_grades_against_the_better_plain_guess():
     assert g["key"] == "weak" and g["skill"] < 0
 
 
-def test_expert_forecasts_from_the_imf_on_key_countries():
-    con = duckdb.connect(str(SAMPLE), read_only=True)
+def test_expert_forecasts_from_the_imf_on_key_countries(tmp_path):
+    # own copy: another test in this worker may hold the sample open with other settings
+    db = tmp_path / "w.duckdb"
+    shutil.copy(SAMPLE, db)
+    con = duckdb.connect(str(db), read_only=True)
 
     def q(sql, params=None):
         cur = con.execute(sql, params or [])
