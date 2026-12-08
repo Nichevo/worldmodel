@@ -333,7 +333,8 @@ def sanctioned_ship_ids(rows: Rows) -> set[str]:
 # ----------------------------------------------------------------------------- military strength and arms deals
 def military(rows: Rows, entities: list[str]) -> dict:
     """Global Firepower's counts for the countries asked for (latest edition each), with the change since the
-    edition before, each measure's rank among all countries, and a second source where the app has one."""
+    edition before, each measure's rank among all countries (Global Firepower's own where its page gives one),
+    and a second source where the app has one."""
     latest = _safe(rows, "SELECT max(edition) AS e FROM military_strength")
     edition = latest[0]["e"] if latest else None
     if not edition:
@@ -341,8 +342,13 @@ def military(rows: Rows, entities: list[str]) -> dict:
     all_rows = _safe(rows, """SELECT entity_id, edition, measure, value FROM military_strength
         WHERE edition >= ? - 2""", [edition])
     held: dict[tuple[str, str], dict[int, float]] = defaultdict(dict)
+    gfp_rank: dict[tuple[str, str], dict[int, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
     for r in all_rows:
-        held[(r["entity_id"], r["measure"])][r["edition"]] = r["value"]
+        mid, _, part = r["measure"].partition(":")
+        if part in ("rank", "of"):  # Global Firepower's own rank among every country it covers
+            gfp_rank[(r["entity_id"], mid)][r["edition"]][part] = r["value"]
+        else:
+            held[(r["entity_id"], r["measure"])][r["edition"]] = r["value"]
     now: dict[tuple[str, str], tuple[int, float]] = {}
     before: dict[tuple[str, str], float] = {}
     for k, eds in held.items():
@@ -359,6 +365,12 @@ def military(rows: Rows, entities: list[str]) -> dict:
         ordered = sorted(vals, key=lambda x: x[1] if lower_better else -x[1])
         for i, (ent, v) in enumerate(ordered):
             ranks[(ent, mid)] = (i + 1, len(ordered))
+    # Prefer the rank Global Firepower gives on the country's page: it counts every country (about 145),
+    # where ranking what the app holds only counts the country pages read so far.
+    for k, eds in gfp_rank.items():
+        got = eds.get(now[k][0]) if k in now else None
+        if got and got.get("rank") and got.get("of"):
+            ranks[k] = (int(got["rank"]), int(got["of"]))
     also = {}
     if entities:
         for r in _safe(rows, """SELECT entity_id, indicator_id, value, year(period_start) AS year FROM series

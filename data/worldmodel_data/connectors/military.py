@@ -7,7 +7,10 @@ gfp
     PowerIndex), then each country's page, key countries first, a few a refresh (Settings:
     gfp_pages_per_refresh), each country again only when a new yearly edition is out. Pages
     saved by hand in var\\manual\\gfp (verify.bat opens them) load the same way. The counts
-    become yearly series (gfp_*), the year being the edition's, and military_strength rows.
+    become yearly series (gfp_*), the year being the edition's, and military_strength rows,
+    with Global Firepower's own rank for each count (of all the countries it covers) beside it.
+    Each page shows a rank before every count ("82/145"); pages read before the parser knew
+    that (PARSER) are left out and read again at the next refresh.
     PowerIndex is Global Firepower's own blend with a method it does not publish: the app
     shows it labelled as such, never as a grade.
 sipri_arms
@@ -76,25 +79,69 @@ def gfp_listing(html: str) -> dict[str, dict]:
     return out
 
 
-def gfp_values(html: str) -> dict[str, float]:
-    """measure id -> value from a country page: each line that is a measure's label, and the
-    first number on it (after a colon) or on one of the next three lines."""
-    lines = page_text(html).splitlines()
+RANK = re.compile(r"#?\s*(\d[\d,]*)\s*/\s*(\d+)")  # "82/145", "145/ 145": a rank among all countries
+RANK_ANYWHERE = re.compile(r"(?<![\w/.,$])(#?\d[\d,]*\s*/\s*\d+)(?![\w/.%])")
+STOCK = re.compile(r"^\s*Stock\s*:?\s*", re.I)
+PARSER = 2  # bump when gfp_values changes so pages read by an older parser are read again
+
+
+def gfp_page(html: str) -> tuple[dict[str, float], dict[str, tuple[int, int]]]:
+    """(measure id -> count, measure id -> (Global Firepower's rank, countries ranked)) from a country page.
+
+    The page shows each measure twice: first in an overview strip as a label and its rank ("Tanks",
+    "145/ 145"), then in its section as rank, label and count ("82/145", "Aircraft Total:", "Stock: 47",
+    "Readiness: 31*"). A rank is never taken as a count: a label whose next figure is a rank is the
+    overview (its rank is kept and the count comes from the section further down)."""
+    # each rank on a line of its own, wherever the page's markup put it
+    text = RANK_ANYWHERE.sub(lambda m: f"\n{m.group(1)}\n", page_text(html))
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     out: dict[str, float] = {}
+    ranks: dict[str, tuple[int, int]] = {}
     for i, ln in enumerate(lines):
-        label, _, rest = ln.partition(":")
-        label = re.sub(r"\(.*?\)", "", label).strip(" *:\t")
+        before = RANK.fullmatch(lines[i - 1]) if i else None
+        label, rest = _split_label(ln)
         if not label or len(label) > 60:
             continue
         mid = next((mid for mid, pat in _LABELS if pat.fullmatch(label)), None)
         if not mid or mid in out:
             continue
         for cand in [rest, *lines[i + 1:i + 4]]:
-            m = NUMBER.search(cand or "")
-            if m and not re.search(r"[A-Za-z]{4,}", (cand or "")[: m.start()]):
-                out[mid] = float(m.group(1).replace(",", ""))
+            cand = (cand or "").strip()
+            after = RANK.match(cand)
+            if after:  # the overview strip: a rank, not a count
+                ranks.setdefault(mid, (int(after.group(1).replace(",", "")), int(after.group(2))))
                 break
-    return out
+            cand = STOCK.sub("", cand)
+            m = NUMBER.search(cand)
+            if m and not re.search(r"[A-Za-z]{4,}", cand[: m.start()]):
+                out[mid] = float(m.group(1).replace(",", ""))
+                if before:
+                    ranks.setdefault(mid, (int(before.group(1).replace(",", "")), int(before.group(2))))
+                break
+            if cand and _is_label(cand):  # the next measure's label: this one shows no count
+                break
+    return out, {k: v for k, v in ranks.items() if k != "gfp_power_index"}
+
+
+def _split_label(line: str) -> tuple[str, str]:
+    """("Aircraft Total", "Stock: 47 ...") from "Aircraft Total: Stock: 47 ...", and ("Active Personnel",
+    "10,050 (0.2%)") from "Active Personnel 10,050 (0.2%)" (no colon: the label ends where the figure starts)."""
+    if ":" in line:
+        label, _, rest = line.partition(":")
+    else:
+        m = re.match(r"(.*?)\s*(\$?\d.*)?$", line)
+        label, rest = m.group(1), m.group(2) or ""
+    return re.sub(r"\(.*?\)", "", label).strip(" *:\t"), rest
+
+
+def _is_label(line: str) -> bool:
+    label = _split_label(line)[0]
+    return bool(label) and any(pat.fullmatch(label) for _, pat in _LABELS)
+
+
+def gfp_values(html: str) -> dict[str, float]:
+    """measure id -> count from a country page (see gfp_page)."""
+    return gfp_page(html)[0]
 
 
 def _slug_country(slug: str, name: str | None = None) -> str | None:
@@ -121,26 +168,33 @@ class GlobalFirepower(Connector):
         per_run = int(_settings().get("gfp_pages_per_refresh", 12))
         last = self.last_vintage_dir(raw_dir)
         held: dict[str, int] = {}
+        stale: set[str] = set()  # pages read by an older parser (which took ranks for counts): read again first
         if last:
             for f in last.glob("gfp_country_*.json"):
                 try:
-                    held[f.stem.removeprefix("gfp_country_")] = int(json.loads(f.read_text(encoding="utf-8"))["edition"])
-                except (ValueError, KeyError):
+                    d = json.loads(f.read_text(encoding="utf-8"))
+                except ValueError:
                     continue
-        with PageReader(self, planned=1 + per_run) as pages:
+                slug = f.stem.removeprefix("gfp_country_")
+                if d.get("parser", 1) < PARSER:
+                    stale.add(slug)
+                elif "edition" in d:
+                    held[slug] = int(d["edition"])
+        with PageReader(self, planned=1 + per_run + len(stale)) as pages:
             html = pages.read(GFP_LISTING, raw_dir / "gfp_listing.html", expect=r"country_id=", what="countries listing")
             edition = gfp_edition(html, date.today().year)
             listing = gfp_listing(html)
             order = [s for s in KEY_FIRST if s in listing] + sorted(s for s in listing if s not in KEY_FIRST)
-            due = [s for s in order if held.get(s, 0) < edition][:per_run]
+            # pages read wrongly before are read again on top of the usual few, so their counts come back at once
+            due = [s for s in order if s in stale] + [s for s in order if s not in stale and held.get(s, 0) < edition][:per_run]
             for slug in due:
                 tmp = raw_dir / f"gfp_{slug}.html.part"
                 page = pages.read(GFP_COUNTRY.format(slug=slug), tmp, expect=r"PwrIndx|Military", what=listing[slug]["name"])
-                vals = gfp_values(page)
+                vals, ranks = gfp_page(page)
                 if len(vals) >= 8:
                     (raw_dir / f"gfp_country_{slug}.json").write_text(json.dumps(
-                        {"slug": slug, "name": listing[slug]["name"], "edition": gfp_edition(page, edition), "values": vals}),
-                        encoding="utf-8")
+                        {"slug": slug, "name": listing[slug]["name"], "edition": gfp_edition(page, edition), "parser": PARSER,
+                         "values": vals, "ranks": ranks}), encoding="utf-8")
                 else:
                     log.warning("gfp: only %s figures read from %s's page; left for the next refresh", len(vals), slug)
                 tmp.unlink(missing_ok=True)
@@ -148,14 +202,19 @@ class GlobalFirepower(Connector):
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         rows: dict[tuple[str, int, str], float] = {}
+        ranks: dict[tuple[str, int, str], tuple[int, int]] = {}  # Global Firepower's own rank among all countries
         fallback = int(release[:4])
         for f in sorted(raw_dir.iterdir()):
             if f.name.startswith("gfp_country_") and f.suffix == ".json":
                 d = json.loads(f.read_text(encoding="utf-8"))
+                if d.get("parser", 1) < PARSER:  # an older parser took ranks for counts: skip until read again
+                    continue
                 ent = _slug_country(d["slug"], d.get("name"))
                 if ent:
                     for mid, v in d["values"].items():
                         rows[(ent, int(d["edition"]), mid)] = v
+                    for mid, (rank, of) in d.get("ranks", {}).items():
+                        ranks[(ent, int(d["edition"]), mid)] = (rank, of)
             elif f.suffix.lower() in (".html", ".htm"):
                 html = f.read_text(encoding="utf-8", errors="replace")
                 edition = gfp_edition(html, fallback)
@@ -165,17 +224,21 @@ class GlobalFirepower(Connector):
                         if ent and rec["power_index"] is not None:
                             rows.setdefault((ent, edition, "gfp_power_index"), rec["power_index"])
                     continue
-                vals = gfp_values(html)  # a country page saved by hand: the country from its title or name
+                vals, page_ranks = gfp_page(html)  # a country page saved by hand: the country from its title or name
                 title = re.search(r"<title>(.*?)</title>", html, re.I | re.S)
                 name = re.sub(r"\s*(?:\d{4}\s*)?Military Strength.*$", "", unescape(title.group(1)).strip(), flags=re.I) if title else ""
                 ent = country_by_name(name) or _slug_country(re.sub(r"^gfp_|\.html?$", "", f.name, flags=re.I))
                 if ent and len(vals) >= 8:
                     for mid, v in vals.items():
                         rows[(ent, edition, mid)] = v
+                    for mid, r in page_ranks.items():
+                        ranks[(ent, edition, mid)] = r
         if not rows:
             raise ConnectorError(f"gfp: no figures read from {raw_dir}")
         con.execute("CREATE TABLE ms (country_code VARCHAR, edition INTEGER, measure VARCHAR, value DOUBLE)")
-        con.executemany("INSERT INTO ms VALUES (?, ?, ?, ?)", [(*k, v) for k, v in rows.items()])
+        con.executemany("INSERT INTO ms VALUES (?, ?, ?, ?)", [(*k, v) for k, v in rows.items()] + [
+            (ent, ed, osint.gfp_rank_id(mid), float(r)) for (ent, ed, mid), (r, _) in ranks.items() if (ent, ed, mid) in rows] + [
+            (ent, ed, osint.gfp_of_id(mid), float(of)) for (ent, ed, mid), (_, of) in ranks.items() if (ent, ed, mid) in rows])
         self.history_queries = {"military_strength": "SELECT * FROM ms"}
         obs = Rows()
         for (ent, edition, mid), v in rows.items():
