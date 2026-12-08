@@ -114,6 +114,12 @@ async def lifespan(_app: FastAPI):
         forecast_scores.start(rows, core._build_id, _wh_version, userdata.settings)
     except Exception:  # noqa: BLE001 - the Scores tab says what is wrong
         pass
+    try:  # early warning signs saved per country and day (Settings > Forecasts)
+        from worldmodel_api import signals
+
+        signals.start(local.load_settings)
+    except Exception:  # noqa: BLE001 - the Scores page says what is wrong
+        pass
     try:  # field watch: fields read again every few days while the app runs (Settings > Satellite)
         from worldmodel_api import fieldwatch
 

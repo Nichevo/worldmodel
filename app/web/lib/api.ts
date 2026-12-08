@@ -375,6 +375,7 @@ export type Settings = {
   forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Predictions > Track record
   calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
   event_forecasts_live: boolean; // read fires and quakes daily for the fire and aftershock forecasts
+  warning_signals_save: boolean; // save GPS jamming, military planes, outages and news per country and day
   calls_briefing: boolean; // the Briefing shows what the app expects and what came due
   base_map: "online" | "local" | "plain"; // map detail under the colours
   map_centre: "pacific" | "atlantic"; // where world maps open centred
@@ -1710,6 +1711,13 @@ export type LiveScores = {
   saved: number; first: string | null; added: number; keeping: boolean;
   families: Record<string, Record<string, ScoreTable>>;
 };
+export type SignalsSummary = {
+  path: string;
+  errors?: Record<string, string>;
+  signals: { signal: string; label: string; unit: string; days: number; first?: string; last?: string; countries?: number;
+    rising?: { entity: string; now: number; usual: number | null; ratio: number | null }[] }[];
+};
+
 export type ScoresPart = {
   status: "ready" | "working" | "failed"; error?: string; working_on?: string | null; queued?: number;
   part?: string; seconds?: number; computed_at?: string;
@@ -2064,6 +2072,7 @@ export const api = {
     get<Forecast>("/forecast", { indicator, entity, horizon, official: official ? "true" : "false" }),
   forecastScores: (part: string) => get<ScoresPart>("/forecast-scores", { part }),
   forecastScoresState: () => get<ScoresState>("/forecast-scores/state"),
+  forecastSignals: () => get<SignalsSummary>("/forecast-scores/signals"),
   topics: () => get<Topic[]>("/topics"),
   topic: (id: string) => get<Topic>(`/topics/${id}`),
   ranking: (indicator: string, year?: number) => get<Ranking>(`/indicators/${indicator}/ranking`, { year }),

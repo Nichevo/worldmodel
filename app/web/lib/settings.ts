@@ -94,6 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
   forecast_backtest_years: 3,
   calls_hide_weak: true,
   event_forecasts_live: true,
+  warning_signals_save: true,
   calls_briefing: true,
   base_map: "online",
   map_centre: "pacific",
