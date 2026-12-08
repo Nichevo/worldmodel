@@ -6,6 +6,7 @@ import EChart from "@/components/EChart";
 import { api, type Indicator, type SeriesRow } from "@/lib/api";
 import { lineOption, type Named } from "@/lib/charts";
 import { entityColors, shortValue } from "@/lib/look";
+import { px } from "@/lib/period";
 
 // One small chart per country on the same scale, instead of a tangle of lines:
 // the shapes compare at a glance, and each chart's latest value sits in its title.
@@ -19,7 +20,7 @@ export default function SmallMultiples({ indicator, entities }: { indicator: Ind
   }, [indicator.indicator_id, ids]);
   const colours = entityColors(entities.map((e) => e.id));
   const range = useMemo(() => {
-    const vs = (rows ?? []).map((r) => r.value), ys = (rows ?? []).map((r) => +r.period);
+    const vs = (rows ?? []).map((r) => r.value), ys = (rows ?? []).map((r) => px(r.period));
     if (!vs.length) return null;
     const lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo) * 0.06 || 1;
     return { min: lo >= 0 && lo - pad < 0 ? 0 : lo - pad, max: hi + pad, x0: Math.min(...ys), x1: Math.max(...ys) };

@@ -1854,3 +1854,24 @@ def synthetic_view(entity: str, indicator: str, year: int, pool: str | None = No
     if "error" in out:
         raise HTTPException(422, out["error"])
     return out
+
+
+# ----------------------------------------------------------------------------- Economy now and the World grid
+@api.get("/economy/now")
+def economy_now(entity: str):
+    """A country's latest economic figures in groups (GDP, labour, prices, money, trade, currency, government,
+    business, consumer, housing): each with its period, the one before, the change, a year before, the last
+    24 points and the next release date. Monthly sources first; yearly ones fill in."""
+    from worldmodel_api import economy
+    if not rows("SELECT 1 FROM entities WHERE entity_id = ?", [entity]):
+        raise HTTPException(404, f"no entity {entity}")
+    return economy.now(rows, entity)
+
+
+@api.get("/economy/grid")
+def economy_grid(set: str | None = Query(None, description="A set from economy_now.yaml, e.g. 'G20 and key'"),
+                 countries: str | None = Query(None, description="Comma-separated entity ids, in place of a set"),
+                 figures: str | None = Query(None, description="Comma-separated figure ids (columns); default the grid ones")):
+    """Every country of a set against the chosen figures: each cell the latest value with its period."""
+    from worldmodel_api import economy
+    return economy.grid(rows, set, split(countries) or None, split(figures) or None)

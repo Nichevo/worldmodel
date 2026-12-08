@@ -62,6 +62,7 @@ import { PlacesTable } from "@/components/PlacesTable";
 import LandUsePanel from "@/components/LandUsePanel";
 import FarmViewPanel from "@/components/FarmViewPanel";
 import { csvTable, keep, openAsk, useRegisterChart, type AskPart } from "@/lib/ai";
+import { px } from "@/lib/period";
 
 export type Value = { entity_id: string; value: number; status: string };
 
@@ -1234,7 +1235,7 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
   const forecastSets = useForecastsFor(useMemo(() => showKey.split(","), [showKey]), entities.map((e) => e.id), opts.forecast);
   const forecasts = forecastSets?.get(indicator.indicator_id) ?? null;
   const extent = useMemo(() => {
-    const ys = (rows ?? []).flat().map((r) => +r.period);
+    const ys = (rows ?? []).flat().map((r) => px(r.period));
     for (const set of forecastSets?.values() ?? []) for (const f of set.byEntity.values()) if (f.points.length) ys.push(f.points[f.points.length - 1].year);
     return ys.length ? [Math.min(...ys), Math.max(...ys)] as const : null;
   }, [rows, forecastSets]);
@@ -1270,7 +1271,7 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
     // Ignore outliers: fit the left axis to most of the values in view; spikes run off the edge.
     if (opts.trim && span) {
       const left = layers.filter((l) => l.unit === layers[0].unit).flatMap((l) => l.rows)
-        .filter((r) => +r.period >= span[0] && +r.period <= span[1]).map((r) => r.value);
+        .filter((r) => px(r.period) >= span[0] && px(r.period) <= span[1]).map((r) => r.value);
       const fence = outlierFence(left, false);
       if (fence) {
         const pad = (fence[1] - fence[0]) * 0.05;
@@ -1344,8 +1345,8 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
   exporter.current = {
     name: fileName(showKey.replace(/,/g, "-"), span?.[0], span?.[1]),
     csv: () => csvText(["entity_id", "name", "indicator_id", "year", "value", "status", "source_id", "vintage"],
-      (rows ?? []).flat().filter((r) => !span || (+r.period >= span[0] && +r.period <= span[1]))
-        .map((r) => [r.entity_id, names.get(r.entity_id) ?? r.entity_id, r.indicator_id, r.period.slice(0, 4), r.value, r.status, r.source_id, r.vintage])),
+      (rows ?? []).flat().filter((r) => !span || (px(r.period) >= span[0] && px(r.period) <= span[1]))
+        .map((r) => [r.entity_id, names.get(r.entity_id) ?? r.entity_id, r.indicator_id, r.period, r.value, r.status, r.source_id, r.vintage])),
     png: () => chartPng(chart.current, title, `${entities.map((e) => e.name).join(", ")}.`,
       credits([...shown.flatMap((i, n) => sourcesOf(i, rows?.[n])), ...inView.map((e) => e.source_id)])),
   };

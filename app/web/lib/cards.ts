@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Indicator, type SeriesRow } from "@/lib/api";
 import { credits, fileName, saveUrl, titledPng } from "@/lib/download";
 import { openAsk } from "@/lib/ai";
+import { px } from "@/lib/period";
 
 // Every listed indicator the warehouse has, for one country: id -> rows (empty if none).
 export function useSeries(entity: string, ids: string[], indicators: Map<string, Indicator>) {
@@ -32,7 +33,7 @@ export function firstWith(data: Map<string, SeriesRow[]> | null, ids: string[]):
 }
 
 export function points(rows: SeriesRow[] | undefined): [number, number, string][] {
-  return (rows ?? []).map((r) => [+r.period, r.value, r.status] as [number, number, string]).sort((a, b) => a[0] - b[0]);
+  return (rows ?? []).map((r) => [px(r.period), r.value, r.status] as [number, number, string]).sort((a, b) => a[0] - b[0]);
 }
 
 // Rebase a series so that `year` is 100.

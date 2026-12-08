@@ -2526,6 +2526,36 @@
   standing: 5
   definition: established
 
+- id: oecd_kei
+  name: OECD key short-term economic indicators and confidence surveys
+  short_name: OECD short-term
+  publisher: Organisation for Economic Co-operation and Development
+  url: https://data-explorer.oecd.org/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly (quarterly for some countries); checked weekly
+  attribution: "OECD (2026), Key short-term economic indicators (DF_KEI); Composite leading indicators, confidence (DF_CLI). OECD Data Explorer."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: wb_gem
+  name: World Bank Global Economic Monitor
+  short_name: World Bank GEM
+  publisher: World Bank
+  url: https://databank.worldbank.org/source/global-economic-monitor-(gem)
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly; checked every two weeks
+  attribution: "World Bank, Global Economic Monitor (World Bank API source 15)."
+  status: active
+  default_rank: 3
+  standing: 5
+  definition: established
+
 - id: fred_cycle
   name: US yield curve and Atlanta Fed GDPNow (from FRED)
   short_name: FRED yield curve and GDPNow

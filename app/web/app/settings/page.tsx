@@ -780,6 +780,8 @@ export default function SettingsPage() {
           The <a href="/outlook">Outlook</a> page (recession odds, nowcasts, the release calendar, Wikipedia attention), the Outlook and
           Wikipedia attention cards on country pages, and the Briefing&apos;s &quot;Coming up&quot; and &quot;Most read&quot; lines.
         </p>
+        <Toggle label="Monthly economic figures" hint="The OECD's key short-term indicators and confidence surveys (about 45 countries, checked weekly) and the World Bank's Global Economic Monitor (about 150 countries, every two weeks): monthly inflation, unemployment, industrial production, retail sales, interest rates, bond yields, share prices, trade and reserves. A few tens of MB. They fill the Economy now card on country pages and the Economy now page. Off: those figures stop getting newer and the card falls back on yearly figures."
+          on={s.econ_monthly_fetch} set={(v) => save({ econ_monthly_fetch: v })} />
         <Toggle label="Download leading indicators, quarterly GDP and the US yield curve" hint="The OECD's leading indicators and quarterly GDP growth (checked weekly, a few MB) and, from FRED, the US 10-year less 3-month yield gap and the Atlanta Fed's GDPNow (every three days). Off: recession odds and nowcasts stop updating and show what was last loaded."
           on={s.outlook_fetch} set={(v) => save({ outlook_fetch: v })} />
         <Toggle label="Release dates from the ONS and ABS" hint="Reads the UK's and Australia's official release calendars once a day. Off: the calendar shows only the dates typed into the app (US releases, central bank decisions, Stats NZ's estimated dates)."
