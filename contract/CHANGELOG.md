@@ -3,6 +3,13 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.23.0, catalogue addition (2026-12-08, no schema change)
+
+- New catalogue `connections.yaml` (read by `catalogue.connections()`): the app's forecast models with
+  the figures each reads and forecasts, the menu's pages with the data areas each shows, and the stories
+  with the figures each draws. The API's `/connections`, `/connections/thing` and `/connections/search`
+  put the web of links together from it and from the existing catalogues and relationship scan.
+
 ## 1.23.0 (2026-12-07)
 
 - New table `source_agreement`: for every country, measure and year with two or more sources, how far

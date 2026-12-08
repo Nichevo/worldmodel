@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { connectionsHref } from "@/lib/connections";
 import CardAsk from "@/components/CardAsk";
 import LandCard from "@/components/LandCard";
 import SectorGrades from "@/components/SectorGrades";
@@ -289,7 +290,7 @@ function SectorPage() {
         </span>
       </div>
       <div className="title-row">
-        <h1>{d.name}</h1> <Help note="sectors" />
+        <h1>{d.name}</h1> <Help note="sectors" /> <Link className="small" href={connectionsHref(`sector:${d.id}`)}>Connections</Link>
       </div>
       <nav className="sx-jump small" aria-label="On this page">
         {[["start", "Start here", !!d.explain], ["how", "How it's made", d.routes.length > 0], ["grades", "Grades", d.grades.some((g) => g.at === st.id)], ["price", "What's in the price", !!d.explain?.price],

@@ -1,0 +1,195 @@
+# The Connections page (the API's connections.py): what joins the app's figures, pages and models.
+# Most joins are read from where they already live (the relationship scan, indicator_sources,
+# topics.yaml, sectors.yaml, inventions.yaml, episodes.yaml, driver_graph.yaml, streams.yaml,
+# learn.yaml). This file holds the three things nothing else records:
+#
+#   models   the app's forecast models and what each reads and forecasts. attach says how a model
+#            finds its figures besides the ones listed:
+#              yearly       every yearly figure (the statistical forecast works on any of them)
+#              projections  figures a source publishes future years for (rows with status P)
+#              prices       every commodity price the sector pages show
+#            inputs are figures the model reads, outputs the ones it forecasts; areas and layers
+#            attach it to a data area (the domain on each figure) or a map layer.
+#   pages    the menu's pages and the data areas (and a few key figures) each one shows
+#   stories  the stories (app/web/stories/*.ts) and the figures each one draws; a test checks this
+#            list against the stories' own files, so add a story there and here together
+#
+# href may hold {indicator}, filled in with the figure the page is opened for.
+
+models:
+  - id: projections
+    name: Published projections
+    what: Future years published by the source itself, such as the UN's population paths to 2100 or the IMF's five years ahead.
+    href: /indicator/{indicator}
+    attach: projections
+  - id: stat
+    name: Statistical forecast
+    what: Five simple models tried against the past; the one that missed least is used, with 80% and 95% ranges from its own misses.
+    href: /forecasts?tab=stat&ind={indicator}
+    attach: yearly
+    scored: true
+  - id: whatif
+    name: Population what-if
+    what: A cohort model by age and sex. Move fertility, life expectancy or migration and see the population and its ages to 2100.
+    href: /forecasts
+    inputs: [tfr, life_expectancy, net_migration, net_migration_rate]
+    outputs: [pop_total, median_age, pop_share_65_plus, pop_share_0_14, old_age_dependency_ratio, births, deaths]
+  - id: recession
+    name: Recession odds
+    what: The chance a recession starts within twelve months, from the leading indicator, the change in the central bank's rate and the last quarter's growth.
+    href: /outlook?tab=recession
+    inputs: [oecd_cli, bis_policy_rate_m, gdp_growth_q]
+    outputs: [gdp_growth]
+    areas: [economy]
+    scored: true
+  - id: nowcast
+    name: This quarter's growth (nowcast)
+    what: This quarter's GDP growth before the official figure, from last quarter and the leading indicator so far.
+    href: /outlook?tab=nowcasts
+    inputs: [gdp_growth_q, oecd_cli]
+    outputs: [gdp_growth_q, gdp_growth]
+    areas: [economy]
+    scored: true
+  - id: coup
+    name: Coup chances
+    what: The chance of a coup attempt in the next twelve months, from past coups, income per person and last year's growth.
+    href: /predictions?tab=coming
+    inputs: [gdp_per_capita_usd, gdp_growth]
+    areas: [conflict, politics, democracy]
+    scored: true
+  - id: fighting
+    name: Deaths in fighting next month
+    what: A weighted mix of the last months on a log scale, shown beside the ViEWS forecast.
+    href: /wars
+    outputs: [fighting_deaths]
+    areas: [conflict, military]
+    scored: true
+  - id: price
+    name: Commodity prices in three months
+    what: Each price's recent monthly changes carried forward (a simple AR(1) model), against "no change".
+    href: /sectors?tab=prices
+    attach: prices
+    areas: [prices]
+    scored: true
+  - id: disease
+    name: Flu and RSV weeks ahead
+    what: The season's path 1, 2, 4 and 8 weeks ahead, against "same as last week" and "usual for this week".
+    href: /disease
+    areas: [health]
+    scored: true
+  - id: fires
+    name: Fires next week
+    what: Fires seen from space next week per country, against "same as last week".
+    href: /predictions?tab=coming
+    areas: [climate, environment, hazards]
+    scored: true
+  - id: aftershock
+    name: Aftershock chances
+    what: After a big earthquake, the chance of a strong aftershock within seven days (Reasenberg and Jones).
+    href: /predictions?tab=coming
+    areas: [hazards, geography]
+    layers: [earthquakes]
+    scored: true
+  - id: crowd
+    name: Crowd forecasts
+    what: Polymarket, Metaculus and Manifold questions about the figure, with the crowd's chance.
+    href: /crowd?tab=questions
+    attach: crowd
+
+pages:
+  - {href: /briefing, name: Briefing, areas: [economy, conflict, health, climate]}
+  - {href: /discover, name: Discover, areas: [economy, population, health, energy, climate, trade]}
+  - {href: /events, name: Events, areas: [politics, conflict, hazards, laws]}
+  - {href: /stress, name: Stress now, areas: [conflict, internet, politics]}
+  - {href: /crisiswatch, name: CrisisWatch, areas: [conflict, politics]}
+  - {href: /wars, name: War trackers, areas: [conflict, military], indicators: [fighting_deaths]}
+  - {href: /live, name: Ships and planes, areas: [transport, infrastructure, trade]}
+  - {href: /sanctions, name: Sanctions now, areas: [trade, politics, laws]}
+  - {href: /, name: Map, areas: [geography, hazards, infrastructure, energy, transport]}
+  - {href: /shapes, name: Map shapes, areas: [geography, population, economy]}
+  - {href: /regions, name: Regions inside a country, areas: [population, housing, economy, politics, health]}
+  - {href: /compare, name: Compare, areas: [economy, population, health, education, labour]}
+  - {href: /scorecard, name: Scorecard, areas: [health, living, crime, pollution, labour, development]}
+  - {href: /stories, name: Stories, areas: [population, energy, economy, health, politics, climate]}
+  - {href: /learn, name: Learn, areas: [population, economy, health]}
+  - {href: /topics, name: Topics, areas: [population, economy, housing, energy, migration, health, military]}
+  - {href: /religion, name: Religion, areas: [culture, values, society]}
+  - {href: /languages, name: Languages, areas: [culture, society]}
+  - {href: /disease, name: Disease, areas: [health]}
+  - {href: /crises, name: Financial crises, areas: [finance, debt, economy], indicators: [crisis_banking, crisis_default_external]}
+  - {href: /long, name: Long history, areas: [population, economy, debt, world]}
+  - {href: /inventions, name: Inventions, areas: [technology, science, health, energy, agriculture]}
+  - {href: /episodes, name: Episodes, areas: [economy, finance, prices, energy, debt]}
+  - {href: /indicators, name: Indicators, areas: [other]}
+  - {href: /sectors, name: Sectors, areas: [trade, resources, prices, energy, agriculture]}
+  - {href: /storage, name: Storage, areas: [energy]}
+  - {href: /climate, name: Climate, areas: [climate, polar, hazards, nature]}
+  - {href: /pollution, name: Pollution, areas: [pollution, environment]}
+  - {href: /transport, name: Transport, areas: [transport, infrastructure]}
+  - {href: /tourism, name: Tourism, areas: [culture, transport, economy]}
+  - {href: /land, name: Land, areas: [land, agriculture, environment]}
+  - {href: /spotting, name: Spotting, areas: [land, environment, climate]}
+  - {href: /cities, name: Cities, areas: [cities, population, living, pollution]}
+  - {href: /laws, name: Laws, areas: [laws, justice, gender]}
+  - {href: /zones, name: Beyond borders, areas: [geography, polar, nature]}
+  - {href: /space, name: Solar system, areas: [space]}
+  - {href: /military, name: Military strength, areas: [military]}
+  - {href: /relationships, name: Relationships, areas: [economy, trade, energy, health, population]}
+  - {href: /outlook, name: Outlook, areas: [economy, finance, prices], indicators: [gdp_growth_q, oecd_cli]}
+  - {href: /predictions, name: Predictions, areas: [economy, conflict, health, prices]}
+  - {href: /crowd, name: Crowd forecasts, areas: [politics, economy, conflict]}
+  - {href: /forecasts, name: Forecasts, areas: [population, economy], indicators: [tfr, life_expectancy, pop_total]}
+  - {href: /alike, name: Countries like this one, areas: [economy, population, development]}
+  - {href: /query, name: Query, areas: [energy, economy, population, infrastructure]}
+  - {href: /guide, name: Source guide, areas: [other]}
+  - {href: /sources, name: Sources compared, areas: [economy, population, health]}
+  - {href: /glossary, name: Glossary, areas: [other]}
+
+stories:
+  - {id: country-south-korea, name: "South Korea: from aid to advanced", indicators: [gdp_per_capita_constant_usd, life_expectancy, infant_mortality, tfr, urban_share, agriculture_share_gdp, manufacturing_share_gdp, exports_share_gdp, high_tech_share_exports, tertiary_enrolment, median_age, vdem_liberal]}
+  - {id: country-china, name: "China: the biggest change of all", indicators: [gdp_per_capita_constant_usd, poverty_extreme, life_expectancy, infant_mortality, urban_share, tfr, manufacturing_share_gdp, exports_share_gdp, tertiary_enrolment, co2_per_capita, internet_users_share, pop_share_65_plus, gdp_usd]}
+  - {id: country-ireland, name: "Ireland: from leaving to arriving", indicators: [gdp_per_capita_constant_usd, gni_per_capita_atlas, unemployment, net_migration_rate, govt_debt_gdp, fdi_inflows_gdp, exports_share_gdp, agriculture_share_gdp, tertiary_enrolment, life_expectancy, tfr, pop_total]}
+  - {id: country-rwanda, name: "Rwanda after 1994", indicators: [life_expectancy, under5_mortality, gdp_per_capita_constant_usd, poverty_extreme, electricity_access, tfr, women_in_parliament, measles_immunisation, primary_completion, urban_share, internet_users_share, hiv_prevalence]}
+  - {id: country-poland, name: "Poland since communism", indicators: [gdp_ppp_per_capita, life_expectancy, infant_mortality, inflation, unemployment, exports_share_gdp, tertiary_enrolment, net_migration_rate, coal_share_elec, co2_per_capita, tfr, vdem_liberal]}
+  - {id: country-new-zealand, name: "New Zealand since 1984", indicators: [gdp_per_capita_constant_usd, inflation, unemployment, govt_debt_gdp, exports_share_gdp, agriculture_share_gdp, manufacturing_share_gdp, net_migration_rate, median_age, pop_share_65_plus, tfr, life_expectancy, gini]}
+  - {id: country-japan, name: "Japan: the long plateau", indicators: [gdp_per_capita_constant_usd, gdp_growth, inflation, govt_debt_gdp, unemployment, median_age, pop_share_65_plus, tfr, life_expectancy, pop_total, rd_spending_gdp, high_tech_share_exports]}
+  - {id: country-argentina, name: "Argentina: rich, then not", indicators: [gdp_per_capita_constant_usd, life_expectancy, infant_mortality, inflation, govt_debt_gdp, exports_share_gdp, urban_share, tertiary_enrolment, unemployment, tfr, vdem_liberal]}
+  - {id: smoking-rise-fall, name: "Smoking: the long fall", indicators: [cigarettes_per_adult_day, lung_cancer_death_rate_men, lung_cancer_death_rate_women, smoking_share_adults, smoking_death_rate, nyts_vaping_hs_us, nyts_smoking_hs_us]}
+  - {id: opioids, name: "Opioids: three waves and a turn", indicators: [us_overdose_deaths, us_prescription_opioid_rate, us_heroin_overdose_rate, us_synthetic_opioid_rate, opioid_death_rate]}
+  - {id: teens-and-phones, name: "Teenagers, phones and mental health", indicators: [pew_teens_online_constantly_us, nsduh_teen_depression_us, depression_share_15_19, anxiety_share_15_19]}
+  - {id: cheap-solar, name: "Cheap sun: solar, coal and the peak", indicators: [solar_module_price, solar_share_elec, coal_share_elec, coal_consumption, co2_gcp]}
+  - {id: fewer-babies, name: "Fewer babies: what comes next", indicators: [tfr, median_age, old_age_dependency_ratio]}
+  - {id: lead-and-crime, name: "Lead in petrol, and the crime wave", indicators: [child_blood_lead_us, us_violent_crime_rate, homicide_death_rate_gbd]}
+  - {id: fertility, name: "The great fertility fall", indicators: [tfr]}
+  - {id: electricity, name: "Where the world's electricity comes from", indicators: [coal_share_elec, gas_share_elec, solar_share_elec, wind_share_elec, hydro_share_elec, renewables_share_elec]}
+  - {id: cities, name: "Cities that exploded", indicators: [urban_share]}
+  - {id: arctic, name: "The Arctic's shrinking summer", indicators: [co2_ppm, temp_anomaly_world, co2_per_capita]}
+  - {id: nz-in-numbers, name: "New Zealand in 20 numbers", indicators: [pop_total, tfr, life_expectancy, median_age, pop_share_65_plus, net_migration_rate, urban_share, gdp_per_capita_usd, gdp_growth, inflation, unemployment, govt_debt_gdp, military_spending_gdp, renewables_share_elec, co2_per_capita, homicide_rate, tertiary_enrolment, gini, hdi, democracy_eiu, forest_share_land, old_age_dependency_ratio, hydro_share_elec]}
+  - {id: housing, name: "Out of reach: houses against incomes", indicators: [oecd_house_price_real, oecd_price_to_income_vs_avg, bis_household_credit_gdp, usreg_median_home_value]}
+  - {id: debt, name: "Two hundred years of debt", indicators: [govt_debt_gdp_long, govt_debt_gdp, imf_household_debt_gdp]}
+  - {id: top-1-percent, name: "The top 1 percent", indicators: [wid_income_top1, wid_wealth_top10, gini, income_share_bottom20]}
+  - {id: greying, name: "The greying world", indicators: [median_age, old_age_dependency_ratio, pop_share_65_plus]}
+  - {id: migrants, name: "Nations of migrants", indicators: [migrant_stock_share, net_migration_rate, refugees_hosted, refugees_from]}
+  - {id: richer-longer, name: "Richer and longer-lived", indicators: [life_expectancy, health_spending_gdp, under5_mortality]}
+  - {id: return-of-war, name: "The return of war", indicators: [fighting_deaths]}
+  - {id: rearming, name: "Who's rearming", indicators: [military_spending_gdp, military_spending_usd, arms_imports, gfp_power_index]}
+  - {id: democracy, name: "Democracy's ebb tide", indicators: [regime_row, democracy_eiu, vdem_liberal]}
+  - {id: energy-beyond-power, name: "Electricity is the easy part", indicators: [renewables_share_elec, renewable_share_final_energy, energy_imports_net_share, energy_use_per_capita]}
+  - {id: fifty-americas, name: "Fifty Americas", indicators: [usreg_median_household_income, usreg_domestic_migration, usreg_life_expectancy, life_expectancy, usreg_pres_dem_share]}
+  - {id: forecasts, name: "How good are forecasts?", indicators: [gdp_growth]}
+  - {id: no-religion, name: "Losing our religion", indicators: [rel_none_share, rel_largest_share]}
+  - {id: trust, name: "Trust, happiness and each other", indicators: [wvs_trust]}
+  - {id: schooling, name: "The great schooling", indicators: [wic_mys, tertiary_enrolment, literacy_rate, wic_edu_post_secondary]}
+  - {id: what-a-wage-buys, name: "What a wage buys", indicators: [ilo_min_wage_ppp, ilo_earnings_ppp, price_level_ratio]}
+  - {id: how-often, name: "How often things go wrong", indicators: [crisis_banking, crisis_default_external, rr_inflation]}
+  - {id: milk-meat-logs, name: "Milk, meat and logs", indicators: [ffpi_food, ffpi_dairy, ffpi_meat, anz_dairy, anz_meat, anz_forestry, rbnz_nzd_usd, agriculture_share_gdp]}
+  - {id: coups, name: "The age of coups", indicators: []}
+  - {id: who-still-votes, name: "Who still votes", indicators: [turnout_parliamentary, nz_turnout_age_18_24, nz_turnout_age_70_plus, us_voted_age_18_24, us_voted_age_65_plus]}
+  - {id: forests, name: "Forests lost and found", indicators: [land_forest_pct, gfw_tree_cover_loss_ha]}
+  - {id: warmer, name: "A warmer world", indicators: [temp_anomaly_world, temp_anomaly]}
+  - {id: mostly-sea, name: "A country that is mostly sea", indicators: [eez_area_km2]}
+  - {id: tasman-gap, name: "The Tasman gap", indicators: [gdp_per_capita_usd, gdp_per_worker, ilo_earnings_ppp, net_migration_rate]}
+  - {id: nz-regions, name: "New Zealand's regions", indicators: [nzreg_population, nzreg_median_age, nzreg_born_overseas, nzreg_median_income, nzreg_home_ownership]}
+  - {id: ai-race, name: "The AI race", indicators: [ai_publications_per_million, ai_claude_use_per_capita_index, ai_use_enterprises]}
+  - {id: ideas-inventions, name: "Ideas and inventions", indicators: [rd_spending_gdp, patents_per_million, researchers_per_million]}
+  - {id: weight-drugs-health, name: "Weight, drugs and health", indicators: [obesity_adult, diabetes_adult, idf_diabetes_adults, obesity_death_rate, glp1_items_tirzepatide_eng, glp1_items_semaglutide_eng, glp1_items_older_eng, gallup_obesity_us, nhanes_obesity_us, gallup_diabetes_us, gallup_glp1_weight_us]}
