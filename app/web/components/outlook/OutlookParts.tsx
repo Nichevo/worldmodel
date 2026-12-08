@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import { api } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import {
   type Attention, type Jump, type Jumps, type Calendar, type Nowcast, type Odds, type OddsReply, MODEL_NAMES, fmtPct, oddsOption, oddsTone,
@@ -96,8 +97,40 @@ export function NowcastCard({ entity, name, compact = false }: { entity: string;
   );
 }
 
+function figNum(v: number, unit: string, decimals: number | null): string {
+  const pct = unit.startsWith("%");
+  return `${v.toFixed(Math.max(1, Math.min(2, decimals ?? 1)))}${pct ? "%" : ""}`;
+}
+
+/** Actual, the one before, the app's forecast and the surprise for a release with a figure. */
+function ReleaseFigure({ r }: { r: Calendar["items"][number] }) {
+  const f = r.figure;
+  if (!f) return null;
+  const n = (v: number) => figNum(v, f.unit, f.decimals);
+  const s = f.surprise;
+  return (
+    <span className="small cal-fig">
+      {" · "}{f.actual ? <>actual <b>{n(f.actual.value)}</b></> : <span className="muted">actual to come</span>}
+      {f.before && <> · before {n(f.before.value)} <span className="muted">({f.before.period})</span></>}
+      {f.forecast && !r.expected && <> · <span title={`The app's own forecast: ${f.forecast.how}`}>our forecast {n(f.forecast.value)}</span></>}
+      {s !== undefined && s !== null && Math.abs(s) >= 0.05 && (
+        <> · <span style={{ color: s > 0 ? "var(--pos, #174a9c)" : "var(--neg, #a8460a)" }} title="Actual less the app's forecast">
+          {s > 0 ? "above" : "below"} by {Math.abs(s).toFixed(Math.max(1, Math.min(2, f.decimals ?? 1)))}</span></>)}
+    </span>
+  );
+}
+
 export function CalendarList({ data, showCountry = true }: { data: Calendar; showCountry?: boolean }) {
   const days = [...new Set(data.items.map((r) => r.nz_date))];
+  const [alerts, setAlerts] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    api.economyAlerts().then((a) => setAlerts(new Set(a.alerts.map((x) => `${x.entity}:${x.figure}`)))).catch(() => undefined);
+  }, []);
+  const bell = (entity: string, figure: string) => {
+    const k = `${entity}:${figure}`;
+    api.economyAlertSet(entity, figure, !alerts.has(k))
+      .then((a) => setAlerts(new Set(a.alerts.map((x) => `${x.entity}:${x.figure}`)))).catch(() => undefined);
+  };
   if (!data.items.length) return <p className="muted">No releases in this window.</p>;
   return (
     <div className="cal-list">
@@ -114,6 +147,12 @@ export function CalendarList({ data, showCountry = true }: { data: Calendar; sho
                 {r.period && <span className="small muted"> · {r.period}</span>}
                 {r.estimated && <span className="small muted" title="Worked out from the publisher's usual timing: the week is right more often than the day"> · date estimated</span>}
                 {r.expected && <span className="small"> · app nowcast <b>{fmtPct(r.expected.value)}</b></span>}
+                <ReleaseFigure r={r} />
+                {r.figure && (
+                  <button className="link small" style={{ marginLeft: 6 }} aria-pressed={alerts.has(`${r.country}:${r.figure.id}`)}
+                    title={alerts.has(`${r.country}:${r.figure.id}`) ? "Alert on: the Briefing tells you when a new figure is out. Click to stop."
+                      : "Tell me on the Briefing when the next figure is out"}
+                    onClick={() => bell(r.country, r.figure!.id)}>{alerts.has(`${r.country}:${r.figure.id}`) ? "🔔" : "🔕"}</button>)}
               </li>
             ))}
           </ul>

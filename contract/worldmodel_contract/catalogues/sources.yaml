@@ -1656,6 +1656,20 @@
   default_rank: 3
   standing: 5
 
+- id: fred_markets
+  name: FRED daily market figures (US 10-year yield, S&P 500, Nasdaq, Nikkei 225, Brent and WTI oil)
+  short_name: FRED markets
+  publisher: Federal Reserve Bank of St. Louis (FRED), from the US Treasury, S&P Dow Jones Indices, Nasdaq, Nikkei and the US EIA
+  url: https://fred.stlouisfed.org/
+  licence: Free to read; share indexes are copyright of their owners (S&P, Nasdaq, Nikkei) and shown for personal use
+  licence_url: https://fred.stlouisfed.org/legal/
+  commercial_use: false
+  cadence: Daily
+  attribution: "Federal Reserve Bank of St. Louis, FRED: DGS10, SP500, NASDAQCOM, NIKKEI225, DCOILBRENTEU, DCOILWTICO."
+  status: active
+  default_rank: 2
+  standing: 5
+
 - id: gie_agsi
   name: GIE AGSI+ gas storage and ALSI LNG terminals
   short_name: GIE

@@ -21,6 +21,11 @@ eia
     48 states), crude oil stocks without and in the Strategic Petroleum Reserve,
     gasoline, distillate and jet fuel stocks. Free key EIA_API_KEY.
 
+fred_markets
+    Daily market figures from FRED (fredgraph.csv, keyless): the US 10-year Treasury yield,
+    the S&P 500, Nasdaq Composite and Nikkei 225 share indexes, and Brent and WTI crude oil
+    spot prices. The Markets tab shows them beside the OECD's monthly yields and share prices.
+
 jodi
     Joint Organisations Data Initiative bulk files: oil (crude and products) and natural
     gas closing stocks month by month for about 100 countries, with product demand, so
@@ -263,6 +268,79 @@ GIE_INDICATORS = [
 def area_entity(code: str) -> tuple[str, str]:
     """(scheme, code) for a GIE or JODI area code."""
     return ("iso3", "eu") if code.lower() in ("eu", "eu27", "xm") else ("iso2", code.upper())
+
+
+# FRED daily market series: id -> (entity, indicator, name, unit, decimals, description).
+MARKETS = {
+    "DGS10": ("USA", "mk_bond_10y_d", "US 10-year Treasury yield, daily", "%", 2,
+              "Market yield on US Treasury securities at 10-year constant maturity, each working day."),
+    "SP500": ("USA", "mk_sp500", "S&P 500 share index, daily", "index", 0,
+              "The S&P 500 index at each day's close (FRED keeps the last ten years)."),
+    "NASDAQCOM": ("USA", "mk_nasdaq", "Nasdaq Composite share index, daily", "index", 0,
+                  "The Nasdaq Composite index at each day's close."),
+    "NIKKEI225": ("JPN", "mk_nikkei", "Nikkei 225 share index, daily", "index", 0,
+                  "The Nikkei 225 stock average at each day's close."),
+    "DCOILBRENTEU": ("world", "mk_brent", "Brent crude oil price, daily", "US$/barrel", 2,
+                     "Europe Brent spot price FOB, US dollars a barrel (EIA, via FRED)."),
+    "DCOILWTICO": ("world", "mk_wti", "WTI crude oil price, daily", "US$/barrel", 2,
+                   "West Texas Intermediate spot price at Cushing, Oklahoma, US dollars a barrel (EIA, via FRED)."),
+}
+
+
+def fred_points(text: str) -> dict[date, float]:
+    """A fredgraph.csv file: a date column, then the value ("." or blank where none)."""
+    out = {}
+    for r in csv.reader(io.StringIO(text)):
+        if len(r) < 2:
+            continue
+        d, v = parse_day(r[0]), num(r[1])
+        if d and v is not None:
+            out[d] = v
+    return out
+
+
+class FredMarkets(Connector):
+    source_id = "fred_markets"
+    switch = "markets_daily"
+    fetch_every_days = 1
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return fetched_at.strftime("%Y-%m-%d")
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        return None
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        got, failed = [], []
+        for sid in MARKETS:
+            try:
+                self.get(FRED_URL.format(id=sid), raw_dir / f"{sid}.csv")
+                got.append(sid)
+            except ConnectorError as exc:
+                failed.append(f"{sid} ({exc})")
+            time.sleep(0.5)
+        if not got:
+            raise ConnectorError("fred_markets: no series downloaded from FRED: " + "; ".join(failed[:3]))
+        if failed:
+            log.warning("fred_markets: %d series not downloaded: %s", len(failed), "; ".join(failed))
+        return f"FRED {len(got)} series"
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        rows, listed = DatedRows(), []
+        for sid, (ent, ind, name, unit, dec, desc) in MARKETS.items():
+            p = raw_dir / f"{sid}.csv"
+            if not p.exists():
+                continue
+            pts = fred_points(p.read_text(encoding="utf-8-sig", errors="replace"))
+            for d, v in pts.items():
+                rows.add("iso3", ent, ind, d, v)
+            if pts:
+                listed.append(indicator(ind, name, desc, unit, "finance", self.source_id, sid, decimals=dec,
+                                        default_on=False, frequency="D", notes=f"FRED series {sid}."))
+        if not rows:
+            raise ConnectorError(f"fred_markets: no values read from {raw_dir}")
+        self.listed_indicators = listed
+        return rows.stage(con, self.source_id, vintage)
 
 
 class GIEStorage(Connector):

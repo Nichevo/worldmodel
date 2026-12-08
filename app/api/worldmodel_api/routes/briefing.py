@@ -351,6 +351,23 @@ def _query_alerts() -> list[dict]:
         return []
 
 
+def _figure_alerts() -> list[dict]:
+    """Economic figures you asked to hear about (the bell on the release calendar) with a new period this week."""
+    try:
+        from worldmodel_api import econ_links
+        out = []
+        for a in econ_links.alert_news(rows):
+            unit = "%" if a["unit"].startswith("%") else (" " + a["unit"] if a["unit"] else "")
+            was = f", was {a['previous']:.4g}{unit}" if a.get("previous") is not None else ""
+            out.append(briefing.card("feed", f"figure:{a['entity']}:{a['figure']}:{a['period']}",
+                                     f"{a['name']}: {a['label'].lower()} {a['value']:.4g}{unit} ({a['period']}){was}",
+                                     source="Your figure alerts", href=f"/entity/{a['entity']}#economy-now",
+                                     entities=[a["entity"]], tone="neutral", group="query"))
+        return out
+    except Exception:  # noqa: BLE001 - never stops the Briefing
+        return []
+
+
 def _advisory_cards(since: str, keys: list[str], names: dict | None, entity: str | None = None) -> list[dict]:
     """Travel advisory level changes since a day; never stops the Briefing."""
     try:
@@ -386,7 +403,7 @@ def briefing_page(days: int | None = Query(None, ge=1, le=90)):
         "days": days, "since": lo, "build_id": _build_id(), "crisiswatch_month": month, "key_countries": keys, "names": names,
         "news_due": bool(s.get("news_on", True)) and news.is_due(s),
         "lanes": {
-            "happening": [*_query_alerts(), *briefing.crisiswatch_cards(cw, month, keys), *briefing.watch_cards(_watch(lo, hi)),
+            "happening": [*_query_alerts(), *_figure_alerts(), *briefing.crisiswatch_cards(cw, month, keys), *briefing.watch_cards(_watch(lo, hi)),
                           *adv, *briefing.event_cards(_starting(lo, hi)), *briefing.news_cards(news.items(), lo, 8), *p_happening],
             "found": briefing.find_cards(finds, 8),
             "due": [*briefing.event_cards(due, due=True)[:20], *p_due],

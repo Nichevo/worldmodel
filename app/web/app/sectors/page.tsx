@@ -7,6 +7,7 @@ import CardAsk from "@/components/CardAsk";
 import CommodityPrices from "@/components/CommodityPrices";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import MarketsBoard from "@/components/MarketsBoard";
 import Help from "@/components/Help";
 import SectorCompare from "@/components/SectorCompare";
 import SectorFindResults from "@/components/SectorFind";
@@ -204,8 +205,8 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
   );
 }
 
-type Tab = "overview" | "sectors" | "leaders" | "prices" | "country" | "compare";
-const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["prices", "Commodity prices"], ["country", "By country"], ["compare", "Compare"]];
+type Tab = "overview" | "sectors" | "leaders" | "prices" | "markets" | "country" | "compare";
+const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["prices", "Commodity prices"], ["markets", "Markets"], ["country", "By country"], ["compare", "Compare"]];
 
 function SectorsPage() {
   const router = useRouter();
@@ -221,7 +222,7 @@ function SectorsPage() {
   const url = (t: Tab, c: string, i: string[], g?: string) =>
     t === "country" ? `/sectors?tab=country&country=${c}` : t === "prices" ? `/sectors?tab=prices${i.length ? `&ids=${i.join(",")}` : ""}`
       : t === "sectors" ? `/sectors?tab=sectors${g ? `&group=${g}` : ""}` : t === "compare" ? "/sectors?tab=compare"
-      : t === "leaders" ? "/sectors?tab=leaders" : "/sectors";
+      : t === "leaders" ? "/sectors?tab=leaders" : t === "markets" ? "/sectors?tab=markets" : "/sectors";
   const go = (t: Tab, c = country, i = ids, g?: string) => {
     setTab(t);
     setCountry(c);
@@ -243,6 +244,7 @@ function SectorsPage() {
       {tab === "overview" ? <SectorsOverview list={list} openPrices={(i) => go("prices", country, i)} openGroup={(g) => go("sectors", country, ids, g)} />
         : tab === "sectors" ? <SectorsList list={list} focus={focus} />
         : tab === "prices" ? <CommodityPrices ids={ids} setIds={(i) => { setIdsState(i); router.replace(url("prices", country, i), { scroll: false }); }} />
+        : tab === "markets" ? <MarketsBoard />
         : tab === "compare" ? <SectorCompare />
         : tab === "leaders" ? <SectorLeaders />
         : <ByCountry country={country} setCountry={(c) => go("country", c)} />}

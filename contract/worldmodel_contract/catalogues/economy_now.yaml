@@ -74,3 +74,63 @@ sets:
   - {name: ASEAN, group: asean}
   - {name: Pacific, ids: [NZL, AUS, FJI, PNG, WSM, TON, SLB, VUT, KIR]}
   - {name: Every country, all: true}
+
+# The Markets tab (Sectors > Markets): rows in groups. Each row: label, entity, use (indicator ids
+# tried in order, daily first), invert: true to show 1 / value (a currency quoted in US dollars).
+markets:
+  - name: 10-year bond yields
+    note: "Daily for the US (Treasury, via FRED); monthly for the rest (OECD)."
+    change: pt
+    rows:
+      - {label: New Zealand, entity: NZL, use: [m_bond_10y]}
+      - {label: Australia, entity: AUS, use: [m_bond_10y]}
+      - {label: United Kingdom, entity: GBR, use: [m_bond_10y]}
+      - {label: United States, entity: USA, use: [mk_bond_10y_d, m_bond_10y]}
+      - {label: Germany, entity: DEU, use: [m_bond_10y]}
+      - {label: Japan, entity: JPN, use: [m_bond_10y]}
+      - {label: Canada, entity: CAN, use: [m_bond_10y]}
+  - name: Currencies
+    note: "Daily: ECB reference rates and the Fed's H.10."
+    change: pct
+    rows:
+      - {label: NZ dollar (US$ per NZ$), entity: NZL, use: [fx_usd_d], invert: true}
+      - {label: Australian dollar (US$ per A$), entity: AUS, use: [fx_usd_d], invert: true}
+      - {label: Pound (US$ per £), entity: GBR, use: [fx_usd_d], invert: true}
+      - {label: Euro (US$ per €), entity: eu, use: [fx_usd_d], invert: true}
+      - {label: Yen per US$, entity: JPN, use: [fx_usd_d]}
+      - {label: Yuan per US$, entity: CHN, use: [fx_usd_d]}
+      - {label: Canadian dollars per US$, entity: CAN, use: [fx_usd_d]}
+  - name: Share prices
+    note: "Daily: S&P 500, Nasdaq and Nikkei (FRED). Monthly share price indexes (OECD, 2015 = 100) for the rest."
+    change: pct
+    rows:
+      - {label: S&P 500, entity: USA, use: [mk_sp500]}
+      - {label: Nasdaq Composite, entity: USA, use: [mk_nasdaq]}
+      - {label: Nikkei 225, entity: JPN, use: [mk_nikkei]}
+      - {label: New Zealand (monthly), entity: NZL, use: [m_share_prices]}
+      - {label: Australia (monthly), entity: AUS, use: [m_share_prices]}
+      - {label: United Kingdom (monthly), entity: GBR, use: [m_share_prices]}
+      - {label: Germany (monthly), entity: DEU, use: [m_share_prices]}
+  - name: Commodities
+    note: "Daily: Brent and WTI oil (EIA, via FRED). Monthly: World Bank Pink Sheet."
+    change: pct
+    rows:
+      - {label: Brent oil, entity: world, use: [mk_brent, price_crude_oil]}
+      - {label: WTI oil, entity: world, use: [mk_wti]}
+      - {label: Natural gas, Europe, entity: world, use: [price_natural_gas_eu]}
+      - {label: Gold, entity: world, use: [price_gold]}
+      - {label: Copper, entity: world, use: [price_copper]}
+      - {label: Iron ore, entity: world, use: [price_iron_ore]}
+      - {label: Wheat, entity: world, use: [price_wheat]}
+      - {label: NZ dairy prices (ANZ index), entity: NZL, use: [anz_dairy]}
+
+# The Currencies page: the currencies offered as the base (what everything is priced in), the
+# "major" ones (a filter), and the commodity prices a currency's moves are checked against for
+# "Tied to" (World Bank Pink Sheet ids, without price_).
+currencies:
+  bases: [NZD, USD, AUD, EUR, GBP, JPY, CNY]
+  majors: [USD, EUR, JPY, GBP, CHF, CNY, CAD, AUD, NZD]
+  tie_to: [crude_oil, natural_gas_eu, coal_au, iron_ore, copper, aluminium, nickel, zinc, gold, silver, platinum,
+           wheat, maize, soybeans, palm_oil, sugar, coffee, cocoa, beef, logs, rubber, cotton, urea, potash]
+  tie_min: 0.3      # the smallest correlation of monthly changes worth naming
+  tie_months: 60    # over the last five years
