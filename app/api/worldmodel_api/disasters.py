@@ -31,6 +31,7 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
@@ -294,22 +295,30 @@ def gdacs_recent(days: int = 90, get: Get | None = None, now: float | None = Non
 GDACS_KIND = {"EQ": "Earthquake", "TC": "Tropical cyclone", "FL": "Flood", "VO": "Volcano", "WF": "Wildfire", "DR": "Drought"}
 
 
-def events(months: int = 6, get: Get | None = None) -> dict:
+def events(months: int = 6, get: Get | None = None, wait: float | None = None) -> dict:
     """GDACS orange and red events and Copernicus EMS activations together, newest first, each
-    EMS activation tied to its GDACS event where EMS names it."""
+    EMS activation tied to its GDACS event where EMS names it. wait: give up after this many
+    seconds on a source still being read (it goes on in the background and is kept for next time)."""
     notes, ems_rows, gd_rows = [], [], []
     # asked side by side: one slow source should not add its wait to the other's
-    with ThreadPoolExecutor(2) as pool:
-        ems = pool.submit(ems_list, months, get)
-        gd = pool.submit(gdacs_recent, min(365, months * 31), get)
-    try:
-        ems_rows = ems.result()["rows"]
-    except Exception as exc:  # noqa: BLE001
-        notes.append(f"Copernicus EMS could not be read ({exc}).")
-    try:
-        gd_rows = gd.result()["rows"]
-    except Exception as exc:  # noqa: BLE001
-        notes.append(f"GDACS could not be read ({exc}).")
+    pool = ThreadPoolExecutor(2)
+    ems = pool.submit(ems_list, months, get)
+    gd = pool.submit(gdacs_recent, min(365, months * 31), get)
+    pool.shutdown(wait=False)
+    end = None if wait is None else time.monotonic() + wait
+    for name, job in (("Copernicus EMS", ems), ("GDACS", gd)):
+        try:
+            got = job.result(None if end is None else max(0.0, end - time.monotonic()))["rows"]
+        except FutureTimeout:
+            notes.append(f"{name} is slow to answer; its events show once it has (try again in a minute).")
+            continue
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"{name} could not be read ({exc}).")
+            continue
+        if job is ems:
+            ems_rows = got
+        else:
+            gd_rows = got
     rows = []
     for g in gd_rows:
         rows.append({**g, "label": f"{GDACS_KIND.get(g['kind'], g['kind'])}: {g['name']}"})
@@ -575,12 +584,16 @@ def slicks(west: float, south: float, east: float, north: float, days: int = 60,
 
 
 # ----------------------------------------------------------------------------- the events layer
+# The map layer answers within this many seconds even when GDACS or Copernicus is slow.
+LAYER_WAIT = 15.0
+
+
 def events_layer(on: bool = True, months: int = 3) -> dict:
     """The Events list as map points: GDACS events and EMS activations."""
     empty = {"type": "FeatureCollection", "features": []}
     if not on:
         return {**empty, "note": "Disasters and events are switched off (Settings > Satellite)."}
-    got = events(months)
+    got = events(months, wait=LAYER_WAIT)
     feats = []
     for r in got["rows"]:
         if r.get("lon") is None:

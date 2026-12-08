@@ -234,3 +234,17 @@ def test_events_asks_both_sources_side_by_side(tmp_path, monkeypatch):
     got = disasters.events(3, slow)
     assert time.time() - t0 < 0.75 and len(seen) == 2
     assert len(got["notes"]) == 2 and got["rows"] == []
+
+
+def test_events_layer_does_not_wait_long_on_a_slow_source(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    for k in (disasters._GDACS, disasters._EMS_LIST):
+        monkeypatch.setattr(k, "failed", {})
+
+    def slow(url, params):
+        time.sleep(1.5)
+        return R(503)
+    t0 = time.time()
+    got = disasters.events(3, slow, wait=0.3)
+    assert time.time() - t0 < 1.0
+    assert got["rows"] == [] and all("slow to answer" in n for n in got["notes"])
