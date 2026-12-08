@@ -50,7 +50,6 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 
 from worldmodel_contract import crowd as crowd_terms
-from worldmodel_contract import disease as D
 from worldmodel_contract import local
 
 from worldmodel_api import forecast_scores as FS
@@ -691,18 +690,6 @@ def stamp() -> tuple:
         except OSError:
             out.append(0)
     return tuple(out)
-
-
-def fmt_value(c: dict) -> str:
-    """The call in a few words, for Ask AI and the CSV."""
-    v = c["value"]
-    if c["kind"] == "chance":
-        return f"{round(100 * v)}%"
-    if c["kind"] == "date":
-        return str(v)
-    d = c.get("decimals")
-    s = f"{v:,.{d}f}" if isinstance(d, int) else f"{v:,.3g}" if abs(v) < 1000 else f"{v:,.0f}"
-    return s + ("%" if c.get("unit") in ("%", "percent") else f" {c['unit']}" if c.get("unit") else "")
 
 
 def isfinite(v) -> bool:

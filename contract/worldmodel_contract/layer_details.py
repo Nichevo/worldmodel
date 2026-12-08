@@ -15,7 +15,7 @@ kind:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 SOURCE_ID = "map_layers"  # the source of the layers' indicators (worked out by the build)

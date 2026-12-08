@@ -443,7 +443,7 @@ def spread(line, n: int) -> list[tuple[float, float]]:
     total = sum(seg)
     if not total:
         return [(line[0][0], line[0][1])] * n
-    out, at, i, done = [], 0.0, 0, 0.0
+    out, i, done = [], 0, 0.0
     for k in range(n):
         want = total * k / (n - 1)
         while i < len(seg) - 1 and done + seg[i] < want:

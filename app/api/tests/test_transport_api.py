@@ -366,8 +366,6 @@ def test_opensky_credits_and_pacing(monkeypatch, tmp_path):
     assert live.credits([(160, -50, 180, -30)]) == 3
     assert live.credits([(-180, -90, 180, 90)]) == 4
     assert live.credits(live.boxes(170, -45, 190, -30)) == 6  # two boxes across the date line
-    from worldmodel_api.planestore import PlaneStore
-
 
 
 def test_planes_world_snapshot_yields_to_the_map(monkeypatch, tmp_path):

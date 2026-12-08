@@ -25,7 +25,6 @@ import time
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from statistics import mean
-from urllib.parse import quote
 
 import httpx
 from worldmodel_contract import local
@@ -454,7 +453,3 @@ def tomtom_tile(z: int, x: int, y: int) -> tuple[int, bytes, str]:
         return r.status_code, r.content, r.headers.get("content-type", "image/png")
     except Exception:  # noqa: BLE001
         return 502, b"", "text/plain"
-
-
-def quote_id(s: str) -> str:
-    return quote(s, safe="")

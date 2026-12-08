@@ -25,7 +25,7 @@ import json
 import logging
 import math
 import re
-from datetime import date, timedelta
+from datetime import date
 
 import duckdb
 import numpy as np

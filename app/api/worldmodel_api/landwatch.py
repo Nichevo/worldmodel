@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import os
 import threading
 import time
@@ -427,9 +426,3 @@ def linz_table(start: bool = False) -> dict:
                      "history": [{"day": r["day"], "total": r["total"]} for r in rs]})
     rows.sort(key=lambda r: -(r["total"] or 0))
     return {"rows": rows, "checked": data.get("checked"), "state": state, "has_key": bool(linz_key()), "attribution": LINZ_ATTRIBUTION}
-
-
-def dist_km(a: tuple[float, float], b: tuple[float, float]) -> float:
-    la1, la2 = math.radians(a[1]), math.radians(b[1])
-    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin(math.radians(b[0] - a[0]) / 2) ** 2
-    return 6371 * 2 * math.asin(math.sqrt(h))

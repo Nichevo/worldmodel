@@ -1,7 +1,6 @@
 """Maps: picture tiles saved on this PC, the Solar system downloads, and totals told in
 countries. Network calls are replaced."""
 
-import json
 
 import httpx
 import pytest
