@@ -64,7 +64,6 @@ import gzip
 import io
 import json
 import logging
-import math
 import re
 import time
 import zipfile

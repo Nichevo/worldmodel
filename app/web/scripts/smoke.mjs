@@ -37,6 +37,7 @@ const pageUrls = [...pages.map((p) => ({ url: `/${p}`, what: `page /${p}` })), {
 const IGNORE = [
   /Failed to load resource/i, // outside services and 404s the page handles
   /net::ERR_/i,
+  /has been blocked by CORS policy/i, // an outside tile server that briefly stopped sending its CORS header (Global Forest Watch, Dec 2026)
   /Download the React DevTools/i,
   /\[HMR\]/,
 ];

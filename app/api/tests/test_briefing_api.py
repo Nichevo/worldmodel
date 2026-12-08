@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from worldmodel_api import briefing, main, news
+from worldmodel_api import briefing, main
 from worldmodel_api.warehouse import SAMPLE, Warehouse
 from worldmodel_api import core
 

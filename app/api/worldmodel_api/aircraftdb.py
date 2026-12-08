@@ -167,13 +167,6 @@ def _block(key: int) -> tuple:
     return tuple(x for x in (("flag", best[2] if best[2] != "ZZ" else None), ("military", best[3])))
 
 
-def flag_of(icao24: str | None) -> str | None:
-    try:
-        return dict(_block(int(str(icao24 or ""), 16))).get("flag")
-    except ValueError:
-        return None
-
-
 # ----------------------------------------------------------------------------- airline logos
 LOGOS = ("https://raw.githubusercontent.com/Jxck-S/airline-logos/main/flightaware_logos/{}.png",
          "https://raw.githubusercontent.com/Jxck-S/airline-logos/main/radarbox_logos/{}.png")

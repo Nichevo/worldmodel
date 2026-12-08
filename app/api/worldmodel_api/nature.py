@@ -178,8 +178,6 @@ def tile_png(q: Q, build: str, period: str, scenario: str, z: int, x: int, y: in
 
 
 # ----------------------------------------------------------------------------- a country's zones and city twins
-def _scen_for(period: str, scenario: str) -> str:
-    return "historical" if int(period[:4]) <= 2020 else scenario
 
 
 def _cities(q: Q, min_pop: float, entity: str | None = None) -> list[dict]:

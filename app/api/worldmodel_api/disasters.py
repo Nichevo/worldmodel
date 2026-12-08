@@ -30,6 +30,8 @@ import math
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
@@ -103,22 +105,41 @@ def _json(url: str, params: dict | None = None, get: Get | None = None, timeout:
 class _Kept:
     """Answers kept on disk for a while, so pages open at once and sources are asked rarely."""
 
+    # After a failed ask with nothing kept to fall back on, wait this long before asking again, so a
+    # source that is down or slow does not hold every map move for its full timeout.
+    RETRY_AFTER = 300.0
+
     def __init__(self, name: str, keep: float) -> None:
         self.name, self.keep = name, keep
         self.lock = threading.Lock()
+        self.failed: dict[str, tuple[float, Exception]] = {}
 
-    def get(self, key: str, make: Callable[[], dict], now: float | None = None) -> dict:
-        now = now or time.time()
-        f = _dir() / f"{self.name}-{re.sub(r'[^A-Za-z0-9_.-]', '_', key)[:80]}.json"
+    def _fresh(self, f: Path, now: float) -> dict | None:
         if f.exists() and now - f.stat().st_mtime < self.keep:
             try:
                 return json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 pass
+        return None
+
+    def get(self, key: str, make: Callable[[], dict], now: float | None = None) -> dict:
+        now = now or time.time()
+        f = _dir() / f"{self.name}-{re.sub(r'[^A-Za-z0-9_.-]', '_', key)[:80]}.json"
+        got = self._fresh(f, now)
+        if got is not None:
+            return got
         with self.lock:
+            got = self._fresh(f, now)  # another request may have asked while this one waited
+            if got is not None:
+                return got
+            when, err = self.failed.get(key, (0.0, None))
+            if err is not None and not f.exists() and time.time() - when < self.RETRY_AFTER:
+                raise err
             try:
                 out = make()
+                self.failed.pop(key, None)
             except Exception as exc:  # noqa: BLE001 - an old answer is better than none
+                self.failed[key] = (time.time(), exc)
                 if f.exists():
                     try:
                         old = json.loads(f.read_text(encoding="utf-8"))
@@ -274,18 +295,30 @@ def gdacs_recent(days: int = 90, get: Get | None = None, now: float | None = Non
 GDACS_KIND = {"EQ": "Earthquake", "TC": "Tropical cyclone", "FL": "Flood", "VO": "Volcano", "WF": "Wildfire", "DR": "Drought"}
 
 
-def events(months: int = 6, get: Get | None = None) -> dict:
+def events(months: int = 6, get: Get | None = None, wait: float | None = None) -> dict:
     """GDACS orange and red events and Copernicus EMS activations together, newest first, each
-    EMS activation tied to its GDACS event where EMS names it."""
+    EMS activation tied to its GDACS event where EMS names it. wait: give up after this many
+    seconds on a source still being read (it goes on in the background and is kept for next time)."""
     notes, ems_rows, gd_rows = [], [], []
-    try:
-        ems_rows = ems_list(months, get)["rows"]
-    except Exception as exc:  # noqa: BLE001
-        notes.append(f"Copernicus EMS could not be read ({exc}).")
-    try:
-        gd_rows = gdacs_recent(min(365, months * 31), get)["rows"]
-    except Exception as exc:  # noqa: BLE001
-        notes.append(f"GDACS could not be read ({exc}).")
+    # asked side by side: one slow source should not add its wait to the other's
+    pool = ThreadPoolExecutor(2)
+    ems = pool.submit(ems_list, months, get)
+    gd = pool.submit(gdacs_recent, min(365, months * 31), get)
+    pool.shutdown(wait=False)
+    end = None if wait is None else time.monotonic() + wait
+    for name, job in (("Copernicus EMS", ems), ("GDACS", gd)):
+        try:
+            got = job.result(None if end is None else max(0.0, end - time.monotonic()))["rows"]
+        except FutureTimeout:
+            notes.append(f"{name} is slow to answer; its events show once it has (try again in a minute).")
+            continue
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"{name} could not be read ({exc}).")
+            continue
+        if job is ems:
+            ems_rows = got
+        else:
+            gd_rows = got
     rows = []
     for g in gd_rows:
         rows.append({**g, "label": f"{GDACS_KIND.get(g['kind'], g['kind'])}: {g['name']}"})
@@ -533,7 +566,6 @@ def slicks(west: float, south: float, east: float, north: float, days: int = 60,
         return {**empty, "note": "Oil slicks are switched off (Settings > Satellite)."}
     if (east - west) * (north - south) > 900:
         return {**empty, "note": "Zoom in to about a region (30 x 30 degrees or less) to see oil slicks."}
-    step = 1.0
     bx = [max(-180, math.floor(west)), max(-85, math.floor(south)), min(180, math.ceil(east)), min(85, math.ceil(north))]
     end = datetime.fromtimestamp(now or time.time(), UTC)
     start = end - timedelta(days=max(1, min(365, days)))
@@ -552,12 +584,16 @@ def slicks(west: float, south: float, east: float, north: float, days: int = 60,
 
 
 # ----------------------------------------------------------------------------- the events layer
+# The map layer answers within this many seconds even when GDACS or Copernicus is slow.
+LAYER_WAIT = 15.0
+
+
 def events_layer(on: bool = True, months: int = 3) -> dict:
     """The Events list as map points: GDACS events and EMS activations."""
     empty = {"type": "FeatureCollection", "features": []}
     if not on:
         return {**empty, "note": "Disasters and events are switched off (Settings > Satellite)."}
-    got = events(months)
+    got = events(months, wait=LAYER_WAIT)
     feats = []
     for r in got["rows"]:
         if r.get("lon") is None:

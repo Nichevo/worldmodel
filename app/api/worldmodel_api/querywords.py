@@ -614,7 +614,6 @@ def _year(t: str) -> int | None:
 def _span(toks: list[str], i: int) -> tuple[int | None, int | None, int] | None:
     """Years asked for, starting at token i: (first, last, tokens used)."""
     t = toks[i].lower()
-    nxt = toks[i + 1].lower().strip(",.") if i + 1 < len(toks) else ""
     if "-" in t and all(_year(x) for x in t.split("-", 1)):  # 1990-2020
         a, b = (_year(x) for x in t.split("-", 1))
         return a, b, 1

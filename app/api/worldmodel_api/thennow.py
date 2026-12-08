@@ -251,12 +251,6 @@ def dates(lon: float, lat: float) -> dict:
 
 
 # ----------------------------------------------------------------------------- the pair for AI
-def _source_year(src: str) -> int | None:
-    kind, _, rest = src.partition(":")
-    m = re.search(r"(19|20)\d{2}", rest)
-    if kind == "esri":
-        return date.today().year
-    return int(m.group(0)) if m else None
 
 
 def resolve(src: str, lon: float, lat: float, linz: list[dict] | None = None) -> tuple[str, str | None, str, str | None]:

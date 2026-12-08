@@ -2,7 +2,6 @@
 place, and area scans run against a stand-in for the local model."""
 
 import io
-import json
 
 import numpy as np
 import pytest
@@ -298,6 +297,7 @@ def test_routes(home, monkeypatch):
     r = c.get("/api/v1/spot/change/lc10/3/1/1?from=2017&to=2025")
     assert r.status_code == 200 and r.headers.get("x-tile-missing") == "1"
     assert c.get("/api/v1/spot/change/lc10/3/1/1?from=2025&to=2017").status_code == 422
+    assert c.get("/api/v1/spot/change-status/nope").status_code == 422  # an unknown source, not a crash
     assert c.get("/api/v1/spot/scans").json()["scans"] == []
     assert c.post("/api/v1/spot/summary", json={"kind": "land", "entity": "XXX"}).status_code == 422
     assert c.get("/api/v1/spot/here?lon=174.7&lat=-36.8").status_code == 503

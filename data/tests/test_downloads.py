@@ -1,7 +1,6 @@
 """Downloads that go wrong part way: a connection cut off mid-file, a site that leaves out
 its intermediate certificate."""
 
-from pathlib import Path
 
 import httpx
 import pytest

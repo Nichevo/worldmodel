@@ -195,19 +195,6 @@ def bounds(geom: dict) -> tuple[float, float, float, float] | None:
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def simplify_line(points: list, places: int = 3, keep_every: int = 1) -> list:
-    """Coordinates rounded, repeated points dropped, every `keep_every`th kept (ends always)."""
-    out = []
-    for i, p in enumerate(points):
-        q = [round(float(p[0]), places), round(float(p[1]), places)]
-        if out and q == out[-1]:
-            continue
-        if keep_every > 1 and 0 < i < len(points) - 1 and i % keep_every:
-            continue
-        out.append(q)
-    return out
-
-
 # ----------------------------------------------------------------------------- IMF PortWatch
 PORTWATCH = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services"
 PW_PAGE = 2000

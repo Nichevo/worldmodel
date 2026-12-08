@@ -21,7 +21,7 @@ from typing import Callable
 
 from worldmodel_contract import layer_details as layers
 from worldmodel_contract import openquery as spec_mod
-from worldmodel_contract.openquery import SpecError, key, parse_key
+from worldmodel_contract.openquery import SpecError, key
 from worldmodel_contract.schema import EVENT_KINDS
 
 from worldmodel_api import hazards, userdata

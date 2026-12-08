@@ -1,7 +1,6 @@
 """End to end on small fixtures: fetch, vintages, build, gates, swap, failure handling."""
 
 import gzip
-import shutil
 from pathlib import Path
 
 import duckdb
@@ -173,7 +172,9 @@ def test_build_logs_changes_disk_and_storage(home, monkeypatch):
     again = {s["source_id"]: s for s in log[1]["sources"]}["un_wpp"]
     assert again["added"] == again["changed"] == again["removed"] == 0
     assert log[1]["disk"]["builds"] > 0 and log[1]["checks"]["fail"] == 0
-    assert "## Storage" in (home.reports / f"{log[1]['build_id']}.md").read_text()
+    report = (home.reports / f"{log[1]['build_id']}.md").read_text()
+    assert "## Storage" in report
+    assert "build:timing" in report and "dbt models and tests" in report  # how long each step took
     assert [r["build_id"] for r in local.read_refresh_log(home.home)] == [r["build_id"] for r in log]
 
     # Nothing new since then: the build is skipped and the live one kept.
@@ -353,3 +354,16 @@ def test_series_a_source_stopped_publishing_is_carried_forward(tmp_path):
     rows = pq.read_table(new / "observations.parquet").to_pylist()
     assert {(r["indicator_id"], r["vintage"]) for r in rows} == {("test_sea", "v2"), ("test_land", "v2")}
     assert {i["id"] for i in json.loads((new / "indicators.json").read_text())} == {"test_sea", "test_land"}
+
+
+def test_prune_clears_files_left_by_stopped_builds(home):
+    from worldmodel_data.build import _prune
+
+    home.builds.mkdir(parents=True)
+    for name in ("20261124T034056Z.duckdb.tmp", "20261124T034056Z.duckdb.tmp.wal", "20261125T072353Z.duckdb.compact",
+                 "20261207T025606Z.duckdb", "20261208T060915Z.duckdb",
+                 "20261208T070000Z.duckdb.tmp"):  # a build running now, newer than the live one
+        (home.builds / name).write_bytes(b"x")
+    _prune(home)
+    assert sorted(p.name for p in home.builds.iterdir()) == ["20261207T025606Z.duckdb", "20261208T060915Z.duckdb",
+                                                              "20261208T070000Z.duckdb.tmp"]

@@ -3,7 +3,6 @@ Landsat timelapses, the aerial photo background and New Zealand aerial scans, al
 for the picture sites and the local model."""
 
 import io
-import json
 from datetime import date
 
 import httpx

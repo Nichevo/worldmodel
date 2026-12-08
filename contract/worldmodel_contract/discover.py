@@ -393,7 +393,6 @@ def opposite(p: Panel, names, better, keys: list[str], peers: dict[str, list[str
     The clearest pair for each key country and figure."""
     out = []
     last = len(p.years) - 1
-    y1 = p.years[last]
     for ind, a in p.data.items():
         m = p.meta[ind]
         # Figures stop a year or two before this one: end the window at the last year with enough countries.

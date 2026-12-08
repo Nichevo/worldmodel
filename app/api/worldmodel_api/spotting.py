@@ -160,6 +160,8 @@ def despeckle(c, need: int = CHANGE_MIN_PIXELS):
 
 
 def _years(src: str, y0: int, y1: int) -> tuple[int, int]:
+    if src not in CHANGE_SOURCES:
+        raise ValueError(f"no land change source {src!r} (one of {', '.join(CHANGE_SOURCES)})")
     lo, hi = CHANGE_SOURCES[src]["years"]
     y0, y1 = max(lo, min(hi, int(y0))), max(lo, min(hi, int(y1)))
     if y1 <= y0:
@@ -656,7 +658,6 @@ def square_picture(z: int, x: int, y: int, fetch: Fetch | None = None, set_id: s
 
 def _sea_share(jpeg: bytes) -> float:
     """How much of a satellite picture is open sea (dark blue), to skip squares with nothing to see."""
-    import numpy as np
 
     a = _rgba(jpeg)
     r, g, b = a[:, :, 0], a[:, :, 1], a[:, :, 2]

@@ -2,7 +2,6 @@
 rates and the Stats NZ regions. All from small sample files."""
 
 import json
-from datetime import date
 from pathlib import Path
 
 import duckdb

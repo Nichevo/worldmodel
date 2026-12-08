@@ -718,11 +718,6 @@ def mona_json_table(path: Path) -> list[list]:
     return [keys] + [[r.get(k) for k in keys] for r in recs if isinstance(r, dict)]
 
 
-def httpx_join(base: str, link: str) -> str:
-    from urllib.parse import urljoin
-    return urljoin(base, link)
-
-
 def programme_events(table: list[list], unmatched: set[str]) -> list[tuple]:
     start = next((i for i, r in enumerate(table[:15]) if {"country", "type"} <= set(_fields(r, MONA_FIELDS))
                   and ({"approval", "approval_year"} & set(_fields(r, MONA_FIELDS)))), None)

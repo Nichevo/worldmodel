@@ -1,7 +1,6 @@
 """Our estimates: years between surveys, a second source's change, group members filled.
 Sourced values always win, and the series view stays sourced only."""
 
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 

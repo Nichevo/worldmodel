@@ -368,7 +368,6 @@ def view(box) -> dict:
         for i in range(len(KIND_IDS) - 1, -1, -1):
             low[((bits >> i) & 1).astype(bool)] = i
         # classes: each piece's share inside the view
-        size = 2 * L.HALF / 2 ** ZOOM
         frac: dict[tuple[int, int], float] = {}
         for x in range(x0, x1 + 1):
             for y in range(y0, y1 + 1):

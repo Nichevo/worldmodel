@@ -489,7 +489,6 @@ def _run(settings: dict, names: Names, client: httpx.Client | None, today: date 
     try:
         st = state()
         on = [w for w in str(settings.get("news_sources") or "").split(",") if w in SOURCES]
-        got: list[dict] = []
         jobs = {
             "wikipedia": lambda: fetch_wikipedia(client, names, st, today),
             "feeds": lambda: fetch_feeds(client, names, str(settings.get("news_feeds") or "").split(",")),

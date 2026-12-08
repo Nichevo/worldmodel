@@ -14,6 +14,7 @@ import logging
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -94,6 +95,14 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
     report_path = paths.reports / f"{build_id}.md"
     compact = paths.builds / f"{build_id}.duckdb.compact"
     tmp.unlink(missing_ok=True)
+    took: dict[str, float] = {}
+    clock = [time.monotonic()]
+
+    def lap(step: str) -> None:
+        """How long each step took, for the report: builds grew from seconds to many minutes."""
+        now = time.monotonic()
+        took[step] = took.get(step, 0.0) + now - clock[0]
+        clock[0] = now
 
     try:
         con = duckdb.connect(str(tmp))
@@ -101,32 +110,39 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
             left_out = _load_sources(con, paths, manifests, cache)
         finally:
             con.close()
+        lap("sources")
 
         dbt_ok, checks = _run_dbt(tmp)
+        lap("dbt models and tests")
 
         con = duckdb.connect(str(tmp))
         try:
             if dbt_ok:  # the Python gates read tables dbt skips once a test fails
                 found = episodes.compute(con)
+                lap("episodes")
                 checks.append(gates.Check("episodes:computed", "episodes", "info",
                                           f"{found} recessions, booms, inflation spikes and debt surges worked out "
                                           "from the data (rules in episode_rules.yaml)"))
                 n_cities, matched, missed, examples = cities.compute(con)
+                lap("cities")
                 if n_cities or matched or missed:
                     checks.append(gates.Check("cities:matched", "cities", "info",
                                               f"{n_cities:,} cities; {matched:,} city figures matched to one"
                                               + (f"; {missed:,} places matched no city" if missed else ""), examples))
                 n_places, placed = cities.compute_places(con)
+                lap("places")
                 if n_places:
                     checks.append(gates.Check("places:matched", "places", "info",
                                               f"{n_places:,} metro systems, universities and companies; "
                                               f"{placed:,} matched to a city"))
                 n_long, n_pol, n_hev = history.compute(con)
+                lap("long history")
                 if n_long or n_pol or n_hev:
                     checks.append(gates.Check("history:loaded", "history", "info",
                                               f"Long history: {n_long:,} long-run figures, {n_pol:,} border shapes, "
                                               f"{n_hev:,} events far back"))
                 nat = nature_tables.compute(con)
+                lap("nature")
                 if any(nat.values()):
                     checks.append(gates.Check("nature:loaded", "nature", "info",
                                               f"Pollution and nature: {nat['zone_grids']} climate zone maps, "
@@ -135,6 +151,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"{nat['farm_grids']:,} crop and farm animal grid bands, "
                                               f"{nat['land_grids']:,} land cover grid bands"))
                 net = network_tables.compute(con)
+                lap("networks")
                 if any(net.values()):
                     checks.append(gates.Check("networks:loaded", "networks", "info",
                                               f"Transport and networks: {net['geo_features']:,} rivers, basins, waterways, "
@@ -150,22 +167,26 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                     con.execute(port_pressure.WEEKLY_DDL)
                     con.execute(port_pressure.IMPACTS_DDL)
                     pp = {}
+                lap("port pressure")
                 if any(pp.values()):
                     checks.append(gates.Check("port_pressure:computed", "networks", "info",
                                               f"Port pressure: {pp['traffic_weekly']:,} port and chokepoint weeks, "
                                               f"{pp['traffic_impacts']:,} event impacts"))
                 crw = crowd_tables.compute(con)
+                lap("crowd")
                 if any(crw.values()):
                     checks.append(gates.Check("crowd:loaded", "crowd", "info",
                                               f"Crowd forecasts: {crw['crowd_questions']:,} questions, {crw['crowd_points']:,} "
                                               f"saved chances, {crw['crowd_comments']:,} comments, {crw['crowd_mine']:,} of your "
                                               f"forecasts; {crw['conflict_forecasts']:,} ViEWS country months"))
                 pdt = crowd_tables.compute_pundits(con)
+                lap("pundits")
                 if any(pdt.values()):
                     checks.append(gates.Check("pundits:loaded", "crowd", "info",
                                               f"Pundits: {pdt['pundits']:,} forecasters, {pdt['pundit_calls']:,} calls "
                                               "from saved Prediction Archive pages"))
                 osn = osint_tables.compute(con)
+                lap("osint")
                 if any(osn.values()):
                     checks.append(gates.Check("osint:loaded", "osint", "info",
                                               f"OSINT detail: {osn['conflict_events']:,} located events, {osn['war_losses']:,} loss "
@@ -180,6 +201,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                     con.execute(port_causes.STRIKES_DDL)
                     con.execute(port_causes.WEEKS_DDL)
                     pc = {}
+                lap("port causes")
                 if any(pc.values()):
                     checks.append(gates.Check("port_causes:computed", "networks", "info",
                                               f"Port slowdowns: {pc['port_strikes']:,} port strikes ({pc['strike_impacts']:,} measured), "
@@ -190,6 +212,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                     log.warning("source agreement left out of this build: %s", exc)
                     con.execute(sureness.TABLE_DDL)
                     agree = {}
+                lap("how sure")
                 if any(agree.values()):
                     checks.append(gates.Check("sureness:computed", "sureness", "info",
                                               f"How sure: {sum(agree.values()):,} country-years with two or more sources; "
@@ -197,6 +220,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"{agree['disputed']:,} disputed, {agree['differ']:,} measured differently, "
                                               f"{agree['one']:,} only one independent source"))
                 lay = layer_tables.compute(con)
+                lap("map layer details")
                 if lay:
                     checks.append(gates.Check("layer_items:loaded", "map layers", "info",
                                               f"Map layer details: {sum(lay.values()):,} items in {len(lay)} layers "
@@ -204,6 +228,11 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                 checks += gates.run(con, previous=paths.current_build(), allow_shrink=allow_shrink,
                                     shrink_ok=left_out | accepted_shrinks(paths, manifests),
                                     stage_versions={m.source_id: m.stage_version for m in manifests})
+                lap("checks")
+            slow = sorted(((k, v) for k, v in took.items() if v >= 1), key=lambda kv: -kv[1])
+            checks.append(gates.Check("build:timing", "build", "info",
+                                      f"Took {sum(took.values()) / 60:.1f} min: "
+                                      + ", ".join(f"{k} {v:.0f} s" for k, v in slow) if slow else "Took under a second a step"))
             if cache.reused:
                 checks.append(gates.Check("build:reused", "build", "info",
                                           "Unchanged since the last build, so reused instead of worked out again: "
@@ -545,6 +574,18 @@ def _prune(paths: Paths) -> None:
             (old.with_suffix(".duckdb.wal")).unlink(missing_ok=True)
         except OSError:
             pass
+    # Half-made files from builds that were stopped (window closed, PC restarted) or whose file Windows
+    # still held at the end: nothing reads them, and each can be a few GB. Only those older than the
+    # newest live build, so a build running now is never touched.
+    if builds:
+        newest = builds[-1].name.split(".")[0]
+        for pattern in ("*.duckdb.tmp", "*.duckdb.tmp.wal", "*.duckdb.compact", "*.duckdb.compact.wal"):
+            for left in paths.builds.glob(pattern):
+                if left.name.split(".")[0] < newest:
+                    try:
+                        left.unlink()
+                    except OSError:
+                        pass
 
 
 def publish(paths: Paths, dest: Path) -> Path:

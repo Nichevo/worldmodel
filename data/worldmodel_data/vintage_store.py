@@ -458,6 +458,3 @@ class VintageStore:
             shutil.rmtree(self.paths.home / m.raw_dir, ignore_errors=True)
             shutil.rmtree(self.vintage_dir(source_id, m.vintage), ignore_errors=True)
         return len(old)
-
-    def discard_raw(self, raw_dir: Path) -> None:
-        shutil.rmtree(raw_dir, ignore_errors=True)

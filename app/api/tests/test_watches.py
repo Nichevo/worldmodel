@@ -202,3 +202,49 @@ def test_slicks():
                                                        "properties": {"id": 1, "machine_confidence": 0.6}}]}
     assert disasters.parse_slicks(gj)[0]["properties"]["confidence"] == "low"
     assert "Zoom in" in disasters.slicks(-180, -85, 180, 85)["note"]
+
+
+def test_a_source_that_failed_is_not_asked_again_at_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    kept, calls = disasters._Kept("test-down", 3600), []
+
+    def down():
+        calls.append(1)
+        raise RuntimeError("gdacs.org answered 503")
+    for _ in range(3):
+        with pytest.raises(RuntimeError, match="503"):
+            kept.get("k", down)
+    assert len(calls) == 1  # asked once; the next map moves get the same answer without waiting
+    kept.failed["k"] = (time.time() - kept.RETRY_AFTER - 1, kept.failed["k"][1])
+    assert kept.get("k", lambda: {"rows": [1]}) == {"rows": [1]}  # asked again once the wait is over
+    assert "k" not in kept.failed
+
+
+def test_events_asks_both_sources_side_by_side(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    for k in (disasters._GDACS, disasters._EMS_LIST):  # this test's failures stay in this test
+        monkeypatch.setattr(k, "failed", {})
+    seen = []
+
+    def slow(url, params):
+        seen.append(url)
+        time.sleep(0.4)
+        return R(503)
+    t0 = time.time()
+    got = disasters.events(3, slow)
+    assert time.time() - t0 < 0.75 and len(seen) == 2
+    assert len(got["notes"]) == 2 and got["rows"] == []
+
+
+def test_events_layer_does_not_wait_long_on_a_slow_source(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    for k in (disasters._GDACS, disasters._EMS_LIST):
+        monkeypatch.setattr(k, "failed", {})
+
+    def slow(url, params):
+        time.sleep(1.5)
+        return R(503)
+    t0 = time.time()
+    got = disasters.events(3, slow, wait=0.3)
+    assert time.time() - t0 < 1.0
+    assert got["rows"] == [] and all("slow to answer" in n for n in got["notes"])

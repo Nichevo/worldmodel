@@ -35,7 +35,7 @@ import numpy as np
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS
 from worldmodel_data.connectors.layers import collection, feature
-from worldmodel_data.connectors.networks import dp_line, lines_of, multiline
+from worldmodel_data.connectors.networks import dp_line, multiline
 from worldmodel_data.connectors.tabular import num
 from worldmodel_data.connectors.transport import stage_geo
 
