@@ -114,6 +114,15 @@ def test_water_tile():
     assert a[10, 10][3] > 200 and a[10, 200][3] == 0
     b = decode(spotting.water_tile(8, 1, 1, "all", fetch=fetch))
     assert b[10, 200][3] > 200
+    c = decode(spotting.water_tile(8, 1, 1, "all", fetch=fetch, classes="1"))  # only water that stayed
+    assert c[10, 10][3] == 0 and c[10, 200][3] > 200
+
+
+def test_water_looks_tile_set():
+    from worldmodel_api import tiles
+    assert tiles.upstream("waterlook", 7, 88, 46, "occurrence").endswith("/occurrence/7/88/46.png")
+    assert tiles.upstream("waterlook", 7, 88, 46, "nonsense").endswith("/occurrence/7/88/46.png")
+    assert set(tiles.SETS["waterlook"]["times"]) == set(sp.WATER_LOOKS)
 
 
 def test_area_summary_box():

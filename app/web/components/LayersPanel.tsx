@@ -29,6 +29,7 @@ import { setFightingWindow } from "@/lib/osint";
 import { CHANGE_LEGEND, changeLayer, spotLayer, waterTiles, WATER_LEGEND, type LayerPoint } from "@/lib/spotting";
 import { setLayersPinned, useDensity, useLayersPinned } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
+import { setSwipe, useSwipe } from "@/lib/swipe";
 import { showCameraWall, useCameraWall } from "@/lib/cameraWall";
 import { forecastFields, hasWaves, hasWeather, OPACITY as WX_OPACITY, useRadar, useWeatherStatus, useWeatherStep, weatherRasters, WX_LETTERS } from "@/lib/weather";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
@@ -390,8 +391,9 @@ export const PICTURE_OPACITY: Record<string, number> = {
 };
 
 // A slider per picture layer that is on: how solid it is over the map, 0 (gone) to 100%.
-function PictureFades({ layers }: { layers: LayerDef[] }) {
+function PictureFades({ layers, panel }: { layers: LayerDef[]; panel: string }) {
   const s = useSettings();
+  const swipe = useSwipe(panel);
   const fades = s.map_layer_opacity ?? {};
   const pics = layers.filter((m) => m.letter in PICTURE_OPACITY);
   if (!pics.length) return null;
@@ -417,6 +419,21 @@ function PictureFades({ layers }: { layers: LayerDef[] }) {
         );
       })}
       <p className="caption">Lower to see the map or satellite picture underneath. Kept for next time.</p>
+      {pics.length >= 2 && (() => {
+        const on = !!swipe && pics.some((m) => m.letter === swipe.left) && pics.some((m) => m.letter === swipe.right);
+        const left = on ? swipe!.left : pics[0].letter, right = on ? swipe!.right : pics[1].letter;
+        const pick = (v: string, side: "left" | "right") => setSwipe(panel, side === "left" ? { left: v, right: v === right ? left : right } : { left: v === left ? right : left, right: v });
+        const choose = (v: string, side: "left" | "right") => (
+          <select value={v} onChange={(e) => pick(e.target.value, side)} aria-label={side === "left" ? "Left of the handle" : "Right of the handle"}>
+            {pics.map((m) => <option key={m.letter} value={m.letter}>{m.label}</option>)}</select>);
+        return (
+          <div className="small lp-swipe">
+            <label><input type="checkbox" checked={on} onChange={(e) => setSwipe(panel, e.target.checked ? { left, right } : null)} /> Swipe two of these</label>
+            {on && <div className="row small" style={{ gap: 4, flexWrap: "wrap", marginTop: 4 }}>Left {choose(left, "left")} Right {choose(right, "right")}</div>}
+            {on && <p className="caption">Drag the white handle on the map. The right side shows only its picture over the map look; country colours and other layers stay on the left.</p>}
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -766,7 +783,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             )}
           </div>
 
-          <PictureFades layers={onNow} />
+          <PictureFades layers={onNow} panel={panel.id} />
 
           {timedOn && (
             <Fold title={`Time window: ${from} to ${to}`}>
