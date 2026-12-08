@@ -1,5 +1,6 @@
 "use client";
 
+import { EST_TAG, estimateHatchImage } from "@/lib/estimates";
 import * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, SymbolLayerSpecification } from "maplibre-gl";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
@@ -557,6 +558,11 @@ export default function WorldMap({
       geo.current = await countryShapes();
       m.addSource("countries", { type: "geojson", data: geo.current!, promoteId: "iso3" });
       m.addLayer({ id: "fill", type: "fill", source: "countries", paint: { "fill-color": cssVar("--no-data") } });
+      // Our estimates (status I): hatching over the colour (lib/estimates.ts).
+      const hatch = estimateHatchImage();
+      if (hatch && !m.hasImage("est-hatch")) m.addImage("est-hatch", hatch, { pixelRatio: 2 });
+      if (hatch) m.addLayer({ id: "fill-est", type: "fill", source: "countries", filter: ["==", ["get", "status"], "I"],
+        paint: { "fill-pattern": "est-hatch" } });
       m.addLayer({
         id: "line", type: "line", source: "countries",
         paint: { "line-color": cssVar("--surface"), "line-width": 0.45 },
@@ -761,7 +767,7 @@ export default function WorldMap({
       const sp = sparkRef.current;
       const line = sp && sp.rows[p.iso3] ? sparklineSvg(sp.years, sp.rows[p.iso3], sp.upTo, cssVar("--series-1")) : "";
       popup.setLngLat(e.lngLat)
-        .setHTML(`<b>${p.name}</b><br/>${p.label ?? "no data"}${p.status === "P" ? " (projection)" : ""}${line}`
+        .setHTML(`<b>${p.name}</b><br/>${p.status === "I" ? "≈ " : ""}${p.label ?? "no data"}${p.status === "P" ? " (projection)" : ""}${p.status === "I" ? ` ${EST_TAG}` : ""}${line}`
           + (outlineText.current.get(p.iso3) ? `<br/>${outlineText.current.get(p.iso3)}` : ""))
         .addTo(m);
     });

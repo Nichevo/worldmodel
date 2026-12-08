@@ -16,7 +16,7 @@ from worldmodel_contract import catalogue, columns, local
 from worldmodel_contract.schema import TABLES
 
 # Tables that describe the sources rather than hold their data, and views of other tables.
-SKIP = {"indicator_sources", "sources", "vintages", "series", "aggregates"}
+SKIP = {"indicator_sources", "sources", "vintages", "series", "series_filled", "aggregates", "estimates"}
 EXAMPLES = 5
 
 

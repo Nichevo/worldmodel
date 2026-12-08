@@ -85,11 +85,13 @@ export type SeriesRow = {
   indicator_id: string;
   period: string;
   value: number;
-  status: "E" | "P";
+  status: "E" | "P" | "I"; // E as published, P the source's projection, I our estimate (lib/estimates.ts)
   source_id: string;
   vintage: string;
   is_aggregate: boolean;
   coverage: number | null;
+  how?: string | null; // our estimates: how it was made
+  members_estimated?: number | null; // group figures: members filled with our estimates
 };
 
 export type ProfileRow = {
@@ -307,6 +309,7 @@ export type Settings = {
   history_retention_days: number;
   problem_banner: boolean;
   events_on_charts: boolean;
+  show_estimates: boolean; // our estimates where a source has none (lib/estimates.ts); off: sourced values only
   projections_on_charts: boolean; // projected years (dashed) on charts
   year_strips: boolean; // indicator drop-downs show each indicator's years (history, forecasts)
   sure_marks: "disagree" | "all" | "off"; // "how sure" marks beside figures (off hides dots, chart bands, table column and filter)

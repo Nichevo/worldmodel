@@ -62,7 +62,7 @@ export function cellText(c: TableColumn, v: Cell | undefined, withYear = true): 
   if (v === undefined) return "–";
   const unit = c.unit === "points" ? "" : c.unit;
   const sign = c.change && v.value > 0 ? "+" : "";
-  return `${sign}${formatValue(v.value, unit, c.decimals)}${c.change && c.unit === "points" ? " pts" : ""}${v.status === "P" ? " *" : ""}${withYear && v.year ? ` (${v.year})` : ""}`;
+  return `${v.status === "I" ? "≈ " : ""}${sign}${formatValue(v.value, unit, c.decimals)}${c.change && c.unit === "points" ? " pts" : ""}${v.status === "P" ? " *" : ""}${v.status === "I" ? " est." : ""}${withYear && v.year ? ` (${v.year})` : ""}`;
 }
 
 // Where each figure stands in its column, 0 (lowest) to 1 (highest), for tinting.

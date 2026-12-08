@@ -21,7 +21,7 @@ NOTES: dict[str, tuple[str, str]] = {
     "breakdown": ("Part of the whole it is for (sex, age band, sector); empty for the total", ""),
     "variant": ("central, or a projection's low and high variant or forecast band", ""),
     "value": ("The figure itself", "the indicator's unit"),
-    "status": ("E observed or estimated by the source, P its projection", ""),
+    "status": ("E observed or estimated by the source, P its projection, I our estimate where the source has none", ""),
     "name": ("Name as the source writes it", ""),
     "title": ("Short name shown in lists and on charts", ""),
     "description": ("Longer description", ""),

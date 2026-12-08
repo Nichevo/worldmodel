@@ -52,8 +52,12 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   }, [indicator.indicator_id, ids, start, end]);
 
   // Projected years (UN population projections and the like) can be left off.
-  const rows = useMemo(() => (allRows && !settings.projections_on_charts ? allRows.filter((r) => r.status !== "P") : allRows),
-    [allRows, settings.projections_on_charts]);
+  // Our estimates (status I) can be left off this chart alone (all charts: Settings > Look of charts).
+  const [showEst, setShowEst] = useState(true);
+  const hasEstimates = (allRows ?? []).some((r) => r.status === "I");
+  const rows = useMemo(() => (allRows
+    ? allRows.filter((r) => (settings.projections_on_charts || r.status !== "P") && (showEst || r.status !== "I"))
+    : allRows), [allRows, settings.projections_on_charts, showEst]);
   const ys = (rows ?? []).map((r) => +r.period);
   const years: [number, number] | null = ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
   const lo = years?.[0], hi = years ? years[1] + 1 : undefined;
@@ -108,7 +112,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
 
   const vintages = [...new Set((rows ?? []).map((r) => `${SOURCE_LABEL[r.source_id] ?? r.source_id} ${r.vintage}`))];
   const hasProjection = (rows ?? []).some((r) => r.status === "P");
-  const agg = (rows ?? []).filter((r) => r.is_aggregate && r.status === "E");
+  const agg = (rows ?? []).filter((r) => r.is_aggregate && r.status !== "P");
   const lastAgg = agg[agg.length - 1];
 
   // The public API address of these figures (Settings > API access); says so when the API is off.
@@ -162,8 +166,15 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
           {forecastOn && forecasts ? ` ${forecastCaption(forecasts, entities, settings.forecast_ranges)}` : ""}
           {forecastOn && !forecasts ? " Working out the forecast…" : ""}
           {preds.length ? " Diamonds are predictions in your log." : ""}
+          {hasEstimates && showEst ? (kind === "bar" ? " Hatched bars are our estimates" : " Dotted stretches with hollow dots are our estimates")
+            + " where the source has no figure; hover one for how it was made." : ""}
+          {hasEstimates && (
+            <label className="small" style={{ marginLeft: 6, whiteSpace: "nowrap" }} title="Show or hide our estimates on this chart">
+              <input type="checkbox" checked={showEst} onChange={(e) => setShowEst(e.target.checked)} /> our estimates
+            </label>
+          )}
           {lastAgg && lastAgg.coverage !== null
-            ? ` Built from member countries; ${Math.round(lastAgg.coverage * 100)}% of the group's population reported in ${lastAgg.period}.`
+            ? ` Built from member countries; ${Math.round(lastAgg.coverage * 100)}% of the group's population ${lastAgg.members_estimated ? `counted in ${lastAgg.period}, ${lastAgg.members_estimated} member${lastAgg.members_estimated === 1 ? "" : "s"} filled with our estimates` : `reported in ${lastAgg.period}`}.`
             : ""}
         </p>
       )}

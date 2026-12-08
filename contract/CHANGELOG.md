@@ -3,6 +3,22 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.24.0 (2026-12-08)
+
+- Our estimates: new status `I` (schema.STATUS_OURS) for values the build works out itself where the
+  first-ranked source has none. Rules and limits in the new module `estimates.py`.
+- New table `estimates`: countries' missing yearly values filled between two sourced years (method
+  `between`, at most 10 years apart) or from a second source's change (method `second_source`), with the
+  years, values and source each came from.
+- New view `series_filled`: `series` plus our estimates and group figures with members filled. Both views
+  gain `members_estimated` and `how` (a sentence saying how an estimate was made; empty in `series`).
+  `series` itself stays sourced values only.
+- `aggregates` gains `members_estimated`, `value_sourced`, `status_sourced`, `coverage_sourced` and
+  `members_sourced`: `value` now counts members' estimates too (their own, or their latest value carried up
+  to 3 years), the `*_sourced` columns do not.
+- Indicators with no aggregation rule get one for group figures when their unit says how: shares of GDP
+  are averaged by GDP, per-person figures by people (`estimates.group_rule`).
+
 ## 1.23.0, catalogue addition (2026-12-08, no schema change)
 
 - New catalogue `connections.yaml` (read by `catalogue.connections()`): the app's forecast models with

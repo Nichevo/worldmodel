@@ -89,6 +89,14 @@ class Warehouse:
                 self._opened = o = self._open(path)
             return o
 
+    def has_filled(self) -> bool:
+        """Whether the live build has series_filled (our estimates; schema 1.24.0 and later)."""
+        o = self.current()
+        if "has_filled" not in o.meta:
+            o.meta["has_filled"] = "1" if o.con.execute(
+                "SELECT count(*) FROM information_schema.tables WHERE table_name = 'series_filled'").fetchone()[0] else ""
+        return bool(o.meta["has_filled"])
+
     def cursor(self) -> duckdb.DuckDBPyConnection:
         """A cursor per request: DuckDB connections are not safe to share across threads."""
         return self.current().con.cursor()

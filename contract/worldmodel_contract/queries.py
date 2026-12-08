@@ -37,7 +37,8 @@ class SeriesQuery:
 
 def series_sql(q: SeriesQuery) -> tuple[str, list]:
     """Rows of entity_id, indicator_id, period, period_start, freq, breakdown, variant,
-    source_id, vintage, value, status, is_aggregate, coverage."""
+    source_id, vintage, value, status, is_aggregate, coverage, how, members_estimated. status is E (as
+    published, including the source's own estimates), P (the source's projection) or I (our estimate)."""
     params: list = []
     where = ["s.indicator_id = ?"]
     params.append(q.indicator_id)
@@ -78,23 +79,24 @@ def series_sql(q: SeriesQuery) -> tuple[str, list]:
         where.append(f"s.variant IN ({', '.join('?' * len(variants))})")
         params.extend(variants)
     if not q.projections:
-        where.append("s.status = 'E'")
+        where.append("s.status <> 'P'")
 
     if derived:
         sub, sub_params = sector_measures.measure_sql(q.indicator_id)
         table = f"({sub}) s"
         params = sub_params + params
-        extra = "s.is_aggregate, s.coverage"
+        extra = "s.is_aggregate, s.coverage, NULL::VARCHAR AS how, NULL::INTEGER AS members_estimated"
     elif q.as_of is None:
         table = "series s"
-        extra = "s.is_aggregate, s.coverage"
+        # how / members_estimated: our estimates (status I) say how they were made (absent before 1.24.0)
+        extra = "s.is_aggregate, s.coverage, s.how, s.members_estimated"
     else:
         # Latest vintage retrieved on or before as_of, per source. Aggregates are
         # not stored per vintage, so a point-in-time query returns published values only.
         table = ("observations s JOIN (SELECT source_id, arg_max(vintage, retrieved_at) AS vintage FROM vintages "
                  "WHERE retrieved_at <= ? GROUP BY source_id) v ON v.source_id = s.source_id AND v.vintage = s.vintage")
         params.insert(0, q.as_of)
-        extra = "false AS is_aggregate, NULL::DOUBLE AS coverage"
+        extra = "false AS is_aggregate, NULL::DOUBLE AS coverage, NULL::VARCHAR AS how, NULL::INTEGER AS members_estimated"
 
     sql = (f"SELECT s.entity_id, s.indicator_id, {period_label('s.')} AS period, "
            f"s.period_start, s.freq, s.breakdown, s.variant, s.source_id, s.vintage, s.value, s.status, {extra} "

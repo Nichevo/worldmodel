@@ -102,7 +102,7 @@ def map_values(indicator: str, year: int, source: str | None = None,
     countries = {r["entity_id"] for r in rows("SELECT entity_id FROM entities WHERE type = 'country'")}
     if not back:
         return {"indicator": indicator, "year": year,
-                "rows": [{"entity_id": r["entity_id"], "value": r["value"], "status": r["status"]}
+                "rows": [{"entity_id": r["entity_id"], "value": r["value"], "status": r["status"], "how": r.get("how")}
                          for r in data if r["entity_id"] in countries]}
     best: dict[str, dict] = {}
     for r in data:
@@ -110,7 +110,8 @@ def map_values(indicator: str, year: int, source: str | None = None,
             continue
         y = int(r["period"][:4])
         if r["entity_id"] not in best or y > best[r["entity_id"]]["year"]:
-            best[r["entity_id"]] = {"entity_id": r["entity_id"], "value": r["value"], "status": r["status"], "year": y}
+            best[r["entity_id"]] = {"entity_id": r["entity_id"], "value": r["value"], "status": r["status"], "year": y,
+                                    "how": r.get("how")}
     return {"indicator": indicator, "year": year, "back": back, "rows": list(best.values())}
 
 

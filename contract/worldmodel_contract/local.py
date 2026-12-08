@@ -60,6 +60,7 @@ SETTINGS: dict[str, object] = {
     "profile_cards_hidden": "",      # country page cards switched off (debt, housing, cities...)
     "profile_saved": {},             # named country page set-ups: name -> {charts, hidden}
     "profile_average": "",           # a group (oecd, g20, world...) whose average joins a country page's rate charts
+    "show_estimates": True,          # our estimates where a source has no value (marked: dotted line, hollow dot, hatching, ≈ est.); off shows sourced values only
     "projections_on_charts": True,   # years after the last estimate (UN projections and the like) on charts
     "year_strips": True,             # indicator drop-downs show each indicator's years: history, forecasts, how many countries
     "sure_marks": "disagree",        # "how sure" marks beside figures: "disagree" (only where sources disagree or the kind of number is disputed), "all" (also a green dot on solid figures) or "off"

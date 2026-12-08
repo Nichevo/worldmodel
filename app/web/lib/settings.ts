@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   history_retention_days: 0,
   problem_banner: true,
   events_on_charts: true,
+  show_estimates: true,
   projections_on_charts: true,
   year_strips: true,
   sure_marks: "disagree",

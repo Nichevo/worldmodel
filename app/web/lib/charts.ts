@@ -1,11 +1,13 @@
-// ECharts option builders. Estimates are solid; the source's projections are
-// dashed (lines) or faded (bars), so forecasts never pass for data.
+// ECharts option builders. Sourced values are solid; the source's projections are
+// dashed (lines) or faded (bars), so forecasts never pass for data; our estimates
+// (status I) are dotted with hollow dots (lines) or hatched (bars): see lib/estimates.ts.
 
 import type { EChartsOption, SeriesOption } from "echarts";
 import type { SeriesRow } from "@/lib/api";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { compact, formatValue } from "@/lib/format";
 import { entityColors, look, shortValue } from "@/lib/look";
+import { EST_DOTS, estimatePattern, estimateRuns, EST_TAG } from "@/lib/estimates";
 
 export type Named = { id: string; name: string };
 
@@ -45,27 +47,39 @@ function yAxis(unit: string): EChartsOption["yAxis"] {
   };
 }
 
-function tooltipFormatter(labels: Map<string, string>, fmt: Map<string, (v: number) => string>) {
+function esc(t: string): string {
+  return t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+}
+
+function tooltipFormatter(labels: Map<string, string>, fmt: Map<string, (v: number) => string>, how?: Map<string, string>) {
   return (params: unknown) => {
     const list = (Array.isArray(params) ? params : [params]) as {
-      seriesId: string; seriesName: string; value: [number, number]; color: string;
+      seriesId: string; seriesName: string; value: [number, number | null]; color: string;
     }[];
     if (!list.length) return "";
     const year = list[0].value[0];
     const seen = new Set<string>();
+    const notes: string[] = [];
     const lines = list
       .filter((p) => {
         if (p.seriesId?.startsWith("sure-band")) return false; // the shaded range between sources
+        if (p.value?.[1] == null) return false; // a break in the solid line where our estimate stands
         if (seen.has(p.seriesName)) return false;
+        // our estimate's dotted line also holds the sourced years at its ends: those count as sourced
+        if (p.seriesId.endsWith(":I") && !how?.has(`${p.seriesName}|${year}`)) return false;
         seen.add(p.seriesName);
         return true;
       })
       .map((p) => {
         const proj = p.seriesId.endsWith(":P") ? " <span style='opacity:.7'>(projection)</span>" : "";
+        const ours = p.seriesId.endsWith(":I");
+        const v = fmt.get(p.seriesName)?.(p.value[1] as number) ?? p.value[1];
+        if (ours) notes.push(how?.get(`${p.seriesName}|${year}`) ?? "");
         return `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};margin-right:6px"></span>` +
-          `${labels.get(p.seriesName) ?? p.seriesName}: <b>${fmt.get(p.seriesName)?.(p.value[1]) ?? p.value[1]}</b>${proj}`;
+          `${labels.get(p.seriesName) ?? p.seriesName}: <b>${ours ? "≈ " : ""}${v}</b>${proj}${ours ? ` ${EST_TAG}` : ""}`;
       });
-    return [`<b>${year}</b>`, ...lines].join("<br/>");
+    const told = [...new Set(notes.filter(Boolean))];
+    return [`<b>${year}</b>`, ...lines, ...told.map((t) => `<span style='display:inline-block;max-width:320px;white-space:normal;opacity:.8;font-size:11px'>${esc(t)}</span>`)].join("<br/>");
   };
 }
 
@@ -107,13 +121,18 @@ export function linesOption(layers: Layer[], entities: Named[]): EChartsOption {
   let n = 0;
   let projFrom: number | null = null, lastYear = -Infinity;
   const ends: { key: string; text: string }[] = [];
+  const how = new Map<string, string>(); // "entity|indicator|year" -> how our estimate was made
   for (const [ei, e] of entities.entries()) {
     for (const l of layers) {
       const key = `${e.id}|${l.id}`;
       labels.set(key, multi ? (entities.length > 1 ? `${e.name} · ${l.name}` : l.name) : e.name);
       fmt.set(key, (v) => formatValue(v, l.unit, l.decimals));
       const pts = l.rows.filter((r) => r.entity_id === e.id);
-      const est = pts.filter((p) => p.status === "E").map((p) => [+p.period, p.value]);
+      const est = pts.filter((p) => p.status !== "P").map((p) => [+p.period, p.value]);
+      // Our estimates: a break in the solid line, drawn dotted with hollow dots in its own series.
+      const ours = estimateRuns(pts.filter((p) => p.status !== "P").map((p) => [+p.period, p.value, p.status === "I"] as [number, number, boolean]));
+      for (const p of pts) if (p.status === "I") how.set(`${key}|${+p.period}`, p.how || "Our estimate.");
+      const solid = ours.solid;
       const projRows = pts.filter((p) => p.status === "P");
       // Start the dashed line at the last estimate so the two parts join.
       const proj = projRows.length && est.length ? [est[est.length - 1], ...projRows.map((p) => [+p.period, p.value])]
@@ -129,7 +148,9 @@ export function linesOption(layers: Layer[], entities: Named[]): EChartsOption {
       const text = last ? `${labels.get(key)}  ${shortValue(last[1], l.unit, l.decimals)}` : "";
       const endLabel = { show: true, formatter: () => text, color, fontSize: 11, fontWeight: 600 as const, distance: 6 };
       const labelled = (isLast: boolean) => (look.endLabels && isLast && text ? { endLabel, labelLayout: { moveOverlap: "shiftY" as const } } : {});
-      series.push({ ...base, id: `${key}:E`, data: est, lineStyle: { width: 2 }, ...labelled(!proj.length) });
+      series.push({ ...base, id: `${key}:E`, data: solid, lineStyle: { width: 2 }, ...labelled(!proj.length) });
+      if (ours.dotted.length) series.push({ ...base, id: `${key}:I`, data: ours.dotted, showSymbol: true, z: 3,
+        lineStyle: { width: 2, type: EST_DOTS, cap: "round" as const }, itemStyle: { color, borderWidth: 1.8 } });
       if (proj.length) series.push({ ...base, id: `${key}:P`, data: proj, lineStyle: { width: 2, type: "dashed" }, ...labelled(true) });
       if (text) ends.push({ key, text });
     }
@@ -157,7 +178,7 @@ export function linesOption(layers: Layer[], entities: Named[]): EChartsOption {
     } : undefined,
     yAxis: (right ? [yAxis(units[0]), right] : yAxis(units[0])) as EChartsOption["yAxis"],
     series,
-    tooltip: { ...(chrome().tooltip as object), formatter: tooltipFormatter(labels, fmt) },
+    tooltip: { ...(chrome().tooltip as object), formatter: tooltipFormatter(labels, fmt, how) },
   };
 }
 
@@ -168,6 +189,7 @@ export function barOption(rows: SeriesRow[], entity: Named, unit: string, decima
   // estimate and the highest and lowest, so the numbers never crowd.
   const est = rows.filter((r) => r.status === "E");
   const few = rows.length <= 24;
+  const hatch = estimatePattern(color);
   const keyBars = new Set<SeriesRow>();
   if (est.length) {
     keyBars.add(est[est.length - 1]);
@@ -176,9 +198,11 @@ export function barOption(rows: SeriesRow[], entity: Named, unit: string, decima
   }
   const data = rows.map((r) => ({
     value: [+r.period, r.value],
-    itemStyle: { color, opacity: r.status === "P" ? 0.4 : 1, borderRadius: r.value >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3] },
+    itemStyle: r.status === "I"
+      ? { color: hatch, borderColor: color, borderWidth: 1, borderType: "dotted" as const, borderRadius: r.value >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3] }
+      : { color, opacity: r.status === "P" ? 0.4 : 1, borderRadius: r.value >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3] },
     label: { show: look.values && (few || keyBars.has(r)), position: r.value >= 0 ? "top" as const : "bottom" as const,
-      formatter: () => shortValue(r.value, unit, decimals), fontSize: 10, color: cssVar("--ink-2") },
+      formatter: () => (r.status === "I" ? "≈ " : "") + shortValue(r.value, unit, decimals), fontSize: 10, color: cssVar("--ink-2") },
   }));
   return {
     ...chrome(),
@@ -190,6 +214,8 @@ export function barOption(rows: SeriesRow[], entity: Named, unit: string, decima
       formatter: (params: unknown) => {
         const p = (Array.isArray(params) ? params[0] : params) as { value: [number, number]; dataIndex: number };
         const r = rows[p.dataIndex];
+        if (r?.status === "I") return `<b>${p.value[0]}</b><br/>${names.get(entity.id)}: <b>≈ ${formatValue(p.value[1], unit, decimals)}</b> ${EST_TAG}` +
+          `<br/><span style='display:inline-block;max-width:320px;white-space:normal;opacity:.8;font-size:11px'>${esc(r.how || "Our estimate.")}</span>`;
         return `<b>${p.value[0]}</b><br/>${names.get(entity.id)}: <b>${formatValue(p.value[1], unit, decimals)}</b>` +
           (r?.status === "P" ? " (projection)" : "");
       },
