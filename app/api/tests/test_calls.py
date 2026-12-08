@@ -84,10 +84,10 @@ def test_lanes_latest_call_and_weak_hidden():
     allc = [a, b, c, w]
     for x in allc:
         x.update(state="open", lane=C.lane(x["due"], TODAY), grade={"key": "weak" if x is w else "new"}, news=C.news(x))
-    got = C.coming(allc, place="key", keys=["NZL"], topic=None, who=None, hide_weak=True)
+    got = C.coming(allc, place="key", keys=["NZL"], topic=None, who=None, hide_weak=True, today=TODAY)
     lanes = {ln["key"]: [x["id"] for x in ln["calls"]] for ln in got["lanes"]}
     assert lanes["48h"] == ["x2"] and lanes["month"] == ["x3"] and lanes["later"] == [] and got["hidden_weak"] == 1
-    shown = C.coming(allc, place="all", keys=[], topic=None, who=None, hide_weak=False)
+    shown = C.coming(allc, place="all", keys=[], topic=None, who=None, hide_weak=False, today=TODAY)
     assert [x["id"] for x in shown["lanes"][3]["calls"]] == ["x4"]
 
 
@@ -203,3 +203,89 @@ def test_endpoints(client):
     e = client.get("/api/v1/calls/entity/AUS").json()
     assert "AU rate cut" in [c["question"] for c in e["calls"]] and any(c["src"] == "crowd" for c in e["calls"])
     assert client.get(f"/api/v1/calls/{snap['id']}/then").status_code == 200
+
+
+def _open(c: dict, grade: str = "new") -> dict:
+    c.update(state="open", lane=C.lane(c.get("due"), TODAY), grade={"key": grade}, news=C.news(c))
+    return c
+
+
+def crowd(i: int, value: float, title: str, week_ago=None, volume=1e6, **kw) -> dict:
+    c = {"id": f"c{i}", "src": "crowd", "family": "crowd", "measure": None, "group": "crowd:polymarket", "model": "crowd:polymarket",
+         "entity": "USA", "who_kind": "crowd", "who": "Polymarket", "question": title, "topic": "economics", "kind": "chance",
+         "value": value, "lo": None, "hi": None, "usual": None, "due": (TODAY + timedelta(days=20)).isoformat(),
+         "closes": (TODAY + timedelta(days=20)).isoformat(), "week_ago": week_ago, "volume": volume, "actual": None}
+    c.update(kw)
+    return _open(c)
+
+
+def test_one_card_per_series_with_the_later_weeks_folded_in():
+    flu = [_open(call(i, family="disease", measure="flu_pct_positive", group="disease:flu_pct_positive", model="disease",
+                      target=(TODAY + timedelta(weeks=h)).isoformat(), due=(TODAY + timedelta(weeks=h, days=3)).isoformat(),
+                      value=10.0 + h, usual=5.0)) for i, h in enumerate((1, 2, 4, 8))]
+    got = C.coming(flu, place="all", keys=[], topic=None, who=None, hide_weak=False, today=TODAY)
+    cards = [c for ln in got["lanes"] for c in ln["calls"]]
+    assert len(cards) == 1 and cards[0]["id"] == "x0" and [a["value"] for a in cards[0]["ahead"]] == [12.0, 14.0, 18.0]
+
+
+def test_models_take_turns_and_none_fills_a_lane():
+    soon = (TODAY + timedelta(days=10)).isoformat()
+    flu = [_open(call(i, family="disease", measure=f"m{i}", group=f"disease:m{i}", model="disease", due=soon, value=9.0,
+                      usual=2.0)) for i in range(8)]
+    fires = [_open(call(20 + i, family="fires", measure="modis_7d", group="fires:modis_7d", model="fires", entity=f"E{i}",
+                        due=soon, value=2.6)) for i in range(3)]
+    cr = [crowd(i, 0.4, f"Question {chr(65 + i)} happens?") for i in range(3)]
+    got = C.coming(flu + fires + cr, place="all", keys=[], topic=None, who=None, hide_weak=False, per_lane=6, today=TODAY)
+    month = next(ln for ln in got["lanes"] if ln["key"] == "month")["calls"]
+    models = [c.get("model") for c in month]
+    assert len(month) == 6 and models.count("disease") == 2 and models.count("fires") == 2 and models.count("crowd:polymarket") == 2
+
+
+def test_crowd_interest_ladders_and_sure_things():
+    moved = crowd(1, 0.83, "US x Iran ceasefire by December 31?", week_ago=0.70)
+    flat = crowd(2, 0.40, "Something else by December 31?", week_ago=0.40, volume=10)
+    assert C.interest(moved) > C.interest(flat)
+    ladder = [crowd(10 + n, v, f"Will {n} Fed rate cuts happen in 2026?") for n, v in ((0, 0.05), (1, 0.6), (2, 0.3), (3, 0.05))]
+    sure = crowd(20, 0.01, "Will Trump die in 2026?", week_ago=0.01)
+    sure_moved = crowd(21, 0.02, "Will X resign before 2027?", week_ago=0.12)
+    got = C.coming(ladder + [sure, sure_moved, moved], place="all", keys=[], topic=None, who=None, hide_weak=False, today=TODAY)
+    cards = {c["id"]: c for ln in got["lanes"] for c in ln["calls"]}
+    assert "c11" in cards and cards["c11"]["folded"] == 3 and not {"c10", "c12", "c13"} & set(cards)
+    assert "c20" not in cards and "c21" in cards and got["hidden_sure"] == 1
+    assert got["top"][0]["id"] in ("c1", "c11")
+
+
+def test_key_countries_keep_world_calls_and_a_few_from_elsewhere():
+    price = _open(call(1, family="price", measure="price_gold", group="price:all", model="price", entity="world",
+                       due=(TODAY + timedelta(days=40)).isoformat()))
+    quake = _open(call(2, family="aftershock", measure="M5|q1", group="aftershock:M5", model="aftershock", entity=None,
+                       kind="chance", value=0.8, usual=0.05, lo=None, hi=None, due=(TODAY + timedelta(days=3)).isoformat()))
+    fights = [_open(call(10 + i, family="fighting", measure="deaths", group="fighting:deaths", model="fighting", entity=f"C{i}",
+                         value=100.0 * (i + 1), usual=10.0, due=(TODAY + timedelta(days=20)).isoformat())) for i in range(5)]
+    got = C.coming([price, quake, *fights], place="key", keys=["NZL"], topic=None, who=None, hide_weak=False, today=TODAY)
+    ids = {c["id"] for ln in got["lanes"] for c in ln["calls"]}
+    assert {"x1", "x2"} <= ids and len(ids & {f"x{10 + i}" for i in range(5)}) == 3
+
+
+def test_worth_a_look_one_per_topic_and_model():
+    a = crowd(1, 0.5, "Fed cut in March?", week_ago=0.2)
+    b = crowd(2, 0.5, "Ceasefire by March?", week_ago=0.2, topic="geopolitics")
+    c = _open(call(3, family="disease", measure="flu", group="disease:flu", model="disease", topic="science", value=9.0, usual=2.0,
+                   due=(TODAY + timedelta(days=9)).isoformat()))
+    top = C.worth_a_look([a, b, dict(c, interest=C.interest(c))])
+    assert [t["topic"] for t in top] in (["economics", "science"], ["science", "economics"])
+
+
+def test_crowd_topics_from_title_words():
+    assert C.crowd_topic("Will the Fed’s lower bound reach 3.0% or lower before 2027?", "politics") == "economics"
+    assert C.crowd_topic("Will there be at least 7500 measles cases in the U.S. in 2026?", "climate") == "science"
+    assert C.crowd_topic("US x Iran Effective Ceasefire by December 31?", "politics") == "geopolitics"
+    assert C.crowd_topic("Who wins the Super Bowl?", "sports") == "other"
+
+
+def test_grades_against_the_better_plain_guess():
+    # beats "usual for the week" every time, but "same as last week" was nearer still: not a good record
+    cs = [call(i, family="disease", group="disease:flu", value=10.0, usual=2.0, bases={"usual": 2.0, "last": 11.0}, actual=11.5,
+               lo=None, hi=None) for i in range(25)]
+    g = C.grades(cs)["disease:flu"]
+    assert g["key"] == "weak" and g["skill"] < 0

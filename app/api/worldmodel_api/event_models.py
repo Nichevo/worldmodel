@@ -103,6 +103,19 @@ def monthly_deaths(q: Q) -> tuple[dict[str, dict[int, float]], int | None]:
         lo, hi = date.fromisoformat(str(lo)[:10]), date.fromisoformat(str(hi)[:10])
         last = hi.year * 12 + hi.month - 1 - (0 if (hi + timedelta(days=3)).month != hi.month else 1)
         cover[s] = (lo.year * 12 + lo.month - 1, last)
+    # A month inside a source's span may still be missing from it (UCDP's monthly candidate lists skip
+    # months now and then): such a month has far fewer events worldwide than usual and is left out,
+    # rather than read as a month of no deaths.
+    thin: dict[str, set[int]] = {s: set() for s in cover}
+    counts: dict[str, dict[int, int]] = defaultdict(dict)
+    for r in q("""SELECT CASE WHEN source_id = 'acled' THEN 'acled' ELSE 'ucdp' END AS s, strftime(day, '%Y-%m') AS m,
+                  count(*) AS n FROM conflict_events WHERE source_id IN ('acled', 'ucdp_ged', 'ucdp_candidate') GROUP BY 1, 2"""):
+        counts[r["s"]][mk(r["m"])] = int(r["n"] or 0)
+    for s, (lo, hi) in cover.items():
+        got = counts.get(s, {})
+        ns = sorted(got.get(k, 0) for k in range(max(lo, hi - 35), hi + 1))
+        usual = ns[len(ns) // 2] if ns else 0
+        thin[s] = {k for k in range(lo, hi + 1) if got.get(k, 0) < THIN_SHARE * usual}
     got = q(f"""SELECT entity_id AS e, strftime(day, '%Y-%m') AS m,
                 CASE WHEN source_id = 'acled' THEN 'acled' ELSE 'ucdp' END AS s, sum(coalesce(deaths, 0)) AS d
               FROM conflict_events WHERE entity_id IS NOT NULL AND source_id IN ('acled', 'ucdp_ged', 'ucdp_candidate')
@@ -118,7 +131,7 @@ def monthly_deaths(q: Q) -> tuple[dict[str, dict[int, float]], int | None]:
         start = max(first, min(by))
         series = {}
         for k in range(start, last + 1):
-            vals = [by.get(k, {}).get(s, 0.0) for s, (lo, hi) in cover.items() if lo <= k <= hi]
+            vals = [by.get(k, {}).get(s, 0.0) for s, (lo, hi) in cover.items() if lo <= k <= hi and k not in thin[s]]
             if vals:
                 series[k] = max(vals)
         out[e] = series
@@ -126,15 +139,18 @@ def monthly_deaths(q: Q) -> tuple[dict[str, dict[int, float]], int | None]:
 
 
 W_LAST, W_PREV, W_YEAR = 0.55, 0.2, 0.25
+THIN_SHARE = 0.3  # a month with under this share of a source's usual events worldwide is taken as missing from it
 
 
 def fighting_point(s: dict[int, float], o: int) -> float | None:
-    """The forecast for month o+1 from the months up to o, on a log scale (None without a year of figures)."""
+    """The forecast for month o+1 from the months up to o, on a log scale (None without last month or
+    without 8 of the year's months). A missing month before last counts as last month."""
     year = [s.get(k) for k in range(o - 11, o + 1)]
-    if any(v is None for v in year[-3:]) or sum(v is not None for v in year) < 9:
+    if year[-1] is None or sum(v is not None for v in year) < 8:
         return None
+    prev = year[-2] if year[-2] is not None else year[-1]
     lv = [math.log1p(v) for v in year if v is not None]
-    return W_LAST * math.log1p(year[-1]) + W_PREV * math.log1p(year[-2]) + W_YEAR * sum(lv) / len(lv)
+    return W_LAST * math.log1p(year[-1]) + W_PREV * math.log1p(prev) + W_YEAR * sum(lv) / len(lv)
 
 
 def _band(f: float) -> int:
@@ -201,7 +217,7 @@ def fighting_now(q: Q) -> list[dict]:
         lo, hi = rg[_band(f)]
         year = [s.get(k, 0) for k in range(last - 11, last + 1)]
         v = views.get((e, ym(last + 1)))
-        why = [f"Last month ({ym(last)}): {_fmt(s[last])} deaths", f"The month before: {_fmt(s.get(last - 1))}",
+        why = [f"Last month ({ym(last)}): {_fmt(s[last])} deaths", f"The month before: {_fmt(s.get(last - 1)) if s.get(last - 1) is not None else 'missing from the sources'}",
                f"Average of the last 12 months: {_fmt(sum(year) / 12)}"]
         if v is not None:
             why.append(f"ViEWS expects {_fmt(v)} (fighting involving a state)")

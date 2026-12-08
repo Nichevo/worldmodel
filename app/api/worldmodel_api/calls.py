@@ -44,6 +44,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -210,7 +211,8 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
                  "question": _question(family, about["label"], names.get(r["entity"], r["entity"]), r["target"], r["origin"], base),
                  "topic": about["topic"], "kind": "chance" if family in FS.ODDS else "number",
                  "value": r["value"], "lo": r["lo"], "hi": r["hi"], "unit": about.get("unit"), "decimals": about.get("decimals"),
-                 "usual": base.get(pick) if pick else None,
+                 "usual": base.get(pick) if pick else None, "model": family,
+                 "bases": {k: v for k, v in base.items() if k in USUAL_LABEL and isfinite(v)},
                  "usual_label": FAMILY_USUAL.get(family, {}).get(pick or "") or USUAL_LABEL.get(pick or "", ""),
                  "made": str(r["made_at"])[:10], "origin": r["origin"], "target": r["target"], "horizon": r["horizon"],
                  "due": due.isoformat() if due else None, "why": json.loads(r["why"]) if r.get("why") else [],
@@ -266,9 +268,32 @@ def log_calls(names: dict[str, str]) -> list[dict]:
              "lo": p.get("low"), "hi": p.get("high"), "unit": p.get("unit"), "window_days": p.get("window_days"),
              "usual": None, "usual_label": "", "made": p["made"], "due": p["due"], "why": [p["why"]] if p.get("why") else [],
              "href": p.get("link") or "/predictions?tab=log", "actual": o["actual"] if o else None,
+             "model": f"who:{p['who_kind']}:{p['who']}",
              "crowd_key": p.get("crowd_key")}
         out.append(settle(c) if c["value"] is not None else c)
     return out
+
+
+# Words in a crowd question's title that settle its topic (the sites' own categories are loose: Fed rate
+# questions filed under politics, measles cases under climate). First match wins.
+TOPIC_WORDS = (
+    ("economics", r"\b(fed|fomc|rate (cut|hike)s?|interest rate|inflation|cpi|recession|gdp|unemployment|jobs report|tariffs?|"
+                  r"stocks?|s&p|nasdaq|dow|bitcoin|btc|ethereum|oil price|gold price|bond|yield|central bank|ecb|rba|rbnz|boe)\b"),
+    ("science", r"\b(measles|flu|influenza|covid|bird flu|h5n1|pandemic|vaccines?|outbreak|disease|virus|mpox|ebola|cases)\b"),
+    ("climate", r"\b(hurricane|typhoon|cyclone|earthquake|temperature|hottest|climate|wildfire|flood|el ni[nñ]o|la ni[nñ]a|snow)\b"),
+    ("geopolitics", r"\b(war|invade|invasion|strike on|airstrike|ceasefire|military|clash|troops|nuclear|missile|nato|blockade|"
+                    r"annex|sanctions?)\b"),
+    ("politics", r"\b(election|elected|president|prime minister|parliament|senate|congress|resign|impeach|pardon|vote|"
+                 r"cabinet|minister|party|leader|out as|leave the)\b"),
+)
+
+
+def crowd_topic(title: str, category: str | None) -> str:
+    t = (title or "").lower()
+    for topic, rx in TOPIC_WORDS:
+        if re.search(rx, t):
+            return topic
+    return category if category in TOPICS else "other"
 
 
 def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_days: int = 7) -> list[dict]:
@@ -278,13 +303,15 @@ def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_day
                 q.resolution, q.chance, q.volume,
                 (SELECT p.chance FROM crowd_points p WHERE p.question_key = q.question_key
                    AND p.at_time <= coalesce(q.closes, q.resolved_at) - INTERVAL {int(score_days)} DAY
-                 ORDER BY p.at_time DESC LIMIT 1) AS before_close
+                 ORDER BY p.at_time DESC LIMIT 1) AS before_close,
+                (SELECT p.chance FROM crowd_points p WHERE p.question_key = q.question_key
+                   AND p.at_time <= CAST(? AS DATE) - INTERVAL 7 DAY ORDER BY p.at_time DESC LIMIT 1) AS week_ago
             FROM crowd_questions q
             WHERE q.kind = 'binary' AND (q.question_key IN (SELECT unnest(?))
               OR len(list_intersect(string_split(coalesce(q.countries, ''), ','), ?)) > 0)
               AND ((q.status = 'open' AND q.closes <= ?) OR (q.resolution IN ('yes', 'no') AND q.closes >= ?))
             ORDER BY q.volume DESC NULLS LAST LIMIT 600""",
-                [follow, keys, (today + timedelta(days=366)).isoformat(), (today - timedelta(days=730)).isoformat()])
+                [today.isoformat(), follow, keys, (today + timedelta(days=366)).isoformat(), (today - timedelta(days=730)).isoformat()])
     except Exception:  # noqa: BLE001 - warehouses before 1.11.0 have no crowd tables
         return []
     out = []
@@ -298,7 +325,8 @@ def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_day
         c = {"id": "c" + cid(r["question_key"]), "src": "crowd", "family": "crowd", "measure": None,
              "group": f"crowd:{r['site']}", "entity": next((e for e in ents if e in keys), ents[0] if ents else None),
              "who_kind": "crowd", "who": crowd_terms.SITES.get(r["site"], r["site"]), "question": r["title"],
-             "topic": r["category"] if r["category"] in TOPICS else "other", "kind": "chance", "value": chance,
+             "topic": crowd_topic(r["title"], r["category"]), "kind": "chance", "value": chance, "model": f"crowd:{r['site']}",
+             "week_ago": None if resolved else r.get("week_ago"), "volume": r.get("volume"), "closes": str(r["closes"] or "")[:10],
              "lo": None, "hi": None, "unit": None, "usual": None, "usual_label": "",
              "made": (closes - timedelta(days=score_days)).isoformat() if resolved and closes else str(r["created"] or "")[:10] or None,
              "due": closes.isoformat() if closes else None, "why": [f"{crowd_terms.SITES.get(r['site'], r['site'])} traders' chance"
@@ -311,11 +339,19 @@ def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_day
 
 # ----------------------------------------------------------------------------- grades and patterns
 def _skill_numbers(cs: list[dict]) -> float | None:
+    """Skill against the better of the plain guesses the calls carry (say "usual for the week" and "same as last
+    week"), so a model is never graded only against the weaker one."""
     got = [c for c in cs if c.get("usual") is not None and c["kind"] == "number"]
     if not got:
         return None
-    base = sum(abs(c["actual"] - c["usual"]) for c in got)
-    return (1 - sum(abs(c["actual"] - c["value"]) for c in got) / base) if base > 0 else None
+    miss = sum(abs(c["actual"] - c["value"]) for c in got)
+    names = set.intersection(*(set((c.get("bases") or {"usual": c["usual"]})) for c in got))
+    skills = []
+    for b in names or {"usual"}:
+        base = sum(abs(c["actual"] - ((c.get("bases") or {}).get(b, c["usual"]))) for c in got)
+        if base > 0:
+            skills.append(1 - miss / base)
+    return min(skills) if skills else None
 
 
 def _skill_chances(cs: list[dict], against_coin: bool) -> float | None:
@@ -530,48 +566,173 @@ def lane(due: str | None, today: date) -> str:
     return "later"
 
 
+WORLD = (None, "world")
+ELSEWHERE = {"fighting": 3, "coup": 3}  # with Key countries: the most notable calls elsewhere from these models
+SURE = 0.03          # crowd chances this near 0 or 1 are hidden ...
+SURE_MOVED = 0.05    # ... unless they moved this much in a week
+MODEL_CAP = 2        # at most this many cards from one model in a lane's first page
+TOP_N = 6            # cards in "Worth a look"
+
+
 def _place_ok(c: dict, place: str, keys: list[str]) -> bool:
     if place == "all":
         return True
     if place == "key":
-        return c.get("entity") in keys or (c["src"] == "log" and not c.get("entity"))
+        return (c.get("entity") in keys or c.get("entity") in WORLD and c["src"] != "log" or
+                (c["src"] == "log" and not c.get("entity")))
     return c.get("entity") == place
 
 
+def interest(c: dict) -> float:
+    """0 to 1: how much a call is worth a look. Models: how far from the usual. Crowd questions (which have no
+    usual): how much the chance moved in a week, else how open the question is (near 50%) and how much is traded."""
+    if c["src"] != "crowd":
+        n = c.get("news") or 0.0
+        return round(min(1.0, n / 2), 3)
+    v = c["value"] or 0.0
+    moved = abs(v - c["week_ago"]) if c.get("week_ago") is not None else 0.0
+    open_ = 1 - abs(v - 0.5) * 2
+    traded = min(1.0, math.log10(max(float(c.get("volume") or 0), 1.0)) / 7)  # $10m or more counts in full
+    return round(min(1.0, max(moved / 0.15, 0.8 * open_ * (0.5 + 0.5 * traded))), 3)
+
+
+def _stem(title: str) -> str:
+    return re.sub(r"\d+(\.\d+)?", "#", (title or "").lower()).strip()
+
+
+def fold_ladders(cs: list[dict]) -> list[dict]:
+    """Questions on one site that differ only by a number and close together ("Will 3 Fed rate cuts happen in 2026?",
+    "... 4 ...") become one card: the likeliest rung when the rungs are either-or (their chances add to about 1),
+    else the one nearest 50%. The card says how many it stands for."""
+    by: dict[tuple, list[dict]] = defaultdict(list)
+    out = []
+    for c in cs:
+        if c["src"] == "crowd":
+            by[(c["who"], _stem(c["question"]), c.get("closes"))].append(c)
+        else:
+            out.append(c)
+    for rungs in by.values():
+        if len(rungs) < 3:
+            out += rungs
+            continue
+        total = sum(r["value"] or 0 for r in rungs)
+        pick = (max(rungs, key=lambda r: r["value"] or 0) if 0.8 <= total <= 1.2
+                else min(rungs, key=lambda r: abs((r["value"] or 0) - 0.5)))
+        out.append(dict(pick, folded=len(rungs) - 1, interest=max(r["interest"] for r in rungs)))
+    return out
+
+
+def _series_key(c: dict) -> tuple:
+    if c["src"] != "model":
+        return (c["id"],)
+    return (c["family"], c["group"], c["measure"], c.get("entity"))
+
+
+def fold_series(cs: list[dict]) -> list[dict]:
+    """One card per series (a model's figure for one place): the call due first, with the later ones in "ahead"
+    ({target, due, value, lo, hi}) for a small path; aftershock windows keep the newest call instead."""
+    by: dict[tuple, list[dict]] = defaultdict(list)
+    for c in cs:
+        by[_series_key(c)].append(c)
+    out = []
+    for g in by.values():
+        if len(g) == 1:
+            out.append(g[0])
+            continue
+        g.sort(key=lambda c: (c.get("due") or "9999", c["id"]))
+        lead = max(g, key=lambda c: c.get("origin") or "") if g[0]["family"] == "aftershock" else g[0]
+        rest = [c for c in g if c is not lead]
+        out.append(dict(lead, interest=max(c["interest"] for c in g),
+                        ahead=[{k: c.get(k) for k in ("target", "due", "value", "lo", "hi")} for c in rest]))
+    return out
+
+
+def mix(cs: list[dict], cap: int = MODEL_CAP, page: int = 12) -> list[dict]:
+    """Most worth a look first, taking turns between models (flu and RSV is one model, each crowd site one) so none
+    fills a lane: in the first page a model has at most `cap` cards while others are waiting."""
+    def score(c):
+        return (-(c.get("interest") if c.get("interest") is not None else interest(c)), c.get("due") or "", c["id"])
+    by: dict[str, list[dict]] = defaultdict(list)
+    for c in sorted(cs, key=score):
+        by[c.get("model") or c["group"]].append(c)
+    turns = sorted(((i, *score(c)), c) for g in by.values() for i, c in enumerate(g))
+    ranked = [c for _k, c in turns]
+    first, later, n = [], [], defaultdict(int)
+    for c in ranked:
+        m = c.get("model") or c["group"]
+        if len(first) < page and n[m] < cap:
+            first.append(c)
+            n[m] += 1
+        else:
+            later.append(c)
+    if len(first) < page:  # too few models to fill the page under the cap: fill it in turn order
+        take = later[: page - len(first)]
+        first += take
+        later = later[len(take):]
+        first.sort(key=lambda c: ranked.index(c))
+    return first + later
+
+
+def worth_a_look(cs: list[dict], n: int = TOP_N) -> list[dict]:
+    """The top row: one card per topic, most worth a look first, no model twice, due within 60 days."""
+    pick, topics, models = [], set(), set()
+    for c in sorted(cs, key=lambda c: (-(c.get("interest") or 0), c.get("due") or "", c["id"])):
+        m = c.get("model") or c["group"]
+        if c["topic"] in topics or m in models:
+            continue
+        pick.append(c)
+        topics.add(c["topic"])
+        models.add(m)
+        if len(pick) == n:
+            break
+    return pick
+
+
 def coming(calls: list[dict], *, place: str, keys: list[str], topic: str | None, who: str | None, hide_weak: bool,
-           per_lane: int = 12) -> dict:
-    """Open calls in time lanes, the latest call on each question only, furthest from usual first."""
+           per_lane: int = 12, today: date | None = None) -> dict:
+    """Open calls in time lanes: the latest call on each question, one card per series, ladders of crowd questions
+    folded and near-sure ones hidden, most worth a look first taking turns between models; plus a top row."""
+    today = today or date.today()
     latest: dict[tuple, dict] = {}
+    elsewhere: dict[str, list[dict]] = defaultdict(list)
     for c in calls:
-        if c["state"] != "open" or not _place_ok(c, place, keys):
+        if c["state"] != "open":
             continue
         if topic and c["topic"] != topic or who and c["who_kind"] != who:
+            continue
+        if not _place_ok(c, place, keys):
+            if place == "key" and c["src"] == "model" and c["family"] in ELSEWHERE:
+                elsewhere[c["family"]].append(c)
             continue
         k = (c["group"], c.get("entity"), c.get("target")) if c["src"] == "model" else (c["id"],)
         if k not in latest or (c.get("origin") or "") > (latest[k].get("origin") or ""):
             latest[k] = c
-    hidden = 0
-    lanes = {k: [] for k, _l, _u in LANES}
+    for fam, cs in elsewhere.items():  # the most notable few from models whose places are rarely key countries
+        for c in sorted(cs, key=lambda c: -interest(c))[: ELSEWHERE[fam]]:
+            latest[("elsewhere", c["id"])] = dict(c, elsewhere=True)
+    hidden = hidden_sure = 0
+    pool = []
     for c in latest.values():
         if hide_weak and c["grade"]["key"] == "weak":
             hidden += 1
             continue
+        if c["src"] == "crowd" and (c["value"] <= SURE or c["value"] >= 1 - SURE) and \
+                not (c.get("week_ago") is not None and abs(c["value"] - c["week_ago"]) >= SURE_MOVED):
+            hidden_sure += 1
+            continue
+        pool.append(dict(c, interest=interest(c)))
+    pool = fold_series(fold_ladders(pool))
+    for c in pool:
+        c["lane"] = lane(c.get("due"), today)
+    lanes = {k: [] for k, _l, _u in LANES}
+    for c in pool:
         lanes[c["lane"]].append(c)
     out = []
     for key, label, _u in LANES:
-        cs = mix(lanes[key])
+        cs = mix(lanes[key], page=per_lane)
         out.append({"key": key, "label": label, "total": len(cs), "calls": cs[:per_lane]})
-    return {"lanes": out, "hidden_weak": hidden}
-
-
-def mix(cs: list[dict]) -> list[dict]:
-    """Furthest from usual first, taking turns between models and forecasters so one (say, population, which
-    always grows past its last figure) cannot fill a lane."""
-    by: dict[str, list[dict]] = defaultdict(list)
-    for c in sorted(cs, key=lambda c: (-(c.get("news") or 0), c.get("due") or "", c["id"])):
-        by[c["group"]].append(c)
-    ranked = sorted(((i, -(c.get("news") or 0), c.get("due") or "", c["id"]), c) for g in by.values() for i, c in enumerate(g))
-    return [c for _k, c in ranked]
+    soon = [c for c in pool if (c.get("due") or "9999") <= (today + timedelta(days=60)).isoformat()]
+    return {"lanes": out, "top": worth_a_look(soon), "hidden_weak": hidden, "hidden_sure": hidden_sure}
 
 
 def look_back(calls: list[dict], *, place: str, keys: list[str], topic: str | None, who: str | None, outcome: str | None,
@@ -604,8 +765,9 @@ def look_back(calls: list[dict], *, place: str, keys: list[str], topic: str | No
 
 def briefing(calls: list[dict], keys: list[str], hide_weak: bool, today: date) -> dict:
     """The Briefing: the five open calls within a month furthest from usual, and what came due in the last week."""
-    pool = coming(calls, place="key" if keys else "all", keys=keys, topic=None, who="app", hide_weak=hide_weak, per_lane=50)
-    soon = mix([c for ln in pool["lanes"] if ln["key"] != "later" for c in ln["calls"] if (c.get("news") or 0) > 0])
+    pool = coming(calls, place="key" if keys else "all", keys=keys, topic=None, who="app", hide_weak=hide_weak, per_lane=50,
+                  today=today)
+    soon = mix([c for ln in pool["lanes"] if ln["key"] != "later" for c in ln["calls"] if (c.get("news") or 0) > 0], page=5)
     back = look_back(calls, place="key" if keys else "all", keys=keys, topic=None, who=None, outcome=None, days=7,
                      sort="surprise", today=today, limit=6)
     return {"expects": soon[:5], "came_due": back}

@@ -14,6 +14,15 @@ How it works
     percentile.
 Which season
     The season under way; once it is all but over (46 weeks in), the next one.
+The weeks just ahead
+    The season paths say where the season is heading, but the latest week says where it is now,
+    and over a week or two "same as last week" is hard to beat. So, once the season has weeks seen,
+    each path is first lined up with the latest week (the gap fading by a fifth a week), and the
+    forecast for h weeks after the latest is a blend, on a log scale, of the latest week and the
+    paths' median: mostly the latest week 1 week ahead, mostly the paths 8 weeks ahead. The blend
+    and the 80% range for each number of weeks ahead are learned from the back-test (Forecasts >
+    Scores works them out after each refresh and keeps them in <data>/forecasts/disease_calib.json);
+    until then the values below, learned from 2023-2026 seasons, are used.
 How good it has been
     The same forecast made before each of the country's last five finished seasons, using only
     what was known then, against the peak that came: the typical miss, and the miss of simply
@@ -22,11 +31,13 @@ How good it has been
 
 from __future__ import annotations
 
+import json
 import math
 from datetime import date, timedelta
 from statistics import median
 
 from worldmodel_contract import disease as D
+from worldmodel_contract import local
 
 from worldmodel_api.disease import Q, by_season, season_start, split_week, weekly
 
@@ -41,6 +52,13 @@ SEASON_WEEKS = 52
 NEXT_AFTER = 46  # weeks into a season after which the next season is forecast
 
 Points = list[tuple[date, float]]
+ANCHOR_FADE = 0.8   # how much of the gap between a path and the latest week is kept each week further ahead
+OFFSET = 0.05       # added before taking logs, so weeks of 0 can be blended
+# Weeks ahead -> share given to the latest week, and the 10% and 90% log misses: learned from the back-test
+# of 2023-2026 seasons over every measure (flu and RSV share positive, flu-like visits and rates, admissions).
+DEFAULT_CALIB = {1: {"w": 0.8, "lo": -0.481, "hi": 0.619}, 2: {"w": 0.55, "lo": -0.622, "hi": 0.825},
+                 4: {"w": 0.35, "lo": -0.884, "hi": 1.122}, 8: {"w": 0.15, "lo": -1.024, "hi": 1.422}}
+CALIB_FILE = "disease_calib.json"
 
 
 def _curves(points: Points, split: int) -> dict[int, dict[int, float]]:
@@ -103,8 +121,54 @@ def hemisphere_signal(everyone: dict[str, Points], south: bool, cutoff: date, na
     return {"hemisphere": "southern" if south else "northern", "ratio": ratio, "countries": rows}
 
 
-def forecast(points: Points, signal_ratio: float | None, today: date, target: int | None = None) -> dict | None:
-    """The forecast for one country's season under way (or the next one), or None without enough past seasons."""
+def _cal(calib: dict, h: int) -> dict:
+    """The blend and range for h weeks ahead, between the horizons learned (the last one beyond them)."""
+    hs = sorted(int(k) for k in calib)
+    if h <= hs[0]:
+        return calib[hs[0]] if hs[0] in calib else calib[str(hs[0])]
+    get = (lambda k: calib[k] if k in calib else calib[str(k)])
+    for a, b in zip(hs, hs[1:]):
+        if a <= h <= b:
+            t = (h - a) / (b - a)
+            return {k: get(a)[k] + t * (get(b)[k] - get(a)[k]) for k in ("w", "lo", "hi")}
+    return get(hs[-1])
+
+
+def blend(last: float, m: float, cal: dict) -> tuple[float, float, float]:
+    """The forecast and its 80% range from the latest week and the paths' median."""
+    f = math.exp(cal["w"] * math.log(max(last, 0.0) + OFFSET) + (1 - cal["w"]) * math.log(max(m, 0.0) + OFFSET))
+    return max(0.0, f - OFFSET), max(0.0, f * math.exp(cal["lo"]) - OFFSET), max(0.0, f * math.exp(cal["hi"]) - OFFSET)
+
+
+def calib_for(measure: str) -> dict:
+    """The blend and ranges learned for a measure (Forecasts > Scores), else the defaults."""
+    try:
+        got = json.loads((local.home() / "forecasts" / CALIB_FILE).read_text(encoding="utf-8")).get(measure)
+        return {int(h): v for h, v in got.items()} if got else DEFAULT_CALIB
+    except (FileNotFoundError, json.JSONDecodeError, AttributeError, ValueError):
+        return DEFAULT_CALIB
+
+
+def save_calib(by_measure: dict[str, dict]) -> None:
+    p = local.home() / "forecasts" / CALIB_FILE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        old = json.loads(p.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        old = {}
+    old.update(by_measure)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(old, indent=1), encoding="utf-8")
+    tmp.replace(p)
+
+
+def forecast(points: Points, signal_ratio: float | None, today: date, target: int | None = None,
+             calib: dict | None | bool = None, measure: str | None = None) -> dict | None:
+    """The forecast for one country's season under way (or the next one), or None without enough past seasons.
+
+    Each point is [week of season, date, forecast, 10%, 90%, paths' median]. calib: the blend and ranges by
+    weeks ahead (None: those learned for the measure, else the defaults; False: none, the paths' median and range alone,
+    as the back-test needs to learn them)."""
     if not points:
         return None
     split = split_week(points)
@@ -148,12 +212,27 @@ def forecast(points: Points, signal_ratio: float | None, today: date, target: in
         whole = {**path, **obs}
         pk_x = max(whole, key=whole.get)
         paths.append({"season": s, "path": path, "peak": whole[pk_x], "peak_x": pk_x, "w": math.exp(-err / 0.25)})
+    last = obs.get(t) if t else None
+    cal = calib if isinstance(calib, dict) else None if calib is False else calib_for(measure) if measure else DEFAULT_CALIB
     out = []
     for x in range(t + 1, SEASON_WEEKS + 1):
-        vals = [(p["path"][x], p["w"]) for p in paths if x in p["path"]]
+        vals = []
+        for p in paths:
+            v = p["path"].get(x)
+            if v is None:
+                continue
+            at = p["path"].get(t) if last is not None else None
+            if at is not None and at + OFFSET > 0:  # line the path up with the latest week, fading further ahead
+                v = (v + OFFSET) * ((last + OFFSET) / (at + OFFSET)) ** (ANCHOR_FADE ** (x - t - 1)) - OFFSET
+            vals.append((max(v, 0.0), p["w"]))
         if len(vals) >= 2:
             d = season_start(target, split) + timedelta(weeks=x - 1)
-            out.append([x, d.isoformat(), _wquant(vals, 0.5), _wquant(vals, 0.1), _wquant(vals, 0.9)])
+            m = _wquant(vals, 0.5)
+            if last is not None and cal:
+                f, lo, hi = blend(last, m, _cal(cal, x - t))
+            else:
+                f, lo, hi = m, _wquant(vals, 0.1), _wquant(vals, 0.9)
+            out.append([x, d.isoformat(), f, lo, hi, m])
     if not out:
         return None
     pk = [(p["peak"], p["w"]) for p in paths]
@@ -178,8 +257,8 @@ def backtest(points: Points, everyone: dict[str, Points], n: int = 5) -> dict:
         start = season_start(s, split)
         before = [p for p in points if p[0] < start]
         sig = hemisphere_signal(everyone, split != 1, start)["ratio"]
-        f = forecast(before, sig, start, target=s)
-        plain = forecast(before, None, start, target=s)
+        f = forecast(before, sig, start, target=s, calib=False)
+        plain = forecast(before, None, start, target=s, calib=False)
         if not f or not plain:
             continue
         actual = max(curves[s].values())
@@ -212,7 +291,7 @@ def forecast_view(q: Q, entity: str, measure: str, today: date | None = None) ->
         return {"entity": entity, "measure": m, "forecast": None, "note": "No weekly figures for this country yet."}
     south = split_week(pts) == 1
     sig = hemisphere_signal(everyone, not south, today, names)
-    f = forecast(pts, sig["ratio"], today)
+    f = forecast(pts, sig["ratio"], today, measure=measure)
     return {"entity": entity, "measure": m, "forecast": f, "signal": sig, "skill": backtest(pts, everyone) if f else None,
             "note": None if f else "Not enough earlier seasons (three or more, not counting 2020 and 2021) to forecast from."}
 
@@ -232,7 +311,7 @@ def forecast_map(q: Q, measure: str, today: date | None = None) -> dict:
         if not pts or pts[-1][0] < today - timedelta(days=120):
             continue
         south = split_week(pts) == 1
-        f = forecast(pts, sig[not south]["ratio"], today)
+        f = forecast(pts, sig[not south]["ratio"], today, measure=measure)
         if f:
             rows.append({"entity": e, "name": names.get(e, e), "season": f["label"], "peak": f["peak"], "peak_lo": f["peak_lo"],
                          "peak_hi": f["peak_hi"], "peak_week": f["peak_week"], "vs_normal": round(f["vs_normal"], 2),

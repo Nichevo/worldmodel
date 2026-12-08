@@ -167,3 +167,34 @@ def test_worker_queues_asks_first_and_keeps_results(q, monkeypatch):
     again = S.Scores()
     again.configure(q, lambda: "b1", lambda: "v", lambda: {})
     assert again.ask("nowcast")["status"] == "ready"  # read back from disk, not worked out again
+
+
+def test_flu_blend_with_the_latest_week_is_learned_and_scored_fairly():
+    end = date(2026, 11, 2)
+    every = {e: flu(27 if i % 2 else 3, i, end) for i, e in enumerate(["NZL", "GBR", "AUS", "USA", "CHL", "FRA"])}
+    pairs = []
+    for e, pts in every.items():
+        pairs += S.disease_pairs(pts, every, date(2024, 11, 1), e, {})
+    assert all("m" in p and "seen" in p for p in pairs)
+    raw = {(p["o"], p["e"], p["h"]): p["m"] for p in pairs}
+    cal = S.calibrate(pairs)
+    assert set(cal) == {1, 2, 4, 8} and all(0 <= v["w"] <= 1 and v["lo"] <= 0 <= v["hi"] for v in cal.values())
+    # 1 week ahead leans on the latest week more than 8 weeks ahead does
+    assert cal[1]["w"] >= cal[8]["w"]
+    # the blended forecasts sit between the latest week and the paths' median
+    for p in pairs[:200]:
+        if p["seen"]:
+            a, b = sorted((p["base"]["last"], raw[(p["o"], p["e"], p["h"])]))
+            assert a - 1e-6 <= p["f"] <= b + 1e-6 and p["lo"] <= p["f"] <= p["hi"]
+
+
+def test_flu_forecast_uses_the_saved_blend(tmp_path):
+    from worldmodel_api import disease_forecast as DF
+    pts = flu(27, 3, date(2026, 6, 15))
+    paths = DF.forecast(pts, None, date(2026, 6, 20), calib=False)
+    DF.save_calib({"flu_pct_positive": {"1": {"w": 1.0, "lo": -0.1, "hi": 0.1}, "8": {"w": 1.0, "lo": -0.1, "hi": 0.1}}})
+    held = DF.forecast(pts, None, date(2026, 6, 20), measure="flu_pct_positive")
+    assert held["points"][0][2] == pytest.approx(pts[-1][1], rel=1e-6)  # all weight on the latest week
+    assert held["points"][0][5] == pytest.approx(paths["points"][0][5])
+    assert DF.calib_for("rsv_pct_positive") == DF.DEFAULT_CALIB
+    assert DF._cal(DF.DEFAULT_CALIB, 3)["w"] == pytest.approx((0.55 + 0.35) / 2)

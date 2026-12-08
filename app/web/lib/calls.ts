@@ -16,10 +16,24 @@ export type Call = {
   why: string[]; href: string; actual: number | boolean | string | null; result?: "right" | "wrong"; surprise?: number;
   beat_usual?: boolean; miss?: number; state: "open" | "waiting" | "settled"; lane: string | null; grade: Grade;
   note: string | null; news: number | null; crowd_key?: string | null; log_id?: string; window_days?: number | null;
+  /** Coming up: 0 to 1, how much it is worth a look; the later weeks of the same series folded into this card;
+   *  how many related crowd questions (rungs of a ladder) it stands for; a notable call outside your key countries. */
+  interest?: number; ahead?: { target: string; due: string | null; value: number; lo: number | null; hi: number | null }[];
+  folded?: number; elsewhere?: boolean; week_ago?: number | null; model?: string;
 };
 export type Lane = { key: string; label: string; total: number; calls: Call[] };
 export type Pattern = { group: string; who: string; kind: string; text: string; weight: number; entity?: string };
-export type Coming = { lanes: Lane[]; hidden_weak: number; keys: string[]; topics: Record<string, string>; names: Record<string, string>; hide_weak: boolean };
+export type Coming = {
+  lanes: Lane[]; top: Call[]; hidden_weak: number; hidden_sure: number; keys: string[]; topics: Record<string, string>;
+  names: Record<string, string>; hide_weak: boolean;
+};
+
+/** "moved +11 points this week" for a crowd chance that moved, else null. */
+export function movedWords(c: Call): string | null {
+  if (c.kind !== "chance" || c.week_ago === null || c.week_ago === undefined) return null;
+  const d = Math.round(100 * (Number(c.value) - c.week_ago));
+  return Math.abs(d) >= 3 ? `moved ${d > 0 ? "+" : "−"}${Math.abs(d)} points this week` : null;
+}
 export type Back = {
   total: number; shown: number; right: number; wrong: number; waiting: number; beat_usual: number | null; beat_n: number; calls: Call[];
   patterns: Pattern[]; topics: Record<string, string>; names: Record<string, string>; keys: string[];
