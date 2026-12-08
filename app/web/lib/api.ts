@@ -444,6 +444,7 @@ export type Settings = {
   wildlife_plants: boolean; // ...plants and fungi too
   satellites_on: boolean; // Satellites now layer and the passes card (CelesTrak)
   satellites_starlink: boolean; // ...Starlink too
+  satellites_debris: boolean; // ...debris from the biggest breakups
   radio_on: boolean; // the map's World radio layer (Radio Browser)
   watch_dark_ships: boolean; // radar ship spots (Global Fishing Watch) and ships gone silent at sea
   watch_optical_ships: boolean; // ...also Sentinel-2 optical ship spots
@@ -607,6 +608,7 @@ export type Settings = {
   map_true_size: boolean;
   space_fetch: boolean;
   space_values: boolean;
+  orbit_approaches: boolean; // Space > Earth orbit close approaches (CelesTrak SOCRATES)
   zones_scenario: string; // ssp126, ssp245 or ssp585 for future climate zones
   history_series_fetch: boolean; // refresh fetches long-run figures (OWID)
   history_events_fetch: boolean; // refresh fetches events far back (Wikidata) and NOAA's hazards

@@ -650,7 +650,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.6 }),
   },
   satellites: {
-    legend: "Satellites now, by group: space stations red, navigation blue, weather green, Earth imaging orange, Starlink grey", swatch: () => "#e03131", dot: true,
+    legend: "Satellites now, by group: space stations red, navigation blue, weather green, Earth imaging orange, Starlink grey, breakup debris red", swatch: () => "#e03131", dot: true,
     fetch: "live", every: 10, click: "here",
     paint: () => ({ "circle-color": ["coalesce", ["get", "colour"], "#e03131"] as unknown as ExpressionSpecification,
       "circle-radius": ["match", ["get", "group"], "stations", 6, "starlink", 1.6, 3] as unknown as ExpressionSpecification,

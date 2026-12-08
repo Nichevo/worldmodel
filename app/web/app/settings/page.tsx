@@ -569,6 +569,8 @@ export default function SettingsPage() {
           on={s.satellites_on} set={(v) => save({ satellites_on: v })} />
         <Toggle label="...Starlink too" hint="About 9,000 more satellites (a 4 MB list, and a busier map)."
           on={s.satellites_starlink} set={(v) => save({ satellites_starlink: v })} />
+        <Toggle label="...debris from the biggest breakups" hint="Pieces from the 2007 Chinese and 2021 Russian anti-satellite tests and the 2009 Iridium–Cosmos crash (a few thousand dots, lists read twice a day). Off: no debris on the Satellites now layer; the Earth orbit tab on the Space page still counts it."
+          on={s.satellites_debris} set={(v) => save({ satellites_debris: v })} />
         <Toggle label="World radio (map layer)" hint="Reads Radio Browser's list of stations with a place once a week (about 10 MB). Nothing ever plays by itself: a station plays only after you press Play, one at a time, and stops when you close the card or leave the tab. Off: the layer stays empty."
           on={s.radio_on} set={(v) => save({ radio_on: v })} />
         <Toggle label="Ships now (map layer)" hint="Ships from aisstream.io (needs a free AISSTREAM_API_KEY in Settings > Keys). Off: the layer stays empty and nothing is collected."
@@ -1578,6 +1580,7 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
       <Toggle label="Map shapes page" hint="True size (drag a country over another), the equal-area map and cartograms, worked out on this PC from the borders the app has. Off: the page is hidden from the menu." on={s.map_true_size} set={(v) => save({ map_true_size: v })} />
       <Toggle label="Solar system downloads" hint="When the Solar system page first opens, and every 90 days: about 25,000 asteroids from JPL's Small-Body Database, the paths of about 20 spacecraft from JPL Horizons and the sizes of all known moons from JPL, one request every two seconds (about 15 MB kept). Off: the planets, fact cards and the built-in list of named moons still show; no asteroids, mission paths or unnamed moons." on={s.space_fetch} set={(v) => save({ space_fetch: v })} />
       <Toggle label="Asteroid values" hint="Asterank's guessed dollar values for about 1,000 asteroids, shown as a separate layer. They rest on rough guesses about what each asteroid is made of. Off: no values are fetched or shown." on={s.space_values} set={(v) => save({ space_values: v })} />
+      <Toggle label="Close approaches in orbit" hint="Reads CelesTrak SOCRATES' list of every close approach (within 5 km) in the next 7 days at most once a day (about 20 MB, not kept), keeping a summary, the 40 closest and riskiest, and one line a day so the Earth orbit tab can say whether a week is busier than usual. Off: the Earth orbit tab has no close approaches table or signal; everything else on it still shows." on={s.orbit_approaches} set={(v) => save({ orbit_approaches: v })} />
     </section>
   );
 }

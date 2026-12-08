@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from worldmodel_api import basemap, space, tiles, userdata
 from worldmodel_api.core import api
+from worldmodel_contract import local
 
 
 # ----------------------------------------------------------------------------- events and milestones
@@ -105,6 +106,25 @@ def space_status():
 @api.post("/space/fetch")
 def space_fetch():
     return space.start(force=True)
+
+
+@api.get("/space/orbit")
+def space_orbit():
+    """The Earth orbit tab: objects by height, history, breakups, close approaches (SOCRATES, read at
+    most once a day in the background) and the four signals at the top."""
+    from worldmodel_api import orbit
+
+    return orbit.tab()
+
+
+@api.post("/space/orbit/approaches")
+def space_orbit_approaches():
+    """Read CelesTrak's close approach list again now (it is otherwise read at most once a day)."""
+    from worldmodel_api import orbit
+
+    if not local.load_settings().get("orbit_approaches", True):
+        raise HTTPException(409, "Close approaches are switched off in Settings > Maps.")
+    return orbit.APPROACHES.start()
 
 
 @api.get("/space/{name}")

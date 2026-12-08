@@ -1,0 +1,31 @@
+# Earth orbit tab on the Space page (app/api/worldmodel_api/orbit.py).
+#
+# breakups: what broke up, when and why, for the launches whose debris the satellite catalogue
+#   groups together (the launch's international designator, the first 8 characters of OBJECT_ID).
+#   Piece counts are not typed here: they come from the catalogue. A launch with many debris
+#   pieces that is not listed still shows, as "cause not listed".
+# esa_index: ESA's space environment health index, one value per yearly Space Environment
+#   Report. 1 = the level ESA counts as sustainable (its 2014 reference scenario); above 1 means
+#   that many times more strain than that.
+# zone: the height band (km) where debris lasts for decades and outnumbers working satellites;
+#   the top signal compares junk with working satellites inside it.
+
+zone: {low: 650, high: 1000}
+
+breakups:
+  - {launch: 1999-025, year: 2007, what: "Fengyun-1C weather satellite", cause: "Chinese anti-satellite test", kind: weapon}
+  - {launch: 1982-092, year: 2021, what: "Cosmos 1408", cause: "Russian anti-satellite test", kind: weapon}
+  - {launch: 1993-036, year: 2009, what: "Cosmos 2251", cause: "Crash with Iridium 33", kind: crash}
+  - {launch: 1997-051, year: 2009, what: "Iridium 33", cause: "Crash with Cosmos 2251", kind: crash}
+  - {launch: 2022-151, year: 2022, what: "Long March 6A upper stage", cause: "Rocket stage broke up", kind: stage}
+  - {launch: 2024-140, year: 2024, what: "Long March 6A upper stage (Qianfan launch)", cause: "Rocket stage broke up", kind: stage}
+  - {launch: 1994-029, year: 1996, what: "Pegasus upper stage (STEP 2)", cause: "Rocket stage broke up", kind: stage}
+  - {launch: 2006-026, year: 2008, what: "Cosmos 2421", cause: "Satellite broke up", kind: other}
+  - {launch: 1986-019, year: 1986, what: "Ariane 1 upper stage (SPOT 1 launch)", cause: "Rocket stage broke up", kind: stage}
+  - {launch: 2000-055, year: 2015, what: "NOAA 16 weather satellite", cause: "Battery failure", kind: other}
+  - {launch: 1981-053, year: 1981, what: "Cosmos 1275", cause: "Satellite broke up (probably its battery)", kind: other}
+
+esa_index:
+  - {year: 2025, value: 4, about: true, url: "https://www.esa.int/Space_Safety/ESA_Space_Environment_Report_2025"}
+  - {year: 2026, value: 50, about: true, note: "Went from about 4 to about 50 in one year, mostly from large new satellite networks.",
+     url: "https://www.esa.int/Space_Safety/Space_Debris/ESA_Space_Environment_Report_2026"}
