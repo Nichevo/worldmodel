@@ -12,7 +12,7 @@ from worldmodel_contract import osint
 from worldmodel_data.build import build
 from worldmodel_data.config import Paths
 from worldmodel_data.connectors import CONNECTORS
-from worldmodel_data.connectors.military import gfp_listing, gfp_values, sipri_deals
+from worldmodel_data.connectors.military import gfp_listing, gfp_page, gfp_values, sipri_deals
 from worldmodel_data.connectors.wars import area_km2, oryx_totals
 from worldmodel_data.vintage_store import VintageStore
 
@@ -56,6 +56,21 @@ def test_gfp_pages():
     assert v["gfp_helicopters"] == 18 and v["gfp_helicopters_attack"] == 0
     assert v["gfp_tanks"] == 0 and v["gfp_aircraft_tankers"] == 0 and v["gfp_navy_total"] == 9
     assert v["gfp_budget_usd"] == 3.75e9 and v["gfp_power_index"] == 1.8962
+
+
+def test_gfp_page_counts_not_ranks():
+    # A page shaped like Global Firepower's: an overview strip of ranks ("Fighters", "145/ 145") comes before
+    # each section's rank, label and count ("82/145", "Aircraft Total:", "Stock: 47"). Ranks used to be read
+    # as counts (New Zealand showed 145 fighters and tanks: last of 145).
+    v, ranks = gfp_page((FIXTURES / "gfp_pages" / "new-zealand.html").read_text(encoding="utf-8"))
+    assert v["gfp_aircraft_total"] == 47 and v["gfp_aircraft_fighters"] == 0 and v["gfp_aircraft_transports"] == 7
+    assert v["gfp_helicopters"] == 30 and v["gfp_tanks"] == 0
+    assert v["gfp_personnel_total"] == 13650 and v["gfp_personnel_active"] == 10050 and v["gfp_personnel_paramilitary"] == 300
+    assert v["gfp_navy_total"] == 8 and v["gfp_submarines"] == 0 and v["gfp_frigates"] == 2
+    assert v["gfp_budget_usd"] == 2_455_949_332 and v["gfp_merchant_fleet"] == 117
+    assert v["gfp_ports"] == 7 and v["gfp_airports"] == 206
+    assert ranks["gfp_aircraft_fighters"] == (145, 145) and ranks["gfp_aircraft_total"] == (82, 145)
+    assert ranks["gfp_airports"] == (28, 145) and ranks["gfp_frigates"] == (48, 145) and ranks["gfp_personnel_active"] == (128, 145)
 
 
 def test_sipri_deals():
@@ -134,6 +149,12 @@ def test_military(con):
     assert con.execute("""SELECT value FROM military_strength WHERE entity_id = 'USA' AND measure = 'gfp_power_index'""").fetchone()[0] == 0.0744
     s = con.execute("""SELECT value FROM series WHERE indicator_id = 'gfp_frigates' AND entity_id = 'NZL'""").fetchone()
     assert s and s[0] == 2
+    # a page read by the old parser (which took ranks for counts) is left out until it is read again
+    assert not con.execute("""SELECT 1 FROM military_strength WHERE entity_id = 'GBR' AND measure <> 'gfp_power_index'""").fetchall()
+    # Global Firepower's own rank (of every country it covers) is kept beside the count
+    au = dict(con.execute("SELECT measure, value FROM military_strength WHERE entity_id = 'AUS'").fetchall())
+    assert au["gfp_tanks"] == 59 and au["gfp_tanks:rank"] == 72 and au["gfp_tanks:of"] == 145
+    assert "gfp_frigates:rank" not in au
     deals = con.execute("SELECT supplier, recipient, weapon FROM arms_deals ORDER BY recipient").fetchall()
     assert ("USA", "AUS", "Virginia") in deals and ("USA", "NZL", "P-8A Poseidon") in deals
 

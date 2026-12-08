@@ -345,6 +345,7 @@ export type Settings = {
   power_sites_fetch: boolean; // refresh reads power plant grounds from OpenStreetMap (Overpass, 40 squares a month)
   energy_flows_fetch: boolean; // refresh reads UN energy statistics and Eurostat power trade
   grid_now: boolean; // Grid now cards read live while open
+  econ_monthly_fetch: boolean; // OECD short-term indicators and confidence, World Bank Global Economic Monitor, monthly
   outlook_fetch: boolean; // OECD leading indicators, quarterly GDP, US yield curve and GDPNow downloaded at refresh
   calendar_live: boolean; // the release calendar reads the ONS and ABS calendars once a day
   attention_on: boolean; // Wikipedia page views per country
@@ -1731,7 +1732,55 @@ export type HistoricPhoto = { file: string; thumb: string; page: string | null; 
 export type HistoricPhotos = { photos: HistoricPhoto[]; main?: HistoricPhoto | null; then?: HistoricPhoto | null; now?: HistoricPhoto | null;
   count?: number; note?: string | null };
 
+// Economy now (country card) and the World grid (/economy): latest economic figures.
+export type EconFigure = {
+  id: string; label: string; key: boolean; indicator_id: string; name: string; unit: string; decimals: number | null; freq: string;
+  latest: { period: string; value: number }; previous: { period: string; value: number } | null;
+  change: number | null; change_kind: "pt" | "pct"; year_ago: { period: string; value: number } | null; change_year: number | null;
+  spark: [string, number][]; source_id: string; source: string; stale: boolean;
+  next: { date: string; title: string; period: string; estimated: boolean; url?: string } | null;
+};
+export type EconNow = { entity: string; groups: { name: string; figures: EconFigure[] }[]; missing: { id: string; label: string; group: string }[]; count: number };
+export type EconCell = { value: number; period: string; indicator_id: string; change: number | null; stale: boolean };
+export type EconGrid = {
+  set: string; sets: string[];
+  columns: { id: string; label: string; group: string; change_kind: "pt" | "pct"; unit: string; decimals: number | null }[];
+  rows: { entity_id: string; name: string; cells: Record<string, EconCell> }[];
+  figures: { id: string; label: string; group: string }[];
+};
+// Markets tab, Currencies page, commodity links and figure alerts.
+export type MarketRow = {
+  label: string; entity_id: string; indicator_id: string; freq: string; value: number; date: string; period: string;
+  unit: string; decimals: number | null; week: number | null; month: number | null; year: number | null; stale: boolean;
+  spark: [string, number][]; source: string;
+};
+export type Markets = { groups: { name: string; note: string; change: "pt" | "pct"; rows: MarketRow[] }[] };
+export type CurrencyTie = { price_id: string; name: string; r: number; months: number; currency_line?: [string, number][]; price_line?: [string, number][] };
+export type CurrencyRow = {
+  currency: string; name: string; entity_id: string; country: string; value: number; date: string;
+  day: number | null; month: number | null; year: number | null; spark: [string, number][];
+  twi: { value: number; period: string; year: number | null } | null; cheap_dear: number | null;
+  rate: number | null; rate_gap: number | null; tie: CurrencyTie | null; major: boolean;
+};
+export type Currencies = { base: string; base_name: string; bases: { code: string; name: string }[]; base_rate: number | null; rows: CurrencyRow[] };
+export type PriceIndex = { usd: [string, number][]; local: [string, number][]; year: number | null; covers: number | null;
+  basket: { price_id: string; name: string; stage: string; share: number; year: number | null }[] };
+export type CommodityLinks = { entity: string; currency: string | null; currency_name: string | null; exports: PriceIndex; imports: PriceIndex;
+  terms: [string, number][]; tie: CurrencyTie | null };
+export type PriceMatters = { price_id: string; stage_name: string; year: number | null; rows: {
+  entity_id: string; name: string; value: number; share: number | null; of_own: number | null; of_gdp: number | null;
+  currency_year: number | null; growth: { value: number; what: string; period: string } | null }[] };
+export type FigureAlert = { entity: string; figure: string; period: string | null };
+
 export const api = {
+  economyMarkets: () => get<Markets>("/economy/markets"),
+  economyCurrencies: (base: string) => get<Currencies>("/economy/currencies", { base }),
+  economyLinks: (entity: string) => get<CommodityLinks>(`/economy/links/${encodeURIComponent(entity)}`),
+  economyMatters: (priceId: string) => get<PriceMatters>(`/economy/matters/${encodeURIComponent(priceId)}`),
+  economyAlerts: () => get<{ alerts: FigureAlert[] }>("/economy/alerts"),
+  economyAlertSet: (entity: string, figure: string, on: boolean) => send<{ alerts: FigureAlert[] }>("POST", "/economy/alerts", { entity, figure, on }),
+  economyNow: (entity: string) => get<EconNow>("/economy/now", { entity }),
+  economyGrid: (o: { set?: string; countries?: string; figures?: string } = {}) => get<EconGrid>("/economy/grid", o),
   briefing: (days?: number) => get<Briefing>("/briefing", { days }),
   entityLatest: (id: string, days = 30) => get<EntityLatest>(`/entities/${encodeURIComponent(id)}/latest`, { days }),
   mapEvents: (start: string, end: string) => get<MapEvents>("/map-events", { start, end }),

@@ -14,6 +14,8 @@ import SectorBar from "@/components/SectorBar";
 import MultiTable, { cellText, useTableModel, type SureFilter } from "@/components/MultiTable";
 import { sureOf, useSureKinds, useSureMarks } from "@/lib/sure";
 import LayersPanel, { LayersRail, layerSwatch, useMapMarks } from "@/components/LayersPanel";
+import { SwipeOver, useMapSync } from "@/components/SwipeMaps";
+import { useSwipe } from "@/lib/swipe";
 import { DETAIL_LAYERS, detailsHref } from "@/lib/layerDetails";
 import WeatherOverlay from "@/components/WeatherOverlay";
 import NewsPanel from "@/components/NewsPanel";
@@ -60,6 +62,7 @@ import { PlacesTable } from "@/components/PlacesTable";
 import LandUsePanel from "@/components/LandUsePanel";
 import FarmViewPanel from "@/components/FarmViewPanel";
 import { csvTable, keep, openAsk, useRegisterChart, type AskPart } from "@/lib/ai";
+import { px } from "@/lib/period";
 
 export type Value = { entity_id: string; value: number; status: string };
 
@@ -719,6 +722,15 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
     ? [{ letter: FARM_LETTER, tiles: farmTiles(farmOpts, farmChoicesNow.vintage), attribution: "Crops: MapSPAM 2020 (IFPRI); farm animals: FAO GLW 4",
       maxzoom: 10, over: true, opacity: farmFade ?? 1 }, ...marks.rasters]
     : marks.rasters), [farmOn, farmChoicesNow, farmOpts, farmFade, marks.rasters]);
+  // Swipe two picture layers (Layers > How solid the pictures are): the right one on a second map over this one.
+  const swipe = useSwipe(panel.id);
+  const swipeOn = !!swipe && swipe.left !== swipe.right && rasters.some((r) => r.letter === swipe.left) && rasters.some((r) => r.letter === swipe.right);
+  const [swipePos, setSwipePos] = useState(50);
+  const [swipeMap, setSwipeMap] = useState<maplibregl.Map | null>(null);
+  useMapSync(swipeOn ? mapObj : null, swipeOn ? swipeMap : null);
+  const mainRasters = useMemo(() => (swipeOn ? rasters.filter((r) => r.letter !== swipe!.right) : rasters), [swipeOn, swipe, rasters]);
+  const swipeRasters = useMemo(() => (swipeOn ? rasters.filter((r) => r.letter === swipe!.right) : []), [swipeOn, swipe, rasters]);
+  const layerName = (l: string) => MAP_LAYERS.find((m) => m.letter === l)?.label ?? l;
   const legend = useMemo(() => (farmOn
     ? [...marks.legend, ...farmLegend(farmOpts, farmChoicesNow).map((l) => ({ ...l, shape: "dot" as const }))]
     : marks.legend), [farmOn, farmOpts, farmChoicesNow, marks.legend]);
@@ -791,7 +803,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? undefined}
         legend={legend}
         areas={thenOn ? thenAreas : marks.areas}
-        raster={rasters}
+        raster={mainRasters}
         onPoint={wxOn ? setWxPoint : farmOn ? setFarmPoint : null}
         onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
         cartogram={carto.layer}
@@ -807,6 +819,10 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           onSelect: keyOpts.onSelect, onCounts: keyOpts.onCounts, extra: cartoKey,
         } : null}
       />
+      {swipeOn && (
+        <SwipeOver host={mapObj} pos={swipePos} setPos={setSwipePos} left={`${layerName(swipe!.left)} and the rest`} right={layerName(swipe!.right)}>
+          <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} hideScale legend={[]} raster={swipeRasters} onMap={setSwipeMap} />
+        </SwipeOver>)}
       {thenOn && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
       {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
         onNow={onNow} />}
@@ -1219,7 +1235,7 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
   const forecastSets = useForecastsFor(useMemo(() => showKey.split(","), [showKey]), entities.map((e) => e.id), opts.forecast);
   const forecasts = forecastSets?.get(indicator.indicator_id) ?? null;
   const extent = useMemo(() => {
-    const ys = (rows ?? []).flat().map((r) => +r.period);
+    const ys = (rows ?? []).flat().map((r) => px(r.period));
     for (const set of forecastSets?.values() ?? []) for (const f of set.byEntity.values()) if (f.points.length) ys.push(f.points[f.points.length - 1].year);
     return ys.length ? [Math.min(...ys), Math.max(...ys)] as const : null;
   }, [rows, forecastSets]);
@@ -1255,7 +1271,7 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
     // Ignore outliers: fit the left axis to most of the values in view; spikes run off the edge.
     if (opts.trim && span) {
       const left = layers.filter((l) => l.unit === layers[0].unit).flatMap((l) => l.rows)
-        .filter((r) => +r.period >= span[0] && +r.period <= span[1]).map((r) => r.value);
+        .filter((r) => px(r.period) >= span[0] && px(r.period) <= span[1]).map((r) => r.value);
       const fence = outlierFence(left, false);
       if (fence) {
         const pad = (fence[1] - fence[0]) * 0.05;
@@ -1329,8 +1345,8 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
   exporter.current = {
     name: fileName(showKey.replace(/,/g, "-"), span?.[0], span?.[1]),
     csv: () => csvText(["entity_id", "name", "indicator_id", "year", "value", "status", "source_id", "vintage"],
-      (rows ?? []).flat().filter((r) => !span || (+r.period >= span[0] && +r.period <= span[1]))
-        .map((r) => [r.entity_id, names.get(r.entity_id) ?? r.entity_id, r.indicator_id, r.period.slice(0, 4), r.value, r.status, r.source_id, r.vintage])),
+      (rows ?? []).flat().filter((r) => !span || (px(r.period) >= span[0] && px(r.period) <= span[1]))
+        .map((r) => [r.entity_id, names.get(r.entity_id) ?? r.entity_id, r.indicator_id, r.period, r.value, r.status, r.source_id, r.vintage])),
     png: () => chartPng(chart.current, title, `${entities.map((e) => e.name).join(", ")}.`,
       credits([...shown.flatMap((i, n) => sourcesOf(i, rows?.[n])), ...inView.map((e) => e.source_id)])),
   };

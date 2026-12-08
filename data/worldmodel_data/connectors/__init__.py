@@ -31,7 +31,7 @@ from worldmodel_data.connectors.forecasters import OECDEO, WorldBankGEP
 from worldmodel_data.connectors.housing import BIS, OECD, DallasFedIHPD, IMFGDD
 from worldmodel_data.connectors.imf_weo import IMFWEO
 from worldmodel_data.connectors.imf_weo_history import IMFWEOHistory
-from worldmodel_data.connectors.markets import JODI, ECBRates, EIAStocks, FedH10, GIEStorage
+from worldmodel_data.connectors.markets import JODI, ECBRates, EIAStocks, FedH10, FredMarkets, GIEStorage
 from worldmodel_data.connectors.statsnz import StatsNZ
 from worldmodel_data.connectors.laws import WBL, GunPolicy, NagerHolidays, RulesCurated, UNODCCrime, WorldPolicy, WorldPrisonBrief
 from worldmodel_data.connectors.layers import GEMFaults, GVPVolcanoes, PlatesBird, USGSEarthquakes
@@ -58,6 +58,7 @@ from worldmodel_data.connectors.voters import NZElectionTurnout, USCensusVoting
 from worldmodel_data.connectors.wikidata import Wikidata
 from worldmodel_data.connectors.places import WikidataPlaces
 from worldmodel_data.connectors.outlook import FREDCycle, OECDCLI
+from worldmodel_data.connectors.econ_monthly import OECDKEI, WBGEM
 from worldmodel_data.connectors.energy import EurostatPowerTrade, UNSDEnergy
 from worldmodel_data.connectors.datacentres import OSMDataCentres
 from worldmodel_data.connectors.renewables import GlobalRenewablesWatch
@@ -86,7 +87,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     NagerHolidays, WBL, UNODCCrime, RulesCurated, WorldPolicy, GunPolicy, WorldPrisonBrief,
     BACI, USGSMinerals, WorldMiningData, WorldSteel, FAOSTAT, PinkSheet, FAOFoodPrices, ANZCommodityPrices, IEAEV,
     OWIDCO2, OWIDClimate, NOAAGML, GISTEMP, NOAAEnso, IBTrACS, GDACS, CCKP, CCKPNormals, NetZeroTracker, CarbonPricing, NIWA7Station, MfEGHG, OoklaSpeedtest,
-    ECBRates, FedH10, GIEStorage, EIAStocks, JODI, StatsNZ,
+    ECBRates, FedH10, FredMarkets, GIEStorage, EIAStocks, JODI, StatsNZ,
     CLDRLanguages, Glottolog, COWReligion, PewReligion, CrisisHistory, IEAData,
     Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards, WikidataHeritage, OSMHistoricSites, SeshatMilitary,
     KoppenBeck, BerkeleyEarth, PSMSL, UNSDG, NDGAIN, GRIIS, IUCNRedList, EPPOPests, WAHISOutbreaks, WDPA, NatureCurated,
@@ -95,7 +96,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     TAICInquiries, TransportCurated,
     UNESCOHeritage, UNTourism, WEFTTDI, NZTourism, HydroSHEDS, Waterways, SubmarineCables, GEMInfrastructure, NERailways, NFDHRailFreight,
     HYDELand, GHSLUrbanCentres, GHSLPopGrid, FarmGrid, GFWTreeCover, CouncilTrees, NZLCDB, NZForestry,
-    Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, EIARefineries, OSMDataCentres, GlobalRenewablesWatch, OECDCLI, FREDCycle,
+    Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, EIARefineries, OSMDataCentres, GlobalRenewablesWatch, OECDCLI, FREDCycle, OECDKEI, WBGEM,
     USCensusPEP, USACS, BEARegional, USUnemployment, BLSLAUSCounty, FHFAHPI, MITElections, MITCountyElections,
     CountyHealthRankings, EIASEDS, USShapes, NEAdmin1, USDANASS, UNSDEnergy, EurostatPowerTrade,
     WHOFluNet, NZWastewater, UKHSA, DelphiFluView, CDCNHSN, CDCNNDSS, ECDCERVISS, OWIDCovid, WHOGHODisease, OpenDengue,

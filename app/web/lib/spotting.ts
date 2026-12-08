@@ -12,7 +12,10 @@ export type SpotTerms = {
   changes: ChangeKind[]; water: WaterClass[]; tags: ScanTag[]; checkable: Record<string, string>;
   sources: Record<string, { label: string; years: [number, number]; maxzoom: number }>; water_attribution: string;
   aerial_tags: ScanTag[]; // New Zealand aerial photo scans
+  water_looks?: WaterLook[];
 };
+// JRC's other water maps (contract spotting.WATER_LOOKS), drawn in JRC's own colours: a ramp from low to high.
+export type WaterLook = { id: string; label: string; hint: string; ramp: string[]; ends: string[] };
 
 let terms: Promise<SpotTerms> | null = null;
 export function spotTerms(): Promise<SpotTerms> {
@@ -41,7 +44,16 @@ export type ChangeStatus = {
   now: { working: number; made: number; failed: number; last_error: string | null; last_error_at: string | null };
 };
 export const changeStatus = (src: string, from: number, to: number) => get<ChangeStatus>(`/spot/change-status/${src}`, { from, to });
-export const waterTiles = (show: "changes" | "all") => `${origin()}/api/v1/spot/water/{z}/{x}/{y}?show=${show}`;
+export const waterTiles = (show: "changes" | "all", classes?: number[]) =>
+  `${origin()}/api/v1/spot/water/{z}/{x}/{y}?show=${show}${classes?.length ? `&classes=${classes.join(",")}` : ""}`;
+// Before the terms load (same as the contract).
+export const WATER_LOOKS: WaterLook[] = [
+  { id: "occurrence", label: "How often wet", hint: "Share of the months from 1984 to 2021 that each spot was under water", ramp: ["#ff0000", "#0000ff"], ends: ["Rarely", "Always"] },
+  { id: "change", label: "Wetter or drier", hint: "How much more or less often each spot was wet in 2000-2021 than in 1984-1999", ramp: ["#ff0000", "#000000", "#00ff00"], ends: ["Much drier", "Same", "Much wetter"] },
+  { id: "seasonality", label: "Months wet each year", hint: "How many months of 2021 each spot was under water", ramp: ["#99d9ea", "#0000aa"], ends: ["1 month", "12 months"] },
+  { id: "recurrence", label: "Comes back each year", hint: "How often water came back from one year to the next, 1984-2021", ramp: ["#ff7f27", "#99d9ea"], ends: ["Rarely", "Every year"] },
+];
+export const waterLookTiles = (id: string) => `${origin()}/api/v1/tiles/waterlook/{z}/{x}/{y}?t=${encodeURIComponent(id)}`;
 
 export function changeLayer(s: Pick<Settings, "spot_change_source" | "spot_change_from" | "spot_change_to">) {
   const src = s.spot_change_source ?? "lc10";

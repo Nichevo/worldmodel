@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { api, type EventRow, type Indicator, type NewHighlight, type SeriesRow } from "@/lib/api";
 import { SOURCE_LABEL } from "@/lib/format";
+import { px, subYear, xLabel } from "@/lib/period";
 
 export type PartKind = "data" | "description" | "events" | "highlight" | "page" | "notes";
 export type AskPart = { key: string; kind: PartKind; label: string; text: string };
@@ -86,18 +87,18 @@ export async function keep(item: NewHighlight): Promise<boolean> {
 // One indicator's rows as a table: a row per year, a column per entity; projections marked.
 export function seriesTable(rows: SeriesRow[], names: Map<string, string>): { columns: string[]; rows: (string | number | null)[][] } {
   const ids = [...new Set(rows.map((r) => r.entity_id))];
-  const years = [...new Set(rows.map((r) => +r.period))].sort((a, b) => a - b);
-  const at = new Map(rows.map((r) => [`${r.entity_id}|${+r.period}`, r]));
+  const years = [...new Set(rows.map((r) => r.period))].sort((a, b) => px(a) - px(b));
+  const at = new Map(rows.map((r) => [`${r.entity_id}|${r.period}`, r]));
   const anyNote = rows.some((r) => r.status === "P" || r.status === "I");
   return {
-    columns: ["Year", ...ids.map((id) => names.get(id) ?? id), ...(anyNote ? ["Note"] : [])],
+    columns: [years.some(subYear) ? "Period" : "Year", ...ids.map((id) => names.get(id) ?? id), ...(anyNote ? ["Note"] : [])],
     rows: years.map((y) => {
       const cells = ids.map((id) => at.get(`${id}|${y}`)?.value ?? null);
       const proj = ids.some((id) => at.get(`${id}|${y}`)?.status === "P");
       // our estimates are named, so a reader (or Ask AI) never takes them for sourced figures
       const ours = ids.filter((id) => at.get(`${id}|${y}`)?.status === "I").map((id) => names.get(id) ?? id);
       const note = [proj ? "projection" : "", ours.length ? `our estimate (source has no figure): ${ours.join(" ")}` : ""].filter(Boolean).join("; ");
-      return [y, ...cells.map((v) => (v === null ? null : +v.toPrecision(6))), ...(anyNote ? [note] : [])];
+      return [subYear(y) ? y : +y, ...cells.map((v) => (v === null ? null : +v.toPrecision(6))), ...(anyNote ? [note] : [])];
     }),
   };
 }
@@ -159,10 +160,10 @@ export async function latestTable(indicators: Indicator[], ids: string[], names:
   indicators.slice(0, 30).forEach((ind, k) => {
     const est = all[k].filter((r) => r.status !== "P");
     if (!est.length) return;
-    const year = Math.max(...est.map((r) => +r.period));
-    const at = new Map(est.filter((r) => +r.period === year).map((r) => [r.entity_id, r.value]));
+    const year = Math.max(...est.map((r) => px(r.period)));
+    const at = new Map(est.filter((r) => px(r.period) === year).map((r) => [r.entity_id, r.value]));
     const q = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-    lines.push([q(ind.name), q(ind.unit), ...ids.map((id) => (at.has(id) ? String(+at.get(id)!.toPrecision(6)) : "")), String(year)].join(","));
+    lines.push([q(ind.name), q(ind.unit), ...ids.map((id) => (at.has(id) ? String(+at.get(id)!.toPrecision(6)) : "")), xLabel(year)].join(","));
   });
   return lines.join("\n");
 }

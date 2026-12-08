@@ -15,7 +15,7 @@ from worldmodel_data.connectors.statsnz import parse_flows, pick_flow, read_flow
 from worldmodel_data.vintage_store import VintageStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SOURCES = ("ecb_fx", "fed_h10", "gie_agsi", "eia", "jodi", "statsnz", "bis")
+SOURCES = ("ecb_fx", "fed_h10", "fred_markets", "gie_agsi", "eia", "jodi", "statsnz", "bis")
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +60,15 @@ def test_fed_rates_reach_back_and_invert_dollar_quotes(con):
     assert value(con, "NZL", "fx_usd_d", "1985-01-03", "fed_h10") is None
     assert value(con, "JPN", "fx_usd_d", "1985-01-02", "fed_h10") == pytest.approx(251.8)
     assert value(con, "TWN", "fx_usd_d", "2024-01-02", "fed_h10") == pytest.approx(30.75)
+
+
+def test_fred_daily_markets(con):
+    assert value(con, "USA", "mk_bond_10y_d", "2026-12-03", "fred_markets", "D") == pytest.approx(4.15)
+    assert value(con, "USA", "mk_bond_10y_d", "2026-12-02") is None  # "." is no value
+    assert value(con, "USA", "mk_sp500", "2026-12-01") == pytest.approx(6500.5)
+    assert value(con, "world", "mk_brent", "2026-12-01") == pytest.approx(63.2)
+    listed = {r[0] for r in con.execute("SELECT indicator_id FROM indicators WHERE indicator_id LIKE 'mk_%'").fetchall()}
+    assert listed == {"mk_bond_10y_d", "mk_sp500", "mk_brent"}  # only series with a file
 
 
 def test_gas_storage_and_lng(con):

@@ -118,6 +118,20 @@ WATER_TILES = "https://storage.googleapis.com/global-surface-water/tiles2021/tra
 WATER_MAXZOOM = 13
 WATER_ATTRIBUTION = "Water: EC JRC / Google, Global Surface Water 1984-2021 (Pekel et al. 2016)"
 
+# JRC's other Global Surface Water maps, drawn in JRC's own colours (shown beside or swiped against the
+# transitions): id -> (label, what it shows, colours low to high, words at the ends of the key).
+WATER_LOOK_TILES = "https://storage.googleapis.com/global-surface-water/tiles2021/{layer}/{z}/{x}/{y}.png"
+WATER_LOOKS: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...]]] = {
+    "occurrence": ("How often wet", "Share of the months from 1984 to 2021 that each spot was under water",
+                   ("#ff0000", "#0000ff"), ("Rarely", "Always")),
+    "change": ("Wetter or drier", "How much more or less often each spot was wet in 2000-2021 than in 1984-1999",
+               ("#ff0000", "#000000", "#00ff00"), ("Much drier", "Same", "Much wetter")),
+    "seasonality": ("Months wet each year", "How many months of 2021 each spot was under water",
+                    ("#99d9ea", "#0000aa"), ("1 month", "12 months")),
+    "recurrence": ("Comes back each year", "How often water came back from one year to the next, 1984-2021",
+                   ("#ff7f27", "#99d9ea"), ("Rarely", "Every year")),
+}
+
 # ----------------------------------------------------------------------------- area scan
 @dataclass(frozen=True)
 class ScanTag:

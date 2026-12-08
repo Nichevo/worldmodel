@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import dataclasses
 import io
 import json
 import tempfile
@@ -28,7 +29,27 @@ def _series(indicator: str, entities: str | None, members_of: str | None, start:
                     end=end, source_id=source, breakdown=breakdown, variant=variant, projections=projections,
                     as_of=as_of)
     sql, params = series_sql(q)
-    return rows(sql, params)
+    got = rows(sql, params)
+    if source is None and as_of is None and _sub_year(indicator):
+        got = _fill_from_other_sources(q, got)
+    return got
+
+
+def _sub_year(indicator: str) -> bool:
+    r = rows("SELECT frequency FROM indicators WHERE indicator_id = ?", [indicator])
+    return bool(r) and r[0]["frequency"] in ("M", "Q")
+
+
+def _fill_from_other_sources(q: SeriesQuery, got: list[dict]) -> list[dict]:
+    """Monthly figures come from several sources that each cover some countries (the OECD's 45,
+    the World Bank's 150): a country the first-ranked source lacks takes its rows from the next."""
+    have = {r["entity_id"] for r in got}
+    for s in rows("SELECT source_id FROM indicator_sources WHERE indicator_id = ? ORDER BY rank", [q.indicator_id])[1:]:
+        sql, params = series_sql(dataclasses.replace(q, source_id=s["source_id"]))
+        more = [r for r in rows(sql, params) if r["entity_id"] not in have]
+        have |= {r["entity_id"] for r in more}
+        got += more
+    return got
 
 
 def _respond(data: list[dict], fmt: str, name: str, extra: dict | None = None):
@@ -100,18 +121,25 @@ def map_values(indicator: str, year: int, source: str | None = None,
         raise HTTPException(404, f"no indicator {indicator}")
     data = _series(indicator, None, None, year - back, year, source, "", "central", True, None)
     countries = {r["entity_id"] for r in rows("SELECT entity_id FROM entities WHERE type = 'country'")}
+    # Monthly and quarterly figures have several rows a year: each country gets its latest one,
+    # and every row says which period it is for.
     if not back:
+        last: dict[str, dict] = {}
+        for r in data:
+            if r["entity_id"] in countries and (r["entity_id"] not in last or r["period_start"] >= last[r["entity_id"]]["period_start"]):
+                last[r["entity_id"]] = r
         return {"indicator": indicator, "year": year,
-                "rows": [{"entity_id": r["entity_id"], "value": r["value"], "status": r["status"], "how": r.get("how")}
-                         for r in data if r["entity_id"] in countries]}
+                "rows": [{"entity_id": r["entity_id"], "value": r["value"], "status": r["status"], "how": r.get("how"),
+                          "period": r["period"]} for r in last.values()]}
     best: dict[str, dict] = {}
     for r in data:
         if r["entity_id"] not in countries or r["value"] is None:
             continue
-        y = int(r["period"][:4])
-        if r["entity_id"] not in best or y > best[r["entity_id"]]["year"]:
-            best[r["entity_id"]] = {"entity_id": r["entity_id"], "value": r["value"], "status": r["status"], "year": y,
-                                    "how": r.get("how")}
+        if r["entity_id"] not in best or r["period_start"] >= best[r["entity_id"]]["_d"]:
+            best[r["entity_id"]] = {"entity_id": r["entity_id"], "value": r["value"], "status": r["status"],
+                                    "year": int(r["period"][:4]), "how": r.get("how"), "period": r["period"], "_d": r["period_start"]}
+    for v in best.values():
+        v.pop("_d")
     return {"indicator": indicator, "year": year, "back": back, "rows": list(best.values())}
 
 

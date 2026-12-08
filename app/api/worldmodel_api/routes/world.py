@@ -1854,3 +1854,87 @@ def synthetic_view(entity: str, indicator: str, year: int, pool: str | None = No
     if "error" in out:
         raise HTTPException(422, out["error"])
     return out
+
+
+# ----------------------------------------------------------------------------- Economy now and the World grid
+@api.get("/economy/now")
+def economy_now(entity: str):
+    """A country's latest economic figures in groups (GDP, labour, prices, money, trade, currency, government,
+    business, consumer, housing): each with its period, the one before, the change, a year before, the last
+    24 points and the next release date. Monthly sources first; yearly ones fill in."""
+    from worldmodel_api import economy
+    if not rows("SELECT 1 FROM entities WHERE entity_id = ?", [entity]):
+        raise HTTPException(404, f"no entity {entity}")
+    return economy.now(rows, entity)
+
+
+@api.get("/economy/grid")
+def economy_grid(set: str | None = Query(None, description="A set from economy_now.yaml, e.g. 'G20 and key'"),
+                 countries: str | None = Query(None, description="Comma-separated entity ids, in place of a set"),
+                 figures: str | None = Query(None, description="Comma-separated figure ids (columns); default the grid ones")):
+    """Every country of a set against the chosen figures: each cell the latest value with its period."""
+    from worldmodel_api import economy
+    return economy.grid(rows, set, split(countries) or None, split(figures) or None)
+
+
+# ----------------------------------------------------------------------------- Markets, Currencies, commodity links
+@api.get("/economy/markets")
+def economy_markets():
+    """The Markets tab: bond yields, currencies, share prices and main commodities, each with its latest
+    level, the change on the week, month and year, and a one-year line. Daily where a free daily source has it."""
+    from worldmodel_api import econ_links
+    return econ_links.markets(rows)
+
+
+@api.get("/economy/currencies")
+def economy_currencies(base: str = Query("NZD", description="The currency everything is priced in")):
+    """Every currency priced in the base: day, month and year changes, the BIS real trade-weighted index, cheap
+    or dear against its ten-year average, the policy-rate gap and the commodity it has followed most closely."""
+    from worldmodel_api import econ_links
+    return econ_links.currencies(rows, base.upper())
+
+
+@api.get("/economy/links/{entity_id}")
+def economy_links(entity_id: str):
+    """A country's own commodity export and import price indexes (BACI weights times Pink Sheet prices), in US
+    dollars and its own money, its commodity terms of trade, and its currency against the commodity it is tied to."""
+    from worldmodel_api import econ_links
+    if not rows("SELECT 1 FROM entities WHERE entity_id = ?", [entity_id]):
+        raise HTTPException(404, f"no entity {entity_id}")
+    return econ_links.links(rows, entity_id, _build_id())
+
+
+@api.get("/economy/matters/{price_id}")
+def economy_matters(price_id: str):
+    """Who a commodity price matters to: the biggest sellers, its share of their exports and GDP, their
+    currency's change on the year and their growth now."""
+    from worldmodel_api import econ_links
+    out = econ_links.matters(rows, price_id)
+    if out is None:
+        raise HTTPException(404, f"no trade found for {price_id}")
+    return out
+
+
+@api.get("/economy/alerts")
+def economy_alerts():
+    """The figures you asked to hear about, and those with a new period this week."""
+    from worldmodel_api import econ_links
+    return {"alerts": econ_links.alerts(), "news": econ_links.alert_news(rows)}
+
+
+@api.post("/economy/alerts")
+def economy_alert_set(body: dict = Body(...)):
+    """Switch an alert on or off: {entity, figure, on}. Switching it on remembers the latest period, so the
+    alert tells you about the next one."""
+    from worldmodel_api import economy, econ_links
+    entity, figure = str(body.get("entity") or ""), str(body.get("figure") or "")
+    fig = next((f for f in economy.figures() if f["id"] == figure), None)
+    if not entity or not fig:
+        raise HTTPException(400, "entity and a figure id from economy_now.yaml are needed")
+    period = None
+    if body.get("on"):
+        from datetime import date as _d
+        pts = economy._points(rows, fig["use"], [entity], _d.today())
+        got = economy._pick(fig, pts, entity, _d.today())
+        period = got[1][-1]["p"] if got else None
+    return {"alerts": econ_links.set_alert(entity, figure, bool(body.get("on")), period)}

@@ -19,6 +19,7 @@ import PredictDialog from "@/components/PredictDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { finding } from "@/lib/finding";
 import { chartPredictions, forgetChartPredictions, type Prediction, predictionSeries } from "@/lib/predictions";
+import { px } from "@/lib/period";
 
 type Props = { indicator: Indicator; entities: Named[]; kind?: "line" | "bar"; start?: number; end?: number; height?: number;
   events?: EventRow[]; parties?: Term[]; forecast?: boolean; hideEmpty?: boolean };
@@ -58,7 +59,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   const rows = useMemo(() => (allRows
     ? allRows.filter((r) => (settings.projections_on_charts || r.status !== "P") && (showEst || r.status !== "I"))
     : allRows), [allRows, settings.projections_on_charts, showEst]);
-  const ys = (rows ?? []).map((r) => +r.period);
+  const ys = (rows ?? []).map((r) => px(r.period));
   const years: [number, number] | null = ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
   const lo = years?.[0], hi = years ? years[1] + 1 : undefined;
   // Only events inside the years shown, so a band never stretches the axis.

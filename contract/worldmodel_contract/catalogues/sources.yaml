@@ -1656,6 +1656,20 @@
   default_rank: 3
   standing: 5
 
+- id: fred_markets
+  name: FRED daily market figures (US 10-year yield, S&P 500, Nasdaq, Nikkei 225, Brent and WTI oil)
+  short_name: FRED markets
+  publisher: Federal Reserve Bank of St. Louis (FRED), from the US Treasury, S&P Dow Jones Indices, Nasdaq, Nikkei and the US EIA
+  url: https://fred.stlouisfed.org/
+  licence: Free to read; share indexes are copyright of their owners (S&P, Nasdaq, Nikkei) and shown for personal use
+  licence_url: https://fred.stlouisfed.org/legal/
+  commercial_use: false
+  cadence: Daily
+  attribution: "Federal Reserve Bank of St. Louis, FRED: DGS10, SP500, NASDAQCOM, NIKKEI225, DCOILBRENTEU, DCOILWTICO."
+  status: active
+  default_rank: 2
+  standing: 5
+
 - id: gie_agsi
   name: GIE AGSI+ gas storage and ALSI LNG terminals
   short_name: GIE
@@ -2521,6 +2535,36 @@
   commercial_use: true
   cadence: Monthly (leading indicators), quarterly (GDP); checked weekly
   attribution: "OECD (2026), Composite leading indicators (MEI); Quarterly national accounts. OECD Data Explorer."
+  status: active
+  default_rank: 3
+  standing: 5
+  definition: established
+
+- id: oecd_kei
+  name: OECD key short-term economic indicators and confidence surveys
+  short_name: OECD short-term
+  publisher: Organisation for Economic Co-operation and Development
+  url: https://data-explorer.oecd.org/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly (quarterly for some countries); checked weekly
+  attribution: "OECD (2026), Key short-term economic indicators (DF_KEI); Composite leading indicators, confidence (DF_CLI). OECD Data Explorer."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: wb_gem
+  name: World Bank Global Economic Monitor
+  short_name: World Bank GEM
+  publisher: World Bank
+  url: https://databank.worldbank.org/source/global-economic-monitor-(gem)
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly; checked every two weeks
+  attribution: "World Bank, Global Economic Monitor (World Bank API source 15)."
   status: active
   default_rank: 3
   standing: 5

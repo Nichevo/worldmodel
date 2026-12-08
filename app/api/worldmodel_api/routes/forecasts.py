@@ -341,8 +341,14 @@ def outlook_nowcast(entity_id: str):
 @api.get("/outlook/calendar")
 def outlook_calendar(countries: str | None = None, days_back: int = 7, days_ahead: int = 42):
     """Data releases and rate decisions coming up (and the last week's), with the app's nowcast where it has one."""
-    return releases.calendar(_set("calendar_live"), split(countries) or list(outlook.KEY), days_back, days_ahead,
-                             nowcasts=outlook.remembered())
+    got = releases.calendar(_set("calendar_live"), split(countries) or list(outlook.KEY), days_back, days_ahead,
+                            nowcasts=outlook.remembered())
+    from worldmodel_api import econ_links
+    try:
+        econ_links.calendar_values(rows, got["items"])
+    except Exception as exc:  # noqa: BLE001 - the calendar still shows without the figures
+        got["notes"].append(f"Figures could not be added ({exc}).")
+    return got
 
 
 def _article(entity_id: str) -> str | None:

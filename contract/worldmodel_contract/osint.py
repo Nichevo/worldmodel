@@ -132,7 +132,7 @@ def authority(list_name: str) -> str:
 # The page shows "<label>: <number>"; the reader takes the first number after each label.
 GFP_MEASURES: list[tuple[str, str, str, str, str]] = [
     ("gfp_power_index", r"PwrIndx", "PowerIndex (Global Firepower's own score; lower is stronger)", "score", "score"),
-    ("gfp_personnel_total", r"Total Military Personnel", "Military personnel, all", "people", "people"),
+    ("gfp_personnel_total", r"Tot(?:al)? Mil(?:itary|\.)? Personnel", "Military personnel, all", "people", "people"),
     ("gfp_personnel_active", r"Active Personnel", "Active troops", "people", "people"),
     ("gfp_personnel_reserve", r"Reserve Personnel", "Reserve troops", "people", "people"),
     ("gfp_personnel_paramilitary", r"Paramilitary", "Paramilitary", "people", "people"),
@@ -150,7 +150,7 @@ GFP_MEASURES: list[tuple[str, str, str, str, str]] = [
     ("gfp_sp_artillery", r"Self-Propelled Artillery", "Self-propelled artillery", "guns", "land"),
     ("gfp_towed_artillery", r"Towed Artillery", "Towed artillery", "guns", "land"),
     ("gfp_mlrs", r"(?:Rocket Projectors|MLRS)", "Rocket launchers", "launchers", "land"),
-    ("gfp_navy_total", r"(?:Total )?Naval (?:Assets|Strength)|Navy Fleet Strength|Fleet Strength", "Navy ships, all", "ships", "sea"),
+    ("gfp_navy_total", r"(?:Total )?Naval (?:Assets|Strength)|Navy Fleet Strength|Fleet Strength|Total Assets", "Navy ships, all", "ships", "sea"),
     ("gfp_carriers", r"Aircraft Carriers", "Aircraft carriers", "ships", "sea"),
     ("gfp_helo_carriers", r"Helo(?:copter)? Carriers", "Helicopter carriers", "ships", "sea"),
     ("gfp_submarines", r"Submarines", "Submarines", "ships", "sea"),
@@ -162,8 +162,18 @@ GFP_MEASURES: list[tuple[str, str, str, str, str]] = [
     ("gfp_budget_usd", r"Defen[cs]e Budget", "Defence budget (Global Firepower)", "US$", "money"),
     ("gfp_merchant_fleet", r"Merchant Marine(?: Fleet)?", "Merchant ships", "ships", "logistics"),
     ("gfp_airports", r"Airports", "Airports", "airports", "logistics"),
-    ("gfp_ports", r"Ports(?: & Terminals)?", "Ports and terminals", "ports", "logistics"),
+    ("gfp_ports", r"Ports(?: ?[&/] ?(?:Trade )?Terminals)?", "Ports and terminals", "ports", "logistics"),
 ]
+# Global Firepower's own rank for a measure (among every country it covers, not only those read so far) is
+# kept in military_strength beside the count, as two extra measures per measure.
+def gfp_rank_id(mid: str) -> str:
+    return f"{mid}:rank"
+
+
+def gfp_of_id(mid: str) -> str:
+    return f"{mid}:of"
+
+
 GFP_GROUPS = {"score": "Score", "people": "People", "air": "Air", "land": "Land", "sea": "Sea", "money": "Money",
               "logistics": "Logistics"}
 # A second source shown beside a Global Firepower measure, where the app already has one.

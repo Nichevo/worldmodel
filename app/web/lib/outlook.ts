@@ -28,6 +28,9 @@ export type Release = {
   country: string; title: string; date: string; time: string; tz: string; kind: string; kind_name: string; period: string;
   indicator: string; url: string; estimated: boolean; from: string; nz_time: string; nz_date: string; past: boolean;
   expected?: { value: number; what: string };
+  figure?: { id: string; label: string; indicator_id: string; unit: string; decimals: number | null;
+    actual: { period: string; value: number } | null; before: { period: string; value: number } | null;
+    forecast: { value: number; how: string } | null; surprise?: number };
 };
 export type Calendar = { items: Release[]; notes: string[]; today: string };
 export type Attention = {

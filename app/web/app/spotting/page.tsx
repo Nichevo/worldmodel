@@ -6,14 +6,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
-import WorldMap, { type MapMark } from "@/components/WorldMap";
+import WorldMap, { type MapMark, type RasterTiles } from "@/components/WorldMap";
+import { SwipeOver, useMapSync } from "@/components/SwipeMaps";
 import { PICTURE_OPACITY } from "@/components/LayersPanel";
 import { logHistory } from "@/lib/history";
 import { saveSettings, useSettings } from "@/lib/settings";
 import {
   askHere, CHANGE_LEGEND, changeLayer, changeStatus, type ChangeStatus, createScan, deleteScan, estimateScan, type Found, foundPicture, markFound, scanAction,
   scanFound, type Scan, type ScanReq, scans as listScans, spotTerms, type SpotTerms, startSummary, type Summary, type SummaryJob,
-  summaries, type SummaryReq, summaryKey, visionModels, type VisionModels, WATER_LEGEND, waterTiles, type HitRate, scanTowns, type TownCount,
+  summaries, type SummaryReq, summaryKey, visionModels, type VisionModels, WATER_LEGEND, WATER_LOOKS, waterLookTiles, waterTiles, type WaterLook, type HitRate, scanTowns, type TownCount,
 } from "@/lib/spotting";
 import ThenNow from "@/components/ThenNow";
 import SatelliteHome from "@/components/SatelliteHome";
@@ -79,9 +80,10 @@ function useMapBox() {
 }
 
 // ----------------------------------------------------------------------------- area summaries (land and water)
-function AreaSummary({ kind, req, bbox, fly, labels, onSpots }: {
+function AreaSummary({ kind, req, bbox, fly, labels, onSpots, onResult }: {
   kind: "land" | "water"; req: Omit<SummaryReq, "entity" | "bbox" | "kind" | "detail">; bbox: () => number[] | null;
   fly: (lon: number, lat: number) => void; labels: Record<string, [string, string]>; onSpots: (m: MapMark[]) => void;
+  onResult?: (s: Summary | null) => void; // the summary shown, for the map's key
 }) {
   const [area, setArea] = useState<"country" | "view">("country");
   const [country, setCountry] = useState("NZL");
@@ -104,6 +106,7 @@ function AreaSummary({ kind, req, bbox, fly, labels, onSpots }: {
   useEffect(() => {
     onSpots((res?.hot_spots ?? []).map((h, i) => ({ key: `hot:${i}`, lng: h.lon, lat: h.lat, color: labels[h.main]?.[1] ?? "#862e9c", hollow: true, r: 7,
       label: `<b>${labels[h.main]?.[0] ?? h.main}</b><br/>${ha(h.ha)} changed in this square`, text: i < 5 ? String(i + 1) : undefined })));
+    onResult?.(res ?? null);
   }, [res?.worked_out]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = async () => {
     setErr(null);
@@ -154,6 +157,67 @@ function AreaSummary({ kind, req, bbox, fly, labels, onSpots }: {
   );
 }
 
+// ----------------------------------------------------------------------------- two maps compared
+// The land cover maps' own colours: Esri's (as drawn since late 2026) and ESA CCI's main groups.
+const COVER_KEY: Record<string, [string, string][]> = {
+  lc10: [["water", "#1a5bab"], ["trees", "#358221"], ["flooded plants", "#87d19e"], ["crops", "#ffdb5c"], ["built", "#ed022a"], ["bare", "#ede9e4"],
+    ["snow and ice", "#f2faff"], ["rangeland", "#efcfa8"]],
+  lcyears: [["crops", "#ffff64"], ["trees", "#00a000"], ["shrubs", "#966400"], ["grass", "#ffb432"], ["built", "#c31400"], ["bare", "#fff5d7"], ["water", "#0046c8"],
+    ["snow and ice", "#ffffff"]],
+};
+type MapPick = { id: string; label: string; raster: RasterTiles };
+type CompareMode = "one" | "swipe" | "side";
+type MapBase = Omit<React.ComponentProps<typeof WorldMap>, "raster" | "onMap">;
+
+// One map, or two of the same place (swipe with a handle, or side by side) moving together.
+function CompareMaps({ picks, a, b, setA, setB, mode, setMode, base, onMain }: {
+  picks: MapPick[]; a: string; b: string; setA: (id: string) => void; setB: (id: string) => void;
+  mode: CompareMode; setMode: (m: CompareMode) => void; base: MapBase; onMain: (m: maplibregl.Map | null) => void;
+}) {
+  const [host, setHost] = useState<maplibregl.Map | null>(null);
+  const [other, setOther] = useState<maplibregl.Map | null>(null);
+  const [pos, setPos] = useState(50);
+  const pa = picks.find((p) => p.id === a) ?? picks[0];
+  const pb = picks.find((p) => p.id === b) ?? picks[1] ?? picks[0];
+  useMapSync(mode !== "one" ? host : null, mode !== "one" ? other : null);
+  // Switching between one map and side by side makes a new map: it starts where the last one was.
+  const was = useRef<{ center: maplibregl.LngLatLike; zoom: number } | null>(null);
+  useEffect(() => {
+    if (!host) return;
+    if (was.current) host.jumpTo(was.current);
+    const keep = () => { try { was.current = { center: host.getCenter(), zoom: host.getZoom() }; } catch { /* the map is gone */ } };
+    host.on("moveend", keep);
+    return () => { keep(); host.off("moveend", keep); };
+  }, [host]);
+  const main = (m: maplibregl.Map | null) => { onMain(m); setHost(m); };
+  const second = <WorldMap {...base} marks={[]} areas={null} legend={[]} raster={pb.raster} onMap={setOther} />;
+  const choose = (v: string, set: (id: string) => void, label: string) => (
+    <select value={v} onChange={(e) => set(e.target.value)} aria-label={label}>{picks.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>);
+  return (
+    <>
+      <div className="chips-row small" style={{ marginTop: 6 }}>
+        <span className="seg" role="group" aria-label="One map or two">
+          {([["one", "One map"], ["swipe", "Swipe"], ["side", "Side by side"]] as const).map(([v, t]) => (
+            <button key={v} className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => setMode(v)}>{t}</button>))}
+        </span>
+        <label>{mode === "one" ? "Show" : "Left"} {choose(pa.id, setA, mode === "one" ? "Map shown" : "Left map")}</label>
+        {mode !== "one" && <label>Right {choose(pb.id, setB, "Right map")}</label>}
+        {mode !== "one" && pa.id === pb.id && <span className="warn-text">Pick two different maps to compare.</span>}
+      </div>
+      {mode === "side" ? (
+        <div className="spot-side">
+          <div className="map-box" style={{ position: "relative" }}><WorldMap {...base} raster={pa.raster} onMap={main} />
+            <span className="swipe-tag" style={{ left: 8 }}>{pa.label}</span></div>
+          <div className="map-box" style={{ position: "relative" }}>{second}<span className="swipe-tag" style={{ left: 8 }}>{pb.label}</span></div>
+        </div>
+      ) : (
+        <div className="map-box"><WorldMap {...base} raster={pa.raster} onMap={main} /></div>
+      )}
+      {mode === "swipe" && <SwipeOver host={host} pos={pos} setPos={setPos} left={pa.label} right={pb.label}>{second}</SwipeOver>}
+    </>
+  );
+}
+
 function ChangeTab({ terms }: { terms: SpotTerms | null }) {
   const s = useSettings();
   const lc = changeLayer(s);
@@ -167,6 +231,17 @@ function ChangeTab({ terms }: { terms: SpotTerms | null }) {
   const raster = useMemo(() => ({ tiles: kinds.length ? `${lc.tiles}&kinds=${kinds.join(",")}` : lc.tiles, attribution: lc.attribution, maxzoom: lc.maxzoom, over: true, opacity: fade }),
     [lc.tiles, kinds, fade]); // eslint-disable-line react-hooks/exhaustive-deps
   const labels = Object.fromEntries(changes.map((c) => [c.id, [c.label, c.colour] as [string, string]]));
+  // Swipe or side by side: the land change against the land cover maps it was worked out from.
+  const [mode, setMode] = useState<CompareMode>("one");
+  const [pa, setPa] = useState("change");
+  const [pb, setPb] = useState("to");
+  const cover = (y: number): RasterTiles => ({ tiles: `${typeof location !== "undefined" ? location.origin : ""}/api/v1/tiles/${lc.src}/{z}/{x}/{y}?t=${y}`,
+    attribution: lc.attribution, maxzoom: lc.src === "lcyears" ? 9 : 14, over: true, opacity: fade });
+  const picks: MapPick[] = [
+    { id: "change", label: `Land change ${lc.from}-${lc.to}`, raster },
+    { id: "from", label: `Land cover ${lc.from}`, raster: cover(lc.from) },
+    { id: "to", label: `Land cover ${lc.to}`, raster: cover(lc.to) },
+  ];
   const [status, setStatus] = useState<ChangeStatus | null>(null);
   const [showDone, setShowDone] = useState(true);
   useEffect(() => {
@@ -209,10 +284,12 @@ function ChangeTab({ terms }: { terms: SpotTerms | null }) {
           {kinds.length > 0 && <button className="link small" onClick={() => setKinds([])}>All</button>}
         </div>
         <PictureControls letter="8" />
-        <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} raster={raster} marks={spots} onPick={() => {}} areas={doneAreas}
-          look={s.spot_background === "satellite" ? "satellite" : null}
-          onMap={(m) => { map.current = m; }} hideScale legend={changes.filter((c) => !kinds.length || kinds.includes(c.id)).map((c) => ({ label: c.label, color: c.colour, shape: "dot" as "dot" | "outline" }))
-            .concat(doneAreas ? [{ label: "Worked out so far", color: "#1c7ed6", shape: "outline" as const }] : [])} /></div>
+        <CompareMaps picks={picks} a={pa} b={pb} setA={setPa} setB={setPb} mode={mode} setMode={setMode} onMain={(m) => { map.current = m; }}
+          base={{ fill: true, values: [], unit: "", decimals: 0, diverging: false, onPick: () => {}, hideScale: true, marks: spots, areas: doneAreas,
+            look: s.spot_background === "satellite" ? "satellite" : null,
+            legend: changes.filter((c) => !kinds.length || kinds.includes(c.id)).map((c) => ({ label: c.label, color: c.colour, shape: "dot" as "dot" | "outline" }))
+              .concat(doneAreas ? [{ label: "Worked out so far", color: "#1c7ed6", shape: "outline" as const }] : [])
+              .concat(mode !== "one" && (pa !== "change" || pb !== "change") ? COVER_KEY[lc.src].map(([label, color]) => ({ label: `Land cover: ${label}`, color, shape: "dot" as const })) : []) }} />
         <ChangeDone status={status} show={showDone} onShow={setShowDone} fly={(lo, la, z) => fly(lo, la, z)}
           onYears={(f, t) => void saveSettings({ spot_change_from: f, spot_change_to: t })} />
         <p className="caption">Zoom in to see it in detail: the 10 m maps show single fields and streets from about zoom 12. Each place is worked out the first time it is looked at
@@ -288,14 +365,32 @@ function PictureControls({ letter }: { letter: "8" | "9" }) {
   );
 }
 
+const WATER_GROUPS: [string, string][] = [["gained", "Gained"], ["lost", "Lost"], ["changed", "Changed"], ["same", "Stayed"], ["brief", "Came and went"]];
+
 function WaterTab({ terms }: { terms: SpotTerms | null }) {
   const s = useSettings();
   const { map, bbox, fly } = useMapBox();
   const [spots, setSpots] = useState<MapMark[]>([]);
+  const [res, setRes] = useState<Summary | null>(null);
+  const [mode, setMode] = useState<CompareMode>("one");
+  const [a, setA] = useState("transitions");
+  const [b, setB] = useState("occurrence");
+  const [off, setOff] = useState<number[]>([]); // JRC classes ticked off in the key
   const show = s.spot_water_show ?? "changes";
   const fade = s.map_layer_opacity?.["9"] ?? PICTURE_OPACITY["9"];
-  const raster = useMemo(() => ({ tiles: waterTiles(show), attribution: terms?.water_attribution ?? "EC JRC / Google, Global Surface Water", maxzoom: 13, over: true, opacity: fade }), [show, terms, fade]);
-  const labels = Object.fromEntries((terms?.water ?? []).map((w) => [String(w.code), [w.label, w.draw] as [string, string]]));
+  const attribution = terms?.water_attribution ?? "EC JRC / Google, Global Surface Water";
+  const classes = terms?.water ?? [];
+  const looks: WaterLook[] = terms?.water_looks ?? WATER_LOOKS;
+  const offKey = off.join(",");
+  const picks: MapPick[] = useMemo(() => {
+    const on = off.length ? classes.map((w) => w.code).filter((c) => !off.includes(c)) : undefined;
+    return [
+      { id: "transitions", label: "What changed", raster: { tiles: waterTiles(show, on?.length ? on : off.length ? [0] : undefined), attribution, maxzoom: 13, over: true, opacity: fade } },
+      ...looks.map((l) => ({ id: l.id, label: l.label, raster: { tiles: waterLookTiles(l.id), attribution, maxzoom: 13, over: true, opacity: fade } })),
+    ];
+  }, [show, offKey, attribution, fade, terms]); // eslint-disable-line react-hooks/exhaustive-deps
+  const labels = Object.fromEntries(classes.map((w) => [String(w.code), [w.label, w.draw] as [string, string]]));
+  const shown = mode === "one" ? [a] : [...new Set([a, b])];
   return (
     <>
       <div className="card">
@@ -307,14 +402,59 @@ function WaterTab({ terms }: { terms: SpotTerms | null }) {
             <button key={n as string} className="link small" onClick={() => map.current?.flyTo({ center: [lo as number, la as number], zoom: z as number })}>{n as string}</button>))}
         </div>
         <PictureControls letter="9" />
-        <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} raster={raster} marks={spots} onPick={() => {}}
-          look={s.spot_background === "satellite" ? "satellite" : null}
-          onMap={(m) => { map.current = m; }} hideScale legend={(terms?.water ?? []).filter((w) => show === "all" || w.group !== "same").map((w) => ({ label: w.label, color: w.draw, shape: "dot" as const }))
-            .concat(terms ? [] : WATER_LEGEND.map(([label, color]) => ({ label, color, shape: "dot" as const })))} /></div>
-        <p className="caption">{terms?.water_attribution ?? "EC JRC / Google, Global Surface Water"}. &quot;Seasonal&quot; means under water for part of the year. Changes
-          over a few months (floods) are not here; this compares the two halves of 1984-2021.</p>
+        <div className="spot-compare">
+          <div>
+            <CompareMaps picks={picks} a={a} b={b} setA={setA} setB={setB} mode={mode} setMode={setMode} onMain={(m) => { map.current = m; }}
+              base={{ fill: true, values: [], unit: "", decimals: 0, diverging: false, onPick: () => {}, hideScale: true, legend: [], marks: spots,
+                look: s.spot_background === "satellite" ? "satellite" : null }} />
+          </div>
+          <div className="spot-key small" aria-label="Key">
+            {shown.map((id) => {
+              const side = mode === "one" ? "" : id === a ? " (left)" : " (right)";
+              if (id === "transitions") {
+                return (
+                  <div key={id}>
+                    <h4>What changed, 1984-99 against 2000-21{side}</h4>
+                    {(classes.length ? WATER_GROUPS : []).map(([g, name]) => {
+                      const rows = classes.filter((w) => w.group === g && (show === "all" || g !== "same"));
+                      if (!rows.length) return null;
+                      return (
+                        <div key={g}>
+                          <div className="grp">{name}</div>
+                          {rows.map((w) => (
+                            <label key={w.code}>
+                              <input type="checkbox" checked={!off.includes(w.code)}
+                                onChange={(e) => setOff((o) => (e.target.checked ? o.filter((c) => c !== w.code) : [...o, w.code]))} />
+                              <i style={{ background: w.draw }} />{w.label}
+                              {res?.ha[String(w.code)] ? <span className="ha">{ha(res.ha[String(w.code)])}</span> : null}
+                            </label>))}
+                        </div>
+                      );
+                    })}
+                    {!classes.length && WATER_LEGEND.map(([l, c]) => <div key={l}><i style={{ background: c }} /> {l}</div>)}
+                    {off.length > 0 && <button className="link small" onClick={() => setOff([])}>Show all kinds again</button>}
+                    {res && <p className="muted" style={{ margin: "4px 0" }}>Areas: {res.name}, from How much, where below.</p>}
+                  </div>
+                );
+              }
+              const l = looks.find((x) => x.id === id);
+              if (!l) return null;
+              return (
+                <div key={id}>
+                  <h4>{l.label}{side}</h4>
+                  <div className="spot-ramp" style={{ background: `linear-gradient(90deg, ${l.ramp.join(", ")})` }} />
+                  <div className="muted" style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>{l.ends.map((e) => <span key={e}>{e}</span>)}</div>
+                  <p className="muted" style={{ margin: "4px 0" }}>{l.hint}.</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <p className="caption">{attribution}. &quot;Seasonal&quot; means under water for part of the year. Changes
+          over a few months (floods) are not here; What changed compares the two halves of 1984-2021. Swipe puts two of these maps over each other:
+          drag the white handle.</p>
       </div>
-      <AreaSummary kind="water" req={{}} bbox={bbox} fly={(lo, la) => fly(lo, la)} labels={labels} onSpots={setSpots} />
+      <AreaSummary kind="water" req={{}} bbox={bbox} fly={(lo, la) => fly(lo, la)} labels={labels} onSpots={setSpots} onResult={setRes} />
     </>
   );
 }

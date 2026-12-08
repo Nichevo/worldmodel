@@ -193,6 +193,7 @@ SETTINGS: dict[str, object] = {
     "datacentres_fetch": True,           # data centres from OpenStreetMap (one Overpass query a year)
     "energy_flows_fetch": True,          # UN energy statistics for every country (about 100 MB, every three months) and Eurostat power trade
     "grid_now": True,                    # Grid now cards (NZ, Australia, Great Britain, US): read live only while a card is open
+    "econ_monthly_fetch": True,          # monthly economic figures: OECD short-term indicators and confidence (weekly), World Bank Global Economic Monitor (every two weeks), a few tens of MB
     "outlook_fetch": True,               # OECD leading indicators and quarterly GDP (weekly), US yield curve and GDPNow from FRED
     "attention_on": True,                # Wikipedia page views per country (one request per country page opened, one a day for the Briefing)
     "calendar_live": True,               # release dates from the ONS (UK) and ABS (Australia) sites, once a day

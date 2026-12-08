@@ -113,7 +113,7 @@ function CalendarTab() {
           <option value={14}>the next two weeks</option><option value={42}>the next six weeks</option><option value={120}>the next four months</option></select></label>
       </div>
       {!d ? <p className="muted">Loading…</p> : <CalendarList data={d} />}
-      <p className="caption">Times are New Zealand time. Dates come from the publishers&apos; own schedules (BLS, BEA, the Fed, the RBNZ, the Bank of England, the RBA) and, for the UK and Australia&apos;s data releases, their live calendars. Stats NZ has no calendar the app can read, so its dates are estimated from its usual timing.
+      <p className="caption">Times are New Zealand time. Dates come from the publishers&apos; own schedules (BLS, BEA, the Fed, the RBNZ, the Bank of England, the RBA) and, for the UK and Australia&apos;s data releases, their live calendars. Stats NZ has no calendar the app can read, so its dates are estimated from its usual timing. Once a figure is out it shows beside the release, with the one before and the app's own forecast (GDP: the nowcast; rates: no change; the rest: the recent trend, damped). Market consensus forecasts come from paid surveys, so they are not shown. The bell asks the Briefing to tell you when the next figure is out.
         {d?.notes.length ? ` ${d.notes.join(" ")}` : ""}</p>
     </div>
   );

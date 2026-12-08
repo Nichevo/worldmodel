@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Help from "@/components/Help";
-import { api, type PriceSeries, type PriceTrade, type PricesTable } from "@/lib/api";
+import { api, type PriceMatters, type PriceSeries, type PriceTrade, type PricesTable } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { seriesVar } from "@/lib/colors";
 import { useChartEvents } from "@/lib/events";
@@ -31,6 +31,7 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "name", desc: false });
   const [q, setQ] = useState("");
   const [trade, setTrade] = useState<PriceTrade | null>(null);
+  const [matters, setMatters] = useState<PriceMatters | null>(null);
   useEffect(() => { api.sectorPrices().then(setTable).catch((e) => setError(String(e.message || e))); }, []);
   const known = useMemo(() => new Set(table?.items.map((r) => r.id) ?? []), [table]);
   const picked = useMemo(() => {
@@ -50,6 +51,8 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
     if (!first) return;
     let live = true;
     api.sectorPriceTrade(first).then((t) => live && setTrade(t)).catch(() => live && setTrade(null));
+    setMatters(null);
+    api.economyMatters(first).then((m) => live && setMatters(m)).catch(() => live && setMatters(null));
     return () => { live = false; };
   }, [first]);
   const events = useChartEvents(bands ? ["world"] : []);
@@ -151,6 +154,23 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
             ))}
           </div>
           <p className="caption">CEPII BACI goods trade. A price rise helps the sellers with a big share of their own exports most, and hurts buyers in the same way.</p>
+        </div>
+      ) : null}
+
+      {matters && matters.rows.length ? (
+        <div className="card">
+          <div className="card-head"><h3>Who this price matters to <span className="muted small">· {matters.stage_name}, {matters.year}</span> <Help note="price_matters" /></h3></div>
+          <table className="small sx-table">
+            <thead><tr><th>Country</th><th className="c">Of its exports</th><th className="c">Of its GDP</th>
+              <th className="c" title="Its currency against the US dollar over the last year (a rise: stronger)">Currency, year</th><th className="c">Growth now</th></tr></thead>
+            <tbody>{matters.rows.map((r) => (
+              <tr key={r.entity_id}><td><Link href={`/entity/${r.entity_id}#economy-now`}>{r.name}</Link></td>
+                <td className="c">{r.of_own == null ? "–" : `${r.of_own.toFixed(0)}%`}</td>
+                <td className="c">{r.of_gdp == null ? "–" : `${r.of_gdp.toFixed(1)}%`}</td>
+                <td className="c">{r.currency_year == null ? "–" : `${r.currency_year > 0 ? "+" : r.currency_year < 0 ? "−" : ""}${Math.abs(r.currency_year).toFixed(1)}%`}</td>
+                <td className="c" title={r.growth ? `${r.growth.what}, ${r.growth.period}` : undefined}>{r.growth ? `${r.growth.value.toFixed(1)}%` : "–"}</td></tr>))}</tbody>
+          </table>
+          <p className="caption">The biggest sellers, sorted by how much of their own goods exports this is. Exports from CEPII BACI, GDP in US dollars, currencies from the ECB and Fed, growth from the latest quarter or year. Click a country for its Economy now card.</p>
         </div>
       ) : null}
 

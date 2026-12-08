@@ -11,6 +11,39 @@ export type HelpNote = {
 };
 
 export const HELP = {
+  economy_now: {
+    title: "Economy now",
+    what: "The country's latest economic figures in one table, like a markets terminal's country page: growth, jobs, prices, interest rates, trade, the currency, government finances, business and consumer confidence and housing. Each shows the month (or quarter, or year) it is for, the figure before, the change, the last two years as a small line and, where known, when the next one comes out. Chart puts one figure on a month-by-month chart beside the key countries.",
+    how: "Each row tries its sources in order and takes the first with a figure from the last three years: the OECD's key short-term indicators and confidence surveys (monthly, about 45 countries), the World Bank's Global Economic Monitor (monthly, about 150), the BIS (policy rates, exchange rates, house prices), then the yearly IMF and World Bank figures. Within a figure the best-ranked source that has the country is used, and named. Change is from the period before: points for rates and growth, per cent for amounts. Release dates come from the Outlook page's calendar (official schedules; a ? marks an estimated date). The list of figures is contract economy_now.yaml.",
+    sources: [{ label: "OECD key short-term indicators", indicator: "m_cpi_yoy" }, { label: "World Bank Global Economic Monitor" }, { label: "BIS", indicator: "bis_policy_rate_m" }],
+  },
+  economy_grid: {
+    title: "World grid",
+    what: "Every country of a set side by side: the newest value of each headline figure, with the month or quarter it is for in small type. Cells are shaded against the set's middle value (blue above, orange below). Click a heading to sort, a country to open its page.",
+    how: "The same figures and sources as the Economy now card on country pages (contract economy_now.yaml). A grey dash means the country has no figure from the last three years. Sets: the G20 and key countries, OECD, EU and ASEAN members today, Pacific countries, or every country.",
+  },
+  markets: {
+    title: "Markets",
+    what: "Bond yields, currencies, share prices and the main commodities in one place: each with its latest level, the change on the week, month and year, and the last year as a small line. Click a row for the figure's own page.",
+    how: "Daily where a free daily source exists: the US 10-year Treasury yield, the S&P 500, Nasdaq and Nikkei 225, and Brent and WTI oil from FRED; exchange rates from the ECB and the Fed's H.10. Monthly for the rest: 10-year yields and share price indexes from the OECD's key short-term indicators, other commodities from the World Bank Pink Sheet. A row in grey has no figure from the last four months. The rows are contract economy_now.yaml (markets).",
+    sources: [{ label: "FRED daily markets", indicator: "mk_sp500" }, { label: "OECD key short-term indicators", indicator: "m_bond_10y" }, { label: "ECB and Fed exchange rates", indicator: "fx_usd_d" }],
+  },
+  currencies: {
+    title: "Currencies",
+    what: "Every currency the app has a daily rate for, priced in the one you pick: what one unit costs, its change on the day, month and year, the last year as a line, its trade-weighted index, whether it looks cheap or dear, the interest-rate gap and the commodity it has followed.",
+    how: "Rates: units per US dollar from the ECB (and the Fed's H.10 where the ECB has none); any pair is worked out from two of them. Trade-weighted: the BIS real effective exchange rate (monthly, 2020 = 100). Cheap or dear: that index against its own average of the last ten years (within 3% shows as about usual); a rough guide, not a fair-value model. Rate gap: the BIS central bank policy rate less the base currency's. Tied to: of two dozen main World Bank Pink Sheet prices, the one whose monthly changes over five years moved most with the currency's value in US dollars, shown when the correlation is at least 0.3.",
+    sources: [{ label: "ECB and Fed exchange rates", indicator: "fx_usd_d" }, { label: "BIS effective exchange rates", indicator: "bis_eer_real_m" }, { label: "BIS policy rates", indicator: "bis_policy_rate_m" }],
+  },
+  commodity_links: {
+    title: "Currency and commodities",
+    what: "The country's own commodity export price index (like ANZ's for New Zealand, but for every country), in its own money and in US dollars, with import prices and the commodity terms of trade; what goes into it; and its currency beside the commodity price it has followed most closely.",
+    how: "Each main commodity price (World Bank Pink Sheet, monthly) is matched to the traded stage it is quoted for (the Sectors catalogue) and weighted by what the country exported of that stage in the latest CEPII BACI year; the index is 100 five years ago. The same with imports gives import prices; terms of trade is one over the other. In its own money: times the exchange rate against the US dollar. Only goods with a world price count, so the caption says what share of exports they cover. The currency link is the same as on the Currencies page.",
+  },
+  price_matters: {
+    title: "Who this price matters to",
+    what: "The countries that sell the most of this commodity, sorted by how much of their own exports it is, with its share of their GDP, how their currency has moved on the year and their growth now.",
+    how: "Exports from CEPII BACI (the traded stage the price is quoted for, latest year); GDP in US dollars (IMF and World Bank); currencies from the ECB and Fed against the US dollar; growth from the latest year or quarter.",
+  },
   about: {
     title: "About",
     what: "The opening of the country's Wikipedia article, with its photo, flag and location map.",

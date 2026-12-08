@@ -127,3 +127,28 @@ def test_military_planes(monkeypatch):
     assert first["updating"]  # its features: none yet, or the new answer if adsb.lol was quicker than this check
     later.fetching.join(5)
     assert later.get(160, -50, 200, -30, wait=False)["count"] == 1
+
+
+def test_military_rank_is_global_firepowers_own():
+    # Only a few country pages may have been read: the rank shown is Global Firepower's own (of every
+    # country it covers) where its page gives one, not a rank among the countries read so far.
+    import duckdb
+    con = duckdb.connect()
+    con.execute("CREATE TABLE military_strength (entity_id VARCHAR, edition INTEGER, measure VARCHAR, value DOUBLE)")
+    con.executemany("INSERT INTO military_strength VALUES (?, 2026, ?, ?)", [
+        ("NZL", "gfp_tanks", 0), ("NZL", "gfp_tanks:rank", 145), ("NZL", "gfp_tanks:of", 145),
+        ("AUS", "gfp_tanks", 59), ("AUS", "gfp_tanks:rank", 72), ("AUS", "gfp_tanks:of", 145),
+        ("USA", "gfp_tanks", 4640), ("NZL", "gfp_frigates", 2), ("AUS", "gfp_frigates", 8)])
+
+    def rows(sql, params=None):
+        cur = con.execute(sql, params or [])
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    r = osint.military(rows, ["NZL", "AUS", "USA"])
+    nz, au, us = (c["values"] for c in r["countries"])
+    assert nz["gfp_tanks"]["value"] == 0 and (nz["gfp_tanks"]["rank"], nz["gfp_tanks"]["of"]) == (145, 145)
+    assert (au["gfp_tanks"]["rank"], au["gfp_tanks"]["of"]) == (72, 145)
+    assert (us["gfp_tanks"]["rank"], us["gfp_tanks"]["of"]) == (1, 3)  # no rank on its page: among those held
+    assert (au["gfp_frigates"]["rank"], au["gfp_frigates"]["of"]) == (1, 2)
+    assert "gfp_tanks:rank" not in nz
