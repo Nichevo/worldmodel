@@ -39,7 +39,7 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
                                port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
 
 
-MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official")
+MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet")
 
 
 @api.get("/watch/marks")
@@ -347,3 +347,71 @@ def watch_home(door: str = Query("near", pattern=r"^(near|news|commodity)$"), pi
     from worldmodel_api.core import rows
 
     return sathome.home(rows, door=door, pick=pick)
+
+
+# ----------------------------------------------------------------------------- what is inside a disaster
+@api.get("/watch/inside")
+def watch_inside(lon: float | None = None, lat: float | None = None, kind: str | None = Query(None, max_length=20),
+                 ems: str | None = Query(None, pattern=r"^EMS[RN]\d{2,5}$"), name: str | None = Query(None, max_length=200),
+                 west: float | None = None, south: float | None = None, east: float | None = None, north: float | None = None):
+    """The people, farming and places inside an event's area (the EMS box when given, else a box round
+    the point sized by the kind of event), or inside a box you give, and the commodities it matters to."""
+    from worldmodel_api import inside
+    from worldmodel_api.core import _build_id, rows
+
+    if None not in (west, south, east, north):
+        if not (west < east and south < north) or (east - west) * (north - south) > 400:
+            raise HTTPException(422, "the box must run west to east and south to north, at most about 20 x 20 degrees")
+        return inside.inside(rows, _build_id(), [west, south, east, north], "the box")
+    if lon is None or lat is None:
+        raise HTTPException(422, "give lon and lat (and kind), or a box")
+    em = None
+    if ems:
+        try:
+            em = disasters.ems_one(ems)
+        except Exception:  # noqa: BLE001 - falls back to a box round the point
+            em = None
+    return inside.for_event(rows, _build_id(), {"id": ems, "name": name, "kind": kind, "lon": lon, "lat": lat}, em)
+
+
+# ----------------------------------------------------------------------------- ships meeting at sea, fishing
+@api.get("/watch/meetings")
+def watch_meetings(west: float | None = None, south: float | None = None, east: float | None = None, north: float | None = None,
+                   kind: str = Query("encounter", pattern=r"^(encounter|loitering)$"), days: int = Query(30, ge=1, le=90),
+                   eez: str | None = Query(None, pattern=r"^\d{1,6}$")):
+    """Global Fishing Watch encounters (two ships meeting) or loitering (one ship waiting about) in a
+    box or sea zone over the last days, kept 12 hours. With no box: the watched spots."""
+    from worldmodel_api import gfwevents
+
+    if eez or None not in (west, south, east, north):
+        if not eez and (east - west) * (north - south) > 900:
+            raise HTTPException(422, "zoom in: the box can be at most about 30 x 30 degrees")
+        got = gfwevents.events_kept(kind, days=days, box=None if eez else [west, south, east, north], eez=eez)
+        return {**got, "kind": kind, "days": days}
+    s = _s()
+    spots = [{"name": "New Zealand's waters", "box": gfwevents.NZ_SEA[0]}]
+    spots += [{"name": n, "box": b} for n, b in (s.get("sat_places") or {}).items()]
+    spots += [{"name": n, "box": b} for n, b in gfwevents.STS_SPOTS.items()]
+    finds = gfwevents.meeting_finds(gfwevents.meeting_boxes(s), fetch=False)
+    return {"spots": spots, "finds": finds, "on": bool(s.get("watch_meetings", True)), "has_key": bool(darkships.token()),
+            "attribution": gfwevents.ATTRIBUTION}
+
+
+@api.get("/watch/fishing")
+def watch_fishing(country: str = Query("NZL", pattern=r"^[A-Za-z]{3}$"), months: int = Query(12, ge=1, le=36)):
+    """Hours of apparent fishing in a country's sea zones, by the boats' flags, month by month."""
+    from worldmodel_api import gfwevents
+
+    return {"country": country.upper(), "months": months, **gfwevents.fishing_in(country, months)}
+
+
+@api.get("/watch/plants")
+def watch_plants(sector: str | None = Query(None, pattern=r"^[a-z_]{2,30}$")):
+    """Are the plants running: each watched refinery, LNG terminal and big fossil power plant, with
+    whether heat was seen at it lately against its usual."""
+    from worldmodel_api import plantheat
+    from worldmodel_api.core import rows
+
+    d = plantheat.kept()
+    return {"rows": plantheat.table(rows, sector), "days_kept": len(d["read"]), "last_read": d["read"][-1] if d["read"] else None,
+            "on": bool(_s().get("watch_plant_heat", True)), "attribution": plantheat.ATTRIBUTION}

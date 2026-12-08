@@ -22,7 +22,7 @@ const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3]
 export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
 export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
 export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
-export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official";
+export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet";
 export const setWatchMark = (kind: MarkKind, id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
   send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
 
@@ -158,5 +158,37 @@ export type SoWhat = { text: string; links: { label: string; href: string }[]; s
 export type SatFind = WorthFind & { age: string | null; so_what: SoWhat; near: { layer: string; name: string; km: number }[]; doors: SatDoor[]; picks: string[] };
 export type SatHome = { door: SatDoor; pick: string; doors: Record<SatDoor, number>; chips: { id: string; label: string; count: number }[];
   finds: SatFind[]; more: number; setup: { text: string; label: string; href: string }[]; notes: string[]; places: Record<string, number[]>;
-  commodity: { id: string; name: string; href: string; prices: string[] } | null };
+  commodity: SatCommodity | null };
+export type SatCommodity = { id: string; name: string; href: string; prices: string[];
+  regions: { id: string; name: string; country: string; verdict: string | null; diff: number | null; href: string }[];
+  plants: { rows: PlantRow[]; days_kept: number; last_read: string | null } | null };
 export const satHome = (door: SatDoor, pick?: string | null) => get<SatHome>("/watch/home", pick ? { door, pick } : { door });
+
+// ----------------------------------------------------------------------------- what is inside a disaster
+export type InsidePlaces = Record<string, { count: number; items: { id: string; name: string; size: number | null; category: string | null; country: string | null }[];
+  mw_by_fuel: Record<string, number> }>;
+export type Inside = { box: number[]; how: string; people: number | null; places: InsidePlaces;
+  farming: { crop_land_ha: number | null; crops: InsideFarm[]; animals: InsideFarm[] } | null;
+  sectors: { id: string; name: string; why: string[]; weight: number }[]; words: string; notes: string[] };
+export type InsideFarm = { id: string; name: string; amount: number; unit: string; of_world: number | null; share: number | null };
+export const insideEvent = (e: { lon: number; lat: number; kind?: string | null; ems?: string | null; name?: string | null }) =>
+  get<Inside>("/watch/inside", Object.fromEntries(Object.entries({ lon: e.lon, lat: e.lat, kind: e.kind, ems: e.ems, name: e.name })
+    .filter(([, v]) => v != null && v !== "")) as Record<string, string | number>);
+
+// ----------------------------------------------------------------------------- ships meeting at sea, fishing, plants
+export type GfwShip = { name: string | null; flag: string | null; type: string | null; mmsi: string | null; id: string | null };
+export type GfwEvent = { id: string; kind: string; start: string; end: string; hours: number | null; lat: number; lon: number; eez: string[];
+  shore_km: number | null; port_km: number | null; vessel: GfwShip; other?: GfwShip; median_km?: number | null; speed_kn?: number | null; encounter_type?: string | null };
+export type MeetFind = WorthFind & { sector?: string | null; flags?: string[]; when?: string | null };
+export const meetingSpots = () =>
+  get<{ spots: { name: string; box: number[] }[]; finds: MeetFind[]; on: boolean; has_key: boolean; attribution: string }>("/watch/meetings");
+export const meetingsIn = (b: number[], kind: "encounter" | "loitering" = "encounter", days = 30) =>
+  get<{ rows: GfwEvent[]; error?: string; from?: string; to?: string; attribution?: string; kind: string; days: number }>("/watch/meetings", { ...box(b), kind, days });
+export type FishingAnswer = { country: string; zones: { id: string; name: string; iso3: string | null }[]; error?: string; from?: string; to?: string;
+  total_hours?: number; own_share?: number | null; flags?: { flag: string; hours: number; share: number | null }[];
+  months: number; by_month?: { month: string; hours: number }[]; attribution?: string };
+export const fishingIn = (country: string, months = 12) => get<FishingAnswer>("/watch/fishing", { country, months });
+export type PlantRow = { id: string; name: string; kind: string; sector: string | null; size: number | null; lat: number; lon: number; country: string | null;
+  state: "running" | "quiet" | "new" | "cold" | "unknown"; days_kept: number; hot_recent: number; recent_days: number; usual: number | null; last_hot: string | null };
+export const PLANT_STATE: Record<PlantRow["state"], string> = { running: "Running: heat seen lately", quiet: "Gone quiet", new: "Newly hot",
+  cold: "No heat seen (says nothing)", unknown: "Too few days yet" };

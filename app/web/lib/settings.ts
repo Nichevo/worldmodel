@@ -194,6 +194,8 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_fields_days: 5,
   watch_regions: true,
   watch_consents: true,
+  watch_plant_heat: true,
+  watch_meetings: true,
   worth_a_look_count: 5,
   sat_places: {},
   watch_forest_alerts: true,

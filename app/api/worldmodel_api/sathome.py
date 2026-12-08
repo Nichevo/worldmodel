@@ -30,7 +30,7 @@ from worldmodel_api import darkships, fieldwatch, regionwatch, worthwatch
 Rows = Callable[..., list[dict]]
 
 DOORS = ("near", "news", "commodity")
-NEWS_WATCHES = {"event", "slick", "radar", "dark"}
+NEWS_WATCHES = {"event", "slick", "radar", "dark", "meet", "heat"}
 NEAR_WATCHES = {"field", "region", "official"}
 COMMODITIES = ("wheat", "maize", "rice", "soybeans", "dairy", "oil", "gas", "coal", "copper", "steel", "lithium")
 # What each farming region is mostly farmed for (sector ids).
@@ -102,6 +102,8 @@ def age(f: dict, now: datetime) -> str | None:
         return f"Alert {_ago(d)} old"
     if kind == "reports":
         return f"Last heard {_ago(d)} ago"
+    if kind == "heat":
+        return f"Heat last seen {_ago(d)} ago"
     return f"Picture {_ago(d)} old"
 
 
@@ -221,6 +223,30 @@ def so_what(f: dict, items: list[dict]) -> dict:
         else:
             bits.append("a dark streak on radar, which can be spilt oil, a natural seep or calm water")
         text = bits[0][0].upper() + bits[0][1:] + "; " + bits[1] + "."
+    elif w == "meet":
+        port = next((r for r in items if r["layer_id"] == "ports"), None)
+        sectors = [f["sector"]] if f.get("sector") else []
+        text = ("Two ships side by side for hours far from port: catch, cargo or fuel can change hands out of sight of any port. "
+                + {"oil": "A tanker was one of them, so this may be oil moved ship to ship, a way round sanctions and port checks.",
+                   "fish": "A fishing boat was one of them, so this may be catch handed to a carrier, which lets boats stay out longer."}
+                .get(f.get("sector") or "", "")).strip()
+        if port:
+            links.append({"label": f"{port['name']}: ships against normal", "href": f"/transport?tab=pressure&place=port:{port['item_id']}"})
+        links.append({"label": "Meetings and fishing", "href": "/spotting?tab=meetings"})
+    elif w == "heat":
+        sectors = [f["sector"]] if f.get("sector") else []
+        text = ("Heat seen from space at a plant follows whether it is running: a refinery or plant that goes quiet may be shut "
+                "for repairs or by an outage, which can move fuel and power prices; one newly hot may be starting up. "
+                "Cloud can hide heat for days, so check the next clear days.")
+        links.append({"label": "All plants watched", "href": f"/spotting?tab=home&door=commodity&pick=commodity:{f.get('sector') or 'oil'}"})
+    elif w == "event" and f.get("inside"):
+        ins = f["inside"]
+        text = ins["words"]
+        sectors = [s_["id"] for s_ in ins.get("sectors") or [] if s_["id"] != "ports"]
+        port = next(iter(((ins.get("places") or {}).get("ports") or {}).get("items") or []), None)
+        if port:
+            links.append({"label": f"{port['name']}: ships against normal", "href": f"/transport?tab=pressure&place=port:{port['id']}"})
+        links.append({"label": "Everything inside", "href": f"/spotting?tab=events&event={f.get('mark_id') or ''}"})
     elif w == "event":
         cw = _count_words(items)
         text = f"Within {NEAR_KM['event']:.0f} km: {cw}." if cw else f"No ports, plants or big cities the app knows within {NEAR_KM['event']:.0f} km."
@@ -260,7 +286,7 @@ def tags(f: dict, places: dict[str, list[float]]) -> dict:
             picks.add(f"place:{name}")
     if f["watch"] in NEWS_WATCHES:
         doors.add("news")
-        picks.add({"event": "events", "slick": "spills", "radar": "ships", "dark": "ships"}[f["watch"]])
+        picks.add({"event": "events", "slick": "spills", "radar": "ships", "dark": "ships", "meet": "ships", "heat": "plants"}[f["watch"]])
     for s in f.get("so_what", {}).get("sectors") or []:
         if s in COMMODITIES:
             doors.add("commodity")
@@ -273,13 +299,15 @@ def setup(s: dict, counts: dict[str, int]) -> list[dict]:
     """Short "get more from it" hints: watches switched off, keys missing, nothing added yet."""
     out = []
     if s.get("watch_dark_ships", True) and not (os.environ.get("GFW_API_TOKEN") or "").strip():
-        out.append({"text": "Radar ship spots need a free Global Fishing Watch key (GFW_API_TOKEN).", "label": "Keys you can add", "href": "/data#keys"})
+        out.append({"text": "Radar ship spots, ships meeting at sea and fishing by sea zone need a free Global Fishing Watch key (GFW_API_TOKEN).",
+                    "label": "Keys you can add", "href": "/data#keys"})
     if s.get("watch_fields", True) and not counts.get("fields"):
         out.append({"text": "No fields watched yet: click the middle of a field you care about and the app reads how green it is every few days.",
                     "label": "Add a field", "href": "/spotting?tab=fields"})
     off = [label for key, label in (("watch_disasters", "disasters and events"), ("watch_slicks", "oil slicks"), ("watch_dark_ships", "dark ships"),
                                     ("watch_buildings", "buildings and land"), ("watch_fields", "field watch"), ("watch_regions", "farming regions"),
-                                    ("watch_consents", "homes consented")) if not s.get(key, True)]
+                                    ("watch_consents", "homes consented"), ("watch_plant_heat", "plants running"),
+                                    ("watch_meetings", "ships meeting at sea")) if not s.get(key, True)]
     if off:
         out.append({"text": f"Switched off: {', '.join(off)}.", "label": "Settings > Satellite", "href": "/settings#spotting"})
     return out
@@ -313,6 +341,8 @@ def home(q: Rows, door: str = "near", pick: str | None = None, today: date | Non
         reach = NEAR_KM["event"] if f["watch"] == "event" else NEAR_KM["sea"] if f.get("sea") else NEAR_KM["land"]
         items = near(q, lon, lat, reach) if lon is not None and lat is not None else []
         f["near"] = [{"layer": r["layer_id"], "name": r["name"], "km": r["km"]} for r in items[:6]]
+        if f["watch"] == "event" and lon is not None and lat is not None:
+            f["inside"] = _inside(q, f)
         f["so_what"] = so_what(f, items)
         f["age"] = age(f, now)
         f.update(tags(f, places))
@@ -341,7 +371,7 @@ def home(q: Rows, door: str = "near", pick: str | None = None, today: date | Non
                      "or power plant that uses it. Mines are not on the map yet, so metals have few finds.")
     return {"door": door, "pick": pick, "doors": count_doors, "chips": chips, "finds": shown[:MOST], "more": max(0, len(shown) - MOST),
             "setup": setup(s, {"fields": n_fields}), "notes": notes, "places": places,
-            "commodity": _commodity(pick) if door == "commodity" and pick and pick.startswith("commodity:") else None}
+            "commodity": _commodity(q, pick, today) if door == "commodity" and pick and pick.startswith("commodity:") else None}
 
 
 def _chips(door: str, places: dict, counts: dict[str, int]) -> list[dict]:
@@ -353,13 +383,64 @@ def _chips(door: str, places: dict, counts: dict[str, int]) -> list[dict]:
         out += [c(f"place:{n}", n) for n in places]
         return out
     if door == "news":
-        return [c("all", "Everything"), c("events", "Disasters and events"), c("spills", "Oil slicks"), c("ships", "Ships")]
+        return [c("all", "Everything"), c("events", "Disasters and events"), c("spills", "Oil slicks"), c("ships", "Ships"),
+                c("plants", "Plants running or not")]
     return [c(f"commodity:{s}", _sector_name(s)) for s in COMMODITIES]
 
 
-def _commodity(pick: str) -> dict | None:
+_INSIDE: dict = {}
+
+
+def _inside(q: Rows, f: dict) -> dict | None:
+    """What is inside an event's area (kept per build and event, since it does not change)."""
+    from worldmodel_api import inside
+
+    try:
+        from worldmodel_api.core import _build_id
+
+        build = _build_id()
+    except Exception:  # noqa: BLE001 - tests and no warehouse
+        build = "none"
+    key = (build, f["id"])
+    if key not in _INSIDE:
+        if len(_INSIDE) > 300:
+            _INSIDE.clear()
+        try:
+            got = inside.for_event(q, build, {"id": f.get("mark_id"), "kind": f.get("kind"), "lon": f["lon"], "lat": f["lat"]})
+            _INSIDE[key] = {k: got[k] for k in ("words", "people", "places", "sectors", "how", "box")}
+        except Exception:  # noqa: BLE001 - falls back to places near
+            _INSIDE[key] = None
+    return _INSIDE[key]
+
+
+PLANT_SECTORS = {"oil", "gas", "coal"}
+
+
+def _commodity(q: Rows, pick: str, today: date | None = None) -> dict | None:
+    """One commodity's watch: its prices, the farming regions that grow it with their season so far,
+    and the plants that use or make it with whether they are running."""
     sid = pick.split(":", 1)[1]
     s = sec.sector(sid)
     if not s:
         return None
-    return {"id": sid, "name": s["name"], "href": f"/sectors/{sid}", "prices": sec.price_ids(s)}
+    regions = []
+    for r in regionwatch.REGIONS:
+        if sid not in REGION_SECTORS.get(r["id"], ()):
+            continue
+        try:
+            sig = regionwatch.signal(r["id"], today)
+        except Exception:  # noqa: BLE001 - not read yet
+            sig = {}
+        regions.append({"id": r["id"], "name": r["name"], "country": r["country"], "verdict": sig.get("verdict"),
+                        "diff": sig.get("diff"), "href": f"/spotting?tab=regions&region={r['id']}"})
+    plants = None
+    if sid in PLANT_SECTORS:
+        from worldmodel_api import plantheat
+
+        try:
+            d = plantheat.kept()
+            plants = {"rows": plantheat.table(q, sid, today, most=15), "days_kept": len(d["read"]),
+                      "last_read": d["read"][-1] if d["read"] else None}
+        except Exception:  # noqa: BLE001
+            plants = None
+    return {"id": sid, "name": s["name"], "href": f"/sectors/{sid}", "prices": sec.price_ids(s), "regions": regions, "plants": plants}
