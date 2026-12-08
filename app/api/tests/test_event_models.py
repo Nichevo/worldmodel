@@ -231,3 +231,21 @@ def test_due_dates_and_scores_for_the_new_families():
     assert C.due_for("fires", "2026-12-10") == date(2026, 12, 11)
     assert C.due_for("aftershock", "2026-12-10T06:00") == date(2026, 12, 11)
     assert "fighting" in S.PARTS_DEFAULT and "coup" in S.ODDS and S.HORIZONS["price"] == (3,)
+
+
+def test_fighting_months_missing_from_a_source_are_not_read_as_quiet():
+    con = warehouse()
+    rows = []
+    for i in range(24):  # two years; UCDP's list skips one month (2025-09) everywhere
+        m = date(2024 + i // 12, i % 12 + 1, 28)
+        if m.strftime("%Y-%m") == "2025-09":
+            rows.append(("gap", "UKR", m, "state", 1, "ucdp_candidate", 48.0, 35.0))
+            continue
+        for k, e in enumerate(["UKR", "SDN", "MMR", "COD"]):
+            rows.append((f"u{i}{k}", e, m, "state", 1000 if e == "UKR" else 50, "ucdp_candidate", 0.0, 0.0))
+    rows.append(("end", "SDN", date(2025, 12, 31), "state", 0, "ucdp_candidate", 0.0, 0.0))
+    con.executemany("INSERT INTO conflict_events VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    by, last = EM.monthly_deaths(qf(con))
+    assert EM.ym(last) == "2025-12" and EM.mk("2025-09") not in by["UKR"]
+    now = {r["e"]: r for r in EM.fighting_now(qf(con))}
+    assert now["UKR"]["f"] == pytest.approx(1000, rel=0.05)

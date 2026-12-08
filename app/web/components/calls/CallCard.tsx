@@ -5,7 +5,7 @@
 // Solid edge: the app's own models. Dashed: the crowd, experts or you.
 import Link from "next/link";
 import Flag from "@/components/Flag";
-import { actualWords, type Call, callWords, dueWords, type Grade, num, usualWords } from "@/lib/calls";
+import { actualWords, type Call, callWords, dueWords, type Grade, movedWords, num, usualWords } from "@/lib/calls";
 
 export function GradeChip({ g }: { g: Grade }) {
   return <span className={`grade-chip ${g.key}`} title={g.text}>{g.label}</span>;
@@ -42,16 +42,40 @@ export function RangeBar({ c }: { c: Call }) {
   );
 }
 
-export default function CallCard({ c, names = {}, compact = false, showOutcome = false }: {
-  c: Call; names?: Record<string, string>; compact?: boolean; showOutcome?: boolean;
+/** The later weeks (or years) of the same series as a small line: the call, then each one after it. */
+export function AheadPath({ c }: { c: Call }) {
+  const pts = [Number(c.value), ...(c.ahead ?? []).map((a) => a.value)].filter((v) => Number.isFinite(v));
+  if (pts.length < 2) return null;
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const d = pts.map((v, i) => `${i ? "L" : "M"}${(100 * i) / (pts.length - 1)},${18 - (16 * (v - lo)) / span + 1}`).join(" ");
+  return (
+    <svg className="call-ahead" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+export default function CallCard({ c, names = {}, compact = false, showOutcome = false, showTopic }: {
+  c: Call; names?: Record<string, string>; compact?: boolean; showOutcome?: boolean; showTopic?: string;
 }) {
-  const usual = usualWords(c);
+  const usual = movedWords(c) ?? usualWords(c);
+  const later = c.ahead?.length ?? 0;
   const range = c.kind === "number" && c.lo !== null && c.hi !== null ? `Likely ${num(c.lo, c.unit, c.decimals)} to ${num(c.hi, c.unit, c.decimals)}` : null;
   const inner = (
     <>
-      <div className="call-q">{c.entity && <Flag id={c.entity} />} {c.question}</div>
+      {(showTopic || c.elsewhere) && (
+        <div className="call-foot"><b className="call-topic">{showTopic}</b>{c.elsewhere && <span>Outside your key countries</span>}</div>
+      )}
+      <div className="call-q">{c.entity && c.entity !== "world" && <Flag id={c.entity} />} {c.question}</div>
       <div className="call-v"><span className="call-big">{callWords(c)}</span>{usual && <span className="muted small">{usual}</span>}</div>
       {!compact && <RangeBar c={c} />}
+      {!compact && later > 0 && (
+        <div className="call-foot" title={(c.ahead ?? []).map((a) => `${a.target}: ${num(a.value, c.unit, c.decimals)}`).join("\n")}>
+          <span>+{later} more {c.family === "stat" ? (later === 1 ? "year" : "years") : later === 1 ? "week" : "weeks"} ahead</span>
+          <AheadPath c={c} />
+        </div>
+      )}
+      {!compact && !!c.folded && <div className="call-foot"><span>Likeliest of {c.folded + 1} related questions on {c.who}</span></div>}
       <div className="call-foot"><span>{range ?? (c.kind === "chance" ? "Chance of yes" : "")}</span><span>{dueWords(c.due)}</span></div>
       {showOutcome && c.state !== "open" && (
         <div className="call-foot"><span>Came: <b>{actualWords(c)}</b></span>

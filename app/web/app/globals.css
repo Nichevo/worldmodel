@@ -2210,6 +2210,11 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 @media (max-width: 1100px) { .call-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .call-lanes { grid-template-columns: minmax(0, 1fr); } }
 .call-lane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.call-top { margin-top: 10px; }
+.call-top h3 { font-size: 0.95rem; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); }
+.call-top-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.call-topic { color: var(--ink); }
+.call-ahead { width: 64px; height: 18px; color: var(--series-1); flex: none; }
 .call-lane h3 { font-size: 0.95rem; margin: 0; padding-bottom: 4px; border-bottom: 2px solid var(--ink); }
 .call-card { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
   padding: 8px 10px; color: inherit; text-decoration: none; min-width: 0; }

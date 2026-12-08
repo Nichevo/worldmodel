@@ -11,6 +11,9 @@ Four kinds of forecast are scored:
                deaths in fighting next month, coup attempts within 12 months, aftershocks within 7
                days of a big quake, fires next week and commodity prices in 3 months (event_models.py,
                which says how each is made and back-tested)
+    monthly, policy, market, storage
+               next month's economic figures, central bank cuts and rises within 3 months, market ranges
+               30 days ahead and gas storage in 4 weeks (econ_forecasts.py, through event_models.py)
 
 Back-test ("rolling origin")
     The forecast is made again at each past point using only the figures there were then, and set
@@ -187,23 +190,75 @@ def disease_pairs(pts: list[tuple[date, float]], everyone: dict, origins_from: d
             continue
         before = pts[: i + 1]
         south = split_week(before) == 1
-        f = DF.forecast(before, _signal(everyone, not south, d0, cache), d0)
+        f = DF.forecast(before, _signal(everyone, not south, d0, cache), d0, calib=False)
         if not f:
             continue
         fc = {p[1]: p for p in f["points"]}
         scale = f["normal_peak"] or 1.0
+        seen = f["weeks_seen"] > 0  # the blend with the latest week is only made once the season has weeks seen
         for h in horizons:
             t = d0 + timedelta(weeks=h)
             p = fc.get(t.isoformat())
             if t not in actual or not p:
                 continue
             out.append({"e": e, "h": h, "o": d0.isoformat(), "t": t.isoformat(), "f": p[2], "lo": p[3], "hi": p[4],
+                        "m": p[5], "seen": seen,
                         "a": actual[t], "scale": scale, "base": {"last": before[-1][1], "usual": usual_for_week(before, t)}})
     return out
 
 
-def disease_backtest(q: Q, years: int, names: dict[str, str], measures: list[str] | None = None) -> dict:
+CALIB_MIN = 200  # back-test pairs a number of weeks ahead needs before its own blend and range are used
+
+
+def _q(vals: list[float], p: float) -> float:
+    s = sorted(vals)
+    return s[min(len(s) - 1, max(0, int(p * (len(s) - 1))))]
+
+
+def fit_calib(pairs: list[dict]) -> dict:
+    """The share given to the latest week and the 10%/90% log misses, for each number of weeks ahead, from
+    back-test pairs (paths' median m, the latest week, what came)."""
     out = {}
+    for h in sorted({p["h"] for p in pairs}):
+        ps = [p for p in pairs if p["h"] == h and p["seen"]]
+        if len(ps) < CALIB_MIN:
+            out[h] = dict(DF._cal(DF.DEFAULT_CALIB, h), n=len(ps), default=True)
+            continue
+        best = None
+        for i in range(21):
+            w = i / 20
+            cal = {"w": w, "lo": 0.0, "hi": 0.0}
+            miss = sum(abs(DF.blend(p["base"]["last"], p["m"], cal)[0] - p["a"]) / p["scale"] for p in ps)
+            if best is None or miss < best[1]:
+                best = (w, miss)
+        w = best[0]
+        logs = [math.log(p["a"] + DF.OFFSET) - math.log(DF.blend(p["base"]["last"], p["m"], {"w": w, "lo": 0, "hi": 0})[0] + DF.OFFSET)
+                for p in ps]
+        out[h] = {"w": w, "lo": round(_q(logs, 0.1), 4), "hi": round(_q(logs, 0.9), 4), "n": len(ps)}
+    return out
+
+
+def apply_calib(pairs: list[dict], cal: dict) -> None:
+    """The blended forecast and range on each pair (in place); pairs before the season's first weeks keep the paths'."""
+    for p in pairs:
+        if p["seen"]:
+            p["f"], p["lo"], p["hi"] = DF.blend(p["base"]["last"], p["m"], DF._cal(cal, p["h"]))
+
+
+def calibrate(pairs: list[dict]) -> dict:
+    """Learn the blend and ranges, and score them fairly: each half of the back-test (older and newer origins)
+    is scored with what was learned from the other half; what is kept is learned from all of it."""
+    cut = sorted(p["o"] for p in pairs)[len(pairs) // 2] if pairs else ""
+    old, new = [p for p in pairs if p["o"] < cut], [p for p in pairs if p["o"] >= cut]
+    apply_calib(new, fit_calib(old) if old else DF.DEFAULT_CALIB)
+    apply_calib(old, fit_calib(new) if new else DF.DEFAULT_CALIB)
+    return {h: v for h, v in fit_calib(pairs).items()}
+
+
+def disease_backtest(q: Q, years: int, names: dict[str, str], measures: list[str] | None = None) -> dict:
+    """Back-test each measure; the blend with the latest week and the ranges are learned here (and kept for
+    the live forecasts), scored fairly (see calibrate), with the paths alone ("paths_only") beside them."""
+    out, learned = {}, {}
     for m in measures or list(DF.SIGNAL):
         own = weekly(q, m)
         if not own:
@@ -217,9 +272,16 @@ def disease_backtest(q: Q, years: int, names: dict[str, str], measures: list[str
             if pts and pts[-1][0] >= since:
                 pairs += disease_pairs(pts, everyone, since, e, cache)
         if pairs:
+            paths_only = table([dict(p, f=p["m"]) for p in pairs], HORIZONS["disease"], ("last", "usual"), names)
+            cal = calibrate(pairs)
+            learned[m] = {str(h): {k: v[k] for k in ("w", "lo", "hi")} for h, v in cal.items() if not v.get("default")}
             meta = D.MEASURE.get(m, {"label": m, "unit": ""})
             out[m] = {"label": meta["label"], "unit": meta.get("unit", ""), "years": years,
-                      **table(pairs, HORIZONS["disease"], ("last", "usual"), names)}
+                      **table(pairs, HORIZONS["disease"], ("last", "usual"), names),
+                      "calib": {str(h): v for h, v in cal.items()},
+                      "paths_only": [r for r in paths_only["pooled"] if r["group"] == "all"]}
+    if learned:
+        DF.save_calib({m: v for m, v in learned.items() if v})
     return out
 
 
@@ -435,7 +497,7 @@ def disease_now(q: Q, measure: str, today: date) -> list[dict]:
         if len(pts) < 52 * 4 or pts[-1][0] < today - timedelta(days=60):
             continue
         d0 = pts[-1][0]
-        f = DF.forecast(pts, _signal(everyone, split_week(pts) != 1, today, cache), today)
+        f = DF.forecast(pts, _signal(everyone, split_week(pts) != 1, today, cache), today, measure=measure)
         if not f:
             continue
         fc = {p[1]: p for p in f["points"]}

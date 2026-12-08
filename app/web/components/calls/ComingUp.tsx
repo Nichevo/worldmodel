@@ -1,7 +1,8 @@
 "use client";
 
-// Predictions > Coming up: every open call in four lanes by when it is due, furthest from the usual
-// first (taking turns between models so one cannot fill a lane), each on the same card with its grade.
+// Predictions > Coming up: "Worth a look" (one card per topic), then every open call in four lanes by when
+// it is due, most worth a look first (taking turns between models so one cannot fill a lane), one card per
+// series (the later weeks folded in), each on the same card with its grade.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
@@ -49,6 +50,7 @@ export default function ComingUp() {
         {d && (d.hidden_weak > 0 || showWeak) && (
           <label><input type="checkbox" checked={!!showWeak} onChange={(e) => setShowWeak(e.target.checked)} /> Show ones no better than a guess{!showWeak && ` (${d.hidden_weak} hidden)`}</label>
         )}
+        {d && d.hidden_sure > 0 && <span className="muted" title="Crowd questions under 3% or over 97% that did not move 5 points this week">{d.hidden_sure} near-certain crowd questions hidden</span>}
         <span className="spacer" />
         {d && <AskButton title="Predictions: coming up" parts={() => [{ key: "data", kind: "data", label: "Open predictions",
           text: d.lanes.map((l) => `${l.label}:\n${l.calls.slice(0, 15).map((c) => callForAI(c, d.names).replace(/\n/g, " | ")).join("\n")}`).join("\n\n") }]} />}
@@ -58,6 +60,15 @@ export default function ComingUp() {
           (Settings &gt; Forecasts: Keep and score each new forecast). <Link href="/predictions?tab=log">Add your own</Link>, or follow
           a <Link href="/crowd">crowd question</Link>.</p></div>
       ) : (
+        <>
+        {d.top?.length > 0 && (
+          <section className="call-top" aria-label="Worth a look">
+            <h3>Worth a look <span className="muted small">one per topic, due within two months</span></h3>
+            <div className="call-top-row">
+              {d.top.map((c) => <CallCard key={c.id} c={c} names={d.names} showTopic={d.topics[c.topic] ?? c.topic} />)}
+            </div>
+          </section>
+        )}
         <div className="call-lanes">
           {d.lanes.map((l) => {
             const open = all[l.key];
@@ -73,8 +84,13 @@ export default function ComingUp() {
             );
           })}
         </div>
+        </>
       )}
-      <p className="caption">Furthest from the usual first. The grey tick is the simple guess (the usual for the time of year, the last figure,
+      <p className="caption">Most worth a look first: for the app&apos;s models, how far the call is from the usual; for crowd questions, how much
+        the chance moved this week, else how open and how traded the question is. Models take turns (flu and RSV count as one), at most two
+        cards each before others have had a go. Each series is one card, its later weeks folded in; a ladder of crowd questions (&quot;1 cut&quot;,
+        &quot;2 cuts&quot;…) is one card. With Key countries, calls about the whole world and the few most notable fighting and coup calls
+        elsewhere are shown too. The grey tick is the simple guess (the usual for the time of year, the last figure,
         the base rate); the blue tick is the call; the band is where it will likely land (8 times in 10). The badge is about the model or
         forecaster&apos;s past calls, not this call (which has not happened yet), and never its own confidence: <b>Good track record</b> beat
         the simple guess by 10% or more over 20 or more checked calls, <b>Mixed record</b> by less, <b>Short record</b> has fewer than 20

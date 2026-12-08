@@ -35,7 +35,11 @@ log = logging.getLogger(__name__)
 OECD = "https://sdmx.oecd.org/public/rest/data/"
 CLI_URLS = (OECD + "OECD.SDD.STES,DSD_STES@DF_CLI,4.1/.M.LI...AA...H?startPeriod=1980-01&format=csvfile",
             OECD + "OECD.SDD.STES,DSD_STES@DF_CLI,/.M.LI...AA...H?startPeriod=1980-01&format=csvfile")
-QNA_URLS = (OECD + "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,/Q.Y..S1..B1GQ......?startPeriod=1980-Q1&format=csvfile",
+# The quarterly accounts' key has 13 parts since late 2026 (12 before; the OECD answers "Not enough key values
+# in query, expecting 13 got 12"), so the 13-part keys come first and the old ones stay as a fallback.
+QNA_URLS = (OECD + "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,/Q.Y..S1..B1GQ.......?startPeriod=1980-Q1&format=csvfile",
+            OECD + "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,/Q...S1..B1GQ.......?startPeriod=1980-Q1&format=csvfile",
+            OECD + "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,/Q.Y..S1..B1GQ......?startPeriod=1980-Q1&format=csvfile",
             OECD + "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,/Q...S1..B1GQ......?startPeriod=1980-Q1&format=csvfile")
 FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}"
 
