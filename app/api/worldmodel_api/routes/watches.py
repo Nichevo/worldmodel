@@ -39,7 +39,7 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
                                port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
 
 
-MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet", "lights", "crop")
+MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet", "lights", "crop", "mine")
 
 
 @api.get("/watch/marks")
@@ -415,6 +415,28 @@ def watch_plants(sector: str | None = Query(None, pattern=r"^[a-z_]{2,30}$")):
     d = plantheat.kept()
     return {"rows": plantheat.table(rows, sector), "days_kept": len(d["read"]), "last_read": d["read"][-1] if d["read"] else None,
             "on": bool(_s().get("watch_plant_heat", True)), "attribution": plantheat.ATTRIBUTION}
+
+
+@api.get("/watch/flares")
+def watch_flares(country: str | None = Query(None, pattern=r"^[A-Z]{3}$")):
+    """Gas flaring: the biggest flaring countries (World Bank tracker) and the biggest flares, with
+    whether each is burning now (the plants-running watch's FIRMS hot spots)."""
+    from worldmodel_api import flaring
+    from worldmodel_api.core import rows
+
+    return {**flaring.board(rows, country), "on": bool(_s().get("watch_plant_heat", True))}
+
+
+@api.get("/watch/mines")
+def watch_mines(country: str | None = Query(None, pattern=r"^[A-Z]{3}$")):
+    """Mine activity: the watched mines' bare ground year by year, growing, steady or shrinking."""
+    from worldmodel_api import minewatch
+    from worldmodel_api.core import rows
+
+    s = _s()
+    places = s.get("sat_places") or {}
+    return {"rows": minewatch.table(rows, places, country), **minewatch.progress(rows, places),
+            "on": bool(s.get("watch_mines", True)), "attribution": minewatch.ATTRIBUTION}
 
 
 # ----------------------------------------------------------------------------- night lights, crop health

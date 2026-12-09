@@ -135,6 +135,9 @@ async def lifespan(_app: FastAPI):
 
         crophealth.start(local.load_settings)
         nightlights.start(local.load_settings)
+        from worldmodel_api import minewatch
+
+        minewatch.start(local.load_settings, rows)
     except Exception:  # noqa: BLE001 - the Satellite page says what is wrong
         pass
     try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Satellite)

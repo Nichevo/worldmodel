@@ -317,10 +317,13 @@ SETTINGS: dict[str, object] = {
     "watch_meetings": True,              # ships meeting at sea and waiting about (Global Fishing Watch events, needs GFW_API_TOKEN), read twice a day
     "watch_night_lights": True,          # night lights (NASA Black Marble, needs EARTHDATA_TOKEN): your places monthly, disasters nightly
     "watch_crop_health": True,           # crop health by province (NOAA Vegetation Health Index, no key), for the main growers, read once a week
+    "watch_mines": True,                 # mine activity: bare ground year by year at the biggest mines, New Zealand's and those in your places (Esri 10 m land cover, a few mines every half hour)
     "worth_a_look_count": 5,             # finds on the Briefing's Worth a look card (0 switches it off)
     "sat_places": {},                    # Satellite page, "Near places I watch": your own places, name -> [west, south, east, north]
     "watch_forest_alerts": True,         # forest loss alerts and yearly tree cover loss map layers (Global Forest Watch tiles)
     "renewables_fetch": True,            # refresh reads Global Renewables Watch: every solar farm and wind turbine seen from space (about 450 MB)
+    "flaring_fetch": True,               # refresh reads the World Bank gas flaring tracker: every flare seen from space and gas flared by country (two Excel files)
+    "mines_fetch": True,                 # refresh reads the mining polygons: 44,900 mines outlined from satellite pictures (about 100 MB)
     # Then and now (Satellite page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)

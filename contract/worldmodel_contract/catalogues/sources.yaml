@@ -2665,6 +2665,36 @@
   standing: 3
   definition: exploratory
 
+- id: wb_gas_flaring
+  name: Global Gas Flaring Tracker (flares seen from space, by site and country)
+  short_name: World Bank gas flaring
+  publisher: World Bank Global Flaring and Methane Reduction Partnership, with the Colorado School of Mines Earth Observation Group
+  url: https://www.worldbank.org/en/programs/gasflaringreduction/global-flaring-data
+  licence: CC BY 4.0
+  licence_url: https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets
+  commercial_use: true
+  cadence: Yearly (mid-year, for the year before); checked every four months
+  attribution: "World Bank Global Gas Flaring Tracker (GFMR, Colorado School of Mines EOG), CC BY 4.0."
+  status: active
+  default_rank: 3
+  standing: 3
+  definition: exploratory
+
+- id: mining_polygons
+  name: Global-scale mining polygons, version 2 (mines outlined from satellite pictures)
+  short_name: Mining polygons
+  publisher: Maus et al. 2022 (PANGAEA)
+  url: https://doi.pangaea.de/10.1594/PANGAEA.942325
+  licence: CC BY-SA 4.0
+  licence_url: https://creativecommons.org/licenses/by-sa/4.0/
+  commercial_use: true
+  cadence: One release (pictures of about 2019); checked yearly
+  attribution: "Maus, V. et al. (2022), Global-scale mining polygons (Version 2), PANGAEA, CC BY-SA 4.0."
+  status: active
+  default_rank: 4
+  standing: 3
+  definition: exploratory
+
 - id: osm_datacentres
   name: Data centres (OpenStreetMap)
   short_name: OSM data centres

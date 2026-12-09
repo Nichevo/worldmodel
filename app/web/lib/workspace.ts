@@ -396,6 +396,8 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "Ò", id: "forest_alerts", label: "Forest and plant loss alerts", group: "spotted", made: true, age: "last 90 days", hint: "Where trees and other plants were lost in the last 90 days, from Landsat and Sentinel pictures (Global Forest Watch's DIST alerts, worldwide, every few days); darker: surer" },
   { letter: "Ó", id: "tree_loss", label: "Tree cover lost each year", group: "spotted", made: true, age: "yearly since 2001", hint: "Tree cover lost each year since 2001 (University of Maryland, Hansen; Global Forest Watch), yearly from Landsat; includes forestry harvest as well as clearing" },
   { letter: "Ô", id: "renewables", label: "Solar farms and wind turbines (from space)", group: "spotted", age: "to mid 2024", hint: "Every commercial solar farm and onshore wind turbine Global Renewables Watch's models found in satellite pictures, late 2017 to mid 2024, with when each first showed (a refresh loads about 450 MB)" },
+  { letter: "Ø", id: "gas_flares", label: "Gas flares (from space)", group: "spotted", age: "yearly, a year behind", hint: "Every gas flare the VIIRS satellites see burning at oil and gas sites, sized by gas burnt off in the latest year, red where it grew (World Bank Global Gas Flaring Tracker, 2012 on). Click one to see whether it is burning now" },
+  { letter: "Ù", id: "mines", label: "Mines (from space)", group: "spotted", age: "about 2019", hint: "About 45,000 mines outlined by hand from satellite pictures (open pits, waste heaps, tailings), sized by area (Maus et al. 2022). Click one to see whether it is growing" },
 ];
 export const LAYER_GROUPS: { id: LayerGroup; label: string }[] = [
   { id: "sized", label: "Countries sized by a figure" },

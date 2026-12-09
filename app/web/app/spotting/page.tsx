@@ -24,6 +24,7 @@ import FieldWatchTab from "@/components/FieldWatchTab";
 import RegionsTab from "@/components/RegionsTab";
 import LandWatchTab from "@/components/LandWatchTab";
 import MeetingsTab from "@/components/MeetingsTab";
+import FlaresMinesTab from "@/components/FlaresMinesTab";
 import NightLightsTab from "@/components/NightLightsTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
@@ -31,10 +32,10 @@ import { placeDates, type Survey } from "@/lib/thennow";
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
 // then the tools: compare two dates, change maps, events and ships, your local AI, things you watch.
 
-type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights";
+type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract";
 const TABS: [Tab, string][] = [["home", "What changed?"], ["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land cover changes"], ["water", "Water gained and lost"],
   ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["meetings", "Meetings and fishing"], ["land", "New buildings and bare ground"], ["fields", "My fields"],
-  ["regions", "Farming regions and checks"], ["lights", "Night lights"]];
+  ["regions", "Farming regions and checks"], ["lights", "Night lights"], ["extract", "Flares and mines"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
@@ -47,7 +48,7 @@ const GROUPS: { id: string; label: string; tabs: Tab[]; hint: string }[] = [
   { id: "maps", label: "Change maps", tabs: ["change", "water", "land"], hint: "Land, water and buildings that changed, worked out from the yearly maps" },
   { id: "news", label: "Events and ships", tabs: ["events", "darkships", "meetings"], hint: "Disasters with what is inside them, possible dark ships, ships meeting at sea and fishing" },
   { id: "ai", label: "Ask your local AI", tabs: ["ask", "scans"], hint: "Ask about one picture, or scan an area square by square" },
-  { id: "watch", label: "Things I watch", tabs: ["fields", "regions", "lights"], hint: "Your fields, the farming regions, night lights, and how loud each watch is" },
+  { id: "watch", label: "Things I watch", tabs: ["fields", "regions", "lights", "extract"], hint: "Your fields, the farming regions, night lights, gas flares and mines, and how loud each watch is" },
 ];
 const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? GROUPS[0];
 const INTRO: Record<Tab, string> = {
@@ -64,6 +65,7 @@ const INTRO: Record<Tab, string> = {
   regions: "Twelve sample fields in each farming region (eight in New Zealand, four overseas) rolled into one line, greener or browner than usual for the date, each checked against rain and soil moisture; built-up land in New Zealand growth areas against homes consented; and how loud each watch is, set by your ✓ and ✗ checks. Where the satellite and the official figures differ, the Briefing's Worth a look card shows it.",
   meetings: "Ships meeting at sea and ships waiting about, from Global Fishing Watch's encounters and loitering events (worked out from ships' position reports, so ships that send none are missing; see Dark ships for those), round New Zealand, places you watch and the spots where oil and catch are most often moved ship to ship. Below, hours of fishing in a country's sea zone by the boats' flags, month by month. Read twice a day while the app runs; meetings near you reach What changed?.",
   lights: "Light at night from NASA's Black Marble (VIIRS, 500 m squares): New Zealand's main cities and your places each month against the same month a year before, with moonlight and snow removed, and the areas of recent disasters night by night, clear nights only. Lights follow people and work, so a place much brighter or darker is worth a look; a disaster's lights going out is a power cut or people gone. Needs a free NASA Earthdata token.",
+  extract: "Gas flares and mines seen from space. Flaring by country and at every big flare comes from the World Bank's Global Gas Flaring Tracker (VIIRS, yearly); whether each big flare is burning now comes from NASA FIRMS hot spots, read once a day. Mine activity reads the bare ground in and around the biggest mines, New Zealand's and those in your places, from Esri's yearly 10 m land cover since 2017, and says which are growing or shrinking. Map layers Ø (gas flares) and Ù (mines) show the same.",
   fields: "Add fields (click the middle of one on the map) and the app reads how green each is in every clear Sentinel-2 picture, this year against the same weeks of the three years before, and flags fields that look bare, greener than usual, or suddenly cut or harvested. Read again every few days while the app runs. Map layer Ð shows your fields.",
 };
 const ha = (v: number) => (v >= 1e5 ? `${Math.round(v / 100).toLocaleString()} km²` : `${Math.round(v).toLocaleString()} ha`);
@@ -755,6 +757,7 @@ function SpottingView() {
       {tab === "fields" && <FieldWatchTab focus={params.get("field")} />}
       {tab === "regions" && <RegionsTab view={params.get("view")} focus={params.get("region")} />}
       {tab === "lights" && <NightLightsTab />}
+      {tab === "extract" && <FlaresMinesTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "meetings" && <MeetingsTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "events" && <EventsTab model={models?.ask}
         start={at || params.get("event") || params.get("day") ? { lon: at?.lon, lat: at?.lat, day: params.get("day") ?? undefined, event: params.get("event") ?? undefined } : undefined} />}
