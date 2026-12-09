@@ -152,3 +152,31 @@ lane_watch:
     Kerch Strait: {detour: "No sea way round; Sea of Azov ports cut off", crowd: [kerch]}
     Cook Strait: {detour: "Round the north or south of the North and South Islands, about a day more", crowd: []}
     Torres Strait: {detour: "North of New Guinea, about 1 to 2 days more", crowd: []}
+
+# Arctic sea routes for the map (indicative lines, not for navigation): drawn by hand from the
+# Arctic Council's Arctic Marine Shipping Assessment (2009) and Russia's legal limits of the
+# Northern Sea Route water area (2012). Points are [longitude, latitude], kept continuous across
+# 180 degrees (191 = 169 W) so a line never jumps round the world. Use them with the sea ice layer.
+arctic_routes:
+  - id: nsr
+    name: Northern Sea Route
+    open: "July to November in most years, with icebreaker escort in the shoulder months"
+    note: "Along Russia's Arctic coast from the Kara Gate to the Bering Strait. Russia sets the rules for its water area and charges for icebreaker escort."
+    compare: "Rotterdam to Yokohama: about 13,600 km this way against about 20,700 km through Suez."
+    coords: [[33.1, 69.3], [43.0, 70.8], [58.5, 70.4], [66.0, 72.3], [76.0, 75.3], [90.0, 76.8], [104.0, 77.8], [118.0, 76.4],
+             [130.0, 74.6], [142.0, 73.5], [155.0, 71.6], [170.0, 70.1], [180.0, 69.3], [187.0, 67.6], [191.0, 65.9]]
+  - id: nwp
+    name: Northwest Passage
+    open: "Late August to early October in most years; ice varies a lot from year to year"
+    note: "Through the Canadian Arctic islands. Canada counts the channels as its internal waters; the United States and others call them an international strait."
+    compare: "Europe to East Asia and the North Pacific: shorter than through Panama or Suez, when the ice allows."
+    coords: [[-169.0, 65.9], [-166.0, 68.9], [-156.5, 71.6], [-140.0, 70.4], [-128.0, 70.6], [-124.0, 70.8], [-115.0, 68.9],
+             [-106.0, 68.4], [-99.0, 68.9], [-96.0, 71.0], [-95.5, 73.6], [-90.0, 74.3], [-81.0, 74.2], [-72.0, 73.2],
+             [-62.0, 70.0], [-58.0, 66.5], [-55.0, 61.0]]
+  - id: transpolar
+    name: Transpolar route
+    open: "Not yet sailed by cargo ships without an icebreaker; could open in late summer if the central Arctic Ocean goes ice-free"
+    note: "Straight across the central Arctic Ocean, outside every country's waters, from the Bering Strait to the Fram Strait."
+    compare: "The shortest way between the Pacific and the Atlantic, if the ice clears."
+    coords: [[-169.0, 65.9], [-170.0, 70.5], [-172.0, 76.0], [-175.0, 82.0], [-178.0, 86.0], [-180.0, 89.0],
+             [-200.0, 89.0], [-345.0, 87.0], [-355.0, 83.0], [-358.0, 79.5], [-354.0, 74.0], [-353.0, 70.0]]

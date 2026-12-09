@@ -22,8 +22,9 @@ import { toggleWall } from "@/lib/cameraWall";
 import { hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
+import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
 import { DEPTH_LINE_MAXZOOM, depthLineLayers } from "@/lib/depthLines";
-import { addGlobeButton, applyGlobe, noDataColour } from "@/lib/globe";
+import { addGlobeButton, applyGlobe, noDataColour, SPACE } from "@/lib/globe";
 import { MeasureTool, greatCircle } from "@/lib/measure";
 import { readSettings, saveSettings, useSettings } from "@/lib/settings";
 import { askHere } from "@/lib/spotting";
@@ -167,6 +168,8 @@ type Props = {
   spikes?: { layers: string[]; country: boolean } | null;
   // Countries whose figure sources disagree about (lib/sure): light hatching over their colour.
   hatched?: string[];
+  // The map's style (lib/mapStyle): "" the app's own light look, "deep" Deep Water, "signal" Signal.
+  mapStyle?: MapStyle;
 };
 
 export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
@@ -325,8 +328,10 @@ export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, look: lookOver = null, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [],
+  pictures = true, look: lookOver = null, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
 }: Props) {
+  const styleRef = useRef(mapStyle);
+  styleRef.current = mapStyle;
   const pointPick = useRef(onPoint);
   pointPick.current = onPoint;
   const areaPick = useRef(onArea);
@@ -896,15 +901,15 @@ export default function WorldMap({
         }),
       };
       (m.getSource("countries") as GeoJSONSource).setData(data);
-      m.setPaintProperty("fill", "fill-color", colorExpression(scale, noDataColour(globeLook), shownFocus));
+      m.setPaintProperty("fill", "fill-color", colorExpression(scale, styleLand(styleRef.current, noDataColour(globeLook)), shownFocus));
     };
     if (m.getSource("countries")) apply();
     else onLoad.current.push(apply);
-  }, [byIso, scale, unit, decimals, fineShapes, globeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [byIso, scale, unit, decimals, fineShapes, globeKey, mapStyle]); // eslint-disable-line react-hooks/exhaustive-deps
   // Bands picked or hovered in the key: only the colours change.
   useEffect(() => {
     const m = map.current;
-    if (m?.getLayer("fill")) m.setPaintProperty("fill", "fill-color", colorExpression(scale, noDataColour(globeLook), shownFocus));
+    if (m?.getLayer("fill")) m.setPaintProperty("fill", "fill-color", colorExpression(scale, styleLand(styleRef.current, noDataColour(globeLook)), shownFocus));
   }, [focusKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Country outlines on or off (off on the plain world map; the base map's own borders stay).
@@ -970,6 +975,21 @@ export default function WorldMap({
     else onLoad.current.push(apply);
     return () => { if (map.current === m && m.getLayer("fill")) removeLook(m); };
   }, [lookKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The map style (Deep Water, Signal) over the look and the globe: sea, land, lines and labels.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const apply = () => {
+      try {
+        applyMapStyle(m, mapStyle, look, look.map_look !== "plain");
+        if (!mapStyle) m.setPaintProperty("line", "line-color", globeLook.globe && globeLook.space ? SPACE.border : cssVar("--surface"));
+        m.setPaintProperty("fill", "fill-color", colorExpression(scale, styleLand(mapStyle, noDataColour(globeLook)), shownFocus));
+      } catch (e) { console.warn("map style skipped", e); }
+    };
+    if (m.getLayer("line")) apply();
+    else onLoad.current.push(apply);
+  }, [mapStyle, lookKey, globeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Picture tiles under the countries, and outlined boxes over them.
   const rasterList = raster ? (Array.isArray(raster) ? raster : [raster]) : [];
@@ -1125,6 +1145,24 @@ export default function WorldMap({
             "text-offset": [0, 0.7], "text-anchor": "top", "text-optional": true, "symbol-sort-key": ["get", "rank"] },
           paint: { "text-color": "#3b2a8a", "text-halo-color": "#ffffff", "text-halo-width": 1.4 } }, "hover");
       }
+      // Arctic routes: their names along the line.
+      if (id === "arctic_routes") {
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,
+          layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": 11, "symbol-placement": "line", "text-offset": [0, -0.8] },
+          paint: { "text-color": "#1d6b7a", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.4 } }, "hover");
+      }
+      // Sea ice: the 1981-2010 middle edge for the month, dashed, over the ice.
+      if (id === "sea_ice") {
+        m.addLayer({ id: `${lid}-shape`, type: "line", source: lid, filter: ["==", ["get", "kind"], "median"],
+          paint: { "line-color": "#d9480f", "line-width": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 2], "line-dasharray": [2, 1.5], "line-opacity": 0.9 } }, "hover");
+      }
+      // Borders of the time: each state's name at its middle (today's outlines are hidden meanwhile).
+      if (id === "borders_then") {
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid, filter: ["==", ["geometry-type"], "Point"],
+          layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 1, 9, 5, 12],
+            "text-max-width": 7, "text-optional": true, "text-padding": 4 },
+          paint: { "text-color": "#5a4426", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.3, "text-opacity": 0.85 } }, "hover");
+      }
       if (id === "timezones") {
         m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,
           layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 5, 13],
@@ -1222,6 +1260,8 @@ export default function WorldMap({
       const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 450); };
       if (!style.once) m.on("moveend", soon);
       if (style.timed || id === "live_ships" || id === "live_planes" || id === "routes_flown" || id === "routes_airports") window.addEventListener("wm-layer-window", soon);
+      const byMonth = id === "sea_ice" || id === "borders_then"; // follow the map's month (lib/mapMonth)
+      if (byMonth) window.addEventListener("wm-map-month", soon);
       // Live layers ask again every so often, but not while the page is in a hidden tab (OpenSky
       // allows anonymous users only a few hundred requests a day).
       const busy = () => startedAt > 0 && Date.now() - startedAt < WAIT_S * 1000; // an ask still waiting for its answer
@@ -1235,6 +1275,7 @@ export default function WorldMap({
       dynamic.current[id] = () => {
         m.off("moveend", soon);
         window.removeEventListener("wm-layer-window", soon);
+        if (byMonth) window.removeEventListener("wm-map-month", soon);
         document.removeEventListener("visibilitychange", onShow);
         delete askNow.current[id];
         ctl?.abort();
@@ -1351,7 +1392,7 @@ export default function WorldMap({
           m.addLayer({ id: "sp-country-veil", type: "fill", source: "countries",
             paint: { "fill-color": cssVar("--surface") || "#fff", "fill-opacity": 0.55 } }, order[order.indexOf("fill") + 1]);
         }
-        putSpikes(m, "sp-country", fc, top, ["to-string", colorExpression(scale, noDataColour(globeLook), [])] as unknown as ExpressionSpecification, look.map_spike_width);
+        putSpikes(m, "sp-country", fc, top, ["to-string", colorExpression(scale, styleLand(styleRef.current, noDataColour(globeLook)), [])] as unknown as ExpressionSpecification, look.map_spike_width);
       }).catch(() => {});
     };
     if (m.getLayer("hover")) apply();
@@ -1574,8 +1615,30 @@ export default function WorldMap({
       m.addSource("ov-areas", { type: "geojson", data });
       m.addLayer({ id: "ov-areas", type: "fill", source: "ov-areas", layout: { "fill-sort-key": ["coalesce", ["get", "sort"], 0] },
         paint: { "fill-color": ["get", "color"], "fill-opacity": ["coalesce", ["get", "opacity"], 0.6] } }, "line");
+      // Areas marked hatch (an alliance member suspended): stripes over their colour.
+      if (!m.hasImage("area-hatch")) {
+        const n = 10;
+        const c = document.createElement("canvas");
+        c.width = n; c.height = n;
+        const g = c.getContext("2d");
+        if (g) {
+          g.strokeStyle = "#ffffff";
+          g.globalAlpha = 0.75;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(0, n); g.lineTo(n, 0);
+          g.moveTo(-2, 2); g.lineTo(2, -2);
+          g.moveTo(n - 2, n + 2); g.lineTo(n + 2, n - 2);
+          g.stroke();
+          m.addImage("area-hatch", g.getImageData(0, 0, n, n), { pixelRatio: 1 });
+        }
+      }
+      if (m.hasImage("area-hatch")) m.addLayer({ id: "ov-areas-hatch", type: "fill", source: "ov-areas", filter: ["==", ["get", "hatch"], true],
+        paint: { "fill-pattern": "area-hatch", "fill-opacity": 0.7 } }, "line");
+      // Each area's own outline colour and width when it has one (alliances: the second bloc outlined), else a thin dark line.
       m.addLayer({ id: "ov-areas-line", type: "line", source: "ov-areas",
-        paint: { "line-color": cssVar("--ink"), "line-width": 0.6, "line-opacity": 0.55 } }, "hover");
+        paint: { "line-color": ["coalesce", ["get", "line"], cssVar("--ink")], "line-width": ["coalesce", ["get", "lw"], 0.6],
+          "line-opacity": ["coalesce", ["get", "lo"], 0.55] } }, "hover");
     };
     if (m.getLayer("hover")) apply();
     else onLoad.current.push(apply);
@@ -1729,7 +1792,7 @@ export default function WorldMap({
   useEffect(() => { const z = map.current?.doubleClickZoom; if (z) { if (doubleClick) z.disable(); else z.enable(); } }, [doubleClick]);
 
   return (
-    <div className={fill ? "map-fill" : undefined}>
+    <div className={[fill ? "map-fill" : "", mapStyle ? `map-style map-style-${mapStyle}` : ""].filter(Boolean).join(" ") || undefined}>
       <div className="map-wrap"><div ref={el} className="map" />
         {mapKey && hydrated && (
           <KeyCard k={mapKey} scale={hideScale ? null : scale} unit={unit} values={values} legend={legend}

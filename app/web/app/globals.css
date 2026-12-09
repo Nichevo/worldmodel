@@ -2669,3 +2669,29 @@ td.sure-greyed { opacity: 0.35; }
 .spot-key .grp { color: var(--ink-2); margin-top: 6px; font-size: 12px; }
 .spot-ramp { height: 10px; border-radius: 2px; margin: 4px 0 2px; }
 @media (max-width: 900px) { .spot-compare { grid-template-columns: 1fr; } }
+
+/* Map styles (lib/mapStyle): only the map, its key, cards and bars go dark; the page keeps its theme. */
+.map-style-deep {
+  color-scheme: dark;
+  --surface: #0F1A2B; --surface-2: #16243A; --page: #0B1524; --ink: #E6EBF1; --ink-2: #B4BFCC; --muted: #8F9AA8;
+  --grid: #24344A; --axis: #2E4058; --border: rgba(180, 191, 204, 0.18); --no-data: #3B4047; --map-water: #132137;
+}
+.map-style-signal {
+  color-scheme: dark;
+  --surface: #0A0D12; --surface-2: #12161D; --page: #06080C; --ink: #DDE3EA; --ink-2: #A9B3BF; --muted: #7A8490;
+  --grid: #1C222B; --axis: #262D37; --border: rgba(221, 227, 234, 0.14); --no-data: #14181E; --map-water: #06080C;
+}
+.map-style .maplibregl-popup-content, .map-style .maplibregl-ctrl-group { background: var(--surface); color: var(--ink); }
+.map-style .maplibregl-popup-tip { border-top-color: var(--surface); border-bottom-color: var(--surface); }
+.map-style .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(0.85); }
+.map-style .maplibregl-ctrl-attrib { background: rgba(10, 16, 26, 0.7); color: var(--ink-2); }
+.map-style .maplibregl-ctrl-attrib a { color: var(--ink-2); }
+.map-style .map { background: var(--map-water); }
+
+/* The month bar under the map: what alliances, borders of the time and sea ice show. */
+.month-bar { border-top: 1px solid var(--border); padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--surface); color: var(--ink); }
+.month-bar input[type="range"] { flex: 1 1 260px; min-width: 160px; }
+.month-bar .month-now { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 6.5em; }
+.month-bar .month-marks { display: flex; gap: 6px; flex-wrap: wrap; }
+.bloc-pick .lp-set { display: inline-flex; align-items: center; gap: 4px; }
+.map-style .maplibregl-ctrl-attrib.maplibregl-compact, .map-style .maplibregl-ctrl-attrib-inner { background: rgba(10, 16, 26, 0.85); color: var(--ink-2); }

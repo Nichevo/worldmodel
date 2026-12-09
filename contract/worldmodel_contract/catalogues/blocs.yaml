@@ -1,0 +1,86 @@
+# The map's "Alliances and blocs" layer: the groups it offers first, their colours, and the
+# times a member was suspended or froze its part without leaving (drawn hatched).
+# Who belonged when is in memberships.csv (valid_from / valid_to); this file only adds the look
+# and the suspensions, so the same groups work in country drop-downs, averages and charts.
+# Any other group with members can be picked on the map too, in a neutral colour.
+# Colours follow the map styles: western alliances blue, the Russian-led ones red, institutional
+# blocs teal, mixed groups grey, the Commonwealth gold.
+checked_until: 2026-12
+blocs:
+  - id: nato
+    colour: "#3B6C8F"
+  - id: csto
+    colour: "#B03A3A"
+    suspended:
+      - {member: ARM, from: 2024-02-22, note: "Armenia froze its part in the CSTO in February 2024 without leaving."}
+  - id: warsaw-pact
+    colour: "#B5403A"
+    suspended:
+      - {member: ALB, from: 1961-12-01, to: 1968-09-13, note: "Albania stopped taking part after its split with Moscow in 1961 and left in 1968."}
+  - id: anzus
+    colour: "#4F86B5"
+    suspended:
+      - {member: NZL, from: 1986-09-17, note: "The United States suspended its treaty obligations to New Zealand in 1986 over nuclear ship visits; Australia and New Zealand kept theirs."}
+  - id: aukus
+    colour: "#2F6FAF"
+  - id: quad
+    colour: "#5C8FA3"
+  - id: sco
+    colour: "#A8873A"
+  - id: gcc
+    colour: "#3F8A83"
+  - id: arab-league
+    colour: "#6E8B3D"
+    suspended:
+      - {member: EGY, from: 1979-03-31, to: 1989-05-23, note: "Suspended after the peace treaty with Israel."}
+      - {member: LBY, from: 2011-02-22, to: 2011-08-27, note: "Suspended during the 2011 uprising."}
+      - {member: SYR, from: 2011-11-16, to: 2023-05-07, note: "Suspended over the crackdown in the civil war."}
+  - id: eu
+    colour: "#2F7E86"
+  - id: brics
+    colour: "#8A8F98"
+  - id: commonwealth
+    colour: "#C9A227"
+    suspended:
+      - {member: NGA, from: 1995-11-11, to: 1999-05-29, note: "Suspended under military rule."}
+      - {member: PAK, from: 1999-10-18, to: 2004-05-22, note: "Suspended after the 1999 coup."}
+      - {member: PAK, from: 2007-11-22, to: 2008-05-12, note: "Suspended under the 2007 emergency rule."}
+      - {member: FJI, from: 2000-06-06, to: 2001-12-20, note: "Suspended after the 2000 coup."}
+      - {member: FJI, from: 2006-12-08, to: 2014-09-26, note: "Suspended after the 2006 coup (fully from 2009)."}
+      - {member: ZWE, from: 2002-03-19, to: 2003-12-07, note: "Suspended after the 2002 election; Zimbabwe then left."}
+  - id: antarctic-treaty
+    colour: "#9AA6B2"
+    # The parties that vote (Consultative Parties), from when they gained it: drawn a little stronger.
+    stronger_label: Consultative Party (votes)
+    stronger:
+      ARG: 1961-06-23
+      AUS: 1961-06-23
+      BEL: 1961-06-23
+      CHL: 1961-06-23
+      FRA: 1961-06-23
+      JPN: 1961-06-23
+      NZL: 1961-06-23
+      NOR: 1961-06-23
+      ZAF: 1961-06-23
+      GBR: 1961-06-23
+      USA: 1961-06-23
+      SUN: 1961-06-23
+      RUS: 1991-12-26
+      POL: 1977-07-29
+      DEU: 1981-03-03
+      BRA: 1983-09-27
+      IND: 1983-09-12
+      CHN: 1985-10-07
+      URY: 1985-10-07
+      DDR: 1987-10-05
+      ITA: 1987-10-05
+      ESP: 1988-09-21
+      SWE: 1988-09-21
+      FIN: 1989-10-20
+      PER: 1989-10-09
+      KOR: 1989-10-09
+      ECU: 1990-11-19
+      NLD: 1990-11-19
+      BGR: 1998-06-05
+      UKR: 2004-06-04
+      CZE: 2014-04-01

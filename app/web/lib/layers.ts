@@ -10,6 +10,7 @@ import { get, getAbortable } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
 import { ROUTE_DOMESTIC, ROUTE_INTL, routesQuery } from "@/lib/routes";
 import { cssVar } from "@/lib/colors";
+import { mapMonthNow } from "@/lib/mapMonth";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
 import { EVENT_KIND, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
 import { nightNow, withOffsets, zoneText } from "@/lib/timezones";
@@ -385,6 +386,20 @@ export const LAYER_STYLE: Record<string, Style> = {
     legend: "Economic zone limits (200 nautical miles; darker: borders between countries' zones)", swatch: () => "#3b6ea5", fetch: "window",
     paint: () => ({ "line-color": ["case", ["boolean", ["get", "outer"], false], "#5f8fc4", "#2c4f7c"],
       "line-width": zoomWidth(0.8, 1.8), "line-opacity": 0.9 }),
+  },
+  arctic_routes: {
+    legend: "Arctic sea route (open in summer and autumn; dashed)", swatch: () => "#2b8a9e", fetch: "window", once: true,
+    paint: () => ({ "line-color": "#2b8a9e", "line-width": zoomWidth(1.4, 3), "line-opacity": 0.9, "line-dasharray": [3, 2] }),
+  },
+  sea_ice: {
+    legend: "Sea ice in the month (NSIDC; dashed: the 1981-2010 middle edge for that month)", swatch: () => "#a9cde6", fill: true, fetch: "window", once: true,
+    paint: () => ({ "fill-color": "#c3dcee", "fill-opacity": 0.85, "fill-antialias": false }),
+    filter: () => ["==", ["get", "kind"], "ice"],
+  },
+  borders_then: {
+    legend: "Borders of the time (CShapes 2.0, 1886-2019)", swatch: () => "#6b4f2a", fetch: "window", once: true,
+    paint: () => ({ "line-color": "#6b4f2a", "line-width": zoomWidth(0.7, 1.6), "line-opacity": 0.85 }),
+    filter: () => ["!=", ["geometry-type"], "Point"], // the Point features are its names (WorldMap draws them)
   },
   timezones: {
     legend: "Time zone, coloured by its offset from UTC now (blue behind, red ahead; labels say hours, DST: daylight saving)", swatch: () => "#f46d43", fill: true, fetch: "window", every: 600,
@@ -788,6 +803,9 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
     : id === "front_line" ? "/osint/front/russia_ukraine"
+    : id === "arctic_routes" ? "/map/arctic-routes"
+    : id === "sea_ice" ? `/map/sea-ice?month=${mapMonthNow()}`
+    : id === "borders_then" ? `/map/borders?month=${mapMonthNow()}&zoom=3`
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
@@ -851,6 +869,11 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     return `<b>${esc(p.name)}</b><br/>${esc(kind ? kind[0].toUpperCase() + kind.slice(1) : "Undersea feature")}${what ? `: ${esc(what)}` : ""}`
       + "<br/><span class=\"muted\">GEBCO gazetteer of undersea feature names</span>";
   }
+  if (layer === "arctic_routes") return `<b>${esc(p.name)}</b><br/>Open: ${esc(p.open)}<br/>${esc(p.note)}${p.compare ? `<br/><span class="muted">${esc(p.compare)}</span>` : ""}`;
+  if (layer === "sea_ice") return p.kind === "median" ? `<b>${esc(p.name)}</b><br/><span class="muted">Where the ice edge usually was this month, 1981-2010 (NSIDC)</span>`
+    : `<b>${esc(p.name)}</b> (${p.hemi === "S" ? "Antarctic" : "Arctic"})<br/><span class="muted">Ocean with at least 15% ice cover, the month's average (NSIDC Sea Ice Index)</span>`;
+  if (layer === "borders_then") return `<b>${esc(p.name)}</b>${p.cap ? ` · capital ${esc(p.cap)}` : ""}<br/>These borders ${esc(String(p.from ?? "").slice(0, 4))} to ${p.to ? esc(String(p.to).slice(0, 4)) : "2019 and after"}`
+    + `${p.entity ? "" : "<br/><span class=\"muted\">A colony, province or territory</span>"}<br/><span class="muted">CShapes 2.0</span>`;
   if (layer === "eez_lines") return `<b>${esc(p.name)}</b><br/>${p.outer ? "Outer limit of an economic zone" : esc(p.type || "Border between economic zones")}`
     + `${p.eez1 && p.eez2 ? `<br/>${esc(p.eez1)} | ${esc(p.eez2)}` : ""}${typeof p.km === "number" ? ` · ${num(p.km)} km` : ""}`;
   if (layer === "airspace") return p.kind === "country"

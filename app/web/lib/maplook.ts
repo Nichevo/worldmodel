@@ -78,10 +78,19 @@ const GREY_COLOURS: ExpressionSpecification = ["interpolate", ["linear"], ["elev
 // The sea colour (the map's background) when no picture covers it: the page colour, or the
 // globe's space look (lib/globe.ts). Night lights keep their own near-black.
 const seas = new WeakMap<maplibregl.Map, string | null>();
-const seaColour = (m: maplibregl.Map) => seas.get(m) || getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fff";
+// A map style's sea (lib/mapStyle: Deep Water, Signal) wins over the globe's and the page's.
+const styleSeas = new WeakMap<maplibregl.Map, string | null>();
+const seaColour = (m: maplibregl.Map) => styleSeas.get(m) || seas.get(m) || getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fff";
 
 export function refreshSea(m: maplibregl.Map, colour: string | null) {
   seas.set(m, colour);
+  if (!m.getLayer("bg")) return;
+  if (!m.getLayer(`${LOOK_PREFIX}night`)) m.setPaintProperty("bg", "background-color", seaColour(m));
+  refreshFill(m);
+}
+
+export function setStyleSea(m: maplibregl.Map, colour: string | null) {
+  styleSeas.set(m, colour);
   if (!m.getLayer("bg")) return;
   if (!m.getLayer(`${LOOK_PREFIX}night`)) m.setPaintProperty("bg", "background-color", seaColour(m));
   refreshFill(m);
@@ -100,7 +109,7 @@ export function refreshFill(m: maplibregl.Map, change: Partial<{ picture: boolea
   for (const l of m.getStyle()?.layers ?? []) {
     if (!(l.id.startsWith("bm-") && l.id.endsWith("-water"))) continue;
     m.setPaintProperty(l.id, "fill-opacity", st.picture ? 0 : 0.9);
-    m.setPaintProperty(l.id, "fill-color", seas.get(m) || getComputedStyle(document.documentElement).getPropertyValue("--map-water").trim() || "#c4e2ef");
+    m.setPaintProperty(l.id, "fill-color", styleSeas.get(m) || seas.get(m) || getComputedStyle(document.documentElement).getPropertyValue("--map-water").trim() || "#c4e2ef");
   }
   // ...and so would its borders, beside ours (which stay on over a picture).
   for (const l of m.getStyle()?.layers ?? []) if (l.id.startsWith("bm-") && l.id.endsWith("-border")) m.setLayoutProperty(l.id, "visibility", st.picture ? "none" : "visible");

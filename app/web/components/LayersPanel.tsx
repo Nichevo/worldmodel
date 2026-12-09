@@ -11,6 +11,8 @@ import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER } from "@/lib/farm";
 import FarmPick from "@/components/FarmPick";
+import BlocPick from "@/components/BlocPick";
+import { MAP_STYLES, panelStyle } from "@/lib/mapStyle";
 import { SPIKES } from "@/lib/spikes";
 import SpikePick, { flipSpike, SpikeSwitch } from "@/components/SpikePick";
 import { zoneTiles } from "@/lib/climate";
@@ -34,6 +36,8 @@ import { showCameraWall, useCameraWall } from "@/lib/cameraWall";
 import { forecastFields, hasWaves, hasWeather, OPACITY as WX_OPACITY, useRadar, useWeatherStatus, useWeatherStep, weatherRasters, WX_LETTERS } from "@/lib/weather";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
 import { useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
+import { ALLIANCES_LETTER, useAlliances } from "@/lib/alliances";
+import { monthLabel, useMapMonth } from "@/lib/mapMonth";
 import { setAside } from "@/lib/historyMode";
 import { YearEventTools } from "@/components/long/YearEvents";
 import {
@@ -110,6 +114,9 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const wxStep = useWeatherStep();
   const rad = useRadar(on("@")).radar;
   const world = useWorldIn(on("y"), pastYear);
+  const { month } = useMapMonth();
+  const allies = useAlliances(on(ALLIANCES_LETTER), (st.map_blocs || "nato").split(",").filter(Boolean),
+    month, st.map_layer_opacity?.[ALLIANCES_LETTER] ?? PICTURE_OPACITY[ALLIANCES_LETTER]);
   const past = useYearEvents(on("y"), pastYear);
   const pastLabels = useSettings().history_map_labels ?? 10;
   useEffect(() => {
@@ -255,6 +262,12 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         legend.push({ label: GROUP_LABEL[g], color: kindColor(Object.keys(KIND_GROUP).find((k) => KIND_GROUP[k] === g)!), shape: "dot" });
       }
     }
+    if (allies) {
+      legend.push(...allies.legend);
+      all.alliances = allies.count;
+    }
+    if (on("ß")) all.sea_ice = `${monthLabel(month)} (month bar under the map)`;
+    if (on("Ý")) all.borders_then = `${monthLabel(month)}${month > "2019-12" ? " (the 2019 borders)" : ""}`;
     // Picture layers over the country colours: climate zones (this app's tiles) and smoke (NASA).
     const rasters: RasterTiles[] = [];
     if (on("k")) {
@@ -338,9 +351,9 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     // How solid each picture layer is: your own choice from the Layers panel, else the layer's usual.
     const fades = st.map_layer_opacity ?? {};
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
-    return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: world, rasters: shown,
+    return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: allies?.areas ?? world, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, month, cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -386,6 +399,7 @@ const MADE_SWATCH: Record<string, () => string> = {
 // The picture layers (tiles drawn over the map) and how solid each is unless you change it. Keep in step
 // with the rasters.push calls in useMapMarks and weatherRasters in lib/weather.
 export const PICTURE_OPACITY: Record<string, number> = {
+  [ALLIANCES_LETTER]: 0.55, // the Alliances and blocs fill
   k: 0.75, x: 0.7, Q: 0.7, X: 0.8, "<": 0.9, "Ò": 0.9, "Ó": 0.85, "8": 0.9, "9": 0.9, ":": 0.9, "@": 0.85, "À": 0.95, "Õ": 0.8,
   ...Object.fromEntries(Object.entries(WX_LETTERS).filter(([, f]) => f in WX_OPACITY).map(([l, f]) => [l, WX_OPACITY[f as keyof typeof WX_OPACITY]])),
 };
@@ -527,6 +541,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
       if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
       if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
+      if (m.id === "alliances") return { ok: true, why: "", source: "Who belonged when: the app's membership list (typed in from the groups' own pages); shapes from Borders of the time when loaded, else today's countries" };
       if (m.id === "cartogram") return { ok: true, why: "", source: "Worked out here from the figure picked below it (people by default)" };
       if (m.id === "smoke") return { ok: true, why: "", source: "NASA GIBS, read from the internet" };
       if (m.id === "marine_heat") return { ok: true, why: "", source: "NASA GIBS (GHRSST MUR), read from the internet" };
@@ -598,6 +613,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
     if (m.id === "night") return { ok: true, why: "", source: "Worked out here from the time and the Sun's position, every minute" };
     if (m.id === "undersea_features") return s.undersea_names_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
       : { ok: true, why: "", source: "GEBCO gazetteer of undersea feature names (a refresh loads it, about 2 MB)" };
+    if (m.id === "borders_then") return s.borders_then_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
+      : { ok: true, why: "", source: "CShapes 2.0 (ETH Zurich, GIGA; CC BY-NC-SA), about 26 MB once a year (a refresh loads it)" };
+    if (m.id === "sea_ice") return s.sea_ice_map_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
+      : { ok: true, why: "", source: "NSIDC Sea Ice Index monthly outlines (a refresh loads them: about 2,300 small files the first time, then two a month)" };
+    if (m.id === "arctic_routes") return { ok: true, why: "", source: "Typed into the app from the routes' official descriptions (no download)" };
     if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
     if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
     if (m.id === "historic_outlines") return { ok: true, why: "", source: "OpenStreetMap outlines from about a town's zoom (a refresh reads them, NZ first)" };
@@ -645,7 +665,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {m.timed && <span className="lp-tag" title="Follows the time window">timed</span>}
           {m.age && <span className="lp-tag" title="How old its satellite pictures are">{m.age}</span>}
           {LIVE.has(m.id) && <span className="lp-tag" title="Read from the internet while it is on">live</span>}
-          {LAYER_STYLE[m.id]?.fetch === "window" && m.id !== "night" && <span className="lp-tag" title="Big: read for the area in view as you move">big</span>}
+          {LAYER_STYLE[m.id]?.fetch === "window" && !["night", "arctic_routes", "sea_ice", "borders_then"].includes(m.id) && <span className="lp-tag" title="Big: read for the area in view as you move">big</span>}
           {!st.ok && <small className="muted">{st.why}</small>}
           {checked && counts[m.id] ? <small className="muted">{counts[m.id]}</small> : null}
         </label>
@@ -707,6 +727,23 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             <label className="small"><input type="checkbox" checked={s.globe_grid} onChange={(e) => saveSettings({ globe_grid: e.target.checked }).catch(() => undefined)} /> Grid lines</label>
           </>)}
         </div>
+      </div>
+
+          <div className="lp-section">
+        <div className="lp-label">Style <span className="muted">this map only</span></div>
+        <div className="lp-base lp-look" role="radiogroup" aria-label="Map style">
+          {MAP_STYLES.map((b) => {
+            const shown = panelStyle(panel.ms, s.map_style_default);
+            return (
+              <label key={b.id || "light"} className={`lp-set${shown === b.id ? " on" : ""}`} title={b.gives}>
+                <input type="radio" name={`style-${panel.id}`} checked={shown === b.id}
+                  onChange={() => dispatch({ type: "panel", id: panel.id, patch: { ms: b.id || "light" } })} />
+                {b.label}
+              </label>
+            );
+          })}
+        </div>
+        <p className="caption">{MAP_STYLES.find((b) => b.id === panelStyle(panel.ms, s.map_style_default))?.gives} A picture background below keeps its own sea and land.</p>
       </div>
 
           <div className="lp-section">
@@ -823,6 +860,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {panel.layers.includes(FARM_LETTER) && (
             <Fold title="Crops and animals: what to show" open={find.startsWith("Crops") || !panel.fa}>
               <FarmPick token={panel.fa} onChange={(fa) => dispatch({ type: "panel", id: panel.id, patch: { fa } })} />
+            </Fold>
+          )}
+          {panel.layers.includes(ALLIANCES_LETTER) && (
+            <Fold title="Alliances and blocs: which groups" open={find.startsWith("Alliances")}>
+              <BlocPick />
             </Fold>
           )}
           {panel.layers.includes(CARTO_LETTER) && (
