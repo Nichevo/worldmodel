@@ -1194,6 +1194,8 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.watch_night_lights} set={(v) => save({ watch_night_lights: v })} />
       <Toggle label="Crop health by province" hint="NOAA's Vegetation Health Index (no key), weekly, for every province of the main growers of wheat, maize, rice and soybeans and New Zealand's farm land, about 600 small requests a second apart once a week. Off: nothing is read."
         on={s.watch_crop_health} set={(v) => save({ watch_crop_health: v })} />
+      <Toggle label="Mine activity" hint="While the app runs, reads the bare ground in and around the biggest mines, New Zealand's and those in your places from Esri's yearly 10 m land cover since 2017, two mines every half hour, and says which are growing or shrinking (Satellite > Flares and mines). Needs the mines loaded (Mines, below). Off: not read."
+        on={s.watch_mines} set={(v) => save({ watch_mines: v })} />
       <Toggle label="Buildings and land" hint="Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites), worked out from Esri's yearly 10 m land cover maps for the areas you look at. Off: the tab and layer stay empty."
         on={s.watch_buildings} set={(v) => save({ watch_buildings: v })} />
       <Toggle label="NZ building counts from LINZ" hint="Buildings in LINZ's outlines per district, counted when you press Count now (needs a free LINZ_DATA_API_KEY). Off: the table is hidden."
@@ -1214,6 +1216,10 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.watch_forest_alerts} set={(v) => save({ watch_forest_alerts: v })} />
       <Toggle label="Solar farms and wind turbines" hint="A refresh reads Global Renewables Watch (about 450 MB, twice a year): every commercial solar farm and onshore wind turbine found in satellite pictures since 2017, for map layer Ô and two figures per country. Off: not read."
         on={s.renewables_fetch} set={(v) => save({ renewables_fetch: v })} />
+      <Toggle label="Gas flares" hint="A refresh reads the World Bank's Global Gas Flaring Tracker (two Excel files, a few times a year): every flare the VIIRS satellites see, for map layer Ø, and gas flared and flaring intensity by country. Off: not read."
+        on={s.flaring_fetch} set={(v) => save({ flaring_fetch: v })} />
+      <Toggle label="Mines" hint="A refresh reads the mining polygons once a year (about 100 MB): 45,000 mines outlined from satellite pictures, for map layer Ù, the land used by mines per country, and Mine activity. Off: not read, and Mine activity has nothing to watch."
+        on={s.mines_fetch} set={(v) => save({ mines_fetch: v })} />
     </section>
   );
 }

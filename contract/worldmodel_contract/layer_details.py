@@ -105,6 +105,16 @@ LAYERS: tuple[LayerDetail, ...] = (
                 (("status", "Status"), ("imports_api", "Crude imported, API"), ("imports_sulfur", "Crude imported, sulfur %")),
                 indicators=False,
                 note="Every US refinery (EIA), but only the biggest elsewhere (hand-checked): counts outside the US are a starting list, not all."),
+    LayerDetail("gas_flares", "gas flare", "gas flares", "stored", "energy",
+                Size("bcm", "Gas flared", "billion m³ a year", 3, bands=(0.01, 0.05, 0.2, 0.5)), ("kind", "Kind"),
+                (("year", "Year"), ("bcm_before", "Year before (bcm)"), ("first_year", "First seen")),
+                (Official("flare_bcm", "Gas flared (World Bank, by country)", "count", "size"),),
+                note="Flares seen by the VIIRS satellites (World Bank Global Gas Flaring Tracker). Small flares and ones hidden by "
+                     "cloud all year are missed, and the newest year is usually a year behind."),
+    LayerDetail("mines", "mine", "mines", "stored", "resources",
+                Size("km2", "Area", "km²", 2, bands=(0.5, 2, 10, 50)), None, (("ha", "Hectares"),), as_of=2019,
+                note="Mines outlined by hand from satellite pictures of about 2019 (Maus et al. 2022). The outlines say nothing "
+                     "of what is mined, and underground mines show only their surface works."),
     LayerDetail("datacentres", "data centre", "data centres", "stored", "economy", None, ("operator", "Operator"),
                 (("website", "Website"),), country_from="place",
                 note="Only the data centres mapped in OpenStreetMap (tagged telecom or building = data_center): many are missing, "

@@ -4,7 +4,8 @@ gas and oil power plants.
 Once a day while the app runs, NASA FIRMS's global list of the last 24 hours' hot spots (VIIRS on
 NOAA-20, keyless, the file the Wildfires now layer reads) is matched against the plants already on
 the map (layer_items: refineries, lng_terminals, power_plants burning coal, gas or oil of 300 MW or
-more). A plant with a hot spot within SITE_KM that day counts as hot. Each day's hot plants are
+more) and the bigger gas flares the World Bank's tracker lists (gas_flares, FLARE_MIN_BCM or more
+in their latest year). A plant with a hot spot within SITE_KM that day counts as hot. Each day's hot plants are
 kept (user folder spotting/plant_heat.json), so after some weeks each plant has a usual share of
 hot days.
 
@@ -14,7 +15,8 @@ Finds (for the Satellite page and Worth a look):
 * newly hot: never hot before (at least NEW_AFTER days kept) and hot on NEW_HOT of the last
   QUIET_DAYS days: possibly a plant starting up, or a fire.
 
-Cloud hides heat and gas flares show more than boilers, so a plant that never shows heat says
+A gas flare is hot almost every clear night, so a big flare gone quiet is a strong sign that the
+field or plant behind it stopped (or that the gas is now used). Cloud hides heat and gas flares show more than boilers, so a plant that never shows heat says
 nothing; only a change against the plant's own usual counts. Steel mills and smelters are not on
 the map yet, so they are not watched.
 """
@@ -40,6 +42,7 @@ Rows = Callable[..., list[dict]]
 
 SITE_KM = 1.5          # a hot spot this close to a plant counts as the plant's heat
 MIN_MW = 300           # power plants this big or bigger are watched
+FLARE_MIN_BCM = 0.01   # gas flares burning this much a year (billion m³) or more are watched
 FUELS = {"coal": "coal", "gas": "gas", "oil": "oil", "petcoke": "oil"}
 QUIET_DAYS = 10        # the recent days looked at
 USUAL_HOT = 0.4        # usually hot: hot on this share of the earlier days kept
@@ -82,13 +85,17 @@ def sites(q: Rows) -> list[dict]:
                       any_value(entity_id) AS entity_id, any_value(lat) AS lat, any_value(lon) AS lon
                FROM layer_items WHERE layer_id IN ('refineries', 'lng_terminals')
                   OR (layer_id = 'power_plants' AND lower(category) IN (SELECT unnest(?)) AND size >= ?)
-               GROUP BY layer_id, item_id""", [list(FUELS), MIN_MW])
+                  OR (layer_id = 'gas_flares' AND size >= ?)
+               GROUP BY layer_id, item_id""", [list(FUELS), MIN_MW, FLARE_MIN_BCM])
     out = []
     for r in got:
         if r["lat"] is None or r["lon"] is None:
             continue
-        kind = {"refineries": "refinery", "lng_terminals": "LNG terminal"}.get(r["layer_id"], f"{(r['category'] or '').lower()} power plant")
+        kind = {"refineries": "refinery", "lng_terminals": "LNG terminal", "gas_flares": "gas flare"}.get(
+            r["layer_id"], f"{(r['category'] or '').lower()} power plant")
         sector = {"refineries": "oil", "lng_terminals": "gas"}.get(r["layer_id"]) or FUELS.get(str(r["category"] or "").lower())
+        if r["layer_id"] == "gas_flares":  # upstream flares burn gas that comes up with oil; LNG and gas plant flares are gas
+            sector = "gas" if any(w in str(r["category"] or "").lower() for w in ("lng", "gas")) else "oil"
         out.append({"id": f"{r['layer_id']}:{r['item_id']}", "name": r["name"], "kind": kind, "sector": sector, "size": r["size"],
                     "lat": float(r["lat"]), "lon": float(r["lon"]), "country": r["entity_id"] or None})
     return out

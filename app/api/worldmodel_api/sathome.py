@@ -256,6 +256,12 @@ def so_what(f: dict, items: list[dict]) -> dict:
                 links.append({"label": f"{port['name']}: ships against normal", "href": f"/transport?tab=pressure&place=port:{port['item_id']}"})
         links.append({"label": "Night lights", "href": "/spotting?tab=lights"})
         sectors = _near_sectors(items)
+    elif w == "mine":
+        sectors = []
+        text = ("A mine whose bare ground keeps growing is digging new pits or piling more waste, so it is likely producing more; one "
+                "shrinking may be worked out, closed or being planted over. The outlines do not say what is mined: check the pictures "
+                "and the places nearby.")
+        links.append({"label": "Flares and mines", "href": "/spotting?tab=extract"})
     elif w == "crop":
         sectors = [f["sector"]] if f.get("sector") else []
         text = ("Crops under stress now show up as smaller harvests months later, then in exports and prices. "
@@ -336,7 +342,7 @@ def setup(s: dict, counts: dict[str, int]) -> list[dict]:
                                     ("watch_buildings", "buildings and land"), ("watch_fields", "field watch"), ("watch_regions", "farming regions"),
                                     ("watch_consents", "homes consented"), ("watch_plant_heat", "plants running"),
                                     ("watch_meetings", "ships meeting at sea"), ("watch_night_lights", "night lights"),
-                                    ("watch_crop_health", "crop health")) if not s.get(key, True)]
+                                    ("watch_crop_health", "crop health"), ("watch_mines", "mine activity")) if not s.get(key, True)]
     if off:
         out.append({"text": f"Switched off: {', '.join(off)}.", "label": "Settings > Satellite", "href": "/settings#spotting"})
     return out

@@ -467,11 +467,14 @@ export type Settings = {
   watch_plant_heat: boolean; // are the plants running: FIRMS hot spots at refineries, LNG terminals and big fossil plants
   watch_night_lights: boolean; // night lights from NASA Black Marble (EARTHDATA_TOKEN)
   watch_crop_health: boolean; // crop health by province (NOAA Vegetation Health Index)
+  watch_mines: boolean; // mine activity: bare ground year by year at the watched mines
   watch_meetings: boolean; // ships meeting at sea and waiting about (Global Fishing Watch events)
   worth_a_look_count: number; // finds on the Briefing's Worth a look card (0 off)
   sat_places: Record<string, number[]>; // Satellite page: your own places to watch, name -> [west, south, east, north]
   watch_forest_alerts: boolean; // forest loss alert and tree cover loss layers (Global Forest Watch tiles)
   renewables_fetch: boolean; // refresh reads Global Renewables Watch (solar farms and wind turbines)
+  flaring_fetch: boolean; // refresh reads the World Bank gas flaring tracker
+  mines_fetch: boolean; // refresh reads the mining polygons (mines outlined from satellite pictures)
   datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly
   weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ

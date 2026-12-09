@@ -708,6 +708,23 @@ export const LAYER_STYLE: Record<string, Style> = {
         ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "ha"], 1]], 0, 1.8, 5, 3.5, 20, 9]] as unknown as ExpressionSpecification,
       "circle-opacity": 0.8, "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.5 }),
   },
+  gas_flares: {
+    legend: "Gas flare seen from space, sized by gas burnt off in its latest year: red more than the year before, grey about the same or less",
+    swatch: () => "#e8590c", dot: true, click: "here",
+    paint: () => ({
+      "circle-color": ["case", [">", ["coalesce", ["get", "bcm"], 0], ["*", 1.2, ["coalesce", ["get", "bcm_before"], 1e9]]], "#e03131", "#e8590c"] as unknown as ExpressionSpecification,
+      "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "bcm"], 0]], 0, 1.6, 0.1, 3, 0.3, 6, 1, 13] as unknown as ExpressionSpecification,
+      "circle-opacity": 0.8, "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.4 }),
+    sortKey: ["coalesce", ["get", "bcm"], 0],
+  },
+  mines: {
+    legend: "Mine outlined from satellite pictures (about 2019), sized by area; the outlines say nothing of what is mined",
+    swatch: () => "#8d6e63", dot: true, click: "here",
+    paint: () => ({ "circle-color": "#8d6e63", "circle-opacity": 0.75,
+      "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "km2"], 0]], 0, 1.5, 1, 3.5, 4, 8, 10, 14] as unknown as ExpressionSpecification,
+      "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.4 }),
+    sortKey: ["coalesce", ["get", "km2"], 0],
+  },
   datacentres: {
     legend: "Data centre (as mapped in OpenStreetMap; many are missing)", swatch: () => "#3b5bdb", dot: true,
     paint: () => ({ "circle-color": "#3b5bdb", "circle-radius": zoomWidth(2.2, 5), "circle-opacity": 0.85,
@@ -853,6 +870,9 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "cable_landings") return `<b>${esc(p.name)}</b> (cable landing)`;
   if (layer === "lng_terminals") return `<b>${esc(p.name)}</b> (LNG ${esc(String(p.facility ?? "").toLowerCase() || "terminal")})`
     + `${p.status ? `<br/>${esc(p.status)}` : ""}${typeof p.capacity === "number" ? ` · ${p.capacity} Mt a year` : ""}`;
+  if (layer === "gas_flares") return `<b>Gas flare</b>${p.country ? `, ${esc(p.country)}` : ""}<br/>${num(Number(p.bcm) * 1000, 0)} million m³ burnt off in ${esc(p.year)}`
+    + (typeof p.bcm_before === "number" ? ` (${num(Number(p.bcm_before) * 1000, 0)} the year before)` : "");
+  if (layer === "mines") return `<b>Mine</b>${p.country ? `, ${esc(p.country)}` : ""}<br/>${num(Number(p.ha), 0)} ha outlined (about 2019)`;
   if (layer === "refineries") {
     const kinds: Record<string, string> = { simple: "Simple refinery (needs light, sweet crude)", cracking: "Cracking refinery", deep: "Deep conversion (coker: takes heavy, sour crude)" };
     const units = [["coking_kbd", "coker"], ["cracking_kbd", "cat cracker"], ["hydrocracking_kbd", "hydrocracker"]].filter(([k]) => typeof p[k] === "number")
@@ -1074,6 +1094,24 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
       lines: [p.flag ? `${p.flag} (${p.confidence} confidence)` : "Nothing flagged", typeof p.ndvi === "number" ? `Greenness ${Number(p.ndvi).toFixed(2)} in the last clear picture (${p.last})` : "No clear picture yet",
         `${p.ha} ha`].filter(Boolean),
       links: [{ label: "The field's greenness line", hint: "Satellite > My fields", href: `/spotting?tab=fields&field=${encodeURIComponent(String(p.id ?? ""))}` }] };
+  }
+  if (layer === "gas_flares") {
+    const now = Number(p.bcm), before = typeof p.bcm_before === "number" ? Number(p.bcm_before) : null;
+    const change = before && before > 0 ? Math.round((now / before - 1) * 100) : null;
+    return { title: `Gas flare${p.country ? `, ${p.country}` : ""}`,
+      lines: [`${(now * 1000).toFixed(0)} million m³ of gas burnt off in ${p.year}${change !== null ? ` (${change > 0 ? "+" : ""}${change}% on the year before)` : ""}`,
+        p.first_year ? `Seen burning since ${p.first_year}` : "", p.kind && p.kind !== "Not given" ? `Kind: ${p.kind}` : "",
+        "Measured from VIIRS satellite night-time heat (World Bank Global Gas Flaring Tracker). Flaring is gas the site could not use or sell."].filter(Boolean),
+      links: [{ label: "Is it burning now?", hint: "Satellite > Plants running (fire spots in the last days)", href: `/spotting?tab=extract&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` },
+        { label: "Then and now pictures", hint: "See the site", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=15` }] };
+  }
+  if (layer === "mines") {
+    const box = Array.isArray(p.box) ? (p.box as number[]) : typeof p.box === "string" ? (JSON.parse(String(p.box)) as number[]) : null;
+    return { title: `Mine${p.country ? `, ${p.country}` : ""}`,
+      lines: [`${Number(p.ha).toLocaleString()} ha outlined from satellite pictures of about 2019 (pits, waste heaps, tailings, plants)`,
+        "What is mined is not in the outlines. Mine activity on the Satellite page shows whether its bare ground is growing."],
+      links: [{ label: "Is it growing?", hint: "Satellite > Mine activity", href: `/spotting?tab=extract&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` },
+        { label: "Then and now pictures", hint: "See it over the years", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${box && box[2] - box[0] > 0.05 ? 13 : 15}` }] };
   }
   if (layer === "renewables") {
     const wind = p.kind === "wind";

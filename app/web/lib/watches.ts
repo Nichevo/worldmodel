@@ -22,7 +22,7 @@ const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3]
 export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
 export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
 export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
-export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet" | "lights" | "crop";
+export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet" | "lights" | "crop" | "mine";
 export const setWatchMark = (kind: MarkKind, id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
   send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
 
@@ -203,3 +203,18 @@ export type LightsEvent = { id: string; name: string; kind: string | null; when:
   nights: Record<string, { mean: number; lit_share: number; squares: number }>; read: string; before: number | null; after: number | null; drop: number | null;
   clear_before?: number; clear_after?: number };
 export const nightLights = () => get<{ places: LightsPlace[]; events: LightsEvent[]; latest: string | null; has_key: boolean; on: boolean; attribution: string }>("/watch/night-lights");
+
+// ----------------------------------------------------------------------------- gas flares and mines
+export type FlareCountry = { entity_id: string; name: string; bcm: number | null; bcm_before: number | null; change: number | null;
+  first_year: number | null; bcm_first: number | null; intensity: number | null; line: [number, number][] };
+export type FlareRow = { id: string; name: string; country: string | null; kind: string | null; lat: number; lon: number; bcm: number | null;
+  bcm_before: number | null; year: number | null; first_year: number | null; change: number | null;
+  now: "quiet" | "new" | "running" | "cold" | "unknown" | "not watched"; last_hot: string | null };
+export type FlaresBoard = { countries: { year: number | null; world?: number; rows: FlareCountry[] }; flares: FlareRow[]; country: string | null;
+  days_kept: number; last_read: string | null; on: boolean; attribution: string };
+export const flaresBoard = (country?: string) => get<FlaresBoard>("/watch/flares", country ? { country } : {});
+export type MineRow = { id: string; name: string; country: string | null; km2: number; lon: number; lat: number; box: number[]; why: string;
+  years: Record<string, number>; read: string | null; error: string | null; state: "growing" | "shrinking" | "steady" | "unknown";
+  first: number | null; last: number | null; change: number | null; share: number | null; from?: number; to?: number };
+export type MinesBoard = { rows: MineRow[]; watched: number; read: number; left_days: number; on: boolean; attribution: string };
+export const minesBoard = (country?: string) => get<MinesBoard>("/watch/mines", country ? { country } : {});
