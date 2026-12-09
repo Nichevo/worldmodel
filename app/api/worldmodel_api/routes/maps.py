@@ -377,6 +377,14 @@ def map_sea_ice(month: str | None = None):
     return _geojson(mapmonth.sea_ice(rows, month))
 
 
+@api.get("/map/country-shapes")
+def map_country_shapes(detail: str = "coarse"):
+    """Every country's outline as the country picked in Settings (Borders as seen by) draws them, for
+    world zoom (detail=coarse) or close in (fine); no features until a refresh has loaded that view."""
+    from worldmodel_api import transport
+    return _geojson(transport.country_view(rows, detail))
+
+
 @api.get("/map/arctic-routes")
 def map_arctic_routes():
     """The Northern Sea Route, the Northwest Passage and the Transpolar route, with when they are open."""

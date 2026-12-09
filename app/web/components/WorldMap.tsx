@@ -192,6 +192,10 @@ export type MapKey = {
 
 // letter: the map page layer it draws (so the Layers panel's "How solid" slider can change its opacity).
 // contours: tiles are depth line vector tiles (lib/depthLines), drawn as lines with their depths, not a picture.
+// Natural Earth layers whose areas carry their names (at the label points the API adds), and the names' colours.
+const NE_NAME_COLOUR: Record<string, string> = {
+  ne_disputed: "#a61e1e", ne_subunits: "#6b4f2a", ne_lakes: "#1d5f8a", ne_ice: "#3f6f95", ne_playas: "#7a6233",
+};
 export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number; letter?: string; contours?: boolean };
 
 // curve: draw each leg along the great circle (the shortest way over the globe) rather than straight on the map.
@@ -1162,6 +1166,32 @@ export default function WorldMap({
           layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 1, 9, 5, 12],
             "text-max-width": 7, "text-optional": true, "text-padding": 4 },
           paint: { "text-color": "#5a4426", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.3, "text-opacity": 0.85 } }, "hover");
+      }
+      // Natural Earth extras: names of areas at the label points the API adds, disputed border lines dashed,
+      // peaks' names and heights, and the lines of latitude named along them.
+      const neName = NE_NAME_COLOUR[id];
+      if (neName) {
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid, filter: ["==", ["get", "at_label"], true],
+          layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": ["match", ["get", "rank"], 1, 12, 2, 11, 10.5],
+            "text-max-width": 8, "text-optional": true, "text-padding": 3, "symbol-sort-key": ["get", "rank"] },
+          paint: { "text-color": neName, "text-halo-color": cssVar("--surface"), "text-halo-width": 1.3 } }, "hover");
+      }
+      if (id === "ne_disputed") {
+        m.addLayer({ id: `${lid}-shape`, type: "line", source: lid, filter: ["==", ["geometry-type"], "LineString"],
+          layout: { "line-cap": "round" },
+          paint: { "line-color": "#c92a2a", "line-width": ["interpolate", ["linear"], ["zoom"], 1, 1, 6, 2], "line-dasharray": [2, 1.5], "line-opacity": 0.9 } }, "hover");
+      }
+      if (id === "ne_peaks") {
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,
+          layout: { "text-field": ["case", ["has", "elevation"], ["concat", ["get", "name"], "\n", ["to-string", ["get", "elevation"]], " m"], ["get", "name"]],
+            "text-font": LABEL_FONT, "text-size": 10.5, "text-offset": [0, 0.6], "text-anchor": "top", "text-optional": true,
+            "symbol-sort-key": ["-", 0, ["coalesce", ["get", "elevation"], 0]] },
+          paint: { "text-color": "#3d2b14", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.3 } }, "hover");
+      }
+      if (id === "ne_lat_lines") {
+        m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,
+          layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": 10.5, "symbol-placement": "line", "symbol-spacing": 600, "text-offset": [0, -0.7] },
+          paint: { "text-color": "#3a6f94", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.3 } }, "hover");
       }
       if (id === "timezones") {
         m.addLayer({ id: `${lid}-badge`, type: "symbol", source: lid,

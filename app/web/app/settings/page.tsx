@@ -12,6 +12,7 @@ import IndicatorSelect from "@/components/IndicatorSelect";
 import type { Indicator } from "@/lib/api";
 import SettingsLayout, { Sec, SettingRow } from "@/components/SettingsLayout";
 import { baseMapStatus, type BaseMapEstimate, type BaseMapStatus } from "@/lib/basemap";
+import { resetCountryShapes } from "@/lib/geo";
 
 // Switches for how the app behaves, and the limits the data side keeps to.
 // Saved in the user folder beside the data, so they survive updates.
@@ -660,6 +661,8 @@ export default function SettingsPage() {
           on={s.sea_borders_fetch} set={(v) => save({ sea_borders_fetch: v })} />
         <Toggle k="undersea_names_fetch" label="Undersea mountains, ridges and trenches (GEBCO)" hint="The official list of about 5,400 named shapes on the sea floor (seamounts, ridges, trenches, canyons and more) with their lines and outlines: about 2 MB twice a year, no key. Off before the first read: no Undersea mountains, ridges and trenches map layer; what is stored stays. The Sea floor depth and Depth lines layers are read from the internet as you look and don't need this."
           on={s.undersea_names_fetch} set={(v) => save({ undersea_names_fetch: v })} />
+        <Toggle k="natural_earth_fetch" label="Natural Earth extras (names, peaks, lakes, ice, roads, ferries, disputed areas)" hint="Natural Earth's public domain map sets: names of ranges, deserts and seas, peaks, lakes, glaciers and ice shelves, reefs, salt flats, main roads, ferry routes, disputed areas, parts of countries, the lines of latitude, and small islands added to the country shapes; about 85 MB once a year, no key. Off before the first read: those 13 map layers stay empty, small islands are not added, and Borders as seen by (Settings > Map detail) can't be used; what is stored stays."
+          on={s.natural_earth_fetch} set={(v) => save({ natural_earth_fetch: v })} />
         <Toggle k="timezones_fetch" label="Time zones" hint="Every time zone's outline, out at sea too (timezone-boundary-builder, about 50 MB twice a year, about 5 MB kept). Local times and daylight saving are worked out on your computer, so they are always current. Off before the first read: no Time zones map layer."
           on={s.timezones_fetch} set={(v) => save({ timezones_fetch: v })} />
         <Toggle k="borders_then_fetch" label="Borders of the time (CShapes)" hint="Every state's borders month by month from 1886 to 2019, colonies too (CShapes 2.0, ETH Zurich and GIGA; about 26 MB once a year). Off before the first read: no Borders of the time map layer, and Alliances and blocs draws members on today's borders."
@@ -1645,6 +1648,18 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
           ))}
         </div>
       </Field>
+      <Field k="map_worldview" label="Borders as seen by" hint="Redraws every country shape on every map as that country draws the world's borders (Natural Earth's points of view): Kashmir as India or Pakistan sees it, Crimea as Russia or Ukraine does, Taiwan as China does. Only the shapes change: figures stay with the country that reports them. Picking a country downloads its file (about 13 MB) at the next refresh; until then the maps keep Natural Earth's own. Needs Natural Earth extras on (Transport, tourism and networks).">
+        <select value={s.map_worldview} onChange={(e) => { save({ map_worldview: e.target.value }); resetCountryShapes(); }} aria-label="Borders as seen by">
+          {WORLDVIEW_CHOICES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+      </Field>
+      <Field k="roads_world" label="Main roads layer at world zoom" hint="All roads at every zoom makes the map slower to pan when zoomed out.">
+        <div className="seg" role="group" aria-label="Main roads at world zoom">
+          {([["major", "Main highways only (suggested)"], ["all", "All roads"]] as const).map(([v, t]) => (
+            <button key={v} className={s.roads_world === v ? "on" : ""} aria-pressed={s.roads_world === v} onClick={() => save({ roads_world: v })}>{t}</button>
+          ))}
+        </div>
+      </Field>
       <Field k="base_map" label="Where the detail comes from">
         <div className="seg" role="group" aria-label="Map detail">
           {([["online", "Online (OpenFreeMap)"], ["local", "Map files on this PC"], ["plain", "None (country shapes only)"]] as const).map(([v, t]) => (
@@ -1827,6 +1842,15 @@ function DiscoverSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
 
 // What the app is built with, one line each (from data/pyproject.toml, app/api/pyproject.toml,
 // contract/pyproject.toml and app/web/package.json).
+// Borders as seen by (Natural Earth's points of view): setting value, what the drop-down says.
+const WORLDVIEW_CHOICES: [string, string][] = [["default", "Natural Earth's own (who controls the ground; suggested)"],
+  ...([["arg", "Argentina"], ["bdg", "Bangladesh"], ["bra", "Brazil"], ["chn", "China"], ["egy", "Egypt"], ["fra", "France"], ["deu", "Germany"],
+    ["grc", "Greece"], ["ind", "India"], ["idn", "Indonesia"], ["isr", "Israel"], ["ita", "Italy"], ["jpn", "Japan"], ["mar", "Morocco"],
+    ["nep", "Nepal"], ["nld", "Netherlands"], ["pak", "Pakistan"], ["pse", "Palestine"], ["pol", "Poland"], ["prt", "Portugal"],
+    ["rus", "Russia"], ["sau", "Saudi Arabia"], ["kor", "South Korea"], ["esp", "Spain"], ["swe", "Sweden"], ["twn", "Taiwan"],
+    ["tur", "Turkey"], ["ukr", "Ukraine"], ["gbr", "United Kingdom"], ["usa", "United States"], ["vnm", "Vietnam"]] as [string, string][]),
+  ["iso", "The ISO 3166 country list"]];
+
 const LIBRARIES: [string, [string, string][]][] = [
   ["Programs it runs on", [
     ["Python 3.12", "Runs the data side (fetching and building) and the API the pages talk to."],

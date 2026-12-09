@@ -2740,6 +2740,26 @@
   standing: 3
   definition: established
 
+- id: natural_earth
+  name: Natural Earth extra map sets (names of land and sea, peaks, lakes, ice, roads, ferries, disputed areas, borders as each country draws them)
+  short_name: Natural Earth extras
+  publisher: Natural Earth
+  url: https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+  licence: Public domain
+  licence_url: https://www.naturalearthdata.com/about/terms-of-use/
+  commercial_use: true
+  cadence: Rarely changes; read yearly
+  attribution: "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com."
+  status: active
+  default_rank: 5
+  standing: 3
+  definition: established
+  manual:
+    by_hand: false
+    files: ["ne_10m_*.geojson"]
+    get: https://github.com/nvkelso/natural-earth-vector/tree/master/geojson
+    what: "If the download fails, save the ne_10m_ GeoJSON files named in the Natural Earth extras source guide (disputed areas, map subunits, geographic lines, geography regions and marine polygons, elevation points, lakes, glaciated areas, Antarctic ice shelves, reefs, playas, roads, minor islands) here."
+
 - id: nfdh_rail_freight
   name: National Freight Data Hub freight trains and tonnes by rail segment (ARTC network)
   short_name: NFDH freight trains

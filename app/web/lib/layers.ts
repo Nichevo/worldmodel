@@ -411,6 +411,77 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-outline-color": cssVar("--ink-2"),
     }),
   },
+  // ---- Natural Earth extras (connector natural_earth). Names sit at label points the API adds (props.at_label);
+  // WorldMap adds each layer's names, dashed lines and outlines beside the layer drawn here.
+  ne_disputed: {
+    legend: "Disputed area (hatched; dashed: disputed border line)", swatch: () => "#c92a2a", fill: true, fetch: "window", click: "feature",
+    filter: () => ["==", ["geometry-type"], "Polygon"],
+    paint: () => ({ "fill-color": "#c92a2a", "fill-opacity": ["match", ["get", "kind"], "breakaway", 0.3, "lease", 0.12, 0.22], "fill-outline-color": "#c92a2a" }),
+  },
+  ne_subunits: {
+    legend: "Part of a country (Scotland, Greenland, the Chathams...)", swatch: () => "#7a5c2e", fetch: "window", click: "feature",
+    filter: () => ["==", ["geometry-type"], "Polygon"],
+    paint: () => ({ "line-color": "#7a5c2e", "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.7, 6, 1.6], "line-opacity": 0.85, "line-dasharray": [3, 2] }),
+  },
+  ne_lat_lines: {
+    legend: "Equator, tropics, polar circles and the date line", swatch: () => "#3a6f94", fetch: "window", once: true,
+    paint: () => ({ "line-color": "#3a6f94", "line-width": ["match", ["get", "kind"], "date", 1.4, 1], "line-opacity": 0.8, "line-dasharray": [2, 3] }),
+  },
+  ne_land_names: {
+    legend: "Name of a range, desert, plain, peninsula or island", swatch: () => "#6b5a3a", dot: true, fetch: "window", click: "feature",
+    symbol: () => ({ "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"],
+      "text-size": ["match", ["get", "rank"], 1, 13, 2, 12, 3, 11, 10.5] as unknown as ExpressionSpecification,
+      "text-letter-spacing": ["match", ["get", "kind"], ["range", "desert", "plateau", "plain", "basin", "lowland", "tundra"], 0.12, 0.02] as unknown as ExpressionSpecification,
+      "text-transform": ["match", ["get", "kind"], ["range", "desert", "plateau", "plain", "basin"], "uppercase", "none"] as unknown as ExpressionSpecification,
+      "text-max-width": 8, "text-padding": 4, "symbol-sort-key": ["get", "rank"] as unknown as ExpressionSpecification }),
+    paint: () => ({ "text-color": "#6b5a3a", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.3 }) as never,
+  },
+  ne_sea_names: {
+    legend: "Name of an ocean, sea, gulf, bay or strait", swatch: () => "#2b5e7e", dot: true, fetch: "window",
+    symbol: () => ({ "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"],
+      "text-size": ["match", ["get", "rank"], 1, 14, 2, 12.5, 3, 11.5, 10.5] as unknown as ExpressionSpecification,
+      "text-letter-spacing": ["match", ["get", "kind"], ["ocean", "sea"], 0.1, 0.03] as unknown as ExpressionSpecification,
+      "text-max-width": 8, "text-padding": 4, "symbol-sort-key": ["get", "rank"] as unknown as ExpressionSpecification }),
+    paint: () => ({ "text-color": "#2b5e7e", "text-halo-color": cssVar("--surface"), "text-halo-width": 1.2 }) as never,
+  },
+  ne_peaks: {
+    legend: "Peak, with its height (darker: higher; blue: below sea level)", swatch: () => "#5a4426", dot: true, fetch: "window", click: "feature",
+    sortKey: ["coalesce", ["get", "elevation"], 0],
+    paint: () => ({ "circle-color": ["case", ["<", ["coalesce", ["get", "elevation"], 0], 0], "#1864ab",
+      ["interpolate", ["linear"], ["coalesce", ["get", "elevation"], 0], 0, "#b08d57", 3000, "#7a5c2e", 6000, "#3d2b14"]],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 6, 4], "circle-opacity": 0.95,
+      "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.8 }),
+  },
+  ne_lakes: {
+    legend: "Lake (darker: reservoir; green-grey: salt lake)", swatch: () => "#4a90c2", fill: true, fetch: "window", click: "feature",
+    filter: () => ["==", ["geometry-type"], "Polygon"],
+    paint: () => ({ "fill-color": ["match", ["get", "kind"], "reservoir", "#3d7fb3", "salt lake", "#9fb8a3", "#7fb6dc"],
+      "fill-opacity": 0.9, "fill-outline-color": "#3d7fb3" }),
+  },
+  ne_ice: {
+    legend: "Glacier or ice shelf", swatch: () => "#a9cde6", fill: true, fetch: "window", click: "feature",
+    filter: () => ["==", ["geometry-type"], "Polygon"],
+    paint: () => ({ "fill-color": ["match", ["get", "kind"], "ice shelf", "#e3f0fa", "#f4f9fd"], "fill-opacity": 0.92, "fill-outline-color": "#6fa3c8" }),
+  },
+  ne_reefs: {
+    legend: "Reef", swatch: () => "#e8590c", fetch: "window", click: "feature",
+    paint: () => ({ "line-color": "#e8590c", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 7, 1.8], "line-opacity": 0.85, "line-dasharray": [1, 1.2] }),
+  },
+  ne_playas: {
+    legend: "Dry salt lake or salt flat", swatch: () => "#d8c79e", fill: true, fetch: "window", click: "feature",
+    filter: () => ["==", ["geometry-type"], "Polygon"],
+    paint: () => ({ "fill-color": "#e6dbbd", "fill-opacity": 0.85, "fill-outline-color": "#a88f5a" }),
+  },
+  ne_roads: {
+    legend: "Main road (thicker: main highways)", swatch: () => "#b5651d", fetch: "window", click: "feature",
+    paint: () => ({ "line-color": "#b5651d", "line-opacity": ["match", ["get", "rank"], 1, 0.9, 2, 0.75, 0.55],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 2, ["match", ["get", "rank"], 1, 1, 0.5], 7, ["match", ["get", "rank"], 1, 2.6, 2, 1.7, 1]] }),
+  },
+  ne_ferries: {
+    legend: "Ferry route (fainter: seasonal)", swatch: () => "#1d5f8a", fetch: "window", click: "feature",
+    paint: () => ({ "line-color": "#1d5f8a", "line-width": ["interpolate", ["linear"], ["zoom"], 2, 1, 7, 2.2],
+      "line-opacity": ["case", ["boolean", ["get", "seasonal"], false], 0.45, 0.9], "line-dasharray": [3, 2] }),
+  },
   night: {
     legend: "Night now (darker: twilight over, then full night)", swatch: () => "#0b1d3a", fill: true, fetch: "window", once: true, every: 60,
     paint: () => ({ "fill-color": "#0b1d3a", "fill-opacity": 0.11, "fill-antialias": false }),
@@ -843,6 +914,33 @@ const OCCUPANCY_SHORT: Record<string, string> = { empty: "empty", many_seats: "s
   crushed: "crowded", full: "full", not_accepting: "closed", not_boardable: "closed" };
 
 // The text shown when the pointer is over one of a layer's features.
+// Natural Earth extras' hover text (connector natural_earth).
+const NE_DISPUTE: Record<string, string> = { claim: "Claimed by more than one country", breakaway: "Broke away, or its status is disputed",
+  unclear: "Border not settled", lease: "Leased to another country", overlay: "A buffer or demilitarised zone", reference: "A reference line",
+};
+function neLabel(layer: string, p: Record<string, unknown>, esc: (v: unknown) => string): string {
+  const src = "<br/><span class=\"muted\">Natural Earth</span>";
+  const km2 = typeof p.area_km2 === "number" && p.area_km2 > 0 ? `${num(p.area_km2, p.area_km2 < 10 ? 1 : 0)} km²` : "";
+  const kindWord = (k: unknown) => { const t = String(k ?? ""); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
+  if (layer === "ne_disputed") {
+    if (p.line) return `<b>${esc(p.name)}</b> (disputed border line)<br/>${esc(NE_DISPUTE[String(p.kind)] ?? "Disputed")}${p.between ? ` · ${esc(p.between)}` : ""}${src}`;
+    return `<b>${esc(p.name)}</b><br/>${esc(NE_DISPUTE[String(p.kind)] ?? "Disputed")}${p.note ? `<br/>${esc(p.note)}` : p.held_by ? `<br/>Held by ${esc(p.held_by)}` : ""}`
+      + `${km2 ? `<br/>${km2}` : ""}${src}`;
+  }
+  if (layer === "ne_subunits") return `<b>${esc(p.name)}</b><br/>Part of ${esc(p.country)}${km2 ? ` · ${km2}` : ""}${src}`;
+  if (layer === "ne_lat_lines") return `<b>${esc(p.name)}</b>${p.note ? `<br/>${esc(p.note)}` : ""}`;
+  if (layer === "ne_land_names" || layer === "ne_sea_names") return `<b>${esc(p.name)}</b><br/>${esc(kindWord(p.kind))}${p.region ? ` · ${esc(p.region)}` : ""}${src}`;
+  if (layer === "ne_peaks") return `<b>${esc(p.name)}</b><br/>${esc(kindWord(p.kind))}${typeof p.elevation === "number" ? ` · ${num(p.elevation)} m${p.elevation < 0 ? " (below sea level)" : ""}` : ""}${src}`;
+  if (layer === "ne_lakes" || layer === "ne_ice" || layer === "ne_playas") {
+    const what = layer === "ne_playas" ? "Dry salt lake" : kindWord(p.kind);
+    return `<b>${esc(p.name || what)}</b>${p.name ? `<br/>${esc(what)}` : ""}${km2 ? `${p.name ? " · " : "<br/>"}${km2}` : ""}${src}`;
+  }
+  if (layer === "ne_reefs") return `<b>Reef</b>${typeof p.length_km === "number" ? `<br/>${num(p.length_km, 1)} km drawn here` : ""}${src}`;
+  if (layer === "ne_roads") return `<b>${esc(p.kinds || "Road")}</b>${typeof p.length_km === "number" ? `<br/>${num(p.length_km)} km of road in this map square` : ""}${src}`;
+  if (layer === "ne_ferries") return `<b>${esc(p.name || "Ferry route")}</b>${p.seasonal ? " (seasonal)" : ""}${typeof p.length_km === "number" ? `<br/>About ${num(p.length_km)} km` : ""}${src}`;
+  return `<b>${esc(p.name)}</b>${src}`;
+}
+
 export function layerLabel(layer: string, p: Record<string, unknown>): string {
   const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const more = "<br/><span class=\"muted\">Click for what depends on it</span>";
@@ -869,6 +967,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     return `<b>${esc(p.name)}</b><br/>${esc(kind ? kind[0].toUpperCase() + kind.slice(1) : "Undersea feature")}${what ? `: ${esc(what)}` : ""}`
       + "<br/><span class=\"muted\">GEBCO gazetteer of undersea feature names</span>";
   }
+  if (layer.startsWith("ne_")) return neLabel(layer, p, esc);
   if (layer === "arctic_routes") return `<b>${esc(p.name)}</b><br/>Open: ${esc(p.open)}<br/>${esc(p.note)}${p.compare ? `<br/><span class="muted">${esc(p.compare)}</span>` : ""}`;
   if (layer === "sea_ice") return p.kind === "median" ? `<b>${esc(p.name)}</b><br/><span class="muted">Where the ice edge usually was this month, 1981-2010 (NSIDC)</span>`
     : `<b>${esc(p.name)}</b> (${p.hemi === "S" ? "Antarctic" : "Arctic"})<br/><span class="muted">Ocean with at least 15% ice cover, the month's average (NSIDC Sea Ice Index)</span>`;

@@ -443,6 +443,9 @@ export type Settings = {
   cables_fetch: boolean; // TeleGeography undersea cables
   sea_borders_fetch: boolean; // Marine Regions economic zones and VATSIM flight regions
   undersea_names_fetch: boolean; // GEBCO gazetteer of undersea feature names
+  natural_earth_fetch: boolean; // Natural Earth extras: names, peaks, lakes, ice, roads, ferries, disputed areas, small islands
+  map_worldview: string; // country borders as Natural Earth draws them ("default") or as a country does ("chn", "ind"...)
+  roads_world: "major" | "all"; // Main roads layer at world zoom
   timezones_fetch: boolean; // timezone-boundary-builder time zone outlines
   borders_then_fetch: boolean; // CShapes 2.0 country borders 1886-2019
   sea_ice_map_fetch: boolean; // NSIDC monthly sea ice outlines for the map

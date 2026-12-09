@@ -9,6 +9,8 @@ kind:
   stored  a dot layer in the warehouse's layers table: the build lists every item in layer_items,
           with a country from the item itself or, where the source gives none, from where it sits
   lines   a geo_features layer (cables, pipelines): each line lists the countries it touches
+  shapes  a geo_features layer of areas or named points (lakes, ice, peaks, disputed areas): each lists
+          the countries it touches
   trees   street trees (geo_features), counted by council instead of by country
   live    worked out when the page is opened (fires, heatwaves, City stress), not kept
   events  located fighting and unrest (conflict_events), over the last twelve months"""
@@ -48,7 +50,7 @@ class LayerDetail:
     id: str
     one: str                     # "hospital"
     many: str                    # "hospitals"
-    kind: Literal["stored", "lines", "trees", "live", "events"]
+    kind: Literal["stored", "lines", "shapes", "trees", "live", "events"]
     domain: str
     size: Size | None = None
     category: tuple[str, str] | None = None   # (prop, label)
@@ -161,6 +163,36 @@ LAYERS: tuple[LayerDetail, ...] = (
     LayerDetail("oil_pipelines", "pipeline", "oil pipelines", "lines", "energy", Size("length_km", "Length", "km"),
                 ("status", "Status"), (("capacity", "Capacity"), ("capacity_unit", "Unit"), ("owner", "Owner")), indicators=False,
                 note="A pipeline counts for every country it crosses; its full length is shown."),
+    # Natural Earth extras (connector natural_earth): listed and counted by country, no indicators
+    LayerDetail("ne_disputed", "area", "disputed areas and borders", "shapes", "conflict", Size("area_km2", "Area", "km²"),
+                ("kind", "Kind"), (("note", "Held and claimed"), ("held_by", "Held by"), ("between", "Between")), indicators=False,
+                note="Natural Earth's disputed, breakaway, claimed and leased areas, and disputed border lines. An area counts "
+                     "for the country holding it and every country it touches."),
+    LayerDetail("ne_subunits", "part", "parts of countries", "shapes", "nature", Size("area_km2", "Area", "km²"),
+                ("kind", "Kind"), (("country", "Country"),), indicators=False,
+                note="Only countries Natural Earth splits into more than one part (the UK's nations, Greenland, Svalbard, the Chathams...)."),
+    LayerDetail("ne_land_names", "name", "named land areas", "shapes", "nature", None, ("kind", "Kind"),
+                (("region", "Region"),), indicators=False,
+                note="Natural Earth's names for mountain ranges, deserts, plains, plateaus, peninsulas, islands and more. "
+                     "A name counts for every country under it."),
+    LayerDetail("ne_peaks", "peak", "peaks", "shapes", "nature", Size("elevation", "Height", "m", 0, "max"), ("kind", "Kind"),
+                (("region", "Region"),), indicators=False,
+                note="Natural Earth's named summits, spot heights, depressions and passes (about 700, the well-known ones, not every peak)."),
+    LayerDetail("ne_lakes", "lake", "lakes and reservoirs", "shapes", "nature", Size("area_km2", "Area", "km²", 1,
+                bands=(10, 100, 1000, 10000)), ("kind", "Kind"), indicators=False,
+                note="Natural Earth's lakes at about 1:10 million, so small lakes are left out. A lake on a border counts its "
+                     "whole area for each country."),
+    LayerDetail("ne_ice", "ice area", "glaciers and ice shelves", "shapes", "climate", Size("area_km2", "Area", "km²", 1),
+                ("kind", "Kind"), indicators=False, note="Natural Earth's glaciated areas and Antarctic ice shelves (about 1:10 million)."),
+    LayerDetail("ne_playas", "salt flat", "dry salt lakes", "shapes", "nature", Size("area_km2", "Area", "km²", 1), indicators=False),
+    LayerDetail("ne_reefs", "reef", "reefs", "lines", "nature", Size("length_km", "Length", "km", 1), indicators=False,
+                note="Natural Earth's reefs drawn as lines (about 1:10 million)."),
+    LayerDetail("ne_roads", "stretch", "main road stretches", "lines", "transport", Size("length_km", "Length", "km", 0),
+                ("kinds", "Kinds of road"), indicators=False,
+                note="Natural Earth's main roads (about 1:10 million: highways and main roads, not every street), gathered "
+                     "by map square and country; the length total is the useful figure."),
+    LayerDetail("ne_ferries", "ferry route", "ferry routes", "lines", "transport", Size("length_km", "Length", "km", 1),
+                indicators=False, note="Natural Earth's ferry routes. A route counts for the countries at both ends."),
     LayerDetail("street_trees", "tree", "street trees", "trees", "nature", Size("height", "Height", "m", 1, "mean"),
                 ("common", "Kind"), (("species", "Species"), ("planted", "Planted")), indicators=False,
                 note="Counted by council, from the councils' own tree lists."),
