@@ -11,16 +11,11 @@ import { cssVar } from "@/lib/colors";
 import { countryShapes } from "@/lib/geo";
 import type { Area, Row } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
+import { distanceKm } from "@/lib/distance";
 
 type Mode = "" | "circle" | "box" | "shape";
 const EARTH_KM = 6371;
 
-function kmBetween(a: [number, number], b: [number, number]): number {
-  const [l1, p1] = [a[0] * Math.PI / 180, a[1] * Math.PI / 180];
-  const [l2, p2] = [b[0] * Math.PI / 180, b[1] * Math.PI / 180];
-  const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2;
-  return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 // A circle on the ground as a ring of points, for drawing.
 function circleRing(lon: number, lat: number, km: number): [number, number][] {
@@ -139,7 +134,7 @@ export default function AreaMap({ area, onArea, rows, valueKey, height = 380, dr
     const shapeOf = (cur: maplibregl.LngLat): Area | null => {
       if (!start) return null;
       const md = modeRef.current;
-      if (md === "circle") return { kind: "circle", lon: start.wrap().lng, lat: start.lat, km: Math.max(1, kmBetween([start.lng, start.lat], [cur.lng, cur.lat])) };
+      if (md === "circle") return { kind: "circle", lon: start.wrap().lng, lat: start.lat, km: Math.max(1, distanceKm([start.lng, start.lat], [cur.lng, cur.lat])) };
       if (md === "box") {
         const w = Math.min(start.lng, cur.lng), e = Math.max(start.lng, cur.lng);
         const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;

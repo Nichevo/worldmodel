@@ -43,6 +43,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 from worldmodel_contract import local
+from worldmodel_contract.geo import km
 
 from worldmodel_api import econ_forecasts as EF
 from worldmodel_api import more_forecasts as MF
@@ -390,12 +391,6 @@ QUAKE_KEEP_DAYS = 400
 def radius_km(mag: float) -> float:
     """Where aftershocks are counted: one and a half rupture lengths (Wells and Coppersmith), at least 50 km."""
     return max(50.0, 1.5 * 10 ** (-2.44 + 0.59 * mag))
-
-
-def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 6371.0 * 2 * math.asin(min(1.0, math.sqrt(a)))
 
 
 def rj_chance(main: float, at_least: float, t1: float, t2: float, rj: dict = RJ) -> float:

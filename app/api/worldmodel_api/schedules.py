@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import os
 import re
 import threading
@@ -30,6 +29,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
+from worldmodel_contract.geo import km
 
 log = logging.getLogger(__name__)
 
@@ -149,15 +149,9 @@ def eta_ts(text: str | None, now: float) -> float | None:
     return best
 
 
-def _km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 2 * 6371 * math.asin(math.sqrt(h))
-
-
 def sea_nm(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     """Rough distance by sea in nautical miles: the straight line plus 15%."""
-    return _km(lon1, lat1, lon2, lat2) * SEA_DETOUR / 1.852
+    return km(lat1, lon1, lat2, lon2) * SEA_DETOUR / 1.852
 
 
 # ----------------------------------------------------------------------------- port lists

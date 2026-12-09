@@ -23,12 +23,12 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import re
 from datetime import date
 
 import duckdb
 import numpy as np
+from worldmodel_contract.geo import km_np as _km
 
 from worldmodel_data import port_pressure
 from worldmodel_data.network_tables import match_port, port_name_key
@@ -60,6 +60,7 @@ def _has(con, table: str) -> bool:
 def _settings() -> dict:
     try:
         from worldmodel_contract.local import load_settings
+
         from worldmodel_data.config import paths
         return load_settings(paths().home)
     except Exception:  # noqa: BLE001 - settings unreadable: defaults
@@ -99,13 +100,6 @@ def list_strikes(ports: list[dict], strikes: list[dict]) -> tuple[list[dict], li
                         "start_date": date.fromisoformat(s["start"]), "end_date": date.fromisoformat(s["end"]),
                         "kind": s["kind"], "title": s["title"], "approx": s["approx"], "ref": s.get("ref")})
     return out, missed
-
-
-def _km(lat1, lon1, lat2, lon2):
-    """Great-circle km from one point to arrays of points."""
-    r = math.pi / 180
-    a = np.sin((lat2 - lat1) * r / 2) ** 2 + np.cos(lat1 * r) * np.cos(lat2 * r) * np.sin((lon2 - lon1) * r / 2) ** 2
-    return 6371 * 2 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
 
 
 def acled_strikes(ports: list[dict], events: list[tuple]) -> list[dict]:

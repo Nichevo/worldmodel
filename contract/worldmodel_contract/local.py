@@ -35,7 +35,7 @@ SETTINGS: dict[str, object] = {
     "map_key": "card",               # map page: the key as a card on the map that folds away ("card") or rows under the map ("below")
     "map_key_folded": False,         # map page: new maps open with the key folded to its chip
     "map_toolbar_float": False,      # compact map page: a map panel's toolbar floats over the map and shrinks to a label when the pointer leaves
-    "disk_limit_gb": 100.0,          # the whole data folder
+    "disk_limit_gb": 200.0,          # the whole data folder
     "pictures_limit_gb": 2.0,        # media/ (pictures, cached pages)
     "basemap_limit_gb": 20.0,        # basemap/ (the local map files)
     "storage_warn_pct": 80,          # storage limits: a warning (banner, Data status, refresh report) from this share of a limit ...
@@ -701,6 +701,43 @@ def load_settings(root: Path | None = None) -> dict:
         return clean_settings(json.loads(path.read_text(encoding="utf-8")))
     except (FileNotFoundError, json.JSONDecodeError):
         return dict(SETTINGS)
+
+
+# One-off changes to saved settings, made once by `worldmodel-data upgrade` (update.bat).
+# Each changes a value only while it still holds the old default, so a value the user picked stays.
+SETTING_MOVES = [
+    ("disk_limit_200", "disk_limit_gb", 100.0, 200.0),  # storage budget raised from 100 to 200 GB
+]
+
+
+def apply_setting_moves(root: Path | None = None) -> list[str]:
+    """Make the SETTING_MOVES not made yet to the saved settings. Returns the keys changed."""
+    base = root / "user" if root and not os.environ.get("WORLDMODEL_USER_DIR") else user_dir()
+    path, done_path = base / "settings.json", base / "setting_moves.json"
+    try:
+        done = set(json.loads(done_path.read_text(encoding="utf-8")))
+    except (FileNotFoundError, ValueError, TypeError):
+        done = set()
+    todo = [m for m in SETTING_MOVES if m[0] not in done]
+    if not todo:
+        return []
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        saved = None  # nothing saved: the new defaults apply already
+    except ValueError:
+        return []  # unreadable: leave it alone
+    changed = []
+    if isinstance(saved, dict):
+        for _name, key, old, new in todo:
+            if saved.get(key) == old:
+                saved[key] = new
+                changed.append(key)
+        if changed:
+            path.write_text(json.dumps(saved, indent=2), encoding="utf-8")
+    base.mkdir(parents=True, exist_ok=True)
+    done_path.write_text(json.dumps(sorted(done | {m[0] for m in todo})), encoding="utf-8")
+    return changed
 
 
 # ----------------------------------------------------------------------------- disk use

@@ -24,6 +24,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from worldmodel_contract.geo import km
+
 from worldmodel_api import emergencies as em
 
 log = logging.getLogger(__name__)
@@ -53,11 +55,6 @@ INVESTIGATORS = {
     "FRA": ("BEA", "https://bea.aero/en/investigation-reports/"),
     "IRL": ("AAIU", "https://www.aaiu.ie/reports"),
 }
-
-
-def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    a = math.sin(math.radians(lat2 - lat1) / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 6371 * 2 * math.asin(min(1, math.sqrt(a)))
 
 
 class Airports:

@@ -21,6 +21,7 @@ from typing import Callable
 
 from worldmodel_contract import layer_details as layers
 from worldmodel_contract import openquery as spec_mod
+from worldmodel_contract.geo import km as km_between
 from worldmodel_contract.openquery import SpecError, key
 from worldmodel_contract.schema import EVENT_KINDS
 
@@ -34,13 +35,6 @@ _lock = threading.Lock()
 
 
 # ----------------------------------------------------------------------------- geometry
-def km_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * EARTH_KM * math.asin(min(1.0, math.sqrt(a)))
-
-
 def _near_lon(lon: float, lon0: float) -> float:
     while lon - lon0 > 180:
         lon -= 360
@@ -1125,8 +1119,8 @@ def describe(sp: dict, info: dict, labels: dict, names: dict | None = None) -> s
 
 # ----------------------------------------------------------------------------- CSV
 def csv_text(result: dict) -> str:
-    from io import StringIO
     import csv
+    from io import StringIO
     buf = StringIO()
     w = csv.writer(buf)
     cols = result["columns"]
