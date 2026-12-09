@@ -84,6 +84,8 @@ ODDS = {"recession", *EM.ODDS}  # forecasts that are chances, scored by Brier sc
 STAT_DEFAULT = ("gdp_growth", "inflation", "unemployment", "pop_total", "life_expectancy", "tfr", "govt_debt_gdp",
                 "gdp_per_capita_usd")
 STAT_ORIGINS = 10        # yearly figures: forecasts made from each of the last ten years
+SCORES_VERSION = 2       # bump when a model or score changes, so saved scores are worked out again without a new build
+STAT_METHODS_FILE = "stat_methods.json"  # yearly figures: the method that did best over every country, per figure
 RECESSION_YEARS = 15     # recession odds: origins over the last fifteen years ...
 RECESSION_STEP = 3       # ... every third month
 KEY = D.KEY
@@ -311,7 +313,7 @@ def _bounds(meta: dict) -> tuple[float, float]:
 
 
 def stat_pairs(series: list[tuple[int, float]], meta: dict, e: str, origins: int = STAT_ORIGINS,
-               horizons: tuple[int, ...] = HORIZONS["stat"]) -> list[dict]:
+               horizons: tuple[int, ...] = HORIZONS["stat"], model: str | None = None) -> list[dict]:
     """The yearly forecast made from each of the last `origins` years, from the years before, against what came."""
     ys, vs = statforecast.recent_run([y for y, _ in series], [v for _, v in series])
     if len(vs) < statforecast.MIN_POINTS + 1:
@@ -322,7 +324,7 @@ def stat_pairs(series: list[tuple[int, float]], meta: dict, e: str, origins: int
     for cut in range(max(statforecast.MIN_POINTS, len(ys) - origins), len(ys)):
         o = ys[cut - 1]
         try:
-            f = statforecast.forecast(ys[:cut], vs[:cut], max(horizons), meta.get("unit"), _bounds(meta))
+            f = statforecast.forecast(ys[:cut], vs[:cut], max(horizons), meta.get("unit"), _bounds(meta), model=model)
         except ValueError:
             continue
         pts = {p["year"]: p for p in f["points"]}
@@ -335,16 +337,61 @@ def stat_pairs(series: list[tuple[int, float]], meta: dict, e: str, origins: int
     return out
 
 
+def _near_skill(pairs: list[dict]) -> float | None:
+    """Pooled skill against "no change" one and two years ahead: what decides a figure's method."""
+    ps = [p for p in pairs if p["h"] in (1, 2)]
+    f = sum(abs(p["f"] - p["a"]) / p["scale"] for p in ps)
+    b = sum(abs(p["base"]["naive"] - p["a"]) / p["scale"] for p in ps)
+    return 1 - f / b if ps and b > 0 else None
+
+
+def stat_methods() -> dict[str, str]:
+    try:
+        return json.loads((local.home() / "forecasts" / STAT_METHODS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_method(indicator: str, method: str | None) -> None:
+    got = stat_methods()
+    if method:
+        got[indicator] = method
+    else:
+        got.pop(indicator, None)
+    p = local.home() / "forecasts" / STAT_METHODS_FILE
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(got), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def stat_backtest(q: Q, indicator: str, names: dict[str, str]) -> dict | None:
+    """Each country's own best method (the default) and each method used for every country, made again from
+    the past; whichever did best over all countries one and two years ahead is used for this figure's saved
+    forecasts from then on (stat_methods.json). A method has to beat the default by 0.02 to be picked."""
     meta, by = _yearly(q, indicator)
     if not by:
         return None
-    pairs = []
-    for e, s in by.items():
-        pairs += stat_pairs(s, meta, e)
+    tried: dict[str, list[dict]] = {}
+    for m in (None, *statforecast.MODELS):
+        ps = []
+        for e, s in by.items():
+            ps += stat_pairs(s, meta, e, model=m)
+        tried[m or "auto"] = ps
+    pairs = tried["auto"]
     if not pairs:
         return None
+    skills = {m: _near_skill(ps) for m, ps in tried.items()}
+    best = max((m for m in skills if skills[m] is not None), key=lambda m: skills[m], default="auto")
+    if best != "auto" and (skills["auto"] is None or skills[best] >= skills["auto"] + 0.02):
+        pairs = tried[best]
+    else:
+        best = "auto"
+    _save_method(indicator, None if best == "auto" else best)
     t = table(pairs, HORIZONS["stat"], ("naive",), names)
+    t["method"] = best
+    t["methods"] = {m: (round(s, 3) if s is not None else None) for m, s in skills.items()}
     for row in t["pooled"] + t["countries"]:  # the 95% range too
         sel = [p for p in pairs if p["h"] == row["h"] and (row.get("e") == p["e"] if "e" in row
                                                             else row["group"] == "all" or p["e"] in KEY)]
@@ -522,17 +569,20 @@ def disease_now(q: Q, measure: str, today: date) -> list[dict]:
 
 def stat_now(q: Q, indicator: str) -> list[dict]:
     meta, by = _yearly(q, indicator)
+    method = stat_methods().get(indicator)
     out = []
     for e, s in by.items():
         ys, vs = statforecast.recent_run([y for y, _ in s], [v for _, v in s])
         if len(vs) < statforecast.MIN_POINTS or ys[-1] < date.today().year - 4:
             continue
         try:
-            f = statforecast.forecast(ys, vs, max(HORIZONS["stat"]), meta["unit"], _bounds(meta))
+            f = statforecast.forecast(ys, vs, max(HORIZONS["stat"]), meta["unit"], _bounds(meta), model=method)
         except ValueError:
             continue
         log_scale = statforecast.use_log(vs, meta["unit"])
-        why = [f"Latest figure {_fmt(vs[-1])} ({ys[-1]})", f"Method: {f.get('model_name') or f.get('model')}, the best of several tried on the past",
+        how = ("the one that did best for every country's past figures" if method
+               else "the best of several tried on this country's past")
+        why = [f"Latest figure {_fmt(vs[-1])} ({ys[-1]})", f"Method: {f.get('model_name') or f.get('model')}, {how}",
                f"Figures from {ys[0]} to {ys[-1]}"]
         for p in f["points"]:
             h = p["year"] - ys[-1]
@@ -688,7 +738,7 @@ class Scores:
         self.settings: Callable[[], dict] | None = None
 
     def _file(self, build: str) -> Path:
-        return local.home() / "forecasts" / f"scores-{build}.json"
+        return local.home() / "forecasts" / f"scores-{build}-v{SCORES_VERSION}.json"
 
     def _load(self, build: str) -> None:
         try:

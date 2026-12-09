@@ -13,8 +13,8 @@ Models:
     drift      the average yearly change of the last 20 years carries on
     trend      a straight line fitted to the last 30 years
     damped     Holt's linear trend with the trend fading out (exponential smoothing)
-    mean       drifts back towards the series' own long-run average (AR(1)), for
-               rates such as growth and inflation that swing around a level
+    mean       drifts back towards the series' own usual level (the middle of the last 30
+               years, AR(1)), for rates such as growth and inflation that swing around a level
 
 Level series that are always above zero (population, GDP, prices) are modelled on
 the log scale, so they grow by percentages rather than by fixed amounts and the
@@ -101,7 +101,8 @@ def _damped(y: list[float]) -> Fitted:
 
 def _mean(y: list[float]) -> Fitted:
     w = y[-30:]
-    mu = sum(w) / len(w)
+    mu = sorted(w)[len(w) // 2] if len(w) % 2 else sum(sorted(w)[len(w) // 2 - 1: len(w) // 2 + 1]) / 2  # the middle: one wild year
+    # (hyperinflation) must not drag the level a rate returns to
     num = sum((w[i] - mu) * (w[i - 1] - mu) for i in range(1, len(w)))
     den = sum((w[i - 1] - mu) ** 2 for i in range(1, len(w))) or 1.0
     rho = max(0.0, min(0.98, num / den))

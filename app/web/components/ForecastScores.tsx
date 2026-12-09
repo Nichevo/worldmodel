@@ -252,7 +252,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
         <p className="small ink-2" style={{ marginTop: 0 }}>
           {live ? `${t.n} scored${t.waiting ? `, ${t.waiting} waiting for their figures` : ""}${t.first ? `; saved since ${t.first.slice(0, 10)}` : ""}.`
             : fam === "disease" ? `Forecasts made after every week of the last ${t.years} years (${span}), each from the weeks before it only.`
-            : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).`
+            : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).${t.method && t.method !== "auto" ? ` Method used for this figure: ${METHOD_NAME[t.method] ?? t.method}, which did best over every country (each country's own best did worse).` : t.method ? " Each country uses the method that did best on its own past." : ""}`
             : fam === "nowcast" ? `Each of the last 20 quarters estimated from the quarters before it (${span}). The 80% range uses the misses before each quarter only.`
             : fam === "fighting" ? `Deaths in fighting forecast for each of the last ${t.months ?? 48} months from the months before it, in every country with fighting (${span}). Counted from UCDP and ACLED; ViEWS's own forecasts are scored only in the running record.`
             : fam === "coup" ? `The model refitted for each of the last ${t.years} years on the years before it, and its chance of a coup attempt that year in every country (${span}).`
@@ -322,6 +322,9 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
     </>
   );
 }
+
+const METHOD_NAME: Record<string, string> = { naive: "no change (the last figure carries on)", mean: "back toward its usual level",
+  drift: "the recent average change carries on", trend: "a straight-line trend", damped: "a trend that fades" };
 
 const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds",
   fighting: "Fighting", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices", monthly: "Monthly figures",
