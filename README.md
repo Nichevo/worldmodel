@@ -161,6 +161,15 @@ words, the next year's file name, the site map) and shows what it found; **Use t
 on** makes the reader use that place (kept in `var\user\page_moves.json`, with Undo).
 scrape.bat and verify.bat take the same short names (`vetoes`, `wto`, `elections`...).
 
+**Add a page** (on Web sources) turns a table on any page into a source of your own: paste
+the address (or drop the page saved from your browser), pick the table and which columns hold
+the country, the year (years across the top, a year column, or one year) and the figure,
+match any names the app missed, check the preview, then name it and choose how often it is
+read again. Each table becomes an indicator `my_<name>` beside the others. Tables are kept in
+`var\user\my_tables.json`; each page's last good copy in `var\manual\my_tables\<name>.html`
+(used when the site refuses or the table moves, and where you can save a newer page by hand).
+`.\scrape.bat mine` reads the due ones now. Removing a table takes its figures out at the next read.
+
 ## The data side
 
 ```sh

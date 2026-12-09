@@ -226,7 +226,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"Map layer details: {sum(lay.values()):,} items in {len(lay)} layers "
                                               f"({', '.join(f'{k} {v:,}' for k, v in sorted(lay.items()))})"))
                 checks += gates.run(con, previous=paths.current_build(), allow_shrink=allow_shrink,
-                                    shrink_ok=left_out | accepted_shrinks(paths, manifests),
+                                    shrink_ok=left_out | accepted_shrinks(paths, manifests) | latest_only(),
                                     stage_versions={m.source_id: m.stage_version for m in manifests})
                 lap("checks")
             slow = sorted(((k, v) for k, v in took.items() if v >= 1), key=lambda kv: -kv[1])
@@ -339,6 +339,8 @@ def _load_sources(con: duckdb.DuckDBPyConnection, paths: Paths, manifests, cache
              for m in manifests]
     file_list = ", ".join(f"'{f}'" for f in files)
     con.execute(f"CREATE TABLE src.raw_observations AS SELECT * FROM read_parquet([{file_list}], union_by_name = true)")
+    for sid in latest_only() & set(latest):  # your own tables: what you removed goes, older copies do not fill in
+        con.execute("DELETE FROM src.raw_observations WHERE source_id = ? AND vintage <> ?", [sid, latest[sid].vintage])
 
     # Text (Factbook fields, Wikidata facts), dated events and map layers: the latest vintage of each source only.
     for table, file, columns in (("raw_texts", "texts.parquet", TEXT_COLUMNS), ("raw_events", "events.parquet", EVENT_COLUMNS),
@@ -377,6 +379,14 @@ def _load_sources(con: duckdb.DuckDBPyConnection, paths: Paths, manifests, cache
     return set()
 
 
+def latest_only() -> set[str]:
+    """Sources whose newest vintage is the whole of it (connector `latest_only`): your own tables,
+    where a table you removed must lose its figures, and shrinking is your choice, not a fault."""
+    from worldmodel_data.connectors import CONNECTORS
+
+    return {sid for sid, c in CONNECTORS.items() if getattr(c, "latest_only", False)}
+
+
 def accepted_shrinks(paths: Paths, manifests) -> set[str]:
     """Sources whose smaller download was accepted (on To do), as long as the build reads that
     same vintage: a later download that shrinks again stops the build again."""
@@ -403,7 +413,8 @@ def all_indicators(paths: Paths, latest, manifests=()) -> list:
     rank = {k: v.default_rank for k, v in catalogue.sources().items()}
     latest = list(latest)
     now = {(m.source_id, m.vintage) for m in latest}
-    older = [m for m in reversed(list(manifests)) if (m.source_id, m.vintage) not in now]  # newest first
+    older = [m for m in reversed(list(manifests))
+             if (m.source_id, m.vintage) not in now and m.source_id not in latest_only()]  # newest first
     ranked = sorted(latest, key=lambda m: (rank.get(m.source_id, 99), m.source_id))
     for old, m in [*((False, m) for m in ranked), *((True, m) for m in older)]:
         for i in catalogue.source_indicators(paths.vintages / m.source_id / m.vintage.replace("/", "_") / "indicators.json"):

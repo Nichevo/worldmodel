@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/ai";
-import { api, type WebSource, type WebSources } from "@/lib/api";
+import { api, type MyTable, type WebSource, type WebSources } from "@/lib/api";
 import { JobPanel, useJob } from "@/components/Upkeep";
 
 // Web sources: every source read from web pages (scrape.bat) or saved from your own browser
@@ -79,6 +79,56 @@ function FindCard({ r, onChange }: { r: WebSource; onChange: (d: WebSources) => 
   );
 }
 
+const EVERY: Record<number, string> = { 1: "every day", 7: "every week", 30: "every month", 91: "every 3 months", 365: "once a year" };
+
+// Tables you added from any page (Add a page): what is loaded from each, when it is read next.
+function YourTables({ busy, onJob }: { busy: boolean; onJob: () => void }) {
+  const [tables, setTables] = useState<MyTable[] | null>(null);
+  useEffect(() => { api.myTables().then((d) => setTables(d.tables)).catch(() => setTables([])); }, []);
+  const act = (p: Promise<{ note?: string; tables?: MyTable[] }>) =>
+    p.then((d) => { if (d.tables) setTables(d.tables); if (d.note) toast(d.note); onJob(); }).catch((e) => toast(String(e.message || e)));
+  return (
+    <div className="card" id="your-tables">
+      <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0 }}>Your tables</h2>
+        <span className="small muted">Tables from any page, kept as sources of your own.</span>
+        <span style={{ flex: 1 }} />
+        <Link className="button" href="/web-sources/add">Add a page</Link>
+      </div>
+      {tables && tables.length === 0 && (
+        <p className="small muted" style={{ marginBottom: 0 }}>None yet. Paste the address of any page with a table of countries (a Wikipedia list, a
+          statistics office page) and pick its columns; it is read again on the schedule you choose.</p>
+      )}
+      {tables && tables.length > 0 && (
+        <div className="table-scroll" style={{ marginTop: 8 }}>
+          <table className="summary-table">
+            <thead><tr><th>Figure</th><th>Loaded</th><th>Read</th><th /></tr></thead>
+            <tbody>
+              {tables.map((t) => (
+                <tr key={t.id}>
+                  <td><Link href={`/indicator/${t.indicator_id}`}><b>{t.name}</b></Link>{t.unit ? <span className="muted"> ({t.unit})</span> : null}
+                    <div className="small muted">{t.url ? <a href={t.url} target="_blank" rel="noreferrer">{t.site}</a> : "a page you saved"}</div></td>
+                  <td className="small">{t.rows ? `${t.rows.toLocaleString()} figures, ${t.countries} countries${t.first ? `, ${t.first === t.last ? t.first : `${t.first}–${t.last}`}` : ""}` : <span className="muted">Not loaded yet</span>}</td>
+                  <td className="small">{t.read_at ? `${day(t.read_at)}, ` : ""}
+                    <select value={t.every_days} aria-label={`How often ${t.name} is read`}
+                      onChange={(e) => act(api.myTablesEdit(t.id, { every_days: +e.target.value }))}>
+                      {Object.entries(EVERY).map(([d, l]) => <option key={d} value={d}>{l}</option>)}
+                    </select>
+                  </td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <button disabled={busy || !t.url} onClick={() => act(api.myTablesRead(t.id))}>Read now</button>{" "}
+                    <button className="link small" onClick={() => { if (window.confirm(`Stop using ${t.name}? Its figures leave your data.`)) act(api.myTablesDelete(t.id)); }}>Remove</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function WebSourcesPage() {
   const [data, setData] = useState<WebSources | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -145,6 +195,7 @@ export default function WebSourcesPage() {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button disabled={busy} onClick={() => run("scrape")} title="Read every scraping source now, one site after another, then build (scrape.bat)">Read all now</button>
         <button disabled={busy} onClick={() => run("check")} title="Ask each site for one page and load nothing (scrape.bat --check)">Check all</button>
+        <Link className="button" href="/web-sources/add" title="Use a table on any web page as a source of your own">Add a page</Link>
         <span className="small muted">Check all asks each site for one page and loads nothing, so you know what works before a refresh.</span>
         <span style={{ flex: 1 }} />
         <div className="seg" role="group" aria-label="Show">
@@ -158,6 +209,8 @@ export default function WebSourcesPage() {
       {job?.kind && ["scrape", "check", "watch", "weblist", "load"].includes(job.kind) && <JobPanel job={job} onDone={load} />}
 
       {changed.map((r) => <FindCard key={r.source_id} r={r} onChange={setData} />)}
+
+      <YourTables busy={busy} onJob={reload} />
 
       <div className="card">
         <div className="table-scroll">

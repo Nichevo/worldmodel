@@ -1232,6 +1232,25 @@ export type QueueItem = {
 export type SaveQueue = { running: boolean; until: string | null; updated_at: string | null; watching: string[]; drop: string | null; items: QueueItem[]; notes: string[] };
 export type JobBrief = Pick<Job, "running" | "kind" | "label" | "exit_code" | "sources" | "started_at" | "finished_at">;
 export type WebSources = { written_at: string | null; gap_seconds: number; sources: WebSource[]; queue: SaveQueue; job: JobBrief };
+// Web sources > Add a page: the tables on a page, and your choice of columns (worldmodel_contract.mytables).
+export type TableSpec = {
+  table: number; headers: string[]; country: number; year_mode: "headings" | "column" | "fixed";
+  value_cols?: number[]; year_col?: number | null; value_col?: number | null; year?: number; scale?: number; names?: Record<string, string>;
+};
+export type PageTable = {
+  index: number; rows: number; columns: number; headers: string[]; caption: string; near: string; sample: string[][];
+  countries: number; numeric: number[]; guess: TableSpec;
+};
+export type FoundTables = { page_key: string; url: string; title: string; tables: PageTable[]; note?: string };
+export type TablePreview = {
+  count: number; countries: number; years: number[]; missed: string[];
+  rows: { name: string; entity_id: string; entity: string; year: number; value: number }[];
+};
+export type MyTable = {
+  id: string; name: string; unit: string; url: string; every_days: number; domain: string; decimals: number; added_at: string;
+  note?: string | null; indicator_id: string; site: string; read_at: string | null; due: boolean; rows: number; countries: number;
+  first: number | null; last: number | null;
+};
 
 export type FetchWays = { written_at: string | null; labels: Record<FetchMethod, string>; blocked_in_a_row: number; sources: FetchWay[] };
 
@@ -1877,6 +1896,24 @@ export const api = {
     }
     return res.json();
   },
+  myTables: () => get<{ tables: MyTable[]; every: number[] }>("/my-tables"),
+  myTablesFind: (url: string) => send<FoundTables>("POST", "/my-tables/find", { url }),
+  myTablesFindFile: async (file: File, url = ""): Promise<FoundTables> => {
+    const res = await fetch(`/api/v1/my-tables/find-file?${new URLSearchParams({ name: file.name, url })}`, { method: "POST", body: file });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { const d = (await res.json()).detail; detail = typeof d === "string" ? d : detail; } catch {}
+      throw new ApiError(`${res.status}: ${detail}`);
+    }
+    return res.json();
+  },
+  myTablesPreview: (page_key: string, spec: TableSpec) => send<TablePreview>("POST", "/my-tables/preview", { page_key, spec }),
+  myTablesAdd: (body: { page_key: string; spec: TableSpec; name: string; unit: string; every_days: number; url: string; decimals: number }) =>
+    send<{ added: MyTable; note: string }>("POST", "/my-tables", body),
+  myTablesEdit: (id: string, change: { name?: string; unit?: string; every_days?: number }) =>
+    send<{ tables: MyTable[]; every: number[] }>("PATCH", `/my-tables/${encodeURIComponent(id)}`, change),
+  myTablesRead: (id: string) => send<{ note: string }>("POST", `/my-tables/${encodeURIComponent(id)}/read`),
+  myTablesDelete: (id: string) => send<{ tables: MyTable[]; every: number[]; note: string }>("DELETE", `/my-tables/${encodeURIComponent(id)}`),
   setFetchMethod: (id: string, method: FetchMethod) => send<FetchWay>("PUT", `/fetch-methods/${encodeURIComponent(id)}`, { method }),
   cities: (q: { country?: string; q?: string; min_population?: number; limit?: number; sort?: string } = {}) =>
     get<{ rows: CityRow[]; note: string | null }>("/cities", q),
