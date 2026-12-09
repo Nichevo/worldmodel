@@ -10,6 +10,7 @@ import { visionModels, type VisionModels } from "@/lib/spotting";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import type { Indicator } from "@/lib/api";
+import SettingsLayout, { Sec, SettingRow } from "@/components/SettingsLayout";
 import { baseMapStatus, type BaseMapEstimate, type BaseMapStatus } from "@/lib/basemap";
 
 // Switches for how the app behaves, and the limits the data side keeps to.
@@ -23,11 +24,6 @@ export default function SettingsPage() {
     [s.disk_limit_gb, s.pictures_limit_gb, s.basemap_limit_gb, s.storage_warn_pct, s.storage_critical_pct, s.drive_free_warn_gb]);
   useEffect(() => { api.expiring(true).then((r) => setKept(r.items)).catch(() => {}); },
     [s.expiry_warn_days, s.planes_keep_days, s.ships_keep_days, s.trains_keep_days, s.schedules_keep_days, s.news_keep_days, s.history_retention_days, s.backup_keep]);
-  // The banners link to a setting by #id; the page renders after its settings load, so scroll then.
-  useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (id) window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "center" }), 300);
-  }, []);
 
   const save = async (patch: Partial<Settings>) => {
     try {
@@ -41,18 +37,10 @@ export default function SettingsPage() {
   const used = (key: string) => storage?.limits.find((l) => l.key === key);
 
   return (
-    <div className="grid settings">
-      <div>
-        <h1>Settings</h1>
-        <p className="ink-2" style={{ marginTop: 0 }}>
-          Changes save at once. They are kept in your user folder beside the data, so updates never reset them.
-          {msg && <span className="muted"> {msg}</span>}
-        </p>
-      </div>
+    <SettingsLayout msg={msg} onResetGroup={(p) => save(p)}>
 
-      <section className="card">
-        <h2>Map page</h2>
-        <Field label="Clicking a country" hint="On maps, tables, charts and scatter plots.">
+      <Sec id="map-page" title="Map page">
+        <Field k="click_mode" label="Clicking a country" hint="On maps, tables, charts and scatter plots.">
           <div className="seg" role="group" aria-label="Clicking a country">
             <button className={s.click_mode === "popup" ? "on" : ""} aria-pressed={s.click_mode === "popup"} onClick={() => save({ click_mode: "popup" })}>
               Opens a popup (shift-click selects)
@@ -62,92 +50,89 @@ export default function SettingsPage() {
             </button>
           </div>
         </Field>
-        <Toggle label="Trend line in the map tooltip" hint="A small line of the last 30 years when you hover a country."
+        <Toggle k="hover_sparkline" label="Trend line in the map tooltip" hint="A small line of the last 30 years when you hover a country."
           on={s.hover_sparkline} set={(v) => save({ hover_sparkline: v })} />
-        <Toggle label="Indicator tabs in popups" hint="A tab for each indicator the panels show, to flip between them."
+        <Toggle k="popup_tabs" label="Indicator tabs in popups" hint="A tab for each indicator the panels show, to flip between them."
           on={s.popup_tabs} set={(v) => save({ popup_tabs: v })} />
-        <NumberField label="Ranks panels show the top" unit="countries (0 = all)" value={s.ranks_top_n} min={0} max={300} step={1}
+        <NumberField k="ranks_top_n" label="Ranks panels show the top" unit="countries (0 = all)" value={s.ranks_top_n} min={0} max={300} step={1}
           save={(v) => save({ ranks_top_n: v })} />
-        <Toggle label="Side panel (pinboard)" hint="A column beside the panels for cards sent from popups; saved with each layout."
+        <Toggle k="side_panel" label="Side panel (pinboard)" hint="A column beside the panels for cards sent from popups; saved with each layout."
           on={s.side_panel} set={(v) => save({ side_panel: v })} />
-        <Toggle label="Map toolbar floats over the map" hint="With the map page's Compact toolbars, a map panel's toolbar sits over the top of the map instead of above it, so the map gets that row too; when the pointer leaves the panel it shrinks to one line saying what the map shows. Gives up: while you use the toolbar it covers the top strip of the map (the planes and ships counts move down under it), and you have to point at the panel to reach the view tabs. Off with the Layers panel open, and in the Full look."
+        <Toggle k="map_toolbar_float" label="Map toolbar floats over the map" hint="With the map page's Compact toolbars, a map panel's toolbar sits over the top of the map instead of above it, so the map gets that row too; when the pointer leaves the panel it shrinks to one line saying what the map shows. Gives up: while you use the toolbar it covers the top strip of the map (the planes and ships counts move down under it), and you have to point at the panel to reach the view tabs. Off with the Layers panel open, and in the Full look."
           on={s.map_toolbar_float} set={(v) => save({ map_toolbar_float: v })} />
-        <Toggle label="Map key on the map" hint="With the map page's Compact or Focus toolbars, each map's key (the colour scale, the layers on, power plant fuels) is a card in the map's corner: – or K folds it to a small chip and a click opens it again. Click a colour band to show only those countries (shift-click for more, then Select these), No data to see the gaps, a layer to hide it for now (⋯ for Only this layer, its settings, Details), a fuel to show only those plants, and a live count to open its table. The source line moves behind the card's i. Off: the key stays in rows under the map, as in the Full look, and nothing in it can be clicked. Gives up (when on): the open card covers a corner of the map."
+        <Toggle k="map_key" label="Map key on the map" hint="With the map page's Compact or Focus toolbars, each map's key (the colour scale, the layers on, power plant fuels) is a card in the map's corner: – or K folds it to a small chip and a click opens it again. Click a colour band to show only those countries (shift-click for more, then Select these), No data to see the gaps, a layer to hide it for now (⋯ for Only this layer, its settings, Details), a fuel to show only those plants, and a live count to open its table. The source line moves behind the card's i. Off: the key stays in rows under the map, as in the Full look, and nothing in it can be clicked. Gives up (when on): the open card covers a corner of the map."
           on={s.map_key !== "below"} set={(v) => save({ map_key: v ? "card" : "below" })} />
-        <Toggle label="Map key starts folded" hint="New maps open with their key folded to the small chip (each map remembers its own once you open or fold it, in the layout and its link). Focus always starts folded."
+        <Toggle k="map_key_folded" label="Map key starts folded" hint="New maps open with their key folded to the small chip (each map remembers its own once you open or fold it, in the layout and its link). Focus always starts folded."
           on={s.map_key_folded} set={(v) => save({ map_key_folded: v })} />
-        <Toggle label="City dots open a short card" hint="A click on a city dot (Major cities, City stress, Towns) opens a short card over the map: people, weather now, city stress and its parts, cost of living and distances, with an Open city page button. Off: the click goes straight to the city page, as before."
+        <Toggle k="map_city_card" label="City dots open a short card" hint="A click on a city dot (Major cities, City stress, Towns) opens a short card over the map: people, weather now, city stress and its parts, cost of living and distances, with an Open city page button. Off: the click goes straight to the city page, as before."
           on={s.map_city_card} set={(v) => save({ map_city_card: v })} />
-        <Toggle label="Symbols on places" hint="Ports, airports, hospitals, universities, military bases and power plants get a symbol in their dot (an anchor, a plane, a cross, a cap, a star, a bolt) once the map is zoomed in a little, and the dot is made big enough to hold it; dots stay sized by how busy each place is. Also a tickbox in the map's Layers panel. Off: plain dots, as small as their size says."
+        <Toggle k="map_place_icons" label="Symbols on places" hint="Ports, airports, hospitals, universities, military bases and power plants get a symbol in their dot (an anchor, a plane, a cross, a cap, a star, a bolt) once the map is zoomed in a little, and the dot is made big enough to hold it; dots stay sized by how busy each place is. Also a tickbox in the map's Layers panel. Off: plain dots, as small as their size says."
           on={s.map_place_icons} set={(v) => save({ map_place_icons: v })} />
-        <Toggle label="Places at their real size close in" hint="Zoomed in to about a city (and closer), ports, airports, hospitals and universities grow with the map to about their real size over the site, as a pale area with a solid edge. The size is an estimate: airports from their longest runway, hospitals from their beds, ports from their ship calls or harbour size, universities from their students. Military bases and power plants keep their dot. Also a tickbox in the map's Layers panel. Gives up: close in, a big site covers the street names under it and hovering anywhere over it shows the place, not the country."
+        <Toggle k="map_real_size" label="Places at their real size close in" hint="Zoomed in to about a city (and closer), ports, airports, hospitals and universities grow with the map to about their real size over the site, as a pale area with a solid edge. The size is an estimate: airports from their longest runway, hospitals from their beds, ports from their ship calls or harbour size, universities from their students. Military bases and power plants keep their dot. Also a tickbox in the map's Layers panel. Gives up: close in, a big site covers the street names under it and hovering anywhere over it shows the place, not the country."
           on={s.map_real_size} set={(v) => save({ map_real_size: v })} />
-        <Toggle label="Site outlines from the map" hint="Zoomed in to about a region, the grounds of airports, hospitals, universities and military bases are tinted and edged in the layer's colour, following their boundaries as the map detail draws them (OpenStreetMap). Ports have no port area in the map, so the industrial land within about a kilometre of a port dot is tinted instead (from about city zoom). With Power plants on, each plant's grounds as OpenStreetMap maps them are filled in the colour of its kind (coal, gas, nuclear, hydro, solar, wind...), big solar and wind farms from about region zoom (read by a refresh: see Power plant grounds below). Every such site the map holds is tinted, also ones not in the layer's list. Works with either map detail (online or local files); with Countries only there is nothing to read. Also a tickbox in the map's Layers panel. Off: no tint."
+        <Toggle k="map_site_outlines" label="Site outlines from the map" hint="Zoomed in to about a region, the grounds of airports, hospitals, universities and military bases are tinted and edged in the layer's colour, following their boundaries as the map detail draws them (OpenStreetMap). Ports have no port area in the map, so the industrial land within about a kilometre of a port dot is tinted instead (from about city zoom). With Power plants on, each plant's grounds as OpenStreetMap maps them are filled in the colour of its kind (coal, gas, nuclear, hydro, solar, wind...), big solar and wind farms from about region zoom (read by a refresh: see Power plant grounds below). Every such site the map holds is tinted, also ones not in the layer's list. Works with either map detail (online or local files); with Countries only there is nothing to read. Also a tickbox in the map's Layers panel. Off: no tint."
           on={s.map_site_outlines} set={(v) => save({ map_site_outlines: v })} />
-        <Toggle label="Flags beside country names" hint="In pickers, headings, tables and cards; groups without a flag get a lettered badge. Off: names only, nothing else changes."
+        <Toggle k="flags_on" label="Flags beside country names" hint="In pickers, headings, tables and cards; groups without a flag get a lettered badge. Off: names only, nothing else changes."
           on={s.flags_on} set={(v) => save({ flags_on: v })} />
-      </section>
+      </Sec>
 
       <BriefingSettings s={s} save={save} />
 
-      <section className="card" id="quality">
-        <h2>Indicator quality</h2>
+      <Sec id="quality" title="Indicator quality">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Every indicator gets a grade at each refresh: A core, B good, C usable, D exploratory (see the{" "}
           <Link href="/indicators">Indicators</Link> page and Data status, Quality). The drop-downs list only the grades below;
           starred indicators always show, and typing a name finds every indicator.
         </p>
-        <Field label="Drop-downs show" hint="Also changeable at the top of any indicator list.">
+        <Field k="quality_show" label="Drop-downs show" hint="Also changeable at the top of any indicator list.">
           <div className="seg" role="group" aria-label="Drop-downs show">
             {([["A", "A only"], ["B", "A and B"], ["C", "Up to C"], ["all", "Everything"], ["starred", "Starred only"]] as const).map(([v, t]) => (
               <button key={v} className={s.quality_show === v ? "on" : ""} aria-pressed={s.quality_show === v} onClick={() => save({ quality_show: v })}>{t}</button>
             ))}
           </div>
         </Field>
-        <Field label="Of the type">
+        <Field k="quality_type" label="Of the type">
           <select value={s.quality_type} onChange={(e) => save({ quality_type: e.target.value as typeof s.quality_type })} aria-label="Measure type">
             <option value="">All types</option>
             {(Object.keys(TYPE_TEXT) as MeasureType[]).map((k) => <option key={k} value={k}>{TYPE_TEXT[k]}</option>)}
           </select>
         </Field>
-        <Toggle label="Grade beside chart titles" hint="A small A, B, C or D after each chart's name."
+        <Toggle k="quality_on_titles" label="Grade beside chart titles" hint="A small A, B, C or D after each chart's name."
           on={s.quality_on_titles} set={(v) => save({ quality_on_titles: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="markets">
-        <h2>Markets and storage</h2>
+      <Sec id="markets" title="Markets and storage">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Exchange rates (ECB and the US Federal Reserve) and Europe&apos;s gas storage (GIE, needs GIE_API_KEY) come day by day; US stocks
           (EIA, needs EIA_API_KEY) week by week; JODI oil and gas stocks month by month. See the <Link href="/storage">Storage</Link> page and
           each country&apos;s Currency card.
         </p>
-        <Toggle label="Fetch daily data" hint="Exchange rates and European gas storage at each refresh (a few MB; the first GIE fetch takes about 10 minutes)."
+        <Toggle k="markets_daily" label="Fetch daily data" hint="Exchange rates and European gas storage at each refresh (a few MB; the first GIE fetch takes about 10 minutes)."
           on={s.markets_daily} set={(v) => save({ markets_daily: v })} />
-        <Field label="Storage charts" hint="A year drawn round like a clock (January at the top), or one line per year.">
+        <Field k="storage_chart" label="Storage charts" hint="A year drawn round like a clock (January at the top), or one line per year.">
           <div className="seg" role="group" aria-label="Storage charts">
             {([["clock", "Clock"], ["lines", "Lines"]] as const).map(([v, t]) => (
               <button key={v} className={s.storage_chart === v ? "on" : ""} aria-pressed={s.storage_chart === v} onClick={() => save({ storage_chart: v })}>{t}</button>
             ))}
           </div>
         </Field>
-        <NumberField label="Years this year is set against" unit="years" value={s.storage_years} min={2} max={15} step={1}
+        <NumberField k="storage_years" label="Years this year is set against" unit="years" value={s.storage_years} min={2} max={15} step={1}
           save={(v) => save({ storage_years: v })} />
         <p className="small muted">Currency card partners: {Object.keys(s.fx_partners ?? {}).length
           ? <>chosen for {Object.keys(s.fx_partners).join(", ")}. <button className="link" onClick={() => save({ fx_partners: {} })}>Back to top trading partners everywhere</button></>
           : "each country's top trading partners (change them on its Currency card)."}</p>
-      </section>
+      </Sec>
 
       <DiscoverSettings s={s} save={save} />
 
-      <section className="card">
-        <h2>Forecasts</h2>
+      <Sec id="forecasts" title="Forecasts">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The Forecast button on charts extends each line with a statistical forecast: the simple model that would have
           missed least over the past years, with ranges from how far it missed.
         </p>
-        <NumberField label="Look ahead" unit="years" value={s.forecast_horizon} min={1} max={50} step={1}
+        <NumberField k="forecast_horizon" label="Look ahead" unit="years" value={s.forecast_horizon} min={1} max={50} step={1}
           save={(v) => save({ forecast_horizon: v })} />
-        <Field label="Ranges around a forecast" hint="The band a forecast fell inside 80% (or 95%) of the time in the back-test.">
+        <Field k="forecast_ranges" label="Ranges around a forecast" hint="The band a forecast fell inside 80% (or 95%) of the time in the back-test.">
           <div className="seg" role="group" aria-label="Ranges around a forecast">
             {([["80+95", "80% and 95%"], ["80", "80% only"], ["none", "None"]] as const).map(([v, label]) => (
               <button key={v} className={s.forecast_ranges === v ? "on" : ""} aria-pressed={s.forecast_ranges === v}
@@ -155,51 +140,51 @@ export default function SettingsPage() {
             ))}
           </div>
         </Field>
-        <Toggle label="Forecasters' own projections" hint="With Forecast on, single-country charts also draw the IMF's, OECD's and World Bank's latest forecasts."
+        <Toggle k="forecast_official" label="Forecasters' own projections" hint="With Forecast on, single-country charts also draw the IMF's, OECD's and World Bank's latest forecasts."
           on={s.forecast_official} set={(v) => save({ forecast_official: v })} />
-        <Toggle label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds, fighting, coups, commodity prices) and score each once its figure comes in, on Predictions > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
+        <Toggle k="forecast_scores_keep" label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds, fighting, coups, commodity prices) and score each once its figure comes in, on Predictions > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
           on={s.forecast_scores_keep} set={(v) => save({ forecast_scores_keep: v })} />
-        <Toggle label="Fire and aftershock forecasts" hint="Once a day while the app runs, read NASA's fires of the last 7 days (about 10 MB) and every six hours USGS's quakes of the last month (under 1 MB), keep the counts, and forecast next week's fires and the chance of aftershocks after a big quake. Off: those two forecasts stop and nothing is read; the others go on."
+        <Toggle k="event_forecasts_live" label="Fire and aftershock forecasts" hint="Once a day while the app runs, read NASA's fires of the last 7 days (about 10 MB) and every six hours USGS's quakes of the last month (under 1 MB), keep the counts, and forecast next week's fires and the chance of aftershocks after a big quake. Off: those two forecasts stop and nothing is read; the others go on."
           on={s.event_forecasts_live} set={(v) => save({ event_forecasts_live: v })} />
-        <Toggle label="Save early warning signs" hint="While the app runs, keep per country and day: GPS jamming (from the map's GPS jamming readings), military planes in the air (adsb.lol, every 6 hours), internet outages (IODA, every 6 hours; the last 90 days at first) and news items naming it. A few MB a year, for forecasts of fighting and crises once there is enough history. Shown on Forecasts > Scores > Warning signs."
+        <Toggle k="warning_signals_save" label="Save early warning signs" hint="While the app runs, keep per country and day: GPS jamming (from the map's GPS jamming readings), military planes in the air (adsb.lol, every 6 hours), internet outages (IODA, every 6 hours; the last 90 days at first) and news items naming it. A few MB a year, for forecasts of fighting and crises once there is enough history. Shown on Forecasts > Scores > Warning signs."
           on={s.warning_signals_save} set={(v) => save({ warning_signals_save: v })} />
-        <Toggle label="Hide predictions no better than a guess" hint="Predictions > Coming up and the Briefing leave out calls from a model or forecaster whose record is no better than the simple guess (same as last time, the usual for the time of year, a coin toss). Off: they show, marked in red. They are still saved and scored either way."
+        <Toggle k="calls_hide_weak" label="Hide predictions no better than a guess" hint="Predictions > Coming up and the Briefing leave out calls from a model or forecaster whose record is no better than the simple guess (same as last time, the usual for the time of year, a coin toss). Off: they show, marked in red. They are still saved and scored either way."
           on={s.calls_hide_weak} set={(v) => save({ calls_hide_weak: v })} />
-        <Toggle label="Predictions on the Briefing" hint="The Briefing shows the five calls this month furthest from usual, and what came due in the last week with each hit and miss. Off: the Briefing leaves them out; Predictions still has them."
+        <Toggle k="calls_briefing" label="Predictions on the Briefing" hint="The Briefing shows the five calls this month furthest from usual, and what came due in the last week with each hit and miss. Off: the Briefing leaves them out; Predictions still has them."
           on={s.calls_briefing} set={(v) => save({ calls_briefing: v })} />
-        <NumberField label="Flu and RSV back-test" unit="years" value={s.forecast_backtest_years} min={1} max={8} step={1}
+        <NumberField k="forecast_backtest_years" label="Flu and RSV back-test" unit="years" value={s.forecast_backtest_years} min={1} max={8} step={1}
           save={(v) => save({ forecast_backtest_years: v })} />
         <p className="small ink-2">How many past years of weekly flu and RSV forecasts are made again and scored on Predictions &gt; Track record. More years take longer to work out after each refresh (about a minute a year).</p>
-      </section>
+      </Sec>
 
       <AISettings s={s} save={save} />
       <SpottingSettings s={s} save={save} />
 
-      <section className="card" id="storage-limits">
-        <h2>Storage limits</h2>
+      <Sec id="storage-limits" title="Storage limits">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Warnings show at {s.storage_warn_pct}% and {s.storage_critical_pct}% on the <Link href="/data">Data status</Link> page, in the refresh report and as a banner.
           Nothing is ever deleted on its own; at 100% a refresh skips large downloads until you free space or raise the limit.
         </p>
-        <NumberField label="Whole data folder" unit="GB" value={s.disk_limit_gb} min={1} max={10000} step={1}
+        <NumberField k="disk_limit_gb" label="Whole data folder" unit="GB" value={s.disk_limit_gb} min={1} max={10000} step={1}
           note={used("disk") ? `${gb(used("disk")!.used)} used now` : undefined} save={(v) => save({ disk_limit_gb: v })} />
-        <NumberField label="Pictures and cached pages" unit="GB" value={s.pictures_limit_gb} min={0.1} max={1000} step={0.5}
+        <NumberField k="pictures_limit_gb" label="Pictures and cached pages" unit="GB" value={s.pictures_limit_gb} min={0.1} max={1000} step={0.5}
           note={used("pictures") ? `${gb(used("pictures")!.used)} used now` : undefined} save={(v) => save({ pictures_limit_gb: v })} />
-        <NumberField label="Map files" unit="GB" value={s.basemap_limit_gb} min={0.1} max={5000} step={1}
+        <NumberField k="basemap_limit_gb" label="Map files" unit="GB" value={s.basemap_limit_gb} min={0.1} max={5000} step={1}
           note={used("basemap") ? `${gb(used("basemap")!.used)} used now` : undefined} save={(v) => save({ basemap_limit_gb: v })} />
-        <NumberField label="Warn from" unit="% of a limit" value={s.storage_warn_pct} min={10} max={99} step={1}
+        <NumberField k="storage_warn_pct" label="Warn from" unit="% of a limit" value={s.storage_warn_pct} min={10} max={99} step={1}
           note="A banner at the top of every page, a line in the refresh report and an amber mark on Data status." save={(v) => save({ storage_warn_pct: v })} />
-        <NumberField label="Stronger warning from" unit="% of a limit" value={s.storage_critical_pct} min={11} max={100} step={1}
+        <NumberField k="storage_critical_pct" label="Stronger warning from" unit="% of a limit" value={s.storage_critical_pct} min={11} max={100} step={1}
           note="The banner turns red. Kept above the first warning." save={(v) => save({ storage_critical_pct: v })} />
-        <NumberField label="Warn when the drive has less free than" unit="GB" value={s.drive_free_warn_gb} min={0} max={10000} step={5}
+        <NumberField k="drive_free_warn_gb" label="Warn when the drive has less free than" unit="GB" value={s.drive_free_warn_gb} min={0} max={10000} step={5}
           note={`${used("drive") ? `${gb(used("drive")!.free ?? 0)} free now on the drive the data folder is on. ` : ""}The data folder's own limit can't help if the drive fills with other things first. Red below a quarter of this. 0: no drive warning.`}
           save={(v) => save({ drive_free_warn_gb: v })} />
-        <h3 id="expiry">Saved data kept for a time</h3>
+        </Sec>
+      <Sec id="expiry" title="Saved data kept for a time">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Some saved data is deleted once it is older than its setting allows. A banner names each one a few days before its oldest part first goes,
           so you can extend it in time; Keep as is hides that warning until you change the setting.
         </p>
-        <NumberField label="Warn before deleting starts" unit="days" value={s.expiry_warn_days} min={0} max={90} step={1}
+        <NumberField k="expiry_warn_days" label="Warn before deleting starts" unit="days" value={s.expiry_warn_days} min={0} max={90} step={1}
           note="0: no warnings." save={(v) => save({ expiry_warn_days: v })} />
         {kept && kept.length > 0 && (
           <table className="small">
@@ -214,163 +199,155 @@ export default function SettingsPage() {
               </tr>))}</tbody>
           </table>
         )}
-        <Toggle label="Banner when a new refresh problem comes up"
+        <Toggle k="problem_banner" label="Banner when a new refresh problem comes up"
           hint="Names a new failed check or download at the top of every page until you hide it or open Data status; after that it stays only in the Problems list there, and shows again only if it is fixed and later comes back. Off: no banner at all."
           on={s.problem_banner} set={(v) => save({ problem_banner: v })} />
-      </section>
+      </Sec>
 
       <LookingAfter s={s} save={save} />
 
-      <section className="card" id="api-access">
-        <h2>API access</h2>
+      <Sec id="api-access" title="API access">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The data for your own scripts, the Python client, Excel and AI assistants (MCP), at <code>/api/public/v1</code>. Only this PC and
           your home network can reach it; nothing is opened to the internet. <Link href="/api-access">Keys, examples and the log of calls</Link>
         </p>
-        <Toggle label="Public API"
+        <Toggle k="api_public_on" label="Public API"
           hint="Off: scripts, the Python client, the MCP server and Copy API link get a message saying it is switched off. The app's own pages are not affected. From this PC no key is needed; other PCs need a key made on the API page."
           on={s.api_public_on} set={(v) => save({ api_public_on: v })} />
-        <NumberField label="Calls a day for each key" unit="calls" value={s.api_daily_limit} min={10} max={1000000} step={100}
+        <NumberField k="api_daily_limit" label="Calls a day for each key" unit="calls" value={s.api_daily_limit} min={10} max={1000000} step={100}
           save={(v) => save({ api_daily_limit: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="find-data">
-        <h2>Find data</h2>
+      <Sec id="find-data" title="Find data">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Search Dateno&apos;s index of open datasets (government, statistics and research portals worldwide) for topics the app
           does not hold yet. Needs a free key, DATENO_API_KEY (<Link href="/data">Data status</Link> &gt; Keys you can add). Each
           search is kept a day; files you download go to the <code>found</code> folder in the data folder.
         </p>
-        <Toggle label="Find data"
+        <Toggle k="find_data" label="Find data"
           hint="On: Find data in the Data menu and 'Find data on this' links where a chart or search finds nothing. Off: the page, its links and the wish list on To do are hidden; nothing is asked of Dateno."
           on={s.find_data} set={(v) => save({ find_data: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="query">
-        <h2>Query</h2>
+      <Sec id="query" title="Query">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The Query page reads plain words (&ldquo;power plants in NZ above 500 MW&rdquo;) into chips you can change. Its own word list
           comes from the data; for words it doesn&apos;t know it can ask the local AI, which may only pick real figures.
         </p>
-        <Toggle label="Let the local AI read unknown words"
+        <Toggle k="query_ai" label="Let the local AI read unknown words"
           hint="On: when words are left over and Ollama is running, the local AI is asked which figures they mean; its picks are marked (AI). Off: such words are only listed as not used, and reading is quicker."
           on={s.query_ai} set={(v) => save({ query_ai: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="console">
-        <h2>Data console</h2>
+      <Sec id="console" title="Data console">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Ask the warehouse questions in SQL and see the answer as a table, with CSV export and saved queries. Read-only: it cannot change
           or delete anything, read other files or reach the internet. Works only on this PC, not from other devices on your network.
         </p>
-        <Toggle label="Data console"
+        <Toggle k="data_console" label="Data console"
           hint="On: Data console appears in the Data menu. Off: the menu item is hidden and the page says it is switched off; nothing else changes."
           on={s.data_console} set={(v) => save({ data_console: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="web-app">
-        <h2>How the web app runs</h2>
+      <Sec id="web-app" title="How the web app runs">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           start.bat serves a built copy of the web app: pages open faster and use less memory. update.bat builds it after each
           update (about a minute), and start.bat builds it first if the code changed since.
         </p>
-        <Toggle label="Development mode"
+        <Toggle k="web_dev_mode" label="Development mode"
           hint="On: start.bat runs the development server instead (slower pages, but code changes show without a build, and React's own warnings appear). Takes effect the next time you run start.bat."
           on={s.web_dev_mode} set={(v) => save({ web_dev_mode: v })} />
-      </section>
+      </Sec>
 
       <MapDetail s={s} save={save} />
       <MapPictures s={s} save={save} />
 
-      <section className="card">
-        <h2>Places</h2>
-        <Toggle label="Metro and rail, universities, big companies, hospitals and military bases" hint="Nine Wikidata queries every four weeks during .\refresh.bat. They fill the Transport, universities and companies card on country and city pages and six map layers. Switching off keeps what is stored."
+      <Sec id="places" title="Places">
+        <Toggle k="places_fetch" label="Metro and rail, universities, big companies, hospitals and military bases" hint="Nine Wikidata queries every four weeks during .\refresh.bat. They fill the Transport, universities and companies card on country and city pages and six map layers. Switching off keeps what is stored."
           on={s.places_fetch} set={(v) => save({ places_fetch: v })} />
-        <Toggle label="Show every hospital" hint="The Hospitals layer shows every hospital from every list below, small ones and those with no bed count too. Switch off to show only hospitals with at least the beds below. Takes effect at once."
+        <Toggle k="map_hospitals_all" label="Show every hospital" hint="The Hospitals layer shows every hospital from every list below, small ones and those with no bed count too. Switch off to show only hospitals with at least the beds below. Takes effect at once."
           on={s.map_hospitals_all !== false} set={(v) => save({ map_hospitals_all: v })} />
-        <NumberField label="Hospitals on the map: at least" unit="beds" value={s.map_hospital_beds} min={0} max={10000} step={50}
+        <NumberField k="map_hospital_beds" label="Hospitals on the map: at least" unit="beds" value={s.map_hospital_beds} min={0} max={10000} step={50}
           note="With 'Show every hospital' off: hospitals this size or bigger. 0 shows every hospital with a bed count."
           save={(v) => save({ map_hospital_beds: v })} />
-        <Toggle label="... and also hospitals with no bed count" hint="With 'Show every hospital' off: adds hospitals no list gives a bed count for."
+        <Toggle k="map_hospitals_unsized" label="... and also hospitals with no bed count" hint="With 'Show every hospital' off: adds hospitals no list gives a bed count for."
           on={s.map_hospitals_unsized} set={(v) => save({ map_hospitals_unsized: v })} />
         <h3>More hospital lists</h3>
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Wikidata knows mostly the famous hospitals, so the Hospitals layer adds other lists and counts a hospital once where two lists
           share it. The layer&apos;s <a href="/layers/hospitals?tab=coverage">Coverage tab</a> shows where it is still thin.
         </p>
-        <Toggle label="OpenStreetMap hospitals and official hospital counts" hint="healthsites.io's country files on the Humanitarian Data Exchange (about 500 MB, every three months), plus the WHO's hospitals per person and typed-in national counts used by the Coverage tab. Switching off keeps what is stored."
+        <Toggle k="hospitals_osm_fetch" label="OpenStreetMap hospitals and official hospital counts" hint="healthsites.io's country files on the Humanitarian Data Exchange (about 500 MB, every three months), plus the WHO's hospitals per person and typed-in national counts used by the Coverage tab. Switching off keeps what is stored."
           on={s.hospitals_osm_fetch} set={(v) => save({ hospitals_osm_fetch: v })} />
-        <Toggle label="Overture hospitals" hint="Hospitals from Overture Maps' places, read from its public files for the countries below, every six months. Strong where business listings are (India, Indonesia, Latin America), weak in China. Neighbouring countries share the cost: South and East Asia together read about 1.5 GB. Switching off keeps what is stored."
+        <Toggle k="hospitals_overture_fetch" label="Overture hospitals" hint="Hospitals from Overture Maps' places, read from its public files for the countries below, every six months. Strong where business listings are (India, Indonesia, Latin America), weak in China. Neighbouring countries share the cost: South and East Asia together read about 1.5 GB. Switching off keeps what is stored."
           on={s.hospitals_overture_fetch} set={(v) => save({ hospitals_overture_fetch: v })} />
-        <TextField label="Overture hospitals: countries" value={s.hospitals_overture_countries} placeholder="IND,IDN,BGD,PAK,VNM,PHL,THA,MYS,BRA,MEX,..."
+        <TextField k="hospitals_overture_countries" label="Overture hospitals: countries" value={s.hospitals_overture_countries} placeholder="IND,IDN,BGD,PAK,VNM,PHL,THA,MYS,BRA,MEX,..."
           note="Three-letter codes, comma separated. Empty: India, Indonesia, Bangladesh, Pakistan, Vietnam, the Philippines, Thailand, Malaysia, Brazil, Mexico, Colombia, Peru, Argentina, Nigeria, Egypt, Kenya, South Africa, Türkiye and Iran. Hospitals of neighbours inside a country's box are kept too."
           save={(v) => save({ hospitals_overture_countries: v })} />
-        <NumberField label="Overture hospitals: least confidence" value={s.hospitals_overture_confidence} min={0} max={1} step={0.05}
+        <NumberField k="hospitals_overture_confidence" label="Overture hospitals: least confidence" value={s.hospitals_overture_confidence} min={0} max={1} step={0.05}
           note="Overture's own confidence that a place is real and open, 0 to 1. Lower adds more, and more mistakes (offices and clinics filed as hospitals)."
           save={(v) => save({ hospitals_overture_confidence: v })} />
-        <Toggle label="Official hospital lists" hint="Brazil's CNES register and the WHO's list of public health facilities in sub-Saharan Africa (hospitals only), every three months, plus any list you save in var\manual\national_hospitals (a CSV or Excel sheet with name, latitude and longitude; then .\load.bat national_hospitals). Switching off keeps what is stored."
+        <Toggle k="hospitals_national_fetch" label="Official hospital lists" hint="Brazil's CNES register and the WHO's list of public health facilities in sub-Saharan Africa (hospitals only), every three months, plus any list you save in var\manual\national_hospitals (a CSV or Excel sheet with name, latitude and longitude; then .\load.bat national_hospitals). Switching off keeps what is stored."
           on={s.hospitals_national_fetch} set={(v) => save({ hospitals_national_fetch: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="long-history">
-        <h2>Long history</h2>
+      <Sec id="long-history" title="Long history">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The <a href="/long">Long history</a> page, the Map&apos;s &quot;World in year&quot; layer and each country&apos;s Long view card.
           Switching a source off keeps what is stored; the views then show what was last loaded.
         </p>
-        <Toggle label="Borders of states and empires (Cliopatria)" hint="One 46 MB download from GitHub, checked twice a year during .\refresh.bat, stored at about 15 MB. Off: no new borders; age of empires, who ruled where, empire maps and World in year keep the last ones (or stay empty)."
+        <Toggle k="history_borders_fetch" label="Borders of states and empires (Cliopatria)" hint="One 46 MB download from GitHub, checked twice a year during .\refresh.bat, stored at about 15 MB. Off: no new borders; age of empires, who ruled where, empire maps and World in year keep the last ones (or stay empty)."
           on={s.history_borders_fetch} set={(v) => save({ history_borders_fetch: v })} />
-        <Toggle label="Long-run figures (population since 10,000 BC, Maddison GDP, literacy...)" hint="Nine chart files from Our World in Data every three months. Off: the long charts, reach back, then and now and the eight factors keep the last figures."
+        <Toggle k="history_series_fetch" label="Long-run figures (population since 10,000 BC, Maddison GDP, literacy...)" hint="Nine chart files from Our World in Data every three months. Off: the long charts, reach back, then and now and the eight factors keep the last figures."
           on={s.history_series_fetch} set={(v) => save({ history_series_fetch: v })} />
-        <Toggle label="Events far back and rulers (Wikidata) and NOAA's earthquakes, eruptions and tsunamis" hint="Sixteen Wikidata queries a month, one after another (wars, battles, plagues, treaties; famous buildings, cities founded, religions, writing; rulers), and about 50 small NOAA pages every three months. Off: the events on long charts, empire cards and World in year maps keep the last ones."
+        <Toggle k="history_events_fetch" label="Events far back and rulers (Wikidata) and NOAA's earthquakes, eruptions and tsunamis" hint="Sixteen Wikidata queries a month, one after another (wars, battles, plagues, treaties; famous buildings, cities founded, religions, writing; rulers), and about 50 small NOAA pages every three months. Off: the events on long charts, empire cards and World in year maps keep the last ones."
           on={s.history_events_fetch} set={(v) => save({ history_events_fetch: v })} />
-        <NumberField label="Events shown: articles in at least" unit="Wikipedias" value={s.history_event_min_links} min={5} max={200} step={5}
+        <NumberField k="history_event_min_links" label="Events shown: articles in at least" unit="Wikipedias" value={s.history_event_min_links} min={5} max={200} step={5}
           note="Higher shows only the best-known wars, battles, plagues and treaties. NOAA's hazards have no article count and always show. Takes effect at once."
           save={(v) => save({ history_event_min_links: v })} />
-        <Toggle label="Events as marks on the long charts" hint="Plagues, famines, wars and big disasters as marks on People since 10,000 BC. Off: the line only."
+        <Toggle k="history_events_on_charts" label="Events as marks on the long charts" hint="Plagues, famines, wars and big disasters as marks on People since 10,000 BC. Off: the line only."
           on={s.history_events_on_charts} set={(v) => save({ history_events_on_charts: v })} />
-        <NumberField label="World in year maps: events from" unit="years either side" value={s.history_map_window} min={1} max={500} step={5}
+        <NumberField k="history_map_window" label="World in year maps: events from" unit="years either side" value={s.history_map_window} min={1} max={500} step={5}
           note="Dots for events and beginnings this many years before and after the year shown, fainter the further away. The kinds are picked above each World in year map."
           save={(v) => save({ history_map_window: v })} />
-        <NumberField label="World in year maps: names written on" unit="best-known dots" value={s.history_map_labels} min={0} max={50} step={1}
+        <NumberField k="history_map_labels" label="World in year maps: names written on" unit="best-known dots" value={s.history_map_labels} min={0} max={50} step={1}
           note="The rest show their name on hover. More names crowd the map; during Play at most five."
           save={(v) => save({ history_map_labels: v })} />
-        <Toggle label="World in year maps: rulers of the biggest states under the map" hint="Kings, queens, emperors and others from Wikidata (articles in 25+ Wikipedias). Off: no strip; the ruler still shows when you hover a state."
+        <Toggle k="history_map_rulers" label="World in year maps: rulers of the biggest states under the map" hint="Kings, queens, emperors and others from Wikidata (articles in 25+ Wikipedias). Off: no strip; the ruler still shows when you hover a state."
           on={s.history_map_rulers} set={(v) => save({ history_map_rulers: v })} />
-        <NumberField label="Rulers strip: states" unit="states" value={s.history_map_rulers_most} min={1} max={30} step={1}
+        <NumberField k="history_map_rulers_most" label="Rulers strip: states" unit="states" value={s.history_map_rulers_most} min={1} max={30} step={1}
           note="The biggest states that year with a known ruler." save={(v) => save({ history_map_rulers_most: v })} />
-        <Toggle label="World in year maps: castles, forts, palaces, pā and historic places standing that year" hint="Coloured by kind, grey once a ruin, gone once demolished; places with no known building year show only on today's map (Map > Layers > Castles). Off: no castles on World in year maps; the Castles layer still works."
+        <Toggle k="history_map_places" label="World in year maps: castles, forts, palaces, pā and historic places standing that year" hint="Coloured by kind, grey once a ruin, gone once demolished; places with no known building year show only on today's map (Map > Layers > Castles). Off: no castles on World in year maps; the Castles layer still works."
           on={s.history_map_places} set={(v) => save({ history_map_places: v })} />
-        <Toggle label="Castles, forts, palaces, pā and the NZ Heritage List (Wikidata)" hint="Five Wikidata queries a month, one after another, about 30 MB in all (about 21,000 castles, forts, palaces and cathedrals in 3+ Wikipedias and every place on the New Zealand Heritage List). Off: the Castles layer and World in year keep the last ones."
+        <Toggle k="historic_places_fetch" label="Castles, forts, palaces, pā and the NZ Heritage List (Wikidata)" hint="Five Wikidata queries a month, one after another, about 30 MB in all (about 21,000 castles, forts, palaces and cathedrals in 3+ Wikipedias and every place on the New Zealand Heritage List). Off: the Castles layer and World in year keep the last ones."
           on={s.historic_places_fetch} set={(v) => save({ historic_places_fetch: v })} />
-        <Toggle label="Their outlines and visiting details (OpenStreetMap)" hint="Read through Overpass like the power plant grounds: 10-degree squares, ten seconds apart, at most 20 minutes a refresh, New Zealand first, until the world is read; then each square once a year. It stops at the first refusal and carries on next time. Off: no new outlines or opening hours; a clicked place may still read its own outline from OpenStreetMap."
+        <Toggle k="historic_sites_fetch" label="Their outlines and visiting details (OpenStreetMap)" hint="Read through Overpass like the power plant grounds: 10-degree squares, ten seconds apart, at most 20 minutes a refresh, New Zealand first, until the world is read; then each square once a year. It stops at the first refusal and carries on next time. Off: no new outlines or opening hours; a clicked place may still read its own outline from OpenStreetMap."
           on={s.historic_sites_fetch} set={(v) => save({ historic_sites_fetch: v })} />
-        <NumberField label="Castles shown outside New Zealand: articles in at least" unit="Wikipedias" value={s.historic_min_links} min={3} max={100} step={1}
+        <NumberField k="historic_min_links" label="Castles shown outside New Zealand: articles in at least" unit="Wikipedias" value={s.historic_min_links} min={3} max={100} step={1}
           note="Higher shows only the better-known castles and palaces. Every place on the New Zealand Heritage List always shows. Takes effect at once."
           save={(v) => save({ historic_min_links: v })} />
-        <Toggle label="Photos of historic places from Wikimedia Commons" hint="When you open a castle's card, the photos in its Commons category are listed with the dates they were taken (one request, kept 30 days); the pictures load from Commons as you look. Off: only photos listed before show."
+        <Toggle k="historic_photos" label="Photos of historic places from Wikimedia Commons" hint="When you open a castle's card, the photos in its Commons category are listed with the dates they were taken (one request, kept 30 days); the pictures load from Commons as you look. Off: only photos listed before show."
           on={s.historic_photos} set={(v) => save({ historic_photos: v })} />
-        <Toggle label="World in year maps: colour states by the weapons they had (Weapons then)" hint="Stone and wood up to nuclear, from Seshat where it codes the state, else estimated from its region's dates and drawn paler. The same choice as Colour by on the map. Off: states coloured by empire."
+        <Toggle k="history_map_weapons" label="World in year maps: colour states by the weapons they had (Weapons then)" hint="Stone and wood up to nuclear, from Seshat where it codes the state, else estimated from its region's dates and drawn paler. The same choice as Colour by on the map. Off: states coloured by empire."
           on={s.history_map_weapons} set={(v) => save({ history_map_weapons: v })} />
-        <Toggle label="Weapons through time: which states had which weapons (Seshat)" hint="Seshat's public API, 16 warfare variables (bronze, iron, crossbows, mail, guns, warships…) for about 375 states, 100 records a page a second apart (about 64 pages), twice a year. Data CC BY-NC-SA 4.0. Off: Long history > Weapons and Weapons then keep the last ones; with none, every state is estimated from its region."
+        <Toggle k="seshat_military_fetch" label="Weapons through time: which states had which weapons (Seshat)" hint="Seshat's public API, 16 warfare variables (bronze, iron, crossbows, mail, guns, warships…) for about 375 states, 100 records a page a second apart (about 64 pages), twice a year. Data CC BY-NC-SA 4.0. Off: Long history > Weapons and Weapons then keep the last ones; with none, every state is estimated from its region."
           on={s.seshat_military_fetch} set={(v) => save({ seshat_military_fetch: v })} />
-        <NumberField label="Wikipedia pages for empires, dynasties, voyages and map events per day" unit="pages" value={s.wikipedia_empires_daily} min={0} max={500} step={5}
+        <NumberField k="wikipedia_empires_daily" label="Wikipedia pages for empires, dynasties, voyages and map events per day" unit="pages" value={s.wikipedia_empires_daily} min={0} max={500} step={5}
           note="A page is read when its card is first opened (or an event on a World in year map is clicked) and kept for a month. 0 stops new reads (stored pages still show)."
           save={(v) => save({ wikipedia_empires_daily: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="relationships">
-        <h2>Relationship scan</h2>
+      <Sec id="relationships" title="Relationship scan">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           After each refresh the scan tests pairs of figures for moving together, which comes first, and whether the link
           holds after allowing for income and time. Results are on the <a href="/relationships">Relationships</a> page.
           Changes here take effect at the next refresh (or run <code>worldmodel-data scan</code>).
         </p>
-        <Toggle label="Look for relationships after each refresh" hint="About two minutes with the indicators switched on. Switching off keeps the last scan."
+        <Toggle k="relations_scan" label="Look for relationships after each refresh" hint="About two minutes with the indicators switched on. Switching off keeps the last scan."
           on={s.relations_scan} set={(v) => save({ relations_scan: v })} />
-        <Toggle label="Only when there are new figures" hint="Skips the scan when no figure or event it reads has changed since the last scan, and the scan settings are the same. When some have changed, only the pairs that include a changed figure are tested again and the rest keep their numbers from last time. Switched off, every refresh tests every pair again (5 to 15 minutes). Run worldmodel-data scan --force to test every pair once."
+        <Toggle k="relations_only_new" label="Only when there are new figures" hint="Skips the scan when no figure or event it reads has changed since the last scan, and the scan settings are the same. When some have changed, only the pairs that include a changed figure are tested again and the rest keep their numbers from last time. Switched off, every refresh tests every pair again (5 to 15 minutes). Run worldmodel-data scan --force to test every pair once."
           on={s.relations_only_new} set={(v) => save({ relations_only_new: v })} />
-        <Field label="Indicators scanned" hint="Every indicator means about 1,400 and some million pairs: hours of work, so raise the time limit and leave it overnight.">
+        <Field k="relations_indicators" label="Indicators scanned" hint="Every indicator means about 1,400 and some million pairs: hours of work, so raise the time limit and leave it overnight.">
           <div className="seg" role="group" aria-label="Indicators scanned">
             {([["on", "Those switched on (about 7,000 pairs)"], ["all", "Every indicator (overnight)"]] as const).map(([v, label]) => (
               <button key={v} className={s.relations_indicators === v ? "on" : ""} aria-pressed={s.relations_indicators === v}
@@ -378,464 +355,469 @@ export default function SettingsPage() {
             ))}
           </div>
         </Field>
-        <NumberField label="Countries a pair needs" value={s.relations_min_countries} min={5} max={200} step={1}
+        <NumberField k="relations_min_countries" label="Countries a pair needs" value={s.relations_min_countries} min={5} max={200} step={1}
           save={(v) => save({ relations_min_countries: v })} />
-        <NumberField label="Years of data per country" value={s.relations_min_years} min={5} max={60} step={1}
+        <NumberField k="relations_min_years" label="Years of data per country" value={s.relations_min_years} min={5} max={60} step={1}
           save={(v) => save({ relations_min_years: v })} />
-        <NumberField label="Time limit" unit="minutes" value={s.relations_max_minutes} min={1} max={1440} step={1}
+        <NumberField k="relations_max_minutes" label="Time limit" unit="minutes" value={s.relations_max_minutes} min={1} max={1440} step={1}
           note="The scan stops here and keeps what it has done."
           save={(v) => save({ relations_max_minutes: v })} />
-        <NumberField label="Chance finds allowed" unit="share" value={s.relations_fdr} min={0.001} max={0.25} step={0.01}
+        <NumberField k="relations_fdr" label="Chance finds allowed" unit="share" value={s.relations_fdr} min={0.001} max={0.25} step={0.01}
           note="The false discovery rate: 0.05 means about 1 in 20 reported links may be chance. Lower is stricter."
           save={(v) => save({ relations_fdr: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="sectors">
-        <h2>Sectors</h2>
+      <Sec id="sectors" title="Sectors">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The <a href="/sectors">Sectors</a> page follows one industry across the globe: who mines or grows it, who
           processes it, where it is shipped and what it sells for. Trade comes from CEPII BACI, one large download.
         </p>
-        <Toggle label="Download trade by product (BACI)" hint="About 2 GB, checked every four months during .\refresh.bat; only the years you keep are stored (about 1 GB in the warehouse from 2005). Switching off keeps what is stored."
+        <Toggle k="sectors_trade_fetch" label="Download trade by product (BACI)" hint="About 2 GB, checked every four months during .\refresh.bat; only the years you keep are stored (about 1 GB in the warehouse from 2005). Switching off keeps what is stored."
           on={s.sectors_trade_fetch} set={(v) => save({ sectors_trade_fetch: v })} />
-        <NumberField label="Trade kept from" unit="year" value={s.sectors_trade_from} min={1995} max={2030} step={1}
+        <NumberField k="sectors_trade_from" label="Trade kept from" unit="year" value={s.sectors_trade_from} min={1995} max={2030} step={1}
           note="BACI starts in 1995. Earlier years make the warehouse bigger; the change shows at the next refresh."
           save={(v) => save({ sectors_trade_from: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="internet">
-        <h2>Internet speeds</h2>
+      <Sec id="internet" title="Internet speeds">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Speeds come from Ookla&apos;s open Speedtest files, one for fixed broadband and one for mobile each quarter since 2019.
           Each is 200 to 400 MB; it is read, summed by country and deleted, so only a few kilobytes are kept.
         </p>
-        <Toggle label="Download internet speeds (Ookla)" hint="Read every four weeks during .\refresh.bat, newest quarters first. Switching off keeps what is stored."
+        <Toggle k="internet_speeds_fetch" label="Download internet speeds (Ookla)" hint="Read every four weeks during .\refresh.bat, newest quarters first. Switching off keeps what is stored."
           on={s.internet_speeds_fetch} set={(v) => save({ internet_speeds_fetch: v })} />
-        <NumberField label="Speeds kept from" unit="year" value={s.internet_speeds_from} min={2019} max={2030} step={1}
+        <NumberField k="internet_speeds_from" label="Speeds kept from" unit="year" value={s.internet_speeds_from} min={2019} max={2030} step={1}
           note="Ookla's open data starts in 2019. Older quarters are read at later refreshes."
           save={(v) => save({ internet_speeds_from: v })} />
-        <NumberField label="Files read in one refresh" value={s.internet_speeds_per_refresh} min={1} max={60} step={1}
+        <NumberField k="internet_speeds_per_refresh" label="Files read in one refresh" value={s.internet_speeds_per_refresh} min={1} max={60} step={1}
           note="All of 2019 to now is about 55 files (about 15 GB to download once). 8 a refresh is about 2.5 GB."
           save={(v) => save({ internet_speeds_per_refresh: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="climate">
-        <h2>Climate</h2>
+      <Sec id="climate" title="Climate">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The <a href="/climate">Climate</a> page and the Climate section on country pages. Most sources are small files read at each refresh.
         </p>
-        <Toggle label="Download climate data" hint="Our World in Data emissions and climate charts, NOAA gases and El Niño, NASA temperatures, storm tracks (about 30 MB), disaster alerts and the World Bank projections. Switching off keeps what is stored."
+        <Toggle k="climate_fetch" label="Download climate data" hint="Our World in Data emissions and climate charts, NOAA gases and El Niño, NASA temperatures, storm tracks (about 30 MB), disaster alerts and the World Bank projections. Switching off keeps what is stored."
           on={s.climate_fetch} set={(v) => save({ climate_fetch: v })} />
-        <NumberField label="Storm tracks kept from" unit="year" value={s.climate_storms_from} min={1980} max={2030} step={1}
+        <NumberField k="climate_storms_from" label="Storm tracks kept from" unit="year" value={s.climate_storms_from} min={1980} max={2030} step={1}
           note="Earlier years make the map slower. The change shows at the next refresh."
           save={(v) => save({ climate_storms_from: v })} />
-        <Toggle label="Live disaster alerts on the Storms tab" hint="Reads the alerts out now from GDACS when the tab opens, at most every 15 minutes."
+        <Toggle k="climate_live_map" label="Live disaster alerts on the Storms tab" hint="Reads the alerts out now from GDACS when the tab opens, at most every 15 minutes."
           on={s.climate_live_map} set={(v) => save({ climate_live_map: v })} />
-        <Toggle label="Live fires, heatwaves and coral bleaching on the map" hint="When one of those map layers is on, reads NASA FIRMS (fires, every 3 hours), Open-Meteo (5-day forecasts for about 600 big cities, every 6 hours) and NOAA Coral Reef Watch (daily). Off: those three layers and the country card's line about them stay empty."
+        <Toggle k="hazards_live" label="Live fires, heatwaves and coral bleaching on the map" hint="When one of those map layers is on, reads NASA FIRMS (fires, every 3 hours), Open-Meteo (5-day forecasts for about 600 big cities, every 6 hours) and NOAA Coral Reef Watch (daily). Off: those three layers and the country card's line about them stay empty."
           on={s.hazards_live} set={(v) => save({ hazards_live: v })} />
-        <Toggle label="Weather warnings now (map layer)" hint="While the map's Weather warnings now layer is on, reads MetService's warnings for New Zealand and the WMO's list of every weather service's warnings (Severe Weather Information Centre), every 15 minutes; each warning file is read once. Off: the layer stays empty."
+        <Toggle k="weather_warnings" label="Weather warnings now (map layer)" hint="While the map's Weather warnings now layer is on, reads MetService's warnings for New Zealand and the WMO's list of every weather service's warnings (Severe Weather Information Centre), every 15 minutes; each warning file is read once. Off: the layer stays empty."
           on={s.weather_warnings} set={(v) => save({ weather_warnings: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Warnings shown outside New Zealand{" "}
+        <label className="small setting setting-inline">Warnings shown outside New Zealand{" "}
           <select value={s.weather_warnings_min} onChange={(e) => save({ weather_warnings_min: e.target.value as typeof s.weather_warnings_min })} aria-label="Smallest weather warning shown">
             <option value="moderate">Moderate and worse (many; slower to read the first time)</option>
             <option value="severe">Severe and extreme</option>
             <option value="extreme">Extreme only</option>
           </select> <span className="muted">New Zealand's own warnings and watches always show.</span></label>
-        <h3 id="weather">Weather</h3>
-        <Toggle label="Weather layers on the map" hint="While a layer in the map's Weather group is on: NOAA's GFS forecast (downloaded to this PC every 6 hours), RainViewer's rain radar, NASA's satellite clouds, and a place's forecast from the source below when you click the map. Off: the Weather layers stay empty and city pages show no Forecast card."
+        </Sec>
+      <Sec id="weather" title="Weather">
+        <Toggle k="weather_maps" label="Weather layers on the map" hint="While a layer in the map's Weather group is on: NOAA's GFS forecast (downloaded to this PC every 6 hours), RainViewer's rain radar, NASA's satellite clouds, and a place's forecast from the source below when you click the map. Off: the Weather layers stay empty and city pages show no Forecast card."
           on={s.weather_maps} set={(v) => save({ weather_maps: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Forecast model for the maps{" "}
+        <label className="small setting setting-inline">Forecast model for the maps{" "}
           <select value={s.weather_model} onChange={(e) => save({ weather_model: e.target.value as typeof s.weather_model })} aria-label="Forecast model for the maps">
             <option value="gfs">NOAA GFS (a new run every 6 hours; detail below)</option>
             <option value="ecmwf">ECMWF IFS open data (often the most accurate; 0.25°, twice a day, about 170 MB a run)</option>
           </select> <span className="muted">Changing it downloads the other model&apos;s latest run. ECMWF forecasts are CC BY 4.0.</span></label>
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Forecast map detail (GFS){" "}
+        <label className="small setting setting-inline">Forecast map detail (GFS){" "}
           <select value={s.weather_detail} onChange={(e) => save({ weather_detail: e.target.value as typeof s.weather_detail })} aria-label="Forecast map detail">
             <option value="1p00">1° squares (about 100 km), about 2.5 MB a day of forecast</option>
             <option value="0p50">0.5° squares (about 50 km), about 10 MB a day of forecast</option>
             <option value="0p25">0.25° squares (about 25 km), about 40 MB a day of forecast</option>
           </select> <span className="muted">One run is kept (two while a new one downloads). Changing this downloads a new run.</span></label>
-        <NumberField label="Forecast days for the maps" unit="days" value={s.weather_days} min={1} max={10} step={1}
+        <NumberField k="weather_days" label="Forecast days for the maps" unit="days" value={s.weather_days} min={1} max={10} step={1}
           note="3-hourly steps. More days: a bigger download every 6 hours."
           save={(v) => save({ weather_days: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Forecast for a place (map click, city pages){" "}
+        <label className="small setting setting-inline">Forecast for a place (map click, city pages){" "}
           <select value={s.weather_point} onChange={(e) => save({ weather_point: e.target.value as typeof s.weather_point })} aria-label="Forecast for a place">
             <option value="open_meteo">Open-Meteo (best model for each place, chance of rain, local times)</option>
             <option value="met_norway">MET Norway (yr.no)</option>
           </select></label>
-        <Toggle label="Waves and swell on the map" hint="While the Waves or Swell layer is on, downloads NOAA's wave model (WAVEWATCH III, 0.25°, every 6 hours, about 120 MB a run; one run kept). Off: those two layers stay empty."
+        <Toggle k="weather_waves" label="Waves and swell on the map" hint="While the Waves or Swell layer is on, downloads NOAA's wave model (WAVEWATCH III, 0.25°, every 6 hours, about 120 MB a run; one run kept). Off: those two layers stay empty."
           on={s.weather_waves} set={(v) => save({ weather_waves: v })} />
-        <Toggle label="Air quality" hint="The map's Air quality layer (about 600 big cities, every 3 hours) and the air line on forecast cards, from Open-Meteo's CAMS forecast. Off: both stay empty."
+        <Toggle k="weather_air" label="Air quality" hint="The map's Air quality layer (about 600 big cities, every 3 hours) and the air line on forecast cards, from Open-Meteo's CAMS forecast. Off: both stay empty."
           on={s.weather_air} set={(v) => save({ weather_air: v })} />
-        <Toggle label="Score the forecast models" hint="Every 6 hours while the app runs, stores 8 models' forecasts for the next two days in 77 key cities and what then happened (airport weather reports, Open-Meteo where there are none): a few requests a round, a few MB a month. Off: Forecast accuracy, the Best forecast model layer and the forecast card's best-model line stop updating."
+        <Toggle k="weather_skill" label="Score the forecast models" hint="Every 6 hours while the app runs, stores 8 models' forecasts for the next two days in 77 key cities and what then happened (airport weather reports, Open-Meteo where there are none): a few requests a round, a few MB a month. Off: Forecast accuracy, the Best forecast model layer and the forecast card's best-model line stop updating."
           on={s.weather_skill} set={(v) => save({ weather_skill: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="nature">
-        <h2>Nature and pollution</h2>
+      <Sec id="nature" title="Nature and pollution">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The <a href="/climate?tab=zones">Climate zones</a> and <a href="/climate?tab=nature">Nature</a> tabs, the <a href="/pollution">Pollution</a> page and the
           Climate zones, Pollution and Nature cards on country pages. Switching a source off keeps what is stored; the pages then show what was last loaded.
           Air pollution deaths, ocean plastic, wildlife and threatened species charts come with Our World in Data and the World Bank (Climate and the main refresh).
         </p>
-        <Toggle label="Climate zones (Köppen-Geiger, Beck et al. 2023)" hint="One download of about 1 GB from figshare, read once and cut to about 20 MB of 0.1° grids. Off before the first read: no zones map, no country zone breakdown and no city twins."
+        <Toggle k="nature_zones_fetch" label="Climate zones (Köppen-Geiger, Beck et al. 2023)" hint="One download of about 1 GB from figshare, read once and cut to about 20 MB of 0.1° grids. Off before the first read: no zones map, no country zone breakdown and no city twins."
           on={s.nature_zones_fetch} set={(v) => save({ nature_zones_fetch: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Emissions path for future climate zones and city twins{" "}
+        <label className="small setting setting-inline">Emissions path for future climate zones and city twins{" "}
           <select value={s.zones_scenario} onChange={(e) => save({ zones_scenario: e.target.value })} aria-label="Emissions path">
             <option value="ssp126">Low emissions (SSP1-2.6)</option><option value="ssp245">Middle (SSP2-4.5)</option><option value="ssp585">Very high (SSP5-8.5)</option>
           </select> <span className="muted">Each card can switch path too; this is where they start.</span></label>
-        <Toggle label="Berkeley Earth temperatures, PSMSL tide gauges and ND-GAIN" hint="About 200 small country files every three months, one 1 MB zip and one small zip twice a year. Off: no Berkeley Earth temperature series beside NASA's, no tide gauge map layer, no adaptation readiness scores."
+        <Toggle k="nature_climate_extras_fetch" label="Berkeley Earth temperatures, PSMSL tide gauges and ND-GAIN" hint="About 200 small country files every three months, one 1 MB zip and one small zip twice a year. Off: no Berkeley Earth temperature series beside NASA's, no tide gauge map layer, no adaptation readiness scores."
           on={s.nature_climate_extras_fetch} set={(v) => save({ nature_climate_extras_fetch: v })} />
-        <Toggle label="UN SDG water and protected nature areas" hint="Seven series from the UN SDG database every three months. Off: no treated wastewater, water quality, water stress, Red List Index (UN) or key nature areas protected."
+        <Toggle k="nature_pollution_fetch" label="UN SDG water and protected nature areas" hint="Seven series from the UN SDG database every three months. Off: no treated wastewater, water quality, water stress, Red List Index (UN) or key nature areas protected."
           on={s.nature_pollution_fetch} set={(v) => save({ nature_pollution_fetch: v })} />
-        <Toggle label="Invasive species, IUCN Red List and EPPO pests" hint="About 200 small GBIF requests twice a year; IUCN (twice a year) and EPPO (every three months) only once their free keys are in .env. Off: no introduced species counts, no named threatened species, no watched pests by country."
+        <Toggle k="nature_species_fetch" label="Invasive species, IUCN Red List and EPPO pests" hint="About 200 small GBIF requests twice a year; IUCN (twice a year) and EPPO (every three months) only once their free keys are in .env. Off: no introduced species counts, no named threatened species, no watched pests by country."
           on={s.nature_species_fetch} set={(v) => save({ nature_species_fetch: v })} />
-        <Toggle label="Protected areas (World Database on Protected Areas)" hint="About 900 MB twice a year, deleted once the areas of 10 km² or more (and every area in New Zealand) are taken out, about 150 MB kept. Off: no protected areas map on the Recovering view."
+        <Toggle k="nature_protected_fetch" label="Protected areas (World Database on Protected Areas)" hint="About 900 MB twice a year, deleted once the areas of 10 km² or more (and every area in New Zealand) are taken out, about 150 MB kept. Off: no protected areas map on the Recovering view."
           on={s.nature_protected_fetch} set={(v) => save({ nature_protected_fetch: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="transport">
-        <h2>Transport, tourism and networks</h2>
+      <Sec id="ports" title="Ports and sea lanes">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Ports, chokepoints, airports, rivers, waterways, undersea cables and pipelines for the Transport page, the map&apos;s Transport and trade layers and the
           country cards. Air, rail, port and tourism figures from the World Bank come with the main refresh whatever these say. Switching off keeps what is stored.
         </p>
-        <Toggle label="Ports, chokepoints and shipping lanes" hint="IMF PortWatch weekly (ports, chokepoints, ships a day since 2019, port calls a month), the World Port Index twice a year and the shipping lanes once a year. Off: no chokepoint charts or events, no port layers or port calls by country."
+        <Toggle k="transport_ports_fetch" label="Ports, chokepoints and shipping lanes" hint="IMF PortWatch weekly (ports, chokepoints, ships a day since 2019, port calls a month), the World Port Index twice a year and the shipping lanes once a year. Off: no chokepoint charts or events, no port layers or port calls by country."
           on={s.transport_ports_fetch} set={(v) => save({ transport_ports_fetch: v })} />
-        <Toggle label="Goods by port" hint="What goes through each port, by kind of goods and partner country: Stats NZ (about 28 MB a year, cut down as it arrives), Eurostat for Europe's main ports, the UK's PORT0499 table, US ports from the Census API (needs CENSUS_API_KEY) and Australia's top ten ports (BITRE). Checked once a month. Off: no Goods by port tab."
+        <Toggle k="port_goods_fetch" label="Goods by port" hint="What goes through each port, by kind of goods and partner country: Stats NZ (about 28 MB a year, cut down as it arrives), Eurostat for Europe's main ports, the UK's PORT0499 table, US ports from the Census API (needs CENSUS_API_KEY) and Australia's top ten ports (BITRE). Checked once a month. Off: no Goods by port tab."
           on={s.port_goods_fetch} set={(v) => save({ port_goods_fetch: v })} />
-        <Toggle label="Weather at ports" hint="Each port's daily strongest gust, rain and highest waves since 2019 from Open-Meteo's history (free, no key), to set slow weeks beside the weather. Your key countries' ports first, then the world's busiest. Open-Meteo allows about 10,000 calls a day, so a refresh uses up to 3,000 and the first fill back to 2019 takes about two weeks of daily refreshes. Off: Port pressure puts no weeks down to gales, swell or rain."
+        <Toggle k="port_weather_fetch" label="Weather at ports" hint="Each port's daily strongest gust, rain and highest waves since 2019 from Open-Meteo's history (free, no key), to set slow weeks beside the weather. Your key countries' ports first, then the world's busiest. Open-Meteo allows about 10,000 calls a day, so a refresh uses up to 3,000 and the first fill back to 2019 takes about two weeks of daily refreshes. Off: Port pressure puts no weeks down to gales, swell or rain."
           on={s.port_weather_fetch} set={(v) => save({ port_weather_fetch: v })} />
-        <NumberField label="Ports with weather" unit="ports" value={s.port_weather_ports} min={0} max={400} step={10}
+        <NumberField k="port_weather_ports" label="Ports with weather" unit="ports" value={s.port_weather_ports} min={0} max={400} step={10}
           note="A refresh fills about 55 port-years, so 100 ports take about two weeks to fill back to 2019; each port keeps about 150 KB." save={(v) => save({ port_weather_ports: v })} />
-        <Toggle label="Port strikes from ACLED" hint="Besides the big strikes typed in, find port workers' strikes in ACLED's protests within 20 km of a port. Needs ACLED on. Off: only the typed-in list."
+        <Toggle k="port_strikes_acled" label="Port strikes from ACLED" hint="Besides the big strikes typed in, find port workers' strikes in ACLED's protests within 20 km of a port. Needs ACLED on. Off: only the typed-in list."
           on={s.port_strikes_acled} set={(v) => save({ port_strikes_acled: v })} />
-        <Toggle label="Strike watch" hint="Transport > Strike watch: port labour agreements, when they end and a rough strike chance. Off: the tab says it is off; nothing is fetched for it either way."
+        <Toggle k="strike_watch" label="Strike watch" hint="Transport > Strike watch: port labour agreements, when they end and a rough strike chance. Off: the tab says it is off; nothing is fetched for it either way."
           on={s.strike_watch} set={(v) => save({ strike_watch: v })} />
-        <Toggle label="Port watch and Sea lane watch" hint="Transport > Port pressure and Sea: where each port and lane stands, a rough chance of a disrupted week (ships 25% under normal) in the next 30 days and its likely impact, worked out from what is stored. Off: the tables are hidden."
+        <Toggle k="risk_watch" label="Port watch and Sea lane watch" hint="Transport > Port pressure and Sea: where each port and lane stands, a rough chance of a disrupted week (ships 25% under normal) in the next 30 days and its likely impact, worked out from what is stored. Off: the tables are hidden."
           on={s.risk_watch} set={(v) => save({ risk_watch: v })} />
-        <Toggle label="Weather forecast in Port watch" hint="Reads Open-Meteo's free 7-day forecast (gusts, rain and waves) for the ports that have weather history, a few calls at a time, kept 3 hours. Off: forecast weather is left out of the chance."
+        <Toggle k="risk_watch_forecast" label="Weather forecast in Port watch" hint="Reads Open-Meteo's free 7-day forecast (gusts, rain and waves) for the ports that have weather history, a few calls at a time, kept 3 hours. Off: forecast weather is left out of the chance."
           on={s.risk_watch_forecast} set={(v) => save({ risk_watch_forecast: v })} />
-        <Toggle label="Airports and airport traffic" hint="OurAirports (one 12 MB file every three months) and Eurostat passengers and freight by airport. Off: no airports layer and no busiest airports; files you save by hand still load."
-          on={s.transport_air_fetch} set={(v) => save({ transport_air_fetch: v })} />
-        <Toggle label="Inland waterways and river freight" hint="The US National Waterway Network and OpenStreetMap (Europe's classed waterways and about 30 big rivers, one query at a time, ten seconds apart, once a year), and Eurostat river freight. Off: no waterways layer and no river freight figures."
-          on={s.transport_waterways_fetch} set={(v) => save({ transport_waterways_fetch: v })} />
-        <Toggle label="Rivers and river basins (HydroSHEDS)" hint="About 700 MB downloaded once (nine regions), cut to rivers of 1 m³/s and up (0.1 m³/s in New Zealand), named from Natural Earth, and whole basins, roughly 300 MB kept. Off before the first read: no rivers or basins layers and no basins on country cards."
-          on={s.rivers_fetch} set={(v) => save({ rivers_fetch: v })} />
-        <Toggle label="Railways (Natural Earth)" hint="The world's main and through railway lines, intercity and freight, about 40 MB once a year. Off: no Railways map layer."
-          on={s.railways_fetch} set={(v) => save({ railways_fetch: v })} />
-        <Toggle label="Freight trains in Australia (National Freight Data Hub)" hint="Freight trains and tonnes over each stretch of the ARTC network in the latest twelve months, by kind of train, with average speed: about 15 MB, checked every three months, no key. Off: no Freight trains map layer."
-          on={s.rail_freight_fetch} set={(v) => save({ rail_freight_fetch: v })} />
-        <Toggle label="US states and counties" hint="Population, income, GDP, prices, jobs, house prices, votes, health and energy for the 50 states, DC and about 3,100 counties (Census, BEA, FRED, BLS, FHFA, MIT Election Lab, County Health Rankings, EIA), and their outlines: about 150 MB at first, checked monthly. Income and the other survey figures need a free CENSUS_API_KEY (Settings > Keys). Off: no new US region figures; what is stored stays."
-          on={s.us_fetch} set={(v) => save({ us_fetch: v })} />
-        <Toggle label="Undersea cables (TeleGeography)" hint="The cable map monthly, and each cable's owners and landing countries read once, 150 at a time, two seconds apart. Off: no cables layer and no cables on country cards."
-          on={s.cables_fetch} set={(v) => save({ cables_fetch: v })} />
-        <Toggle label="Sea borders: economic zones and flight regions" hint="Marine Regions' maritime boundary lines and zone list (about 50 MB, twice a year) and VATSIM's flight information region outlines (3 MB, every three months). Off: no economic zones or flight regions layers and no sea area figures; what is stored stays."
-          on={s.sea_borders_fetch} set={(v) => save({ sea_borders_fetch: v })} />
-        <Toggle label="Undersea mountains, ridges and trenches (GEBCO)" hint="The official list of about 5,400 named shapes on the sea floor (seamounts, ridges, trenches, canyons and more) with their lines and outlines: about 2 MB twice a year, no key. Off before the first read: no Undersea mountains, ridges and trenches map layer; what is stored stays. The Sea floor depth and Depth lines layers are read from the internet as you look and don't need this."
-          on={s.undersea_names_fetch} set={(v) => save({ undersea_names_fetch: v })} />
-        <Toggle label="Time zones" hint="Every time zone's outline, out at sea too (timezone-boundary-builder, about 50 MB twice a year, about 5 MB kept). Local times and daylight saving are worked out on your computer, so they are always current. Off before the first read: no Time zones map layer."
-          on={s.timezones_fetch} set={(v) => save({ timezones_fetch: v })} />
-        <Toggle label="Power plants, power lines and refineries" hint="WRI's Global Power Plant Database (10 MB, twice a year), gridfinder's power lines (700 MB downloaded once, about 150 MB kept) and EIA's US refinery files with the crude each refinery imports (a few MB every three months). Off before the first read: no power plants, power lines or refineries layers, and no US cargo chart on the Oil sector page."
-          on={s.power_fetch} set={(v) => save({ power_fetch: v })} />
-        <Toggle label="Power plant grounds (OpenStreetMap)" hint="The outline of every power plant OpenStreetMap maps, with its kind (coal, gas, nuclear, hydro, solar, wind...), capacity and operator, read through Overpass one 20° square at a time, ten seconds apart: 40 squares a month (New Zealand, Australia, the UK and the US first), the whole world in about four refreshes, then each square again after a year. Stops at the first refusal and carries on next time. Off: no new outlines; what is stored stays."
-          on={s.power_sites_fetch} set={(v) => save({ power_sites_fetch: v })} />
-        <Toggle label="Energy flows and power links" hint="UN energy statistics for every country since 1990 (about 100 MB, every three months), drawn as each country's and group's energy flow chart, and Eurostat's yearly electricity trade between European countries for the Power links map layer. Off: no new figures; what is stored stays."
-          on={s.energy_flows_fetch} set={(v) => save({ energy_flows_fetch: v })} />
-        <Toggle label="Grid now cards (live)" hint="New Zealand (Transpower), Australia (Open Electricity, free OPENELECTRICITY_API_KEY), Great Britain (Elexon and the Carbon Intensity API) and the US (EIA, your EIA_API_KEY): read only while a card is open, at most every five minutes, and not saved. Off: the cards are hidden."
-          on={s.grid_now} set={(v) => save({ grid_now: v })} />
-        <Toggle label="Pipelines and LNG terminals (Global Energy Monitor)" hint="Read from the files you save in var\manual\gem_infrastructure (see Data status). Off: those files are not read again."
-          on={s.energy_infrastructure_fetch} set={(v) => save({ energy_infrastructure_fetch: v })} />
-        <Toggle label="UNESCO World Heritage sites" hint="One XML list twice a year. Off: no heritage sites layer or counts."
-          on={s.tourism_fetch} set={(v) => save({ tourism_fetch: v })} />
-        <NumberField label="Air, sea and rail accidents from" unit="deaths" value={s.transport_min_deaths} min={0} max={100000} step={1}
-          note="Smaller accidents stay off the charts, the Events page and the Transport page (they are still stored). Wikidata gives those of 5 deaths or more."
-          save={(v) => save({ transport_min_deaths: v })} />
-        <Toggle label="Planes now (map layer)" hint="While the map's Planes now layer is on, the server asks OpenSky Network for the planes in the area in view, at most once a minute (400 requests a day without an account, more with an API client in .env). Off: the layer stays empty."
-          on={s.live_planes} set={(v) => save({ live_planes: v })} />
-        <Toggle label="Plane emergencies" hint="Planes squawking 7700 (emergency), 7600 (radio failure) or 7500 (hijack) get a red ring on the Planes now and Military planes layers, and each one heard is written once to var\live\emergencies.jsonl so the Ships and planes page can list the last week's. Most end in an ordinary landing. Off: no rings and nothing written."
-          on={s.plane_emergencies} set={(v) => save({ plane_emergencies: v })} />
-        <Toggle label="...check each emergency and find what became of it" hint="Each emergency OpenSky reports is asked of adsb.lol straight away (one plane per request), adsb.lol's lists of planes squawking 7700, 7600 and 7500 are read every 3 minutes, and for emergencies a second source backs up the route (adsbdb) and OpenSky's flight record (needs an OpenSky API client) are looked up once. Aviation Herald's front page is read every 6 hours to match reports. Off: none of these are asked, so most one-off readings (very often false) can't be told from real ones, and outcomes come only from positions saved here."
-          on={s.emergency_checks} set={(v) => save({ emergency_checks: v })} />
-        <Toggle label="GPS interference (planes)" hint="While the app runs, asks adsb.lol every half hour for the planes in about 25 circles (the Baltic, Black Sea, eastern Mediterranean, Middle East, Korea, New Zealand and Australia, and the area in view while the layer is on) and counts, per hexagon and day, how many report poor GPS accuracy. Kept 30 days in var\live\gpsjam (a few MB). Off: nothing is asked and the GPS interference layer stays empty."
-          on={s.gps_jamming} set={(v) => save({ gps_jamming: v })} />
-        <Toggle label="Data centres (OpenStreetMap)" hint="One Overpass query in six parts once a year, stopping at the first refusal. Off: no data centres layer or counts."
-          on={s.datacentres_fetch} set={(v) => save({ datacentres_fetch: v })} />
-        <Toggle label="Street photos (map layer)" hint="While the Street photos layer is on and you are zoomed in to about a town, asks Panoramax (and Mapillary, if MAPILLARY_TOKEN is in Settings > Keys) for the photos in view. Nothing is saved. Off: the layer stays empty."
-          on={s.street_photos} set={(v) => save({ street_photos: v })} />
-        <Toggle label="Wildlife seen lately (map layer)" hint="While the layer is on, asks iNaturalist for animals photographed in the area in view in the last 48 hours (whales and dolphins 7 days). Off: the layer stays empty."
-          on={s.wildlife_live} set={(v) => save({ wildlife_live: v })} />
-        <Toggle label="...plants and fungi too" hint="Many more dots, mostly gardens and walks."
-          on={s.wildlife_plants} set={(v) => save({ wildlife_plants: v })} />
-        <Toggle label="Satellites now and passes" hint="Reads CelesTrak's orbit lists twice a day (a few hundred KB) and works out where each satellite is. Off: the Satellites now layer and the passes card are empty."
-          on={s.satellites_on} set={(v) => save({ satellites_on: v })} />
-        <Toggle label="...Starlink too" hint="About 9,000 more satellites (a 4 MB list, and a busier map)."
-          on={s.satellites_starlink} set={(v) => save({ satellites_starlink: v })} />
-        <Toggle label="...debris from the biggest breakups" hint="Pieces from the 2007 Chinese and 2021 Russian anti-satellite tests and the 2009 Iridium–Cosmos crash (a few thousand dots, lists read twice a day). Off: no debris on the Satellites now layer; the Earth orbit tab on the Space page still counts it."
-          on={s.satellites_debris} set={(v) => save({ satellites_debris: v })} />
-        <Toggle label="World radio (map layer)" hint="Reads Radio Browser's list of stations with a place once a week (about 10 MB). Nothing ever plays by itself: a station plays only after you press Play, one at a time, and stops when you close the card or leave the tab. Off: the layer stays empty."
-          on={s.radio_on} set={(v) => save({ radio_on: v })} />
-        <Toggle label="Ships now (map layer)" hint="Ships from aisstream.io (needs a free AISSTREAM_API_KEY in Settings > Keys). Off: the layer stays empty and nothing is collected."
+      </Sec>
+      <Sec id="ships-now" title="Ships now">
+        <Toggle k="live_ships" label="Ships now (map layer)" hint="Ships from aisstream.io (needs a free AISSTREAM_API_KEY in Settings > Keys). Off: the layer stays empty and nothing is collected."
           on={s.live_ships} set={(v) => save({ live_ships: v })} />
-        <Toggle label="Collect ships in the background" hint="While the app runs, keep one aisstream.io connection open for the area below and save every ship's position (moving ships every 10 minutes, still ones hourly) and details in var\live\ships, so the map shows ships at once, has a time slider and draws a ship's path, and the Ships and planes page lists them. Off: ships are only listened to for the area in view while the layer is on, and nothing is saved."
+        <Toggle k="ships_collect" label="Collect ships in the background" hint="While the app runs, keep one aisstream.io connection open for the area below and save every ship's position (moving ships every 10 minutes, still ones hourly) and details in var\live\ships, so the map shows ships at once, has a time slider and draws a ship's path, and the Ships and planes page lists them. Off: ships are only listened to for the area in view while the layer is on, and nothing is saved."
           on={s.ships_collect} set={(v) => save({ ships_collect: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Collect ships for{" "}
+        <label className="small setting setting-inline">Collect ships for{" "}
           <select value={s.ships_area} onChange={(e) => save({ ships_area: e.target.value as typeof s.ships_area })} aria-label="Where ships are collected">
             <option value="world">The whole world, all the time (the default; 50 MB or more a day)</option>
             <option value="pacific">New Zealand, Australia and the South Pacific (about 1 to 3 MB a day)</option>
           </select></label>
-        <NumberField label="Whole-world snapshot every" unit="hours" value={s.ships_world_every_hours} min={0} max={168} step={1}
+        <NumberField k="ships_world_every_hours" label="Whole-world snapshot every" unit="hours" value={s.ships_world_every_hours} min={0} max={168} step={1}
           note="With the South Pacific area: also listen to the whole world for 10 minutes this often, so the map and the time slider have ships everywhere (as at the last snapshot). The one aisstream connection widens to the world for that time, then goes back; the first snapshot is half an hour after the app starts. 0: none."
           save={(v) => save({ ships_world_every_hours: v })} />
-        <NumberField label="Show quiet ships for" unit="days" value={s.ships_quiet_days} min={0} max={60} step={1}
+        <NumberField k="ships_quiet_days" label="Show quiet ships for" unit="days" value={s.ships_quiet_days} min={0} max={60} step={1}
           note="Ships not heard for a while stay on the map, faded, for up to this long: moved on along their way by sea to the port they named at their last speed when that port is known, else where they were last heard. Their positions are estimates. 0: a ship leaves the map 20 minutes after it was last heard."
           save={(v) => save({ ships_quiet_days: v })} />
         <div id="keep-ships" />
-        <NumberField label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={3650} step={1}
+        <NumberField k="ships_keep_days" label="Keep saved ships for" unit="days" value={s.ships_keep_days} min={1} max={3650} step={1}
           note="Older days of positions are deleted, and ships not seen in that time drop out of the table. Up to 3650 (ten years). Collecting the whole world all the time takes about 50 MB or more a day (18 GB or more a year), so a long keep counts against the storage limit; the estimate below uses the days saved so far."
           save={(v) => save({ ships_keep_days: v })} />
         <KeepEstimate path="/api/v1/live/ships/status" keep={s.ships_keep_days} limitGb={s.disk_limit_gb} />
-        <Toggle label="Ships from Open Waters AIS too" hint="Also take ships from Open Waters AIS (openwaters.io, free, no key), which merges the AISHub volunteer network, aisstream.io and the Norwegian and Finnish coast feeds. It fills areas aisstream hears badly: about 500 ships in the Persian Gulf against a handful from aisstream. Ships from both are merged by their MMSI (the newer report wins), and the map note credits Open Waters, as it asks. Works without an aisstream key too. Off: aisstream only, and Open Waters is never asked."
+        <Toggle k="openwaters_ships" label="Ships from Open Waters AIS too" hint="Also take ships from Open Waters AIS (openwaters.io, free, no key), which merges the AISHub volunteer network, aisstream.io and the Norwegian and Finnish coast feeds. It fills areas aisstream hears badly: about 500 ships in the Persian Gulf against a handful from aisstream. Ships from both are merged by their MMSI (the newer report wins), and the map note credits Open Waters, as it asks. Works without an aisstream key too. Off: aisstream only, and Open Waters is never asked."
           on={s.openwaters_ships} set={(v) => save({ openwaters_ships: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Ask Open Waters for{" "}
+        <label className="small setting setting-inline">Ask Open Waters for{" "}
           <select value={s.openwaters_areas} onChange={(e) => save({ openwaters_areas: e.target.value as typeof s.openwaters_areas })} aria-label="Where Open Waters is asked">
             <option value="gaps">The Gulf, Arabian Sea, Red Sea, Gulf of Aden and eastern Mediterranean every few minutes, plus the map view when zoomed in (the default)</option>
             <option value="view">Only the map view, when zoomed in</option>
           </select> <span className="muted">Open Waters answers at most 10 × 10 degrees at a time without an account, so a view bigger than about six of those is not asked (zoom in).</span></label>
-        <NumberField label="Ask Open Waters for those areas every" unit="minutes" value={s.openwaters_every_minutes} min={2} max={120} step={1}
+        <NumberField k="openwaters_every_minutes" label="Ask Open Waters for those areas every" unit="minutes" value={s.openwaters_every_minutes} min={2} max={120} step={1}
           note="Each time is about a dozen requests, one a second. Ships heard there are saved like the rest when ships are collected."
           save={(v) => save({ openwaters_every_minutes: v })} />
-        <Toggle label="Fill in ship history from Open Waters" hint="Open Waters keeps every ship's past positions for up to a year. Once a minute, one cargo ship or tanker heard in the last two days gets its last days (30 unless set below, or the days of ships kept, if fewer) saved where nothing was saved here, and its port calls from before collecting began added to its schedule (which the on-time and port delay figures use). Each ship again after a week. Also a ship card's Past track asks for it. Needs Collect ships. Off: only what was heard here is saved."
+        <Toggle k="openwaters_history" label="Fill in ship history from Open Waters" hint="Open Waters keeps every ship's past positions for up to a year. Once a minute, one cargo ship or tanker heard in the last two days gets its last days (30 unless set below, or the days of ships kept, if fewer) saved where nothing was saved here, and its port calls from before collecting began added to its schedule (which the on-time and port delay figures use). Each ship again after a week. Also a ship card's Past track asks for it. Needs Collect ships. Off: only what was heard here is saved."
           on={s.openwaters_history} set={(v) => save({ openwaters_history: v })} />
-        <NumberField label="Fill in at most" unit="ships a day" value={s.openwaters_history_per_day} min={0} max={1440} step={10}
+        <NumberField k="openwaters_history_per_day" label="Fill in at most" unit="ships a day" value={s.openwaters_history_per_day} min={0} max={1440} step={10}
           note="One request each. 0: none in the background (a ship card's Past track still asks)."
           save={(v) => save({ openwaters_history_per_day: v })} />
-        <NumberField label="Fill in each ship's last" unit="days" value={s.openwaters_history_days} min={1} max={365} step={1}
+        <NumberField k="openwaters_history_days" label="Fill in each ship's last" unit="days" value={s.openwaters_history_days} min={1} max={365} step={1}
           note="Open Waters keeps about a year. One answer holds at most 1000 positions, so a longer span gives a coarser track: 30 days is a position about every 45 minutes, a year about every 9 hours. Never more than the days of ships kept."
           save={(v) => save({ openwaters_history_days: v })} />
-        <Toggle label="New Zealand waters first" hint="Ships of every kind last placed in New Zealand waters (fishing boats, ferries and tugs too, not only cargo ships and tankers) are filled in before the rest, and again every 3 days instead of every week, so gaps in their tracks around New Zealand get closed sooner. They count toward the ships a day above. Off: only cargo ships and tankers, newest heard first."
+        <Toggle k="openwaters_history_nz" label="New Zealand waters first" hint="Ships of every kind last placed in New Zealand waters (fishing boats, ferries and tugs too, not only cargo ships and tankers) are filled in before the rest, and again every 3 days instead of every week, so gaps in their tracks around New Zealand get closed sooner. They count toward the ships a day above. Off: only cargo ships and tankers, newest heard first."
           on={s.openwaters_history_nz} set={(v) => save({ openwaters_history_nz: v })} />
         <FillHistoryButton />
-        <Toggle label="Size ships by length" hint="On the map, draw each ship's shape bigger the longer the ship (from the length it sends: boats up to about 60 m at the usual size, a 200 m ship one and a half times and a 400 m container ship twice as big). Ships that haven't sent their length are drawn at the usual size. Off: every ship the same size. Turn the Ships layer off and on again to see the change."
+        <Toggle k="ship_size_by_length" label="Size ships by length" hint="On the map, draw each ship's shape bigger the longer the ship (from the length it sends: boats up to about 60 m at the usual size, a 200 m ship one and a half times and a 400 m container ship twice as big). Ships that haven't sent their length are drawn at the usual size. Off: every ship the same size. Turn the Ships layer off and on again to see the change."
           on={s.ship_size_by_length} set={(v) => save({ ship_size_by_length: v })} />
-        <Toggle label="Thin out ships when zoomed out" hint="Zoomed out (below about the size of a region), the map gets one ship per small square instead of every ship stacked on top of each other: a sanctioned one first, then one heard lately, then the longest. The map loads faster and stays smooth. Gives up: when zoomed out, ships close together show as one, and the map's count says how many are hidden. Zoom in, click a ship, or use the Ships table to see every ship and all its details. Off: every ship is sent at every zoom (up to 4,000)."
+        <Toggle k="ships_thin" label="Thin out ships when zoomed out" hint="Zoomed out (below about the size of a region), the map gets one ship per small square instead of every ship stacked on top of each other: a sanctioned one first, then one heard lately, then the longest. The map loads faster and stays smooth. Gives up: when zoomed out, ships close together show as one, and the map's count says how many are hidden. Zoom in, click a ship, or use the Ships table to see every ship and all its details. Off: every ship is sent at every zoom (up to 4,000)."
           on={s.ships_thin} set={(v) => save({ ships_thin: v })} />
-        <Toggle label="Cargo ship schedules" hint="For cargo and container ships: keep every ETA and destination they send and every port call seen, learn each ship's route, and say whether it is on time (Ships table, a ship's Schedule part, Live › Schedules). Needs ships collected. Off: nothing new is kept and the On time? column stays empty."
+      </Sec>
+      <Sec id="ship-schedules" title="Ship schedules, services and owners">
+        <Toggle k="ship_schedules" label="Cargo ship schedules" hint="For cargo and container ships: keep every ETA and destination they send and every port call seen, learn each ship's route, and say whether it is on time (Ships table, a ship's Schedule part, Live › Schedules). Needs ships collected. Off: nothing new is kept and the On time? column stays empty."
           on={s.ship_schedules} set={(v) => save({ ship_schedules: v })} />
-        <Toggle label="Port arrival lists" hint="Read the ports' public arrival lists every hour (Auckland, Tauranga, Port Chalmers, Port Botany, Sydney Harbour, Newcastle, Port Kembla, Melbourne, Hong Kong, and Singapore with its free key SG_OCEANSX_API_KEY) and keep each booking and every change to it. Off: on-time is measured against the line's schedule or the ship's own ETA only."
+        <Toggle k="port_lists_fetch" label="Port arrival lists" hint="Read the ports' public arrival lists every hour (Auckland, Tauranga, Port Chalmers, Port Botany, Sydney Harbour, Newcastle, Port Kembla, Melbourne, Hong Kong, and Singapore with its free key SG_OCEANSX_API_KEY) and keep each booking and every change to it. Off: on-time is measured against the line's schedule or the ship's own ETA only."
           on={s.port_lists_fetch} set={(v) => save({ port_lists_fetch: v })} />
-        <Toggle label="Shipping lines' schedules" hint="Ask Maersk, Hapag-Lloyd and CMA CGM (with their free keys in Settings › Keys: MAERSK_CONSUMER_KEY, HLAG_CLIENT_ID + HLAG_CLIENT_SECRET, CMACGM_API_KEY) for the planned port calls of their ships seen in the last two days, at most 30 an hour. Off: they aren't asked."
+        <Toggle k="carrier_schedules" label="Shipping lines' schedules" hint="Ask Maersk, Hapag-Lloyd and CMA CGM (with their free keys in Settings › Keys: MAERSK_CONSUMER_KEY, HLAG_CLIENT_ID + HLAG_CLIENT_SECRET, CMACGM_API_KEY) for the planned port calls of their ships seen in the last two days, at most 30 an hour. Off: they aren't asked."
           on={s.carrier_schedules} set={(v) => save({ carrier_schedules: v })} />
-        <NumberField label="Keep schedules for" unit="days" value={s.schedules_keep_days} min={7} max={800} step={1}
+        <NumberField k="schedules_keep_days" label="Keep schedules for" unit="days" value={s.schedules_keep_days} min={7} max={800} step={1}
           note="ETA history, port calls (the learned routes need a few months) and port bookings older than this are dropped."
           save={(v) => save({ schedules_keep_days: v })} />
-        <Toggle label="Learn shipping services" hint="From the port calls kept above, learn each container line's loop of ports (the same ports in the same order, a ship every week or so) once a ship has sailed every leg of it twice, every 6 hours. Then fill the gaps free AIS leaves: calls a ship probably made where it wasn't heard, its likely next calls, and the likely way by sea across gaps in its track, all marked estimated with a chance (Live › Services, a ship's card, a port's history, the map). It grows slowly as more calls are seen. Off: nothing is learned and no estimates are shown; what was learned is kept."
+        <Toggle k="ship_services" label="Learn shipping services" hint="From the port calls kept above, learn each container line's loop of ports (the same ports in the same order, a ship every week or so) once a ship has sailed every leg of it twice, every 6 hours. Then fill the gaps free AIS leaves: calls a ship probably made where it wasn't heard, its likely next calls, and the likely way by sea across gaps in its track, all marked estimated with a chance (Live › Services, a ship's card, a port's history, the map). It grows slowly as more calls are seen. Off: nothing is learned and no estimates are shown; what was learned is kept."
           on={s.ship_services} set={(v) => save({ ship_services: v })} />
-        <NumberField label="Keep port calls for learning services for" unit="days" value={s.services_keep_days} min={90} max={3650} step={1}
+        <NumberField k="services_keep_days" label="Keep port calls for learning services for" unit="days" value={s.services_keep_days} min={90} max={3650} step={1}
           note="A small file (about 30 bytes a call). Longer means more rounds seen and firmer services; services no ship has sailed for this long are dropped."
           save={(v) => save({ services_keep_days: v })} />
-        <Toggle label="Save planes" hint="Every plane OpenSky sends the map is saved (a position every 4 minutes each, in var\live\planes), so the time slider, plane paths and the Planes table keep planes that have landed or left the view; what was looked up about a plane (route, aircraft, path) is kept too and not asked again. Planes are only fetched while the Planes layer is open, so it grows only then: a whole-world view open all day is roughly 150 MB that day, about 30 MB once compacted overnight. Off: only the last answer is shown."
+        <Toggle k="ship_owners_gfw" label="Ship owners: Global Fishing Watch" hint="Opening a ship's details asks Global Fishing Watch (free GFW_API_TOKEN in Settings > Keys, non-commercial use) for its registered owners, flag history and authorisations, kept 30 days. Strongest for fishing boats and their carriers. Off: that part of the details is left out."
+          on={s.ship_owners_gfw} set={(v) => save({ ship_owners_gfw: v })} />
+        <Toggle k="ship_owners_wikidata" label="Ship owners: Wikidata and photos" hint="Opening a ship's details asks Wikidata (no key, one small query per ship, kept 30 days) for its builder, operator, owner and year, and Wikimedia Commons for up to 6 freely licensed photos filed under its IMO number, with credits. Only ships with an IMO number; well-known ones have the most. Off: those parts are left out."
+          on={s.ship_owners_wikidata} set={(v) => save({ ship_owners_wikidata: v })} />
+        <Toggle k="ship_owners_equasis" label="Ship owners: Equasis link" hint="A ship's details link to Equasis (free sign-in), which has owners and managers for nearly every merchant ship; its terms forbid automated reading, so it is only a link. Off: no link."
+          on={s.ship_owners_equasis} set={(v) => save({ ship_owners_equasis: v })} />
+      </Sec>
+      <Sec id="planes" title="Planes now and saved planes">
+        <Toggle k="live_planes" label="Planes now (map layer)" hint="While the map's Planes now layer is on, the server asks OpenSky Network for the planes in the area in view, at most once a minute (400 requests a day without an account, more with an API client in .env). Off: the layer stays empty."
+          on={s.live_planes} set={(v) => save({ live_planes: v })} />
+        <Toggle k="plane_emergencies" label="Plane emergencies" hint="Planes squawking 7700 (emergency), 7600 (radio failure) or 7500 (hijack) get a red ring on the Planes now and Military planes layers, and each one heard is written once to var\live\emergencies.jsonl so the Ships and planes page can list the last week's. Most end in an ordinary landing. Off: no rings and nothing written."
+          on={s.plane_emergencies} set={(v) => save({ plane_emergencies: v })} />
+        <Toggle k="emergency_checks" label="...check each emergency and find what became of it" hint="Each emergency OpenSky reports is asked of adsb.lol straight away (one plane per request), adsb.lol's lists of planes squawking 7700, 7600 and 7500 are read every 3 minutes, and for emergencies a second source backs up the route (adsbdb) and OpenSky's flight record (needs an OpenSky API client) are looked up once. Aviation Herald's front page is read every 6 hours to match reports. Off: none of these are asked, so most one-off readings (very often false) can't be told from real ones, and outcomes come only from positions saved here."
+          on={s.emergency_checks} set={(v) => save({ emergency_checks: v })} />
+        <Toggle k="gps_jamming" label="GPS interference (planes)" hint="While the app runs, asks adsb.lol every half hour for the planes in about 25 circles (the Baltic, Black Sea, eastern Mediterranean, Middle East, Korea, New Zealand and Australia, and the area in view while the layer is on) and counts, per hexagon and day, how many report poor GPS accuracy. Kept 30 days in var\live\gpsjam (a few MB). Off: nothing is asked and the GPS interference layer stays empty."
+          on={s.gps_jamming} set={(v) => save({ gps_jamming: v })} />
+        <Toggle k="planes_collect" label="Save planes" hint="Every plane OpenSky sends the map is saved (a position every 4 minutes each, in var\live\planes), so the time slider, plane paths and the Planes table keep planes that have landed or left the view; what was looked up about a plane (route, aircraft, path) is kept too and not asked again. Planes are only fetched while the Planes layer is open, so it grows only then: a whole-world view open all day is roughly 150 MB that day, about 30 MB once compacted overnight. Off: only the last answer is shown."
           on={s.planes_collect} set={(v) => save({ planes_collect: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Colour planes on the map by{" "}
+        <label className="small setting setting-inline">Colour planes on the map by{" "}
           <select value={s.plane_colour_by ?? "kind"} onChange={(e) => save({ plane_colour_by: e.target.value as typeof s.plane_colour_by })} aria-label="Colour planes on the map by">
             <option value="kind">Kind (airliner, light plane, helicopter…)</option>
             <option value="height">Height (orange low, green, blue, purple high)</option>
             <option value="speed">Speed over the ground</option>
             <option value="climb">Climbing, level or descending</option>
           </select> <span className="muted">Also on the map, under the live layers&apos; status. Military planes follow it too.</span></label>
-        <Toggle label="Colour a clicked plane's path by height" hint="The path drawn behind a clicked plane goes from orange (low) through green and blue to purple (high), using the height OpenSky saved at each point. Off: the path is one orange line. Paths drawn from the positions saved here (when OpenSky has none) are always one colour."
+        <Toggle k="plane_path_by_height" label="Colour a clicked plane's path by height" hint="The path drawn behind a clicked plane goes from orange (low) through green and blue to purple (high), using the height OpenSky saved at each point. Off: the path is one orange line. Paths drawn from the positions saved here (when OpenSky has none) are always one colour."
           on={s.plane_path_by_height} set={(v) => save({ plane_path_by_height: v })} />
-        <Toggle label="Photos of a clicked plane" hint="Shows photos of the plane you click, from planespotters.net (by its hex code or registration, with the photographer named and linked, as they ask), else from Wikimedia Commons. Asked once per plane and kept 30 days. Off: no photos, and nothing is asked of either site."
+        <Toggle k="plane_photos" label="Photos of a clicked plane" hint="Shows photos of the plane you click, from planespotters.net (by its hex code or registration, with the photographer named and linked, as they ask), else from Wikimedia Commons. Asked once per plane and kept 30 days. Off: no photos, and nothing is asked of either site."
           on={s.plane_photos} set={(v) => save({ plane_photos: v })} />
-        <Toggle label="Planes from the whole world" hint="While the app runs, ask OpenSky for every plane in the world every 60 minutes (every 5 with a free OpenSky API client in Settings > Keys) and save them, so planes build up from everywhere even with the map closed. Each whole-world request uses 4 of OpenSky's daily credits (about 400 anonymous, 4,000 with a client); it is skipped when fewer than half the credits for the rest of the day are left, so the map comes first. Off: only the map's view is fetched, while the Planes layer is on."
+        <Toggle k="planes_world" label="Planes from the whole world" hint="While the app runs, ask OpenSky for every plane in the world every 60 minutes (every 5 with a free OpenSky API client in Settings > Keys) and save them, so planes build up from everywhere even with the map closed. Each whole-world request uses 4 of OpenSky's daily credits (about 400 anonymous, 4,000 with a client); it is skipped when fewer than half the credits for the rest of the day are left, so the map comes first. Off: only the map's view is fetched, while the Planes layer is on."
           on={s.planes_world} set={(v) => save({ planes_world: v })} />
-        <Toggle label="Plane types and flags" hint="Download the free aircraft database tar1090 uses (about 600,000 aircraft, 9 MB, again once a month, into var\live\planes) so each plane gets its type (Boeing 737-800, Robinson R-44), registration and a map shape by type, even when it sends no category; the flag comes from the country that issued its transponder address. Off: shapes only from what the plane sends (most say nothing), no registration."
+        <Toggle k="planes_types" label="Plane types and flags" hint="Download the free aircraft database tar1090 uses (about 600,000 aircraft, 9 MB, again once a month, into var\live\planes) so each plane gets its type (Boeing 737-800, Robinson R-44), registration and a map shape by type, even when it sends no category; the flag comes from the country that issued its transponder address. Off: shapes only from what the plane sends (most say nothing), no registration."
           on={s.planes_types} set={(v) => save({ planes_types: v })} />
-        <Toggle label="Airline logos" hint="Show an airline's logo beside its planes (zoomed in on the map, and in the Planes table and card), fetched once per airline from a public collection on GitHub (github.com/Jxck-S/airline-logos) and kept in var\live\planes\logos. Logos belong to the airlines; for identification only. Off: no logos and nothing fetched."
+        <Toggle k="planes_logos" label="Airline logos" hint="Show an airline's logo beside its planes (zoomed in on the map, and in the Planes table and card), fetched once per airline from a public collection on GitHub (github.com/Jxck-S/airline-logos) and kept in var\live\planes\logos. Logos belong to the airlines; for identification only. Off: no logos and nothing fetched."
           on={s.planes_logos} set={(v) => save({ planes_logos: v })} />
-        <Toggle label="Flags beside planes on the map" hint="When the map is zoomed in to about a country's size, each plane gets its flag beside the shape (airliners also their logo, under Airline logos); badges that would overlap are left out. Also a tickbox under Planes in the map's Layers panel. Off: no flags on the map."
+        <Toggle k="planes_badges" label="Flags beside planes on the map" hint="When the map is zoomed in to about a country's size, each plane gets its flag beside the shape (airliners also their logo, under Airline logos); badges that would overlap are left out. Also a tickbox under Planes in the map's Layers panel. Off: no flags on the map."
           on={s.planes_badges} set={(v) => save({ planes_badges: v })} />
         <div id="keep-planes" />
-        <NumberField label="Keep saved planes for" unit="days" value={s.planes_keep_days} min={1} max={3650} step={1}
+        <NumberField k="planes_keep_days" label="Keep saved planes for" unit="days" value={s.planes_keep_days} min={1} max={3650} step={1}
           note="Older days of plane positions are deleted. Up to 3650 (ten years); a long keep counts against the storage limit, and the estimate below uses the days saved so far."
           save={(v) => save({ planes_keep_days: v })} />
         <KeepEstimate path="/api/v1/live/planes/status" keep={s.planes_keep_days} limitGb={s.disk_limit_gb} />
-        <NumberField label="Flight schedule look-ups a month" unit="look-ups" value={s.flight_lookups_month} min={0} max={100000} step={10}
+        <NumberField k="flight_lookups_month" label="Flight schedule look-ups a month" unit="look-ups" value={s.flight_lookups_month} min={0} max={100000} step={10}
           note="Opening a plane's card asks AeroDataBox (free AERODATABOX_API_KEY in Settings > Keys) for its flight's published times, delay, terminal and gate; each flight is kept 20 minutes while flying (12 hours once landed), so opening it again asks nothing. Every answer is also saved for good in var\live\planes\flight_history, so the card shows how late the same flight was on earlier days. The free plan allows 600 units a month and a look-up uses about 2, so 250 stays inside it. When the month's number is reached, the card says so until next month. 0: off, no look-ups."
           save={(v) => save({ flight_lookups_month: v })} />
-        <Toggle label="Seat prices for a plane's route" hint="Opening a plane's card asks Travelpayouts (free TRAVELPAYOUTS_TOKEN in Settings > Keys) for the cheapest fares people found on Aviasales for that route this month, in NZD, kept 12 hours and saved for good in var\live\planes\flight_history (the card shows the cheapest seen before). These are fares seen in recent searches, not a live price for a seat on that flight. Off: only the Google Flights, Skyscanner and Aviasales links show."
+        <Toggle k="flight_fares" label="Seat prices for a plane's route" hint="Opening a plane's card asks Travelpayouts (free TRAVELPAYOUTS_TOKEN in Settings > Keys) for the cheapest fares people found on Aviasales for that route this month, in NZD, kept 12 hours and saved for good in var\live\planes\flight_history (the card shows the cheapest seen before). These are fares seen in recent searches, not a live price for a seat on that flight. Off: only the Google Flights, Skyscanner and Aviasales links show."
           on={s.flight_fares} set={(v) => save({ flight_fares: v })} />
-        <Toggle label="Ship owners: Global Fishing Watch" hint="Opening a ship's details asks Global Fishing Watch (free GFW_API_TOKEN in Settings > Keys, non-commercial use) for its registered owners, flag history and authorisations, kept 30 days. Strongest for fishing boats and their carriers. Off: that part of the details is left out."
-          on={s.ship_owners_gfw} set={(v) => save({ ship_owners_gfw: v })} />
-        <Toggle label="Ship owners: Wikidata and photos" hint="Opening a ship's details asks Wikidata (no key, one small query per ship, kept 30 days) for its builder, operator, owner and year, and Wikimedia Commons for up to 6 freely licensed photos filed under its IMO number, with credits. Only ships with an IMO number; well-known ones have the most. Off: those parts are left out."
-          on={s.ship_owners_wikidata} set={(v) => save({ ship_owners_wikidata: v })} />
-        <Toggle label="Ship owners: Equasis link" hint="A ship's details link to Equasis (free sign-in), which has owners and managers for nearly every merchant ship; its terms forbid automated reading, so it is only a link. Off: no link."
-          on={s.ship_owners_equasis} set={(v) => save({ ship_owners_equasis: v })} />
-        <Toggle label="Cameras (map layer)" hint="While the map's Cameras layer is on, the server reads the public camera lists of the road agencies whose area is in view (NZ Transport Agency, QLDTraffic, Live Traffic NSW with a free TFNSW_API_KEY, TfL, Caltrans, Fintraffic), kept six hours, and with a free WINDY_WEBCAMS_API_KEY asks Windy for webcams in the area in view (beaches, surf, harbours, cities). Pictures load straight from each owner when you click a camera; nothing is saved. Off: the layer stays empty."
-          on={s.live_cameras} set={(v) => save({ live_cameras: v })} />
-        <h3 id="congestion">Congestion: airports, roads and trains</h3>
-        <Toggle label="Routes flown" hint="Once a day, ask OpenSky for its list of every flight the day before (12 requests from its flights allowance, which is separate from the planes one; the full list needs your OpenSky API client in Settings › Keys). Each flight has the airport it left and the one it landed at. Used for the map's Routes flown layer, Transport › Routes, a plane's Recent flights, and the airport busy hours below (which then ask nothing of their own). The first time, the last 14 days are filled in while the allowance lasts. Kept in var\live\flights, about 1 to 2 MB a day. Off: nothing new is fetched, and the busy hours go back to two requests per airport per day."
+        <Toggle k="live_military_planes" label="Military planes now (map layer)" hint="While the map's Military planes now layer is on, the server asks adsb.lol (volunteer receivers, no key) for military planes, at most once a minute, and keeps those in the area in view. Many military flights do not broadcast, so it is never the whole picture. Off: the layer stays empty."
+          on={s.live_military_planes} set={(v) => save({ live_military_planes: v })} />
+      </Sec>
+      <Sec id="routes" title="Routes flown and timetables">
+        <Toggle k="routes_flown" label="Routes flown" hint="Once a day, ask OpenSky for its list of every flight the day before (12 requests from its flights allowance, which is separate from the planes one; the full list needs your OpenSky API client in Settings › Keys). Each flight has the airport it left and the one it landed at. Used for the map's Routes flown layer, Transport › Routes, a plane's Recent flights, and the airport busy hours below (which then ask nothing of their own). The first time, the last 14 days are filled in while the allowance lasts. Kept in var\live\flights, about 1 to 2 MB a day. Off: nothing new is fetched, and the busy hours go back to two requests per airport per day."
           on={s.routes_flown} set={(v) => save({ routes_flown: v })} />
-        <Toggle label="… long flights too" hint="OpenSky's list of every flight only holds flights that start and end inside the two hours asked, so flights over two hours (nearly every long international flight, such as Auckland to Sydney or Los Angeles) are missing from it. With this on, each airport on the busy-hours list below is also asked for the whole day's departures and arrivals (two requests an airport a day from the same flights allowance, about 100 to 400 depending on the list), and the flights missing from the list are added. Days already saved over the last two weeks are filled in while the allowance lasts. Off: routes, airport cards and busy hours show mostly short, domestic flights."
+        <Toggle k="routes_long_flights" label="… long flights too" hint="OpenSky's list of every flight only holds flights that start and end inside the two hours asked, so flights over two hours (nearly every long international flight, such as Auckland to Sydney or Los Angeles) are missing from it. With this on, each airport on the busy-hours list below is also asked for the whole day's departures and arrivals (two requests an airport a day from the same flights allowance, about 100 to 400 depending on the list), and the flights missing from the list are added. Days already saved over the last two weeks are filled in while the allowance lasts. Off: routes, airport cards and busy hours show mostly short, domestic flights."
           on={s.routes_long_flights} set={(v) => save({ routes_long_flights: v })} />
-        <NumberField label="Keep routes flown for" unit="days" value={s.routes_keep_days} min={30} max={3650} step={30}
+        <NumberField k="routes_keep_days" label="Keep routes flown for" unit="days" value={s.routes_keep_days} min={30} max={3650} step={30}
           note="Older days are deleted. Two years is about 1 GB."
           save={(v) => save({ routes_keep_days: v })} />
-        <Toggle label="Worked-out timetables" hint="Some countries (China first) publish no airport timetables we can read, but their planes are seen taking off and landing. With this on, a flight number seen leaving an airport at about the same time on most days is taken to be a regular service: its usual local time, weekdays, the airport at the other end, airline, plane and rough seats, each with how sure that is (high, medium, low). The airport card's Worked-out timetable shows it for any airport (a check against airports whose timetables are known). Knowledge grows slowly: the learned countries' flights are copied out of each day's list and kept as long as routes flown, and a few extra asks a day (below) fill in their other airports a week at a time. Kept in var\live\flights\timetables (well under 1 MB a day). Not published schedules: times are when the plane was first or last seen, and fares, passengers and cancellations can't be worked out. Off: nothing new is learned; airports outside the learned countries still work theirs out from the saved days."
+        <Toggle k="inferred_schedules" label="Worked-out timetables" hint="Some countries (China first) publish no airport timetables we can read, but their planes are seen taking off and landing. With this on, a flight number seen leaving an airport at about the same time on most days is taken to be a regular service: its usual local time, weekdays, the airport at the other end, airline, plane and rough seats, each with how sure that is (high, medium, low). The airport card's Worked-out timetable shows it for any airport (a check against airports whose timetables are known). Knowledge grows slowly: the learned countries' flights are copied out of each day's list and kept as long as routes flown, and a few extra asks a day (below) fill in their other airports a week at a time. Kept in var\live\flights\timetables (well under 1 MB a day). Not published schedules: times are when the plane was first or last seen, and fares, passengers and cancellations can't be worked out. Off: nothing new is learned; airports outside the learned countries still work theirs out from the saved days."
           on={s.inferred_schedules} set={(v) => save({ inferred_schedules: v })} />
-        <TextField label="… countries learned" value={s.inferred_countries} placeholder="CHN"
+        <TextField k="inferred_countries" label="… countries learned" value={s.inferred_countries} placeholder="CHN"
           note="Three-letter codes, comma separated (for example CHN,PRK,IRN,RUS). Their airports get the extra asks and their flights are kept apart. Changing it copies the saved days again on the next round."
           save={(v) => save({ inferred_countries: v })} />
-        <NumberField label="… extra asks a day" unit="asks" value={s.inferred_asks_day} min={0} max={2000} step={10}
+        <NumberField k="inferred_asks_day" label="… extra asks a day" unit="asks" value={s.inferred_asks_day} min={0} max={2000} step={10}
           note="OpenSky asks for a learned airport's whole-day arrivals or departures (from the same flights allowance as Routes flown, which always goes first; they wait while fewer than 800 are left). A week of one airport is 7 to 14 asks, so 100 a day covers China's 200 or so airports in about two months, then starts again. 0: only the flights already in the daily list."
           save={(v) => save({ inferred_asks_day: v })} />
-        <Toggle label="Airport busy hours" hint="Once a day, count each airport's arrivals and departures of the days just gone (from the Routes flown list when that is on, else two OpenSky requests per airport) and count them by the airport's local hour (Transport › Congestion, and the map's Airport busy hours layer). Every New Zealand airport with scheduled flights and the large airports of Australia and the UK: about 50 airports, two requests each a day, two seconds apart, using your OpenSky API client when set in Settings › Keys. Kept in var\congestion\airports. Off: nothing new is counted."
+      </Sec>
+      <Sec id="congestion" title="Congestion: airports, roads and trains">
+        <Toggle k="airport_hours_fetch" label="Airport busy hours" hint="Once a day, count each airport's arrivals and departures of the days just gone (from the Routes flown list when that is on, else two OpenSky requests per airport) and count them by the airport's local hour (Transport › Congestion, and the map's Airport busy hours layer). Every New Zealand airport with scheduled flights and the large airports of Australia and the UK: about 50 airports, two requests each a day, two seconds apart, using your OpenSky API client when set in Settings › Keys. Kept in var\congestion\airports. Off: nothing new is counted."
           on={s.airport_hours_fetch} set={(v) => save({ airport_hours_fetch: v })} />
-        <Toggle label="… the world's busiest airports too" hint="Also count the world's 100 or so busiest airports, the US's busiest among them (about 150 in all, three times the requests). Off: only NZ and the large airports of Australia and the UK."
+        <Toggle k="airport_hours_world" label="… the world's busiest airports too" hint="Also count the world's 100 or so busiest airports, the US's busiest among them (about 150 in all, three times the requests). Off: only NZ and the large airports of Australia and the UK."
           on={s.airport_hours_world} set={(v) => save({ airport_hours_world: v })} />
-        <Toggle label="Airport gates and stands" hint="Once a month, count the gates and aircraft stands OpenStreetMap has mapped within a few kilometres of each of those airports (Overpass, 25 airports a question, ten seconds apart). Counts are only as good as the mapping. Off: the columns stay empty."
+        <Toggle k="airport_gates_fetch" label="Airport gates and stands" hint="Once a month, count the gates and aircraft stands OpenStreetMap has mapped within a few kilometres of each of those airports (Overpass, 25 airports a question, ten seconds apart). Counts are only as good as the mapping. Off: the columns stay empty."
           on={s.airport_gates_fetch} set={(v) => save({ airport_gates_fetch: v })} />
-        <Toggle label="Airport delays" hint="Once a week, EUROCONTROL's open files for European airports (flights a day, arrival delay held on the ground for want of airport capacity, extra taxi-out and holding time, by month; about 10 MB a year) and, when you open a US airport, the FAA's airport status now (ground stops, delay programmes). Off: neither is read."
+        <Toggle k="airport_delays_fetch" label="Airport delays" hint="Once a week, EUROCONTROL's open files for European airports (flights a day, arrival delay held on the ground for want of airport capacity, extra taxi-out and holding time, by month; about 10 MB a year) and, when you open a US airport, the FAA's airport status now (ground stops, delay programmes). Off: neither is read."
           on={s.airport_delays_fetch} set={(v) => save({ airport_delays_fetch: v })} />
-        <Toggle label="Road traffic counts" hint="Once a week, roadside counts from NZTA (every state highway site, daily totals), England's National Highways WebTRIS (about 300 motorway and A-road sites, hourly, with speeds) and Transport for NSW (hourly, with TFNSW_API_KEY). The first read takes a while (about a year of NZ days). Kept in var\congestion\roads. Off: nothing new is read."
+        <Toggle k="road_counts_fetch" label="Road traffic counts" hint="Once a week, roadside counts from NZTA (every state highway site, daily totals), England's National Highways WebTRIS (about 300 motorway and A-road sites, hourly, with speeds) and Transport for NSW (hourly, with TFNSW_API_KEY). The first read takes a while (about a year of NZ days). Kept in var\congestion\roads. Off: nothing new is read."
           on={s.road_counts_fetch} set={(v) => save({ road_counts_fetch: v })} />
-        <Toggle label="Road traffic now (map layer)" hint="With a free TOMTOM_API_KEY in Settings › Keys, the map's Road traffic now layer shows TomTom's live traffic flow (roads coloured by speed against free flow), fetched only while the layer is on. TomTom's free terms allow showing the tiles, not keeping them, so nothing is saved. Off: the layer stays empty."
+        <Toggle k="road_traffic_live" label="Road traffic now (map layer)" hint="With a free TOMTOM_API_KEY in Settings › Keys, the map's Road traffic now layer shows TomTom's live traffic flow (roads coloured by speed against free flow), fetched only while the layer is on. TomTom's free terms allow showing the tiles, not keeping them, so nothing is saved. Off: the layer stays empty."
           on={s.road_traffic_live} set={(v) => save({ road_traffic_live: v })} />
-        <Toggle label="Trains now (map layer)" hint="Trains in Auckland (AT_API_KEY), Wellington (METLINK_API_KEY) and Sydney (TFNSW_API_KEY), all free keys, read from the operators' live feeds every 30 seconds while the layer is on, coloured by minutes late. Off: the layer stays empty."
+        <Toggle k="trains_live" label="Trains now (map layer)" hint="Trains in Auckland (AT_API_KEY), Wellington (METLINK_API_KEY) and Sydney (TFNSW_API_KEY), all free keys, read from the operators' live feeds every 30 seconds while the layer is on, coloured by minutes late. Off: the layer stays empty."
           on={s.trains_live} set={(v) => save({ trains_live: v })} />
-        <Toggle label="Save train positions" hint="Keep reading the train feeds while the app runs (not just while the map is open) and save each train's position every 30 seconds, so a train's path for the day can be shown and lateness by line and by hour builds up on Transport › Congestion. About 2 MB a day per city. Off: trains are read only while the layer is on, and nothing is saved."
+        <Toggle k="trains_collect" label="Save train positions" hint="Keep reading the train feeds while the app runs (not just while the map is open) and save each train's position every 30 seconds, so a train's path for the day can be shown and lateness by line and by hour builds up on Transport › Congestion. About 2 MB a day per city. Off: trains are read only while the layer is on, and nothing is saved."
           on={s.trains_collect} set={(v) => save({ trains_collect: v })} />
         <div id="keep-trains" />
-        <NumberField label="Keep saved train positions for" unit="days" value={s.trains_keep_days} min={1} max={3650} step={1}
+        <NumberField k="trains_keep_days" label="Keep saved train positions for" unit="days" value={s.trains_keep_days} min={1} max={3650} step={1}
           note="Older days of train positions are deleted; lateness by line is kept as long. Up to 3650 (ten years), at about 2 MB a day per city."
           save={(v) => save({ trains_keep_days: v })} />
-        <Toggle label="Military planes now (map layer)" hint="While the map's Military planes now layer is on, the server asks adsb.lol (volunteer receivers, no key) for military planes, at most once a minute, and keeps those in the area in view. Many military flights do not broadcast, so it is never the whole picture. Off: the layer stays empty."
-          on={s.live_military_planes} set={(v) => save({ live_military_planes: v })} />
-      </section>
+      </Sec>
+      <Sec id="networks" title="Airports, rivers, rail, cables, borders and heritage">
+        <Toggle k="transport_air_fetch" label="Airports and airport traffic" hint="OurAirports (one 12 MB file every three months) and Eurostat passengers and freight by airport. Off: no airports layer and no busiest airports; files you save by hand still load."
+          on={s.transport_air_fetch} set={(v) => save({ transport_air_fetch: v })} />
+        <Toggle k="transport_waterways_fetch" label="Inland waterways and river freight" hint="The US National Waterway Network and OpenStreetMap (Europe's classed waterways and about 30 big rivers, one query at a time, ten seconds apart, once a year), and Eurostat river freight. Off: no waterways layer and no river freight figures."
+          on={s.transport_waterways_fetch} set={(v) => save({ transport_waterways_fetch: v })} />
+        <Toggle k="rivers_fetch" label="Rivers and river basins (HydroSHEDS)" hint="About 700 MB downloaded once (nine regions), cut to rivers of 1 m³/s and up (0.1 m³/s in New Zealand), named from Natural Earth, and whole basins, roughly 300 MB kept. Off before the first read: no rivers or basins layers and no basins on country cards."
+          on={s.rivers_fetch} set={(v) => save({ rivers_fetch: v })} />
+        <Toggle k="railways_fetch" label="Railways (Natural Earth)" hint="The world's main and through railway lines, intercity and freight, about 40 MB once a year. Off: no Railways map layer."
+          on={s.railways_fetch} set={(v) => save({ railways_fetch: v })} />
+        <Toggle k="rail_freight_fetch" label="Freight trains in Australia (National Freight Data Hub)" hint="Freight trains and tonnes over each stretch of the ARTC network in the latest twelve months, by kind of train, with average speed: about 15 MB, checked every three months, no key. Off: no Freight trains map layer."
+          on={s.rail_freight_fetch} set={(v) => save({ rail_freight_fetch: v })} />
+        <Toggle k="us_fetch" label="US states and counties" hint="Population, income, GDP, prices, jobs, house prices, votes, health and energy for the 50 states, DC and about 3,100 counties (Census, BEA, FRED, BLS, FHFA, MIT Election Lab, County Health Rankings, EIA), and their outlines: about 150 MB at first, checked monthly. Income and the other survey figures need a free CENSUS_API_KEY (Settings > Keys). Off: no new US region figures; what is stored stays."
+          on={s.us_fetch} set={(v) => save({ us_fetch: v })} />
+        <Toggle k="cables_fetch" label="Undersea cables (TeleGeography)" hint="The cable map monthly, and each cable's owners and landing countries read once, 150 at a time, two seconds apart. Off: no cables layer and no cables on country cards."
+          on={s.cables_fetch} set={(v) => save({ cables_fetch: v })} />
+        <Toggle k="sea_borders_fetch" label="Sea borders: economic zones and flight regions" hint="Marine Regions' maritime boundary lines and zone list (about 50 MB, twice a year) and VATSIM's flight information region outlines (3 MB, every three months). Off: no economic zones or flight regions layers and no sea area figures; what is stored stays."
+          on={s.sea_borders_fetch} set={(v) => save({ sea_borders_fetch: v })} />
+        <Toggle k="undersea_names_fetch" label="Undersea mountains, ridges and trenches (GEBCO)" hint="The official list of about 5,400 named shapes on the sea floor (seamounts, ridges, trenches, canyons and more) with their lines and outlines: about 2 MB twice a year, no key. Off before the first read: no Undersea mountains, ridges and trenches map layer; what is stored stays. The Sea floor depth and Depth lines layers are read from the internet as you look and don't need this."
+          on={s.undersea_names_fetch} set={(v) => save({ undersea_names_fetch: v })} />
+        <Toggle k="timezones_fetch" label="Time zones" hint="Every time zone's outline, out at sea too (timezone-boundary-builder, about 50 MB twice a year, about 5 MB kept). Local times and daylight saving are worked out on your computer, so they are always current. Off before the first read: no Time zones map layer."
+          on={s.timezones_fetch} set={(v) => save({ timezones_fetch: v })} />
+        <Toggle k="tourism_fetch" label="UNESCO World Heritage sites" hint="One XML list twice a year. Off: no heritage sites layer or counts."
+          on={s.tourism_fetch} set={(v) => save({ tourism_fetch: v })} />
+        <NumberField k="transport_min_deaths" label="Air, sea and rail accidents from" unit="deaths" value={s.transport_min_deaths} min={0} max={100000} step={1}
+          note="Smaller accidents stay off the charts, the Events page and the Transport page (they are still stored). Wikidata gives those of 5 deaths or more."
+          save={(v) => save({ transport_min_deaths: v })} />
+      </Sec>
+      <Sec id="energy-net" title="Power plants, pipelines and grid">
+        <Toggle k="power_fetch" label="Power plants, power lines and refineries" hint="WRI's Global Power Plant Database (10 MB, twice a year), gridfinder's power lines (700 MB downloaded once, about 150 MB kept) and EIA's US refinery files with the crude each refinery imports (a few MB every three months). Off before the first read: no power plants, power lines or refineries layers, and no US cargo chart on the Oil sector page."
+          on={s.power_fetch} set={(v) => save({ power_fetch: v })} />
+        <Toggle k="power_sites_fetch" label="Power plant grounds (OpenStreetMap)" hint="The outline of every power plant OpenStreetMap maps, with its kind (coal, gas, nuclear, hydro, solar, wind...), capacity and operator, read through Overpass one 20° square at a time, ten seconds apart: 40 squares a month (New Zealand, Australia, the UK and the US first), the whole world in about four refreshes, then each square again after a year. Stops at the first refusal and carries on next time. Off: no new outlines; what is stored stays."
+          on={s.power_sites_fetch} set={(v) => save({ power_sites_fetch: v })} />
+        <Toggle k="energy_flows_fetch" label="Energy flows and power links" hint="UN energy statistics for every country since 1990 (about 100 MB, every three months), drawn as each country's and group's energy flow chart, and Eurostat's yearly electricity trade between European countries for the Power links map layer. Off: no new figures; what is stored stays."
+          on={s.energy_flows_fetch} set={(v) => save({ energy_flows_fetch: v })} />
+        <Toggle k="grid_now" label="Grid now cards (live)" hint="New Zealand (Transpower), Australia (Open Electricity, free OPENELECTRICITY_API_KEY), Great Britain (Elexon and the Carbon Intensity API) and the US (EIA, your EIA_API_KEY): read only while a card is open, at most every five minutes, and not saved. Off: the cards are hidden."
+          on={s.grid_now} set={(v) => save({ grid_now: v })} />
+        <Toggle k="energy_infrastructure_fetch" label="Pipelines and LNG terminals (Global Energy Monitor)" hint="Read from the files you save in var\manual\gem_infrastructure (see Data status). Off: those files are not read again."
+          on={s.energy_infrastructure_fetch} set={(v) => save({ energy_infrastructure_fetch: v })} />
+      </Sec>
+      <Sec id="live-other" title="Satellites, radio, wildlife, cameras and data centres">
+        <Toggle k="datacentres_fetch" label="Data centres (OpenStreetMap)" hint="One Overpass query in six parts once a year, stopping at the first refusal. Off: no data centres layer or counts."
+          on={s.datacentres_fetch} set={(v) => save({ datacentres_fetch: v })} />
+        <Toggle k="street_photos" label="Street photos (map layer)" hint="While the Street photos layer is on and you are zoomed in to about a town, asks Panoramax (and Mapillary, if MAPILLARY_TOKEN is in Settings > Keys) for the photos in view. Nothing is saved. Off: the layer stays empty."
+          on={s.street_photos} set={(v) => save({ street_photos: v })} />
+        <Toggle k="wildlife_live" label="Wildlife seen lately (map layer)" hint="While the layer is on, asks iNaturalist for animals photographed in the area in view in the last 48 hours (whales and dolphins 7 days). Off: the layer stays empty."
+          on={s.wildlife_live} set={(v) => save({ wildlife_live: v })} />
+        <Toggle k="wildlife_plants" label="...plants and fungi too" hint="Many more dots, mostly gardens and walks."
+          on={s.wildlife_plants} set={(v) => save({ wildlife_plants: v })} />
+        <Toggle k="satellites_on" label="Satellites now and passes" hint="Reads CelesTrak's orbit lists twice a day (a few hundred KB) and works out where each satellite is. Off: the Satellites now layer and the passes card are empty."
+          on={s.satellites_on} set={(v) => save({ satellites_on: v })} />
+        <Toggle k="satellites_starlink" label="...Starlink too" hint="About 9,000 more satellites (a 4 MB list, and a busier map)."
+          on={s.satellites_starlink} set={(v) => save({ satellites_starlink: v })} />
+        <Toggle k="satellites_debris" label="...debris from the biggest breakups" hint="Pieces from the 2007 Chinese and 2021 Russian anti-satellite tests and the 2009 Iridium–Cosmos crash (a few thousand dots, lists read twice a day). Off: no debris on the Satellites now layer; the Earth orbit tab on the Space page still counts it."
+          on={s.satellites_debris} set={(v) => save({ satellites_debris: v })} />
+        <Toggle k="radio_on" label="World radio (map layer)" hint="Reads Radio Browser's list of stations with a place once a week (about 10 MB). Nothing ever plays by itself: a station plays only after you press Play, one at a time, and stops when you close the card or leave the tab. Off: the layer stays empty."
+          on={s.radio_on} set={(v) => save({ radio_on: v })} />
+        <Toggle k="live_cameras" label="Cameras (map layer)" hint="While the map's Cameras layer is on, the server reads the public camera lists of the road agencies whose area is in view (NZ Transport Agency, QLDTraffic, Live Traffic NSW with a free TFNSW_API_KEY, TfL, Caltrans, Fintraffic), kept six hours, and with a free WINDY_WEBCAMS_API_KEY asks Windy for webcams in the area in view (beaches, surf, harbours, cities). Pictures load straight from each owner when you click a camera; nothing is saved. Off: the layer stays empty."
+          on={s.live_cameras} set={(v) => save({ live_cameras: v })} />
+      </Sec>
 
-      <section className="card" id="osint">
-        <h2>Fighting, wars, outages, sanctions and military strength</h2>
+      <Sec id="osint" title="Fighting, wars, outages, sanctions and military strength">
         <p className="caption">Detail from the OSINT communities, read at each refresh. Switching a source off keeps what is stored; the pages and map layers that use it stop getting newer.</p>
-        <Toggle label="UCDP located events" hint="Every deadly event since 1989 with a place and a death count (the yearly file, about 30 MB, and monthly candidate events for this year). Off: the Fighting and unrest layer, the fighting-by-month cards and the CrisisWatch detail stop getting newer."
+        <Toggle k="conflict_events_fetch" label="UCDP located events" hint="Every deadly event since 1989 with a place and a death count (the yearly file, about 30 MB, and monthly candidate events for this year). Off: the Fighting and unrest layer, the fighting-by-month cards and the CrisisWatch detail stop getting newer."
           on={s.conflict_events_fetch} set={(v) => save({ conflict_events_fetch: v })} />
-        <Toggle label="ACLED battles, protests and riots" hint="Needs a free myACLED account: ACLED_EMAIL and ACLED_PASSWORD in .env (or Settings > Keys). Or save its CSV export in var\manual\acled. Off: no protests or riots, and no second death count beside UCDP's."
+        <Toggle k="acled_on" label="ACLED battles, protests and riots" hint="Needs a free myACLED account: ACLED_EMAIL and ACLED_PASSWORD in .env (or Settings > Keys). Or save its CSV export in var\manual\acled. Off: no protests or riots, and no second death count beside UCDP's."
           on={s.acled_on} set={(v) => save({ acled_on: v })} />
-        <NumberField label="ACLED events from" value={s.acled_from_year} min={1997} max={2030} step={1}
+        <NumberField k="acled_from_year" label="ACLED events from" value={s.acled_from_year} min={1997} max={2030} step={1}
           note="Each year is about 300,000 events worldwide (roughly 30 MB kept). Earlier years take longer on the first refresh."
           save={(v) => save({ acled_from_year: v })} />
-        <Toggle label="War trackers" hint="Oryx's two pages of photographed losses (once a day), Ukraine's claimed Russian losses and DeepState's front line (both from GitHub). Off: War trackers stops getting newer."
+        <Toggle k="wars_fetch" label="War trackers" hint="Oryx's two pages of photographed losses (once a day), Ukraine's claimed Russian losses and DeepState's front line (both from GitHub). Off: War trackers stops getting newer."
           on={s.wars_fetch} set={(v) => save({ wars_fetch: v })} />
-        <Toggle label="Fill in Oryx's earlier months" hint="Reads older copies of the Oryx pages from the Internet Archive, six a refresh, so the seen-losses lines reach back to 2022. Off: the lines start from the first day the app read Oryx."
+        <Toggle k="oryx_backfill" label="Fill in Oryx's earlier months" hint="Reads older copies of the Oryx pages from the Internet Archive, six a refresh, so the seen-losses lines reach back to 2022. Off: the lines start from the first day the app read Oryx."
           on={s.oryx_backfill} set={(v) => save({ oryx_backfill: v })} />
-        <Toggle label="Internet outages" hint="IODA's outage alerts (every two days, no key) and Cloudflare Radar's verified outages (needs a free CLOUDFLARE_API_TOKEN). They show on country cards, under CrisisWatch months and as events on charts. Off: no newer outages."
+        <Toggle k="outages_fetch" label="Internet outages" hint="IODA's outage alerts (every two days, no key) and Cloudflare Radar's verified outages (needs a free CLOUDFLARE_API_TOKEN). They show on country cards, under CrisisWatch months and as events on charts. Off: no newer outages."
           on={s.outages_fetch} set={(v) => save({ outages_fetch: v })} />
-        <NumberField label="Internet outages from" value={s.ioda_from_year} min={2020} max={2030} step={1}
+        <NumberField k="ioda_from_year" label="Internet outages from" value={s.ioda_from_year} min={2020} max={2030} step={1}
           save={(v) => save({ ioda_from_year: v })} />
-        <Toggle label="Sanctions in force (OpenSanctions)" hint="A 100 MB file once a week; only counts by target country and list, and names with their dates, are kept (a few MB). Also marks sanctioned ships on Ships now. Off: Relationships > Sanctions now stops getting newer."
+        <Toggle k="sanctions_now_fetch" label="Sanctions in force (OpenSanctions)" hint="A 100 MB file once a week; only counts by target country and list, and names with their dates, are kept (a few MB). Also marks sanctioned ships on Ships now. Off: Relationships > Sanctions now stops getting newer."
           on={s.sanctions_now_fetch} set={(v) => save({ sanctions_now_fetch: v })} />
-        <Toggle label="Military strength (Global Firepower)" hint="Its country listing and a few country pages each refresh, politely, stopping at the first refusal; verify.bat saves pages it blocks. Off: Military strength stops getting newer."
+        <Toggle k="gfp_fetch" label="Military strength (Global Firepower)" hint="Its country listing and a few country pages each refresh, politely, stopping at the first refusal; verify.bat saves pages it blocks. Off: Military strength stops getting newer."
           on={s.gfp_fetch} set={(v) => save({ gfp_fetch: v })} />
-        <NumberField label="Global Firepower pages per refresh" value={s.gfp_pages_per_refresh} min={0} max={145} step={1}
+        <NumberField k="gfp_pages_per_refresh" label="Global Firepower pages per refresh" value={s.gfp_pages_per_refresh} min={0} max={145} step={1}
           note="New Zealand, Australia, the UK and the US first, then the rest in turn. 12 a refresh covers all 145 countries in about two weeks of daily refreshes."
           save={(v) => save({ gfp_pages_per_refresh: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="land">
-        <h2>Land, cities and trees</h2>
+      <Sec id="land" title="Land, cities and trees">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The Land page, the land cards on sector and city pages and the map&apos;s city outline, street tree and New Zealand land change layers.
           Farm and forest land from FAOSTAT comes with the sectors refresh whatever these say. Switching off keeps what is stored.
         </p>
-        <Toggle label="Land use back to 1700 (HYDE)" hint="Two small chart files from Our World in Data every six months. Off: the land use charts start in 1961 (FAOSTAT)."
+        <Toggle k="land_history_fetch" label="Land use back to 1700 (HYDE)" hint="Two small chart files from Our World in Data every six months. Off: the land use charts start in 1961 (FAOSTAT)."
           on={s.land_history_fetch} set={(v) => save({ land_history_fetch: v })} />
-        <Toggle label="City outlines (GHSL urban centres)" hint="One download of about 60 MB a year. Off: no city outlines layer, no city size comparison and no built-up area on city pages."
+        <Toggle k="land_cities_fetch" label="City outlines (GHSL urban centres)" hint="One download of about 60 MB a year. Off: no city outlines layer, no city size comparison and no built-up area on city pages."
           on={s.land_cities_fetch} set={(v) => save({ land_cities_fetch: v })} />
-        <Toggle label="Population grid (GHSL)" hint="People in every 1 km square of the world (2025), added up for the map's Population grid layer, so spikes can show where people live inside each country. One download of a few hundred MB a year; about 20 MB kept. Off: no Population grid layer."
+        <Toggle k="pop_grid_fetch" label="Population grid (GHSL)" hint="People in every 1 km square of the world (2025), added up for the map's Population grid layer, so spikes can show where people live inside each country. One download of a few hundred MB a year; about 20 MB kept. Off: no Population grid layer."
           on={s.pop_grid_fetch} set={(v) => save({ pop_grid_fetch: v })} />
-        <Toggle label="Crops and animals grid (MapSPAM, FAO livestock)" hint="Where 44 crops are grown and six kinds of farm animal kept, in squares of about 10 km (2020), for the map's Crops and animals layer. One download of about 140 MB a year; about 50 MB kept. Off: no Crops and animals layer."
+        <Toggle k="farm_grid_fetch" label="Crops and animals grid (MapSPAM, FAO livestock)" hint="Where 44 crops are grown and six kinds of farm animal kept, in squares of about 10 km (2020), for the map's Crops and animals layer. One download of about 140 MB a year; about 50 MB kept. Off: no Crops and animals layer."
           on={s.farm_grid_fetch} set={(v) => save({ farm_grid_fetch: v })} />
-        <Toggle label="Tree cover and street trees" hint="Global Forest Watch's country file once a year, and council tree lists (Auckland, Wellington, Christchurch, Palmerston North, Hastings, New Plymouth, Waipā; pages of 2,000, a second apart, twice a year). Off: no tree cover loss charts and no street trees layer."
+        <Toggle k="land_trees_fetch" label="Tree cover and street trees" hint="Global Forest Watch's country file once a year, and council tree lists (Auckland, Wellington, Christchurch, Palmerston North, Hastings, New Plymouth, Waipā; pages of 2,000, a second apart, twice a year). Off: no tree cover loss charts and no street trees layer."
           on={s.land_trees_fetch} set={(v) => save({ land_trees_fetch: v })} />
-        <Toggle label="Overseas tree lists too" hint="Also Sydney, Melbourne and New York (about 900,000 trees, roughly 150 MB stored). Off: only New Zealand councils' lists (and any you save by hand)."
+        <Toggle k="council_trees_overseas" label="Overseas tree lists too" hint="Also Sydney, Melbourne and New York (about 900,000 trees, roughly 150 MB stored). Off: only New Zealand councils' lists (and any you save by hand)."
           on={s.council_trees_overseas} set={(v) => save({ council_trees_overseas: v })} />
-        <Toggle label="New Zealand land cover and forestry files" hint="Reads the LCDB and MPI forestry files you save in var\manual\nz_lcdb and var\manual\nz_forestry (see Data status). Off: those files are not read again."
+        <Toggle k="land_nz_fetch" label="New Zealand land cover and forestry files" hint="Reads the LCDB and MPI forestry files you save in var\manual\nz_lcdb and var\manual\nz_forestry (see Data status). Off: those files are not read again."
           on={s.land_nz_fetch} set={(v) => save({ land_nz_fetch: v })} />
-        <Toggle label="Work out land cover inside cities" hint="When you ask on the Land page or a city page, reads the WorldCover pictures inside the city's outline (a few MB each, in the background) and keeps the result. Off: no tree, built and green shares for cities."
+        <Toggle k="land_city_cover" label="Work out land cover inside cities" hint="When you ask on the Land page or a city page, reads the WorldCover pictures inside the city's outline (a few MB each, in the background) and keeps the result. Off: no tree, built and green shares for cities."
           on={s.land_city_cover} set={(v) => save({ land_city_cover: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Land cover picture of{" "}
+        <label className="small setting setting-inline">Land cover picture of{" "}
           <select value={s.land_cover_year} onChange={(e) => save({ land_cover_year: e.target.value as Settings["land_cover_year"] })} aria-label="Land cover year">
             <option value="2021">2021</option><option value="2020">2020</option>
           </select> <span className="muted">ESA WorldCover at 10 m; the map&apos;s Land cover look and city shares use it.</span></label>
-      </section>
+      </Sec>
 
-      <section className="card" id="disease">
-        <h2>Disease</h2>
-        <Toggle label="Flu, COVID and other infections" hint="WHO FluNet, New Zealand's wastewater (PHF Science), UKHSA, US CDC, ECDC, Our World in Data's COVID figures, WHO's yearly case counts, OpenDengue and WHO outbreak news, every few days (a few MB). They fill the Disease page and the country Disease now card. Off: those stop getting newer."
+      <Sec id="disease" title="Disease">
+        <Toggle k="disease_fetch" label="Flu, COVID and other infections" hint="WHO FluNet, New Zealand's wastewater (PHF Science), UKHSA, US CDC, ECDC, Our World in Data's COVID figures, WHO's yearly case counts, OpenDengue and WHO outbreak news, every few days (a few MB). They fill the Disease page and the country Disease now card. Off: those stop getting newer."
           on={s.disease_fetch} set={(v) => save({ disease_fetch: v })} />
-        <Toggle label="Show flu and RSV forecasts" hint="Draw the forecast for the season under way (or the next) on the Seasons chart, and open the Now map on forecast peaks. Each chart and the map still have their own switch. Off: forecasts are hidden until switched on there."
+        <Toggle k="disease_forecast" label="Show flu and RSV forecasts" hint="Draw the forecast for the season under way (or the next) on the Seasons chart, and open the Now map on forecast peaks. Each chart and the map still have their own switch. Off: forecasts are hidden until switched on there."
           on={s.disease_forecast} set={(v) => save({ disease_forecast: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="outlook">
-        <h2>Outlook</h2>
+      <Sec id="outlook" title="Outlook">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The <a href="/outlook">Outlook</a> page (recession odds, nowcasts, the release calendar, Wikipedia attention), the Outlook and
           Wikipedia attention cards on country pages, and the Briefing&apos;s &quot;Coming up&quot; and &quot;Most read&quot; lines.
         </p>
-        <Toggle label="Monthly economic figures" hint="The OECD's key short-term indicators and confidence surveys (about 45 countries, checked weekly) and the World Bank's Global Economic Monitor (about 150 countries, every two weeks): monthly inflation, unemployment, industrial production, retail sales, interest rates, bond yields, share prices, trade and reserves. A few tens of MB. They fill the Economy now card on country pages and the Economy now page. Off: those figures stop getting newer and the card falls back on yearly figures."
+        <Toggle k="econ_monthly_fetch" label="Monthly economic figures" hint="The OECD's key short-term indicators and confidence surveys (about 45 countries, checked weekly) and the World Bank's Global Economic Monitor (about 150 countries, every two weeks): monthly inflation, unemployment, industrial production, retail sales, interest rates, bond yields, share prices, trade and reserves. A few tens of MB. They fill the Economy now card on country pages and the Economy now page. Off: those figures stop getting newer and the card falls back on yearly figures."
           on={s.econ_monthly_fetch} set={(v) => save({ econ_monthly_fetch: v })} />
-        <Toggle label="Download leading indicators, quarterly GDP and the US yield curve" hint="The OECD's leading indicators and quarterly GDP growth (checked weekly, a few MB) and, from FRED, the US 10-year less 3-month yield gap and the Atlanta Fed's GDPNow (every three days). Off: recession odds and nowcasts stop updating and show what was last loaded."
+        <Toggle k="outlook_fetch" label="Download leading indicators, quarterly GDP and the US yield curve" hint="The OECD's leading indicators and quarterly GDP growth (checked weekly, a few MB) and, from FRED, the US 10-year less 3-month yield gap and the Atlanta Fed's GDPNow (every three days). Off: recession odds and nowcasts stop updating and show what was last loaded."
           on={s.outlook_fetch} set={(v) => save({ outlook_fetch: v })} />
-        <Toggle label="Release dates from the ONS and ABS" hint="Reads the UK's and Australia's official release calendars once a day. Off: the calendar shows only the dates typed into the app (US releases, central bank decisions, Stats NZ's estimated dates)."
+        <Toggle k="calendar_live" label="Release dates from the ONS and ABS" hint="Reads the UK's and Australia's official release calendars once a day. Off: the calendar shows only the dates typed into the app (US releases, central bank decisions, Stats NZ's estimated dates)."
           on={s.calendar_live} set={(v) => save({ calendar_live: v })} />
-        <Toggle label="Wikipedia attention" hint="Asks Wikimedia for a country article's daily readers when its page opens (kept 12 hours), and once a day for the most-read list. Off: the attention card and the Briefing's most-read line are empty."
+        <Toggle k="attention_on" label="Wikipedia attention" hint="Asks Wikimedia for a country article's daily readers when its page opens (kept 12 hours), and once a day for the most-read list. Off: the attention card and the Briefing's most-read line are empty."
           on={s.attention_on} set={(v) => save({ attention_on: v })} />
-        <Toggle label="Wikipedia attention: biggest jumps across every country" hint="Twice a day at most, while the Outlook page is open, asks Wikimedia for every country article's daily readers in the background (about 200 requests, one at a time, a few minutes; stops if Wikimedia says to slow down). Off: the Biggest jumps list only covers countries whose pages you have opened."
+        <Toggle k="attention_all_on" label="Wikipedia attention: biggest jumps across every country" hint="Twice a day at most, while the Outlook page is open, asks Wikimedia for every country article's daily readers in the background (about 200 requests, one at a time, a few minutes; stops if Wikimedia says to slow down). Off: the Biggest jumps list only covers countries whose pages you have opened."
           on={s.attention_all_on} set={(v) => save({ attention_all_on: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="predictions">
-        <h2>Predictions and crowd forecasts</h2>
+      <Sec id="predictions" title="Predictions and crowd forecasts">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The <Link href="/predictions">Predictions</Link> and <Link href="/crowd">Crowd forecasts</Link> pages, the country cards and the Briefing&apos;s crowd and watchlist cards.
           Your own log stays on this PC (var\user\predictions.json) whatever these say. Switching a site off keeps what is stored.
         </p>
-        <Toggle label="Polymarket" hint="Reads the questions in the categories below and their prices at each refresh (a few pages; no account). Off: no new Polymarket questions or chances."
+        <Toggle k="crowd_polymarket" label="Polymarket" hint="Reads the questions in the categories below and their prices at each refresh (a few pages; no account). Off: no new Polymarket questions or chances."
           on={s.crowd_polymarket} set={(v) => save({ crowd_polymarket: v })} />
-        <Toggle label="Metaculus" hint="Reads questions and, where Metaculus allows it, the community forecast (since 2026 it hides that from ordinary API accounts unless they ask for fuller access). Needs a free token (METACULUS_TOKEN in .env; Settings > Keys). Off: no new Metaculus questions, comments or your own Metaculus forecasts."
+        <Toggle k="crowd_metaculus" label="Metaculus" hint="Reads questions and, where Metaculus allows it, the community forecast (since 2026 it hides that from ordinary API accounts unless they ask for fuller access). Needs a free token (METACULUS_TOKEN in .env; Settings > Keys). Off: no new Metaculus questions, comments or your own Metaculus forecasts."
           on={s.crowd_metaculus} set={(v) => save({ crowd_metaculus: v })} />
-        <Toggle label="Manifold" hint="Reads questions and chances (play money; no account). Off: no new Manifold questions."
+        <Toggle k="crowd_manifold" label="Manifold" hint="Reads questions and chances (play money; no account). Off: no new Manifold questions."
           on={s.crowd_manifold} set={(v) => save({ crowd_manifold: v })} />
-        <Toggle label="Metaculus comments" hint="Reads the comments on questions you follow and the 30 most discussed. Off: the Comments box on question pages stays as it was."
+        <Toggle k="crowd_comments" label="Metaculus comments" hint="Reads the comments on questions you follow and the 30 most discussed. Off: the Comments box on question pages stays as it was."
           on={s.crowd_comments} set={(v) => save({ crowd_comments: v })} />
-        <Toggle label="Your own Metaculus forecasts" hint="Reads your forecasts (and a bot's, with METACULUS_BOT_TOKEN) so the scorecard can score them beside the crowd. Off: they leave the scorecard after the next refresh."
+        <Toggle k="crowd_mine" label="Your own Metaculus forecasts" hint="Reads your forecasts (and a bot's, with METACULUS_BOT_TOKEN) so the scorecard can score them beside the crowd. Off: they leave the scorecard after the next refresh."
           on={s.crowd_mine} set={(v) => save({ crowd_mine: v })} />
-        <Field label="Categories read" hint="Questions in other categories are not read. Sport, crypto and entertainment are always left out.">
+        <Field k="crowd_categories" label="Categories read" hint="Questions in other categories are not read. Sport, crypto and entertainment are always left out.">
           <div>{(["politics", "economics", "geopolitics", "climate", "science"] as const).map((c) => {
             const on = s.crowd_categories.split(",").includes(c);
             return (<label key={c} style={{ display: "block" }}><input type="checkbox" checked={on} onChange={(e) => save({ crowd_categories:
               [...s.crowd_categories.split(",").filter((x) => x && x !== c), ...(e.target.checked ? [c] : [])].join(",") })} /> {c[0].toUpperCase() + c.slice(1)}</label>);
           })}</div>
         </Field>
-        <Toggle label="ViEWS conflict forecasts" hint="Monthly predicted deaths in state-based conflict for every country (Uppsala and PRIO), read about once a month. Off: no Conflict forecasts tab or country line."
+        <Toggle k="views_fetch" label="ViEWS conflict forecasts" hint="Monthly predicted deaths in state-based conflict for every country (Uppsala and PRIO), read about once a month. Off: no Conflict forecasts tab or country line."
           on={s.views_fetch} set={(v) => save({ views_fetch: v })} />
-        <NumberField label="A big move" unit="points in a week" value={s.crowd_move_points} min={1} max={50} step={1}
+        <NumberField k="crowd_move_points" label="A big move" unit="points in a week" value={s.crowd_move_points} min={1} max={50} step={1}
           note="A crowd chance moving this much counts as news on the Briefing and as a watchlist alert." save={(v) => save({ crowd_move_points: v })} />
-        <NumberField label="Score crowd sites" unit="days before closing" value={s.crowd_score_days} min={0} max={365} step={1}
+        <NumberField k="crowd_score_days" label="Score crowd sites" unit="days before closing" value={s.crowd_score_days} min={0} max={365} step={1}
           note="The scorecard uses each site's chance this long before a question closed, so last-minute certainty does not count. 0 = the last chance saved." save={(v) => save({ crowd_score_days: v })} />
-        <Toggle label="Predictions on charts" hint="Your number predictions show as diamonds on charts of their indicator and country. Off: the charts show none (the log keeps them)."
+        <Toggle k="predictions_on_charts" label="Predictions on charts" hint="Your number predictions show as diamonds on charts of their indicator and country. Off: the charts show none (the log keeps them)."
           on={s.predictions_on_charts} set={(v) => save({ predictions_on_charts: v })} />
-        <Toggle label="Watchlist alerts on the Briefing" hint="Off: the watchlist still works on the Predictions page, but nothing shows on the Briefing."
+        <Toggle k="watchlist_on" label="Watchlist alerts on the Briefing" hint="Off: the watchlist still works on the Predictions page, but nothing shows on the Briefing."
           on={s.watchlist_on} set={(v) => save({ watchlist_on: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="world">
-        <h2>The world beyond borders, laws and holidays</h2>
-        <Toggle label="CrisisWatch monthly conflict ratings" hint="International Crisis Group's page for each month, read one at a time a few seconds apart. Each refresh reads the latest two months again and fills in older ones back to August 2003. Switching off keeps what is stored."
+      <Sec id="world" title="The world beyond borders, laws and holidays">
+        <Toggle k="crisiswatch_fetch" label="CrisisWatch monthly conflict ratings" hint="International Crisis Group's page for each month, read one at a time a few seconds apart. Each refresh reads the latest two months again and fills in older ones back to August 2003. Switching off keeps what is stored."
           on={s.crisiswatch_fetch} set={(v) => save({ crisiswatch_fetch: v })} />
-        <Toggle label="Travel advisories" hint="New Zealand's SafeTravel, Australia's Smartraveller, the UK's FCDO and the US State Department's advice levels for every country, read at most once a day in the background (one page or feed each; GOV.UK only for the countries whose advice changed). Level changes are saved and shown on the Briefing and country pages. Off: nothing is read; what is stored stays."
+        <Toggle k="advisories_on" label="Travel advisories" hint="New Zealand's SafeTravel, Australia's Smartraveller, the UK's FCDO and the US State Department's advice levels for every country, read at most once a day in the background (one page or feed each; GOV.UK only for the countries whose advice changed). Level changes are saved and shown on the Briefing and country pages. Off: nothing is read; what is stored stays."
           on={s.advisories_on} set={(v) => save({ advisories_on: v })} />
-        <label className="small" style={{ display: "block", margin: "6px 0 10px" }}>Travel advisories map layer coloured by{" "}
+        <label className="small setting setting-inline">Travel advisories map layer coloured by{" "}
           <select value={s.advisories_map_by} onChange={(e) => save({ advisories_map_by: e.target.value as typeof s.advisories_map_by })} aria-label="Whose travel advice colours the map">
             <option value="nz">New Zealand (SafeTravel)</option>
             <option value="au">Australia (Smartraveller)</option>
@@ -843,14 +825,14 @@ export default function SettingsPage() {
             <option value="us">United States (State Department)</option>
             <option value="strictest">The strictest of the four</option>
           </select></label>
-        <Toggle label="Public holidays" hint="Nager.Date's holiday list for about 120 countries, this year and next, read every 90 days (small requests, a moment apart). Fills the holidays calendar on country pages. Switching off keeps what is stored."
+        <Toggle k="holidays_fetch" label="Public holidays" hint="Nager.Date's holiday list for about 120 countries, this year and next, read every 90 days (small requests, a moment apart). Fills the holidays calendar on country pages. Switching off keeps what is stored."
           on={s.holidays_fetch} set={(v) => save({ holidays_fetch: v })} />
-        <NumberField label="Older CrisisWatch months per refresh" value={s.crisiswatch_backfill} min={0} max={300} step={1}
+        <NumberField k="crisiswatch_backfill" label="Older CrisisWatch months per refresh" value={s.crisiswatch_backfill} min={0} max={300} step={1}
           save={(v) => save({ crisiswatch_backfill: v })} />
-        <NumberField label="Gap between web pages" unit="seconds" value={s.scrape_gap_seconds} min={2} max={120} step={1}
+        <NumberField k="scrape_gap_seconds" label="Gap between web pages" unit="seconds" value={s.scrape_gap_seconds} min={2} max={120} step={1}
           note="For every source read from web pages (CrisisWatch, UN vetoes, WTO, treaties, Corrections, Electoral Commission, scrape.bat). Doubled on runs of more than 5 pages and tripled past 20, with a longer rest every 10 pages. A run stops at the first refused or odd page; Data status says why."
           save={(v) => save({ scrape_gap_seconds: v })} />
-        <TextField label="UN voting compared with" value={s.voting_compare} placeholder="USA,CHN,RUS,eu"
+        <TextField k="voting_compare" label="UN voting compared with" value={s.voting_compare} placeholder="USA,CHN,RUS,eu"
           note="Country codes or group ids, comma-separated. A group (eu, nato, oecd, asean) shows the average over its members of each year. Used on every country's UN voting card."
           save={(v) => save({ voting_compare: v })} />
         <h3>WORLD Policy tables from Harvard Dataverse</h3>
@@ -860,102 +842,97 @@ export default function SettingsPage() {
           seconds apart. The answers go to Dataverse with each download and are kept on this PC only. Left blank, WORLD stays a source
           you download yourself.
         </p>
-        <Toggle label="Download WORLD Policy tables" hint="Switching off keeps what is stored; files you save by hand still load."
+        <Toggle k="world_dataverse_fetch" label="Download WORLD Policy tables" hint="Switching off keeps what is stored; files you save by hand still load."
           on={s.world_dataverse_fetch} set={(v) => save({ world_dataverse_fetch: v })} />
-        <TextField label="Your name" value={s.world_dataverse_name} save={(v) => save({ world_dataverse_name: v })} />
-        <TextField label="Email" value={s.world_dataverse_email} save={(v) => save({ world_dataverse_email: v })} />
-        <TextField label="Organisation" value={s.world_dataverse_institution} placeholder="(none)" save={(v) => save({ world_dataverse_institution: v })} />
-        <TextField label="Position" value={s.world_dataverse_position} placeholder="(none)" save={(v) => save({ world_dataverse_position: v })} />
-        <TextField label="Purpose" value={s.world_dataverse_purpose} note="Also the answer to any extra question a dataset's guestbook asks."
+        <TextField k="world_dataverse_name" label="Your name" value={s.world_dataverse_name} save={(v) => save({ world_dataverse_name: v })} />
+        <TextField k="world_dataverse_email" label="Email" value={s.world_dataverse_email} save={(v) => save({ world_dataverse_email: v })} />
+        <TextField k="world_dataverse_institution" label="Organisation" value={s.world_dataverse_institution} placeholder="(none)" save={(v) => save({ world_dataverse_institution: v })} />
+        <TextField k="world_dataverse_position" label="Position" value={s.world_dataverse_position} placeholder="(none)" save={(v) => save({ world_dataverse_position: v })} />
+        <TextField k="world_dataverse_purpose" label="Purpose" value={s.world_dataverse_purpose} note="Also the answer to any extra question a dataset's guestbook asks."
           save={(v) => save({ world_dataverse_purpose: v })} />
-        <TextField label="Only these datasets" value={s.world_dataverse_datasets} placeholder="(blank: every dataset with a data file)"
+        <TextField k="world_dataverse_datasets" label="Only these datasets" value={s.world_dataverse_datasets} placeholder="(blank: every dataset with a data file)"
           note="Words from dataset titles (leave, wage, education) or DOIs, comma-separated."
           save={(v) => save({ world_dataverse_datasets: v })} />
-      </section>
+      </Sec>
 
-      <section className="card">
-        <h2>Country packs</h2>
+      <Sec id="packs" title="Country packs">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Extra sources for one country, fetched by <code>.\refresh.bat</code> while switched on. Switching one off keeps
           what is stored.
         </p>
-        <Toggle label="New Zealand" hint="Reserve Bank interest and exchange rates, MBIE energy balances, Electoral Commission results and turnout, and justice statistics."
+        <Toggle k="pack_nz" label="New Zealand" hint="Reserve Bank interest and exchange rates, MBIE energy balances, Electoral Commission results and turnout, and justice statistics."
           on={s.pack_nz} set={(v) => save({ pack_nz: v })} />
-      </section>
+      </Sec>
 
-      <section className="card">
-        <h2>Daily limits for single-page fetches</h2>
+      <Sec id="limits" title="Daily limits for single-page fetches">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           These sites are never read in bulk. A fetch happens only when you ask for one country (or city), one page at a time,
           and stops at these daily totals. Countries you open most go first. Wikipedia is read through its official API: a country
           page fetches its introduction and pictures when you open it, and keeps them for a month. (The Numbeo button and city pages
           arrive with the city data.)
         </p>
-        <NumberField label="Numbeo pages per day, all countries together" value={s.numbeo_daily} min={0} max={200} step={1}
+        <NumberField k="numbeo_daily" label="Numbeo pages per day, all countries together" value={s.numbeo_daily} min={0} max={200} step={1}
           save={(v) => save({ numbeo_daily: v })} />
-        <NumberField label="Wikipedia country pages per day" value={s.wikipedia_countries_daily} min={0} max={500} step={1}
+        <NumberField k="wikipedia_countries_daily" label="Wikipedia country pages per day" value={s.wikipedia_countries_daily} min={0} max={500} step={1}
           save={(v) => save({ wikipedia_countries_daily: v })} />
-        <NumberField label="Wikipedia city pages per day" value={s.wikipedia_cities_daily} min={0} max={500} step={1}
+        <NumberField k="wikipedia_cities_daily" label="Wikipedia city pages per day" value={s.wikipedia_cities_daily} min={0} max={500} step={1}
           save={(v) => save({ wikipedia_cities_daily: v })} />
-        <Toggle label="Fetch Wikipedia pages in the background"
+        <Toggle k="wikipedia_background" label="Fetch Wikipedia pages in the background"
           hint="Fills in countries you have not opened yet, a few an hour, most-populous first, using at most half of the daily Wikipedia limit so the pages you open always have room."
           on={s.wikipedia_background} set={(v) => save({ wikipedia_background: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="city-pages">
-        <h2>City pages</h2>
-        <TextField label="Key cities for Distance to…" value={s.distance_key_cities} placeholder="Auckland, Sydney, London, Los Angeles, Tokyo, Singapore"
+      <Sec id="city-pages" title="City pages">
+        <TextField k="distance_key_cities" label="Key cities for Distance to…" value={s.distance_key_cities} placeholder="Auckland, Sydney, London, Los Angeles, Tokyo, Singapore"
           note="Each city page lists how far these are. Separate with commas. A name picks the biggest city of that name; add a country code to pick another (London CAN)."
           save={(v) => save({ distance_key_cities: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="look">
-        <h2>Look of charts</h2>
+      <Sec id="look" title="Look of charts">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           How charts across the app show their figures. New Zealand, Australia, the UK, the US, the world and the main groups always
           keep the same colour on every chart, and continents keep theirs on every map.
         </p>
-        <Toggle label="Show our estimates"
+        <Toggle k="show_estimates" label="Show our estimates"
           hint="Where a source has no figure, the app fills a year between two sourced years, takes a second source's change, or fills a group's missing members, always marked: dotted lines with hollow dots, hatched bars and map areas, and “≈ … est.” in numbers, with how it was made on hover. Off shows sourced figures only everywhere (charts, maps, tables, cards, downloads and Ask AI), and group figures go back to the members that reported. Each chart also has its own switch."
           on={s.show_estimates} set={(v) => save({ show_estimates: v })} />
-        <Toggle label="Name lines at their ends"
+        <Toggle k="chart_end_labels" label="Name lines at their ends"
           hint="Each line ends with its name and latest value. Off brings back the legend at the top (charts with more than 12 lines always use it)."
           on={s.chart_end_labels} set={(v) => save({ chart_end_labels: v })} />
-        <Toggle label="Write values on bars"
+        <Toggle k="chart_values" label="Write values on bars"
           hint="Every bar when there are up to 24, else the latest, highest and lowest. Off leaves the numbers to the tooltip."
           on={s.chart_values} set={(v) => save({ chart_values: v })} />
-        <Toggle label="Say the finding in chart titles"
+        <Toggle k="chart_findings" label="Say the finding in chart titles"
           hint="A line such as “1.56 in 2023, the lowest since records began in 1960” above each chart, worked out from its figures. Off shows only the measure's name."
           on={s.chart_findings} set={(v) => save({ chart_findings: v })} />
-        <Toggle label="Name event bands on the chart"
+        <Toggle k="event_labels" label="Name event bands on the chart"
           hint="Recession and crisis bands carry a short name standing up their left edge (when a chart has 10 or fewer). Off leaves names to hovering."
           on={s.event_labels} set={(v) => save({ event_labels: v })} />
-        <Field label="How sure marks" hint="A small dot beside a figure that sources disagree about, or that is a kind of number people argue over (a striped dot); hover it for each source's figure. Off hides the dots, the bands on charts, the hatching on maps and the How sure filter on tables. Data status > Where sources disagree still lists them.">
+        <Field k="sure_marks" label="How sure marks" hint="A small dot beside a figure that sources disagree about, or that is a kind of number people argue over (a striped dot); hover it for each source's figure. Off hides the dots, the bands on charts, the hatching on maps and the How sure filter on tables. Data status > Where sources disagree still lists them.">
           <div className="seg" role="group" aria-label="How sure marks">
             {([["disagree", "Only when sources disagree"], ["all", "On every figure"], ["off", "Off"]] as const).map(([v, t]) => (
               <button key={v} className={(s.sure_marks ?? "disagree") === v ? "on" : ""} aria-pressed={(s.sure_marks ?? "disagree") === v} onClick={() => save({ sure_marks: v })}>{t}</button>
             ))}
           </div>
         </Field>
-        <Toggle label="Band between sources on charts"
+        <Toggle k="sure_band" label="Band between sources on charts"
           hint="On a chart of one measure for up to three countries, a pale band from the lowest to the highest source each year where they differ. Off: only the line."
           on={s.sure_band !== false} set={(v) => save({ sure_band: v })} />
-        <Toggle label="Hatch disputed countries on maps"
+        <Toggle k="sure_map_hatch" label="Hatch disputed countries on maps"
           hint="Light stripes over a country whose figure that year sources disagree about by more than 15%, or that is disputed by hand (no census for decades, say). Off: plain colours."
           on={s.sure_map_hatch !== false} set={(v) => save({ sure_map_hatch: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="events">
-        <h2>Events on charts</h2>
+      <Sec id="events" title="Events on charts">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Dated events show as shaded bands (anything that lasts) and dotted lines (a single day) on the line charts of a country page
           and on map-page charts of up to three countries. Hover one for its name. All events are listed on each country&apos;s
           timeline and on the <Link href="/events">Events</Link> page whatever is ticked here.
         </p>
-        <Toggle label="Show events on charts" on={s.events_on_charts} set={(v) => save({ events_on_charts: v })} />
-        <Toggle label="Show projected years on charts (dashed lines, such as the UN's population projections)" on={s.projections_on_charts} set={(v) => save({ projections_on_charts: v })} />
-        <Toggle label="Show each indicator's years in the indicator drop-downs (a small strip: grey for history, orange for forecasts; off saves a little room)" on={s.year_strips} set={(v) => save({ year_strips: v })} />
-        <Field label="Kinds shown" hint="Leaders' terms and elections are left off by default: with them, every chart is striped.">
+        <Toggle k="events_on_charts" label="Show events on charts" on={s.events_on_charts} set={(v) => save({ events_on_charts: v })} />
+        <Toggle k="projections_on_charts" label="Show projected years on charts (dashed lines, such as the UN's population projections)" on={s.projections_on_charts} set={(v) => save({ projections_on_charts: v })} />
+        <Toggle k="year_strips" label="Show each indicator's years in the indicator drop-downs (a small strip: grey for history, orange for forecasts; off saves a little room)" on={s.year_strips} set={(v) => save({ year_strips: v })} />
+        <Field k="event_kinds" label="Kinds shown" hint="Leaders' terms and elections are left off by default: with them, every chart is striped.">
           <div className="chips-row">
             {KINDS.map((k) => {
               const on = s.event_kinds.split(",").includes(k.kind);
@@ -969,19 +946,18 @@ export default function SettingsPage() {
             })}
           </div>
         </Field>
-        <NumberField label="Disasters and epidemics from" unit="deaths" value={s.disaster_min_deaths} min={0} max={1000000} step={10}
+        <NumberField k="disaster_min_deaths" label="Disasters and epidemics from" unit="deaths" value={s.disaster_min_deaths} min={0} max={1000000} step={10}
           save={(v) => save({ disaster_min_deaths: v })} />
-      </section>
+      </Sec>
 
-      <section className="card" id="parties">
-        <h2>Governing party</h2>
+      <Sec id="parties" title="Governing party">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           A one-country line chart can be coloured by the party in government: the line and the area under it in the party&apos;s
           colour, with each leader&apos;s name where their term starts. Switch it on for a map-page chart with its
           &ldquo;Governing party&rdquo; box. Leaders, parties and colours come from Wikidata.
         </p>
-        <Toggle label="Colour country page charts by governing party" on={s.party_colours} set={(v) => save({ party_colours: v })} />
-        <Field label="Whose party" hint="A prime minister's party for parliamentary countries; a president's where the president governs.">
+        <Toggle k="party_colours" label="Colour country page charts by governing party" on={s.party_colours} set={(v) => save({ party_colours: v })} />
+        <Field k="party_office" label="Whose party" hint="A prime minister's party for parliamentary countries; a president's where the president governs.">
           <div className="seg">
             <button className={s.party_office === "government" ? "on" : ""} aria-pressed={s.party_office === "government"}
               onClick={() => save({ party_office: "government" })}>Head of government</button>
@@ -989,16 +965,15 @@ export default function SettingsPage() {
               onClick={() => save({ party_office: "state" })}>Head of state</button>
           </div>
         </Field>
-      </section>
+      </Sec>
 
-      <section className="card">
-        <h2>History</h2>
+      <Sec id="history" title="History">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           A private log of what you open, kept only on this computer. See it on the <Link href="/history">History</Link> page.
         </p>
-        <Toggle label="Pause history" hint="Nothing new is logged while paused." on={s.history_paused} set={(v) => save({ history_paused: v })} />
+        <Toggle k="history_paused" label="Pause history" hint="Nothing new is logged while paused." on={s.history_paused} set={(v) => save({ history_paused: v })} />
         <div id="keep-history" />
-        <Field label="Keep history for" hint="Older entries are dropped as new ones come in; starred entries are always kept.">
+        <Field k="history_retention_days" label="Keep history for" hint="Older entries are dropped as new ones come in; starred entries are always kept.">
           <select value={s.history_retention_days} onChange={(e) => save({ history_retention_days: +e.target.value })}>
             <option value={0}>Forever</option>
             <option value={30}>30 days</option>
@@ -1010,16 +985,18 @@ export default function SettingsPage() {
         <Field label="Clear history" hint="Starred entries are kept unless you tick the box.">
           <ClearHistory />
         </Field>
-      </section>
+      </Sec>
 
       <Libraries />
 
-      <p className="small">
-        <button className="link" onClick={() => window.confirm("Put every setting back to its default?") && save(DEFAULT_SETTINGS)}>
-          Reset all settings to defaults
-        </button>
-      </p>
-    </div>
+      <Sec id="reset" title="Reset all settings">
+        <p className="small">
+          <button className="link" onClick={() => window.confirm("Put every setting back to its default?") && save(DEFAULT_SETTINGS)}>
+            Reset all settings to defaults
+          </button>
+        </p>
+      </Sec>
+    </SettingsLayout>
   );
 }
 
@@ -1033,34 +1010,34 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
   const parts = s.ai_context_default.split(",").filter(Boolean);
   const u = status?.search.usage;
   return (
-    <section className="card" id="ai">
-      <h2>Local AI</h2>
+    <>
+    <Sec id="ai" title="Local AI">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         Ask AI sends a question, with what is on screen, to a model in Ollama on this PC (or another on your network). The
         app&apos;s server talks to Ollama, so asking from another PC works too. Answers are kept on the <Link href="/ai">AI notes</Link> page.
       </p>
-      <Toggle label="Local AI" hint="Ask AI buttons, the AI notes page, and Ask AI in the highlight menu." on={s.ai_enabled} set={(v) => save({ ai_enabled: v })} />
-      <TextField label="Ollama address" value={s.ollama_url} placeholder="http://localhost:11434"
+      <Toggle k="ai_enabled" label="Local AI" hint="Ask AI buttons, the AI notes page, and Ask AI in the highlight menu." on={s.ai_enabled} set={(v) => save({ ai_enabled: v })} />
+      <TextField k="ollama_url" label="Ollama address" value={s.ollama_url} placeholder="http://localhost:11434"
         note={status ? (status.ollama.ok ? `Connected${status.ollama.version ? `, Ollama ${status.ollama.version}` : ""}; ${names.length} model${names.length === 1 ? "" : "s"} installed${names.length ? (sees.size ? `; ${sees.size} can see pictures (charts are sent to them as pictures as well as numbers): ${[...sees].join(", ")}` : "; none can see pictures, so charts go as numbers only") : ""}.` : status.ollama.error ?? "Not reachable.") : "Checking…"}
         save={(v) => save({ ollama_url: v })} />
-      <Field label="Default model" hint={names.length ? "Largest first. Pull more with: ollama pull <name>" : "No models found yet."}>
+      <Field k="ai_model" label="Default model" hint={names.length ? "Largest first. Pull more with: ollama pull <name>" : "No models found yet."}>
         <select value={s.ai_model} onChange={(e) => save({ ai_model: e.target.value })} aria-label="Default model">
           <option value="">First installed{names[0] ? ` (${names[0]})` : ""}</option>
           {names.map((n) => <option key={n} value={n}>{tag(n)}</option>)}
           {s.ai_model && !names.includes(s.ai_model) && <option value={s.ai_model}>{s.ai_model} (not installed)</option>}
         </select>
       </Field>
-      <Field label="Model to compare with" hint="Offered by “Compare with a second model” in the Ask AI box, which puts its answer beside the first.">
+      <Field k="ai_model_compare" label="Model to compare with" hint="Offered by “Compare with a second model” in the Ask AI box, which puts its answer beside the first.">
         <select value={s.ai_model_compare} onChange={(e) => save({ ai_model_compare: e.target.value })} aria-label="Second model">
           <option value="">Choose each time</option>
           {names.map((n) => <option key={n} value={n}>{tag(n)}</option>)}
         </select>
       </Field>
-      <Toggle label="Side by side from the start" hint="Off: each question goes to one model, and you add the second in the box when you want it."
+      <Toggle k="ai_compare_default" label="Side by side from the start" hint="Off: each question goes to one model, and you add the second in the box when you want it."
         on={s.ai_compare_default} set={(v) => save({ ai_compare_default: v })} />
-      <NumberField label="Temperature" value={s.ai_temperature} min={0} max={2} step={0.1}
+      <NumberField k="ai_temperature" label="Temperature" value={s.ai_temperature} min={0} max={2} step={0.1}
         note="0 keeps answers steady and literal; higher is more varied." save={(v) => save({ ai_temperature: v })} />
-      <NumberField label="Context length" unit="tokens" value={s.ai_context_tokens} min={1024} max={1048576} step={1024}
+      <NumberField k="ai_context_tokens" label="Context length" unit="tokens" value={s.ai_context_tokens} min={1024} max={1048576} step={1024}
         note="How much text the model reads at once (Ollama num_ctx). Long tables need more; more uses more graphics memory." save={(v) => save({ ai_context_tokens: v })} />
       <Field label="Ticked by default" hint="What goes with a question unless you untick it.">
         <div className="chips-row">
@@ -1071,10 +1048,11 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
           })}
         </div>
       </Field>
-      <Toggle label="Menu when you select text" hint="Select text on a page to Ask AI about it or Save highlight." on={s.highlight_menu} set={(v) => save({ highlight_menu: v })} />
+      <Toggle k="highlight_menu" label="Menu when you select text" hint="Select text on a page to Ask AI about it or Save highlight." on={s.highlight_menu} set={(v) => save({ highlight_menu: v })} />
 
-      <h3>Web search</h3>
-      <Field label="Search engine" hint="Used when you tick Search the web on a question.">
+      </Sec>
+      <Sec id="web-search" title="Web search">
+      <Field k="ai_search_engine" label="Search engine" hint="Used when you tick Search the web on a question.">
         <div className="seg" role="group" aria-label="Search engine">
           {([["brave", "Brave"], ["searxng", "SearXNG (free)"], ["off", "Off"]] as const).map(([v, label]) => (
             <button key={v} className={s.ai_search_engine === v ? "on" : ""} aria-pressed={s.ai_search_engine === v}
@@ -1087,25 +1065,26 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
         <>
           <p className="small"><b>Brave can cost money.</b> Its $5 monthly credit covers about 1,000 searches; past that it bills
             your card. Each question with Search the web ticked uses one search, whichever models answer.</p>
-          <NumberField label="Searches a day" unit="(0 = no limit)" value={s.brave_daily_limit} min={0} max={1000000} step={1}
+          <NumberField k="brave_daily_limit" label="Searches a day" unit="(0 = no limit)" value={s.brave_daily_limit} min={0} max={1000000} step={1}
             note={u ? `${u.today} used today` : undefined} save={(v) => save({ brave_daily_limit: v })} />
-          <NumberField label="Searches a month" unit="(0 = no limit)" value={s.brave_monthly_limit} min={0} max={10000000} step={10}
+          <NumberField k="brave_monthly_limit" label="Searches a month" unit="(0 = no limit)" value={s.brave_monthly_limit} min={0} max={10000000} step={10}
             note={u ? `${u.month} used this month; estimated cost past the credit $${u.estimated_cost_usd.toFixed(2)}` : undefined}
             save={(v) => save({ brave_monthly_limit: v })} />
-          <NumberField label="Searches the credit covers" unit="a month" value={s.brave_free_monthly} min={0} max={10000000} step={100}
+          <NumberField k="brave_free_monthly" label="Searches the credit covers" unit="a month" value={s.brave_free_monthly} min={0} max={10000000} step={100}
             save={(v) => save({ brave_free_monthly: v })} />
-          <NumberField label="Price past the credit" unit="US$ per 1,000" value={s.brave_price_per_1000} min={0} max={1000} step={0.5}
+          <NumberField k="brave_price_per_1000" label="Price past the credit" unit="US$ per 1,000" value={s.brave_price_per_1000} min={0} max={1000} step={0.5}
             save={(v) => save({ brave_price_per_1000: v })} />
         </>
       )}
       {s.ai_search_engine === "searxng" && (
-        <TextField label="SearXNG address" value={s.searxng_url} placeholder="http://localhost:8080"
+        <TextField k="searxng_url" label="SearXNG address" value={s.searxng_url} placeholder="http://localhost:8080"
           note="Run it with Docker (see the README); its settings.yml must allow the json format." save={(v) => save({ searxng_url: v })} />
       )}
-      <Toggle label="Search the web by default" hint="Search the web starts ticked in the Ask AI box (and for questions typed in the top bar). Untick it for one question in the box."
+      <Toggle k="ai_search_default" label="Search the web by default" hint="Search the web starts ticked in the Ask AI box (and for questions typed in the top bar). Untick it for one question in the box."
         on={s.ai_search_default} set={(v) => save({ ai_search_default: v })} />
-      <NumberField label="Web results per question" value={s.ai_search_results} min={1} max={20} step={1} save={(v) => save({ ai_search_results: v })} />
-    </section>
+      <NumberField k="ai_search_results" label="Web results per question" value={s.ai_search_results} min={1} max={20} step={1} save={(v) => save({ ai_search_results: v })} />
+    </Sec>
+    </>
   );
 }
 
@@ -1126,13 +1105,13 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
   const [lo, hi] = lc10 ? [2017, 2025] : [1992, 2020];
   const years = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   return (
-    <section className="card" id="spotting">
-      <h2>Satellite</h2>
+    <>
+    <Sec id="spotting" title="Satellite">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         Map layers the app works out from the pictures (8 Land change, 9 Water gained and lost) and what your local AI spots in them (0 Spotted by AI).
         Scans only run when you start one on the <Link href="/spotting?tab=scans">Satellite page</Link>.
       </p>
-      <Field label="Land change from" hint="Esri: every year since 2017 at 10 m, sharp but flickers between years. ESA: every year 1992-2020 at 300 m, coarse but goes back further.">
+      <Field k="spot_change_source" label="Land change from" hint="Esri: every year since 2017 at 10 m, sharp but flickers between years. ESA: every year 1992-2020 at 300 m, coarse but goes back further.">
         <div className="seg" role="group" aria-label="Land change maps">
           {([["lc10", "Esri 10 m (2017-2025)"], ["lcyears", "ESA 300 m (1992-2020)"]] as const).map(([v, t]) => (
             <button key={v} className={(s.spot_change_source ?? "lc10") === v ? "on" : ""} aria-pressed={(s.spot_change_source ?? "lc10") === v}
@@ -1140,87 +1119,89 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
           ))}
         </div>
       </Field>
-      <Field label="Years compared" hint="A change counts only if it already held the year before the last year, so one-year flickers are left out.">
+      <Field k="spot_change_from" label="Years compared" hint="A change counts only if it already held the year before the last year, so one-year flickers are left out.">
         <span className="chips-row small">
           <select value={s.spot_change_from} onChange={(e) => save({ spot_change_from: +e.target.value })} aria-label="First year">{years.slice(0, -1).map((y) => <option key={y}>{y}</option>)}</select>
           to <select value={s.spot_change_to} onChange={(e) => save({ spot_change_to: +e.target.value })} aria-label="Last year">{years.filter((y) => y > s.spot_change_from).map((y) => <option key={y}>{y}</option>)}</select>
         </span>
       </Field>
-      <Field label="Water layer shows" hint="Only changes: water gained, lost or turned seasonal. Also water that stayed: every lake and river, pale.">
+      <Field k="spot_water_show" label="Water layer shows" hint="Only changes: water gained, lost or turned seasonal. Also water that stayed: every lake and river, pale.">
         <div className="seg" role="group" aria-label="Water layer">
           {([["changes", "Only changes"], ["all", "Also water that stayed"]] as const).map(([v, t]) => (
             <button key={v} className={(s.spot_water_show ?? "changes") === v ? "on" : ""} aria-pressed={(s.spot_water_show ?? "changes") === v} onClick={() => save({ spot_water_show: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <Field label="Model for What is here?" hint={vm?.error ?? "Your models that can see pictures. Bigger ones describe better but answer more slowly."}>
+      <Field k="spot_ask_model" label="Model for What is here?" hint={vm?.error ?? "Your models that can see pictures. Bigger ones describe better but answer more slowly."}>
         <select value={s.spot_ask_model} onChange={(e) => save({ spot_ask_model: e.target.value })} aria-label="Model for What is here">
           <option value="">Biggest{vm?.models.length ? ` (${names[names.length - 1]})` : ""}</option>
           {names.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </Field>
-      <Field label="Model for area scans" hint="A scan asks about thousands of squares, so a small fast model is the usual pick; a scan can also pick its own.">
+      <Field k="spot_scan_model" label="Model for area scans" hint="A scan asks about thousands of squares, so a small fast model is the usual pick; a scan can also pick its own.">
         <select value={s.spot_scan_model} onChange={(e) => save({ spot_scan_model: e.target.value })} aria-label="Model for area scans">
           <option value="">Smallest{vm?.models.length ? ` (${names[0]})` : ""}</option>
           {names.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </Field>
-      <NumberField label="Spotted by AI shows" value={s.spot_min_sure} min={0} max={1} step={0.05}
+      <NumberField k="spot_min_sure" label="Spotted by AI shows" value={s.spot_min_sure} min={0} max={1} step={0.05}
         note="What the model was at least this sure of (0 to 1). Lower shows more, with more mistakes; finds you mark right always show, finds you mark wrong never do."
         save={(v) => save({ spot_min_sure: v })} />
-      <h3>Satellite watches</h3>
+      </Sec>
+      <Sec id="sat-watches" title="Satellite watches">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         Satellite &gt; Dark ships, Disasters and events, New buildings and bare ground and My fields, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks,
         Í Disasters and events, Ï Possible new buildings, Ð Watched fields, Ò Forest alerts, Ó Tree cover lost and Ô Solar farms and wind turbines.
         Everything they show is a possible find with how sure it is and why, never a verdict.
       </p>
-      <Toggle label="Dark ship watches" hint="Radar ship spots from Global Fishing Watch (needs the free GFW_API_TOKEN), checked against the ships this app saved, and ships that went silent at sea. Off: both layers and the Dark ships tab stay empty."
+      <Toggle k="watch_dark_ships" label="Dark ship watches" hint="Radar ship spots from Global Fishing Watch (needs the free GFW_API_TOKEN), checked against the ships this app saved, and ships that went silent at sea. Off: both layers and the Dark ships tab stay empty."
         on={s.watch_dark_ships} set={(v) => save({ watch_dark_ships: v })} />
-      <Toggle label="Optical ship spots too" hint="Also Sentinel-2 optical spots: smaller, wooden and fibreglass boats radar misses, but only in daylight and clear sky. A second report to Global Fishing Watch per area."
+      <Toggle k="watch_optical_ships" label="Optical ship spots too" hint="Also Sentinel-2 optical spots: smaller, wooden and fibreglass boats radar misses, but only in daylight and clear sky. A second report to Global Fishing Watch per area."
         on={s.watch_optical_ships} set={(v) => save({ watch_optical_ships: v })} />
-      <NumberField label="Gone silent after" unit="hours" value={s.watch_dark_hours} min={2} max={168} step={1}
+      <NumberField k="watch_dark_hours" label="Gone silent after" unit="hours" value={s.watch_dark_hours} min={2} max={168} step={1}
         note="A moving ship heard nothing from for this long counts as gone silent. Shorter finds more, most of them receiver gaps." save={(v) => save({ watch_dark_hours: v })} />
-      <NumberField label="Away from ports by" unit="km" value={s.watch_dark_port_km} min={1} max={500} step={1}
+      <NumberField k="watch_dark_port_km" label="Away from ports by" unit="km" value={s.watch_dark_port_km} min={1} max={500} step={1}
         note="Ships last heard closer than this to a port are left out (they are usually berthed or at anchor)." save={(v) => save({ watch_dark_port_km: v })} />
-      <Toggle label="Disasters and events" hint="GDACS orange and red alerts and Copernicus EMS emergency maps, with before and after pictures. Off: the Events tab and layer stay empty."
+      <Toggle k="watch_disasters" label="Disasters and events" hint="GDACS orange and red alerts and Copernicus EMS emergency maps, with before and after pictures. Off: the Events tab and layer stay empty."
         on={s.watch_disasters} set={(v) => save({ watch_disasters: v })} />
-      <Toggle label="Oil slicks" hint="Possible slicks found in radar pictures by SkyTruth Cerulean. Off: the layer stays empty."
+      <Toggle k="watch_slicks" label="Oil slicks" hint="Possible slicks found in radar pictures by SkyTruth Cerulean. Off: the layer stays empty."
         on={s.watch_slicks} set={(v) => save({ watch_slicks: v })} />
-      <Toggle label="Are the plants running" hint="Once a day, NASA FIRMS's hot spots (no key) are matched against the refineries, LNG terminals and coal, gas and oil power plants of 300 MW or more on the map. After a few weeks each plant has a usual share of hot days, and a plant that goes quiet, or shows heat for the first time, becomes a find. Off: nothing is read."
+      <Toggle k="watch_plant_heat" label="Are the plants running" hint="Once a day, NASA FIRMS's hot spots (no key) are matched against the refineries, LNG terminals and coal, gas and oil power plants of 300 MW or more on the map. After a few weeks each plant has a usual share of hot days, and a plant that goes quiet, or shows heat for the first time, becomes a find. Off: nothing is read."
         on={s.watch_plant_heat} set={(v) => save({ watch_plant_heat: v })} />
-      <Toggle label="Ships meeting at sea" hint="Global Fishing Watch's encounters (two ships side by side far from port) and loitering (ships waiting about) around New Zealand, your places and the busiest ship-to-ship transfer spots, read twice a day (needs the free GFW_API_TOKEN). Off: nothing is read and the Meetings tab only answers when you ask."
+      <Toggle k="watch_meetings" label="Ships meeting at sea" hint="Global Fishing Watch's encounters (two ships side by side far from port) and loitering (ships waiting about) around New Zealand, your places and the busiest ship-to-ship transfer spots, read twice a day (needs the free GFW_API_TOKEN). Off: nothing is read and the Meetings tab only answers when you ask."
         on={s.watch_meetings} set={(v) => save({ watch_meetings: v })} />
-      <Toggle label="Night lights" hint="NASA Black Marble (needs the free EARTHDATA_TOKEN): New Zealand's main cities and your places, this month against the same month a year before, and disasters night by night (lights going out). A few tiles of 10 to 60 MB a month, read and thrown away. Off: nothing is read."
+      <Toggle k="watch_night_lights" label="Night lights" hint="NASA Black Marble (needs the free EARTHDATA_TOKEN): New Zealand's main cities and your places, this month against the same month a year before, and disasters night by night (lights going out). A few tiles of 10 to 60 MB a month, read and thrown away. Off: nothing is read."
         on={s.watch_night_lights} set={(v) => save({ watch_night_lights: v })} />
-      <Toggle label="Crop health by province" hint="NOAA's Vegetation Health Index (no key), weekly, for every province of the main growers of wheat, maize, rice and soybeans and New Zealand's farm land, about 600 small requests a second apart once a week. Off: nothing is read."
+      <Toggle k="watch_crop_health" label="Crop health by province" hint="NOAA's Vegetation Health Index (no key), weekly, for every province of the main growers of wheat, maize, rice and soybeans and New Zealand's farm land, about 600 small requests a second apart once a week. Off: nothing is read."
         on={s.watch_crop_health} set={(v) => save({ watch_crop_health: v })} />
-      <Toggle label="Mine activity" hint="While the app runs, reads the bare ground in and around the biggest mines, New Zealand's and those in your places from Esri's yearly 10 m land cover since 2017, two mines every half hour, and says which are growing or shrinking (Satellite > Flares and mines). Needs the mines loaded (Mines, below). Off: not read."
+      <Toggle k="watch_mines" label="Mine activity" hint="While the app runs, reads the bare ground in and around the biggest mines, New Zealand's and those in your places from Esri's yearly 10 m land cover since 2017, two mines every half hour, and says which are growing or shrinking (Satellite > Flares and mines). Needs the mines loaded (Mines, below). Off: not read."
         on={s.watch_mines} set={(v) => save({ watch_mines: v })} />
-      <Toggle label="Buildings and land" hint="Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites), worked out from Esri's yearly 10 m land cover maps for the areas you look at. Off: the tab and layer stay empty."
+      <Toggle k="watch_buildings" label="Buildings and land" hint="Possible new buildings, buildings gone and new bare ground (mines, quarries, building sites), worked out from Esri's yearly 10 m land cover maps for the areas you look at. Off: the tab and layer stay empty."
         on={s.watch_buildings} set={(v) => save({ watch_buildings: v })} />
-      <Toggle label="NZ building counts from LINZ" hint="Buildings in LINZ's outlines per district, counted when you press Count now (needs a free LINZ_DATA_API_KEY). Off: the table is hidden."
+      <Toggle k="watch_linz_outlines" label="NZ building counts from LINZ" hint="Buildings in LINZ's outlines per district, counted when you press Count now (needs a free LINZ_DATA_API_KEY). Off: the table is hidden."
         on={s.watch_linz_outlines} set={(v) => save({ watch_linz_outlines: v })} />
-      <Toggle label="Field watch" hint="Greenness of the fields you add, from every clear Sentinel-2 picture (Planetary Computer, no key), read again every few days while the app runs. Off: nothing is read and the tab is empty."
+      <Toggle k="watch_fields" label="Field watch" hint="Greenness of the fields you add, from every clear Sentinel-2 picture (Planetary Computer, no key), read again every few days while the app runs. Off: nothing is read and the tab is empty."
         on={s.watch_fields} set={(v) => save({ watch_fields: v })} />
-      <NumberField label="Fields at most" unit="fields" value={s.watch_fields_max} min={1} max={200} step={1}
+      <NumberField k="watch_fields_max" label="Fields at most" unit="fields" value={s.watch_fields_max} min={1} max={200} step={1}
         note="Each field reads about 200 pictures the first time (a few minutes), then only new ones." save={(v) => save({ watch_fields_max: v })} />
-      <NumberField label="Read fields again every" unit="days" value={s.watch_fields_days} min={1} max={60} step={1}
+      <NumberField k="watch_fields_days" label="Read fields again every" unit="days" value={s.watch_fields_days} min={1} max={60} step={1}
         note="Sentinel-2 passes every 2 to 5 days; reading more often finds nothing new." save={(v) => save({ watch_fields_days: v })} />
-      <NumberField label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}
+      <NumberField k="worth_a_look_count" label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}
         note="The best few new finds from every watch, at most two from one watch. 0 switches the card off. How loud each watch is follows your checks (Satellite > Farming regions and checks)." save={(v) => save({ worth_a_look_count: v })} />
-      <Toggle label="Region signals" hint="12 sample fields in each of 8 NZ farming regions and 4 overseas, read once a week from Sentinel-2 (Planetary Computer), rolled into one greener or browner than usual line per region and checked against rain and soil moisture (Open-Meteo, no key). The first reading takes several hours in the background. Off: nothing is read and the Regions tab is empty."
+      <Toggle k="watch_regions" label="Region signals" hint="12 sample fields in each of 8 NZ farming regions and 4 overseas, read once a week from Sentinel-2 (Planetary Computer), rolled into one greener or browner than usual line per region and checked against rain and soil moisture (Open-Meteo, no key). The first reading takes several hours in the background. Off: nothing is read and the Regions tab is empty."
         on={s.watch_regions} set={(v) => save({ watch_regions: v })} />
-      <Toggle label="Homes consented check" hint="Built-up land added in 10 NZ growth areas against new homes consented in the district (Stats NZ's monthly download, about 25 MB, no key). Off: not downloaded, and the check is empty."
+      <Toggle k="watch_consents" label="Homes consented check" hint="Built-up land added in 10 NZ growth areas against new homes consented in the district (Stats NZ's monthly download, about 25 MB, no key). Off: not downloaded, and the check is empty."
         on={s.watch_consents} set={(v) => save({ watch_consents: v })} />
-      <Toggle label="Forest loss layers" hint="Map layers Ò (plant loss alerts, last 90 days) and Ó (tree cover lost each year), drawn from Global Forest Watch's map tiles. Off: both layers stay empty."
+      <Toggle k="watch_forest_alerts" label="Forest loss layers" hint="Map layers Ò (plant loss alerts, last 90 days) and Ó (tree cover lost each year), drawn from Global Forest Watch's map tiles. Off: both layers stay empty."
         on={s.watch_forest_alerts} set={(v) => save({ watch_forest_alerts: v })} />
-      <Toggle label="Solar farms and wind turbines" hint="A refresh reads Global Renewables Watch (about 450 MB, twice a year): every commercial solar farm and onshore wind turbine found in satellite pictures since 2017, for map layer Ô and two figures per country. Off: not read."
+      <Toggle k="renewables_fetch" label="Solar farms and wind turbines" hint="A refresh reads Global Renewables Watch (about 450 MB, twice a year): every commercial solar farm and onshore wind turbine found in satellite pictures since 2017, for map layer Ô and two figures per country. Off: not read."
         on={s.renewables_fetch} set={(v) => save({ renewables_fetch: v })} />
-      <Toggle label="Gas flares" hint="A refresh reads the World Bank's Global Gas Flaring Tracker (two Excel files, a few times a year): every flare the VIIRS satellites see, for map layer Ø, and gas flared and flaring intensity by country. Off: not read."
+      <Toggle k="flaring_fetch" label="Gas flares" hint="A refresh reads the World Bank's Global Gas Flaring Tracker (two Excel files, a few times a year): every flare the VIIRS satellites see, for map layer Ø, and gas flared and flaring intensity by country. Off: not read."
         on={s.flaring_fetch} set={(v) => save({ flaring_fetch: v })} />
-      <Toggle label="Mines" hint="A refresh reads the mining polygons once a year (about 100 MB): 45,000 mines outlined from satellite pictures, for map layer Ù, the land used by mines per country, and Mine activity. Off: not read, and Mine activity has nothing to watch."
+      <Toggle k="mines_fetch" label="Mines" hint="A refresh reads the mining polygons once a year (about 100 MB): 45,000 mines outlined from satellite pictures, for map layer Ù, the land used by mines per country, and Mine activity. Off: not read, and Mine activity has nothing to watch."
         on={s.mines_fetch} set={(v) => save({ mines_fetch: v })} />
-    </section>
+    </Sec>
+    </>
   );
 }
 
@@ -1230,20 +1211,19 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
   const flip = (letter: string, on: boolean) =>
     save({ map_open_layers: LAYER_TEXT.map(([l]) => l).filter((l) => (l === letter ? on : s.map_open_layers.includes(l))).join("") });
   return (
-    <section className="card" id="briefing">
-      <h2>Briefing and the map&apos;s events</h2>
-      <Field label="The app opens on" hint={START_PAGES.find(([id]) => id === s.start_page)?.[2]}>
+    <Sec id="briefing" title="Briefing and the map&apos;s events">
+      <Field k="start_page" label="The app opens on" hint={START_PAGES.find(([id]) => id === s.start_page)?.[2]}>
         <div className="seg" role="group" aria-label="The app opens on">
           {START_PAGES.map(([id, label]) => (
             <button key={id} className={s.start_page === id ? "on" : ""} aria-pressed={s.start_page === id} onClick={() => save({ start_page: id })}>{label}</button>
           ))}
         </div>
       </Field>
-      <NumberField label="Happening looks back" unit="days" value={s.briefing_days} min={1} max={90} step={1}
+      <NumberField k="briefing_days" label="Happening looks back" unit="days" value={s.briefing_days} min={1} max={90} step={1}
         note="The Briefing's first lane: CrisisWatch's month, news with a watch word, events and top news from this many days." save={(v) => save({ briefing_days: v })} />
-      <Toggle label="Keep a weekly digest" hint="Briefing > Week: each Monday-to-Sunday week is made on the first visit after it ends and kept, so it reads the same later. Off: weeks are still shown, worked out each time, and nothing is kept (past weeks then show what the app holds now, not what it held then)."
+      <Toggle k="digest_on" label="Keep a weekly digest" hint="Briefing > Week: each Monday-to-Sunday week is made on the first visit after it ends and kept, so it reads the same later. Off: weeks are still shown, worked out each time, and nothing is kept (past weeks then show what the app holds now, not what it held then)."
         on={s.digest_on} set={(v) => save({ digest_on: v })} />
-      <Field label="Remember the map" hint={{
+      <Field k="map_remember" label="Remember the map" hint={{
         always: "The Map link opens the map as you left it (panels, layers, years, pins, zoom and position), even after the app or browser was closed. Layouts > Start again gives a fresh map. Breaks: the opening layers below only apply after Start again.",
         visit: "As you left it while this browser stays open; a new browser window opens a fresh map with the layers below.",
         off: "Every visit to the Map link opens a fresh map with the layers below; what you had set up is lost when you leave (save it under Layouts to keep it).",
@@ -1254,13 +1234,13 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
           ))}
         </div>
       </Field>
-      <Field label="Layers the opening map turns on" hint="Only a fresh map (first visit, Start again, or Remember the map off); layouts and links keep their own layers. None ticked: a plain map.">
+      <Field k="map_open_layers" label="Layers the opening map turns on" hint="Only a fresh map (first visit, Start again, or Remember the map off); layouts and links keep their own layers. None ticked: a plain map.">
         <div>{LAYER_TEXT.map(([l, label]) => (
           <label key={l} style={{ marginRight: 10, whiteSpace: "nowrap" }}>
             <input type="checkbox" checked={s.map_open_layers.includes(l)} onChange={(e) => flip(l, e.target.checked)} /> {label}
           </label>))}</div>
       </Field>
-      <Field label="Default time window" hint="For events, news, earthquakes and storms on the map; each map can change it in its Layers panel.">
+      <Field k="map_window" label="Default time window" hint="For events, news, earthquakes and storms on the map; each map can change it in its Layers panel.">
         <div className="seg" role="group" aria-label="Default time window">
           {(["7d", "30d", "90d", "1y"] as const).map((w) => (
             <button key={w} className={s.map_window === w ? "on" : ""} aria-pressed={s.map_window === w} onClick={() => save({ map_window: w })}>
@@ -1274,22 +1254,22 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         <textarea value={words} rows={3} style={{ width: "min(520px, 100%)" }} aria-label="News watch words"
           onChange={(e) => setWords(e.target.value)} onBlur={() => save({ news_watch_words: words })} />
       </Field>
-      <NumberField label="Outlets before it shows" unit="outlets" value={s.news_watch_outlets} min={1} max={5} step={1}
+      <NumberField k="news_watch_outlets" label="Outlets before it shows" unit="outlets" value={s.news_watch_outlets} min={1} max={5} step={1}
         note="1 shows a story as soon as one outlet has it. More waits for others to report it too: fewer false alarms, but slower, and stories from one outlet never show."
         save={(v) => save({ news_watch_outlets: v })} />
-      <Toggle label="Read article pages for pictures" hint="Opening a news item on the map reads that one article's page once (and keeps it) for the picture and summary it offers link previews. Off: the news panel shows only what the feeds gave, so items from Wikipedia and some feeds have no picture and a short summary."
+      <Toggle k="news_previews" label="Read article pages for pictures" hint="Opening a news item on the map reads that one article's page once (and keeps it) for the picture and summary it offers link previews. Off: the news panel shows only what the feeds gave, so items from Wikipedia and some feeds have no picture and a short summary."
         on={s.news_previews} set={(v) => save({ news_previews: v })} />
       <p className="caption">News is fetched when the Briefing or Discover &gt; News is opened (Settings &gt; Discover: sources and how often).</p>
-    </section>
+    </Sec>
   );
 }
 
-function TextField({ label, value, placeholder, note, save }: { label: string; value: string; placeholder?: string; note?: string; save: (v: string) => void }) {
+function TextField({ k, label, value, placeholder, note, save }: { k?: string; label: string; value: string; placeholder?: string; note?: string; save: (v: string) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const commit = () => { if (text.trim() !== value) save(text.trim()); };
   return (
-    <Field label={label} hint={note}>
+    <Field k={k} label={label} hint={note}>
       <input type="text" value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()} aria-label={label} style={{ width: 260 }} />
     </Field>
@@ -1316,28 +1296,27 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
   };
   const times = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
   return (
-    <section className="card" id="looking-after">
-      <h2>Looking after the data</h2>
+    <Sec id="looking-after" title="Looking after the data">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         The <Link href="/todo">To do</Link> page lists what needs you; <Link href="/data">Data status</Link> has every source and can switch sources off.
       </p>
       <h3>Inbox</h3>
-      <Toggle label="Also look in my Downloads folder"
+      <Toggle k="inbox_downloads" label="Also look in my Downloads folder"
         hint="Files downloaded in the last days whose source the app is sure of (by name, a file like it loaded before, or the site it came from) are copied into that source's folder and loaded. Downloads itself is never changed. Off: only the var\inbox folder is read, so you move files there yourself."
         on={s.inbox_downloads} set={(v) => save({ inbox_downloads: v })} />
-      <NumberField label="Days back to look in Downloads" unit="days" value={s.inbox_downloads_days} min={1} max={365} step={1} save={(v) => save({ inbox_downloads_days: v })} />
-      <TextField label="Downloads folder" value={s.inbox_downloads_folder} placeholder="Your own Downloads folder" note="Leave blank unless your browser saves somewhere else."
+      <NumberField k="inbox_downloads_days" label="Days back to look in Downloads" unit="days" value={s.inbox_downloads_days} min={1} max={365} step={1} save={(v) => save({ inbox_downloads_days: v })} />
+      <TextField k="inbox_downloads_folder" label="Downloads folder" value={s.inbox_downloads_folder} placeholder="Your own Downloads folder" note="Leave blank unless your browser saves somewhere else."
         save={(v) => save({ inbox_downloads_folder: v })} />
       <h3>Rebuilding</h3>
-      <Toggle label="Reuse what has not changed"
+      <Toggle k="build_reuse" label="Reuse what has not changed"
         hint="A refresh that brought in nothing new leaves the warehouse as it is instead of building it again, and a build reuses the slow steps whose inputs are the same as last time (the hospital merge, each map layer's dots by country, port pressure). Off: every refresh rebuilds everything from scratch, which takes longer but nothing else changes. Run worldmodel-data build --force to rebuild once."
         on={s.build_reuse} set={(v) => save({ build_reuse: v })} />
       <h3>Scheduled refresh</h3>
-      <Toggle label="Refresh by itself"
+      <Toggle k="schedule_on" label="Refresh by itself"
         hint={u?.schedule.available === false ? "Only on Windows: a Windows scheduled task runs refresh.bat." :
           "A Windows scheduled task runs refresh.bat while you are signed in; the Briefing shows what came in. Off: nothing is fetched until you run refresh.bat or press Refresh."}
         on={s.schedule_on} set={(v) => schedule({ on: v })} />
-      <Field label="When" hint={u?.schedule.exists ? `Windows has it${u.schedule.next_run ? `; next run ${u.schedule.next_run}` : ""}.` : "Not set up in Windows."}>
+      <Field k="schedule_often" label="When" hint={u?.schedule.exists ? `Windows has it${u.schedule.next_run ? `; next run ${u.schedule.next_run}` : ""}.` : "Not set up in Windows."}>
         <select value={s.schedule_often} onChange={(e) => schedule({ often: e.target.value })} aria-label="How often">
           <option value="weekly">Weekly</option><option value="daily">Every night</option></select>
         {s.schedule_often === "weekly" && <select value={s.schedule_day} onChange={(e) => schedule({ day: e.target.value })} aria-label="Day">
@@ -1346,7 +1325,7 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
           {times.map((t) => <option key={t} value={t}>{t}</option>)}</select>
       </Field>
       {note && <p className="small muted">{note}</p>}
-      <NumberField label="Check download addresses every" unit="days" value={s.address_check_days} min={0} max={90} step={1}
+      <NumberField k="address_check_days" label="Check download addresses every" unit="days" value={s.address_check_days} min={0} max={90} step={1}
         note="A refresh asks whether the files of sources not due that day are still where they were (one small request each), so a moved file shows on Data status before its source is next fetched. 0: never."
         save={(v) => save({ address_check_days: v })} />
       <h3>Backups</h3>
@@ -1354,38 +1333,34 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
         A backup holds what only you can replace: the files you saved by hand (var\manual), your settings, predictions, highlights and
         layouts (var\user) and the names of your keys (.env). Downloads and builds are left out; a refresh makes them again.
       </p>
-      <Toggle label="Back up when update.bat runs" hint="Once a day at most, before the update rebuilds anything. Off: only when you press Back up now."
+      <Toggle k="backup_on_update" label="Back up when update.bat runs" hint="Once a day at most, before the update rebuilds anything. Off: only when you press Back up now."
         on={s.backup_on_update} set={(v) => save({ backup_on_update: v })} />
-      <TextField label="Backup folder" value={s.backup_folder} placeholder={u?.backup_folder ?? "worldmodel-backups beside the worldmodel folder"}
+      <TextField k="backup_folder" label="Backup folder" value={s.backup_folder} placeholder={u?.backup_folder ?? "worldmodel-backups beside the worldmodel folder"}
         note={u ? `Now: ${u.backup_folder}` : undefined} save={(v) => save({ backup_folder: v })} />
       <div id="keep-backups" />
-      <NumberField label="Backups kept" unit="" value={s.backup_keep} min={1} max={100} step={1}
+      <NumberField k="backup_keep" label="Backups kept" unit="" value={s.backup_keep} min={1} max={100} step={1}
         note="Older backups the app made (worldmodel-backup-*.zip) are removed; nothing else in the folder is touched." save={(v) => save({ backup_keep: v })} />
-      <Toggle label="Put the keys themselves in backups"
+      <Toggle k="backup_keys" label="Put the keys themselves in backups"
         hint="Off: a backup lists which keys were set (.env.names) so you can type them in again after a restore. On: the whole .env goes in, keys and the ACLED password in plain text, as the zips are not encrypted; keep the backup folder private."
         on={s.backup_keys} set={(v) => save({ backup_keys: v })} />
-      <NumberField label="Leave out files bigger than" unit="MB" value={s.backup_big_mb} min={0} max={100000} step={50}
+      <NumberField k="backup_big_mb" label="Leave out files bigger than" unit="MB" value={s.backup_big_mb} min={0} max={100000} step={50}
         note="Big downloads (trade or map files) the site can give again; 0 keeps everything." save={(v) => save({ backup_big_mb: v })} />
       <Field label="Back up now" hint={u?.backups[0] ? `Last: ${u.backups[0].name} (${(u.backups[0].bytes / 1024 ** 2).toFixed(1)} MB); ${u.backups.length} kept.` : "No backup yet."}>
         <button disabled={!!job?.running} onClick={() => start("backup")}>{job?.running && job.kind === "backup" ? "Backing up…" : "Back up now"}</button>
       </Field>
       {job?.kind === "backup" && !job.running && job.lines.length > 0 && <p className="small muted">{job.lines.slice(-3).join(" ")}</p>}
-    </section>
+    </Sec>
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="field">
-      <div><div className="field-label">{label}</div>{hint && <div className="small muted">{hint}</div>}</div>
-      <div className="field-control">{children}</div>
-    </div>
-  );
+// One setting row (see SettingRow): k is the setting's key, for its link, the changed mark and Find.
+function Field({ k, label, hint, off, children }: { k?: string; label: string; hint?: string; off?: boolean; children: React.ReactNode }) {
+  return <SettingRow k={k} label={label} hint={hint} off={off}>{children}</SettingRow>;
 }
 
-function Toggle({ label, hint, on, set }: { label: string; hint?: string; on: boolean; set: (v: boolean) => void }) {
+function Toggle({ k, label, hint, on, set }: { k?: string; label: string; hint?: string; on: boolean; set: (v: boolean) => void }) {
   return (
-    <Field label={label} hint={hint}>
+    <Field k={k} label={label} hint={hint} off={!on}>
       <label className="switch">
         <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} aria-label={label} />
         <span>{on ? "On" : "Off"}</span>
@@ -1395,8 +1370,8 @@ function Toggle({ label, hint, on, set }: { label: string; hint?: string; on: bo
 }
 
 // A number that saves when you leave the box or press Enter, held to its range.
-function NumberField({ label, unit, value, min, max, step, note, save }: {
-  label: string; unit?: string; value: number; min: number; max: number; step: number; note?: string; save: (v: number) => void;
+function NumberField({ k, label, unit, value, min, max, step, note, save }: {
+  k?: string; label: string; unit?: string; value: number; min: number; max: number; step: number; note?: string; save: (v: number) => void;
 }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
@@ -1408,7 +1383,7 @@ function NumberField({ label, unit, value, min, max, step, note, save }: {
     if (held !== value) save(held);
   };
   return (
-    <Field label={label} hint={note}>
+    <Field k={k} label={label} hint={note}>
       <input type="number" value={text} min={min} max={max} step={step} onChange={(e) => setText(e.target.value)}
         onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} aria-label={label} />
       {unit && <span className="muted"> {unit}</span>}
@@ -1478,76 +1453,76 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
   };
   const maxz = area.set === "night" ? 8 : area.set === "lcyears" ? 9 : area.set === "aerial" ? s.sharp_save_maxzoom : 14;
   return (
-    <section className="card" id="maps">
-      <h2>Maps: relief, satellite and night lights</h2>
+    <>
+    <Sec id="maps" title="Maps: relief, satellite and night lights">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         A picture under the country colours, picked here or in any map&apos;s Layers panel (Background). Shaded relief comes from AWS Terrain Tiles
         (land heights and sea depths), the satellite picture is Sentinel-2 cloudless by EOX, and night lights are NASA&apos;s Black Marble.
       </p>
-      <Field label="Background">
+      <Field k="map_look" label="Background">
         <div className="seg" role="group" aria-label="Background">
           {([["plain", "Plain"], ["relief", "Shaded relief"], ["satellite", "Satellite (10 m)"], ["sharp", "Satellite (sharp)"], ["night", "Night lights"]] as const).map(([v, t]) => (
             <button key={v} className={s.map_look === v ? "on" : ""} aria-pressed={s.map_look === v} onClick={() => save({ map_look: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <Field label="Satellite (sharp) outside New Zealand" hint="In New Zealand the sharp background is LINZ's aerial photos (needs the free LINZ_BASEMAPS_API_KEY: Data status > Keys you can add). Elsewhere: Esri World Imagery, about 0.5 m, shown straight from Esri for looking only (its terms do not allow saving it or giving it to AI), or the 10 m Sentinel-2 picture.">
+      <Field k="sharp_outside_nz" label="Satellite (sharp) outside New Zealand" hint="In New Zealand the sharp background is LINZ's aerial photos (needs the free LINZ_BASEMAPS_API_KEY: Data status > Keys you can add). Elsewhere: Esri World Imagery, about 0.5 m, shown straight from Esri for looking only (its terms do not allow saving it or giving it to AI), or the 10 m Sentinel-2 picture.">
         <div className="seg" role="group" aria-label="Sharp pictures outside New Zealand">
           {([["esri", "Esri World Imagery"], ["eox", "Stay at 10 m"]] as const).map(([v, t]) => (
             <button key={v} className={s.sharp_outside_nz === v ? "on" : ""} aria-pressed={s.sharp_outside_nz === v} onClick={() => save({ sharp_outside_nz: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <NumberField label="Aerial photos saved to zoom" value={s.sharp_save_maxzoom} min={10} max={20} step={1} note="Saved copies of LINZ's photos (Save an area below) stop here; closer is read online. 15 is about 4 m a pixel in New Zealand; each zoom closer is four times the size (Christchurch at 15 is about 20 MB, at 18 about 1 GB, at 20 over 15 GB)." save={(v) => save({ sharp_save_maxzoom: v })} />
-      <Field label="Relief style" hint="Height colours: green lowlands to brown mountains and blue seas. Grey: shading only, quiet under strong colours.">
+      <NumberField k="sharp_save_maxzoom" label="Aerial photos saved to zoom" value={s.sharp_save_maxzoom} min={10} max={20} step={1} note="Saved copies of LINZ's photos (Save an area below) stop here; closer is read online. 15 is about 4 m a pixel in New Zealand; each zoom closer is four times the size (Christchurch at 15 is about 20 MB, at 18 about 1 GB, at 20 over 15 GB)." save={(v) => save({ sharp_save_maxzoom: v })} />
+      <Field k="relief_style" label="Relief style" hint="Height colours: green lowlands to brown mountains and blue seas. Grey: shading only, quiet under strong colours.">
         <div className="seg" role="group" aria-label="Relief style">
           {([["classic", "Height colours"], ["grey", "Grey"], ["satellite", "Over satellite"]] as const).map(([v, t]) => (
             <button key={v} className={s.relief_style === v ? "on" : ""} aria-pressed={s.relief_style === v} onClick={() => save({ relief_style: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <NumberField label="Hill shading" value={s.relief_shading} min={0} max={1} step={0.05} note="0 to 1; stronger makes mountains stand out more." save={(v) => save({ relief_shading: v })} />
-      <NumberField label="Country colours over a picture" value={s.map_colours_over} min={0} max={1} step={0.05} note="0 shows only the picture, 1 hides it. Countries without a figure are always left clear." save={(v) => save({ map_colours_over: v })} />
-      <Field label="Night lights of" hint="NASA made whole-year pictures for 2012 and 2016; last night's picture is the newest but shows clouds and moonlight.">
+      <NumberField k="relief_shading" label="Hill shading" value={s.relief_shading} min={0} max={1} step={0.05} note="0 to 1; stronger makes mountains stand out more." save={(v) => save({ relief_shading: v })} />
+      <NumberField k="map_colours_over" label="Country colours over a picture" value={s.map_colours_over} min={0} max={1} step={0.05} note="0 shows only the picture, 1 hides it. Countries without a figure are always left clear." save={(v) => save({ map_colours_over: v })} />
+      <Field k="night_year" label="Night lights of" hint="NASA made whole-year pictures for 2012 and 2016; last night's picture is the newest but shows clouds and moonlight.">
         <select value={s.night_year} onChange={(e) => save({ night_year: e.target.value as Settings["night_year"] })}>
           <option value="2016">2016</option><option value="2012">2012</option><option value="latest">Last night</option>
         </select>
       </Field>
-      <Toggle label="3D" hint="Tilts the map and raises the land (right-drag or Ctrl-drag to turn and tilt). Slower on older PCs. Off: flat maps." on={s.map_3d} set={(v) => save({ map_3d: v })} />
-      <NumberField label="Raise the land by" unit="times" value={s.map_3d_exaggeration} min={1} max={5} step={0.5} save={(v) => save({ map_3d_exaggeration: v })} />
-      <Toggle label="Borders on the plain map" hint="Country outlines on the world map when no figure is picked (None, plain map). Off: just the base map and the layers; outlines come back as soon as you pick a figure." on={s.plain_map_borders} set={(v) => save({ plain_map_borders: v })} />
-      <Toggle label="Globe" hint="Draws the world map as a globe you can drag to spin, with every layer, colour and background still on it (the globe button under the zoom buttons switches it too). Small maps on other pages stay flat. Off: the flat map." on={s.map_globe} set={(v) => save({ map_globe: v })} />
-      <Toggle label="Globe space look" hint="Dark sky round the globe with a blue glow, blue land and a dark sea, like a view from space. Countries with a figure keep their colours. Off: the page's own colours." on={s.globe_space} set={(v) => save({ globe_space: v })} />
-      <Toggle label="Globe grid lines" hint="Lines of latitude and longitude every 15 degrees on the globe, so you can see which way it is turned." on={s.globe_grid} set={(v) => save({ globe_grid: v })} />
-      <NumberField label="Spikes: tallest spike" unit="px" value={s.map_spike_height} min={30} max={400} step={10} note="Layers drawn as spikes (Layers panel: the Spikes switch beside a layer) stand up to this height; the biggest figure in view is always this tall, so heights compare with it." save={(v) => save({ map_spike_height: v })} />
-      <NumberField label="Spikes: width" unit="px" value={s.map_spike_width} min={2} max={24} step={1} note="How wide each spike is at its foot. Thinner spikes keep crowded places apart." save={(v) => save({ map_spike_width: v })} />
-      <Field label="Spikes: join nearby" hint="Fighting and fires: points this close add up into one spike, which keeps busy places tidy and builds them into ranges. Off: one spike for every point (slower with many).">
+      <Toggle k="map_3d" label="3D" hint="Tilts the map and raises the land (right-drag or Ctrl-drag to turn and tilt). Slower on older PCs. Off: flat maps." on={s.map_3d} set={(v) => save({ map_3d: v })} />
+      <NumberField k="map_3d_exaggeration" label="Raise the land by" unit="times" value={s.map_3d_exaggeration} min={1} max={5} step={0.5} save={(v) => save({ map_3d_exaggeration: v })} />
+      <Toggle k="plain_map_borders" label="Borders on the plain map" hint="Country outlines on the world map when no figure is picked (None, plain map). Off: just the base map and the layers; outlines come back as soon as you pick a figure." on={s.plain_map_borders} set={(v) => save({ plain_map_borders: v })} />
+      <Toggle k="map_globe" label="Globe" hint="Draws the world map as a globe you can drag to spin, with every layer, colour and background still on it (the globe button under the zoom buttons switches it too). Small maps on other pages stay flat. Off: the flat map." on={s.map_globe} set={(v) => save({ map_globe: v })} />
+      <Toggle k="globe_space" label="Globe space look" hint="Dark sky round the globe with a blue glow, blue land and a dark sea, like a view from space. Countries with a figure keep their colours. Off: the page's own colours." on={s.globe_space} set={(v) => save({ globe_space: v })} />
+      <Toggle k="globe_grid" label="Globe grid lines" hint="Lines of latitude and longitude every 15 degrees on the globe, so you can see which way it is turned." on={s.globe_grid} set={(v) => save({ globe_grid: v })} />
+      <NumberField k="map_spike_height" label="Spikes: tallest spike" unit="px" value={s.map_spike_height} min={30} max={400} step={10} note="Layers drawn as spikes (Layers panel: the Spikes switch beside a layer) stand up to this height; the biggest figure in view is always this tall, so heights compare with it." save={(v) => save({ map_spike_height: v })} />
+      <NumberField k="map_spike_width" label="Spikes: width" unit="px" value={s.map_spike_width} min={2} max={24} step={1} note="How wide each spike is at its foot. Thinner spikes keep crowded places apart." save={(v) => save({ map_spike_width: v })} />
+      <Field k="map_spike_join" label="Spikes: join nearby" hint="Fighting and fires: points this close add up into one spike, which keeps busy places tidy and builds them into ranges. Off: one spike for every point (slower with many).">
         <div className="seg" role="group" aria-label="Spikes: join nearby">
           {([["0", "Off"], ["1", "Within 1°"], ["2", "Within 2°"]] as const).map(([v, t]) => (
             <button key={v} className={s.map_spike_join === v ? "on" : ""} aria-pressed={s.map_spike_join === v} onClick={() => save({ map_spike_join: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <Field label="Spikes: height" hint="In proportion: twice the figure, twice as tall, so the biggest towers over the rest. Square root: small figures show better.">
+      <Field k="map_spike_scale" label="Spikes: height" hint="In proportion: twice the figure, twice as tall, so the biggest towers over the rest. Square root: small figures show better.">
         <div className="seg" role="group" aria-label="Spikes: height">
           {([["linear", "In proportion"], ["sqrt", "Square root"]] as const).map(([v, t]) => (
             <button key={v} className={s.map_spike_scale === v ? "on" : ""} aria-pressed={s.map_spike_scale === v} onClick={() => save({ map_spike_scale: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <Toggle label="Spikes: label the tallest" hint="Writes the tallest spike's figure over its tip (for example 387 deaths)." on={s.map_spike_label} set={(v) => save({ map_spike_label: v })} />
-      <Field label="Where the pictures come from" hint="Saved copies first: the map uses what is saved on this PC and fetches the rest online through the app (nothing extra is saved while you browse). Always online: straight from the sites, nothing read from this PC.">
+      <Toggle k="map_spike_label" label="Spikes: label the tallest" hint="Writes the tallest spike's figure over its tip (for example 387 deaths)." on={s.map_spike_label} set={(v) => save({ map_spike_label: v })} />
+      <Field k="map_tiles" label="Where the pictures come from" hint="Saved copies first: the map uses what is saved on this PC and fetches the rest online through the app (nothing extra is saved while you browse). Always online: straight from the sites, nothing read from this PC.">
         <div className="seg" role="group" aria-label="Picture source">
           {([["local_first", "Saved copies first"], ["online", "Always online"]] as const).map(([v, t]) => (
             <button key={v} className={s.map_tiles === v ? "on" : ""} aria-pressed={s.map_tiles === v} onClick={() => save({ map_tiles: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <Toggle label="Starter copies" hint={`Downloaded once in the background after the app starts: world relief to zoom 6, New Zealand's relief and satellite closer in, the whole world's satellite at overview zoom, 2016 night lights and land cover (the world at overview zoom, New Zealand closer in) (about ${st?.starter_size ?? "1 GB"}). Off: nothing is downloaded until you save an area below.`}
+      <Toggle k="map_tiles_starter" label="Starter copies" hint={`Downloaded once in the background after the app starts: world relief to zoom 6, New Zealand's relief and satellite closer in, the whole world's satellite at overview zoom, 2016 night lights and land cover (the world at overview zoom, New Zealand closer in) (about ${st?.starter_size ?? "1 GB"}). Off: nothing is downloaded until you save an area below.`}
         on={s.map_tiles_starter} set={(v) => save({ map_tiles_starter: v })} />
-      <Toggle label="Ready-made New Zealand land use" hint="The Land use in view table works out all of New Zealand once a month in the background (tens of thousands of the map's zoom 13 pieces, read and not kept), so New Zealand views answer in about a second. Off: every view is read piece by piece as you look, which takes longer for wide views."
+      <Toggle k="landuse_nz_ready" label="Ready-made New Zealand land use" hint="The Land use in view table works out all of New Zealand once a month in the background (tens of thousands of the map's zoom 13 pieces, read and not kept), so New Zealand views answer in about a second. Off: every view is read piece by piece as you look, which takes longer for wide views."
         on={s.landuse_nz_ready} set={(v) => save({ landuse_nz_ready: v })} />
-      <Field label="Yearly land cover maps" hint="ESA's land cover maps for the whole world to zoom 6, saved with the starter copies so the Land page's year slider is quick. Online only: each year is fetched as you look (slower, nothing stored). Esri's 10 m maps are always online unless you save an area below.">
+      <Field k="land_cover_years_keep" label="Yearly land cover maps" hint="ESA's land cover maps for the whole world to zoom 6, saved with the starter copies so the Land page's year slider is quick. Online only: each year is fetched as you look (slower, nothing stored). Esri's 10 m maps are always online unless you save an area below.">
         <div className="seg" role="group" aria-label="Yearly land cover maps">
           {([["every5", "Every 5 years (about 350 MB)"], ["every", "Every year (about 1.5 GB)"], ["none", "Online only"]] as const).map(([v, t]) => (
             <button key={v} className={s.land_cover_years_keep === v ? "on" : ""} aria-pressed={s.land_cover_years_keep === v} onClick={() => save({ land_cover_years_keep: v })}>{t}</button>
@@ -1556,7 +1531,8 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
       </Field>
       {st && !st.starter_done && <p className="small"><button onClick={() => post("starter").then(refresh)} disabled={st.job.state === "running"}>Download the starter copies now</button></p>}
 
-      <h3 style={{ marginBottom: 4 }}>Save an area</h3>
+      </Sec>
+      <Sec id="save-area" title="Save an area">
       <div className="chips-row" style={{ gap: 10, alignItems: "end" }}>
         <label className="small">Picture <select value={area.set} onChange={(e) => setArea({ ...area, set: e.target.value, country: e.target.value === "aerial" ? "Christchurch" : "NZL", maxzoom: Math.min(area.maxzoom, e.target.value === "night" ? 8 : 14) })}>
           <option value="relief">Relief</option><option value="aerial">Aerial photos (LINZ, New Zealand)</option><option value="satellite">Satellite</option><option value="night">Night lights</option><option value="landcover">Land cover</option>
@@ -1597,12 +1573,14 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
       )}
       <p className="caption">Saved pictures are kept in the data folder under basemap\tiles and count toward the map files limit ({st?.size ?? "nothing"} saved now).</p>
 
-      <h3 style={{ marginBottom: 4 }}>Map shapes and space</h3>
-      <Toggle label="Map shapes page" hint="True size (drag a country over another), the equal-area map and cartograms, worked out on this PC from the borders the app has. Off: the page is hidden from the menu." on={s.map_true_size} set={(v) => save({ map_true_size: v })} />
-      <Toggle label="Solar system downloads" hint="When the Solar system page first opens, and every 90 days: about 25,000 asteroids from JPL's Small-Body Database, the paths of about 20 spacecraft from JPL Horizons and the sizes of all known moons from JPL, one request every two seconds (about 15 MB kept). Off: the planets, fact cards and the built-in list of named moons still show; no asteroids, mission paths or unnamed moons." on={s.space_fetch} set={(v) => save({ space_fetch: v })} />
-      <Toggle label="Asteroid values" hint="Asterank's guessed dollar values for about 1,000 asteroids, shown as a separate layer. They rest on rough guesses about what each asteroid is made of. Off: no values are fetched or shown." on={s.space_values} set={(v) => save({ space_values: v })} />
-      <Toggle label="Close approaches in orbit" hint="Reads CelesTrak SOCRATES' list of every close approach (within 5 km) in the next 7 days at most once a day (about 20 MB, not kept), keeping a summary, the 40 closest and riskiest, and one line a day so the Earth orbit tab can say whether a week is busier than usual. Off: the Earth orbit tab has no close approaches table or signal; everything else on it still shows." on={s.orbit_approaches} set={(v) => save({ orbit_approaches: v })} />
-    </section>
+      </Sec>
+      <Sec id="shapes" title="Map shapes and space">
+      <Toggle k="map_true_size" label="Map shapes page" hint="True size (drag a country over another), the equal-area map and cartograms, worked out on this PC from the borders the app has. Off: the page is hidden from the menu." on={s.map_true_size} set={(v) => save({ map_true_size: v })} />
+      <Toggle k="space_fetch" label="Solar system downloads" hint="When the Solar system page first opens, and every 90 days: about 25,000 asteroids from JPL's Small-Body Database, the paths of about 20 spacecraft from JPL Horizons and the sizes of all known moons from JPL, one request every two seconds (about 15 MB kept). Off: the planets, fact cards and the built-in list of named moons still show; no asteroids, mission paths or unnamed moons." on={s.space_fetch} set={(v) => save({ space_fetch: v })} />
+      <Toggle k="space_values" label="Asteroid values" hint="Asterank's guessed dollar values for about 1,000 asteroids, shown as a separate layer. They rest on rough guesses about what each asteroid is made of. Off: no values are fetched or shown." on={s.space_values} set={(v) => save({ space_values: v })} />
+      <Toggle k="orbit_approaches" label="Close approaches in orbit" hint="Reads CelesTrak SOCRATES' list of every close approach (within 5 km) in the next 7 days at most once a day (about 20 MB, not kept), keeping a summary, the 40 closest and riskiest, and one line a day so the Earth orbit tab can say whether a week is busier than usual. Off: the Earth orbit tab has no close approaches table or signal; everything else on it still shows." on={s.orbit_approaches} set={(v) => save({ orbit_approaches: v })} />
+    </Sec>
+    </>
   );
 }
 
@@ -1644,20 +1622,19 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
   const job = st?.job;
   const have = st?.files ?? [];
   return (
-    <section className="card">
-      <h2>Map detail</h2>
+    <Sec id="map-detail" title="Map detail">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         Water, roads, rail, buildings and place names under the country colours. They show faintly at world view and
         more as you zoom in, while the colours fade.
       </p>
-      <Field label="World maps open centred on" hint="You can also drag a map round the globe as far as you like; it wraps.">
+      <Field k="map_centre" label="World maps open centred on" hint="You can also drag a map round the globe as far as you like; it wraps.">
         <div className="seg" role="group" aria-label="Map centre">
           {([["pacific", "The Pacific (New Zealand near the middle)"], ["atlantic", "The Atlantic (Europe and Africa)"]] as const).map(([v, t]) => (
             <button key={v} className={s.map_centre === v ? "on" : ""} aria-pressed={s.map_centre === v} onClick={() => save({ map_centre: v })}>{t}</button>
           ))}
         </div>
       </Field>
-      <Field label="Where the detail comes from">
+      <Field k="base_map" label="Where the detail comes from">
         <div className="seg" role="group" aria-label="Map detail">
           {([["online", "Online (OpenFreeMap)"], ["local", "Map files on this PC"], ["plain", "None (country shapes only)"]] as const).map(([v, t]) => (
             <button key={v} className={s.base_map === v ? "on" : ""} aria-pressed={s.base_map === v} onClick={() => save({ base_map: v })}>{t}</button>
@@ -1676,7 +1653,7 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
           <PlacePicker value={regions} placeholder="None" onChange={(ps) => save({ basemap_regions: ps.filter((p) => !p.group).map((p) => p.id.toLowerCase()).join(",") })} />
         </div>
       </Field>
-      <Field label="World detail" hint="How far the world file goes. Each step roughly doubles its size; sizes are rough, so use Check size. Past 12, raise the Map files limit under Storage first.">
+      <Field k="basemap_world_zoom" label="World detail" hint="How far the world file goes. Each step roughly doubles its size; sizes are rough, so use Check size. Past 12, raise the Map files limit under Storage first.">
         <select value={s.basemap_world_zoom} onChange={(e) => save({ basemap_world_zoom: Number(e.target.value) })}>
           {[[6, "6: cities and motorways"], [7, "7: towns and main roads"], [8, "8: towns, main roads and rail (suggested)"],
             [9, "9: small towns and most roads"], [10, "10: villages and local roads (about 4 GB)"],
@@ -1685,7 +1662,7 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
             [15, "15: every street and building, the whole planet (about 120 GB)"]].map(([z, t]) => <option key={z} value={z}>{t}</option>)}
         </select>
       </Field>
-      <Field label="Full-detail countries go to">
+      <Field k="basemap_region_zoom" label="Full-detail countries go to">
         <select value={s.basemap_region_zoom} onChange={(e) => save({ basemap_region_zoom: Number(e.target.value) })}>
           {[[12, "12: suburbs and streets"], [14, "14: every street"], [15, "15: every street and building (suggested)"]].map(([z, t]) =>
             <option key={z} value={z}>{t}</option>)}
@@ -1731,7 +1708,7 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
         the files reads only the needed parts of the 120 GB planet build, so it takes minutes, not hours, on a normal
         connection. Files are kept in the data folder under basemap and count toward its size limit.
       </p>
-    </section>
+    </Sec>
   );
 }
 
@@ -1771,31 +1748,31 @@ function DiscoverSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
   const name = (id: string) => inds.find((i) => i.indicator_id === id)?.name ?? id;
   const checks = list(s.discover_checks);
   return (
-    <section className="card" id="discover">
-      <h2>Discover</h2>
+    <>
+    <Sec id="discover" title="Discover">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         After each refresh the app looks through the figures switched on for interesting finds (the <Link href="/discover">Discover</Link> page,
         and a card at the top of each country page). Changes here apply from the next refresh, or press &quot;Look again now&quot; on the page.
       </p>
-      <Toggle label="Look for finds after each refresh" hint="Off: the Discover page keeps the last finds, and the country cards stay as they were. Takes under a minute."
+      <Toggle k="discover_on" label="Look for finds after each refresh" hint="Off: the Discover page keeps the last finds, and the country cards stay as they were. Takes under a minute."
         on={s.discover_on} set={(v) => save({ discover_on: v })} />
       <Field label="Checks" hint="Each check you untick stops that kind of find appearing at all.">
         <div>{CHECK_TEXT.map(([id, label, hint]) => (
           <label key={id} style={{ display: "block" }} title={hint}><input type="checkbox" checked={checks.includes(id)} onChange={(e) => flip("discover_checks", id, e.target.checked)} />
             {" "}{label} <span className="small muted">({hint})</span></label>))}</div>
       </Field>
-      <NumberField label="Finds kept" unit="per refresh" value={s.discover_keep} min={50} max={5000} step={50}
+      <NumberField k="discover_keep" label="Finds kept" unit="per refresh" value={s.discover_keep} min={50} max={5000} step={50}
         note="The best ones are kept. More finds means more weak ones further down." save={(v) => save({ discover_keep: v })} />
-      <TextField label="Key countries" value={s.discover_key_countries} placeholder="NZL,AUS,GBR,USA"
+      <TextField k="discover_key_countries" label="Key countries" value={s.discover_key_countries} placeholder="NZL,AUS,GBR,USA"
         note="Lifted in the feed, and the only countries checked for overtakes, revisions, forecast changes and news spikes. Others still get records, movers and outliers."
         save={(v) => save({ discover_key_countries: v.toUpperCase() })} />
-      <NumberField label="Lift for key countries" unit="times" value={s.discover_key_boost} min={1} max={5} step={0.1}
+      <NumberField k="discover_key_boost" label="Lift for key countries" unit="times" value={s.discover_key_boost} min={1} max={5} step={0.1}
         note="1 = no lift: key countries are ranked like any other." save={(v) => save({ discover_key_boost: v })} />
-      <Toggle label="Group the same find across countries" hint="One card when several countries hit the same record, jump or turn in the same year, with up to four drawn against the world. Off: one card per country, which can fill the feed with repeats. Takes effect on the next look (Discover: Look again now)."
+      <Toggle k="discover_merge" label="Group the same find across countries" hint="One card when several countries hit the same record, jump or turn in the same year, with up to four drawn against the world. Off: one card per country, which can fill the feed with repeats. Takes effect on the next look (Discover: Look again now)."
         on={s.discover_merge} set={(v) => save({ discover_merge: v })} />
-      <Toggle label="Ratings tune the feed" hint="Off: Interesting and Not interesting still keep and hide finds, but no longer move similar ones up or down."
+      <Toggle k="discover_tune" label="Ratings tune the feed" hint="Off: Interesting and Not interesting still keep and hide finds, but no longer move similar ones up or down."
         on={s.discover_tune} set={(v) => save({ discover_tune: v })} />
-      <Toggle label="'Why might this be?' button" hint="Asks your local AI for likely reasons; its answer is a guess, shown as such. Needs Local AI on; off, the button is not shown."
+      <Toggle k="discover_ai" label="'Why might this be?' button" hint="Asks your local AI for likely reasons; its answer is a guess, shown as such. Needs Local AI on; off, the button is not shown."
         on={s.discover_ai} set={(v) => save({ discover_ai: v })} />
       <Field label="Better when (your own)" hint="Sets a figure's tone: rising is good news when higher is better. Without your choice the app guesses from the name, and contested ones are neutral.">
         <div>
@@ -1812,26 +1789,28 @@ function DiscoverSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
           </div>}
         </div>
       </Field>
-      <h3>News</h3>
-      <Toggle label="Fetch major news" hint="For Discover's News tab, when it is opened. Off: the tab shows only news already kept, and nothing is fetched."
+      </Sec>
+      <Sec id="news" title="News">
+      <Toggle k="news_on" label="Fetch major news" hint="For Discover's News tab, when it is opened. Off: the tab shows only news already kept, and nothing is fetched."
         on={s.news_on} set={(v) => save({ news_on: v })} />
-      <Field label="News sources" hint="All free and read politely: a few requests each time.">
+      <Field k="news_sources" label="News sources" hint="All free and read politely: a few requests each time.">
         <div>{NEWS_TEXT.map(([id, label, hint]) => (
           <label key={id} style={{ display: "block" }}><input type="checkbox" checked={list(s.news_sources).includes(id)} onChange={(e) => flip("news_sources", id, e.target.checked)} />
             {" "}{label} <span className="small muted">({hint})</span></label>))}</div>
       </Field>
-      <Field label="News feeds" hint="Only read with News feeds ticked above.">
+      <Field k="news_feeds" label="News feeds" hint="Only read with News feeds ticked above.">
         <div>{FEED_TEXT.map(([id, label]) => (
           <label key={id} style={{ marginRight: 10 }}><input type="checkbox" checked={list(s.news_feeds).includes(id)} onChange={(e) => flip("news_feeds", id, e.target.checked)} /> {label}</label>))}</div>
       </Field>
-      <TextField label="ReliefWeb app name" value={s.news_reliefweb_app} placeholder="(blank: ReliefWeb off)"
+      <TextField k="news_reliefweb_app" label="ReliefWeb app name" value={s.news_reliefweb_app} placeholder="(blank: ReliefWeb off)"
         note="ReliefWeb only answers app names it has approved; ask for one free at apidoc.reliefweb.int. Blank: no ReliefWeb items, even with it ticked."
         save={(v) => save({ news_reliefweb_app: v })} />
-      <NumberField label="Fetch news again after" unit="hours" value={s.news_every_hours} min={1} max={720} step={1} save={(v) => save({ news_every_hours: v })} />
+      <NumberField k="news_every_hours" label="Fetch news again after" unit="hours" value={s.news_every_hours} min={1} max={720} step={1} save={(v) => save({ news_every_hours: v })} />
       <div id="keep-news" />
-      <NumberField label="Keep news for" unit="days" value={s.news_keep_days} min={7} max={36500} step={1}
+      <NumberField k="news_keep_days" label="Keep news for" unit="days" value={s.news_keep_days} min={7} max={36500} step={1}
         note="Older items are dropped at the next fetch, unless you marked them Interesting." save={(v) => save({ news_keep_days: v })} />
-    </section>
+    </Sec>
+    </>
   );
 }
 
@@ -1882,8 +1861,7 @@ const LIBRARIES: [string, [string, string][]][] = [
 
 function Libraries() {
   return (
-    <section className="card" id="libraries">
-      <h2>Libraries this app uses</h2>
+    <Sec id="libraries" title="Libraries this app uses">
       <p className="small ink-2" style={{ marginTop: 0 }}>All free and open source. setup.bat installs them and update.bat keeps them current.</p>
       {LIBRARIES.map(([group, libs]) => (
         <div key={group}>
@@ -1891,7 +1869,7 @@ function Libraries() {
           <dl className="lib-list">{libs.map(([n, what]) => <Fragment key={n}><dt>{n}</dt><dd>{what}</dd></Fragment>)}</dl>
         </div>
       ))}
-    </section>
+    </Sec>
   );
 }
 
