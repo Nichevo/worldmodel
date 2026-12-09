@@ -14,7 +14,7 @@ reasons, and checked when its figure comes in.
               Plain guess: the base rate of cuts (or rises) in any three months.
     market    exchange rates, share indices, bond yields and oil a month (30 days) ahead, as a range
               only: daily prices are close to a random walk, so the call is "no change" and the use is
-              the 80% range, from the last five years' 30-day moves. Graded on whether about 8 in 10
+              the 80% range, from the last two years' 30-day moves. Graded on whether about 8 in 10
               land inside the range (see calls.RANGE_ONLY).
     storage   how full gas storage will be in 4 weeks (AGSI, EU countries): today's fill plus the usual
               change over those weeks of the year (last five years); the range from how those changes
@@ -47,6 +47,7 @@ POLICY = "bis_policy_rate_m"
 POLICY_MOVE = 0.05        # a change smaller than this (percentage points) is no move
 POLICY_SCORE_MONTHS = 48  # back-test: the last four years scored with a model fitted before them
 MARKET_DAYS, MARKET_YEARS = 30, 5
+MARKET_RANGE_YEARS = 2  # ranges from the last two years' moves: older calm or wild spells made them too wide or narrow
 STORAGE = "gas_storage_fill"
 STORAGE_DAYS = 28
 
@@ -387,7 +388,7 @@ def market_backtest(q: Q, names: dict[str, str], table: Callable, today: date | 
         if len(pts) < 500:
             continue
         cut = pts[-1][0] - timedelta(days=365)
-        train = market_moves([p for p in pts if p[0] < cut], cut - timedelta(days=365 * MARKET_YEARS))
+        train = market_moves([p for p in pts if p[0] < cut], cut - timedelta(days=365 * MARKET_RANGE_YEARS))
         if len(train) < 200:
             continue
         lo, hi = _q(train, 0.1), _q(train, 0.9)
@@ -410,13 +411,13 @@ def market_now(q: Q, today: date | None = None) -> list[dict]:
     for (ind, e), pts in _market_series(q, today).items():
         if len(pts) < 500 or pts[-1][0] < today - timedelta(days=10):
             continue
-        moves = market_moves(pts, pts[-1][0] - timedelta(days=365 * MARKET_YEARS))
+        moves = market_moves(pts, pts[-1][0] - timedelta(days=365 * MARKET_RANGE_YEARS))
         if len(moves) < 200:
             continue
         d0, v0 = pts[-1]
         lo, hi = _q(moves, 0.1), _q(moves, 0.9)
         why = [f"Latest ({d0.isoformat()}): {_fmt(v0, 4)}", "Markets are close to a random walk, so the call is no change",
-               f"8 in 10 of the last {MARKET_YEARS} years' 30-day moves were between {100 * (math.exp(lo) - 1):+.1f}% "
+               f"8 in 10 of the last {MARKET_RANGE_YEARS} years' 30-day moves were between {100 * (math.exp(lo) - 1):+.1f}% "
                f"and {100 * (math.exp(hi) - 1):+.1f}%"]
         out.append({"family": "market", "measure": f"{ind}|{labels.get((ind, e), ind)}", "e": e, "h": MARKET_DAYS,
                     "o": d0.isoformat(), "t": (d0 + timedelta(days=MARKET_DAYS)).isoformat(), "f": v0,

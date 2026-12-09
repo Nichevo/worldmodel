@@ -204,6 +204,8 @@ def weekly_now(q: Q, today: date | None = None) -> list[dict]:
         if not series:
             continue
         fit = weekly_fit(series, date(1900, 1, 1), today)
+        if fit["fitted"] and fit["k"] == 0:  # no trend helps: the forecast is "same as last week", worth nothing to save
+            continue
         unit = _weekly_label(q, ind)[1]
         for e, pts in series.items():
             off = _offset(pts)
