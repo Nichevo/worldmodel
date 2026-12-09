@@ -429,6 +429,15 @@ def forecast_scores_part(part: str = Query("disease", description="disease, stat
     return fs.SCORES.ask(part)
 
 
+@api.get("/forecast-scores/signals")
+def forecast_signals():
+    """Early warning signs saved per country and day (GPS jamming, military planes, internet outages, news):
+    days kept per signal and the countries most above their own usual this week."""
+    from worldmodel_api import signals
+
+    return signals.summary()
+
+
 @api.get("/forecast-scores/state")
 def forecast_scores_state():
     """Which parts of the scores are ready for this build, which is being worked out and which wait."""

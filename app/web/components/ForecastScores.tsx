@@ -8,17 +8,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import IndicatorSelect from "@/components/IndicatorSelect";
-import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable } from "@/lib/api";
+import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable, type SignalsSummary } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 
 type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "coup" | "aftershock" | "fires" | "price"
-  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "live";
+  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "live" | "signals";
 const FAMILIES: [Family, string][] = [
   ["disease", "Flu and RSV"], ["stat", "Yearly figures"], ["nowcast", "Nowcasts"], ["recession", "Recession odds"],
   ["fighting", "Fighting"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
   ["monthly", "Monthly figures"], ["policy", "Central banks"], ["market", "Market ranges"], ["storage", "Gas storage"],
   ["weekly", "Other diseases"], ["quake", "Big quakes"], ["crisis", "CrisisWatch"], ["crop", "Crop health"], ["port", "Port traffic"],
-  ["live", "Running record"],
+  ["live", "Running record"], ["signals", "Warning signs"],
 ];
 const ODDS = ["recession", "coup", "aftershock", "policy", "quake", "crisis"];
 // Back-tests kept as one table per measure (a picker above the table), not one table for the family.
@@ -87,6 +87,42 @@ function usePart(part: string | null) {
   return { got: held && held.part === part ? held.r : null, err };
 }
 
+function SignalsView() {
+  const [s, setS] = useState<SignalsSummary | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { api.forecastSignals().then(setS).catch((e) => setErr(String(e))); }, []);
+  if (err) return <p className="error">{err}</p>;
+  if (!s) return <p className="muted">Loading…</p>;
+  return (
+    <section className="card">
+      <h3>Early warning signs being saved</h3>
+      <p className="small ink-2" style={{ marginTop: 0 }}>
+        Signals that can come before fighting jumps or a crisis gets worse, kept per country and day while the app runs, so
+        forecasts can learn from them once there is enough history (a year or so). Nothing is forecast from them yet.
+        Switch off in <Link href="/settings">Settings</Link> &gt; Forecasts.
+      </p>
+      <div className="table-wrap">
+        <table className="summary-table">
+          <thead><tr><th>Signal</th><th>Days kept</th><th>From</th><th>To</th><th>Countries</th><th>Well above their usual this week</th></tr></thead>
+          <tbody>
+            {s.signals.map((r) => (
+              <tr key={r.signal}>
+                <td>{r.label}{s.errors?.[r.signal === "mil_planes" ? "mil" : r.signal === "outage" ? "ioda" : r.signal === "news_items" ? "news" : "gps"]
+                  ? <span className="small warn-text"> (last try failed)</span> : null}</td>
+                <td>{r.days}</td><td>{r.first ?? "–"}</td><td>{r.last ?? "–"}</td><td>{r.countries ?? "–"}</td>
+                <td className="small">{(r.rising ?? []).length ? r.rising!.map((x) => `${x.entity} ${x.ratio}×`).join(", ") : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {s.errors && Object.keys(s.errors).length ? (
+        <p className="small muted">{Object.entries(s.errors).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+      ) : null}
+    </section>
+  );
+}
+
 function Waiting({ got, err }: { got: ScoresPart | null; err: string | null }) {
   if (err) return <p className="error">{err}</p>;
   if (!got) return <p className="muted">Loading…</p>;
@@ -103,7 +139,7 @@ function Waiting({ got, err }: { got: ScoresPart | null; err: string | null }) {
 export default function ForecastScores({ entity, name }: { entity: string; name: string }) {
   const [fam, setFam] = useState<Family>("disease");
   const [indicator, setIndicator] = useState("gdp_growth");
-  const part = fam === "stat" ? `stat:${indicator}` : fam;
+  const part = fam === "stat" ? `stat:${indicator}` : fam === "signals" ? "live" : fam;
   const { got, err } = usePart(part);
   return (
     <>
@@ -123,7 +159,8 @@ export default function ForecastScores({ entity, name }: { entity: string; name:
         </div>
       </section>
       {fam === "stat" && <StatPicker value={indicator} onChange={setIndicator} />}
-      {got?.status !== "ready" ? <Waiting got={got} err={err} />
+      {fam === "signals" ? <SignalsView />
+        : got?.status !== "ready" ? <Waiting got={got} err={err} />
         : fam === "disease" ? <DiseaseScores res={got.result as Record<string, ScoreTable>} entity={entity} at={got.computed_at} />
         : PER_MEASURE.includes(fam) ? <DiseaseScores fam={fam} res={got.result as Record<string, ScoreTable>} entity={entity} at={got.computed_at} />
         : fam === "live" ? <LiveView res={got.result as LiveScores} entity={entity} />
