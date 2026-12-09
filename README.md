@@ -144,11 +144,22 @@ site after another, then builds:
 .\scrape.bat prisons         :: World Prison Brief only (the first run goes back to 2000)
 .\scrape.bat prisons 1995    :: back to 1995
 .\scrape.bat crisiswatch wto :: any of: crisiswatch vetoes wto treaties corrections elections
+.\scrape.bat check           :: ask each site for one page, load nothing: does each still work?
 ```
 
 Pages are read politely: at least the gap in Settings (6 s), longer on long runs, with a
 rest every 10 pages, and each site stops at its first refused or odd-looking page. Data
 status lists these sources and how each one's last run went.
+
+**Data > Web sources** puts every source read from web pages, or saved from your own browser
+(verify.bat), in one list with a button per row: Read now, Check all, or Save its pages.
+**Pages to save** waits for the pages a site keeps from programs in any order, with no timer
+per page: open each in your own browser and save it (Ctrl+S), or drop the file on the page;
+each is checked as it lands. When a page no longer looks like before, the reader looks for it
+where pages usually move (frames inside it, data files its scripts load, links with the same
+words, the next year's file name, the site map) and shows what it found; **Use this from now
+on** makes the reader use that place (kept in `var\user\page_moves.json`, with Undo).
+scrape.bat and verify.bat take the same short names (`vetoes`, `wto`, `elections`...).
 
 ## The data side
 

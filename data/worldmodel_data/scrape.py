@@ -103,7 +103,7 @@ class PageReader:
     """
 
     def __init__(self, conn, planned: int, *, gap: float | None = None, echo: Callable[[str], None] | None = None,
-                 sleep: Callable[[float], None] = time.sleep, jitter: float = 0.3):
+                 sleep: Callable[[float], None] = time.sleep, jitter: float = 0.3, record: bool = True, find: bool = True):
         self.conn = conn
         self.source_id = conn.source_id
         self.planned = max(1, planned)
@@ -115,6 +115,8 @@ class PageReader:
         self.asked = 0
         self.stopped: str | None = None
         self.last_url = ""
+        self.record = record  # False for a check (one page, nothing loaded): the last real run stays on record
+        self.find = find  # look for a page elsewhere when it does not look like before (pagefind)
 
     def say(self, msg: str) -> None:
         log.info("%s: %s", self.source_id, msg)
@@ -137,6 +139,8 @@ class PageReader:
         if wait:
             self.sleep(wait * (1 + random.uniform(0, self.jitter)))
         label = what or url
+        asked_for = url
+        url = self._moved(url)
         self.last_url = url
         part = dest  # written in place (the "changed since?" cache knows it by this name); removed if unusable
         try:
@@ -146,6 +150,9 @@ class PageReader:
             if missing_ok and re.search(r"HTTP 40[4]|HTTP 410", str(exc)):
                 self.say(f"page {self.asked} of {self.planned}: {label} is not on the site (skipped)")
                 return None
+            if re.search(r"HTTP 40[4]|HTTP 410", str(exc)):
+                found = self._look(asked_for, None, expect, label, f"the page is gone ({exc})", dest.parent)
+                self.stop(f"page {self.asked} ({label}) is gone from the site: {exc}. {found}".strip())
             if re.search(r"HTTP 202\b", str(exc)):  # an empty 202 is how AWS's firewall hands out its check
                 self.stop(f"page {self.asked} ({label}) is a check screen (HTTP 202 with no page), not the page; the "
                           "site is turning programs away. Run verify.bat, or save the page from your browser (Ctrl+S) "
@@ -161,12 +168,60 @@ class PageReader:
                       "var\\manual folder instead.")
         if expect and not re.search(expect, text, re.I | re.S):
             part.unlink(missing_ok=True)
+            found = self._look(asked_for, text, expect, label, f"no {expect!r} on the page", dest.parent)
             self.stop(f"page {self.asked} ({label}) does not look like before (no {expect!r} on it); the site's layout "
-                      "has probably changed and the scraper needs a fix. Save the page (Ctrl+S) into the source's "
-                      "var\\manual folder so it can be looked at.")
+                      f"has probably changed. {found or 'The scraper needs a fix.'} Save the page (Ctrl+S) into the "
+                      "source's var\\manual folder so it can be looked at.")
+        if expect:
+            self._found_again(asked_for)
         self.read_count += 1
         self.say(f"page {self.asked} of {self.planned}: {label} read")
         return text
+
+    def _moved(self, url: str) -> str:
+        """The address you chose for this page after it moved (Web sources page), else url."""
+        try:
+            from worldmodel_contract import webpages
+
+            to = webpages.moved(self.source_id, url)
+        except Exception:  # noqa: BLE001 - the choices file unreadable: the usual address
+            return url
+        if to != url:
+            self.say(f"reading {to} (the new place you chose for {url})")
+        return to
+
+    def _found_again(self, url: str) -> None:
+        """The page reads as before: a find made when it did not is out of date."""
+        try:
+            from worldmodel_contract import webpages
+
+            f = webpages.finds().get(self.source_id)
+            if f and f.get("url") == url:
+                webpages.drop_find(self.source_id)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _look(self, url: str, text: str | None, expect: str | None, label: str, problem: str, tmp: Path) -> str:
+        """Look for the page in the places pages usually move to (pagefind); a sentence on what was found."""
+        if not self.find:
+            return ""
+        from worldmodel_data import pagefind
+
+        def fetch(u: str, dest: Path) -> str:
+            self.sleep(self.base * (1 + random.uniform(0, self.jitter)))
+            self.conn.get(u, dest)
+            got = dest.read_text(encoding="utf-8", errors="replace")
+            if gate := looks_blocked(got):
+                raise ScrapeStopped(f"a check screen ({gate})")
+            return got
+
+        self.say(f"page {self.asked} ({label}) does not look like before; looking for it elsewhere on the site")
+        try:
+            record = pagefind.look(self.conn, url, text, expect, label, problem, fetch, tmp)
+        except Exception as exc:  # noqa: BLE001 - looking is extra; the stop message still stands
+            log.warning("%s: looking elsewhere failed (%s)", self.source_id, exc)
+            return ""
+        return pagefind.summary(record)
 
     def __enter__(self) -> "PageReader":
         return self
@@ -174,6 +229,8 @@ class PageReader:
     def __exit__(self, exc_type, exc, tb) -> bool:
         if exc is not None and not self.stopped:
             self.stopped = str(exc)
+        if not self.record:
+            return False
         _write_log(self.source_id, {
             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "planned": self.planned,
             "read": self.read_count, "stopped": self.stopped, "url": self.last_url, "gap_seconds": self.base})

@@ -35,6 +35,8 @@ from worldmodel_data.config import load_env, paths
 from worldmodel_data.connectors import CONNECTORS
 from worldmodel_data.vintage_store import VintageStore, now_utc
 
+log = logging.getLogger(__name__)
+
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Worldmodel data pipeline.")
 
 
@@ -77,6 +79,8 @@ def load(
     source: Optional[str] = typer.Argument(None, help="A source; leave out to load every folder in the manual downloads folder."),
     file: Optional[Path] = typer.Argument(None, help="A file or folder from elsewhere; it is copied into the source's folder."),
     build_after: bool = typer.Option(False, "--build", help="Build afterwards (as the app's Load button does)."),
+    only: Optional[str] = typer.Option(None, "--only", help="Comma-separated sources: load just these folders "
+                                                             "(the app's Load what arrived)."),
 ):
     """Load files you downloaded yourself, from the manual downloads folder (<home>/manual/<source>/).
     Does not build; load.bat builds afterwards."""
@@ -99,9 +103,12 @@ def load(
                                   "vintage": manifest.vintage, "note": "loaded by hand"})
         _log(p, record)
         return
-    if not source:
+    if not source and not only:
         _file_inbox(p)
     sources = [source] if source else sorted(d.name for d in manual.root(p).iterdir() if d.is_dir() and d.name in CONNECTORS)
+    if only and not source:
+        wanted = {x.strip() for x in only.split(",") if x.strip()}
+        sources = [s_id for s_id in sources if s_id in wanted]
     loaded, failed = 0, []
     # Logged so that a source the refresh could not download, and you then loaded by hand,
     # no longer shows as an open problem.
@@ -563,6 +570,7 @@ def upgrade():
         methods.Methods(paths(), CONNECTORS).save()  # the Data status page lists how each source is fetched
     except OSError:
         pass
+    _write_web_list(paths())
     restaged = _restage_stale(VintageStore(paths()))
     if restaged:
         typer.echo(f"Staged again with fixed loaders: {', '.join(restaged)}")
@@ -727,28 +735,81 @@ def _scrape_prisons(since: int, pause: float | None) -> bool:
     return pages.read_count > 0
 
 
-# Sources `scrape` runs (in this order) when none are named; short names people may type.
-SCRAPE_ORDER = ("world_prison_brief", "crisiswatch", "un_vetoes", "wto_disputes", "un_treaties", "nz_corrections",
-                "nz_election_turnout")
-SCRAPE_ALIASES = {"prisons": "world_prison_brief", "wpb": "world_prison_brief", "vetoes": "un_vetoes",
-                  "wto": "wto_disputes", "treaties": "un_treaties", "corrections": "nz_corrections",
-                  "elections": "nz_election_turnout", "turnout": "nz_election_turnout"}
+# Sources `scrape` runs (in this order) when none are named, and the short names people may
+# type: one list for scrape, verify and the app's Web sources page (worldmodel_data.webpages).
+from worldmodel_data.webpages import ALIASES as SCRAPE_ALIASES  # noqa: E402
+from worldmodel_data.webpages import SCRAPE_ORDER  # noqa: E402
+
+
+def _write_web_list(p) -> None:
+    """warehouse/web_sources.json for the app's Web sources page; never fails a run."""
+    from worldmodel_data import webpages
+    try:
+        webpages.write_list(p, CONNECTORS)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("web sources list not written (%s)", exc)
+
+
+def _scrape_check(wanted: list[str], pause: float | None) -> None:
+    """Ask each site for one page (nothing is loaded): does it still answer, and look as before?"""
+    from worldmodel_contract import webpages as wp
+    from worldmodel_data import webpages
+    from worldmodel_data.scrape import PageReader, ScrapeStopped
+
+    p = paths()
+    results = wp.read_json(wp.checks_path(p.home))
+    bad = 0
+    tmp = p.home / "warehouse" / "_check"
+    tmp.mkdir(parents=True, exist_ok=True)
+    for i, source_id in enumerate(wanted, 1):
+        url, expect, what = webpages.check_page(source_id)
+        typer.echo(f"[{i}/{len(wanted)}] {source_id}: {what}")
+        dest = tmp / f"{source_id}.html"
+        try:
+            with PageReader(CONNECTORS[source_id](), planned=1, gap=pause, echo=typer.echo, record=False) as pages:
+                text = pages.read(url, dest, expect=expect, what=what)
+            results[source_id] = {"at": wp.now(), "ok": True, "url": pages.last_url,
+                                  "note": f"answered and looks as before ({max(1, len(text or '') // 1024)} KB)"}
+        except ScrapeStopped as exc:
+            bad += 1
+            results[source_id] = {"at": wp.now(), "ok": False, "url": url, "note": str(exc).split(": ", 1)[-1]}
+            typer.echo(f"  PROBLEM: {results[source_id]['note']}", err=True)
+        finally:
+            dest.unlink(missing_ok=True)
+        if i < len(wanted):
+            time.sleep(2)  # different sites: a short pause is enough
+    wp.write_json(wp.checks_path(p.home), results)
+    typer.echo(f"{len(wanted) - bad} of {len(wanted)} sites answered as before." +
+               (" See the Web sources page for the others." if bad else ""))
+    _write_web_list(p)
+    if bad:
+        raise typer.Exit(3)
 
 
 @app.command()
 def scrape(names: Optional[list[str]] = typer.Argument(None, help="Sources to read (default: all of them): "
                                                          "prisons, crisiswatch, vetoes, wto, treaties, corrections, elections."),
            since: int = typer.Option(2000, "--since", help="Prisons: first year to fetch (once; later runs fetch only the latest)."),
-           pause: Optional[float] = typer.Option(None, "--pause", help="Seconds between pages (default: Settings, scrape gap).")):
+           pause: Optional[float] = typer.Option(None, "--pause", help="Seconds between pages (default: Settings, scrape gap)."),
+           check: bool = typer.Option(False, "--check", help="Ask each site for one page and load nothing: "
+                                                             "does each still answer and look as before?"),
+           build_after: bool = typer.Option(False, "--build", help="Build afterwards when anything was read "
+                                                                   "(as scrape.bat and the app's Read now do).")):
     """Read the sources that come from web pages now, one site after another, whatever their
     refresh schedule. Each is read politely (worldmodel_data.scrape) and stops at its first
     problem; the next site still runs. Run by .\\scrape.bat, which then builds."""
+    from worldmodel_data.webpages import suggest
+
     wanted = [SCRAPE_ALIASES.get(n.lower(), n.lower()) for n in (names or [])] or list(SCRAPE_ORDER)
     unknown = [n for n in wanted if n not in SCRAPE_ORDER]
     if unknown:
-        typer.echo(f"Not a scraping source: {', '.join(unknown)}. Choose from: prisons, crisiswatch, vetoes, wto, "
+        hints = "".join(suggest(n, [*SCRAPE_ALIASES, *SCRAPE_ORDER]) for n in unknown[:1])
+        typer.echo(f"Not a scraping source: {', '.join(unknown)}{hints}. Choose from: prisons, crisiswatch, vetoes, wto, "
                    "treaties, corrections, elections.", err=True)
         raise typer.Exit(2)
+    if check:
+        _scrape_check(wanted, pause)
+        return
     p = paths()
     store = VintageStore(p)
     settings = local.load_settings(p.home)
@@ -773,10 +834,14 @@ def scrape(names: Optional[list[str]] = typer.Argument(None, help="Sources to re
             failed.append(source_id)
             continue
         typer.echo(f"  {'new vintage' if is_new else 'unchanged'} {manifest.vintage} ({manifest.row_count:,} figures)")
+    _write_web_list(p)
+    if build_after and len(failed) < len(wanted):
+        typer.echo("Building the warehouse...")
+        build(allow_shrink=False, force=False)
     if failed:
-        typer.echo(f"Stopped early or failed: {', '.join(failed)} (the Data status page lists why). "
-                   "Building with what was read.", err=True)
-        raise typer.Exit(3)
+        typer.echo(f"Stopped early or failed: {', '.join(failed)} (the Web sources page lists why)."
+                   + (" Built with what was read." if build_after and len(failed) < len(wanted) else ""), err=True)
+        raise typer.Exit(3 if len(failed) < len(wanted) else 1)
 
 
 @app.command()
@@ -786,19 +851,41 @@ def verify(names: Optional[list[str]] = typer.Argument(None, help="Sources to op
                                                                  "(the PDF archive since 2003) and gfp_<country> pages beyond "
                                                                  "the key four (gfp_china, say) only when named"),
            wait: int = typer.Option(240, help="Seconds to wait on each page while you complete a check."),
-           pdfs: int = typer.Option(40, help="PDFs of an archive opened in one run (it carries on next time).")):
+           pdfs: int = typer.Option(40, help="PDFs of an archive opened in one run (it carries on next time)."),
+           watch: bool = typer.Option(False, "--watch", help="Open nothing: wait (no timer per page) for the due pages "
+                                                             "to be saved from your own browser, in any order "
+                                                             "(the app's Pages to save)."),
+           hours: float = typer.Option(3.0, help="--watch: stop waiting after this many hours."),
+           list_only: bool = typer.Option(False, "--list", help="Only write the list of pages for the app's Web sources page.")):
     """Open the sites that turn programs away in a browser window on your screen, one page at
     a time; you complete any "are you a person?" check yourself. What arrives is saved into
     the manual folders and loaded. verify.bat builds afterwards."""
     from worldmodel_data import verify as v
 
+    from worldmodel_data import savequeue, webpages
+
     p = paths()
     manual.prepare(p, CONNECTORS)
+    if list_only:
+        data = webpages.write_list(p, CONNECTORS)
+        typer.echo(f"{sum(1 for x in data['verify'] if x['due'])} of {len(data['verify'])} pages due.")
+        return
+    if watch:
+        targets = savequeue.due_targets(p, CONNECTORS, names or None)
+        if not targets:
+            typer.echo("Nothing is due: every page was saved recently.")
+            return
+        got = savequeue.Watch(p, targets, typer.echo).run(hours=hours)
+        _write_web_list(p)
+        raise typer.Exit(0 if got else 1)
     known = {t.key for t in v.targets()}
     every = [n.lower() for n in names or []] == ["all"]
+    if names and not every:
+        names = [webpages.verify_name(n, known) for n in names]
     bad = [n for n in names or [] if n not in known and not every]
     if bad:
-        raise typer.BadParameter(f"unknown {', '.join(bad)}; choose from {', '.join(sorted(known))} or all")
+        hints = webpages.suggest(bad[0], known)
+        raise typer.BadParameter(f"unknown {', '.join(bad)}{hints}; choose from {', '.join(sorted(known))} or all")
     picked = not names  # no names: the app picks, and leaves alone files saved recently
     if picked:  # the sources set to verify.bat (by you or automatically) and any the site refused last time
         names = _verify_due(p, known)
@@ -816,6 +903,7 @@ def verify(names: Optional[list[str]] = typer.Argument(None, help="Sources to op
                "the page is saved once it has loaded. Leave the window alone otherwise. Close this console (Ctrl+C) to stop.")
     keep = {s: CONNECTORS[s].fetch_every_days or 30 for s in known if s in CONNECTORS} if picked else None
     saved = v.run(p, names or None, typer.echo, wait, keep_days=keep, pdf_limit=pdfs)
+    _write_web_list(p)
     if not saved:
         if keep is not None and not v.todo_list(p, names or None, keep)[0]:
             typer.echo("Everything is up to date: each file was saved recently. .\\verify.bat all opens them anyway.")
@@ -832,12 +920,9 @@ def verify(names: Optional[list[str]] = typer.Argument(None, help="Sources to op
 
 
 def _verify_due(p, known: set[str]) -> list[str]:
-    from worldmodel_contract import fetch_methods as fm
+    from worldmodel_data import webpages
 
-    ways = methods.Methods(p, CONNECTORS)
-    refused = {x["source_id"] for x in local.problems(p.home) if x.get("kind") == "fetch" and x.get("open")}
-    return sorted(s for s in known if s in CONNECTORS and (ways.method(s) == "verify" or s in refused
-                  or fm.classify(ways.entry(s).get("last_error") or "") == "blocked" and ways.entry(s).get("last_error")))
+    return [s for s in webpages.needs_you(p, CONNECTORS) if s in known]
 
 
 @app.command(hidden=True)
