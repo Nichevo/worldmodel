@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import sys
 import threading
 from contextlib import asynccontextmanager
 
@@ -30,6 +31,11 @@ from worldmodel_api import public as public_api
 from worldmodel_api.core import api, rows, split  # noqa: F401 - also used as main.rows by tools and tests
 from worldmodel_api.routes import AREAS
 from worldmodel_api.warehouse import WarehouseError
+
+# Background work (forecast scores, land use pieces) runs long pure-Python loops while calls that read
+# files wait for the GIL after every file they open or list: at Python's usual 5 ms hand-over that made
+# the Storage call (one listing per folder) take 15 s or more. 0.5 ms keeps file-reading calls quick.
+sys.setswitchinterval(0.0005)
 
 # Each area module adds its calls to core.api as it is imported; the order is the order
 # FastAPI tries them in, so it follows the order they had when they were all in this file.
