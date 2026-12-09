@@ -390,6 +390,11 @@ def refresh(allow_shrink: bool = typer.Option(False),
                          settled=bool(last))
             typer.echo(f"{source_id}: skipped (fill in its form in Settings to download it)")
             continue
+        idle = cls.idle(p.home) if hasattr(cls, "idle") else None
+        if idle:
+            entry.update(status="skipped", vintage=last.vintage if last else None, note=idle, settled=True)
+            typer.echo(f"{source_id}: skipped ({idle})")
+            continue
         if getattr(cls, "files_only", False) and not manual.files(folder) and not last:
             entry.update(status="skipped", vintage=None, note="its download is gone; read from a file you save", settled=True)
             typer.echo(f"{source_id}: skipped (its download link is gone; save the file in {folder} to use it)")
@@ -764,6 +769,8 @@ def _scrape_check(wanted: list[str], pause: float | None) -> None:
     for i, source_id in enumerate(wanted, 1):
         url, expect, what = webpages.check_page(source_id)
         typer.echo(f"[{i}/{len(wanted)}] {source_id}: {what}")
+        if not url:
+            continue
         dest = tmp / f"{source_id}.html"
         try:
             with PageReader(CONNECTORS[source_id](), planned=1, gap=pause, echo=typer.echo, record=False) as pages:
@@ -826,6 +833,10 @@ def scrape(names: Optional[list[str]] = typer.Argument(None, help="Sources to re
             continue
         if cls.switch and not settings.get(cls.switch, True):
             typer.echo("  skipped (switched off in Settings)")
+            continue
+        idle = cls.idle(p.home) if hasattr(cls, "idle") else None
+        if idle:
+            typer.echo(f"  skipped ({idle})")
             continue
         try:
             manifest, is_new = cls().ingest(store)

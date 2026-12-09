@@ -47,6 +47,8 @@ def test_scrape_and_verify_share_names():
 
 def test_every_scraped_source_has_a_check_page():
     for s in webpages.SCRAPE_ORDER:
+        if s == "my_tables":
+            continue  # its first table's page, once you add one
         url, expect, what = webpages.check_page(s, date(2026, 12, 9))
         assert url.startswith("https://") and expect and what
 

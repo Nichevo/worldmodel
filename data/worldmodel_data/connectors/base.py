@@ -411,7 +411,8 @@ class Connector(ABC):
                     con.execute(f"COPY staged_{name} TO '{(out_dir / f'{name}.parquet').as_posix()}' "
                                 "(FORMAT parquet, COMPRESSION zstd)")
                 history += n
-            if rows == 0 and texts == 0 and events == 0 and not self.layers and not any(city_counts) and not history:
+            if rows == 0 and texts == 0 and events == 0 and not self.layers and not any(city_counts) and not history \
+                    and not getattr(self, "may_be_empty", False):
                 raise ConnectorError(f"{self.source_id}: staged 0 rows from {raw_dir}")
             parquet = out_dir / "observations.parquet"
             con.execute(f"COPY staged TO '{parquet.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")

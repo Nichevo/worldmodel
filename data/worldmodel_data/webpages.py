@@ -37,6 +37,7 @@ SCRAPED = (
     Scraped("un_treaties", ("treaties",), "UN treaties"),
     Scraped("nz_corrections", ("corrections",), "NZ Corrections"),
     Scraped("nz_election_turnout", ("elections", "turnout"), "NZ election turnout"),
+    Scraped("my_tables", ("mine", "my"), "Your tables"),
 )
 SCRAPE_ORDER = tuple(s.source for s in SCRAPED)
 ALIASES = {n: s.source for s in SCRAPED for n in s.names}
@@ -68,6 +69,14 @@ def check_page(source: str, today: date | None = None) -> tuple[str, str, str]:
     if source == "nz_election_turnout":
         from worldmodel_data.connectors.voters import NZ_PAGE
         return NZ_PAGE, r"elect", "Statistics page"
+    if source == "my_tables":
+        from worldmodel_contract import mytables
+        items = mytables.read()
+        if not items:
+            return "", "", "no tables added yet"
+        head = next((h for h in items[0].get("headers") or [] if h and not h.startswith("Column ")), "")
+        import re
+        return items[0]["url"], re.escape(head[:40]) if head else r"<table", items[0]["name"]
     raise KeyError(source)
 
 

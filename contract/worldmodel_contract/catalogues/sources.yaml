@@ -3938,3 +3938,21 @@
   default_rank: 4
   standing: 3
   definition: exploratory
+
+- id: my_tables
+  name: Your tables from web pages
+  short_name: Your tables
+  publisher: The sites you chose (each table names its page)
+  url: https://github.com/Nichevo/worldmodel
+  licence: Each site's own terms; for your personal use
+  licence_url: https://github.com/Nichevo/worldmodel
+  commercial_use: false
+  cadence: Each table on its own schedule (Web sources > Add a page)
+  attribution: "Tables you added from web pages; each figure's notes name its page."
+  status: active
+  default_rank: 9
+  standing: 2
+  definition: exploratory
+  scraper:
+    run: "Refresh, each table on its own schedule, or now with .\\scrape.bat mine"
+    reads: "One page per table you added, read again when due; the last good copy is kept"
