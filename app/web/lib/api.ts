@@ -1172,7 +1172,8 @@ export type InboxState = {
   sources: { source_id: string; name: string }[];
 };
 export type Job = {
-  running: boolean; kind: "refresh" | "inbox" | "get" | "backup" | "load" | null; label: string | null; lines: string[];
+  running: boolean; kind: "refresh" | "inbox" | "get" | "backup" | "load" | "scrape" | "check" | "watch" | "weblist" | null;
+  label: string | null; lines: string[];
   exit_code: number | null; sources?: string[]; started_at?: string; finished_at?: string | null; by?: "app" | "outside";
   progress?: { total: number; done: number; current: string | null; started_at: string; finished_at: string | null; seconds_left: number | null };
 };
@@ -1205,6 +1206,30 @@ export type FetchWay = {
   since: string | null; why: string | null; retry_from: string | null; last_kind: string | null; last_error: string | null;
   last: { at: string; status: string; note: string } | null;
 };
+// Web sources: every source read from web pages or saved from your own browser (/web-sources).
+export type WebPage = {
+  id: string; key: string; source: string; what: string; url: string; file: string; how: "page" | "file"; by_hand?: boolean;
+  only_by_name: boolean; pdf_archive?: boolean; saved_at: string | null; fresh_days?: number; due: boolean; hint?: string;
+};
+export type PageFind = {
+  at: string; url: string; what: string; looked_for: string; problem: string; asked: number;
+  found: { kind: string; url: string; label: string; ok: boolean; usable: boolean; note: string; size?: number; hits?: number }[];
+};
+export type WebSource = {
+  source_id: string; name: string; short: string; site: string; app_reads: boolean; names: string[]; on_demand: boolean;
+  run: string; reads: string; method: string | null; why: string | null; retry_from: string | null; pages: WebPage[]; due_pages: number;
+  last_run: Scraper["last_run"]; last_loaded: string | null; check: { at: string; ok: boolean; url: string; note: string } | null;
+  find: PageFind | null; moves: { from: string; to: string; kind: string; at: string }[]; problem: string | null;
+  state: "changed" | "due" | "stopped" | "fine" | "fresh"; state_note: string;
+};
+export type QueueItem = {
+  id: string; source: string; what: string; url: string; how: "page" | "file"; hint: string;
+  status: "waiting" | "arrived" | "turned_down"; note: string; file: string | null; at: string | null; opened_at?: string | null;
+};
+export type SaveQueue = { running: boolean; until: string | null; updated_at: string | null; watching: string[]; drop: string | null; items: QueueItem[]; notes: string[] };
+export type JobBrief = Pick<Job, "running" | "kind" | "label" | "exit_code" | "sources" | "started_at" | "finished_at">;
+export type WebSources = { written_at: string | null; gap_seconds: number; sources: WebSource[]; queue: SaveQueue; job: JobBrief };
+
 export type FetchWays = { written_at: string | null; labels: Record<FetchMethod, string>; blocked_in_a_row: number; sources: FetchWay[] };
 
 // ----------------------------------------------------------------------------- climate
@@ -1829,6 +1854,26 @@ export const api = {
   manualFiles: () => get<ManualFile[]>("/manual-files"),
   scrapers: () => get<Scrapers>("/scrapers"),
   fetchMethods: () => get<FetchWays>("/fetch-methods"),
+  webSources: () => get<WebSources>("/web-sources"),
+  webQueue: () => get<{ queue: SaveQueue; job: JobBrief; due: WebPage[] }>("/web-sources/queue"),
+  webRun: (kind: "scrape" | "check" | "watch" | "weblist", sources?: string[]) => send<Job>("POST", "/web-sources/run", { kind, sources }),
+  webOpened: (id: string) => send<{ note: string }>("POST", "/web-sources/opened", { id }),
+  webOpenAll: (ids?: string[]) => send<{ opened: number; note: string }>("POST", "/web-sources/open-all", { ids }),
+  webStopWatch: () => send<{ stopping: boolean }>("POST", "/web-sources/stop-watch"),
+  webLoadArrived: () => send<Job>("POST", "/web-sources/load-arrived"),
+  webMove: (source_id: string, url: string, to: string) => send<WebSources>("PUT", "/web-sources/moves", { source_id, url, to }),
+  webUnmove: (source_id: string, url: string) =>
+    send<WebSources>("DELETE", `/web-sources/moves?${new URLSearchParams({ source_id, url })}`),
+  webDismiss: (source_id: string) => send<WebSources>("POST", `/web-sources/finds/${encodeURIComponent(source_id)}/dismiss`),
+  webDrop: async (file: File): Promise<{ saved: string; note: string }> => {
+    const res = await fetch(`/api/v1/web-sources/drop?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { const d = (await res.json()).detail; detail = typeof d === "string" ? d : detail; } catch {}
+      throw new ApiError(`${res.status}: ${detail}`);
+    }
+    return res.json();
+  },
   setFetchMethod: (id: string, method: FetchMethod) => send<FetchWay>("PUT", `/fetch-methods/${encodeURIComponent(id)}`, { method }),
   cities: (q: { country?: string; q?: string; min_population?: number; limit?: number; sort?: string } = {}) =>
     get<{ rows: CityRow[]; note: string | null }>("/cities", q),

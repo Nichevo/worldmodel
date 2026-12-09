@@ -18,7 +18,8 @@ from pathlib import Path
 from worldmodel_contract import local, upkeep
 
 KINDS = {"refresh": "Refresh", "inbox": "File and load the inbox", "get": "Get the due files", "backup": "Back up your files",
-         "load": "Load saved files"}
+         "load": "Load saved files", "scrape": "Read web pages now", "check": "Check the web sources",
+         "watch": "Wait for pages you save", "weblist": "List the web sources"}
 _lock = threading.Lock()
 _job: dict | None = None
 
@@ -60,8 +61,18 @@ def _command(kind: str, sources: list[str]) -> list[str]:
         return base + ["get", *sources]
     if kind == "backup":
         return base + ["backup"]
-    if kind == "load":  # load then build: one source's folder, or every folder
+    if kind == "load":  # load then build: one source's folder, several, or every folder
+        if len(sources) > 1:
+            return base + ["load", "--only", ",".join(sources), "--build"]
         return base + ["load", *sources[:1], "--build"]
+    if kind == "scrape":  # read the web pages of these sources (or all of them), then build
+        return base + ["scrape", *sources, "--build"]
+    if kind == "check":  # one page from each site, nothing loaded
+        return base + ["scrape", "--check", *sources]
+    if kind == "watch":  # wait for the pages to save (ids from Web sources), in any order
+        return base + ["verify", "--watch", *sources]
+    if kind == "weblist":
+        return base + ["verify", "--list"]
     raise ValueError(kind)
 
 

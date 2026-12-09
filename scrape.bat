@@ -5,6 +5,8 @@ rem   .\scrape.bat                    every scraping source, one site after anot
 rem   .\scrape.bat prisons            only World Prison Brief (first run goes back to 2000)
 rem   .\scrape.bat prisons 1995       World Prison Brief back to 1995
 rem   .\scrape.bat crisiswatch vetoes wto treaties corrections elections   any of these
+rem   .\scrape.bat check              ask each site for one page and load nothing (does each still work?)
+rem The app's Data > Web sources page runs the same tools from buttons.
 cd /d "%~dp0"
 echo Scrape: starting in %CD%
 rem No parenthesised block here: cmd expands %CONDA_BAT% when it reads a block, before
@@ -19,6 +21,10 @@ goto :env_on
 echo Using the worldmodel environment already active.
 :env_on
 where worldmodel-data >nul 2>nul || (echo worldmodel-data is not installed in this environment; run update.bat first. & exit /b 1)
+if /i "%~1"=="check" (
+  worldmodel-data scrape --check
+  exit /b %ERRORLEVEL%
+)
 set "SINCE="
 if /i "%~1"=="prisons" if not "%~2"=="" set "SINCE=--since %~2"
 if defined SINCE (

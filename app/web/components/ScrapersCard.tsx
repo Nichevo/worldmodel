@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type Scrapers } from "@/lib/api";
 
@@ -12,7 +13,10 @@ export default function ScrapersCard() {
   const stopped = data.sources.filter((s) => s.problem || s.last_run?.stopped).length;
   return (
     <div className="card" id="scrapers">
-      <h2 style={{ margin: 0 }}>Sources read from web pages</h2>
+      <div className="card-head">
+        <h2 style={{ margin: 0 }}>Sources read from web pages</h2>
+        <Link href="/web-sources" className="small"><b>Open Web sources</b>: read now, check, pages to save</Link>
+      </div>
       <p className="ink-2" style={{ marginTop: 4 }}>
         {stopped ? `${stopped} stopped early last time (see why below). ` : ""}
         These sources have no file or API to download, so the app reads their web pages, politely: at least{" "}

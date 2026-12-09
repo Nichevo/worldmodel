@@ -82,6 +82,7 @@ export const GROUPS: { label: string; hint: string; links: { href: string; label
     { href: "/sources", label: "Sources compared", hint: "Where two sources publish the same figure, how far apart they are" },
     { href: "/glossary", label: "Glossary", hint: "The terms the charts use" },
     { href: "/data", label: "Data status" },
+    { href: "/web-sources", label: "Web sources", hint: "Sources read from web pages or saved from your own browser: read now, check, pages to save, moved pages" },
     { href: "/console", label: "Data console", hint: "Ask the warehouse questions in SQL, read-only (switched on in Settings)" },
     { href: "/settings", label: "Settings" },
   ] },

@@ -93,6 +93,22 @@ def _pundits() -> list[Target]:
 
 
 def targets(today: date | None = None) -> list[Target]:
+    """Every page verify can open, at the address you chose for any that moved (Web sources page)."""
+    from worldmodel_contract import webpages
+
+    try:
+        moves = webpages.moves()
+    except Exception:  # noqa: BLE001 - the choices file unreadable: the usual addresses
+        moves = {}
+    out = _targets(today)
+    for t in out:
+        m = (moves.get(t.source) or {}).get(t.url)
+        if isinstance(m, dict) and m.get("to"):
+            t.url = m["to"]
+    return out
+
+
+def _targets(today: date | None = None) -> list[Target]:
     from worldmodel_contract import osint
     from worldmodel_data.connectors.crisiswatch import ARCHIVE as CW_ARCHIVE
     from worldmodel_data.connectors.military import GFP, GFP_LISTING, KEY_FIRST
