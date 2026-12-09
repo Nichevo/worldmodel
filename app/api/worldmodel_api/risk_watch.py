@@ -50,6 +50,7 @@ from datetime import date, timedelta
 from typing import Callable
 
 from worldmodel_contract import catalogue
+from worldmodel_contract.geo import km
 
 from worldmodel_api.ports import _has, _layer_props, _r
 
@@ -105,13 +106,6 @@ def join(parts: list[float]) -> float:
 def per_window(rate_per_week: float, days: int = WINDOW_DAYS) -> float:
     """A rate of starts a week as the chance of at least one in `days` (Poisson)."""
     return 1 - math.exp(-rate_per_week * days / 7.0)
-
-
-def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 6371.0 * 2 * math.asin(min(1.0, math.sqrt(a)))
 
 
 def _monday(d: date) -> date:

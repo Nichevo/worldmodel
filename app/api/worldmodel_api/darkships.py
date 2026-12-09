@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Callable
 
 from worldmodel_contract import local
+from worldmodel_contract.geo import km
 
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 GFW_REPORT = "https://gateway.api.globalfishingwatch.org/v3/4wings/report"
@@ -57,13 +58,6 @@ def _dir() -> Path:
 
 def token() -> str:
     return (os.environ.get("GFW_API_TOKEN") or "").strip()
-
-
-def _km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * 6371 * math.asin(min(1, math.sqrt(a)))
 
 
 def _ts(v) -> float | None:
@@ -182,7 +176,7 @@ def judge(spot: dict, positions: list[tuple], have_store: bool) -> dict:
         for ts, mmsi, lon, lat, name in positions:
             if abs(ts - t) > 3600:
                 continue
-            d = _km(spot["lon"], spot["lat"], lon, lat)
+            d = km(spot["lat"], spot["lon"], lat, lon)
             if d <= NEAR_KM:
                 others.add(mmsi)
             if abs(ts - t) <= MATCH_MIN * 60 and d <= best:
@@ -393,7 +387,7 @@ def went_dark(store, west: float, south: float, east: float, north: float, days:
             score += 1
         jump = None
         if g["next_ts"]:
-            jump = _km(g["lon"], g["lat"], g["next_lon"], g["next_lat"])
+            jump = km(g["lat"], g["lon"], g["next_lat"], g["next_lon"])
             need = jump / max(1.0, (g["next_ts"] - g["ts"]) / 3600) / 1.852
             reasons.append(f"heard again {jump:.0f} km away (average {need:.0f} knots while silent)")
         else:

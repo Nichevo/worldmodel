@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from typing import Callable
 
 from worldmodel_contract import catalogue
+from worldmodel_contract.geo import km as _km
 
 from worldmodel_api.ports import _has, _layer_props, _r
 
@@ -256,13 +257,6 @@ def strike_happened(q: Q, agreement_id: str, start: str, end: str) -> bool | Non
     got = q(f"""SELECT count(*) AS n FROM port_strikes WHERE port_id IN ({', '.join('?' * len(ids))})
                 AND start_date <= ? AND end_date >= ?""", [*ids, end, start])
     return bool(got[0]["n"])
-
-
-def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    import math
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 12742 * math.asin(math.sqrt(min(1.0, a)))
 
 
 def nearest_port(q: Q, lat: float | None, lon: float | None, within_km: float = 25) -> dict | None:

@@ -16,12 +16,11 @@ Figures that match nothing are counted in the build report, with examples.
 from __future__ import annotations
 
 import json
-import math
 from collections import defaultdict
 
 import duckdb
-
 from worldmodel_contract.cities import norm_name
+from worldmodel_contract.geo import km
 
 MATCH_KM = 60
 NEAR_KM = 25
@@ -33,12 +32,6 @@ CITIES_DDL = """CREATE TABLE cities (
 SERIES_DDL = """CREATE TABLE city_series (
     city_id VARCHAR, indicator_id VARCHAR, period_start DATE, source_id VARCHAR, vintage VARCHAR, value DOUBLE,
     status VARCHAR, source_name VARCHAR)"""
-
-
-def km(lat1, lon1, lat2, lon2) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 12742 * math.asin(math.sqrt(min(1.0, a)))
 
 
 def compute(con: duckdb.DuckDBPyConnection) -> tuple[int, int, int, list[str]]:

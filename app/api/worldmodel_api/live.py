@@ -31,6 +31,8 @@ import threading
 import time
 
 import httpx
+from worldmodel_contract.geo import km
+from worldmodel_contract.geo import nm as nm_between
 
 from worldmodel_api.airlines import airline
 
@@ -89,12 +91,6 @@ def inside(lon: float, lat: float, bx: list[tuple[float, float, float, float]]) 
     return any(w <= lon <= e and s <= lat <= n for w, s, e, n in bx)
 
 
-def _nm(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
-    r = math.radians
-    a = math.sin(r(lat2 - lat1) / 2) ** 2 + math.cos(r(lat1)) * math.cos(r(lat2)) * math.sin(r(lon2 - lon1) / 2) ** 2
-    return 2 * 3440.065 * math.asin(min(1.0, math.sqrt(a)))
-
-
 def along(coords: list, nm: float) -> tuple[float, float, bool]:
     """The point `nm` nautical miles along a path ([lon, lat] points), and whether it is the end
     (the ship would be there by now). Works across the date line."""
@@ -104,7 +100,7 @@ def along(coords: list, nm: float) -> tuple[float, float, bool]:
             lon2 -= 360
         elif lon1 - lon2 > 180:
             lon2 += 360
-        step = _nm(lon1, lat1, lon2, lat2)
+        step = nm_between(lat1, lon1, lat2, lon2)
         if step >= left and step > 0:
             f = left / step
             return _lon(lon1 + (lon2 - lon1) * f), lat1 + (lat2 - lat1) * f, False
@@ -580,12 +576,6 @@ class Planes:
 
         self.route_thread = threading.Thread(target=run, args=(want[:ROUTES_PER_RUN],), daemon=True, name="plane-routes")
         self.route_thread.start()
-
-
-def _km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 6371 * 2 * math.asin(math.sqrt(min(1.0, h)))
 
 
 def _typed_from(dest) -> str | None:
@@ -1252,7 +1242,7 @@ class Ships:
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
                 for pt in grid.get((math.floor(lat) + dy, (math.floor(lon) + dx + 180) % 360 - 180), []):
-                    d = _km(lon, lat, pt["lon"], pt["lat"])
+                    d = km(lat, lon, pt["lat"], pt["lon"])
                     if d < best_d:
                         best, best_d = pt, d
         return {k: best.get(k) for k in ("name", "country", "locode")} if best else None

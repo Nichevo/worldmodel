@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { get } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
+import { greatCircle } from "@/lib/distance";
 
 let shipsAt: number | null = null; // seconds since 1970
 const subs = new Set<() => void>();
@@ -159,30 +160,7 @@ export function planeJourney(icao24: string, callsign?: string | null, lng?: num
   return get<Journey>(`/live/planes/journey/${encodeURIComponent(icao24)}?${q.toString()}`);
 }
 
-// The shortest way round the globe between two points, as a curve of short steps whose longitudes
-// carry on past ±180 instead of jumping back (MapLibre then draws it across the date line, not the
-// long way round the world).
-export function greatCircle(a: [number, number], b: [number, number], steps = 64): [number, number][] {
-  const r = Math.PI / 180;
-  const [l1, p1, l2, p2] = [a[0] * r, a[1] * r, b[0] * r, b[1] * r];
-  const d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2));
-  if (!(d > 1e-6)) return [a, b];
-  const out: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) {
-    const f = i / steps;
-    const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
-    const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
-    const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
-    const z = A * Math.sin(p1) + B * Math.sin(p2);
-    let lon = Math.atan2(y, x) / r;
-    const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / r;
-    const prev = out.length ? out[out.length - 1][0] : a[0];
-    while (lon - prev > 180) lon -= 360;
-    while (lon - prev < -180) lon += 360;
-    out.push([lon, lat]);
-  }
-  return out;
-}
+export { greatCircle } from "@/lib/distance";
 
 // Longitudes carried on past ±180 instead of jumping back, so a sea path across the Pacific draws the short way.
 function unwrap(coords: number[][]): [number, number][] {

@@ -12,14 +12,11 @@ import {
   askEventChange, type Ems, emsActivation, eventList, eventPair, eventPictures, type EventPicture, type EventRow, type Inside, insideEvent, maxarList, pictureSources,
   type Unosat, unosatList,
 } from "@/lib/watches";
+import { distanceKm } from "@/lib/distance";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const day = (s?: string | null) => (s ? s.slice(0, 10) : "");
-const km = (a: [number, number], b: [number, number]) => {
-  const r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
-  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
-};
+const km = distanceKm;
 type Filter = "all" | "ems" | "red" | "orange";
 
 export default function EventsTab({ start, model }: { start?: { lon?: number; lat?: number; day?: string; event?: string }; model?: string | null }) {

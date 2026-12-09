@@ -571,6 +571,13 @@ def upgrade():
     except OSError:
         pass
     _write_web_list(paths())
+    try:
+        from worldmodel_contract import local as _local
+
+        if "disk_limit_gb" in _local.apply_setting_moves(paths().home):
+            typer.echo("Storage budget raised from 100 GB to 200 GB (Settings > Storage).")
+    except OSError:
+        pass
     restaged = _restage_stale(VintageStore(paths()))
     if restaged:
         typer.echo(f"Staged again with fixed loaders: {', '.join(restaged)}")

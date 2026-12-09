@@ -40,6 +40,7 @@ from pathlib import Path
 
 from worldmodel_contract import local
 from worldmodel_contract.forecast_skill import CITIES, MODELS, REGIONS
+from worldmodel_contract.geo import km as _km
 
 log = logging.getLogger(__name__)
 
@@ -466,13 +467,6 @@ def near(lat: float, lon: float, lead: str = "day1", within_km: float = 600) -> 
     return {"city": best["name"], "city_id": best["id"], "km": round(dist), "best": top["model"], "best_name": top["name"],
             "temp": top["temp"], "wind": top["wind"], "rain": top["rain"], "n": top["n"], "airport_share": top["airport_share"],
             "order": [m["model"] for m in best["models"]], "days": t["days"]}
-
-
-def _km(a_lat: float, a_lon: float, b_lat: float, b_lon: float) -> float:
-    p1, p2 = math.radians(a_lat), math.radians(b_lat)
-    dp, dl = p2 - p1, math.radians(b_lon - a_lon)
-    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 6371 * 2 * math.asin(min(1.0, math.sqrt(h)))
 
 
 def layer(lead: str = "day1") -> dict:

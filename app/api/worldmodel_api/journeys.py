@@ -16,6 +16,7 @@ import time
 from typing import Callable
 
 import httpx
+from worldmodel_contract.geo import km as _km
 
 log = logging.getLogger(__name__)
 
@@ -283,7 +284,6 @@ def _route(callsign: str, lat: float | None, lon: float | None) -> tuple[dict | 
 
 
 def _nearest_airport(index: dict, lon: float, lat: float, within_km: float = 25) -> dict | None:
-    import math
 
     best, best_d = None, within_km
     seen = set()
@@ -291,9 +291,7 @@ def _nearest_airport(index: dict, lon: float, lat: float, within_km: float = 25)
         if id(a) in seen:
             continue
         seen.add(id(a))
-        dlat, dlon = math.radians(a["lat"] - lat), math.radians(a["lon"] - lon)
-        h = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat)) * math.cos(math.radians(a["lat"])) * math.sin(dlon / 2) ** 2
-        d = 6371 * 2 * math.asin(math.sqrt(h))
+        d = _km(lat, lon, a["lat"], a["lon"])
         if d < best_d:
             best, best_d = a, d
     return best
@@ -443,12 +441,6 @@ def profile_from_path(path: list) -> list[list]:
             prev = p
         out.append([int(p[0]), alt, spd])
     return thin(out)
-
-
-def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    import math
-    a = math.sin(math.radians(lat2 - lat1) / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 6371 * 2 * math.asin(min(1, math.sqrt(a)))
 
 
 def _track(q: Q, auth: Callable[[httpx.Client], dict], icao24: str) -> dict:

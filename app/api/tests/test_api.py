@@ -112,7 +112,7 @@ def test_memberships_by_type_and_group(client):
 def test_settings_are_checked_and_saved(client, tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path))
     s = client.get("/api/v1/settings").json()["settings"]
-    assert s["click_mode"] == "popup" and s["disk_limit_gb"] == 100 and s["numbeo_daily"] == 20
+    assert s["click_mode"] == "popup" and s["disk_limit_gb"] == 200 and s["numbeo_daily"] == 20
     s = client.put("/api/v1/settings", json={"click_mode": "select", "numbeo_daily": 9999, "nonsense": 1,
                                              "disk_limit_gb": "250"}).json()["settings"]
     assert s["click_mode"] == "select" and s["numbeo_daily"] == 200 and s["disk_limit_gb"] == 250

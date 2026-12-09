@@ -13,20 +13,15 @@ the live ship store."""
 
 from __future__ import annotations
 
-import math
 from datetime import date, timedelta
 from typing import Callable
+
+from worldmodel_contract.geo import km as _km
 
 from worldmodel_api import ports as pressure
 
 Q = Callable[[str, list], list[dict]]
 WEEKS = 48  # weeks drawn on the card's chart
-
-
-def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    dy = (lat2 - lat1) * 111.2
-    dx = (lon2 - lon1) * 111.2 * math.cos(math.radians((lat1 + lat2) / 2))
-    return math.hypot(dx, dy)
 
 
 def _safe(fn, default):
