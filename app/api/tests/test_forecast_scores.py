@@ -198,3 +198,12 @@ def test_flu_forecast_uses_the_saved_blend(tmp_path):
     assert held["points"][0][5] == pytest.approx(paths["points"][0][5])
     assert DF.calib_for("rsv_pct_positive") == DF.DEFAULT_CALIB
     assert DF._cal(DF.DEFAULT_CALIB, 3)["w"] == pytest.approx((0.55 + 0.35) / 2)
+
+
+def test_yearly_figures_use_the_method_that_did_best_for_every_country(q):
+    got = S.stat_backtest(q, "gdp_growth", {})
+    assert set(got["methods"]) == {"auto", "naive", "drift", "trend", "damped", "mean"} and got["methods"]["naive"] == 0
+    assert got["methods"]["mean"] > 0  # growth swings around a level: going back to it beats "no change"
+    if got["method"] != "auto":
+        assert S.stat_methods()["gdp_growth"] == got["method"]
+        assert any("every country" in w for w in S.stat_now(q, "gdp_growth")[0]["why"])

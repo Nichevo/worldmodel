@@ -1730,7 +1730,7 @@ export type ScoreRow = {
 export type ScoreTable = {
   pooled: ScoreRow[]; countries: ScoreRow[]; from: string | null; to: string | null; n: number;
   label?: string; unit?: string; decimals?: number; rel_is_share?: boolean; years?: number; origins?: number; months?: number;
-  indicator?: string; waiting?: number; first?: string;
+  indicator?: string; waiting?: number; first?: string; method?: string; methods?: Record<string, number | null>;
 };
 export type LiveScores = {
   saved: number; first: string | null; added: number; keeping: boolean;
