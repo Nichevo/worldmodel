@@ -346,3 +346,39 @@ def electricity_mix(back: int = Query(10, ge=1, le=40, description="Years before
     w = one("world", by.get("world") or groups.get("world", {}), "world")
     return {"world": w, "rows": out, "kinds": list(ELEC_MIX), "back": back,
             "source": "Energy Institute and Ember, via Our World in Data"}
+
+
+# ----------------------------------------------------------------------------- layers that follow a month
+def _geojson(data: dict) -> Response:
+    return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
+
+
+@api.get("/map/borders")
+def map_borders(month: str | None = None, zoom: float = 2):
+    """Every state's outline in a month (YYYY-MM; CShapes 2.0, 1886-2019, the 2019 borders after),
+    with the entity of the time."""
+    from worldmodel_api import mapmonth
+    return _geojson(mapmonth.borders(rows, _layer_key(), month, zoom))
+
+
+@api.get("/map/blocs")
+def map_blocs(groups: str = "nato", month: str | None = None):
+    """Who belonged to each group (comma-separated ids, up to eight) in a month: in, suspended (with
+    why) or the stronger tier; with the groups the map offers first and their colours."""
+    from worldmodel_api import mapmonth
+    return mapmonth.blocs([g for g in groups.split(",") if g][:8], month)
+
+
+@api.get("/map/sea-ice")
+def map_sea_ice(month: str | None = None):
+    """Each hemisphere's sea ice outline in a month (NSIDC; the newest month before it within three
+    when that month is not out yet) and the 1981-2010 middle ice edge for that month of the year."""
+    from worldmodel_api import mapmonth
+    return _geojson(mapmonth.sea_ice(rows, month))
+
+
+@api.get("/map/arctic-routes")
+def map_arctic_routes():
+    """The Northern Sea Route, the Northwest Passage and the Transpolar route, with when they are open."""
+    from worldmodel_api import mapmonth
+    return _geojson(mapmonth.arctic_routes())

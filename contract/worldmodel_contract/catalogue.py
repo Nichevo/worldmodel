@@ -435,6 +435,14 @@ def transport() -> dict:
 
 
 @lru_cache
+def blocs() -> dict:
+    """The map's Alliances and blocs layer (blocs.yaml): the groups offered first, their colours, the
+    times a member was suspended without leaving, and (Antarctic Treaty) the members drawn stronger.
+    Who belonged when is in memberships.csv."""
+    return _yaml("blocs.yaml")
+
+
+@lru_cache
 def congestion() -> dict:
     """Congestion set-up (congestion.yaml): the world's busiest airports for the busy-hours
     list, published airport limits (caps, curfews, slot levels) with their sources, the live
@@ -546,6 +554,16 @@ def validate() -> list[str]:
         for k in ("from", "to"):
             if link[k] not in node_ids:
                 problems.append(f"driver graph: link refers to unknown node {link[k]}")
+    for b in blocs().get("blocs") or []:
+        g = ents.get(b.get("id"))
+        if g is None or not g.is_group:
+            problems.append(f"blocs.yaml: {b.get('id')} is not a group entity")
+        for sus in b.get("suspended") or []:
+            if sus.get("member") not in ents:
+                problems.append(f"blocs.yaml: {b.get('id')} suspends unknown member {sus.get('member')}")
+        for mem in (b.get("stronger") or {}):
+            if mem not in ents:
+                problems.append(f"blocs.yaml: {b.get('id')} has unknown stronger member {mem}")
     from worldmodel_contract import sectors  # sectors.yaml refers back to entities
 
     problems += sectors.validate()

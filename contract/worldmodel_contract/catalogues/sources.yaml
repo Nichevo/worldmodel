@@ -3107,6 +3107,46 @@
     get: https://github.com/evansiroky/timezone-boundary-builder/releases/latest
     what: "If the download fails, save timezones-with-oceans-now.geojson.zip from the latest release here."
 
+- id: cshapes
+  name: CShapes 2.0, country borders over time (ETH Zurich and GIGA)
+  short_name: CShapes borders
+  publisher: ETH Zurich (International Conflict Research) and GIGA Hamburg
+  url: https://icr.ethz.ch/data/cshapes/
+  licence: CC BY-NC-SA 4.0
+  licence_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+  commercial_use: false
+  cadence: New versions every few years (2.0 runs 1886 to 2019); checked once a year
+  attribution: "Schvitz, G., L. Girardin, S. Rüegger, N. B. Weidmann, L.-E. Cederman and K. S. Gleditsch (2022), Mapping the International System, 1886-2019: The CShapes 2.0 Dataset, Journal of Conflict Resolution 66(1)."
+  status: active
+  default_rank: 1
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["CShapes*"]
+    get: https://icr.ethz.ch/data/cshapes/
+    what: "If the download fails, save CShapes-2.0.geojson (about 26 MB) from the CShapes page here."
+
+- id: nsidc_ice_edges
+  name: Sea Ice Index monthly ice outlines and 1981-2010 middle ice edge (NSIDC G02135)
+  short_name: Sea ice outlines
+  publisher: National Snow and Ice Data Center (NSIDC), University of Colorado, for NOAA
+  url: https://nsidc.org/data/g02135
+  licence: Free to use with citation
+  licence_url: https://nsidc.org/data/g02135
+  commercial_use: true
+  cadence: Monthly, early in the next month
+  attribution: "Fetterer, F., K. Knowles, W. N. Meier, M. Savoie, A. K. Windnagel and T. Stafford (2025), Sea Ice Index, Version 4, NSIDC (G02135)."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: established
+  manual:
+    by_hand: false
+    files: ["extent_*_polygon_*.zip", "median_extent_*.zip"]
+    get: https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/shapefiles/
+    what: "If NSIDC cannot be reached, save the monthly extent_N_YYYYMM_polygon_v4.0.zip (and south) files here; keep them all."
+
 # ----------------------------------------------------------------------------- OSINT detail (schema 1.12.0)
 - id: ucdp_ged
   name: UCDP Georeferenced Event Dataset (GED)

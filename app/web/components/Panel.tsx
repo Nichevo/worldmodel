@@ -63,6 +63,9 @@ import LandUsePanel from "@/components/LandUsePanel";
 import FarmViewPanel from "@/components/FarmViewPanel";
 import { csvTable, keep, openAsk, useRegisterChart, type AskPart } from "@/lib/ai";
 import { px } from "@/lib/period";
+import MonthBar from "@/components/MonthBar";
+import { panelStyle } from "@/lib/mapStyle";
+import { hasMonthLayer, monthLetters, setMapMonth } from "@/lib/mapMonth";
 
 export type Value = { entity_id: string; value: number; status: string };
 
@@ -670,6 +673,13 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const letters = thenOn ? thenLetters(asked, !!panelSettings.history_keep_today) : asked;
   const marks = useMapMarks(letters, win, year);
   const pastYear = useMapYear();
+  const mapStyle = panelStyle(panel.ms, panelSettings.map_style_default);
+  const monthOn = hasMonthLayer(letters);
+  const thenBorders = letters.includes("Ý"); // Borders of the time: today's outlines hidden meanwhile
+  // In history mode the month follows the Then year (CShapes runs 1886-2019; sea ice from 1978).
+  useEffect(() => {
+    if (thenOn && monthOn && pastYear >= 1886) setMapMonth(`${Math.min(pastYear, new Date().getFullYear() - 1)}-07`);
+  }, [thenOn, monthOn, pastYear]);
   const plainBorders = panelSettings.plain_map_borders;
   const historicOn = panelSettings.history_map_places !== false; // World in year brings castles and historic places
   const timed = MAP_LAYERS.some((m) => m.timed && letters.includes(m.letter));
@@ -781,7 +791,8 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         decimals={shaded ? 1 : indicator?.decimals ?? 0}
         diverging={!shaded && !!indicator && DIVERGING.has(indicator.indicator_id)}
         hideScale={shaded || !indicator}
-        borders={shaded || !!indicator || plainBorders}
+        borders={(shaded || !!indicator || plainBorders) && !thenBorders}
+        mapStyle={mapStyle}
         selected={selection}
         onPick={(iso, e) => clicks.activate(iso, { shift: e.shift, double: e.double }, { lng: e.lngLat[0], lat: e.lngLat[1] })}
         doubleClick={clicks.mode === "select"}
@@ -824,6 +835,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} hideScale legend={[]} raster={swipeRasters} onMap={setSwipeMap} />
         </SwipeOver>)}
       {thenOn && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
+      {monthOn && !thenOn && <MonthBar style={mapStyle} iceOnly={[...letters].every((l) => !monthLetters().includes(l) || l === "ß")} />}
       {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
         onNow={onNow} />}
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}

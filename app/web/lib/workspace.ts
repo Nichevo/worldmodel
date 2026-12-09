@@ -41,6 +41,7 @@ export type Panel = {
   sp: string; // map layers drawn as spikes, by letter ("/" for the map's country figure); "" = none (lib/spikes)
   fa: string; // the map's Crops and animals layer: "<mode>:<item>+<item>:<shade>" (see lib/farm), "" = coffee, cattle and maize
   cg: string; // the map's cartogram layer: "indicator,shape,colour,under,fixed" (see lib/cartogram), "" = population, circles, by continent
+  ms: string; // the map's style (lib/mapStyle): "" as Settings > Maps opens maps, "light", "deep" (Deep Water) or "signal"
 };
 
 // A popup pinned open: on a map it sits at lng/lat and moves with the map; elsewhere in its panel's corner.
@@ -106,7 +107,7 @@ let nextId = 0;
 const newId = () => `p${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 const panel = (id: string, p: Partial<Panel> = {}): Panel => ({
-  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", fa: "", ...p,
+  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", fa: "", ms: "", ...p,
 });
 
 export const DEFAULT: Workspace = {
@@ -123,7 +124,7 @@ export const DEFAULT: Workspace = {
 
 export type Action =
   | { type: "layout"; layout: Layout }
-  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp" | "fa">> }
+  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp" | "fa" | "ms">> }
   | { type: "load"; ws: Workspace }
   | { type: "link"; id: string; key: LinkKey; on: boolean }
   | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv">> } // a copy, changed by patch
@@ -315,6 +316,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "Ú", id: "farm_areas", label: "Crops and animals (where they are)", group: "nature", made: true, hint: "Where crops are grown and farm animals kept, in squares of about 10 km: pick up to eight (coffee, cattle and maize to start) and each square takes the colour of the strongest, or show the top crop or top animal everywhere. Click a square for everything grown and kept there (MapSPAM 2020 crop land, FAO livestock grids 2020)" },
   { letter: "k", id: "climate_zones", label: "Climate zones", group: "nature", made: true, hint: "Köppen-Geiger zones for 1991-2020 (five main groups), over the country colours; other periods and paths on Climate > Climate zones" },
   { letter: "x", id: "smoke", label: "Smoke, dust and haze (yesterday)", group: "spotted", made: true, age: "2 days old", hint: "NASA satellite aerosol map for two days ago (GIBS, MODIS); other days on the Pollution page" },
+  { letter: "ß", id: "sea_ice", label: "Sea ice (month)", group: "nature", hint: "Where the sea was at least 15% ice in the map's month, Arctic and Antarctic, since November 1978, with the 1981-2010 middle ice edge for that month dashed (NSIDC Sea Ice Index). Follows the month bar under the map; Climate > Sea ice has the totals" },
   { letter: "g", id: "tide_gauges", label: "Tide gauges (sea level trend)", group: "nature", hint: "How fast the sea has risen against the land at each long-running gauge (PSMSL)" },
   { letter: "1", id: "eez_lines", label: "Economic zones (sea borders)", group: "borders", hint: "Countries' exclusive economic zones out to 200 nautical miles, and where neighbours' zones meet (Marine Regions)" },
   { letter: "R", id: "rivers", label: "Rivers", group: "water", hint: "Rivers by size (HydroRIVERS, named from Natural Earth): the biggest and best-known first, down to 1 m³/s (0.1 in New Zealand) as you zoom in" },
@@ -334,6 +336,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "E", id: "ports_all", label: "Every port", group: "ports", hint: "About 3,800 ports with harbour size (NGA World Port Index)" },
   { letter: "C", id: "chokepoints", label: "Shipping chokepoints", group: "ports", hint: "Straits and canals, sized by ships a day; click one for the countries on its shores" },
   { letter: "L", id: "shipping_lanes", label: "Shipping lanes", group: "ports" },
+  { letter: "Þ", id: "arctic_routes", label: "Arctic sea routes", group: "ports", hint: "The Northern Sea Route, the Northwest Passage and the Transpolar route, with when each is usually open and how much shorter it is; turn on Sea ice to see this month's ice over them" },
   { letter: "A", id: "airports", label: "Airports", group: "airrail", hint: "Large and medium airports with scheduled flights (OurAirports)" },
   { letter: "I", id: "waterways", label: "Inland waterways", group: "airrail", hint: "Rivers and canals ships use: the US network, Europe's classed waterways and about 30 big rivers" },
   { letter: ">", id: "count_sites", label: "Road traffic counts", group: "airrail", hint: "Official roadside counters: NZ state highways (NZTA), England's motorways (WebTRIS) and NSW (with a free key), sized by vehicles a day over the last week and coloured by how that compares with the eight weeks before; click one for its busiest hours. Read once a week" },
@@ -382,6 +385,8 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "ç", id: "historic_outlines", label: "Castle and historic building outlines", group: "sights", hint: "The outline of each castle, fort, pā, palace and heritage building OpenStreetMap maps, from about a town's zoom inward, coloured by kind; also shown with Castles when Site outlines is ticked" },
   { letter: "#", id: "map_fun", label: "Theme parks and zoos (from the map)", group: "sights", hint: "The grounds of theme parks, zoos and water parks the map detail holds (OpenStreetMap), outlined in orange from about a region's zoom inward. Needs map detail (online or local files), not Countries only" },
   { letter: "y", id: "history_world", label: "World in year …", group: "borders", made: true, hint: "States and empires as they were in a year of your choice, with its own year slider (Cliopatria borders, 3400 BC to 2024), events and beginnings from the years around it as dots, and rulers on hover" },
+  { letter: "Ü", id: "alliances", label: "Alliances and blocs", group: "borders", made: true, hint: "Members of the alliances and blocs you pick (NATO to start; CSTO, Warsaw Pact, ANZUS, AUKUS, Quad, SCO, GCC, Arab League, EU, BRICS, Commonwealth, Antarctic Treaty or any group) in the map's month: the first filled in its colour, the others outlined; hatched while a member was suspended. Uses the borders of the time when those are loaded. Follows the month bar under the map" },
+  { letter: "Ý", id: "borders_then", label: "Borders of the time", group: "borders", hint: "Every state's borders as they were in the map's month, 1886 to 2019, colonies too, with their names (CShapes 2.0); today's outlines are hidden meanwhile. After 2019 the 2019 borders. Follows the month bar under the map" },
   { letter: "a", id: "antarctic_claims", label: "Antarctic claims", group: "borders" },
   { letter: "b", id: "antarctic_stations", label: "Antarctic research stations", group: "borders" },
   { letter: "8", id: "land_change", label: "Land change (worked out here)", group: "spotted", made: true, age: "yearly maps", hint: "Land whose cover changed between two years, read pixel by pixel from the land cover maps: built on, cleared, new bare ground, new farmland, trees grown, water gained or lost (years and source in Settings > Satellite; area totals on the Satellite page)" },
@@ -441,7 +446,7 @@ export function windowDates(win: string, year: number | null, today = new Date()
 
 // URL form, kept readable:
 //   ?l=4&p=map.tfr.1970~chart.tfr~table.gdp_growth.2023.chsyk.B.-20&s=NZL,AUS&s2=FRA
-// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp[.fa]]]]]]]]]]]]]]], trailing defaults dropped,
+// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp[.fa[.ms]]]]]]]]]]]]]]]], trailing defaults dropped,
 // with extra table columns joined by ",";
 // sN holds panel N's own selection while its selection is unlinked;
 // pin=NZL:0:174.8:-41.3:tfr,AUS:1 holds pinned popups (country:panel number[:lng:lat][:indicator]);
@@ -451,7 +456,7 @@ const DEFAULT_LETTERS = LINKS.filter((l) => DEFAULT_LINKS[l.key]).map((l) => l.l
 function panelToken(p: Panel): string {
   const letters = LINKS.filter((l) => p.links[l.key]).map((l) => l.letter).join("") || "-";
   const parts = [p.view, p.indicator, p.year ?? "", letters === DEFAULT_LETTERS ? "" : letters, p.group === "A" ? "" : p.group,
-    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp, p.fa];
+    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp, p.fa, p.ms];
   while (parts.length > 2 && parts[parts.length - 1] === "") parts.pop();
   return parts.join(".");
 }
@@ -484,7 +489,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
     .filter(Boolean)
     .slice(0, MAX_PANELS)
     .map((s, i) => {
-      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp, fa] = s.split(".");
+      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp, fa, ms] = s.split(".");
       const l = letters === undefined || letters === "" ? DEFAULT_LETTERS : letters;
       return panel(`p${i}`, {
         view: VIEWS.includes(view as View) ? (view as View) : "map",
@@ -506,6 +511,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         kf: kf === "1" || kf === "0" ? kf : "",
         cg: cg && CARTO_RE.test(cg) ? cg : "",
         fa: fa && FARM_RE.test(fa) ? fa : "",
+        ms: ms === "light" || ms === "deep" || ms === "signal" ? ms : "",
         sp: sp ? spikeLettersOk(sp, (c) => MAP_LAYERS.some((m) => m.letter === c && !!SPIKES[m.id])) : "",
       });
     });
@@ -672,6 +678,21 @@ export function rankTable(values: Map<string, (number | null)[]>, pool: string[]
 function starter(layout: Layout, panels: Partial<Panel>[], selection: string[] = []): string {
   return toQuery({ ...DEFAULT, layout, panels: panels.map((p, i) => panel(`p${i}`, p)), selection });
 }
+
+// Map views to start from (the Layouts menu): a layout plus where the map looks (at=lng,lat,zoom), the map's
+// month (mo=YYYY-MM) and the groups the Alliances and blocs layer shows (bl=nato,warsaw-pact). A saved
+// layout carries the same three, so it is a saved view too.
+const view = (p: Partial<Panel>, extra: string) => `${starter("1", [{ view: "map", indicator: NO_INDICATOR, ...p }])}&${extra}`;
+export const MAP_VIEWS: { name: string; query: string; hint: string }[] = [
+  { name: "High North", hint: "The Arctic in Deep Water: this year's sea ice, the Arctic sea routes, shipping lanes and chokepoints",
+    query: view({ layers: "ßÞCL", ms: "deep" }, "at=100,74,1.9") },
+  { name: "Pacific", hint: "The Pacific with its shipping lanes, chokepoints, undersea cables and economic zones, in Deep Water",
+    query: view({ layers: "LCK1", ms: "deep" }, "at=185,-12,2") },
+  { name: "Cold War 1985", hint: "NATO filled and the Warsaw Pact outlined on the borders of July 1985, in Signal",
+    query: view({ layers: "ÜÝ", ms: "signal" }, "at=40,50,1.7&mo=1985-07&bl=nato,warsaw-pact") },
+  { name: "Chokepoints", hint: "The world's straits and canals with the shipping lanes and Arctic routes, in Deep Water",
+    query: view({ layers: "CLÞ", ms: "deep" }, "at=60,22,1.8") },
+];
 
 export const STARTERS: { name: string; query: string }[] = [
   { name: "Fertility across time",

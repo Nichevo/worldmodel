@@ -536,6 +536,10 @@ export default function SettingsPage() {
           on={s.undersea_names_fetch} set={(v) => save({ undersea_names_fetch: v })} />
         <Toggle label="Time zones" hint="Every time zone's outline, out at sea too (timezone-boundary-builder, about 50 MB twice a year, about 5 MB kept). Local times and daylight saving are worked out on your computer, so they are always current. Off before the first read: no Time zones map layer."
           on={s.timezones_fetch} set={(v) => save({ timezones_fetch: v })} />
+        <Toggle label="Borders of the time (CShapes)" hint="Every state's borders month by month from 1886 to 2019, colonies too (CShapes 2.0, ETH Zurich and GIGA; about 26 MB once a year). Off before the first read: no Borders of the time map layer, and Alliances and blocs draws members on today's borders."
+          on={s.borders_then_fetch} set={(v) => save({ borders_then_fetch: v })} />
+        <Toggle label="Sea ice on the map (NSIDC outlines)" hint="Where the sea ice was each month since November 1978, Arctic and Antarctic, and the 1981-2010 middle ice edge (NSIDC Sea Ice Index): about 2,300 small files the first time, a short pause between each, then two a month. Off: no Sea ice map layer; the sea ice totals on Climate > Sea ice don't need it."
+          on={s.sea_ice_map_fetch} set={(v) => save({ sea_ice_map_fetch: v })} />
         <Toggle label="Power plants, power lines and refineries" hint="WRI's Global Power Plant Database (10 MB, twice a year), gridfinder's power lines (700 MB downloaded once, about 150 MB kept) and EIA's US refinery files with the crude each refinery imports (a few MB every three months). Off before the first read: no power plants, power lines or refineries layers, and no US cargo chart on the Oil sector page."
           on={s.power_fetch} set={(v) => save({ power_fetch: v })} />
         <Toggle label="Power plant grounds (OpenStreetMap)" hint="The outline of every power plant OpenStreetMap maps, with its kind (coal, gas, nuclear, hydro, solar, wind...), capacity and operator, read through Overpass one 20° square at a time, ten seconds apart: 40 squares a month (New Zealand, Australia, the UK and the US first), the whole world in about four refreshes, then each square again after a year. Stops at the first refusal and carries on next time. Off: no new outlines; what is stored stays."
@@ -1488,6 +1492,13 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
         <div className="seg" role="group" aria-label="Background">
           {([["plain", "Plain"], ["relief", "Shaded relief"], ["satellite", "Satellite (10 m)"], ["sharp", "Satellite (sharp)"], ["night", "Night lights"]] as const).map(([v, t]) => (
             <button key={v} className={s.map_look === v ? "on" : ""} aria-pressed={s.map_look === v} onClick={() => save({ map_look: v })}>{t}</button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Map style new maps open with" hint="Light is the app's own look. Deep Water (navy sea in depth bands, graphite land) and Signal (near-black, glowing lines) make shipping routes, chokepoints, sea ice and alliances stand out; only the map, its key and cards go dark. Each map can change its own in Layers > Look > Style.">
+        <div className="seg" role="group" aria-label="Map style">
+          {([["light", "Light"], ["deep", "Deep Water"], ["signal", "Signal"]] as const).map(([v, t]) => (
+            <button key={v} className={(s.map_style_default ?? "light") === v ? "on" : ""} aria-pressed={(s.map_style_default ?? "light") === v} onClick={() => save({ map_style_default: v })}>{t}</button>
           ))}
         </div>
       </Field>

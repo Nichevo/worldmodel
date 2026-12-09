@@ -122,6 +122,8 @@ export default function SeaIceCard() {
     <div className="card-head">
       <h3>{name} sea ice through the year</h3>
       <span className="card-actions">
+        <a className="link small" href={`/?at=${pole === "ATA" ? "0,-72,1.6" : "100,74,1.9"}&show=sea_ice`}
+          title="The Map's Sea ice layer: where the ice was each month since 1978, with the 1981-2010 middle edge">On the map</a>
         <span className="seg small" role="group" aria-label="Pole">
           {(["arctic", "ATA"] as const).map((p) => <button key={p} className={pole === p ? "on" : ""} aria-pressed={pole === p} onClick={() => { setPlaying(false); setPole(p); }}>{p === "ATA" ? "Antarctic" : "Arctic"}</button>)}
         </span>

@@ -283,6 +283,11 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// Who belonged to each group in a month (the map's Alliances and blocs layer).
+export type BlocMember = { id: string; name: string; status: "in" | "suspended" | "stronger"; note?: string };
+export type MapBloc = { id: string; name: string; colour: string; stronger_label: string; members: BlocMember[]; exists: boolean; from: string; to: string };
+export type MapBlocs = { month: string; day: string; blocs: MapBloc[]; offered: { id: string; name: string; colour: string; from: string; to: string }[]; checked_until: string };
+
 export type SavedLayout = { name: string; query: string; saved_at: string };
 
 // The Settings page; defaults and ranges live in the contract (worldmodel_contract.local).
@@ -439,6 +444,8 @@ export type Settings = {
   sea_borders_fetch: boolean; // Marine Regions economic zones and VATSIM flight regions
   undersea_names_fetch: boolean; // GEBCO gazetteer of undersea feature names
   timezones_fetch: boolean; // timezone-boundary-builder time zone outlines
+  borders_then_fetch: boolean; // CShapes 2.0 country borders 1886-2019
+  sea_ice_map_fetch: boolean; // NSIDC monthly sea ice outlines for the map
   energy_infrastructure_fetch: boolean; // GEM pipelines and LNG terminals
   live_planes: boolean; // the map's Planes now layer
   gps_jamming: boolean; // count planes reporting poor GPS accuracy (adsb.lol) every half hour
@@ -628,6 +635,9 @@ export type Settings = {
   history_event_min_links: number; // events shown: articles in at least this many Wikipedias
   history_events_on_charts: boolean; // events as marks on the long charts
   map_history_year: number; // the year the Map's "World in year" layer shows
+  map_month: string; // the month the Map's alliances, borders of the time and sea ice show ("YYYY-MM"; "" = the latest)
+  map_blocs: string; // the groups the Alliances and blocs layer shows, comma-separated (first filled, the rest outlined)
+  map_style_default: "light" | "deep" | "signal"; // the style new map panels open with (lib/mapStyle)
   history_map_groups: string; // what the World-in-year maps mark: war, built, belief, city, disaster (comma list)
   history_map_window: number; // ... from this many years either side
   history_map_labels: number; // ... names written on the best-known this many
@@ -1979,6 +1989,8 @@ export const api = {
   partners: (indicator: string, entity: string, direction: "in" | "out", year?: number, limit = 10) =>
     get<Partners>("/partners", { indicator, entity, direction, year, limit }),
   layouts: () => get<SavedLayout[]>("/layouts"),
+  mapBlocs: (groups: string[], month: string) => get<MapBlocs>(`/map/blocs?groups=${encodeURIComponent(groups.join(","))}&month=${month}`),
+  mapBorders: (month: string) => get<GeoJSON.FeatureCollection & { note?: string; loaded?: boolean }>(`/map/borders?month=${month}&zoom=3`),
   saveLayout: (name: string, query: string) => send<SavedLayout>("PUT", `/layouts/${encodeURIComponent(name)}`, { query }),
   deleteLayout: (name: string) => send<{ deleted: string }>("DELETE", `/layouts/${encodeURIComponent(name)}`),
   settings: () => get<{ settings: Settings; defaults: Settings }>("/settings"),

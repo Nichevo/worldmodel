@@ -113,7 +113,10 @@ SETTINGS: dict[str, object] = {
     "history_events_fetch": True,    # refresh fetches wars, battles, epidemics... (Wikidata, monthly) and NOAA's hazards
     "history_event_min_links": 5,    # events shown: those with articles in at least this many Wikipedias
     "history_events_on_charts": True,  # events far back as marks on the long charts
-    "map_history_year": 1700,        # the year the Map's "World in year" layer shows (it has its own slider)
+    "map_history_year": 1700,
+    "map_month": "",                 # the month the Map's alliances, borders of the time and sea ice show ("YYYY-MM"; "" = the latest)
+    "map_blocs": "nato",             # the groups the Map's Alliances and blocs layer shows (first filled, the rest outlined)
+    "map_style_default": "light",    # the style new map panels open with: "light" (the app's own), "deep" (Deep Water) or "signal"        # the year the Map's "World in year" layer shows (it has its own slider)
     "history_map_groups": "war,built,belief,city",  # what the World-in-year maps mark: war, built, belief, city, disaster
     "history_map_window": 25,        # ... from this many years either side of the year shown
     "history_map_labels": 10,        # ... with names written on the best-known this many (the rest on hover)
@@ -189,6 +192,8 @@ SETTINGS: dict[str, object] = {
     "sea_borders_fetch": True,           # Marine Regions economic zone lines (twice a year) and VATSIM flight region outlines (every three months)
     "undersea_names_fetch": True,        # GEBCO gazetteer of undersea feature names (seamounts, ridges, trenches; about 2 MB twice a year)
     "timezones_fetch": True,             # time zone outlines (timezone-boundary-builder, about 50 MB twice a year)
+    "borders_then_fetch": True,          # CShapes 2.0 country borders 1886-2019 (about 26 MB once a year)
+    "sea_ice_map_fetch": True,           # NSIDC monthly sea ice outlines (about 2,300 small files once, then two a month)
     "power_fetch": True,                 # WRI power plants (a 10 MB file twice a year) and gridfinder power lines (700 MB once), EIA refineries (a few MB every three months)
     "power_sites_fetch": True,           # power plant grounds from OpenStreetMap (Overpass, 40 squares a month, ten seconds apart)
     "datacentres_fetch": True,           # data centres from OpenStreetMap (one Overpass query a year)
@@ -470,6 +475,7 @@ CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "
            "forecast_ranges": ("80+95", "80", "none"), "ai_search_engine": ("brave", "searxng", "off"),
            "base_map": ("online", "local", "plain"),
            "map_key": ("card", "below"),
+           "map_style_default": ("light", "deep", "signal"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
            "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
@@ -484,8 +490,9 @@ TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reli
          "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model"}
 URLS = {"ollama_url", "searxng_url"}
 IDS = {"profile_average"}
-IDLISTS = {"history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden"}  # comma-separated ids, order kept
+IDLISTS = {"history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_blocs"}  # comma-separated ids, order kept
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
+MONTHS = {"map_month"}  # "YYYY-MM" or ""
 LETTERS = {"map_open_layers"}  # map layer letters, each once
 LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
 BOXES = {"sat_places"}  # name -> [west, south, east, north] in degrees, at most 20
@@ -663,6 +670,10 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
             out[key] = fades
         elif key in LETTERS:
             out[key] = _letters(v)
+        elif key in MONTHS:
+            t = str(v or "").strip()
+            if t == "" or re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", t):
+                out[key] = t
         elif key in PHRASES:
             words = [" ".join(w.lower().split()) for w in str(v or "").split(",")]
             words = [w for w in words if re.fullmatch(r"[a-z][a-z' -]{0,39}", w)]

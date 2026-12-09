@@ -16,11 +16,12 @@ import { BRIEFING_SEEN } from "@/lib/briefing";
 import { logHistory } from "@/lib/history";
 import { rememberCameras, rememberQuery, rememberedCameras, rememberedQuery, setRememberMode } from "@/lib/mapMemory";
 import { DENSITIES, leaveFocus, nextDensity, setDensity, useDensity, type Density } from "@/lib/density";
-import { useSettings } from "@/lib/settings";
+import { saveSettings, useSettings } from "@/lib/settings";
+import { hasMonthLayer, setMapMonth } from "@/lib/mapMonth";
 import { colIndicators } from "@/lib/tablecols";
 import { isSector } from "@/lib/sectorMap";
 import {
-  LAYOUTS, MAP_LAYERS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, STARTERS, fromQuery, reducer, selectionOf, toQuery,
+  LAYOUTS, MAP_LAYERS, MAP_VIEWS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, STARTERS, fromQuery, reducer, selectionOf, toQuery,
   type Action, type Group, type Layout, type Panel as PanelState, type Pin, type Workspace,
 } from "@/lib/workspace";
 
@@ -250,17 +251,48 @@ function ExploreWorkspace() {
     setResetKey((k) => k + 1); // new maps, which open on the whole world
   };
 
-  const loadQuery = (query: string) => dispatch({ type: "load", ws: fromQuery(new URLSearchParams(query)) });
+  // A saved layout or map view: the panels, and where the first map looks, the map's month and the
+  // alliances shown when the view has them (at=lng,lat,zoom, mo=YYYY-MM, bl=nato,warsaw-pact).
+  const loadQuery = (query: string) => {
+    const q = new URLSearchParams(query);
+    const next = fromQuery(q);
+    const [lng, lat, zoom] = (q.get("at") ?? "").split(",").map(Number);
+    if (next.panels[0] && Number.isFinite(lng) && Number.isFinite(lat)) {
+      const c = { center: [lng, lat] as [number, number], zoom: Number.isFinite(zoom) ? zoom : 2 };
+      cameraBus.own.set(next.panels[0].id, c);
+      cameraBus.last.set(next.panels[0].group, c);
+    }
+    const mo = q.get("mo");
+    if (mo !== null && (mo === "" || /^\d{4}-\d{2}$/.test(mo))) setMapMonth(mo);
+    const bl = q.get("bl");
+    if (bl && /^[a-z0-9,_.-]{1,200}$/.test(bl)) saveSettings({ map_blocs: bl }).catch(() => undefined);
+    fresh.current = false;
+    dispatch({ type: "load", ws: next });
+    if (q.get("at")) setResetKey((k) => k + 1); // new maps, which open where the view looks
+  };
+  // What a saved layout keeps beside the panels: where the first map looks, and the month and alliances
+  // when a layer that uses them is on.
+  const viewExtras = () => {
+    const p0 = ws.panels[0];
+    const c = p0 ? cameraBus.own.get(p0.id) : undefined;
+    const out = new URLSearchParams();
+    if (c) out.set("at", `${c.center[0].toFixed(2)},${c.center[1].toFixed(2)},${c.zoom.toFixed(2)}`);
+    if (ws.panels.some((p) => hasMonthLayer(p.layers))) {
+      out.set("mo", settings.map_month ?? "");
+      out.set("bl", settings.map_blocs ?? "nato");
+    }
+    return out.toString().replace(/%2C/g, ",");
+  };
   const bar = (
     <>
       {!compact && <h1 className="ws-title">World map</h1>}
       {compact ? (
-        <LayoutsMenu ws={ws} onLoad={loadQuery} onStartAgain={startAgain}
+        <LayoutsMenu ws={ws} onLoad={loadQuery} onStartAgain={startAgain} extras={viewExtras}
           picker={<LayoutPicker layout={ws.layout} onPick={(layout) => dispatch({ type: "layout", layout })} />} />
       ) : (
         <>
           <LayoutPicker layout={ws.layout} onPick={(layout) => dispatch({ type: "layout", layout })} />
-          <LayoutsMenu ws={ws} onLoad={loadQuery} onStartAgain={startAgain} />
+          <LayoutsMenu ws={ws} onLoad={loadQuery} onStartAgain={startAgain} extras={viewExtras} />
         </>
       )}
       <SelectionBar ws={ws} names={names} dispatch={dispatch} narrow={compact} />
@@ -471,7 +503,7 @@ export default function ExplorePage() {
 
 // Save the whole workspace under a name, and load saved ones or a starter.
 // Saved layouts are kept by the API in a user folder beside the data.
-function LayoutsMenu({ ws, onLoad, onStartAgain, picker }: { ws: Workspace; onLoad: (query: string) => void; onStartAgain: () => void; picker?: React.ReactNode }) {
+function LayoutsMenu({ ws, onLoad, onStartAgain, picker, extras }: { ws: Workspace; onLoad: (query: string) => void; onStartAgain: () => void; picker?: React.ReactNode; extras?: () => string }) {
   const box = useRef<HTMLDetailsElement>(null);
   const [saved, setSaved] = useState<SavedLayout[]>([]);
   const [name, setName] = useState("");
@@ -493,7 +525,8 @@ function LayoutsMenu({ ws, onLoad, onStartAgain, picker }: { ws: Workspace; onLo
     if (!n) return;
     if (saved.some((l) => l.name === n) && !window.confirm(`Replace the saved layout "${n}"?`)) return;
     try {
-      await api.saveLayout(n, toQuery(ws));
+      const more = extras?.() ?? "";
+      await api.saveLayout(n, more ? `${toQuery(ws)}&${more}` : toQuery(ws));
       setName("");
       setMsg(`Saved "${n}".`);
       refresh();
@@ -532,6 +565,11 @@ function LayoutsMenu({ ws, onLoad, onStartAgain, picker }: { ws: Workspace; onLo
             <button className="x" aria-label={`Delete ${l.name}`} onClick={() => remove(l.name)}>×</button>
           </div>
         ))}
+        <div className="menu-head">Map views</div>
+        {MAP_VIEWS.map((l) => (
+          <button className="link" key={l.name} onClick={() => load(l.query)} title={l.hint}>{l.name}</button>
+        ))}
+        <p className="caption">Saving keeps where the map looks, and its month and alliances when those layers are on.</p>
         <div className="menu-head">Starters</div>
         <button className="link" onClick={() => { onStartAgain(); if (box.current) box.current.open = false; }}
           title="The map as it first opens: the opening layers from Settings, the whole world in view">Start again (fresh map)</button>
