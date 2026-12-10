@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import Calibration from "@/components/calls/Calibration";
 import ComingUp from "@/components/calls/ComingUp";
+import Disagree from "@/components/calls/Disagree";
+import Health from "@/components/calls/Health";
+import ScoreHelp from "@/components/calls/ScoreHelp";
 import LookBack from "@/components/calls/LookBack";
 import EChart from "@/components/EChart";
 import ForecastScores from "@/components/ForecastScores";
@@ -25,10 +29,13 @@ import { useSettings } from "@/lib/settings";
 // Track record (the app's models scored against simple guesses, and each forecaster), your log, how
 // often things have happened before, and the watchlist.
 
-type Tab = "coming" | "back" | "record" | "log" | "base" | "watchlist";
-const TABS: [Tab, string][] = [["coming", "Coming up"], ["back", "Look back"], ["record", "Track record"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
+type Tab = "coming" | "disagree" | "back" | "record" | "health" | "log" | "base" | "watchlist";
+const TABS: [Tab, string][] = [["coming", "Coming up"], ["disagree", "Where they disagree"], ["back", "Look back"], ["record", "Track record"],
+  ["health", "Forecast health"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
 const INTRO: Record<Tab, string> = {
   coming: "Every prediction still open: the app's own forecasts, your log and crowd sites' chances on your key countries, sorted into when they are due. Each card shows the call against the usual, and a grade earned from its record.",
+  disagree: "Questions several voices answer (the app, the IMF, OECD and World Bank, ViEWS, the New York Fed), where they sit furthest apart, each with the team's one best guess.",
+  health: "Is each of the app's forecasts running? When it last made one, whether it has a back-test grade, and any the guard checks held back.",
   back: "Every prediction that came due, beside what happened. Nothing is thrown away: each keeps the reasons it was made for, so you can see what was missed. Add a lesson to any of them.",
   record: "How good each model and forecaster has been. The app's models: made again from the past with only the figures there were then, and the running record since. Forecasters: you, experts and crowd sites, by hit rate and Brier score.",
   log: "Every prediction you add: your own, an expert's, the app's forecasts and crowd sites'. When one comes due the app fills in the outcome where it can see it (an indicator's figure, a crowd question's resolution); otherwise you mark it.",
@@ -56,7 +63,9 @@ function PredictionsView() {
       <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
       {tab === "coming" && <ComingUp />}
+      {tab === "disagree" && <Disagree />}
       {tab === "back" && <LookBack />}
+      {tab === "health" && <Health />}
       {tab === "record" && <RecordTab who={asked === "scorecard" ? "people" : "app"} />}
       {tab === "log" && <LogTab />}
       {tab === "base" && <BaseTab />}
@@ -68,9 +77,9 @@ function PredictionsView() {
 // ----------------------------------------------------------------------------- track record
 const SCORECARD_INTRO = "Who has been right: hit rate, Brier score (0 is perfect, 0.25 is a coin toss) and typical miss for you, each expert, the app and each crowd site, and how well calibrated each is.";
 
-function RecordTab({ who: first }: { who: "app" | "people" }) {
+function RecordTab({ who: first }: { who: "app" | "people" | "calibration" }) {
   const params = useSearchParams();
-  const [who, setWho] = useState(first);
+  const [who, setWho] = useState<"app" | "people" | "calibration">(params.get("view") === "calibration" ? "calibration" : first);
   const [entity, setEntity] = useState(params.get("e") ?? "NZL");
   const [name, setName] = useState(entity);
   useEffect(() => { api.entity(entity).then((e) => setName(e.short_name || entity)).catch(() => setName(entity)); }, [entity]);
@@ -80,11 +89,13 @@ function RecordTab({ who: first }: { who: "app" | "people" }) {
         <div className="seg" role="group" aria-label="Whose record">
           <button className={who === "app" ? "on" : ""} aria-pressed={who === "app"} onClick={() => setWho("app")}>The app&apos;s models</button>
           <button className={who === "people" ? "on" : ""} aria-pressed={who === "people"} onClick={() => setWho("people")}>Forecasters</button>
+          <button className={who === "calibration" ? "on" : ""} aria-pressed={who === "calibration"} onClick={() => setWho("calibration")}>When it said X%</button>
         </div>
         {who === "app" && <CountryChoice value={entity} onChange={setEntity} />}
       </div>
-      {who === "app" ? <ForecastScores entity={entity} name={name} />
-        : <><p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{SCORECARD_INTRO}</p><ScoreTab /></>}
+      {who === "app" ? <><ForecastScores entity={entity} name={name} /><ScoreHelp /></>
+        : who === "calibration" ? <Calibration />
+        : <><p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{SCORECARD_INTRO}</p><ScoreTab /><ScoreHelp only={["Brier score (chances)", "Brier skill", "Calibration", "Grades"]} /></>}
     </>
   );
 }

@@ -9,10 +9,63 @@ import type { EChartsOption } from "echarts";
 import AskButton from "@/components/AskButton";
 import { GradeChip } from "@/components/calls/CallCard";
 import { PlacePicker, WHO_OPTIONS } from "@/components/calls/ComingUp";
+import ScoreHelp, { TIPS } from "@/components/calls/ScoreHelp";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import { toast } from "@/lib/ai";
-import { actualWords, type Back, type Call, callForAI, calls, callWords, num, type Then, usualWords } from "@/lib/calls";
+import { actualWords, type Back, type Call, callForAI, calls, callWords, type Held, num, type Then, usualWords } from "@/lib/calls";
+
+const CAUSES: Record<string, string> = { units: "Units slip", stale: "Stale figures", surprise: "Surprise", bug: "Bug", data: "Data revised", other: "Other" };
+
+export function CauseChip({ c }: { c: Pick<Call, "cause" | "cause_by"> }) {
+  if (!c.cause) return null;
+  return <span className={`cause-chip ${c.cause}`} title={c.cause_by === "you" ? "Your tag" : "The app's guess at the cause; open the row to change it"}>
+    {CAUSES[c.cause] ?? c.cause}{c.cause_by === "app" ? "?" : ""}</span>;
+}
+
+function Misses({ d, cause, setCause, pick }: { d: Back; cause: string; setCause: (c: string) => void; pick: (id: string) => void }) {
+  if (!d.misses?.length) return null;
+  const cs = Object.entries(d.causes ?? {}).sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>Biggest misses <span className="muted small">the most surprising wrong calls, with their likely cause</span></h3>
+      <div className="chips-row small">
+        <span>By cause:</span>
+        <button className={!cause ? "on" : ""} aria-pressed={!cause} onClick={() => setCause("")}>All</button>
+        {cs.map(([k, n]) => <button key={k} className={cause === k ? "on" : ""} aria-pressed={cause === k} onClick={() => setCause(k)}>{CAUSES[k] ?? k} {n}</button>)}
+      </div>
+      <table className="summary-table">
+        <thead><tr><th>Call</th><th className="num">Said</th><th className="num">Came</th><th className="num">Surprise</th><th>Cause</th></tr></thead>
+        <tbody>{d.misses.map((c) => (
+          <tr key={c.id} onClick={() => pick(c.id)} style={{ cursor: "pointer" }}>
+            <td>{c.entity && <Flag id={c.entity} />} {c.question}<div className="small muted">{c.who}</div></td>
+            <td className="num">{callWords(c)}</td><td className="num">{actualWords(c)}</td>
+            <td className="num">{c.surprise?.toFixed(1)}</td><td><CauseChip c={c} /></td>
+          </tr>
+        ))}</tbody>
+      </table>
+      <p className="caption">Bot makers in the Metaculus contests said their biggest losses came from bugs, so each miss is tagged: <b>Units slip</b> (10 times
+        or more away on a level figure), <b>Stale figures</b> (made from figures older than that kind of forecast allows) or <b>Surprise</b> (the world
+        did something the figures did not show). A tag with ? is the app&apos;s guess; open a call below to set your own.</p>
+    </div>
+  );
+}
+
+function HeldList({ held }: { held: Held[] }) {
+  if (!held.length) return null;
+  return (
+    <details className="card">
+      <summary><b>Held, not logged ({held.length})</b> <span className="muted small">{TIPS.held}</span></summary>
+      <table className="summary-table">
+        <thead><tr><th>When</th><th>Forecast</th><th>Place</th><th>For</th><th className="num">Value</th><th>Why it was held</th></tr></thead>
+        <tbody>{held.map((h, i) => (
+          <tr key={i}><td className="small">{h.held_at.slice(0, 10)}</td><td>{h.who.replace("App · ", "")} <span className="muted small">{h.measure}</span></td>
+            <td>{h.name}</td><td>{h.target}</td><td className="num">{h.value === null ? "–" : num(h.value)}</td><td className="small">{h.reason}</td></tr>
+        ))}</tbody>
+      </table>
+    </details>
+  );
+}
 import { cssVar } from "@/lib/colors";
 
 const PERIODS: [number, string][] = [[7, "Last week"], [90, "Last 3 months"], [365, "Last year"], [36500, "All"]];
@@ -24,16 +77,17 @@ export default function LookBack() {
   const [who, setWho] = useState("");
   const [outcome, setOutcome] = useState("settled");
   const [sort, setSort] = useState("surprise");
+  const [cause, setCause] = useState("");
   const [d, setD] = useState<Back | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
-    calls.back({ days, place, topic: topic || undefined, who: who || undefined, outcome: outcome || undefined, sort, limit: 300 })
+    calls.back({ days, place, topic: topic || undefined, who: who || undefined, outcome: outcome || undefined, sort, limit: 300, cause: cause || undefined })
       .then((x) => { if (live) { setD(x); setErr(null); } }).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
-  }, [days, place, topic, who, outcome, sort, tick]);
+  }, [days, place, topic, who, outcome, sort, tick, cause]);
   if (err) return <p className="error">{err}</p>;
   const settled = d ? d.right + d.wrong : 0;
   return (
@@ -62,6 +116,8 @@ export default function LookBack() {
             {settled > 0 && <span>Right <b>{Math.round((100 * d.right) / settled)}%</b> of the time</span>}
             {d.beat_usual !== null && <span>Beat the simple guess <b>{Math.round(100 * d.beat_usual)}%</b> of {d.beat_n.toLocaleString()}</span>}
           </div>
+          <Misses d={d} cause={cause} setCause={(k) => { setCause(k); if (k) setOutcome("wrong"); }} pick={(id) => setOpen(id)} />
+          <HeldList held={d.held ?? []} />
           {d.patterns.length > 0 && (
             <div className="card call-patterns">
               <h3>Patterns in the misses</h3>
@@ -86,6 +142,7 @@ export default function LookBack() {
           <p className="caption">A chance call is right when the side given 50% or more happened; a number is right when it landed inside the
             likely range (8 times in 10 is the aim). Surprise: how far off it was for how sure it was, so a confident miss tops the list.
             Figures are as they stand today, so revisions since a call was made count against it.</p>
+          <ScoreHelp only={["Surprise", "Held by the guard checks", "Inside the 80% range", "Brier score (chances)"]} />
         </>
       )}
     </>
@@ -101,7 +158,7 @@ function Row({ c, names, open, toggle, saved }: { c: Call; names: Record<string,
           {usualWords(c) && <span className="muted"> · {usualWords(c)}</span>}<span className="muted"> · {c.who}</span></div></td>
         <td><b>{actualWords(c)}</b></td>
         <td>{c.result ? <span className={`grade-chip ${c.result === "right" ? "proven" : "weak"}`}>{c.result === "right" ? "Right" : "Wrong"}</span>
-          : <span className="grade-chip new">Waiting</span>}
+          : <span className="grade-chip new">Waiting</span>} <CauseChip c={c} />
           {c.beat_usual !== undefined && <div className="small muted">{c.beat_usual ? "beat the simple guess" : "simple guess was nearer"}</div>}</td>
         <td className="small muted">{c.why.length ? c.why.slice(0, 2).join("; ") : "–"}{c.why.length > 2 ? "…" : ""}</td>
         <td className="small">{c.note ?? <span className="muted">Add a note</span>}</td>
@@ -114,9 +171,10 @@ function Row({ c, names, open, toggle, saved }: { c: Call; names: Record<string,
 function Detail({ c, names, saved }: { c: Call; names: Record<string, string>; saved: () => void }) {
   const [note, setNote] = useState(c.note ?? "");
   const [busy, setBusy] = useState(false);
+  const [cause, setCause] = useState(c.cause_by === "you" ? c.cause ?? "" : "");
   const [t, setT] = useState<Then | null>(null);
   useEffect(() => { calls.then(c.id).then(setT).catch(() => setT(null)); }, [c.id]);
-  const save = () => { setBusy(true); calls.note(c.id, note).then(() => { toast("Lesson saved"); saved(); }).catch((e) => toast(String(e.message || e))).finally(() => setBusy(false)); };
+  const save = () => { setBusy(true); calls.note(c.id, note, c.result === "wrong" ? cause : undefined).then(() => { toast("Lesson saved"); saved(); }).catch((e) => toast(String(e.message || e))).finally(() => setBusy(false)); };
   return (
     <div className="call-detail-grid">
       <div>
@@ -128,12 +186,21 @@ function Detail({ c, names, saved }: { c: Call; names: Record<string, string>; s
       <div>
         <h4>Why we thought it</h4>
         {c.why.length ? <ul className="small">{c.why.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="muted small">No reasons were kept for this one (calls saved before December 2026 have none).</p>}
-        <p className="small">Made {c.made} by {c.who} · <GradeChip g={c.grade} /> <span className="muted">{c.grade.text}</span></p>
+        <p className="small">Made {c.made} by {c.who} · <GradeChip g={c.grade} c={c} /> <span className="muted">{c.grade.text}</span></p>
+        {c.members?.length ? <p className="small">Team: {c.members.map((m) => `${m.who} ${callWords({ ...c, value: m.value })}${m.weight ? ` (${Math.round(100 * m.weight)}%)` : " (left out)"}`).join("; ")}</p> : null}
+        {c.result === "wrong" && (
+          <label className="small">What caused the miss?{" "}
+            <select value={cause} onChange={(e) => setCause(e.target.value)} aria-label="Cause of the miss">
+              <option value="">{`The app's guess${c.cause && c.cause_by === "app" ? `: ${CAUSES[c.cause] ?? c.cause}` : ""}`}</option>
+              {Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        )}
         <h4>Lesson</h4>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} style={{ width: "100%" }}
           placeholder="What would have made this call better? What to watch next time?" aria-label="Lesson note" />
         <div className="chips-row small">
-          <button onClick={save} disabled={busy || note === (c.note ?? "")}>{busy ? "Saving…" : "Save the lesson"}</button>
+          <button onClick={save} disabled={busy || (note === (c.note ?? "") && cause === (c.cause_by === "you" ? c.cause ?? "" : ""))}>{busy ? "Saving…" : "Save the lesson"}</button>
           <AskButton title={`Suggest a lesson: ${c.question}`} entity={c.entity ?? undefined} parts={() => [
             { key: "description", kind: "description", label: "What to do", text: "This prediction came due. Compare what was expected, why, and what happened. Suggest in two or three short sentences what the lesson is, and what to watch next time. Say plainly if it was just bad luck." },
             { key: "data", kind: "data", label: "The call", text: callForAI(c, names) },

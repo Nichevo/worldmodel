@@ -5,10 +5,32 @@
 // Solid edge: the app's own models. Dashed: the crowd, experts or you.
 import Link from "next/link";
 import Flag from "@/components/Flag";
-import { actualWords, type Call, callWords, dueWords, type Grade, movedWords, num, usualWords } from "@/lib/calls";
+import { actualWords, type Call, callWords, dueWords, type Grade, gradeMeaning, movedWords, num, usualWords } from "@/lib/calls";
 
-export function GradeChip({ g }: { g: Grade }) {
-  return <span className={`grade-chip ${g.key}`} title={g.text}>{g.label}</span>;
+export function GradeChip({ g, c }: { g: Grade; c?: Pick<Call, "kind" | "usual_label" | "src"> }) {
+  return <span className={`grade-chip ${g.key}`} title={gradeMeaning(g, c)}>{g.label}</span>;
+}
+
+/** A team call's voices: each one's figure and its weight in the team, or why it was left out. */
+export function TeamMembers({ c }: { c: Call }) {
+  if (!c.members?.length) return null;
+  const v = (x: number) => (c.kind === "chance" ? `${Math.round(100 * x)}%` : num(x, c.unit, c.decimals));
+  return (
+    <div className="team-members">
+      {c.members.map((m) => (
+        <div key={m.group} className={`team-member${m.weight ? "" : " out"}`}
+          title={m.weight ? `Weight ${Math.round(100 * m.weight)}% from its record: ${m.checked} checked${m.skill !== null ? `, ${Math.round(100 * m.skill)}% better than the simple guess` : ""}`
+            : `Left out: ${m.left_out}`}>
+          <span className="tm-who">{m.who}</span>
+          <span className="tm-bar"><i style={{ width: `${Math.round(100 * m.weight)}%` }} /></span>
+          <span className="tm-v">{v(m.value)}</span>
+        </div>
+      ))}
+      <div className="caption">{c.plain_average ? "Plain average: no voice has a proven record yet."
+        : "Bar: weight from each voice's own record. Grey: left out (hover to see why)."}
+        {(c.disagree ?? 0) >= 1 ? ` The voices disagree a lot (${c.disagree!.toFixed(1)} times the app's own range).` : ""}</div>
+    </div>
+  );
 }
 
 export function LastFive({ g }: { g: Grade }) {
@@ -76,16 +98,21 @@ export default function CallCard({ c, names = {}, compact = false, showOutcome =
         </div>
       )}
       {!compact && !!c.folded && <div className="call-foot"><span>Likeliest of {c.folded + 1} related questions on {c.who}</span></div>}
+      {!compact && <TeamMembers c={c} />}
       <div className="call-foot"><span>{range ?? (c.kind === "chance" ? "Chance of yes" : "")}</span><span>{dueWords(c.due)}</span></div>
+      {!compact && typeof c.raw === "number" && (
+        <div className="call-foot muted" title="Chances are kept between 2% and 98%, and corrected where the model's own back-test showed it runs too sure or not sure enough.">
+          <span>Model said {Math.round(1000 * c.raw) / 10}%, kept at {Math.round(100 * Number(c.value))}% (corrected from its record)</span></div>
+      )}
       {showOutcome && c.state !== "open" && (
         <div className="call-foot"><span>Came: <b>{actualWords(c)}</b></span>
           {c.result && <span className={`grade-chip ${c.result === "right" ? "proven" : "weak"}`}>{c.result === "right" ? "Right" : "Wrong"}</span>}</div>
       )}
-      <div className="call-foot"><span className="chips-row"><GradeChip g={c.grade} /><LastFive g={c.grade} /></span>
+      <div className="call-foot"><span className="chips-row"><GradeChip g={c.grade} c={c} /><LastFive g={c.grade} /></span>
         <span className="muted" title={c.why.join("\n")}>{c.who}</span></div>
     </>
   );
-  const cls = `call-card${c.who_kind !== "app" ? " other" : ""}${c.grade.key === "weak" ? " weak" : ""}${compact ? " compact" : ""}`;
+  const cls = `call-card${c.src === "team" ? " team" : c.who_kind !== "app" ? " other" : ""}${c.grade.key === "weak" ? " weak" : ""}${compact ? " compact" : ""}`;
   const title = c.why.length ? `Why: ${c.why.join(" · ")}` : undefined;
   return c.href.startsWith("http")
     ? <a className={cls} href={c.href} target="_blank" rel="noreferrer" title={title}>{inner}</a>

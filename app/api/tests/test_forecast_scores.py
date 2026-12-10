@@ -133,8 +133,35 @@ def test_stat_backtest_table(q):
     got = S.stat_backtest(q, "gdp_growth", {"NZL": "New Zealand", "GBR": "UK"})
     assert got["label"] == "GDP growth" and not got["rel_is_share"]
     one = next(r for r in got["pooled"] if r["h"] == 1 and r["group"] == "all")
-    assert one["n"] == 20 and "cover95" in one and one["cover95"] >= (one["cover"] or 0)
+    # scored only on the newer half of the forecast dates: the older half picked the method (no flattering score)
+    assert one["n"] == 10 and "cover95" in one and one["cover95"] >= (one["cover"] or 0)
     assert [r["e"] for r in got["countries"][:1]] == ["NZL"]
+    assert got["honest"]["picked_on"].startswith("forecasts made before") and "team" in got["methods"]
+
+
+def test_pick_honestly_never_lets_the_scored_half_choose():
+    def pairs(errs_old, errs_new):
+        out = [{"e": "A", "h": 1, "o": str(2000 + i), "f": e, "a": 0.0, "scale": 1.0, "base": {"naive": 1.0}}
+               for i, e in enumerate(errs_old)]
+        return out + [{"e": "A", "h": 1, "o": str(2010 + i), "f": e, "a": 0.0, "scale": 1.0, "base": {"naive": 1.0}}
+                      for i, e in enumerate(errs_new)]
+    # "lucky" did badly on the older forecasts and very well on the newer: the newer half must not pick it
+    tried = {"auto": pairs([0.5] * 5, [0.5] * 5), "lucky": pairs([0.9] * 5, [0.0] * 5)}
+    got = S.pick_honestly(tried)
+    assert got["picked_on_older"] == "auto" and got["cut"] == "2010"
+    assert all(p["o"] >= "2010" for p in got["score_pairs"]) and len(got["score_pairs"]) == 5
+    assert got["for_future"] == "lucky"  # over all of it, it is better on average: used from now on, scored later
+
+
+def test_team_method_averages_the_best_three():
+    from worldmodel_contract import forecast as F
+    ys = list(range(1990, 2024))
+    vs = [10 + 0.3 * i + (1 if i % 3 else -1) for i in range(len(ys))]
+    f = F.forecast(ys, vs, 3, "%", model="team")
+    assert f["model"] == "team" and len(f["team"]) == 3
+    each = [F.forecast(ys, vs, 3, "%", model=m)["points"][0]["mean"] for m in f["team"]]
+    assert f["points"][0]["mean"] == pytest.approx(sum(each) / 3)
+    assert any(m["id"] == "team" for m in F.forecast(ys, vs, 3, "%")["models"])
 
 
 def test_running_record_keeps_the_first_forecast_and_scores_it_later(q):
@@ -202,7 +229,7 @@ def test_flu_forecast_uses_the_saved_blend(tmp_path):
 
 def test_yearly_figures_use_the_method_that_did_best_for_every_country(q):
     got = S.stat_backtest(q, "gdp_growth", {})
-    assert set(got["methods"]) == {"auto", "naive", "drift", "trend", "damped", "mean"} and got["methods"]["naive"] == 0
+    assert set(got["methods"]) == {"auto", "naive", "drift", "trend", "damped", "mean", "team"} and got["methods"]["naive"] == 0
     assert got["methods"]["mean"] > 0  # growth swings around a level: going back to it beats "no change"
     if got["method"] != "auto":
         assert S.stat_methods()["gdp_growth"] == got["method"]

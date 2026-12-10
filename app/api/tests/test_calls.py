@@ -305,7 +305,11 @@ def test_expert_forecasts_from_the_imf_on_key_countries(tmp_path):
     assert got and all(c["src"] == "expert" and c["who_kind"] == "expert" and c["group"].startswith("expert:") for c in got)
     gb = next(c for c in got if c["entity"] == "GBR" and c["measure"] == "gdp_growth" and c["horizon"] == 1)
     assert gb["question"] == "GDP growth, United Kingdom, 2016" and gb["due"] == "2017-04-30" and gb["usual"] is not None
-    assert C.expert_calls(q, [], {}, date(2016, 6, 1)) == []
+    assert C.expert_calls(q, [], {}, date(2016, 6, 1), everywhere=False) == []
+    keyed = C.expert_calls(q, ["NZL"], {}, date(2016, 6, 1), everywhere=False)
+    assert keyed and {c["entity"] for c in keyed} == {"NZL"}
+    wide = {c["entity"] for c in C.expert_calls(q, [], {}, date(2016, 6, 1))}
+    assert len(wide) > 3  # every country with a published forecast, not just the key ones
 
 
 def test_key_countries_keep_the_best_crowd_questions_elsewhere_per_topic():

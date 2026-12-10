@@ -15,6 +15,10 @@ Models:
     damped     Holt's linear trend with the trend fading out (exponential smoothing)
     mean       drifts back towards the series' own usual level (the middle of the last 30
                years, AR(1)), for rates such as growth and inflation that swing around a level
+    team       the average of the three models that did best on this series' own back-test
+               (forecasting contests keep finding that a small team of good methods beats picking
+               one; asked for by name, or picked for a figure when it does better, see the API's
+               forecast_scores.stat_backtest)
 
 Level series that are always above zero (population, GDP, prices) are modelled on
 the log scale, so they grow by percentages rather than by fixed amounts and the
@@ -38,7 +42,9 @@ MODEL_NAMES = {
     "trend": "Straight-line trend",
     "damped": "Fading trend (exponential smoothing)",
     "mean": "Back towards the long-run average",
+    "team": "Team of the three best methods (their average)",
 }
+TEAM_SIZE = 3
 
 
 @dataclass
@@ -137,12 +143,14 @@ def use_log(values: list[float], unit: str | None) -> bool:
 
 
 def _backtest(y: list[float], model: str, origins: int, depth: int,
-              back: Callable[[float], float]) -> tuple[dict[int, list[float]], list[float]]:
+              back: Callable[[float], float]) -> tuple[dict[int, list[float]], list[float], list[tuple[int, float, float]]]:
     """Refit at each of the last `origins` points and forecast `depth` years on. Returns
-    the errors (forecast minus outcome, modelling scale) by horizon, and every miss in
-    the series' own units (so models on the log scale compare fairly with the rest)."""
+    the errors (forecast minus outcome, modelling scale) by horizon, every miss in
+    the series' own units (so models on the log scale compare fairly with the rest), and
+    each (horizon, forecast, outcome) on the modelling scale, in a fixed order."""
     errors: dict[int, list[float]] = {h: [] for h in range(1, depth + 1)}
     misses: list[float] = []
+    each: list[tuple[int, float, float]] = []
     n = len(y)
     for cut in range(n - origins, n):
         if cut < MIN_POINTS - 2:
@@ -153,7 +161,13 @@ def _backtest(y: list[float], model: str, origins: int, depth: int,
                 f, actual = fit.predict(h), y[cut + h - 1]
                 errors[h].append(f - actual)
                 misses.append(abs(back(f) - back(actual)))
-    return errors, misses
+                each.append((h, f, actual))
+    return errors, misses, each
+
+
+def _team_fit(members: list[str], y: list[float]) -> Fitted:
+    fits = [MODELS[m](y) for m in members]
+    return Fitted("team", lambda h: sum(f.predict(h) for f in fits) / len(fits))
 
 
 # ----------------------------------------------------------------------------- main
@@ -178,11 +192,26 @@ def forecast(years: list[int], values: list[float], horizon: int = 10, unit: str
 
     scored = []
     for name in MODELS:
-        errs, miss = _backtest(y, name, origins, depth, back)
+        errs, miss, each = _backtest(y, name, origins, depth, back)
         scored.append({"id": name, "name": MODEL_NAMES[name], "mae": sum(miss) / len(miss) if miss else None,
-                       "n": len(miss), "_errs": errs})
+                       "n": len(miss), "_errs": errs, "_each": each})
     ranked = sorted((s for s in scored if s["mae"] is not None), key=lambda s: s["mae"])
-    if model and model in MODELS:
+    # The team: the average of the best few, scored on the same back-test (its forecast at each point is the
+    # average of its members' there, so its errors are theirs averaged).
+    members = [s["id"] for s in ranked[:TEAM_SIZE]]
+    team = None
+    if len(members) >= 2:
+        each = [(h, sum(s["_each"][i][1] for s in ranked[:TEAM_SIZE]) / len(members), a)
+                for i, (h, _f, a) in enumerate(ranked[0]["_each"])]
+        errs = {h: [] for h in range(1, depth + 1)}
+        for h, f, a in each:
+            errs[h].append(f - a)
+        miss = [abs(back(f) - back(a)) for _h, f, a in each]
+        team = {"id": "team", "name": MODEL_NAMES["team"], "mae": sum(miss) / len(miss) if miss else None,
+                "n": len(miss), "_errs": errs, "members": members}
+    if model == "team":
+        chosen = team or next(s for s in scored if s["id"] == "naive")
+    elif model and model in MODELS:
         chosen = next(s for s in scored if s["id"] == model)
     else:
         # The simplest model within 5% of the best: a small edge in a short back-test is
@@ -212,7 +241,8 @@ def forecast(years: list[int], values: list[float], horizon: int = 10, unit: str
 
     lo_b, hi_b = bounds if bounds else (-math.inf, math.inf)
     clip = lambda v: max(lo_b, min(hi_b, v))  # noqa: E731
-    fit = MODELS[chosen["id"]](y)
+    fit_of = (lambda yy: _team_fit(chosen["members"], yy)) if chosen["id"] == "team" else MODELS[chosen["id"]]
+    fit = fit_of(y)
     points = []
     for h in range(1, horizon + 1):
         m, s = fit.predict(h), sig[h]
@@ -224,7 +254,7 @@ def forecast(years: list[int], values: list[float], horizon: int = 10, unit: str
     # the last figure it had (origin), against what happened.
     backtest = []
     for cut in range(max(MIN_POINTS - 2, n - 20), n):
-        past = MODELS[chosen["id"]](y[:cut])
+        past = fit_of(y[:cut])
         row = {"origin": ys[cut - 1], "year": ys[cut], "forecast": back(past.predict(1)), "actual": vs[cut],
                "forecast_1": back(past.predict(1)), "actual_1": vs[cut], "forecast_2": None, "actual_2": None}
         if cut + 1 < n:
@@ -234,8 +264,9 @@ def forecast(years: list[int], values: list[float], horizon: int = 10, unit: str
     return {
         "model": chosen["id"], "model_name": chosen["name"], "transform": "log" if log else "none",
         "history_start": ys[0], "history_end": ys[-1], "last_value": vs[-1],
-        "models": [{k: v for k, v in s.items() if k != "_errs"} for s in sorted(
-            scored, key=lambda s: (s["mae"] is None, s["mae"] or 0))],
+        "models": [{k: v for k, v in s.items() if not k.startswith("_")} for s in sorted(
+            scored + ([team] if team else []), key=lambda s: (s["mae"] is None, s["mae"] or 0))],
+        "team": members if team else None,
         "backtest_origins": origins, "backtest_depth": depth,
         "points": points, "backtest": backtest,
     }

@@ -65,23 +65,26 @@ LANES = (("48h", "Next 48 hours", 2), ("week", "This week", 7), ("month", "This 
 TOPICS = {"economics": "Economy", "people": "People", "science": "Health and science", "geopolitics": "Conflict and geopolitics",
           "politics": "Politics", "climate": "Climate and nature", "other": "Other"}
 PEOPLE = {"pop_total", "life_expectancy", "tfr", "net_migration", "pop_growth", "median_age", "urban_pct"}
-WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd"}
+WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd", "team": "Team call"}
 FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly forecast", "nowcast": "App · nowcast",
               "recession": "App · recession odds", "fighting": "App · fighting model", "coup": "App · coup risk model",
               "aftershock": "App · aftershock model", "fires": "App · fire model", "price": "App · price model",
               "monthly": "App · monthly figures", "policy": "App · central bank model", "market": "App · market ranges",
               "storage": "App · storage model", "weekly": "App · weekly disease model", "quake": "App · quake chance model",
-              "crisis": "App · CrisisWatch model", "crop": "App · crop health model", "port": "App · port traffic model"}
+              "crisis": "App · CrisisWatch model", "crop": "App · crop health model", "port": "App · port traffic model",
+              "downturn": "App · downturn odds"}
 USUAL_LABEL = {"usual": "usual for the week", "last": "last week", "naive": "last figure", "prev": "last quarter",
                "rate": "base rate"}
 FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week"}, "price": {"naive": "no change"},
                 "aftershock": {"rate": "a usual week there"}, "monthly": {"naive": "last month"},
                 "policy": {"rate": "base rate"}, "market": {"naive": "now"}, "storage": {"usual": "usual for the date", "last": "now"},
                 "weekly": {"last": "last week"}, "quake": {"rate": "base rate there"}, "crisis": {"rate": "base rate"},
-                "crop": {"usual": "a usual week (50)", "last": "now"}, "port": {"usual": "normal", "last": "now"}}
+                "crop": {"usual": "a usual week (50)", "last": "now"}, "port": {"usual": "normal", "last": "now"},
+                "downturn": {"rate": "base rate"}}
 TOPIC_OF = {"fighting": "geopolitics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics",
             "monthly": "economics", "policy": "economics", "market": "economics", "storage": "energy",
-            "weekly": "science", "quake": "climate", "crisis": "geopolitics", "crop": "climate", "port": "economics"}
+            "weekly": "science", "quake": "climate", "crisis": "geopolitics", "crop": "climate", "port": "economics",
+            "downturn": "economics"}
 TOPICS["energy"] = "Energy"
 RANGE_ONLY = {"market"}  # calls of "no change" whose worth is the range: graded on how often about 8 in 10 land inside it
 MIN_GRADED = 20
@@ -104,7 +107,7 @@ def due_for(family: str, target: str) -> date | None:
     try:
         if family == "disease":
             return date.fromisoformat(target) + timedelta(days=10)
-        if family == "stat":
+        if family in ("stat", "downturn"):
             return date(int(target) + 1, 7, 1)
         if family == "nowcast":
             y, qn = int(target[:4]), int(target[-1])
@@ -245,7 +248,9 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
                  "usual_label": FAMILY_USUAL.get(family, {}).get(pick or "") or USUAL_LABEL.get(pick or "", ""),
                  "made": str(r["made_at"])[:10], "origin": r["origin"], "target": r["target"], "horizon": r["horizon"],
                  "due": due.isoformat() if due else None, "why": json.loads(r["why"]) if r.get("why") else [],
-                 "href": _href(family, m, r["entity"], base), "actual": actual.get((r["entity"], r["target"]))}
+                 "href": _href(family, m, r["entity"], base), "actual": actual.get((r["entity"], r["target"])),
+                 "others": {k: base[k] for k in ("views", "nyfed") if isfinite(base.get(k))} or None,
+                 "raw": base.get("raw") if isfinite(base.get("raw")) else None}
             if c["actual"] is not None and family in FS.ODDS:
                 c["actual"] = bool(c["actual"])
             out.append(settle(c))
@@ -294,6 +299,8 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
         return "/spotting"
     if family == "port":
         return "/transport?tab=pressure"
+    if family == "downturn":
+        return f"/indicator/gdp_growth?country={e}"
     if family == "fires":
         return "/?show=fires_week"
     if family == "aftershock":
@@ -385,16 +392,17 @@ def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_day
 
 
 EXPERTS = ("imf_weo", "oecd_eo", "wb_gep")
-EXPERT_FIGURES = ("gdp_growth", "inflation", "unemployment")
+EXPERT_FIGURES = ("gdp_growth", "inflation", "unemployment", "govt_debt_gdp", "gdp_per_capita_usd")
 EXPERT_YEARS = 8  # past releases this far back are scored for the record
 
 
-def expert_calls(q: Q, keys: list[str], names: dict[str, str], today: date) -> list[dict]:
-    """The IMF's, OECD's and World Bank's published forecasts of growth, inflation and unemployment for this year
-    and next, on your key countries: the latest release's still open, the last few years' scored against what came.
-    The plain guess is the release's own figure for the year before (no change)."""
+def expert_calls(q: Q, keys: list[str], names: dict[str, str], today: date, everywhere: bool = True) -> list[dict]:
+    """The IMF's, OECD's and World Bank's published forecasts (growth, inflation, unemployment, government debt,
+    income per person) for this year and next, for every country (or only your key countries): the latest
+    release's still open, the last few years' scored against what came. The plain guess is the release's own
+    figure for the year before (no change)."""
     from worldmodel_contract.queries import forecast_pairs_sql
-    if not keys:
+    if not keys and not everywhere:
         return []
     out = []
     for src in EXPERTS:
@@ -406,12 +414,19 @@ def expert_calls(q: Q, keys: list[str], names: dict[str, str], today: date) -> l
             try:
                 if not q("SELECT 1 FROM indicator_sources WHERE indicator_id = ? AND source_id = ?", [ind, src]):
                     continue
-                sql, params = forecast_pairs_sql(ind, keys, countries_only=False, source_id=src)
+                sql, params = forecast_pairs_sql(ind, None if everywhere else keys, countries_only=everywhere, source_id=src)
                 got = q(sql, params)
                 meta = (q("SELECT name, unit, decimals FROM indicators WHERE indicator_id = ?", [ind]) or [{}])[0]
             except Exception:  # noqa: BLE001 - a forecaster this warehouse does not have
                 continue
             latest = max((r["release"] for r in got), default=None)
+            if everywhere and keys:  # key countries' first (and also for groups, as before)
+                try:
+                    sql, params = forecast_pairs_sql(ind, keys, countries_only=False, source_id=src)
+                    seen = {(r["entity_id"], r["release"], r["year"]) for r in got}
+                    got += [r for r in q(sql, params) if (r["entity_id"], r["release"], r["year"]) not in seen]
+                except Exception:  # noqa: BLE001
+                    pass
             prior = {(r["entity_id"], r["release"]): r["forecast"] for r in got if r["horizon"] == -1}
             for r in got:
                 if r["horizon"] not in (0, 1) or r["forecast"] is None or int(r["release"][:4]) < today.year - EXPERT_YEARS:
@@ -524,7 +539,7 @@ def grades(calls: list[dict], done: dict | None = None) -> dict[str, dict]:
     out = {}
     for g, cs in by.items():
         settled = sorted([c for c in cs if c.get("result")], key=lambda c: (c.get("due") or "", c["id"]))
-        model = cs[0]["src"] == "model"
+        model = cs[0]["src"] in ("model", "team")
         if model and cs[0]["family"] in RANGE_ONLY:
             skill = _skill_range(settled)
         elif cs[0]["src"] == "expert":
@@ -542,7 +557,7 @@ def grades(calls: list[dict], done: dict | None = None) -> dict[str, dict]:
                 n, skill, src = bn, bs, "back-test"
         key = grade_of(n, skill)
         right = sum(c["result"] == "right" for c in settled)
-        whose = "this model" if model else "this forecaster"
+        whose = "this team" if cs[0]["src"] == "team" else "this model" if model else "this forecaster"
         past = (f"{n:,} past forecasts made again from older figures (back-test)" if src == "back-test"
                 else f"{n:,} past forecasts already checked")
         if key == "new":
@@ -631,6 +646,9 @@ def patterns(calls: list[dict], names: dict[str, str]) -> list[dict]:
 
 
 def _group_name(c: dict) -> str:
+    if c["src"] == "team":
+        return "Team call · " + c["question"].split(",")[0] if c["group"].startswith("team:yearly") else \
+            {"team:fighting": "Team call · fighting (app and ViEWS)", "team:recession": "Team call · recession (app and NY Fed)"}.get(c["group"], "Team call")
     if c["src"] == "model":
         if c["family"] in ("disease", "stat"):
             return c["question"].split(",")[0]
@@ -649,12 +667,19 @@ def notes() -> dict[str, dict]:
         return {}
 
 
-def set_note(call_id: str, text: str) -> dict:
+def set_note(call_id: str, text: str, cause: str | None = None) -> dict:
+    """Your lesson note on a call, and (optionally) your tag for what caused a miss (forecast_checks.CAUSES).
+    An empty note and no cause removes it; cause "" clears only the tag."""
+    from worldmodel_api import forecast_checks as FC
+
     text = str(text or "").strip()[:2000]
     with _lock:
         d = notes()
-        if text:
-            d[call_id] = {"note": text, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        old = d.get(call_id) or {}
+        cause = old.get("cause") if cause is None else (cause if cause in FC.CAUSES else None)
+        if text or cause:
+            d[call_id] = {"note": text, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                          **({"cause": cause} if cause else {})}
         else:
             d.pop(call_id, None)
         p = local.user_dir() / "call_notes.json"
@@ -667,11 +692,17 @@ def set_note(call_id: str, text: str) -> dict:
 
 # ----------------------------------------------------------------------------- everything, and the views
 def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follow: list[str], done: dict | None,
-               today: date | None = None) -> dict:
-    """All calls, each with its state, lane, grade and note; plus the grades and patterns."""
+               today: date | None = None, teams_on: bool = True, experts_everywhere: bool = True) -> dict:
+    """All calls, each with its state, lane, grade and note; plus team calls, the grades, patterns and the
+    "when it said X%" calibration of each forecaster."""
+    from worldmodel_api import forecast_checks as FC
+    from worldmodel_api import teams as T
+
     today = today or date.today()
     calls = model_calls(q, version, names) + log_calls(names) + crowd_calls(q, keys, follow, today) + \
-        expert_calls(q, keys, names, today)
+        expert_calls(q, keys, names, today, experts_everywhere)
+    if teams_on:
+        calls += [settle(c) for c in T.team_calls(calls)]
     g = grades(calls, done)
     nts = notes()
     t = today.isoformat()
@@ -679,9 +710,36 @@ def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follo
         c["state"] = "settled" if c.get("result") else "waiting" if (c.get("due") or "9999") <= t else "open"
         c["lane"] = lane(c.get("due"), today) if c["state"] == "open" else None
         c["grade"] = {k: v for k, v in g[c["group"]].items()}
-        c["note"] = (nts.get(c["id"]) or {}).get("note")
+        n = nts.get(c["id"]) or {}
+        c["note"] = n.get("note")
+        if c.get("result") == "wrong":
+            c["cause"] = n.get("cause") or FC.cause_of(c)
+            c["cause_by"] = "you" if n.get("cause") else "app"
         c["news"] = news(c) if c["state"] == "open" else None
-    return {"calls": calls, "grades": g, "patterns": patterns(calls, names)}
+    return {"calls": calls, "grades": g, "patterns": patterns(calls, names), "calibration": calibration(calls, g)}
+
+
+def calibration(calls: list[dict], g: dict[str, dict] | None = None) -> list[dict]:
+    """Each forecaster's chance calls that came due, in bins: "when it said 30%, it happened ...". Only forecasters
+    with 10 or more checked chances; with its Brier score and how far its bins sit from the diagonal."""
+    from worldmodel_api import forecast_checks as FC
+
+    by: dict[str, list[dict]] = defaultdict(list)
+    for c in calls:
+        if c["kind"] == "chance" and c.get("result") and isfinite(c.get("value")):
+            by[c["group"]].append({"p": c["value"], "a": bool(c["actual"])})
+    out = []
+    for grp, ps in by.items():
+        if len(ps) < 10:
+            continue
+        bs = FC.bins(ps)
+        gap = sum(b["n"] * abs(b["said"] - b["happened"]) for b in bs) / len(ps)
+        first = next(c for c in calls if c["group"] == grp)
+        out.append({"group": grp, "who": _group_name(first), "who_kind": first["who_kind"], "n": len(ps), "bins": bs,
+                    "brier": round(FC.brier(ps), 4), "gap": round(gap, 4),
+                    "events": sum(1 for p in ps if p["a"]), "grade": (g or {}).get(grp)})
+    out.sort(key=lambda r: -r["n"])
+    return out
 
 
 def lane(due: str | None, today: date) -> str:
@@ -868,8 +926,9 @@ def coming(calls: list[dict], *, place: str, keys: list[str], topic: str | None,
 
 
 def look_back(calls: list[dict], *, place: str, keys: list[str], topic: str | None, who: str | None, outcome: str | None,
-              days: int | None, sort: str, today: date, limit: int = 200) -> dict:
-    """Calls that came due: what we thought, what happened, right or wrong, why, and your lesson."""
+              days: int | None, sort: str, today: date, limit: int = 200, cause: str | None = None) -> dict:
+    """Calls that came due: what we thought, what happened, right or wrong, why, and your lesson. Also the
+    biggest misses (the most surprising wrong calls) with their likely cause, and a count of misses by cause."""
     since = (today - timedelta(days=days)).isoformat() if days else ""
     t = today.isoformat()
     sel, pool = [], []
@@ -880,7 +939,7 @@ def look_back(calls: list[dict], *, place: str, keys: list[str], topic: str | No
             continue
         pool.append(c)
         if outcome == "waiting" and c["state"] != "waiting" or outcome in ("right", "wrong") and c.get("result") != outcome \
-                or outcome == "settled" and c["state"] != "settled":
+                or outcome == "settled" and c["state"] != "settled" or cause and c.get("cause") != cause:
             continue
         sel.append(c)
     count = Counter(c.get("result") or "waiting" for c in pool)  # the tally ignores the outcome filter
@@ -891,8 +950,11 @@ def look_back(calls: list[dict], *, place: str, keys: list[str], topic: str | No
     else:  # biggest surprise first; waiting ones last
         sel.sort(key=lambda c: (c.get("surprise") is None, -(c.get("surprise") or 0), c.get("due") or ""))
     beat = [c["beat_usual"] for c in pool if c.get("beat_usual") is not None]
+    wrong = sorted((c for c in pool if c.get("result") == "wrong" and c["src"] != "team"),
+                   key=lambda c: (-(c.get("surprise") or 0), c.get("due") or ""))
     return {"total": len(pool), "shown": len(sel), "right": count["right"], "wrong": count["wrong"], "waiting": count["waiting"],
-            "beat_usual": (sum(beat) / len(beat)) if beat else None, "beat_n": len(beat), "calls": sel[:limit]}
+            "beat_usual": (sum(beat) / len(beat)) if beat else None, "beat_n": len(beat), "calls": sel[:limit],
+            "misses": wrong[:8], "causes": dict(Counter(c.get("cause") or "surprise" for c in wrong))}
 
 
 def briefing(calls: list[dict], keys: list[str], hide_weak: bool, today: date) -> dict:
@@ -988,3 +1050,62 @@ def stamp() -> tuple:
 
 def isfinite(v) -> bool:
     return isinstance(v, (int, float)) and math.isfinite(v)
+
+
+# ----------------------------------------------------------------------------- forecast health
+EVERY_DAYS = {"disease": 10, "weekly": 10, "stat": 400, "nowcast": 100, "recession": 45, "fighting": 45, "coup": 400,
+              "fires": 3, "price": 45, "monthly": 45, "policy": 45, "market": 10, "storage": 10, "quake": 45, "crisis": 45,
+              "crop": 10, "port": 10, "downturn": 400}  # a kind of forecast with no new call for longer than this looks stale
+BACKTEST_PART = {"stat": "stat:gdp_growth"}
+
+
+def health(calls: list[dict], grades_: dict, made: list[dict], held: list[dict], state: dict, settings: dict,
+           today: date | None = None) -> dict:
+    """One row per kind of the app's forecasts: is it running, is it fresh, has it a grade and from what."""
+    today = today or date.today()
+    last: dict[str, str] = {}
+    for r in made:
+        f = r["family"]
+        if (r.get("made_at") or "") > last.get(f, ""):
+            last[f] = r["made_at"]
+    held_by: dict[str, list[dict]] = defaultdict(list)
+    for r in held:
+        held_by[r["family"]].append(r)
+    by: dict[str, list[dict]] = defaultdict(list)
+    for c in calls:
+        if c["src"] == "model":
+            by[c["family"]].append(c)
+    ready, failed = set(state.get("ready") or []), state.get("failed") or {}
+    queued = set(state.get("queued") or []) | ({state["working_on"]} if state.get("working_on") else set())
+    out = []
+    for fam in sorted(set(FAMILY_WHO) | set(by) | set(last)):
+        cs = by.get(fam, [])
+        part = BACKTEST_PART.get(fam, fam)
+        bt = ("ready" if part in ready or (fam == "disease" and "disease" in ready) else "failed" if part in failed
+              else "working" if part in queued else "none")
+        gs = [grades_[g] for g in {c["group"] for c in cs} if g in grades_]
+        src = Counter(g.get("from") for g in gs if g.get("key") != "new")
+        lm = last.get(fam)
+        age = (today - date.fromisoformat(lm[:10])).days if lm else None
+        every = EVERY_DAYS.get(fam)
+        stale = bool(every and age is not None and age > every)
+        problems = []
+        if not lm:
+            problems.append("No forecast saved yet: its figures may be missing (refresh), or it is switched off in Settings")
+        if stale:
+            problems.append(f"No new forecast for {age} days (this kind should make one every {every} days or so)")
+        if bt == "failed":
+            problems.append(f"Back-test failed: {failed.get(part)}")
+        if bt == "none" and fam not in ("aftershock",):
+            problems.append("No back-test grade yet: graded only on its own record once 20 calls are checked")
+        if held_by.get(fam):
+            problems.append(f"{len(held_by[fam])} forecast{'s' if len(held_by[fam]) != 1 else ''} held by the guard checks, "
+                            f"latest: {held_by[fam][0]['reason']}")
+        out.append({"family": fam, "who": FAMILY_WHO.get(fam, fam), "last_made": lm, "age_days": age, "stale": stale,
+                    "open": sum(c.get("state") == "open" for c in cs), "waiting": sum(c.get("state") == "waiting" for c in cs),
+                    "settled": sum(bool(c.get("result")) for c in cs), "held": len(held_by.get(fam, [])),
+                    "backtest": bt, "graded_from": dict(src),
+                    "grades": dict(Counter(g["label"] for g in gs)), "problems": problems,
+                    "ok": not problems or problems == ["No back-test grade yet: graded only on its own record once 20 calls are checked"]})
+    return {"families": out, "keeping": bool(settings.get("forecast_scores_keep", True)),
+            "guards": bool(settings.get("forecast_guards", True)), "build": state.get("build")}
