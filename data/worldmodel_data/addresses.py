@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -78,17 +79,21 @@ def pick(urls: list[str]) -> list[str]:
     return out
 
 
+_remember_lock = threading.Lock()
+
+
 def remember(home: Path, source_id: str, urls: list[str]) -> None:
     """Keep the addresses a successful download read."""
     chosen = pick(urls)
     if not chosen:
         return
-    data = load(home)
-    data.setdefault("sources", {})[source_id] = {"urls": chosen, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    try:
-        _save(home, data)
-    except OSError as exc:
-        log.warning("could not keep the download addresses of %s: %s", source_id, exc)
+    with _remember_lock:  # sources fetched alongside each other (refresh) both write this file
+        data = load(home)
+        data.setdefault("sources", {})[source_id] = {"urls": chosen, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        try:
+            _save(home, data)
+        except OSError as exc:
+            log.warning("could not keep the download addresses of %s: %s", source_id, exc)
 
 
 def due(home: Path, every_days: float) -> bool:

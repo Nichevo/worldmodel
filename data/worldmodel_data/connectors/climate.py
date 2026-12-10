@@ -568,6 +568,7 @@ GDACS_TYPES = {"TC": ("storm", "Tropical cyclone"), "FL": ("flood", "Flood"), "D
 
 class GDACS(_Yearly):
     source_id = "gdacs"
+    alongside = True  # its own site, slow to answer
     switch = "climate_fetch"
     fetch_every_days = 7
     pause_seconds = 1.0
