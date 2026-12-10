@@ -17,6 +17,7 @@ import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
 import AskButton from "@/components/AskButton";
 import { alikeApi, type Synthetic } from "@/lib/alike";
+import ForecastHub from "@/components/ForecastHub";
 
 // Forecasts: the population what-if (move fertility, life expectancy and
 // migration away from the UN projection and see the population and its age
@@ -121,6 +122,7 @@ function Forecasts() {
 
   return (
     <div className="grid forecasts">
+      <ForecastHub />
       <div>
         <h1>Forecasts</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>

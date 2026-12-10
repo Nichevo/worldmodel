@@ -35,8 +35,10 @@ export default function CommandPalette() {
         setOpen((o) => !o);
       } else if (e.key === "Escape") setOpen(false);
     };
+    const show = () => setOpen(true); // the phone bar's Search button
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("worldmodel-search", show);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("worldmodel-search", show); };
   }, []);
   useEffect(() => {
     if (open) { setQ(""); setHits([]); setAt(0); setTimeout(() => input.current?.focus(), 0); }

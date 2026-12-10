@@ -14,9 +14,15 @@ export const metadata: Metadata = {
   description: "Explore, compare and map data about every country, region and bloc.",
 };
 
+const LOOK_SCRIPT = `try{var l=JSON.parse(localStorage.getItem("worldmodel-look")||"{}");var r=document.documentElement;if(l.c)r.dataset.colours=l.c;if(l.t)r.dataset.text=l.t;}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Colour-blind colours and text size from the last visit, before the first paint (settings load after). */}
+        <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+      </head>
       <body>
         <Nav />
         <SampleBanner />

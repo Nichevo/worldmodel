@@ -13,6 +13,7 @@ import WorldMap from "@/components/WorldMap";
 import { logHistory } from "@/lib/history";
 import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, METACULUS_HIDDEN, pct } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
+import ForecastHub from "@/components/ForecastHub";
 
 // Crowd forecasts: Polymarket, Metaculus and Manifold questions matched to countries and
 // indicators, the biggest moves, how the crowd did on what happened, and ViEWS conflict forecasts.
@@ -39,6 +40,7 @@ function CrowdView() {
   useEffect(() => { logHistory({ kind: "page", title: "Crowd forecasts", url: "/crowd", detail: "page" }); }, []);
   return (
     <div className="grid sector-page">
+      <ForecastHub />
       <div className="title-row"><h1>Crowd forecasts</h1>
         <AskButton title={`Crowd forecasts: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
           const l = await crowdApi.list({ limit: 40 });

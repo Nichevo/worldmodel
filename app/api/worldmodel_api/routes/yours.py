@@ -45,8 +45,9 @@ def delete_layout(name: str):
 
 # ----------------------------------------------------------------------------- settings, history
 @api.get("/settings")
-def get_settings():
-    return {"settings": userdata.settings(), "defaults": local.SETTINGS}
+def get_settings(request: Request):
+    """view_only: Settings > View only for other computers is on and this request is from another one."""
+    return {"settings": userdata.settings(), "defaults": local.SETTINGS, "view_only": public_api.view_only_for(request)}
 
 
 @api.put("/settings")

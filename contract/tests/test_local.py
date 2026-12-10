@@ -1,0 +1,16 @@
+"""Settings checks in worldmodel_contract.local."""
+
+
+def test_favourites_and_look_settings_are_checked():
+    from worldmodel_contract import local
+
+    got = local.clean_settings({"favourites": [
+        {"name": "NZ money", "href": "/entity/NZL?tab=money"},
+        {"name": "elsewhere", "href": "https://example.com"},
+        {"name": "two slashes", "href": "//example.com"},
+        {"name": "x" * 200, "href": "/map\nbad"},
+        "not a dict",
+    ], "text_size": "huge", "profile_tab": "everything", "colour_safe": True}, local.SETTINGS)
+    assert got["favourites"] == [{"name": "NZ money", "href": "/entity/NZL?tab=money"}]
+    assert got["text_size"] == "normal" and got["profile_tab"] == "everything" and got["colour_safe"] is True
+    assert local.SETTINGS["lan_view_only"] is False

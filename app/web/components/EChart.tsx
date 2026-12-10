@@ -1,7 +1,11 @@
 "use client";
 
 import * as echarts from "echarts";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { pageLabel } from "@/components/Nav";
+import { toast } from "@/lib/ai";
+import { csvText, fileName, saveText, saveUrl } from "@/lib/download";
+import { saveSettings, useSettings } from "@/lib/settings";
 
 // Thin wrapper: one ECharts instance per element, resized with its box, and
 // redrawn when the colour scheme changes (options are built from CSS variables).
@@ -40,5 +44,81 @@ export default function EChart({ option, height = 300, label, onReady, update = 
     return () => mq.removeEventListener("change", draw);
   }, [option, update]);
 
-  return <div ref={el} style={{ width: "100%", height }} role="img" aria-label={label} />;
+  const [menu, setMenu] = useState(false);
+  return (
+    <div className="echart-box">
+      <div ref={el} style={{ width: "100%", height }} role="img" aria-label={label} />
+      <button type="button" className="echart-more" aria-label={`Save or share: ${label}`} title="Save as a picture or figures, copy a link"
+        aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
+      {menu && <ChartMenu chart={chart} label={label} close={() => setMenu(false)} />}
+    </div>
+  );
+}
+
+// The figures a drawn chart holds, as rows: by category when it has a category axis, by name for
+// pies and bars without an axis, else one row per point (series, x, y).
+export function chartRows(chart: echarts.ECharts): { header: string[]; rows: (string | number | null)[][] } {
+  const opt = chart.getOption() as { xAxis?: { type?: string; data?: unknown[] }[]; yAxis?: { type?: string; data?: unknown[] }[];
+    series?: { name?: string; type?: string; data?: unknown[] }[] };
+  const series = (opt.series ?? []).filter((s) => Array.isArray(s.data));
+  const val = (d: unknown): unknown => (d && typeof d === "object" && !Array.isArray(d) && "value" in d ? (d as { value: unknown }).value : d);
+  const cell = (v: unknown): string | number | null => (v === null || v === undefined || v === "-" ? null : typeof v === "number" ? v : String(v));
+  const cats = opt.xAxis?.[0]?.type === "category" ? opt.xAxis[0].data : opt.yAxis?.[0]?.type === "category" ? opt.yAxis[0].data : undefined;
+  if (cats?.length && series.every((s) => !Array.isArray(val(s.data![0])))) {
+    return { header: ["", ...series.map((s, i) => s.name || `Series ${i + 1}`)],
+      rows: cats.map((c, i) => [cell(val(c)), ...series.map((s) => cell(val(s.data![i])))]) };
+  }
+  const rows: (string | number | null)[][] = [];
+  for (const [i, s] of series.entries()) {
+    for (const d of s.data!) {
+      const v = val(d);
+      const name = d && typeof d === "object" && !Array.isArray(d) && "name" in d ? String((d as { name: unknown }).name) : "";
+      if (Array.isArray(v)) rows.push([s.name || `Series ${i + 1}`, ...v.slice(0, 3).map(cell)]);
+      else rows.push([s.name || `Series ${i + 1}`, name, cell(v)]);
+    }
+  }
+  return { header: ["series", "x", "y"], rows };
+}
+
+function ChartMenu({ chart, label, close }: { chart: React.RefObject<echarts.ECharts | null>; label: string; close: () => void }) {
+  const s = useSettings();
+  const name = fileName(label).slice(0, 80) || "chart";
+  const run = (fn: () => void | Promise<void>) => async () => {
+    try { await fn(); } catch (e) { toast(`Could not do that: ${String((e as Error).message ?? e)}`); }
+    close();
+  };
+  const ink = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fff";
+  return (
+    <div className="echart-menu" role="menu" onMouseLeave={close}>
+      <button role="menuitem" onClick={run(() => {
+        const c = chart.current;
+        if (c) saveUrl(c.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: ink() }), `${name}.png`);
+      })}>Save as a picture (PNG)</button>
+      <button role="menuitem" onClick={run(() => {
+        const c = chart.current;
+        if (!c) return;
+        const t = chartRows(c);
+        saveText(csvText(t.header, t.rows), `${name}.csv`);
+      })}>Save the figures (CSV)</button>
+      <button role="menuitem" onClick={run(async () => {
+        const c = chart.current;
+        if (!c) return;
+        const t = chartRows(c);
+        await navigator.clipboard.writeText([t.header, ...t.rows].map((r) => r.map((v) => v ?? "").join("\t")).join("\n"));
+        toast("Figures copied: paste into Excel or a sheet");
+      })}>Copy the figures</button>
+      <button role="menuitem" onClick={run(async () => {
+        await navigator.clipboard.writeText(window.location.href);
+        toast("Link to this view copied");
+      })}>Copy a link to this view</button>
+      <button role="menuitem" onClick={run(async () => {
+        const href = window.location.pathname + window.location.search;
+        const favs = s.favourites ?? [];
+        if (favs.some((f) => f.href === href)) { toast("This view is already in your favourites"); return; }
+        const n = `${pageLabel(window.location.pathname, window.location.search)}: ${label}`.slice(0, 80);
+        await saveSettings({ favourites: [...favs, { name: n, href }] });
+        toast(`In Mine > Favourites: ${n}`);
+      })}>Add this view to favourites</button>
+    </div>
+  );
 }

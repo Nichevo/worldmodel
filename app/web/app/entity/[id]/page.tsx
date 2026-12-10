@@ -92,15 +92,17 @@ const CHART_KIND: Record<string, "line" | "bar"> = Object.fromEntries(CHARTS.fil
 
 // The country page after the charts, in this order.
 const SECTIONS = [
-  { key: "people", title: "People" },
-  { key: "money", title: "Money, prices and housing" },
-  { key: "places", title: "Cities, places and the internet" },
-  { key: "energy", title: "Energy" },
-  { key: "climate", title: "Climate and nature" },
-  { key: "world", title: "In the world: votes, dealings and conflict watch" },
-  { key: "laws", title: "Laws, holidays and crime" },
-  { key: "history", title: "History, events and sources" },
+  { key: "people", title: "People", short: "People" },
+  { key: "money", title: "Money, prices and housing", short: "Money" },
+  { key: "places", title: "Cities, places and the internet", short: "Places" },
+  { key: "energy", title: "Energy", short: "Energy" },
+  { key: "climate", title: "Climate and nature", short: "Climate" },
+  { key: "world", title: "In the world: votes, dealings and conflict watch", short: "In the world" },
+  { key: "laws", title: "Laws, holidays and crime", short: "Laws" },
+  { key: "history", title: "History, events and sources", short: "History" },
 ];
+// Cards the Overview tab shows beside the headline figures (they also stay in their own tab).
+const OVERVIEW_CARDS = ["stress", "economy_now"];
 
 const TYPE_LABEL: Record<string, string> = {
   country: "Country or area", historical_country: "Former state", world: "World", continent: "Continent",
@@ -135,6 +137,8 @@ export default function EntityPage() {
   const [picker, setPicker] = useState(false);
   const chartEvents = useChartEvents(entity ? [entity.entity_id] : [], profileKinds ?? undefined);
   const terms = useGovernments(entity?.entity_id ?? null, settings.party_colours, settings.party_office);
+  const [tabAsked, setTabAsked] = useState<string | null>(null);
+  useEffect(() => { setTabAsked(new URLSearchParams(window.location.search).get("tab")); }, [id]);
 
   if (error) return <p className="error">{error}</p>;
   if (!entity) return <p className="muted">Loading…</p>;
@@ -210,6 +214,18 @@ export default function EntityPage() {
   const hidden = (settings.profile_cards_hidden ?? "").split(",").filter(Boolean);
   const show = (key: string) => !hidden.includes(key);
   const chartIds = settings.profile_charts === "none" ? [] : settings.profile_charts ? settings.profile_charts.split(",") : CHARTS.map((c) => c.id);
+  // Tabs: Overview (the key cards and the charts), one per section, and Everything (the whole page).
+  const tabs = [{ key: "overview", title: "Overview" },
+    ...SECTIONS.filter((sec) => cards.some((c) => c.section === sec.key && c.on && show(c.key))).map((sec) => ({ key: sec.key, title: sec.short })),
+    { key: "everything", title: "Everything" }];
+  const tab = tabs.some((t) => t.key === tabAsked) ? tabAsked! : settings.profile_tab === "everything" ? "everything" : "overview";
+  const top = tab === "overview" || tab === "everything";
+  const pickTab = (t: string) => {
+    setTabAsked(t);
+    const u = new URL(window.location.href);
+    u.searchParams.set("tab", t);
+    window.history.replaceState(null, "", u.toString());
+  };
 
   return (
     <div className="grid">
@@ -262,18 +278,24 @@ export default function EntityPage() {
         </p>
       </div>
 
-      {!isGroup && settings.profile_cards_hidden.split(",").indexOf("latest") < 0 && <LatestOn entity={entity.entity_id} name={entity.short_name} />}
-      {!isGroup && settings.profile_cards_hidden.split(",").indexOf("coming") < 0 && <EntityComingUp entity={entity.entity_id} name={entity.short_name} />}
+      <div className="seg profile-tabs" role="tablist" aria-label="Parts of this page">
+        {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => pickTab(t.key)}>{t.title}</button>)}
+      </div>
 
-      <CountryAbout entity={entity.entity_id} />
+      {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("latest") < 0 && <LatestOn entity={entity.entity_id} name={entity.short_name} />}
+      {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("coming") < 0 && <EntityComingUp entity={entity.entity_id} name={entity.short_name} />}
 
-      {profile.length > 0 && (
+      {top && <CountryAbout entity={entity.entity_id} />}
+
+      {top && profile.length > 0 && (
         <div className="tiles">
           {profile.map((p) => <HeadlineTile key={p.indicator_id} p={p} entity={entity.entity_id} />)}
         </div>
       )}
 
-      {isGroup && entity.members.length > 0 && (
+      {tab === "overview" && cards.filter((c) => OVERVIEW_CARDS.includes(c.key) && c.on && show(c.key)).map((c) => <div key={c.key} id={`card-${c.key}`}>{c.el}</div>)}
+
+      {top && isGroup && entity.members.length > 0 && (
         <div className="card">
           <h3>Members today ({entity.members.length}) <Help note="members" /></h3>
           <div>
@@ -298,8 +320,9 @@ export default function EntityPage() {
         </div>
       )}
 
-      {show("discover") && <DiscoverCard entity={e} name={nm} />}
+      {top && show("discover") && <DiscoverCard entity={e} name={nm} />}
 
+      {top && <>
       <h2 className="section-head" id="charts">Charts</h2>
       <div className="charts-bar small">
         <button onClick={() => setPicker(true)} title="Tick which charts and cards this page shows">Choose charts and cards…</button>
@@ -356,8 +379,9 @@ export default function EntityPage() {
           </div>
         )}
       </div>
+      </>}
 
-      {SECTIONS.map((sec) => {
+      {SECTIONS.filter((sec) => tab === "everything" || tab === sec.key).map((sec) => {
         const here = cards.filter((c) => c.section === sec.key && c.on && show(c.key));
         if (!here.length) return null;
         return (
