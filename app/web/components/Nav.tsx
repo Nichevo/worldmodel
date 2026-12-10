@@ -5,17 +5,18 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { pageEntity } from "@/components/AIHost";
 import Search from "@/components/Search";
-import { openAsk } from "@/lib/ai";
+import { openAsk, toast } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useDensity } from "@/lib/density";
 import { freshProblems } from "@/components/Problems";
-import { useSettings } from "@/lib/settings";
+import { saveSettings, useSettings, useViewOnly } from "@/lib/settings";
 import { weekCount } from "@/lib/watches";
 
-// The menu in five groups. Each group opens a short list; the group holding the page
-// you are on is marked. The Map link always opens the map (the start page setting
-// only decides what the app itself opens on).
-export const GROUPS: { label: string; hint: string; links: { href: string; label: string; hint?: string }[] }[] = [
+// The menu in five groups. Each group opens a short list (Explore opens as a panel in columns);
+// the group holding the page you are on is marked. Mine also lists your favourites and recent pages.
+// The Map link always opens the map (the start page setting only decides what the app itself opens on).
+export type NavLink = { href: string; label: string; hint?: string; col?: string };
+export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
   { label: "Today", hint: "What is new: the Briefing, Discover, events and CrisisWatch", links: [
     { href: "/briefing", label: "Briefing", hint: "Everything new since the last refresh, in four lanes" },
     { href: "/discover", label: "Discover", hint: "Interesting finds in the data, and the news" },
@@ -27,49 +28,52 @@ export const GROUPS: { label: string; hint: string; links: { href: string; label
     { href: "/sanctions", label: "Sanctions now", hint: "Who sanctions whom today, by target country and list (OpenSanctions); search a name" },
   ] },
   { label: "Explore", hint: "Maps, comparisons and topic pages", links: [
-    { href: "/", label: "Map" },
-    { href: "/shapes", label: "Map shapes", hint: "True size, the equal-area map, cartograms and totals told in countries" },
-    { href: "/regions", label: "Regions inside a country", hint: "US states and counties, New Zealand's regions: a map and every figure, each with its rank" },
-    { href: "/compare", label: "Compare" },
-    { href: "/economy", label: "Economy now", hint: "Every country's latest economic figures side by side, month by month where published: growth, inflation, jobs, rates, trade, confidence" },
-    { href: "/currencies", label: "Currencies", hint: "Every currency priced in the one you pick, with day, month and year changes, trade-weighted, cheap or dear, rate gap and the commodity it follows" },
-    { href: "/scorecard", label: "Scorecard", hint: "Life in the countries you pick: health, health care, water, air, work and safety, coloured by rank, with the best starred" },
-    { href: "/stories", label: "Stories", hint: "Short visual stories from your own figures: the fertility fall, electricity, exploding cities, the Arctic, NZ in numbers" },
-    { href: "/learn", label: "Learn", hint: "Draw your guess, a quiz from your own figures, and guided tours round the app" },
-    { href: "/topics", label: "Topics" },
-    { href: "/religion", label: "Religion" },
-    { href: "/languages", label: "Languages" },
-    { href: "/disease", label: "Disease", hint: "Flu, COVID, RSV, measles: now against usual, seasons, outbreaks" },
-    { href: "/crises", label: "Financial crises" },
-    { href: "/long", label: "Long history", hint: "Empires, borders over time, people since 10,000 BC, the eight factors, the big cycle and debt cycles" },
-    { href: "/inventions", label: "Inventions", hint: "Inventions over time in ten categories, how each spread and the changes seen around it" },
-    { href: "/episodes", label: "Episodes", hint: "Big episodes from the Great Depression to the 2022 inflation: timeline, charts, who was hit, and does today look like it" },
-    { href: "/indicators", label: "Indicators" },
-    { href: "/sectors", label: "Sectors" },
-    { href: "/storage", label: "Storage" },
-    { href: "/climate", label: "Climate", hint: "Vital signs, climate zones now and ahead, storms, El Niño, nature lost and recovering" },
-    { href: "/pollution", label: "Pollution", hint: "Air, water, the ocean, and pollution that crosses borders" },
-    { href: "/transport", label: "Transport", hint: "Ports, chokepoints, airports, rivers, cables, pipelines and accidents" },
-    { href: "/tourism", label: "Tourism", hint: "Visitors, what they spend, World Heritage sites" },
-    { href: "/land", label: "Land", hint: "Land use since 1700, city outlines, trees, New Zealand land cover" },
-    { href: "/spotting", label: "Satellite", hint: "What changed, seen from space: near places you watch, in the news, for a commodity; then and now pictures, change maps and your local AI" },
-    { href: "/cities", label: "Cities" },
-    { href: "/laws", label: "Laws" },
-    { href: "/zones", label: "Beyond borders" },
-    { href: "/space", label: "Solar system", hint: "Planets on any date, asteroids by what they are made of, and where spacecraft have flown" },
-    { href: "/military", label: "Military strength", hint: "Troops, aircraft, tanks, ships and budgets side by side, with ranks (Global Firepower)" },
-    { href: "/relationships", label: "Relationships" },
-    { href: "/connections", label: "Connections", hint: "How everything joins up: areas of data that move together, and any figure, sector or page with its sources, forecasts, news and the places that use it" },
+    { href: "/", label: "Map", col: "Places" },
+    { href: "/shapes", label: "Map shapes", hint: "True size, the equal-area map, cartograms and totals told in countries", col: "Places" },
+    { href: "/regions", label: "Regions inside a country", hint: "US states and counties, New Zealand's regions: a map and every figure, each with its rank", col: "Places" },
+    { href: "/compare", label: "Compare", col: "Places" },
+    { href: "/cities", label: "Cities", col: "Places" },
+    { href: "/alike", label: "Countries like this one", hint: "The nearest countries on a set of figures, decade by decade, and countries that move alike", col: "Places" },
+    { href: "/scorecard", label: "Scorecard", hint: "Life in the countries you pick: health, health care, water, air, work and safety, coloured by rank, with the best starred", col: "Places" },
+    { href: "/transport", label: "Transport", hint: "Ports, chokepoints, airports, rivers, cables, pipelines and accidents", col: "Places" },
+    { href: "/zones", label: "Beyond borders", col: "Places" },
+    { href: "/economy", label: "Economy now", hint: "Every country's latest economic figures side by side, month by month where published: growth, inflation, jobs, rates, trade, confidence", col: "Money" },
+    { href: "/currencies", label: "Currencies", hint: "Every currency priced in the one you pick, with day, month and year changes, trade-weighted, cheap or dear, rate gap and the commodity it follows", col: "Money" },
+    { href: "/sectors", label: "Sectors", col: "Money" },
+    { href: "/storage", label: "Storage", col: "Money" },
+    { href: "/crises", label: "Financial crises", col: "Money" },
+    { href: "/episodes", label: "Episodes", hint: "Big episodes from the Great Depression to the 2022 inflation: timeline, charts, who was hit, and does today look like it", col: "Money" },
+    { href: "/religion", label: "Religion", col: "People and power" },
+    { href: "/languages", label: "Languages", col: "People and power" },
+    { href: "/disease", label: "Disease", hint: "Flu, COVID, RSV, measles: now against usual, seasons, outbreaks", col: "People and power" },
+    { href: "/laws", label: "Laws", col: "People and power" },
+    { href: "/tourism", label: "Tourism", hint: "Visitors, what they spend, World Heritage sites", col: "People and power" },
+    { href: "/military", label: "Military strength", hint: "Troops, aircraft, tanks, ships and budgets side by side, with ranks (Global Firepower)", col: "People and power" },
+    { href: "/relationships", label: "Relationships", col: "People and power" },
+    { href: "/climate", label: "Climate", hint: "Vital signs, climate zones now and ahead, storms, El Niño, nature lost and recovering", col: "Planet" },
+    { href: "/pollution", label: "Pollution", hint: "Air, water, the ocean, and pollution that crosses borders", col: "Planet" },
+    { href: "/land", label: "Land", hint: "Land use since 1700, city outlines, trees, New Zealand land cover", col: "Planet" },
+    { href: "/spotting", label: "Satellite", hint: "What changed, seen from space: near places you watch, in the news, for a commodity; then and now pictures, change maps and your local AI", col: "Planet" },
+    { href: "/space", label: "Solar system", hint: "Planets on any date, asteroids by what they are made of, and where spacecraft have flown", col: "Planet" },
+    { href: "/long", label: "Long history", hint: "Empires, borders over time, people since 10,000 BC, the eight factors, the big cycle and debt cycles", col: "The past" },
+    { href: "/inventions", label: "Inventions", hint: "Inventions over time in ten categories, how each spread and the changes seen around it", col: "The past" },
+    { href: "/stories", label: "Stories", hint: "Short visual stories from your own figures: the fertility fall, electricity, exploding cities, the Arctic, NZ in numbers", col: "The past" },
+    { href: "/learn", label: "Learn", hint: "Draw your guess, a quiz from your own figures, and guided tours round the app", col: "The past" },
+    { href: "/topics", label: "Topics", col: "All the data" },
+    { href: "/indicators", label: "Indicators", col: "All the data" },
+    { href: "/connections", label: "Connections", hint: "How everything joins up: areas of data that move together, and any figure, sector or page with its sources, forecasts, news and the places that use it", col: "All the data" },
+    { href: "/pages", label: "All pages", hint: "Every page in the app, grouped, with a filter box", col: "All the data" },
   ] },
-  { label: "Predict", hint: "Your predictions, crowd forecasts, forecasts and what-if", links: [
-    { href: "/outlook", label: "Outlook", hint: "Recession odds, this quarter's growth before the official figure, the release calendar and Wikipedia attention" },
-    { href: "/predictions", label: "Predictions", hint: "Your log of calls, scored when they come due; base rates; the watchlist" },
+  { label: "Predict", hint: "Forecasts: what is coming up, how past calls went, the crowd, the outlook and what-if", links: [
+    { href: "/predictions?tab=coming", label: "Coming up", hint: "What the app, the crowd and you expect next: the next 48 hours, week, month and year" },
+    { href: "/predictions?tab=back", label: "Look back", hint: "Every call kept with its reasons, what happened, right or wrong" },
+    { href: "/predictions?tab=record", label: "Track record", hint: "How each forecast model has done against a plain guess" },
     { href: "/crowd", label: "Crowd forecasts", hint: "Polymarket, Metaculus and Manifold questions by country, and ViEWS conflict forecasts" },
-    { href: "/forecasts", label: "Forecasts", hint: "Population what-if, statistical forecasts, track records and the synthetic comparison" },
-    { href: "/alike", label: "Countries like this one", hint: "The nearest countries on a set of figures, decade by decade, and countries that move alike" },
-    { href: "/api-access", label: "API", hint: "Use the app's data from scripts, Python, Excel or an AI assistant" },
+    { href: "/outlook", label: "Outlook", hint: "Recession odds, this quarter's growth before the official figure, the release calendar and Wikipedia attention" },
+    { href: "/forecasts", label: "What-if and statistical forecasts", hint: "Population what-if, statistical forecasts, track records and the synthetic comparison" },
+    { href: "/predictions?tab=log", label: "Your calls", hint: "Your log of calls, base rates and the watchlist" },
   ] },
-  { label: "Mine", hint: "What you kept, looked at and asked", links: [
+  { label: "Mine", hint: "Your favourites, recent pages, and what you kept, looked at and asked", links: [
     { href: "/highlights", label: "Highlights" },
     { href: "/history", label: "History" },
     { href: "/ai", label: "AI notes" },
@@ -84,20 +88,102 @@ export const GROUPS: { label: string; hint: string; links: { href: string; label
     { href: "/data", label: "Data status" },
     { href: "/web-sources", label: "Web sources", hint: "Sources read from web pages or saved from your own browser: read now, check, pages to save, moved pages" },
     { href: "/console", label: "Data console", hint: "Ask the warehouse questions in SQL, read-only (switched on in Settings)" },
+    { href: "/api-access", label: "API", hint: "Use the app's data from scripts, Python, Excel or an AI assistant" },
+    { href: "/selfcheck", label: "Self check", hint: "Check every page, map layer, API call and collector in one go" },
     { href: "/settings", label: "Settings" },
   ] },
 ];
 
-const isOn = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+const isOn = (path: string, href: string, search = "") => {
+  const [base, query] = href.split("?");
+  const onPath = base === "/" ? path === "/" : path === base || path.startsWith(`${base}/`);
+  if (!onPath || !query) return onPath;
+  const want = new URLSearchParams(query), have = new URLSearchParams(search);
+  return [...want.entries()].every(([k, v]) => (have.get(k) ?? (k === "tab" && v === "coming" ? "coming" : null)) === v);
+};
+
+// The last pages opened, kept in this browser (Mine > Recent).
+const RECENT = "worldmodel-recent-pages";
+type Recent = { href: string; label: string; at: number };
+export function readRecent(): Recent[] {
+  try { return JSON.parse(localStorage.getItem(RECENT) || "[]"); } catch { return []; }
+}
+function noteRecent(href: string, label: string) {
+  const list = [{ href, label, at: Date.now() }, ...readRecent().filter((r) => r.href !== href)].slice(0, 8);
+  try { localStorage.setItem(RECENT, JSON.stringify(list)); } catch { /* private window */ }
+}
+export const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 24 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+};
+// The name a page goes by: its menu label, else its heading.
+export function pageLabel(path: string, search = ""): string {
+  const link = GROUPS.flatMap((g) => g.links).find((l) => isOn(path, l.href, search) && (l.href !== "/" || path === "/"));
+  const h1 = typeof document !== "undefined" ? document.querySelector("main h1, h1")?.textContent?.trim() : "";
+  return (path.startsWith("/entity/") || !link ? h1 : link.label) || link?.label || path;
+}
+
+// ☆ on the menu bar: keep this page, with everything in its address, under a name (Mine > Favourites).
+function FavouriteStar({ path }: { path: string }) {
+  const s = useSettings();
+  const [here, setHere] = useState("");
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => setHere(path + window.location.search), [path]);
+  useEffect(() => {
+    const t = setInterval(() => setHere(window.location.pathname + window.location.search), 1500); // pages change their address as you pick
+    return () => clearInterval(t);
+  }, []);
+  const favs = s.favourites ?? [];
+  const on = favs.find((f) => f.href === here);
+  const toggle = () => {
+    if (on) {
+      saveSettings({ favourites: favs.filter((f) => f.href !== here) }).then(() => toast(`Taken out of favourites: ${on.name}`));
+    } else setName(pageLabel(window.location.pathname, window.location.search));
+  };
+  const add = () => {
+    const n = (name ?? "").trim() || here;
+    saveSettings({ favourites: [...favs, { name: n, href: here }] }).then(() => toast(`In Mine > Favourites: ${n}`));
+    setName(null);
+  };
+  return (
+    <span className="fav-star-wrap">
+      <button className={`fav-star${on ? " on" : ""}`} onClick={toggle} aria-pressed={!!on}
+        title={on ? `In your favourites as "${on.name}"; press to take it out` : "Add this page, as it is now, to your favourites (Mine menu)"}>
+        {on ? "★" : "☆"}
+      </button>
+      {name !== null && (
+        <div className="fav-pop" role="dialog" aria-label="Add to favourites">
+          <b>Add to favourites</b>
+          <label className="small">Name <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") add(); if (e.key === "Escape") setName(null); }} /></label>
+          <div><button className="primary" onClick={add}>Add</button> <button onClick={() => setName(null)}>Cancel</button></div>
+        </div>
+      )}
+    </span>
+  );
+}
+
+// Pages that only change things, left out of the menus for view-only visitors.
+const CHANGES = new Set(["/settings", "/console", "/api-access", "/todo", "/web-sources", "/selfcheck"]);
 
 export default function Nav() {
   const path = usePathname();
   const router = useRouter();
   const s = useSettings();
+  const viewOnly = useViewOnly();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const bar = useRef<HTMLElement>(null);
   useEffect(() => setOpen(null), [path]);
+  const [search, setSearch] = useState("");
+  const [recent, setRecent] = useState<Recent[]>([]);
+  useEffect(() => {
+    setSearch(window.location.search);
+    // after the page has drawn its heading
+    const t = setTimeout(() => noteRecent(window.location.pathname + window.location.search, pageLabel(window.location.pathname, window.location.search)), 1500);
+    return () => clearTimeout(t);
+  }, [path]);
+  useEffect(() => { if (open === "Mine") { setRecent(readRecent()); setSearch(window.location.search); } }, [open]);
   // How many things on the To do list need you, shown on the Data menu: asked again on a page change
   // at most once a minute (the list reads folders and the refresh log), and always on the To do page.
   const [todo, setTodo] = useState(0);
@@ -134,10 +220,11 @@ export default function Nav() {
     setQ("");
   };
   return (
+    <>
     <nav className="nav" ref={bar}>
       <Link href={s.start_page === "map" ? "/" : "/briefing"} className="brand">Worldmodel</Link>
       {GROUPS.map((g) => {
-        const here = g.links.some((l) => isOn(path, l.href));
+        const here = g.links.some((l) => isOn(path, l.href, search));
         return (
           <div key={g.label} className={`nav-group${open === g.label ? " open" : ""}`}>
             <button className={`nav-group-btn${here ? " active" : ""}`} aria-expanded={open === g.label} title={g.hint}
@@ -150,16 +237,35 @@ export default function Nav() {
               )}
               {" "}<span aria-hidden="true" className="caret">▾</span>
             </button>
-            {open === g.label && (
-              <div className="nav-menu" role="menu">
-                {g.links.filter((l) => (l.href !== "/shapes" || s.map_true_size) && (l.href !== "/console" || s.data_console) && (l.href !== "/find" || s.find_data)).map((l) => (
-                  <Link key={l.href} href={l.href} role="menuitem" className={isOn(path, l.href) ? "active" : ""} title={l.hint}>
-                    {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
-                    {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
-                  </Link>
-                ))}
-              </div>
-            )}
+            {open === g.label && (() => {
+              const shown = g.links.filter((l) => (l.href !== "/shapes" || s.map_true_size) && (l.href !== "/console" || s.data_console) && (l.href !== "/find" || s.find_data) && !(viewOnly && CHANGES.has(l.href)));
+              const item = (l: NavLink) => (
+                <Link key={l.href} href={l.href} role="menuitem" className={isOn(path, l.href, search) ? "active" : ""} title={l.hint}>
+                  {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
+                  {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
+                </Link>
+              );
+              const cols = [...new Set(shown.map((l) => l.col).filter(Boolean))] as string[];
+              const favs = s.favourites ?? [];
+              return (
+                <div className={`nav-menu${cols.length ? " nav-panel" : ""}`} role="menu">
+                  {cols.length ? cols.map((c) => (
+                    <div key={c} className="nav-col"><div className="nav-col-head">{c}</div>{shown.filter((l) => l.col === c).map(item)}</div>
+                  )) : <>
+                    {g.label === "Mine" && <>
+                      <div className="nav-col-head">Favourites</div>
+                      {favs.length ? favs.map((f) => <Link key={f.href} href={f.href} role="menuitem" className={path + search === f.href ? "active" : ""} title={f.href}>★ {f.name}</Link>)
+                        : <span className="nav-empty">Press ☆ on the menu bar to keep a page here</span>}
+                      {recent.length > 0 && <div className="nav-col-head">Recent</div>}
+                      {recent.map((r) => <Link key={r.href} href={r.href} role="menuitem" title={r.href}>{r.label} <span className="muted small">· {ago(r.at)}</span></Link>)}
+                      <div className="nav-col-head">Kept</div>
+                    </>}
+                    {shown.map(item)}
+                  </>}
+                  {g.label !== "Explore" && <Link href="/pages" role="menuitem" className="nav-all">All pages →</Link>}
+                </div>
+              );
+            })()}
           </div>
         );
       })}
@@ -168,6 +274,8 @@ export default function Nav() {
       {/* The map page's own bar goes here in its compact look on a wide window. */}
       <div id="nav-page-slot" className="nav-slot" />
       <span className="spacer" />
+      {viewOnly ? <span className="nav-viewonly" title="This app is shared read-only with other computers on the network. Changes can be made on the computer it runs on.">View only</span>
+        : <FavouriteStar path={path} />}
       {s.ai_enabled && (
         <input className="nav-ask" type="search" value={q} placeholder="Ask AI…" aria-label="Ask the local AI"
           title="Ask the local AI anything; press Enter" onChange={(e) => setQ(e.target.value)}
@@ -182,5 +290,51 @@ export default function Nav() {
         />
       </div>
     </nav>
+    <PhoneBar path={path} search={search} viewOnly={viewOnly} />
+    </>
   );
 }
+
+// On a phone (narrow screens) the menu groups give way to a bar along the bottom:
+// Today, Map, Search, Mine and Menu, the last two opening a full-screen list.
+function PhoneBar({ path, search, viewOnly }: { path: string; search: string; viewOnly: boolean }) {
+  const s = useSettings();
+  const [sheet, setSheet] = useState<"mine" | "menu" | null>(null);
+  const [recent, setRecent] = useState<Recent[]>([]);
+  useEffect(() => setSheet(null), [path]);
+  useEffect(() => { if (sheet === "mine") setRecent(readRecent()); }, [sheet]);
+  const link = (l: NavLink) => <Link key={l.href} href={l.href} className={isOn(path, l.href, search) ? "active" : ""}>{l.label}</Link>;
+  const mine = GROUPS.find((g) => g.label === "Mine")?.links ?? [];
+  return (
+    <>
+      {sheet && (
+        <div className="phone-sheet" role="dialog" aria-label={sheet === "mine" ? "Mine" : "Menu"}>
+          <div className="phone-sheet-head"><b>{sheet === "mine" ? "Mine" : "All pages"}</b>
+            <button className="link-btn" onClick={() => setSheet(null)} aria-label="Close">Close ✕</button></div>
+          {sheet === "mine" ? <>
+            <div className="nav-col-head">Favourites</div>
+            {(s.favourites ?? []).length ? (s.favourites ?? []).map((f) => <Link key={f.href} href={f.href}>★ {f.name}</Link>)
+              : <span className="nav-empty">Press ☆ on a page to keep it here (on a wider screen)</span>}
+            {recent.length > 0 && <div className="nav-col-head">Recent</div>}
+            {recent.map((r) => <Link key={r.href} href={r.href}>{r.label} <span className="muted small">· {ago(r.at)}</span></Link>)}
+            <div className="nav-col-head">Kept</div>
+            {mine.map(link)}
+          </> : GROUPS.map((g) => (
+            <div key={g.label}>
+              <div className="nav-col-head">{g.label}</div>
+              {g.links.filter((l) => (l.href !== "/console" || s.data_console) && !(viewOnly && CHANGES.has(l.href))).map(link)}
+            </div>
+          ))}
+        </div>
+      )}
+      <nav className="phone-bar" aria-label="Phone menu">
+        <Link href="/briefing" className={path === "/briefing" ? "active" : ""}><span aria-hidden="true">☀</span>Today</Link>
+        <Link href="/" className={path === "/" ? "active" : ""}><span aria-hidden="true">◍</span>Map</Link>
+        <button onClick={() => window.dispatchEvent(new Event("worldmodel-search"))}><span aria-hidden="true">⌕</span>Search</button>
+        <button className={sheet === "mine" ? "active" : ""} onClick={() => setSheet(sheet === "mine" ? null : "mine")}><span aria-hidden="true">★</span>Mine</button>
+        <button className={sheet === "menu" ? "active" : ""} onClick={() => setSheet(sheet === "menu" ? null : "menu")}><span aria-hidden="true">☰</span>Menu</button>
+      </nav>
+    </>
+  );
+}
+

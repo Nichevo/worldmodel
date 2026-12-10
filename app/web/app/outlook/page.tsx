@@ -10,6 +10,7 @@ import { AttentionCard, CalendarList, JumpsCard, NowcastCard, OddsChart, OddsRow
 import { openAsk } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
 import { type AttentionTop, type Calendar, type OddsAll, type OddsReply, oddsTone, outlookApi } from "@/lib/outlook";
+import ForecastHub from "@/components/ForecastHub";
 
 type Tab = "recession" | "nowcasts" | "calendar" | "attention";
 const TABS: [Tab, string][] = [["recession", "Recession odds"], ["nowcasts", "Nowcasts"], ["calendar", "Release calendar"], ["attention", "Wikipedia attention"]];
@@ -30,6 +31,7 @@ function OutlookView() {
   useEffect(() => { logHistory({ kind: "page", title: "Outlook", url: "/outlook", detail: "page" }); }, []);
   return (
     <div className="grid sector-page">
+      <ForecastHub />
       <div className="title-row"><h1>Outlook</h1>
         <AskButton title={`Outlook: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
           const o = await outlookApi.odds(KEY);

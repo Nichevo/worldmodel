@@ -6,6 +6,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Settings } from "@/lib/api";
+import SettingsPresets from "@/components/SettingsPresets";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
 
 type Group = { id: string; name: string; blurb: string; sections: string[] };
@@ -13,7 +14,7 @@ type Group = { id: string; name: string; blurb: string; sections: string[] };
 // Groups in the order they are listed; each section id names a <Sec> on the page.
 export const GROUPS: Group[] = [
   { id: "look", name: "Look and feel", blurb: "How maps, charts, popups and pickers look and behave.",
-    sections: ["map-page", "look", "events", "parties", "quality"] },
+    sections: ["map-page", "look", "country-pages", "events", "parties", "quality"] },
   { id: "maps", name: "Maps", blurb: "The base map, map pictures (relief, satellite, night lights), saved areas and map shapes.",
     sections: ["map-detail", "maps", "save-area", "shapes"] },
   { id: "briefing", name: "Briefing, Discover and news", blurb: "The page the app opens on, the map's events, Discover's checks and the news it reads.",
@@ -283,6 +284,8 @@ export default function SettingsLayout({ msg, onResetGroup, children }: {
           </div>
         </div>
       </div>
+
+      {!searching && <SettingsPresets />}
 
       <div className="set-wrap">
         {!listHidden && (

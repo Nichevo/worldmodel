@@ -21,7 +21,7 @@ import sys
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -203,6 +203,39 @@ class _AfterWrite:
 
 
 app.add_middleware(_AfterWrite)
+# Posts that only read (they send a question in the body), allowed for view-only visitors.
+VIEW_ONLY_READS = ("/api/v1/ratios", "/api/v1/forecast/values", "/api/v1/query/parse", "/api/v1/query/run",
+                   "/api/v1/query/csv", "/api/v1/query/areas", "/api/v1/long/shapes", "/api/v1/spot/summary",
+                   "/api/v1/space/orbit/approaches", "/api/v1/basemap/estimate", "/api/v1/spot/scans/estimate",
+                   "/api/v1/tiles/check", "/api/v1/ai/search", "/api/v1/ai/ask", "/api/v1/my-tables/preview")
+# Pages others never see when view-only is on, even to read.
+VIEW_ONLY_HIDDEN = ("/api/v1/keys", "/api/v1/console", "/api/v1/api-access", "/api/v1/problem-report")
+
+
+class _ViewOnly:
+    """Refuses changes (and the key and console pages) from other computers on the network while
+    Settings > View only for other computers is on. Requests from this PC pass untouched."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            path = scope.get("path", "")
+            write = scope.get("method") not in ("GET", "HEAD", "OPTIONS")
+            hidden = path.startswith(VIEW_ONLY_HIDDEN)
+            if ((write and path not in VIEW_ONLY_READS) or hidden) and path.startswith("/api/v1") \
+                    and public_api.view_only_for(Request(scope)):
+                resp = JSONResponse(status_code=403, content={
+                    "detail": "View only: this app is shared read-only with other computers on the network. "
+                              "Changes can be made on the computer it runs on."})
+                await resp(scope, receive, send)
+                return
+        await self.inner(scope, receive, send)
+
+
+app.add_middleware(_ViewOnly)
+
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3030", "http://127.0.0.1:3030"],
                    allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"], allow_headers=["*"])
 
