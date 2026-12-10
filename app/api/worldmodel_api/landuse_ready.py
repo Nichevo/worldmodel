@@ -280,7 +280,9 @@ def start_build() -> bool:
 
     def go() -> None:
         try:
-            r = build(progress=prog)
+            from worldmodel_api import offload
+
+            r = offload.run(build, progress=prog)  # in the helper program beside the API (offload.py)
             log.info("landuse: New Zealand ready-made land use built (%s pieces, %s missing)", r["pieces"], r["missing"])
             with _lock:
                 _state.clear()

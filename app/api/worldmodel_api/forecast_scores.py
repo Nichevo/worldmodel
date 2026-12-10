@@ -813,7 +813,7 @@ class Scores:
                 build = self.build
             t0 = time.monotonic()
             try:
-                res = self.work(part)
+                res = self.work_elsewhere(part, build)
                 res = {"part": part, "seconds": round(time.monotonic() - t0, 1),
                        "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "result": res}
                 with self.lock:
@@ -824,6 +824,15 @@ class Scores:
                 log.warning("forecast scores %s failed: %s", part, exc)
                 with self.lock:
                     self.failed[part] = f"{type(exc).__name__}: {exc}"
+
+    def work_elsewhere(self, part: str, build: str | None):
+        """work(part), in the helper program beside the API when the scores read the app's own
+        warehouse (offload.py): back-tests are long stretches of Python that slowed the pages."""
+        from worldmodel_api import core, offload
+
+        if self.q is core.rows:
+            return offload.run(work_part, part, build)
+        return self.work(part)
 
     def work(self, part: str):
         q, version = self.q, self.version()
@@ -845,6 +854,17 @@ class Scores:
 
 
 SCORES = Scores()
+
+
+def work_part(part: str, build: str | None):
+    """In the helper program: one part worked out on that program's own warehouse connection."""
+    from worldmodel_api import core, userdata
+    from worldmodel_api.routes.forecasts import _wh_version
+
+    if SCORES.q is None:
+        SCORES.configure(core.rows, core._build_id, _wh_version, userdata.settings)
+    SCORES.build = build
+    return SCORES.work(part)
 
 
 def _fires_7d() -> dict:

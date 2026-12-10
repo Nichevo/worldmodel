@@ -169,6 +169,9 @@ async def lifespan(_app: FastAPI):
         pass
     yield
     background.close()
+    from worldmodel_api import offload
+
+    offload.shutdown()  # the helper program for heavy background work
 
 
 app = FastAPI(title="Worldmodel API", version=__version__, lifespan=lifespan, docs_url="/api/docs", redoc_url=None,

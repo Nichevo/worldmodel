@@ -823,12 +823,33 @@ def _user_file() -> Path:
     return local.user_dir() / "discover.json"
 
 
+_STATE_READ: dict = {}  # the last user_state read: file stamp and what it held (first_seen can hold 50,000 keys)
+
+
+def _state_copy(d: dict) -> dict:
+    """Two levels deep: callers change the top-level parts (first_seen.update, ratings[key] = ...)."""
+    return {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v) for k, v in d.items()}
+
+
 def user_state() -> dict:
     """{ratings: {key: 1 | -1}, tags: {key: [..]}, tones: {key: tone}, never: [kind], first_seen: {key: date},
     last_visit: iso, kept: {key: {...find}}}"""
+    p = _user_file()
     try:
-        d = json.loads(_user_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        st = p.stat()
+        stamp = (str(p), st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    if stamp and _STATE_READ.get("stamp") == stamp:  # unchanged since last read: no need to parse it again
+        d = _state_copy(_STATE_READ["state"])
+    else:
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            d = {}
+        if stamp and isinstance(d, dict):
+            _STATE_READ.update(stamp=stamp, state=_state_copy(d))
+    if not isinstance(d, dict):
         d = {}
     for k, v in (("ratings", {}), ("tags", {}), ("tones", {}), ("never", []), ("first_seen", {}), ("kept", {})):
         d.setdefault(k, v)
@@ -840,7 +861,7 @@ def save_user_state(d: dict) -> None:
     p = _user_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, indent=1, default=str), encoding="utf-8")
+    tmp.write_text(json.dumps(d, separators=(",", ":"), default=str), encoding="utf-8")
     tmp.replace(p)
 
 

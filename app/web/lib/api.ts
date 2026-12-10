@@ -588,6 +588,7 @@ export type Settings = {
   backup_big_mb: number;
   views_fetch: boolean; // ViEWS conflict forecasts
   predictions_on_charts: boolean; // your predictions as dots on charts
+  background_process: boolean; // heavy background work in a helper program beside the API
   web_dev_mode: boolean; // start.bat runs the development server instead of the built app
   find_data: boolean; // the Find data page and its links (Dateno search, needs DATENO_API_KEY)
   data_console: boolean; // read-only SQL questions to the warehouse, from this PC only
