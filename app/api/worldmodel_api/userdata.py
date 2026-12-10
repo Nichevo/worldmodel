@@ -52,7 +52,7 @@ def now() -> str:
 
 # ----------------------------------------------------------------------------- settings
 def settings() -> dict:
-    return local.clean_settings(_read_json("settings.json", {}))
+    return local.load_settings()  # kept until the file changes (see local.load_settings)
 
 
 def save_settings(patch: dict) -> dict:

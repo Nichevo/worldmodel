@@ -539,8 +539,13 @@ class Learner:
         client = client or httpx.Client(timeout=90, headers=flightlists.UA, follow_redirects=True)
         try:
             err = self.ask_more(client, s, now)
-            self.fold(s)
-            self.work_out(s, now)
+            from worldmodel_api import core, offload
+
+            if self.q is core.rows:  # the long Python part, in the helper program beside the API (offload.py)
+                offload.run(fold_and_work_out, s, now)
+            else:
+                self.fold(s)
+                self.work_out(s, now)
             self.tidy(int(s.get("routes_keep_days") or flightlists.KEEP_DEFAULT), now)
             self._save(round_ended=time.time(), error=err)
         finally:
@@ -551,6 +556,15 @@ class Learner:
 
 
 LEARNER = Learner()
+
+
+def fold_and_work_out(s: dict, now: float) -> None:
+    """In the helper program: a round's folding and working out, on that program's own warehouse connection."""
+    from worldmodel_api import core
+
+    LEARNER.q = LEARNER.q or core.rows
+    LEARNER.fold(s)
+    LEARNER.work_out(s, now)
 
 
 # ----------------------------------------------------------------------------- reading

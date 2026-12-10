@@ -228,17 +228,26 @@ def occupancy(v) -> str | None:
     return None if got == "no_data" else got
 
 
+_SNAKE_KEYS: dict[str, str] = {}  # a feed repeats the same few dozen keys thousands of times
+
+
+def _snake_key(k) -> str:
+    k = str(k)
+    got = _SNAKE_KEYS.get(k)
+    if got is None:
+        got = "".join("_" + c.lower() if c.isupper() else c for c in k).lstrip("_")
+        if len(_SNAKE_KEYS) < 10_000:
+            _SNAKE_KEYS[k] = got
+    return got
+
+
 def _snake(d):
     """camelCase keys (some JSON feeds) as snake_case, all the way down."""
     if isinstance(d, list):
         return [_snake(x) for x in d]
     if not isinstance(d, dict):
         return d
-    out = {}
-    for k, v in d.items():
-        key = "".join("_" + c.lower() if c.isupper() else c for c in str(k)).lstrip("_")
-        out[key] = _snake(v)
-    return out
+    return {_snake_key(k): _snake(v) for k, v in d.items()}
 
 
 def entities(body: bytes, content_type: str = "") -> list[dict]:

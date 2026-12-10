@@ -258,6 +258,9 @@ export default function SettingsPage() {
         <Toggle k="web_dev_mode" label="Development mode"
           hint="On: start.bat runs the development server instead (slower pages, but code changes show without a build, and React's own warnings appear). Takes effect the next time you run start.bat."
           on={s.web_dev_mode} set={(v) => save({ web_dev_mode: v })} />
+        <Toggle k="background_process" label="Heavy background work in a helper program"
+          hint="Forecast scores, worked-out flight timetables and New Zealand's ready-made land use are worked out in a second Python program beside the API, so pages stay quick while they run (it uses a few hundred MB of memory while it works). Off: they run inside the API again, and pages can be slow while they do. Takes effect with the next job."
+          on={s.background_process} set={(v) => save({ background_process: v })} />
       </Sec>
 
       <MapDetail s={s} save={save} />

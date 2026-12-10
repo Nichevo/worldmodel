@@ -16,6 +16,7 @@ home is WORLDMODEL_HOME, else a WORLDMODEL_WAREHOUSE that names a folder, else .
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -463,6 +464,7 @@ SETTINGS: dict[str, object] = {
     "backup_keys": False,            # put .env (keys and passwords, in plain text) in backups; off: only the key names
     "backup_big_mb": 200,            # files bigger than this (big downloads the site can give again) are left out; 0 keeps all
     # The public API (/api/public/v1) for scripts, the Python client, Excel and AI assistants (Settings > API access)
+    "background_process": True,      # heavy background work (forecast scores, worked-out timetables, NZ land use) in a helper program beside the API
     "web_dev_mode": False,           # off: start.bat serves a built (faster) web app, built by update.bat; on: the development server
     "find_data": True,               # Find data page: search Dateno's index of open datasets (needs DATENO_API_KEY); off hides the page and its links
     "data_console": False,           # off: no Data console page; on: read-only questions in SQL to the warehouse, from this PC only
@@ -713,14 +715,32 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
     return out
 
 
+_SETTINGS_READ: dict[str, tuple[tuple, dict]] = {}  # path -> (file stamp, cleaned settings)
+
+
+def _settings_copy(d: dict) -> dict:
+    return {k: (copy.deepcopy(v) if isinstance(v, (dict, list)) else v) for k, v in d.items()}
+
+
 def load_settings(root: Path | None = None) -> dict:
-    """Settings from the user folder (or root/user when given and no WORLDMODEL_USER_DIR)."""
+    """Settings from the user folder (or root/user when given and no WORLDMODEL_USER_DIR). Read and
+    checked once, then kept until the file changes: the API asks on almost every call."""
     base = root / "user" if root and not os.environ.get("WORLDMODEL_USER_DIR") else user_dir()
     path = base / "settings.json"
     try:
-        return clean_settings(json.loads(path.read_text(encoding="utf-8")))
+        st = path.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return dict(SETTINGS)
+    got = _SETTINGS_READ.get(str(path))
+    if got and got[0] == stamp:
+        return _settings_copy(got[1])
+    try:
+        cleaned = clean_settings(json.loads(path.read_text(encoding="utf-8")))
     except (FileNotFoundError, json.JSONDecodeError):
         return dict(SETTINGS)
+    _SETTINGS_READ[str(path)] = (stamp, cleaned)
+    return _settings_copy(cleaned)
 
 
 # One-off changes to saved settings, made once by `worldmodel-data upgrade` (update.bat).

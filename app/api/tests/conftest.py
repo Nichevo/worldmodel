@@ -39,6 +39,16 @@ def _fresh_live_settings():
     live.forget_settings()
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _work_inside():
+    """Heavy background work runs inside the test process, not in the helper program (offload.py):
+    tests swap the warehouse and the network in this process only (test_offload.py checks the helper)."""
+    from worldmodel_api import offload
+
+    offload.ENABLED = False
+    yield
+
+
 @pytest.fixture(autouse=True)
 def _todo_not_kept():
     """The To do list is kept for a few seconds in the app (routes/upkeep.TODO_KEEP); tests change

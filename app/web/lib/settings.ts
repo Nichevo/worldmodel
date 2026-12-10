@@ -314,6 +314,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backup_big_mb: 200,
   views_fetch: true,
   predictions_on_charts: true,
+  background_process: true,
   web_dev_mode: false,
   find_data: true,
   data_console: false,
