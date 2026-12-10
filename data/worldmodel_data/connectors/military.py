@@ -152,6 +152,7 @@ def _slug_country(slug: str, name: str | None = None) -> str | None:
 
 class GlobalFirepower(Connector):
     source_id = "gfp"
+    alongside = "globalfirepower"  # its own site, read politely page by page: about 15 minutes
     switch = "gfp_fetch"
     fetch_every_days = 7
     keeps_files = True

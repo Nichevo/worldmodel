@@ -131,6 +131,47 @@ export function InboxCard({ start, busy }: { start: (kind: "inbox") => void; bus
 const STATE_TEXT: Record<SourceHealth["state"], string> = { failing: "Failing", never: "Nothing loaded", due: "Due", ok: "Fine", off: "Switched off" };
 const METHOD_TEXT: Record<string, string> = { site: "From the site", verify: "verify.bat", file: "Your file" };
 
+const TRY_TEXT = { n: "brought something new", u: "unchanged", e: "failed" } as const;
+
+// One square per try in the last 90 days (from the refresh log), newest on the right.
+function TryStrip({ tries }: { tries: SourceHealth["history"] }) {
+  if (!tries?.length) return <span className="muted">–</span>;
+  return (
+    <span className="try-strip" aria-label={`${tries.length} tries, ${tries.filter((t) => t[1] === "e").length} failed`}>
+      {tries.slice(-40).map((t, i) => <i key={i} className={t[1]} title={`${t[0]}: ${TRY_TEXT[t[1]]}`} />)}
+    </span>
+  );
+}
+
+// Under More: how often it failed, and the rows in each copy it kept (a sudden drop shows here first).
+function TriesDetail({ tries }: { tries: SourceHealth["history"] }) {
+  if (!tries?.length) return null;
+  const failed = tries.filter((t) => t[1] === "e").length;
+  const pts = tries.filter((t) => t[1] !== "e" && t[2] != null).map((t) => [t[0], t[2] as number] as const);
+  const W = 260, H = 60;
+  let chart = null;
+  if (pts.length >= 2) {
+    const vals = pts.map((p) => p[1]);
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const xy = pts.map((p, i) => [4 + (i * (W - 8)) / (pts.length - 1), H - 14 - ((p[1] - lo) / span) * (H - 24)]);
+    chart = (
+      <svg width={W} height={H} role="img" aria-label={`Rows from ${vals[0].toLocaleString()} to ${vals[vals.length - 1].toLocaleString()}`}>
+        <polyline fill="none" stroke="var(--accent)" strokeWidth={2} points={xy.map((p) => p.join(",")).join(" ")} />
+        {xy.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.5} fill="var(--accent)"><title>{`${pts[i][0]}: ${pts[i][1].toLocaleString()} rows`}</title></circle>)}
+        <text x={4} y={H - 1} fontSize={11} fill="var(--ink-2)">{pts[0][0].slice(5)}: {vals[0].toLocaleString()}</text>
+        <text x={W - 4} y={10} fontSize={11} fill="var(--ink-2)" textAnchor="end">{pts[pts.length - 1][0].slice(5)}: {vals[vals.length - 1].toLocaleString()}</text>
+      </svg>
+    );
+  }
+  return (
+    <div>
+      <div>Last 90 days: {tries.length} tries, {failed} failed.</div>
+      {chart && <div className="muted">Rows in each copy it kept:</div>}
+      {chart}
+    </div>
+  );
+}
+
 export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "load", sources?: string[]) => void; busy: boolean }) {
   const s = useSettings();
   const [rows, setRows] = useState<SourceHealth[] | null>(null);
@@ -143,7 +184,7 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
   const groups = useMemo(() => [...new Set((rows ?? []).map((r) => r.group))].sort(), [rows]);
   if (!rows) return null;
   const shown = rows.filter((r) => (state === "all" || (state === "problems" ? ["failing", "never", "due"].includes(r.state)
-    : state === "hand" ? r.by_hand : state === "unused" ? r.uses === 0 && !r.off : r.state === state))
+    : state === "hand" ? r.by_hand : state === "unused" ? r.uses === 0 && !r.off : state === "worse" ? r.worse : r.state === state))
     && (!group || r.group === group) && (!q || `${r.name} ${r.publisher} ${r.source_id}`.toLowerCase().includes(q.toLowerCase())));
   const counts = rows.reduce<Record<string, number>>((a, r) => ({ ...a, [r.state]: (a[r.state] ?? 0) + 1 }), {});
   const offList = (s.sources_off || "").split(",").filter(Boolean);
@@ -164,7 +205,7 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
       </p>
       <div className="chips-row small">
         <span className="seg">
-          {[["problems", "Needs a look"], ["failing", "Failing"], ["hand", "By hand"], ["unused", "No chart uses it"], ["off", "Off"], ["all", "All"]].map(([k, l]) => (
+          {[["problems", "Needs a look"], ["failing", "Failing"], ["worse", "Getting worse"], ["hand", "By hand"], ["unused", "No chart uses it"], ["off", "Off"], ["all", "All"]].map(([k, l]) => (
             <button key={k} className={state === k ? "on" : ""} onClick={() => setState(k)}>{l}</button>))}
         </span>
         <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Topic"><option value="">Every topic</option>
@@ -178,12 +219,13 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
       </div>
       {shown.length === 0 ? <p className="muted small">None here.</p> : (
         <div className="table-scroll"><table className="summary-table health-table">
-          <thead><tr><th>Source</th><th>State</th><th>Last worked</th><th>Next</th><th>How</th><th>Rows</th><th>On disk</th><th>Used by</th><th /></tr></thead>
+          <thead><tr><th>Source</th><th>State</th><th title="One square per try in the last 90 days: bright green brought something new, pale green unchanged, orange failed">Last 90 days</th><th>Last worked</th><th>Next</th><th>How</th><th>Rows</th><th>On disk</th><th>Used by</th><th /></tr></thead>
           <tbody>{shown.map((r) => (
             <tr key={r.source_id} className={r.off ? "muted" : ""}>
               <td className="small"><b>{r.name}</b><div className="muted">{r.publisher}</div></td>
               <td className="small"><span className={`pill state-${r.state}`}>{STATE_TEXT[r.state]}</span>
                 {r.failing && <div className="muted" title={r.failing}>{r.failing.slice(0, 90)}{r.failing.length > 90 ? "…" : ""}</div>}</td>
+              <td className="small"><TryStrip tries={r.history} /></td>
               <td className="small">{r.last_ok ? r.last_ok.slice(0, 10) : r.loaded ? r.loaded.slice(0, 10) : "–"}{r.release ? <div className="muted">release {r.release}</div> : null}</td>
               <td className="small">{r.off ? "–" : r.due ?? "–"}</td>
               <td className="small">{r.by_hand ? "By hand" : METHOD_TEXT[r.method ?? ""] ?? (r.scraper ? "Web pages" : "From the site")}</td>
@@ -198,6 +240,7 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
                   <div className="health-more">
                     <div>{r.cadence}</div>
                     {r.note && <div className="muted">Last refresh: {r.note}</div>}
+                    <TriesDetail tries={r.history} />
                     <div>Folder: <code>var\manual\{r.source_id}</code></div>
                     <div>{r.uses ? `Switching it off leaves ${r.uses} indicator${r.uses === 1 ? "" : "s"} as last loaded: ${r.uses_names.join(", ")}${r.uses > r.uses_names.length ? "…" : ""}.`
                       : "No indicator reads it; its maps, layers, events or page sections stay as last loaded if it is off."}</div>

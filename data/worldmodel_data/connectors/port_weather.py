@@ -129,6 +129,7 @@ def daily_rows(pid: str, weather: dict | None, marine: dict | None) -> dict[str,
 
 class PortWeather(Connector):
     source_id = "port_weather"
+    alongside = "open-meteo"  # Open-Meteo, one request per port
     switch = "port_weather_fetch"
     keeps_files = True
     fetch_every_days = 1

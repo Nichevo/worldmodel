@@ -630,6 +630,7 @@ def overpass_lines(body: dict) -> list[dict]:
 
 class Waterways(Connector):
     source_id = "waterways"
+    alongside = "overpass"  # the Overpass servers (shares a lane with power sites)
     switch = "transport_waterways_fetch"
     fetch_every_days = 365
     keeps_files = True

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import BriefCard, { CardGroup } from "@/components/BriefCard";
 import Flag from "@/components/Flag";
+import { LastNightNote } from "@/components/LastNight";
 import WeekDigest from "@/components/WeekDigest";
 import WorthALook from "@/components/WorthALook";
 import AppExpects from "@/components/calls/AppExpects";
@@ -90,6 +91,7 @@ export default function BriefingPage() {
         <Link href="/?w=30d" className="small">See it on the map</Link>
         <Link href="/settings#briefing" className="small muted" title="What the app opens on, how far back, watch words">Settings</Link>
       </div>
+      <LastNightNote />
       {weekView ? <WeekDigest /> : <>
       <WorthALook />
       <AppExpects />

@@ -406,6 +406,7 @@ class OSMPowerSites(Connector):
     the status in the app."""
 
     source_id = "osm_power_sites"
+    alongside = "overpass"  # the Overpass servers, one square at a time
     switch = "power_sites_fetch"
     file_prefix = "osm_power"  # each square's answer: <file_prefix>_<w>_<s>_<size>.json
     fetch_every_days = 30  # and at every refresh while squares are still to read (more_due)
