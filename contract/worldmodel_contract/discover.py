@@ -26,7 +26,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
+import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -794,9 +797,7 @@ def save(home: Path, build_id: str, finds: list[dict]) -> Path:
     d = folder(home)
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"{build_id}.json"
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"build_id": build_id, "finds": finds}, default=str), encoding="utf-8")
-    tmp.replace(p)
+    _write(p, json.dumps({"build_id": build_id, "finds": finds}, default=str))
     for old in sorted(d.glob("*.json"))[:-5]:
         old.unlink(missing_ok=True)
     return p
@@ -860,9 +861,24 @@ def user_state() -> dict:
 def save_user_state(d: dict) -> None:
     p = _user_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, separators=(",", ":"), default=str), encoding="utf-8")
-    tmp.replace(p)
+    _write(p, json.dumps(d, separators=(",", ":"), default=str))
+
+
+def _write(p: Path, text: str) -> None:
+    """Write through a file of this writer's own, then swap it in. Two writers at once (a page
+    visit and the warm-up after a build) each have their own spare file; on Windows a swap can
+    briefly fail while the other one is reading or swapping, so it is tried again."""
+    tmp = p.with_name(f"{p.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    for i in range(10):
+        try:
+            tmp.replace(p)
+            return
+        except PermissionError:
+            if i == 9:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.05 * (i + 1))
 
 
 def weights(finds_by_key: dict[str, dict], ratings: dict[str, int]) -> dict[str, float]:

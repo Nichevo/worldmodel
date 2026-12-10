@@ -160,7 +160,7 @@ def test_empty_or_cut_off_day_file_still_read(tmp_path):
     day = tmp_path / f"{_day(now)}.csv"
     day.write_text("")  # made as the app closed: guessing its layout used to fail and stop every read
     assert store.recent(3600, now) == []
-    day.write_text(f'{int(now) - 60},5,-36.8,174.8,12,90,"A, B",70\n{int(now)}')  # cut off mid-row
+    day.write_text(f'{int(now) - 60},5,-36.8,174.8,12,90,"A, B",70\n{int(now)}', newline="")  # cut off mid-row (the app writes plain \n line ends, as here)
     store.add(6, -36.9, 174.9, 0.0, None, now=now, name="NEXT")
     store.flush()
     assert day.read_text().splitlines()[-2] == str(int(now))  # the next row starts on its own line

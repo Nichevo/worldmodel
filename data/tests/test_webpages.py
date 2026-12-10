@@ -180,6 +180,9 @@ def test_files_saved_before_the_watch_are_left_alone(home, tmp_path):
     old = tmp_path / "vetoes.html"
     old.write_text("<p>veto</p>", encoding="utf-8")
     os.utime(old, (1_000_000, 1_000_000))
-    w = savequeue.Watch(paths(), _targets()[:1], lambda s: None, places=[tmp_path])
+    # Windows also counts a file's creation time (browsers that stamp the server's date), which
+    # cannot be set back, so the watch here starts a little after the file was made
+    import time
+    w = savequeue.Watch(paths(), _targets()[:1], lambda s: None, places=[tmp_path], clock=lambda: time.time() + 10)
     w.scan()
     assert w.items[0]["status"] == "waiting"
