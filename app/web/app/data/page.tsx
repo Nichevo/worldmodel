@@ -12,6 +12,7 @@ import { RefreshHistoryCard, StorageCard } from "@/components/RefreshHistory";
 import { api, type AddressCheck, type Dataset, type Meta, type Source } from "@/lib/api";
 import Link from "next/link";
 import { InboxCard, JobPanel, SourceHealthCard, useJob } from "@/components/Upkeep";
+import { ProblemReportButton } from "@/components/ProblemReport";
 import { BuildsCard } from "@/components/Builds";
 
 type Check = { check_id: string; kind: string; status: string; detail: string };
@@ -94,8 +95,9 @@ export default function DataPage() {
         <button role="tab" aria-selected={tab === "disagree"} className={tab === "disagree" ? "on" : ""} onClick={() => switchTab("disagree")}>Where sources disagree</button>
       </div>
       {tab === "quality" ? <QualityTab /> : tab === "disagree" ? <SureTab /> : <>
-      <p className="small" style={{ margin: 0 }}>What needs you is gathered on the <Link href="/todo">To do</Link> page.
-        Something not working? <Link href="/selfcheck">Run a self check</Link> of every page, map layer, API call and collector.</p>
+      <div className="small" style={{ margin: 0 }}>What needs you is gathered on the <Link href="/todo">To do</Link> page.
+        Something not working? <Link href="/selfcheck">Run a self check</Link> of every page, map layer, API call and collector,
+        or <ProblemReportButton label="copy a problem report" /> to send for help.</div>
       <JobPanel job={job} />
       <BuildsCard />
       <SourceHealthCard start={start} busy={!!job?.running} />

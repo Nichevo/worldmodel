@@ -483,6 +483,16 @@ def address_check():
             "remembered": len(got.get("sources") or {}), "every_days": every, "problems": bad}
 
 
+HISTORY_DAYS = 90   # Every source: tries shown in each source's strip...
+HISTORY_TRIES = 60  # ... at most this many, the newest
+
+
+def _getting_worse(history: list) -> bool:
+    """Worked before, but failed its last 3 tries."""
+    last = [h[1] for h in history[-3:]]
+    return len(last) == 3 and all(x == "e" for x in last) and any(h[1] != "e" for h in history[:-3])
+
+
 @api.get("/source-health")
 def source_health():
     """Every source in one table: how it is doing, when it last worked, when it is next due,
@@ -497,13 +507,18 @@ def source_health():
         "arg_max(release, retrieved_at) AS release FROM vintages GROUP BY source_id")}
     last_ok: dict[str, str] = {}
     last_note: dict[str, str] = {}
+    tries: dict[str, list] = {}  # the last 90 days: [day, "n" new | "u" unchanged | "e" failed, rows]
+    since = (_dt.now() - timedelta(days=HISTORY_DAYS)).isoformat()
     for run in local.read_refresh_log():
         for e in run.get("sources") or []:
             sid = e.get("source_id")
-            if e.get("status") in ("new", "unchanged"):
+            st = e.get("status")
+            if st in ("new", "unchanged"):
                 last_ok[sid] = run.get("started_at") or ""
             if sid:
                 last_note[sid] = e.get("error") or e.get("note") or ""
+            if sid and st in ("new", "unchanged", "error") and (run.get("started_at") or "") >= since:
+                tries.setdefault(sid, []).append([(run.get("started_at") or "")[:10], st[0], e.get("vintage_rows")])
     failing = {p["source_id"]: p for p in local.problems() if p.get("kind") == "fetch" and p.get("open")}
     try:
         ways = {r["source_id"]: r for r in fetch_methods_list()["sources"]}
@@ -554,7 +569,8 @@ def source_health():
                     "failing": (failing[sid].get("summary") or "")[:300] if sid in failing else None,
                     "note": last_note.get(sid, "")[:300], "uses": len(uses.get(sid, [])), "uses_names": uses.get(sid, [])[:8],
                     "group": max(dom, key=dom.get) if dom else "other", "fetched": sid in info,
-                    "scraper": bool(m.scraper), "on_demand": sid in ("wikipedia", "numbeo")})
+                    "scraper": bool(m.scraper), "on_demand": sid in ("wikipedia", "numbeo"),
+                    "history": tries.get(sid, [])[-HISTORY_TRIES:], "worse": _getting_worse(tries.get(sid, []))})
     order = {"failing": 0, "never": 1, "due": 2, "ok": 3, "off": 4}
     out.sort(key=lambda r: (order[r["state"]], r["name"]))
     return {"sources": out, "off": sorted(off)}
@@ -594,12 +610,65 @@ def upkeep_state():
 
 @api.put("/upkeep/schedule")
 def upkeep_schedule(change: dict = Body(...)):
-    """Turn the scheduled refresh on or off ({"on", "often", "day", "time"}); saves the settings and tells Windows."""
+    """Turn the scheduled refresh on or off ({"on", "often", "day", "time", "wake"}); saves the settings and tells Windows."""
     from worldmodel_contract import upkeep as upkeep_mod
     s = userdata.settings()
     new = local.clean_settings({"schedule_on": bool(change.get("on")), "schedule_often": change.get("often", s["schedule_often"]),
-                                "schedule_day": change.get("day", s["schedule_day"]), "schedule_time": change.get("time", s["schedule_time"])}, s)
-    res = upkeep_mod.schedule(new["schedule_on"], new["schedule_often"], new["schedule_day"], new["schedule_time"])
+                                "schedule_day": change.get("day", s["schedule_day"]), "schedule_time": change.get("time", s["schedule_time"]),
+                                "schedule_wake": bool(change.get("wake", s.get("schedule_wake", False)))}, s)
+    res = upkeep_mod.schedule_from(new)
     if res["ok"]:
         userdata.save_settings(new)
     return {**res, "schedule": upkeep_mod.schedule_state()}
+
+
+@api.get("/refresh/last-night")
+def last_night():
+    """The last scheduled refresh, if it ran in the last day: what came in, what failed and whether its build
+    went live (the Briefing's morning note). {"run": null} when there is none to tell."""
+    from datetime import datetime as _dt
+    from datetime import timezone as _tz
+    runs = [r for r in local.read_refresh_log() if r.get("kind") == "refresh" and r.get("scheduled")]
+    if not runs:
+        return {"run": None}
+    r = runs[-1]
+    try:
+        started = _dt.fromisoformat(r["started_at"])
+    except (KeyError, ValueError):
+        return {"run": None}
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=_tz.utc)
+    if _dt.now(_tz.utc) - started > timedelta(hours=30):
+        return {"run": None}
+    names = {m.id: m.name for m in catalogue.sources().values()}
+    src = r.get("sources") or []
+    failed = [{"source_id": e["source_id"], "name": names.get(e["source_id"], e["source_id"]),
+               "error": (e.get("error") or "")[:200]} for e in src if e.get("status") == "error"]
+    return {"run": {"id": r["started_at"], "started_at": r["started_at"], "finished_at": r.get("finished_at"),
+                    "new": sum(e.get("status") == "new" for e in src), "unchanged": sum(e.get("status") == "unchanged" for e in src),
+                    "failed": failed, "status": r.get("status"), "build_id": r.get("build_id"),
+                    "build_skipped": bool(r.get("build_skipped")), "error": r.get("error")}}
+
+
+@api.post("/problem-report")
+def problem_report(body: dict = Body(default={})):
+    """A short text about what is going wrong, with keys, passwords, e-mail addresses and the user name taken
+    out, to paste into a message for help. {"what": the error you were looking at (optional)}."""
+    from worldmodel_api import problemreport
+    return {"text": problemreport.report(str(body.get("what") or "")[:4000])}
+
+
+@api.get("/selfcheck/history")
+def selfcheck_history():
+    """Past self checks (weekly ones the app ran, and ones run on the Self check page), newest first."""
+    from worldmodel_api import selfcheck
+    return {"checks": selfcheck.history(), "weekly": bool(userdata.settings().get("selfcheck_weekly", True))}
+
+
+@api.post("/selfcheck/save")
+def selfcheck_save(body: dict = Body(...)):
+    """Keep a check run on the Self check page: {"rows": [{part, what, status, detail}], "ok": n}."""
+    from worldmodel_api import selfcheck
+    rows = [r for r in body.get("rows") or [] if isinstance(r, dict)]
+    d = selfcheck.save(rows, "page", ok=int(body.get("ok") or 0))
+    return {"counts": d["counts"]}

@@ -103,3 +103,45 @@ def test_backup_lists_key_names_but_not_their_values(tmp_path, monkeypatch):
     s = {**upkeep.local.load_settings(home), "backup_keys": True}
     z = zipfile.ZipFile(upkeep.backup(home, s, to=tmp_path / "bk2", say=lambda *_: None))
     assert b"secret1" in z.read(".env")
+
+
+def test_nightly_backups_hold_only_what_changed_and_restore_whole(tmp_path, monkeypatch):
+    import os
+    import time
+
+    home = _home(tmp_path, monkeypatch, backup_folder=str(tmp_path / "bk"), backup_keep=1)
+    d = home / "manual" / "emdat"
+    d.mkdir(parents=True)
+    (d / "a.xlsx").write_text("a1")
+    (d / "gone.xlsx").write_text("g")
+    full = upkeep.backup(home, say=lambda *_: None, changes=True)  # no backup yet: a full one
+    assert not full.stem.endswith("-changes") and "manual/emdat/a.xlsx" in zipfile.ZipFile(full).namelist()
+    time.sleep(1.1)
+    (d / "b.xlsx").write_text("b")
+    (d / "gone.xlsx").unlink()
+    ch = upkeep.backup(home, say=lambda *_: None, changes=True)
+    names = zipfile.ZipFile(ch).namelist()
+    assert ch.stem.endswith("-changes") and "manual/emdat/b.xlsx" in names and "manual/emdat/a.xlsx" not in names
+    assert [b["kind"] for b in upkeep.backups(root=home)] == ["changes", "full"]
+    got = tmp_path / "back"
+    upkeep.restore(ch.name, got, root=home)
+    assert (got / "manual/emdat/a.xlsx").read_text() == "a1" and (got / "manual/emdat/b.xlsx").exists()
+    assert not (got / "manual/emdat/gone.xlsx").exists()  # gone by then
+    # a full one once the last full backup is older than backup_full_days; the old chain then goes (backup_keep 1)
+    old = time.time() - 8 * 86400
+    os.utime(full, (old, old))
+    again = upkeep.backup(home, say=lambda *_: None, changes=True)
+    assert not again.stem.endswith("-changes")
+    assert [b["name"] for b in upkeep.backups(root=home)] == [again.name]
+
+
+def test_scheduled_task_runs_nightly_and_wakes_only_if_asked(tmp_path):
+    bat = tmp_path / "refresh.bat"
+    x = upkeep.task_xml(bat, "daily", at="03:00", start_day="2026-12-11")
+    assert "<StartBoundary>2026-12-11T03:00:00</StartBoundary>" in x and "<DaysInterval>1</DaysInterval>" in x
+    assert "<Arguments>--nightly</Arguments>" in x and "<WakeToRun>false</WakeToRun>" in x
+    assert "<StartWhenAvailable>true</StartWhenAvailable>" in x  # a night missed runs when the PC is next on
+    w = upkeep.task_xml(bat, "weekly", "sat", "04:30", wake=True, start_day="2026-12-11")
+    assert "<Saturday />" in w and "<WakeToRun>true</WakeToRun>" in w
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(x.replace('encoding="UTF-16"', 'encoding="UTF-8"').encode())

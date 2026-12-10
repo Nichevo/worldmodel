@@ -327,11 +327,13 @@ def _log(p, record: dict) -> None:
 
 
 LARGE_DOWNLOAD = 50 * 1024 ** 2  # skipped once the data folder is at its limit
+LANES = 4  # slow sites fetched beside the main list at once (each site still one request at a time)
 
 
 @app.command()
 def refresh(allow_shrink: bool = typer.Option(False),
-            only: Optional[str] = typer.Option(None, "--only", help="Comma-separated sources: fetch just these (even if not due), then build.")):
+            only: Optional[str] = typer.Option(None, "--only", help="Comma-separated sources: fetch just these (even if not due), then build."),
+            nightly: bool = typer.Option(False, "--nightly", help="As the scheduled task runs it: noted for the Briefing's morning note, then a backup.")):
     """Fetch every active source, then build. Logs what each source brought in."""
     p = paths()
     store = VintageStore(p)
@@ -342,6 +344,8 @@ def refresh(allow_shrink: bool = typer.Option(False),
     record = {"kind": "refresh", "started_at": now_utc().isoformat(), "sources": []}
     if picked:
         record["only"] = picked
+    if nightly:
+        record["scheduled"] = True  # the Briefing's note on last night's refresh reads this run
     manual.prepare(p, CONNECTORS)
     _file_inbox(p)
     full = local.storage(p.home, freeable=False)["limits"][0]["level"] == "full"
@@ -406,9 +410,14 @@ def refresh(allow_shrink: bool = typer.Option(False),
 
     # Sites that are slow only because the refresh waits politely between requests, each a site no other
     # source asks, are fetched one after another in a second lane while the rest go on (setting refresh_alongside).
-    lane = cf.ThreadPoolExecutor(max_workers=1, thread_name_prefix="alongside") \
+    lane = cf.ThreadPoolExecutor(max_workers=LANES, thread_name_prefix="alongside") \
         if settings.get("refresh_alongside", True) and not picked else None
     waiting: list = []
+    site_locks: dict[str, threading.Lock] = {}
+
+    def _in_lane(site: str, source_id: str, cls, entry: dict, folder: Path) -> None:
+        with site_locks[site]:  # one source at a time per site, with the site's own polite gaps
+            _fetch_guarded(source_id, cls, entry, folder)
     for source_id, cls in todo:
         progress.start(source_id)
         last = store.latest(source_id)
@@ -497,9 +506,12 @@ def refresh(allow_shrink: bool = typer.Option(False),
                 entry["fetched_at"] = last.retrieved_at
             typer.echo(f"{source_id}: skipped ({wait})")
             continue
-        if lane is not None and getattr(cls, "alongside", False):
+        site = getattr(cls, "alongside", False)
+        if lane is not None and site:
+            site = source_id if site is True else str(site)
+            site_locks.setdefault(site, threading.Lock())
             typer.echo(f"{source_id}: fetching alongside the others")
-            waiting.append(lane.submit(_fetch_guarded, source_id, cls, entry, folder))
+            waiting.append(lane.submit(_in_lane, site, source_id, cls, entry, folder))
             continue
         _fetch(source_id, cls, entry, folder)
     if lane is not None:
@@ -520,10 +532,25 @@ def refresh(allow_shrink: bool = typer.Option(False),
         _build_and_log(allow_shrink, record, force=False)
     finally:
         progress.finish()
+    if nightly:
+        _nightly_backup(p)
     if failed:
         _echo_problems(p)
         typer.echo(f"Some sources failed to fetch and kept their previous data: {', '.join(failed)}", err=True)
         raise typer.Exit(1)
+
+
+def _nightly_backup(p) -> None:
+    """After the scheduled refresh: a backup of what changed since the last one (a full one when due)."""
+    from worldmodel_contract import upkeep
+
+    s = local.load_settings(p.home)
+    if not s.get("backup_nightly", True):
+        return
+    try:
+        upkeep.backup(p.home, s, say=typer.echo, changes=True)
+    except OSError as exc:  # a backup never stops the refresh
+        typer.echo(f"Backup failed: {exc}", err=True)
 
 
 def _check_addresses(p, fetched: set[str]) -> None:
@@ -593,6 +620,20 @@ def _not_due(cls, last) -> str | None:
     return None
 
 
+def _keep_schedule() -> None:
+    """Make the Windows task match the settings (and the current task layout) after each update."""
+    if sys.platform != "win32":
+        return
+    from worldmodel_contract import upkeep
+
+    s = local.load_settings(paths().home)
+    if not s.get("schedule_on") and not upkeep.schedule_state().get("exists"):
+        return
+    res = upkeep.schedule_from(s)
+    if not res["ok"]:
+        typer.echo(f"Scheduled refresh: {res['message']}", err=True)
+
+
 @app.command()
 def upgrade():
     """After a code update: stage again any stored vintage whose loader has since been fixed,
@@ -611,10 +652,14 @@ def upgrade():
     try:
         from worldmodel_contract import local as _local
 
-        if "disk_limit_gb" in _local.apply_setting_moves(paths().home):
+        moved = _local.apply_setting_moves(paths().home)
+        if "disk_limit_gb" in moved:
             typer.echo("Storage budget raised from 100 GB to 200 GB (Settings > Storage).")
+        if "schedule_on" in moved:
+            typer.echo("The refresh now runs by itself every night at 3:00 (Settings > Looking after the data).")
     except OSError:
         pass
+    _keep_schedule()
     restaged = _restage_stale(VintageStore(paths()))
     if restaged:
         typer.echo(f"Staged again with fixed loaders: {', '.join(restaged)}")
@@ -1103,10 +1148,27 @@ def backup(to: Optional[Path] = typer.Option(None, help="Folder for the backup (
     if auto and (not s.get("backup_on_update", True) or upkeep.backed_up_today(s, p.home)):
         return
     try:
-        upkeep.backup(p.home, s, to, say=typer.echo)
+        upkeep.backup(p.home, s, to, say=typer.echo, changes=auto)
     except OSError as exc:
         typer.echo(f"Backup failed: {exc}", err=True)
         raise typer.Exit(1) from None
+
+
+@app.command()
+def restore(name: str = typer.Argument(..., help="The backup's file name, as Settings > Backups lists it."),
+            to: Optional[Path] = typer.Option(None, help="Folder to put the files in (default: var\\restored\\<backup name>).")):
+    """Put the files as they were at a backup into a folder of their own (the live folders are not touched);
+    copy back what you need from there. A change backup is rebuilt from its full backup forward."""
+    from worldmodel_contract import upkeep
+
+    p = paths()
+    dest = to or p.home / "restored" / Path(name).stem
+    try:
+        n = upkeep.restore(name, dest, local.load_settings(p.home), p.home)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Restore failed: {exc}", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"{n} files as they were at {name} are in {dest}. Copy back what you need (manual and user folders).")
 
 
 @app.command()

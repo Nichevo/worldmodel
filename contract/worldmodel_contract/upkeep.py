@@ -11,6 +11,7 @@ Downloads, vintages and warehouse builds are left out: a refresh makes them agai
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -64,41 +65,98 @@ def backups(settings: dict | None = None, root: Path | None = None) -> list[dict
     d = backup_dir(settings, root)
     if not d.is_dir():
         return []
-    out = [{"name": f.name, "bytes": f.stat().st_size,
+    out = [{"name": f.name, "bytes": f.stat().st_size, "kind": "changes" if f.stem.endswith(CHANGES) else "full",
             "at": datetime.fromtimestamp(f.stat().st_mtime).isoformat(timespec="minutes")}
            for f in d.glob(f"{PREFIX}*.zip")]
-    return sorted(out, key=lambda r: r["name"], reverse=True)
+    return sorted(out, key=lambda r: _order(r["name"]), reverse=True)
 
 
-def backup(root: Path | None = None, settings: dict | None = None, to: Path | None = None, say=print) -> Path:
+def _order(name: str) -> tuple[str, bool]:
+    """Backups by time; a change backup after the full one of the same minute."""
+    stem = name.removesuffix(".zip")
+    return stem.removesuffix(CHANGES), stem.endswith(CHANGES)
+
+
+CHANGES = "-changes"   # a backup holding only the files that changed since the one before it
+LISTING = "_files.json"  # in each backup: every file the folders held then, with its size and time
+
+
+def _walk(root: Path, user: Path, big: int, skipped: list[str]) -> dict[str, tuple[Path, list[int]]]:
+    """Every file to back up: name in the zip -> (path, [size, modified time])."""
+    out: dict[str, tuple[Path, list[int]]] = {}
+    for base, name in ((root / "manual", "manual"), (user, "user")):
+        if not base.is_dir():
+            continue
+        for dirpath, _, files in os.walk(base):
+            for f in files:
+                p = Path(dirpath) / f
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                if big and st.st_size > big:
+                    skipped.append(f"{p.relative_to(base.parent)} ({st.st_size / 1024 ** 2:.0f} MB)")
+                    continue
+                out[f"{name}/{p.relative_to(base).as_posix()}"] = (p, [st.st_size, int(st.st_mtime)])
+    return out
+
+
+def _listing(zip_path: Path) -> dict | None:
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            return json.loads(z.read(LISTING))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return None
+
+
+def _chains(d: Path) -> list[list[Path]]:
+    """The backups oldest first, each full one with the change backups that follow it."""
+    chains: list[list[Path]] = []
+    for f in sorted(d.glob(f"{PREFIX}*.zip"), key=lambda f: _order(f.name)):
+        if f.stem.endswith(CHANGES) and chains:
+            chains[-1].append(f)
+        else:
+            chains.append([f])
+    return chains
+
+
+def backup(root: Path | None = None, settings: dict | None = None, to: Path | None = None, say=print,
+           changes: bool = False) -> Path:
     """Zip the manual folder, the user folder and .env (key names only, unless the backup_keys
-    setting is on) into one file; keep the newest
-    `backup_keep` backups the app made and remove older ones (only files named worldmodel-backup-*.zip)."""
+    setting is on) into one file. changes: only the files new or changed since the last backup,
+    unless the last full backup is older than backup_full_days (then a full one). Keeps the newest
+    `backup_keep` full backups, each with its change backups, and removes older ones (only files
+    named worldmodel-backup-*.zip)."""
     root = root or local.home()
     s = settings or local.load_settings(root)
     d = Path(to).expanduser() if to else backup_dir(s, root)
     d.mkdir(parents=True, exist_ok=True)
     big = int(float(s.get("backup_big_mb", 200)) * 1024 ** 2)
-    target = d / f"{PREFIX}{datetime.now().strftime('%Y-%m-%d-%H%M')}.zip"
     user = Path(os.environ["WORLDMODEL_USER_DIR"]) if os.environ.get("WORLDMODEL_USER_DIR") else root / "user"
-    skipped = []
+    skipped: list[str] = []
+    files = _walk(root, user, big, skipped)
+    before = None
+    chains = _chains(d)
+    if changes and chains:
+        full = chains[-1][0]
+        age = datetime.now() - datetime.fromtimestamp(full.stat().st_mtime)
+        if age.days < int(s.get("backup_full_days", 7)) and _listing(full) is not None:
+            before = _listing(chains[-1][-1])
+    stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
+    target = d / f"{PREFIX}{stamp}{CHANGES if before is not None else ''}.zip"
+    if target.exists():  # two in the same minute
+        target = d / f"{PREFIX}{datetime.now().strftime('%Y-%m-%d-%H%M%S')}{CHANGES if before is not None else ''}.zip"
     n = 0
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for base, name in ((root / "manual", "manual"), (user, "user")):
-            if not base.is_dir():
+        for arc, (p, sig) in files.items():
+            if before is not None and before.get(arc) == sig:
                 continue
-            for dirpath, _, files in os.walk(base):
-                for f in files:
-                    p = Path(dirpath) / f
-                    try:
-                        size = p.stat().st_size
-                    except OSError:
-                        continue
-                    if big and size > big:
-                        skipped.append(f"{p.relative_to(base.parent)} ({size / 1024 ** 2:.0f} MB)")
-                        continue
-                    z.write(p, f"{name}/{p.relative_to(base).as_posix()}")
-                    n += 1
+            try:
+                z.write(p, arc)
+            except OSError:
+                continue
+            n += 1
+        z.writestr(LISTING, json.dumps({k: v[1] for k, v in files.items()}))
         env = env_file()
         if env.is_file():
             if s.get("backup_keys"):
@@ -106,12 +164,13 @@ def backup(root: Path | None = None, settings: dict | None = None, to: Path | No
             else:
                 z.writestr(".env.names", key_names(env.read_text(encoding="utf-8", errors="replace")))
             n += 1
-    say(f"Backed up {n} files to {target} ({target.stat().st_size / 1024 ** 2:.1f} MB).")
+    what = f"{n} changed files" if before is not None else f"{n} files"
+    say(f"Backed up {what} to {target} ({target.stat().st_size / 1024 ** 2:.1f} MB).")
     if skipped:
         say(f"Left out {len(skipped)} files over {big // 1024 ** 2} MB (the site can give them again): "
             + ", ".join(skipped[:5]) + (" ..." if len(skipped) > 5 else ""))
     keep = int(s.get("backup_keep", 10))
-    old = sorted(d.glob(f"{PREFIX}*.zip"), key=lambda f: f.name, reverse=True)[keep:] if keep else []
+    old = [f for chain in _chains(d)[:-keep] for f in chain] if keep else []
     for f in old:
         try:
             f.unlink()
@@ -121,34 +180,115 @@ def backup(root: Path | None = None, settings: dict | None = None, to: Path | No
     return target
 
 
+def restore(name: str, to: Path, settings: dict | None = None, root: Path | None = None) -> int:
+    """Put the files as they were at backup `name` into the folder `to` (never over the live folders):
+    its full backup, then each change backup up to it, then files gone by then taken out. Returns files written."""
+    d = backup_dir(settings, root)
+    for chain in _chains(d):
+        names = [f.name for f in chain]
+        if name in names:
+            upto = chain[:names.index(name) + 1]
+            break
+    else:
+        raise FileNotFoundError(f"no backup named {name} in {d}")
+    to.mkdir(parents=True, exist_ok=True)
+    for f in upto:
+        with zipfile.ZipFile(f) as z:
+            for info in z.infolist():
+                if info.filename == LISTING or info.is_dir():
+                    continue
+                dest = (to / info.filename).resolve()
+                if not dest.is_relative_to(to.resolve()):
+                    continue  # a name that would leave the folder
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(z.read(info))
+    final = _listing(upto[-1])
+    if final is not None:
+        for p in to.rglob("*"):
+            rel = p.relative_to(to).as_posix()
+            if p.is_file() and rel.split("/")[0] in ("manual", "user") and rel not in final:
+                p.unlink()
+    return sum(1 for p in to.rglob("*") if p.is_file())
+
+
 def backed_up_today(settings: dict | None = None, root: Path | None = None) -> bool:
     today = datetime.now().strftime("%Y-%m-%d")
     return any(b["name"].startswith(f"{PREFIX}{today}") for b in backups(settings, root))
 
 
 # ----------------------------------------------------------------------------- the scheduled refresh
-def schedule(on: bool, how_often: str = "weekly", day: str = "sun", at: str = "03:00") -> dict:
+def task_xml(bat: Path, how_often: str = "daily", day: str = "sun", at: str = "03:00", wake: bool = False,
+             start_day: str | None = None) -> str:
+    """The Windows task: runs `refresh.bat --nightly` while you are signed in; a run missed while the PC
+    was off or asleep starts when it is next on (StartWhenAvailable); wake: Windows wakes a sleeping PC for it."""
+    from xml.sax.saxutils import escape
+
+    start = f"{start_day or datetime.now().strftime('%Y-%m-%d')}T{at}:00"
+    if how_often == "daily":
+        when = "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>"
+    else:
+        names = {"mon": "Monday", "tue": "Tuesday", "wed": "Wednesday", "thu": "Thursday", "fri": "Friday",
+                 "sat": "Saturday", "sun": "Sunday"}
+        when = (f"<ScheduleByWeek><WeeksInterval>1</WeeksInterval><DaysOfWeek><{names.get(day, 'Sunday')} />"
+                "</DaysOfWeek></ScheduleByWeek>")
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Fetches the world model's data and builds it again (Settings &gt; Looking after the data).</Description></RegistrationInfo>
+  <Triggers><CalendarTrigger><StartBoundary>{start}</StartBoundary><Enabled>true</Enabled>{when}</CalendarTrigger></Triggers>
+  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <WakeToRun>{"true" if wake else "false"}</WakeToRun>
+    <ExecutionTimeLimit>PT6H</ExecutionTimeLimit>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{escape(str(bat))}</Command><Arguments>--nightly</Arguments>
+    <WorkingDirectory>{escape(str(bat.parent))}</WorkingDirectory></Exec></Actions>
+</Task>
+"""
+
+
+def schedule(on: bool, how_often: str = "daily", day: str = "sun", at: str = "03:00", wake: bool = False) -> dict:
     """Make (or remove) the Windows scheduled task that runs refresh.bat. Returns {ok, message}."""
     if sys.platform != "win32":
         return {"ok": False, "message": "A scheduled refresh can only be set up on Windows; on this computer use cron or similar."}
     bat = repo_dir() / "refresh.bat"
+    xml = None
     if on:
         if not bat.exists():
             return {"ok": False, "message": f"refresh.bat not found in {bat.parent}."}
-        args = ["schtasks", "/Create", "/F", "/TN", TASK, "/TR", f'"{bat}"', "/ST", at]
-        args += ["/SC", "DAILY"] if how_often == "daily" else ["/SC", "WEEKLY", "/D", DAYS.get(day, "SUN")]
+        import tempfile
+
+        fd, name = tempfile.mkstemp(suffix=".xml")
+        os.close(fd)
+        xml = Path(name)
+        xml.write_text(task_xml(bat, how_often, day, at, wake), encoding="utf-16")
+        args = ["schtasks", "/Create", "/F", "/TN", TASK, "/XML", str(xml)]
     else:
         args = ["schtasks", "/Delete", "/F", "/TN", TASK]
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
         return {"ok": False, "message": f"Windows did not take the task: {exc}"}
+    finally:
+        if xml:
+            xml.unlink(missing_ok=True)
     out = (p.stdout or p.stderr or "").strip()
     if p.returncode != 0 and not (not on and "cannot find" in out.lower()):
         return {"ok": False, "message": f"Windows did not take the task: {out}"}
     when = "every night" if how_often == "daily" else f"every {day.title()}"
-    return {"ok": True, "message": f"refresh.bat runs {when} at {at} while you are signed in to Windows." if on
+    woke = " Windows wakes the PC for it." if wake else " If the PC is off or asleep then, it runs when the PC is next on."
+    return {"ok": True, "message": f"refresh.bat runs {when} at {at} while you are signed in to Windows.{woke}" if on
             else "The scheduled refresh is off."}
+
+
+def schedule_from(settings: dict) -> dict:
+    """The task as the settings have it (update.bat makes it again with the current layout)."""
+    return schedule(bool(settings.get("schedule_on")), settings.get("schedule_often", "daily"), settings.get("schedule_day", "sun"),
+                    settings.get("schedule_time", "03:00"), bool(settings.get("schedule_wake")))
 
 
 def schedule_state() -> dict:

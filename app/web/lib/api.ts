@@ -575,14 +575,19 @@ export type Settings = {
   inbox_downloads_days: number;
   inbox_downloads_folder: string; // blank: your own Downloads folder
   sources_off: string; // comma-separated sources switched off: never fetched, never on the To do list
-  refresh_alongside: boolean; // slow sites of their own fetched in a second lane during a refresh
+  refresh_alongside: boolean; // slow sites fetched in lanes of their own during a refresh
   build_reuse: boolean; // skip a rebuild when nothing new came in; reuse unchanged build steps
   warm_after_build: boolean; // the slowest pages worked out once after each new build
   schedule_on: boolean;
   schedule_often: "weekly" | "daily";
   schedule_day: string;
   schedule_time: string;
+  schedule_wake: boolean; // Windows wakes a sleeping PC for the scheduled refresh
+  refresh_note: boolean; // the Briefing's note on the last scheduled refresh
+  selfcheck_weekly: boolean; // the app checks itself once a week and keeps the results
   backup_on_update: boolean;
+  backup_nightly: boolean; // the scheduled refresh backs up what changed
+  backup_full_days: number; // a full backup at least this often
   backup_folder: string;
   backup_keep: number;
   backup_keys: boolean;
@@ -1216,10 +1221,19 @@ export type SourceHealth = {
   state: "failing" | "never" | "due" | "ok" | "off"; off: boolean; by_hand: boolean; method: string | null;
   last_ok: string | null; loaded: string | null; release: string | null; rows: number | null; due: string | null; bytes: number;
   failing: string | null; note: string; uses: number; uses_names: string[]; group: string; fetched: boolean; scraper: boolean; on_demand: boolean;
+  history: [string, "n" | "u" | "e", number | null][]; // the last 90 days' tries: day, new / unchanged / failed, rows
+  worse: boolean; // worked before, failed its last 3 tries
 };
+export type LastNight = {
+  id: string; started_at: string; finished_at: string | null; new: number; unchanged: number;
+  failed: { source_id: string; name: string; error: string }[]; status: string | null; build_id: string | null;
+  build_skipped: boolean; error: string | null;
+};
+export type SelfCheckRow = { part: string; what: string; status: "ok" | "slow" | "fail" | "note"; detail: string };
+export type PastCheck = { at: string; how: string; counts: { ok?: number; slow?: number; fail?: number; note?: number }; new: SelfCheckRow[] };
 export type Upkeep = {
   schedule: { available: boolean; exists: boolean; next_run?: string; status?: string };
-  backup_folder: string; backups: { name: string; bytes: number; at: string }[]; env_file: string;
+  backup_folder: string; backups: { name: string; bytes: number; at: string; kind?: "full" | "changes" }[]; env_file: string;
 };
 export type ManualFile = {
   source_id: string; name: string; by_hand: boolean; optional: boolean; get: string; what: string; cadence: string; folder: string;
@@ -2176,9 +2190,13 @@ export const api = {
   guide: () => get<{ labels: Record<GuideHow, string>; sources: GuideRow[] }>("/guide"),
   guideSource: (id: string) => get<GuideSource>(`/guide/${encodeURIComponent(id)}`),
   sourceHealth: () => get<{ sources: SourceHealth[]; off: string[] }>("/source-health"),
+  lastNight: () => get<{ run: LastNight | null }>("/refresh/last-night"),
+  problemReport: (what?: string) => send<{ text: string }>("POST", "/problem-report", { what: what ?? "" }),
+  selfcheckHistory: () => get<{ checks: PastCheck[]; weekly: boolean }>("/selfcheck/history"),
+  selfcheckSave: (rows: SelfCheckRow[], ok: number) => send<{ counts: PastCheck["counts"] }>("POST", "/selfcheck/save", { rows, ok }),
   upkeep: () => get<Upkeep>("/upkeep"),
-  setSchedule: (on: boolean, often: string, day: string, time: string) =>
-    send<{ ok: boolean; message: string; schedule: Upkeep["schedule"] }>("PUT", "/upkeep/schedule", { on, often, day, time }),
+  setSchedule: (on: boolean, often: string, day: string, time: string, wake?: boolean) =>
+    send<{ ok: boolean; message: string; schedule: Upkeep["schedule"] }>("PUT", "/upkeep/schedule", { on, often, day, time, wake }),
   laws: () => get<LawRule[]>("/laws"),
   lawMap: (indicator: string, year?: number) => get<LawMap>(`/laws/${encodeURIComponent(indicator)}`, { year }),
   entityLaws: (entity: string) => get<EntityLaws>(`/entities/${encodeURIComponent(entity)}/laws`),

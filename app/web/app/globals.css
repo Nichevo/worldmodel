@@ -2731,3 +2731,16 @@ td.sure-greyed { opacity: 0.35; }
 .confirm { margin-top: 10px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; }
 .confirm p { margin: 4px 0 8px; }
 @media (max-width: 700px) { .build-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* Briefing: last night's refresh (LastNight.tsx); the problem report (ProblemReport.tsx) */
+.last-night { border-left: 4px solid var(--series-3); background: var(--surface); border-radius: 6px; padding: 10px 14px; margin: 8px 0 12px; }
+.last-night.warn { border-left-color: var(--series-2); }
+.problem-report { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--surface); }
+.problem-report .job-log { max-height: 320px; font-size: 12px; }
+/* Every source: the last 90 days, one square per try */
+.try-strip { display: flex; gap: 2px; align-items: center; }
+.try-strip i { display: block; width: 6px; height: 14px; border-radius: 2px; background: var(--surface-2); }
+.try-strip i.n { background: var(--series-3); }
+.try-strip i.u { background: color-mix(in srgb, var(--series-3) 35%, var(--surface-2)); }
+.try-strip i.e { background: var(--series-2); }
+.health-detail td { background: var(--surface-2); }

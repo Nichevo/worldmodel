@@ -513,3 +513,34 @@ def test_alongside_can_be_switched_off(home, monkeypatch):
     assert out.exit_code == 0, out.output
     assert "fetching alongside" not in out.output and not names[0].startswith("alongside")
     assert built[0]["sources"][0]["status"] == "new"
+
+
+def test_each_slow_site_has_a_lane_of_its_own(home, monkeypatch):
+    """Sources marked with the same site wait for each other; other slow sites go at the same time."""
+    import threading
+    import time
+
+    base = CONNECTORS["powell_thyne"]
+    now, most, order = {"a": 0, "b": 0}, {"a": 0, "b": 0, "all": 0}, []
+    lock = threading.Lock()
+
+    def make(sid, site):
+        def download(self, raw_dir, release):
+            with lock:
+                now[site] += 1
+                most[site] = max(most[site], now[site])
+                most["all"] = max(most["all"], now["a"] + now["b"])
+                order.append(sid)
+            time.sleep(0.3)
+            with lock:
+                now[site] -= 1
+            shutil.copy(FIX / "powell_thyne" / "powell_thyne_coups_final.txt", raw_dir)
+            return "fixture"
+        return type(sid, (base,), {"alongside": site, "download": download})
+
+    monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": make("powell_thyne", "a"), "pt_two": make("pt_two", "a"),
+                                            "pt_three": make("pt_three", "b")})
+    out = CliRunner().invoke(cli.app, ["refresh"])
+    assert out.output.count("fetching alongside") == 3, out.output
+    assert most["a"] == 1  # one at a time on the shared site
+    assert most["all"] == 2  # the other site went at the same time

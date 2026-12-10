@@ -231,6 +231,7 @@ def months_between(first: tuple[int, int], last: tuple[int, int]) -> list[tuple[
 
 class NSIDCIceEdges(Connector):
     source_id = "nsidc_ice_edges"
+    alongside = "nsidc"  # NSIDC, one zip per month
     switch = "sea_ice_map_fetch"
     fetch_every_days = 25  # a month's outline comes out early in the next month
     keeps_files = True  # months already fetched are carried from vintage to vintage

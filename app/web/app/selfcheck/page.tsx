@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
-import { get } from "@/lib/api";
+import { api, get, type PastCheck } from "@/lib/api";
 import { LAYER_STYLE, layerSpec } from "@/lib/layers";
 import { PLACE_LOOK, placeSpecs } from "@/lib/placeIcons";
 import { landUseSpecs, LANDUSE_LAYER, MAP_SITES, portSpec, SITE_KINDS, siteSpecs } from "@/lib/siteOutlines";
@@ -170,6 +170,36 @@ async function checkSources(): Promise<Row[]> {
     ...bad.map((s) => ({ part: "Sources", what: s.name || s.source_id, status: "fail" as Status, detail: String(s.failing ?? "").slice(0, 240) }))];
 }
 
+// Every check kept (the weekly ones the app runs itself, and ones run here), newest first, with what
+// newly needed a look since the check before, so slow decline shows up.
+function PastChecks() {
+  const [d, setD] = useState<{ checks: PastCheck[]; weekly: boolean } | null>(null);
+  useEffect(() => { api.selfcheckHistory().then(setD).catch(() => setD(null)); }, []);
+  if (!d) return null;
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Past checks</h2>
+      <p className="small ink-2" style={{ marginTop: 0 }}>
+        {d.weekly ? "The app checks every API call, collector and source by itself once a week, after a new build. Checks run on this page are kept too."
+          : "The weekly check is off (Settings > Looking after the data); checks run on this page are still kept."}
+      </p>
+      {d.checks.length === 0 ? <p className="muted small">None yet.</p> : (
+        <div className="table-scroll"><table className="summary-table">
+          <thead><tr><th>When</th><th>How</th><th className="num">OK</th><th className="num">Slow</th><th className="num">Problems</th><th>New since the check before</th></tr></thead>
+          <tbody>{d.checks.slice(0, 26).map((c) => (
+            <tr key={c.at + c.how}>
+              <td className="small nowrap">{new Date(c.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</td>
+              <td className="small">{c.how === "weekly" ? "Weekly" : "On this page"}</td>
+              <td className="num">{(c.counts.ok ?? 0).toLocaleString()}</td><td className="num">{c.counts.slow ?? 0}</td><td className="num">{c.counts.fail ?? 0}</td>
+              <td className="small">{c.new.length ? c.new.slice(0, 4).map((r) => `${r.what} (${r.status === "slow" ? r.detail : "problem"})`).join("; ")
+                + (c.new.length > 4 ? ` and ${c.new.length - 4} more` : "") : <span className="muted">none</span>}</td>
+            </tr>))}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
+
 const LABEL: Record<Status, string> = { ok: "OK", slow: "Slow", fail: "Problem", note: "Note" };
 
 export default function SelfCheckPage() {
@@ -177,11 +207,13 @@ export default function SelfCheckPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [doneAt, setDoneAt] = useState<string | null>(null);
   const [onlyBad, setOnlyBad] = useState(true);
+  const [saved, setSaved] = useState(0);
 
   const run = async () => {
     setRows([]);
     setDoneAt(null);
-    const add = (r: Row[]) => setRows((cur) => [...cur, ...r]);
+    const all: Row[] = [];
+    const add = (r: Row[]) => { all.push(...r); setRows((cur) => [...cur, ...r]); };
     const step = async (name: string, fn: () => Promise<Row[]> | Row[]) => {
       setBusy(name);
       try { add(await fn()); } catch (e) { add([{ part: name, what: name, status: "fail", detail: `the check itself failed: ${String((e as Error).message ?? e)}` }]); }
@@ -193,6 +225,11 @@ export default function SelfCheckPage() {
     await step("Pages", () => checkPages(setBusy));
     setBusy(null);
     setDoneAt(new Date().toLocaleString());
+    // Kept with the weekly checks (Past checks): what needs a look, and how many things passed.
+    const summed = all.filter((r) => /^\d/.test(r.what));
+    const ok = summed.reduce((n, r) => n + Number.parseInt(r.what, 10) - all.filter((x) => x.part === r.part && !/^\d/.test(x.what) && x.status !== "ok").length, 0)
+      + all.filter((r) => r.status === "ok" && !/^\d/.test(r.what)).length;
+    api.selfcheckSave(all.filter((r) => r.status !== "ok" && !/^\d/.test(r.what)), Math.max(0, ok)).then(() => setSaved((n) => n + 1)).catch(() => {});
   };
 
   const shown = onlyBad ? rows.filter((r) => r.status !== "ok" || /^\d/.test(r.what)) : rows;
@@ -221,6 +258,7 @@ export default function SelfCheckPage() {
           {problems ? `${problems} problem${problems === 1 ? "" : "s"} found` : "No problems found"} (checked {doneAt}).
         </p>
       )}
+      <PastChecks key={saved} />
       {rows.length > 0 && (
         <table>
           <thead><tr><th>Result</th><th>Part</th><th>What</th><th>Detail</th></tr></thead>

@@ -94,6 +94,7 @@ def ioda_events(records: list[dict]) -> tuple[list[tuple], Rows]:
 
 class IODA(Connector):
     source_id = "ioda"
+    alongside = True  # its own site, one request per country
     switch = "outages_fetch"
     fetch_every_days = 2
     keeps_files = True

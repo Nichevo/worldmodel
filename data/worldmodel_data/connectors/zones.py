@@ -88,6 +88,7 @@ SPACE_INDICATORS = [
 
 class NSIDCSeaIce(Connector):
     source_id = "nsidc_sea_ice"
+    alongside = "nsidc"  # NSIDC (shares its lane with the ice outlines)
     fetch_every_days = 7  # the daily file grows each day; the files are only fetched again when changed
     stage_version = 2  # 2: daily extents
     fetch_version = 2  # 2: the daily files too

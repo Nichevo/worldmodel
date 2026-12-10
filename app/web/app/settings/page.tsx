@@ -1294,13 +1294,14 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
   const load = () => api.upkeep().then(setU).catch(() => {});
   useEffect(() => { load(); }, [s.backup_folder]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (job && !job.running && job.kind === "backup") load(); }, [job?.running]); // eslint-disable-line react-hooks/exhaustive-deps
-  const schedule = async (patch: { on?: boolean; often?: string; day?: string; time?: string }) => {
+  const schedule = async (patch: { on?: boolean; often?: string; day?: string; time?: string; wake?: boolean }) => {
     const on = patch.on ?? s.schedule_on;
     try {
-      const r = await api.setSchedule(on, patch.often ?? s.schedule_often, patch.day ?? s.schedule_day, patch.time ?? s.schedule_time);
+      const r = await api.setSchedule(on, patch.often ?? s.schedule_often, patch.day ?? s.schedule_day, patch.time ?? s.schedule_time,
+        patch.wake ?? s.schedule_wake);
       setNote(r.message);
       if (r.ok) await saveSettings({ schedule_on: on, schedule_often: (patch.often ?? s.schedule_often) as Settings["schedule_often"],
-        schedule_day: patch.day ?? s.schedule_day, schedule_time: patch.time ?? s.schedule_time });
+        schedule_day: patch.day ?? s.schedule_day, schedule_time: patch.time ?? s.schedule_time, schedule_wake: patch.wake ?? s.schedule_wake });
       load();
     } catch (e) { setNote(String((e as Error).message || e)); }
   };
@@ -1318,7 +1319,7 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
       <TextField k="inbox_downloads_folder" label="Downloads folder" value={s.inbox_downloads_folder} placeholder="Your own Downloads folder" note="Leave blank unless your browser saves somewhere else."
         save={(v) => save({ inbox_downloads_folder: v })} />
       <Toggle k="refresh_alongside" label="Fetch slow sites alongside the rest"
-        hint="Metaculus, Polymarket, Manifold, GIE gas storage and GDACS are slow only because the refresh waits politely between requests, and no other source asks their sites. They are fetched one after another in a second lane while the other sources go on, which takes about 20 minutes off a full refresh. Each site still gets one request at a time. Off: every source is fetched in turn, as before."
+        hint="About a dozen sources are slow only because the refresh waits politely between requests (Global Firepower, NSIDC sea ice, Metaculus, IODA, Polymarket, WHO flu, port weather, GIE gas storage, OpenStreetMap power sites, GDACS and others). Each site gets a lane of its own, up to 4 at once, while the other sources go on; each site still gets one request at a time with the same gaps. Off: every source is fetched in turn, which takes much longer."
         on={s.refresh_alongside} set={(v) => save({ refresh_alongside: v })} />
       <h3>Rebuilding</h3>
       <Toggle k="build_reuse" label="Reuse what has not changed"
@@ -1330,7 +1331,7 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
       <h3>Scheduled refresh</h3>
       <Toggle k="schedule_on" label="Refresh by itself"
         hint={u?.schedule.available === false ? "Only on Windows: a Windows scheduled task runs refresh.bat." :
-          "A Windows scheduled task runs refresh.bat while you are signed in; the Briefing shows what came in. Off: nothing is fetched until you run refresh.bat or press Refresh."}
+          "A Windows scheduled task runs refresh.bat while you are signed in; the Briefing shows what came in. If the PC is off or asleep then, it runs when the PC is next on. update.bat sets the task up. Off: nothing is fetched until you run refresh.bat or press Refresh."}
         on={s.schedule_on} set={(v) => schedule({ on: v })} />
       <Field k="schedule_often" label="When" hint={u?.schedule.exists ? `Windows has it${u.schedule.next_run ? `; next run ${u.schedule.next_run}` : ""}.` : "Not set up in Windows."}>
         <select value={s.schedule_often} onChange={(e) => schedule({ often: e.target.value })} aria-label="How often">
@@ -1340,7 +1341,16 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
         <select value={s.schedule_time} onChange={(e) => schedule({ time: e.target.value })} aria-label="Time">
           {times.map((t) => <option key={t} value={t}>{t}</option>)}</select>
       </Field>
+      <Toggle k="schedule_wake" label="Wake the PC to refresh"
+        hint="On: Windows wakes a sleeping PC for the scheduled refresh (it does not turn on a PC that is shut down). Off: a night the PC is asleep, the refresh runs when it next wakes."
+        on={s.schedule_wake} set={(v) => schedule({ wake: v })} />
       {note && <p className="small muted">{note}</p>}
+      <Toggle k="refresh_note" label="Note on last night's refresh"
+        hint="The Briefing opens with what the scheduled refresh brought in, what failed and when the new build went live, until you close it. Off: see Data status instead."
+        on={s.refresh_note} set={(v) => save({ refresh_note: v })} />
+      <Toggle k="selfcheck_weekly" label="Check the app each week"
+        hint="Once a week, after a new build, the app asks every API call, collector and source itself and keeps the result (Self check > Past checks), so slow decline shows up. Off: only checks you run on the Self check page are kept."
+        on={s.selfcheck_weekly} set={(v) => save({ selfcheck_weekly: v })} />
       <NumberField k="address_check_days" label="Check download addresses every" unit="days" value={s.address_check_days} min={0} max={90} step={1}
         note="A refresh asks whether the files of sources not due that day are still where they were (one small request each), so a moved file shows on Data status before its source is next fetched. 0: never."
         save={(v) => save({ address_check_days: v })} />
@@ -1354,14 +1364,20 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
       <TextField k="backup_folder" label="Backup folder" value={s.backup_folder} placeholder={u?.backup_folder ?? "worldmodel-backups beside the worldmodel folder"}
         note={u ? `Now: ${u.backup_folder}` : undefined} save={(v) => save({ backup_folder: v })} />
       <div id="keep-backups" />
-      <NumberField k="backup_keep" label="Backups kept" unit="" value={s.backup_keep} min={1} max={100} step={1}
-        note="Older backups the app made (worldmodel-backup-*.zip) are removed; nothing else in the folder is touched." save={(v) => save({ backup_keep: v })} />
+      <Toggle k="backup_nightly" label="Back up after the scheduled refresh"
+        hint="After each scheduled refresh, the files that changed since the last backup are backed up (a full backup when one is due). Off: backups only when update.bat runs or you press Back up now."
+        on={s.backup_nightly} set={(v) => save({ backup_nightly: v })} />
+      <NumberField k="backup_full_days" label="A full backup every" unit="days" value={s.backup_full_days} min={1} max={90} step={1}
+        note="Backups in between hold only the files that changed, so they are small. To get files back: worldmodel-data restore <backup name> puts them, as they were then, in var\restored (the live folders are not touched)."
+        save={(v) => save({ backup_full_days: v })} />
+      <NumberField k="backup_keep" label="Full backups kept" unit="" value={s.backup_keep} min={1} max={100} step={1}
+        note="Each with the smaller backups after it. Older backups the app made (worldmodel-backup-*.zip) are removed; nothing else in the folder is touched." save={(v) => save({ backup_keep: v })} />
       <Toggle k="backup_keys" label="Put the keys themselves in backups"
         hint="Off: a backup lists which keys were set (.env.names) so you can type them in again after a restore. On: the whole .env goes in, keys and the ACLED password in plain text, as the zips are not encrypted; keep the backup folder private."
         on={s.backup_keys} set={(v) => save({ backup_keys: v })} />
       <NumberField k="backup_big_mb" label="Leave out files bigger than" unit="MB" value={s.backup_big_mb} min={0} max={100000} step={50}
         note="Big downloads (trade or map files) the site can give again; 0 keeps everything." save={(v) => save({ backup_big_mb: v })} />
-      <Field label="Back up now" hint={u?.backups[0] ? `Last: ${u.backups[0].name} (${(u.backups[0].bytes / 1024 ** 2).toFixed(1)} MB); ${u.backups.length} kept.` : "No backup yet."}>
+      <Field label="Back up now" hint={u?.backups[0] ? `Last: ${u.backups[0].name} (${(u.backups[0].bytes / 1024 ** 2).toFixed(1)} MB${u.backups[0].kind === "changes" ? ", changed files only" : ""}); ${u.backups.filter((b) => b.kind !== "changes").length} full and ${u.backups.filter((b) => b.kind === "changes").length} smaller kept. Back up now makes a full one.` : "No backup yet."}>
         <button disabled={!!job?.running} onClick={() => start("backup")}>{job?.running && job.kind === "backup" ? "Backing up…" : "Back up now"}</button>
       </Field>
       {job?.kind === "backup" && !job.running && job.lines.length > 0 && <p className="small muted">{job.lines.slice(-3).join(" ")}</p>}

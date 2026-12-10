@@ -452,16 +452,21 @@ SETTINGS: dict[str, object] = {
     "inbox_downloads_days": 14,      # how far back in Downloads to look
     "inbox_downloads_folder": "",    # blank: your own Downloads folder
     "sources_off": "",               # sources switched off on Data status: never fetched, never on the To do list
-    "refresh_alongside": True,       # slow, polite sites with a site of their own (Metaculus, Polymarket, Manifold, GIE, GDACS) fetched in a second lane during a refresh
+    "refresh_alongside": True,       # slow, polite sites (Metaculus, Polymarket, Global Firepower, NSIDC, IODA, Overpass...) fetched in lanes of their own during a refresh, one request at a time per site
     "build_reuse": True,             # skip a rebuild when nothing new came in; reuse build steps whose inputs are unchanged
     "warm_after_build": True,        # the slowest pages worked out once a minute after each new build
-    "schedule_on": False,            # Windows runs refresh.bat on its own
-    "schedule_often": "weekly",
+    "schedule_on": True,             # Windows runs refresh.bat on its own (update.bat makes the task)
+    "schedule_often": "daily",
     "schedule_day": "sun",
     "schedule_time": "03:00",
+    "schedule_wake": False,          # Windows wakes a sleeping PC for the scheduled refresh; off: a missed night runs when the PC is next on
+    "refresh_note": True,            # the Briefing shows a note on the last scheduled refresh until closed
+    "selfcheck_weekly": True,        # the app checks itself once a week after a new build and keeps the results (Self check > Past checks)
     "backup_on_update": True,        # update.bat backs up your saved files, settings and keys first (once a day at most)
     "backup_folder": "",             # blank: worldmodel-backups beside the worldmodel folder
-    "backup_keep": 10,               # backups kept; older ones the app made are removed
+    "backup_keep": 10,               # full backups kept (each with the nightly changes after it); older ones the app made are removed
+    "backup_nightly": True,          # the scheduled refresh also backs up the files that changed since the last backup
+    "backup_full_days": 7,           # a full backup at least this often; backups in between hold only the files that changed
     "address_check_days": 7,         # a refresh checks that the download addresses still answer this often (0: never)
     "backup_keys": False,            # put .env (keys and passwords, in plain text) in backups; off: only the key names
     "backup_big_mb": 200,            # files bigger than this (big downloads the site can give again) are left out; 0 keeps all
@@ -527,7 +532,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "storage_years": (2, 15), "discover_keep": (50, 5000), "discover_key_boost": (1, 5), "news_keep_days": (7, 36_500),
           "news_every_hours": (1, 720),
           "briefing_days": (1, 90), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
-          "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
+          "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 
@@ -749,6 +754,8 @@ def load_settings(root: Path | None = None) -> dict:
 # Each changes a value only while it still holds the old default, so a value the user picked stays.
 SETTING_MOVES = [
     ("disk_limit_200", "disk_limit_gb", 100.0, 200.0),  # storage budget raised from 100 to 200 GB
+    ("nightly_refresh_on", "schedule_on", False, True),  # the refresh runs by itself every night (update.bat makes the task)
+    ("nightly_refresh_daily", "schedule_often", "weekly", "daily"),
 ]
 
 
@@ -1032,7 +1039,7 @@ def _read_reports(root: Path) -> list[dict]:
         new = [m for m in manifests if previous < m.get("retrieved_at", "") <= started]
         out.append({
             "build_id": build_id, "kind": "build", "started_at": started, "finished_at": None, "backfilled": True,
-            "status": "failed" if "FAILED" in text.split("\n", 3)[2] else "ok", "checks": counts,
+            "status": "failed" if "FAILED" in (text.split("\n", 3)[2:3] or [""])[0] else "ok", "checks": counts,
             "sources": [{"source_id": m["source_id"], "status": "new", "vintage": m["vintage"], "rows": m.get("row_count"),
                          "download_bytes": sum(f.get("bytes", 0) for f in m.get("files", []))} for m in new],
             "disk": None,

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProblemReportButton } from "@/components/ProblemReport";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -69,7 +70,10 @@ export default function ProblemsCard() {
   const fixed = (list ?? []).filter((p) => !p.open);
   return (
     <div className="card" id="problems">
-      <h2>Problems{open.length ? ` (${open.length} open)` : ""}</h2>
+      <div className="card-head">
+        <h2 style={{ margin: 0 }}>Problems{open.length ? ` (${open.length} open)` : ""}</h2>
+        {open.length > 0 && <ProblemReportButton what={open.slice(0, 8).map((p) => `${p.kind}: ${p.summary ?? p.key}`).join("\n")} />}
+      </div>
       {error && <p className="error">{error}</p>}
       {list && open.length === 0 && (
         <p className="ink-2" style={{ marginTop: 0 }}>No open problems: the latest refresh passed{fixed.length ? " and fixed everything listed below" : ""}.</p>

@@ -202,6 +202,7 @@ FLUNET_INDICATORS = [
 
 class WHOFluNet(Connector):
     source_id = "who_flunet"
+    alongside = "who-xmart"  # WHO's data site, one year at a time
     switch = SWITCH
     fetch_every_days = 3
     keeps_files = True

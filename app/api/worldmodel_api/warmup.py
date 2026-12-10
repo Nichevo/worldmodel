@@ -59,6 +59,11 @@ def start(app, build_id, settings) -> threading.Thread:
                         took = warm_once(app)
                         STATE.update(build=bid, at=time.time(), took=took)
                         log.info("warmed %d slow pages for build %s in %.0f s", len(took), bid, sum(took.values()))
+                        from worldmodel_api import selfcheck
+
+                        if selfcheck.due(settings()):  # once a week, while the build is fresh
+                            d = selfcheck.run(app)
+                            log.info("weekly self check: %s", d["counts"])
                     seen = bid
             except Exception as exc:  # noqa: BLE001 - try again on the next look
                 log.debug("warm-up: %s", exc)
