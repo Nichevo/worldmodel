@@ -76,3 +76,20 @@ def test_backup_job(client, tmp_path):
         time.sleep(0.5)
     assert j["exit_code"] == 0, j["lines"]
     assert client.get("/api/v1/upkeep").json()["backups"]
+
+
+def test_todo_is_kept_until_a_change(client, monkeypatch):
+    """The menu asks for the To do count on every page change: the list is worked out once for a
+    few seconds, and afresh after any change made through the API."""
+    from worldmodel_api.routes import upkeep as routes_upkeep
+
+    monkeypatch.setattr(routes_upkeep, "TODO_KEEP", 60)
+    routes_upkeep._forget_todo()
+    made = []
+    real = routes_upkeep._todo_items
+    monkeypatch.setattr(routes_upkeep, "_todo_items", lambda: made.append(1) or real())
+    first = client.get("/api/v1/todo").json()
+    assert client.get("/api/v1/todo").json()["count"] == first["count"] and len(made) == 1
+    client.put("/api/v1/settings", json={"sources_off": "emdat"})
+    assert not any(i["source_id"] == "emdat" for i in client.get("/api/v1/todo").json()["items"])
+    assert len(made) == 2

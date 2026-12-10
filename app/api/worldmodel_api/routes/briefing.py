@@ -9,7 +9,7 @@ from fastapi import Body, HTTPException, Query
 
 from worldmodel_contract import crowd as crowd_terms
 from worldmodel_contract import discover, local
-from worldmodel_api import ai, briefing, crowd, highlights, news, predictions, userdata
+from worldmodel_api import ai, briefing, core, crowd, highlights, news, predictions, userdata
 from worldmodel_api.core import _build_id, _has_cities, _has_table, api, cursor, rows
 from worldmodel_api.routes.events import EVENT_COLUMNS
 from worldmodel_api.routes.conflict import crisiswatch
@@ -22,7 +22,11 @@ _d_cache: dict = {"build": None, "finds": []}
 def _finds() -> list[dict]:
     """The finds for the live build: the pipeline's saved copy, else worked out here once and saved."""
     build = _build_id()
-    if _d_cache["build"] != build:
+    if _d_cache["build"] == build:
+        return _d_cache["finds"]
+    with core.lock_for("discover-finds"):  # one call works them out; the Briefing and Discover ask at once
+        if _d_cache["build"] == build:
+            return _d_cache["finds"]
         saved = discover.load_saved(local.home(), build, exact=True)
         if saved is None:
             found = discover.compute(cursor(), local.home(), userdata.settings())
@@ -32,8 +36,8 @@ def _finds() -> list[dict]:
                 pass
         else:
             found = saved.get("finds", [])
-        _d_cache.update(build=build, finds=found)
-    return _d_cache["finds"]
+        _d_cache.update(finds=found, build=build)  # finds first: a call not waiting reads build, then finds
+        return _d_cache["finds"]
 
 
 def _news_names() -> "news.Names":
