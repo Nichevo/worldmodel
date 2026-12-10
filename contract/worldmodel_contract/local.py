@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -786,6 +787,7 @@ def _size(path: Path) -> int:
 
 
 _USAGE: dict[str, tuple[float, dict[str, int]]] = {}  # root -> (when, bytes per category)
+_USAGE_LOCK = threading.Lock()  # one count at a time; calls arriving meanwhile wait and reuse it
 
 
 def disk_usage(root: Path | None = None, max_age: float = 0) -> dict[str, int]:
@@ -797,6 +799,17 @@ def disk_usage(root: Path | None = None, max_age: float = 0) -> dict[str, int]:
     got = _USAGE.get(str(root))
     if max_age and got and time.monotonic() - got[0] <= max_age:
         return dict(got[1])
+    asked = time.monotonic()
+    with _USAGE_LOCK:
+        got = _USAGE.get(str(root))
+        if got and got[0] >= asked:  # counted by another call while this one waited
+            return dict(got[1])
+        return _disk_usage(root)
+
+
+def _disk_usage(root: Path) -> dict[str, int]:
+    import time
+
     out = {k: 0 for k, _ in CATEGORIES}
     if not root.exists():
         return {**out, "total": 0}
@@ -945,7 +958,31 @@ def read_refresh_log(root: Path | None = None) -> list[dict]:
     return sorted(logged + backfill, key=lambda r: r.get("started_at") or "")
 
 
+_REPORTS: dict[str, tuple[float, tuple, list[dict]]] = {}  # root -> (when, reports folder stamp, records)
+_REPORTS_LOCK = threading.Lock()
+REPORTS_KEEP = 300  # seconds: the Upkeep calls each read the log; the old reports and vintages are read once
+
+
 def _from_reports(root: Path) -> list[dict]:
+    """_read_reports, kept for a few minutes (until a new report appears) and worked out by one call at a time:
+    it reads every old report and every vintage manifest, and several Upkeep calls ask at once."""
+    import time
+
+    reports = root / "warehouse" / "reports"
+    try:
+        stamp = (reports.stat().st_mtime_ns,)
+    except OSError:
+        return []
+    with _REPORTS_LOCK:
+        got = _REPORTS.get(str(root))
+        if got and got[1] == stamp and time.monotonic() - got[0] < REPORTS_KEEP:
+            return [dict(r) for r in got[2]]
+        out = _read_reports(root)
+        _REPORTS[str(root)] = (time.monotonic(), stamp, out)
+        return [dict(r) for r in out]
+
+
+def _read_reports(root: Path) -> list[dict]:
     reports = root / "warehouse" / "reports"
     if not reports.exists():
         return []

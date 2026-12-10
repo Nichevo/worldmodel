@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -440,6 +441,9 @@ def _crop_finds() -> list[dict]:
 
 _POOL: dict = {}
 POOL_KEEP = 600  # seconds: the Briefing and the Spotting menu count share one look at the watches
+# One look at a time: calls that arrive while one is being worked out wait for it and share it,
+# rather than each starting the same long scan (five at once froze the API).
+_POOL_LOCK = threading.Lock()
 
 
 def pool(today: date | None = None, now: float | None = None) -> list[dict]:
@@ -449,10 +453,14 @@ def pool(today: date | None = None, now: float | None = None) -> list[dict]:
     hit = _POOL.get(key)
     if hit and now - hit[0] < POOL_KEEP:
         return hit[1]
-    out = _pool(today, now)
-    _POOL.clear()
-    _POOL[key] = (now, out)
-    return out
+    with _POOL_LOCK:
+        hit = _POOL.get(key)
+        if hit and time.time() - hit[0] < POOL_KEEP:
+            return hit[1]
+        out = _pool(today, now)
+        _POOL.clear()
+        _POOL[key] = (now, out)
+        return out
 
 
 def forget() -> None:
