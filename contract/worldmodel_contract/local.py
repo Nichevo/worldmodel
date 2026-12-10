@@ -452,6 +452,7 @@ SETTINGS: dict[str, object] = {
     "inbox_downloads_days": 14,      # how far back in Downloads to look
     "inbox_downloads_folder": "",    # blank: your own Downloads folder
     "sources_off": "",               # sources switched off on Data status: never fetched, never on the To do list
+    "refresh_alongside": True,       # slow, polite sites with a site of their own (Metaculus, Polymarket, Manifold, GIE, GDACS) fetched in a second lane during a refresh
     "build_reuse": True,             # skip a rebuild when nothing new came in; reuse build steps whose inputs are unchanged
     "schedule_on": False,            # Windows runs refresh.bat on its own
     "schedule_often": "weekly",

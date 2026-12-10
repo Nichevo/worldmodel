@@ -1317,6 +1317,9 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
       <NumberField k="inbox_downloads_days" label="Days back to look in Downloads" unit="days" value={s.inbox_downloads_days} min={1} max={365} step={1} save={(v) => save({ inbox_downloads_days: v })} />
       <TextField k="inbox_downloads_folder" label="Downloads folder" value={s.inbox_downloads_folder} placeholder="Your own Downloads folder" note="Leave blank unless your browser saves somewhere else."
         save={(v) => save({ inbox_downloads_folder: v })} />
+      <Toggle k="refresh_alongside" label="Fetch slow sites alongside the rest"
+        hint="Metaculus, Polymarket, Manifold, GIE gas storage and GDACS are slow only because the refresh waits politely between requests, and no other source asks their sites. They are fetched one after another in a second lane while the other sources go on, which takes about 20 minutes off a full refresh. Each site still gets one request at a time. Off: every source is fetched in turn, as before."
+        on={s.refresh_alongside} set={(v) => save({ refresh_alongside: v })} />
       <h3>Rebuilding</h3>
       <Toggle k="build_reuse" label="Reuse what has not changed"
         hint="A refresh that brought in nothing new leaves the warehouse as it is instead of building it again, and a build reuses the slow steps whose inputs are the same as last time (the hospital merge, each map layer's dots by country, port pressure). Off: every refresh rebuilds everything from scratch, which takes longer but nothing else changes. Run worldmodel-data build --force to rebuild once."

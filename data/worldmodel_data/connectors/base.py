@@ -149,6 +149,8 @@ class Connector(ABC):
     keeps_files = False                # True: files of the last vintage that this fetch did not bring again are
                                        # carried into the new one (files loaded by hand one at a time add up)
     files_only = False                 # the site no longer offers the file: refresh skips it quietly until one is saved by hand
+    alongside = False                  # slow, polite site of its own (no other source asks it): refresh fetches it in a
+                                       # second lane beside the others (setting refresh_alongside)
     needs_env: tuple[str, ...] = ()    # API keys in .env it needs: refresh skips it quietly until they are set
     needs_settings: tuple[str, ...] = ()  # settings it needs filled in (a guestbook form): skipped quietly until they are,
                                           # unless files were saved by hand

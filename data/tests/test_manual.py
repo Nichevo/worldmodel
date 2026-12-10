@@ -461,3 +461,55 @@ def test_a_pdf_that_arrives_late_keeps_its_own_name(tmp_path):
     assert sorted(p.name for p in got) == ["a.pdf", "b.pdf", "c.pdf"]
     assert (folder / "a.pdf").read_bytes() == b"%PDF a" and (folder / "b.pdf").read_bytes() == b"%PDF b"
     assert not list(downloads.iterdir())
+
+
+def test_slow_sites_are_fetched_alongside_the_others(home, monkeypatch):
+    """A source marked alongside (a slow site of its own) is fetched in a second lane while the
+    rest go on; its entry is filled in before the build, in its place in the list."""
+    import threading
+    import time
+
+    _, built = home
+    base = CONNECTORS["powell_thyne"]
+    ran = {}
+
+    def download(self, raw_dir, release):
+        ran["thread"] = threading.current_thread().name
+        time.sleep(0.3)
+        shutil.copy(FIX / "powell_thyne" / "powell_thyne_coups_final.txt", raw_dir)
+        return "fixture"
+
+    slow = type("Slow", (base,), {"alongside": True, "download": download})
+    monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": slow, "emdat": CONNECTORS["emdat"]})
+    d = manual.folder(paths(), "emdat")
+    d.mkdir(parents=True)
+    shutil.copy(FIX / "emdat" / "public_emdat_custom_request_2025-06-01_test.xlsx", d)
+    out = CliRunner().invoke(cli.app, ["refresh"])
+    assert out.exit_code == 0, out.output
+    assert "fetching alongside" in out.output and ran["thread"].startswith("alongside")
+    first, second = built[0]["sources"]
+    assert first["source_id"] == "powell_thyne" and first["status"] == "new" and "seconds" in first
+    assert second["source_id"] == "emdat" and second["status"] == "new"
+
+
+def test_alongside_can_be_switched_off(home, monkeypatch):
+    import threading
+
+    from worldmodel_contract import local
+
+    _, built = home
+    base = CONNECTORS["powell_thyne"]
+    names = []
+
+    def download(self, raw_dir, release):
+        names.append(threading.current_thread().name)
+        shutil.copy(FIX / "powell_thyne" / "powell_thyne_coups_final.txt", raw_dir)
+        return "fixture"
+
+    monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": type("Slow", (base,), {"alongside": True, "download": download})})
+    real = local.load_settings
+    monkeypatch.setattr(local, "load_settings", lambda root=None: {**real(root), "refresh_alongside": False})
+    out = CliRunner().invoke(cli.app, ["refresh"])
+    assert out.exit_code == 0, out.output
+    assert "fetching alongside" not in out.output and not names[0].startswith("alongside")
+    assert built[0]["sources"][0]["status"] == "new"

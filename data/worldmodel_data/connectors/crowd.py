@@ -498,6 +498,7 @@ class _Crowd(Connector):
 
 
 class Polymarket(_Crowd):
+    alongside = True  # its own site; most of the time is the gap between requests
     source_id = "polymarket"
     site = "polymarket"
     switch = "crowd_polymarket"
@@ -556,6 +557,7 @@ class Polymarket(_Crowd):
 
 
 class Manifold(_Crowd):
+    alongside = True  # its own site; most of the time is the gap between requests
     source_id = "manifold"
     site = "manifold"
     switch = "crowd_manifold"
@@ -610,6 +612,7 @@ def _resolved_since(post: dict, since: str) -> bool:
 
 
 class Metaculus(_Crowd):
+    alongside = True  # its own site; most of the time is the gap between requests
     source_id = "metaculus"
     site = "metaculus"
     switch = "crowd_metaculus"

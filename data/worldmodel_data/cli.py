@@ -15,10 +15,12 @@
 
 from __future__ import annotations
 
+import concurrent.futures as cf
 import json
 import logging
 import os
 import sys
+import threading
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -354,6 +356,59 @@ def refresh(allow_shrink: bool = typer.Option(False),
     off = set(filter(None, str(settings.get("sources_off") or "").split(",")))
     todo = [(k, c) for k, c in CONNECTORS.items() if not picked or k in picked]
     progress = monitor.Progress(p, [k for k, _ in todo])
+    ways_lock = threading.Lock()
+
+    def _fetch(source_id: str, cls, entry: dict, folder: Path) -> None:
+        """Fetch one source from its site (or the file saved by hand when the site refuses) and note how it went."""
+        conn = cls()
+        t0 = time.monotonic()
+        try:
+            manifest, is_new = conn.ingest(store)
+        except Exception as exc:  # one source failing should not stop the others
+            with ways_lock:
+                switched = ways.outcome(source_id, False, str(exc))
+            if switched:
+                entry["method_note"] = switched
+                typer.echo(f"{source_id}: {switched} ({ways.entry(source_id).get('why')})")
+            if manual.files(folder):  # the site blocked us: use the file saved by hand
+                try:
+                    manifest, is_new = cls().ingest(store, folder)
+                    entry.update(status="new" if is_new else "unchanged", vintage=manifest.vintage,
+                                 note=f"download failed ({str(exc)[:200]}); loaded from the manual downloads folder",
+                                 seconds=round(time.monotonic() - t0, 1), vintage_rows=manifest.row_count)
+                    typer.echo(f"{source_id}: download failed; {'new vintage' if is_new else 'unchanged'} {manifest.vintage} "
+                               f"from {folder}")
+                    return
+                except Exception as exc2:
+                    exc = RuntimeError(f"{exc}; the file in {folder} did not load either: {exc2}")
+            hint = (f" Save the file in {folder} and run .\\load.bat {source_id}." if folder.is_dir() else "")
+            entry.update(status="error", error=str(exc) + hint, seconds=round(time.monotonic() - t0, 1),
+                         download_bytes=conn.downloaded_bytes)
+            typer.echo(f"{source_id}: FAILED {exc}{hint}", err=True)
+            failed.append(source_id)
+            return
+        with ways_lock:
+            switched = ways.outcome(source_id, True)
+        if switched:
+            entry["method_note"] = switched
+        entry.update(status="new" if is_new else "unchanged", vintage=manifest.vintage,
+                     seconds=round(time.monotonic() - t0, 1), download_bytes=conn.downloaded_bytes,
+                     vintage_rows=manifest.row_count)
+        typer.echo(f"{source_id}: {'new vintage' if is_new else 'unchanged'} {manifest.vintage}")
+
+    def _fetch_guarded(source_id: str, cls, entry: dict, folder: Path) -> None:
+        try:
+            _fetch(source_id, cls, entry, folder)
+        except Exception as exc:  # noqa: BLE001 - a fault outside the source's own fetch: noted, the refresh goes on
+            entry.update(status="error", error=f"{type(exc).__name__}: {exc}")
+            typer.echo(f"{source_id}: FAILED {exc}", err=True)
+            failed.append(source_id)
+
+    # Sites that are slow only because the refresh waits politely between requests, each a site no other
+    # source asks, are fetched one after another in a second lane while the rest go on (setting refresh_alongside).
+    lane = cf.ThreadPoolExecutor(max_workers=1, thread_name_prefix="alongside") \
+        if settings.get("refresh_alongside", True) and not picked else None
+    waiting: list = []
     for source_id, cls in todo:
         progress.start(source_id)
         last = store.latest(source_id)
@@ -442,39 +497,16 @@ def refresh(allow_shrink: bool = typer.Option(False),
                 entry["fetched_at"] = last.retrieved_at
             typer.echo(f"{source_id}: skipped ({wait})")
             continue
-        conn = cls()
-        t0 = time.monotonic()
-        try:
-            manifest, is_new = conn.ingest(store)
-        except Exception as exc:  # one source failing should not stop the others
-            switched = ways.outcome(source_id, False, str(exc))
-            if switched:
-                entry["method_note"] = switched
-                typer.echo(f"{source_id}: {switched} ({ways.entry(source_id).get('why')})")
-            if manual.files(folder):  # the site blocked us: use the file saved by hand
-                try:
-                    manifest, is_new = cls().ingest(store, folder)
-                    entry.update(status="new" if is_new else "unchanged", vintage=manifest.vintage,
-                                 note=f"download failed ({str(exc)[:200]}); loaded from the manual downloads folder",
-                                 seconds=round(time.monotonic() - t0, 1), vintage_rows=manifest.row_count)
-                    typer.echo(f"{source_id}: download failed; {'new vintage' if is_new else 'unchanged'} {manifest.vintage} "
-                               f"from {folder}")
-                    continue
-                except Exception as exc2:
-                    exc = RuntimeError(f"{exc}; the file in {folder} did not load either: {exc2}")
-            hint = (f" Save the file in {folder} and run .\\load.bat {source_id}." if folder.is_dir() else "")
-            entry.update(status="error", error=str(exc) + hint, seconds=round(time.monotonic() - t0, 1),
-                         download_bytes=conn.downloaded_bytes)
-            typer.echo(f"{source_id}: FAILED {exc}{hint}", err=True)
-            failed.append(source_id)
+        if lane is not None and getattr(cls, "alongside", False):
+            typer.echo(f"{source_id}: fetching alongside the others")
+            waiting.append(lane.submit(_fetch_guarded, source_id, cls, entry, folder))
             continue
-        switched = ways.outcome(source_id, True)
-        if switched:
-            entry["method_note"] = switched
-        entry.update(status="new" if is_new else "unchanged", vintage=manifest.vintage,
-                     seconds=round(time.monotonic() - t0, 1), download_bytes=conn.downloaded_bytes,
-                     vintage_rows=manifest.row_count)
-        typer.echo(f"{source_id}: {'new vintage' if is_new else 'unchanged'} {manifest.vintage}")
+        _fetch(source_id, cls, entry, folder)
+    if lane is not None:
+        if any(not w.done() for w in waiting):
+            progress.start("(slow sites fetched alongside)")
+            typer.echo("Waiting for the slow sites fetched alongside the others...")
+        lane.shutdown(wait=True)
     try:
         ways.save()
     except OSError as exc:

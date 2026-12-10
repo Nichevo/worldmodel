@@ -345,6 +345,7 @@ class FredMarkets(Connector):
 
 class GIEStorage(Connector):
     source_id = "gie_agsi"
+    alongside = True  # its own site, one request per country and day: minutes of waiting
     switch = "markets_daily"
     needs_env = ("GIE_API_KEY",)
     keeps_files = True  # finished years stay; only the current one is fetched again
