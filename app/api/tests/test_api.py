@@ -371,3 +371,24 @@ def test_topics_and_ranking(client):
     where = {x["entity_id"]: x["continent"] for x in r["rows"]}
     assert where.get("NZL") == "Oceania" and where.get("USA") == "North America"
     assert where.get("BRA", "South America") == "South America"
+
+
+def test_indicator_change_between_years(client):
+    r = client.get("/api/v1/indicators/pop_total/change", params={"start": 2025, "end": 2050}).json()
+    assert r["start"] == 2025 and r["end"] == 2050 and len(r["rows"]) > 150
+    pcts = [x["pct"] for x in r["rows"] if x["pct"] is not None]
+    assert pcts == sorted(pcts, reverse=True)
+    assert r["world"]["entity_id"] == "world" and r["world"]["change"] > 0 and r["world"]["projected"]
+    assert r["growing"] + r["shrinking"] <= len(r["rows"]) and r["shrinking"] > 10
+    nz = next(x for x in r["rows"] if x["entity_id"] == "NZL")
+    assert nz["to"] - nz["from"] == pytest.approx(nz["change"]) and nz["continent"] == "Oceania"
+    assert any(g["entity_id"] == "europe" for g in r["groups"])
+    # among a group and only big countries
+    eu = client.get("/api/v1/indicators/pop_total/change", params={"start": 2025, "end": 2050, "among": "eu", "min_people": 5e6}).json()
+    assert 5 < len(eu["rows"]) <= 27 and "DEU" in {x["entity_id"] for x in eu["rows"]} and "MLT" not in {x["entity_id"] for x in eu["rows"]}
+    big = client.get("/api/v1/indicators/pop_total/change", params={"start": 2025, "end": 2050, "min_people": 1e7, "keep": "NZL"}).json()
+    assert "NZL" in {x["entity_id"] for x in big["rows"]} and "IRL" not in {x["entity_id"] for x in big["rows"]}
+    # default years: last estimate year to 25 years on
+    d = client.get("/api/v1/indicators/pop_total/change").json()
+    assert d["start"] == d["last_estimate_year"] and d["end"] == d["start"] + 25
+    assert client.get("/api/v1/indicators/pop_total/change", params={"start": 2020, "end": 2020}).status_code == 422

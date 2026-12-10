@@ -2,8 +2,9 @@
 
 import EstTag from "@/components/EstTag";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import ChangeBars from "@/components/ChangeBars";
 import { connectionsHref } from "@/lib/connections";
 import AskButton from "@/components/AskButton";
 import ChartCard from "@/components/ChartCard";
@@ -102,6 +103,9 @@ export default function IndicatorPage() {
         </section>
         <ChartCard indicator={ind} entities={[WORLD, ...KEY_COUNTRIES]} height={360} />
       </div>
+      {ind.first_year !== null && ind.last_year !== null && ind.last_year > ind.first_year && (
+        <Suspense fallback={null}><ChangeCard ind={ind} /></Suspense>
+      )}
       <section className="card">
         <div className="card-head">
           <h3>{showPic === "bands" ? "Every country by value band" : "Share of the world"}{ranking?.year ? `, ${ranking.year}` : ""}</h3>
@@ -175,4 +179,19 @@ export default function IndicatorPage() {
       </div>
     </div>
   );
+}
+
+// The change between two years, with its choices in the URL (?from=2025&to=2050&pick=NZL) so a view can be shared.
+function ChangeCard({ ind }: { ind: Indicator }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const num = (k: string) => (params.get(k) ? +params.get(k)! : undefined);
+  const set = (p: { start?: number; end?: number; hl?: string }) => {
+    const u = new URLSearchParams(params.toString());
+    if (p.start !== undefined) u.set("from", String(p.start));
+    if (p.end !== undefined) u.set("to", String(p.end));
+    if (p.hl) u.set("pick", p.hl);
+    router.replace(`?${u.toString()}`, { scroll: false });
+  };
+  return <ChangeBars indicator={ind} start={num("from")} end={num("to")} highlight={params.get("pick") || "NZL"} onChange={set} />;
 }
