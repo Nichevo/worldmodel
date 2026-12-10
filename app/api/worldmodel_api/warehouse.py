@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -60,6 +61,7 @@ class Warehouse:
     def __init__(self, setting: str | None = None):
         self.setting = setting
         self._opened: Opened | None = None
+        self._checked = 0.0
         self._lock = threading.Lock()
 
     def _open(self, path: Path) -> Opened:
@@ -78,10 +80,16 @@ class Warehouse:
                                  "Close the app and run update.bat, which rebuilds it from the data already downloaded.")
         return Opened(path, path.stat().st_mtime, con, meta)
 
+    RECHECK = 2.0  # seconds: how often the live build is looked up again (every query asks)
+
     def current(self) -> Opened:
+        o = self._opened
+        if o is not None and time.monotonic() - self._checked < self.RECHECK:
+            return o  # looked up a moment ago: a new build shows within RECHECK seconds
         with self._lock:
             path = resolve(self.setting)
             o = self._opened
+            self._checked = time.monotonic()
             if o is None or o.path != path or o.mtime != path.stat().st_mtime:
                 # The old connection is not closed here: requests still running on its cursors
                 # (another thread) would fail with "connection closed". It closes itself once

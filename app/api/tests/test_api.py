@@ -371,3 +371,46 @@ def test_topics_and_ranking(client):
     where = {x["entity_id"]: x["continent"] for x in r["rows"]}
     assert where.get("NZL") == "Oceania" and where.get("USA") == "North America"
     assert where.get("BRA", "South America") == "South America"
+
+
+def test_query_cursor_reused_on_a_request_thread(client):
+    """rows() keeps its cursor for the next query on the same request thread (making one lays the
+    estimates over series), and takes a new one when the warehouse changes."""
+    import threading
+
+    got = {}
+
+    def run():
+        core.rows("SELECT 1")
+        got["a"] = core._reuse.kept[1]
+        core.rows("SELECT 2")
+        got["b"] = core._reuse.kept[1]
+        core.warehouse = Warehouse(str(SAMPLE))
+        core.rows("SELECT 3")
+        got["c"] = core._reuse.kept[1]
+
+    t = threading.Thread(target=run, name="AnyIO worker thread")
+    t.start()
+    t.join()
+    assert got["a"] is got["b"] and got["c"] is not got["a"]
+    assert not hasattr(core._reuse, "kept")  # other threads keep nothing
+
+
+def test_query_error_leaves_the_cursor_usable(client):
+    import threading
+
+    import duckdb
+
+    out = {}
+
+    def run():
+        try:
+            core.rows("SELECT * FROM no_such_table")
+        except duckdb.Error:
+            out["failed"] = True
+        out["after"] = core.rows("SELECT 42 AS x")
+
+    t = threading.Thread(target=run, name="AnyIO worker thread")
+    t.start()
+    t.join()
+    assert out == {"failed": True, "after": [{"x": 42}]}

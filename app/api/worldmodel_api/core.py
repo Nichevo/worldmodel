@@ -4,19 +4,24 @@ that also sees your ratios as indicators, and small helpers used across areas.""
 from __future__ import annotations
 
 import re
+import threading
 
 from dotenv import load_dotenv
 from fastapi import APIRouter
 
 from worldmodel_api import userdata
+from worldmodel_api.jsonroute import JSONRoute
 from worldmodel_api.warehouse import Warehouse
 
 load_dotenv()
 API_VERSION = "1"
 HEADLINE = ["pop_total", "pop_growth_rate", "tfr", "median_age", "life_expectancy", "pop_share_65_plus",
             "net_migration", "gdp_growth", "gdp_usd", "gdp_per_capita_usd", "inflation"]
-api = APIRouter(prefix="/api/v1")  # every area module in routes/ adds its calls here
+# Every area module in routes/ adds its calls here. JSONRoute: answers made into JSON on the call's own
+# worker thread, so a big one never holds up the server's main thread (see jsonroute.py).
+api = APIRouter(prefix="/api/v1", route_class=JSONRoute)
 warehouse = Warehouse()  # tests swap it: read it as core.warehouse, never import the name
+AFTER_WRITE: list = []  # callables run after every POST, PUT or DELETE (see main._AfterWrite)
 
 
 def cursor():
@@ -120,8 +125,38 @@ def _ratio_views(cur, found: list[dict]) -> None:
                 f"SELECT * FROM (VALUES {values}) v(indicator_id, source_id, series, scale, rank, notes)")
 
 
-def rows(sql: str, params: list | None = None) -> list[dict]:
+_reuse = threading.local()
+
+
+def _ratios_stamp():
+    from worldmodel_contract import local
+    try:
+        st = (local.user_dir() / "ratios.json").stat()
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def _call_cursor():
+    """cursor(), kept for the next query on the same request thread while nothing it shows has
+    changed (the live build, the show_estimates setting, your ratios). Making one costs about 5 ms
+    (it lays our estimates and your ratios over series), and a page's calls ask for dozens.
+    Only the server's request threads keep one: they end after a few idle seconds, so a cursor
+    never holds an old build open for long (background threads take a fresh cursor every time)."""
+    if not threading.current_thread().name.startswith("AnyIO worker"):
+        return cursor()
+    key = (id(warehouse), id(warehouse.current().con), estimates_shown(), _ratios_stamp())
+    got = getattr(_reuse, "kept", None)
+    if got is not None and got[0] == key:
+        return got[1]
     cur = cursor()
+    _reuse.kept = (key, cur)
+    return cur
+
+
+def rows(sql: str, params: list | None = None) -> list[dict]:
+    """The rows of a query, as dicts. Fetched in full at once, so the cursor can serve the next query."""
+    cur = _call_cursor()
     rel = cur.execute(sql, params or [])
     cols = [d[0] for d in rel.description]
     return [dict(zip(cols, r)) for r in rel.fetchall()]
@@ -154,11 +189,29 @@ def _has_table(name: str) -> bool:
     return bool(rows("SELECT 1 FROM information_schema.tables WHERE table_name = ? AND table_schema = 'main'", [name]))
 
 
+_locks: dict[object, threading.Lock] = {}
+_locks_lock = threading.Lock()
+
+
+def lock_for(key) -> threading.Lock:
+    """One lock per key: slow answers asked for by several calls at once are worked out by the
+    first, while the others wait and then share what it kept."""
+    with _locks_lock:
+        if len(_locks) > 512:
+            for k in [k for k, v in _locks.items() if not v.locked()]:
+                del _locks[k]
+        return _locks.setdefault(key, threading.Lock())
+
+
 def _lh(key: tuple, make):
-    """Answers that take a while (who ruled where, the factors), kept until the build changes."""
+    """Answers that take a while (who ruled where, the factors), kept until the build changes and
+    worked out by one call at a time (the Long history page asks for several at once)."""
     k = (_build_id(), *key)
-    if k not in _lh_cache:
-        if len(_lh_cache) > 64:
-            _lh_cache.clear()
-        _lh_cache[k] = make()
-    return _lh_cache[k]
+    if k in _lh_cache:
+        return _lh_cache[k]
+    with lock_for(("lh", k)):
+        if k not in _lh_cache:
+            if len(_lh_cache) > 64:
+                _lh_cache.clear()
+            _lh_cache[k] = make()
+        return _lh_cache[k]

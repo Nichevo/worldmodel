@@ -98,9 +98,15 @@ export default function Nav() {
   const [open, setOpen] = useState<string | null>(null);
   const bar = useRef<HTMLElement>(null);
   useEffect(() => setOpen(null), [path]);
-  // How many things on the To do list need you, shown on the Data menu (asked again on each page change).
+  // How many things on the To do list need you, shown on the Data menu: asked again on a page change
+  // at most once a minute (the list reads folders and the refresh log), and always on the To do page.
   const [todo, setTodo] = useState(0);
-  useEffect(() => { api.todo().then((d) => setTodo(d.count)).catch(() => {}); }, [path]);
+  const todoAt = useRef(0);
+  useEffect(() => {
+    if (path !== "/todo" && Date.now() - todoAt.current < 60_000) return;
+    todoAt.current = Date.now();
+    api.todo().then((d) => setTodo(d.count)).catch(() => {});
+  }, [path]);
   // New satellite finds this week that pass your quiet rules, as a small number on Spotting (asked once a session).
   const [finds, setFinds] = useState(0);
   useEffect(() => { if ((s.worth_a_look_count ?? 5) > 0) weekCount().then((d) => setFinds(d.count)).catch(() => {}); else setFinds(0); }, [s.worth_a_look_count]);

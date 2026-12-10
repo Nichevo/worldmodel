@@ -40,6 +40,18 @@ def _fresh_live_settings():
 
 
 @pytest.fixture(autouse=True)
+def _todo_not_kept():
+    """The To do list is kept for a few seconds in the app (routes/upkeep.TODO_KEEP); tests change
+    files between calls, so each call works it out afresh (test_todo_is_kept checks the keeping)."""
+    from worldmodel_api.routes import upkeep
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(upkeep, "TODO_KEEP", -1)
+        upkeep._forget_todo()
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _warehouse_put_back():
     """Some tests point the app at a warehouse of their own; the next test gets the one before.
     Run in parallel, tests land on workers in a different order each time, so a test left
