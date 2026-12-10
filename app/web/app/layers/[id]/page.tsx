@@ -378,7 +378,8 @@ function Items({ layer, country, name, onBack }: { layer: LayerInfo; country?: s
       )}
       {rows && total > rows.length && <button className="link small" onClick={() => setLimit(limit + 500)}>Show more ({fmt(total - rows.length)} left)</button>}
       <p className="caption">&quot;–&quot; means the source gives no figure. {rows?.some((r) => r.placed) && "* country worked out from where it sits. "}
-        {layer.kind === "lines" && "A line counts for every country it touches; its full length is shown."}</p>
+        {layer.kind === "lines" && "A line counts for every country it touches; its full length is shown."}
+        {layer.kind === "shapes" && "An area counts for every country it touches; its whole size is shown."}</p>
     </div>
   );
 }

@@ -66,7 +66,7 @@ def _load(q: Q, d: spec.LayerDetail, live, country_of) -> list[dict]:
         for r in out:
             r["props"] = json.loads(r["props"] or "{}")
         return out
-    if d.kind in ("lines", "trees"):
+    if d.kind in ("lines", "shapes", "trees"):
         if not _has(q, "geo_features"):
             return []
         out = []
@@ -415,7 +415,7 @@ def overview(q: Q) -> list[dict]:
         n = c = None
         if d.kind == "stored" and d.id in stored:
             n, c = stored[d.id]["n"], stored[d.id]["c"]
-        elif d.kind in ("lines", "trees") and d.id in geo:
+        elif d.kind in ("lines", "shapes", "trees") and d.id in geo:
             n = geo[d.id]["n"]
         out.append({"id": d.id, "many": d.many, "kind": d.kind, "count": n, "countries": c,
                     "size": d.size.label if d.size else None, "category": d.category[1] if d.category else None,

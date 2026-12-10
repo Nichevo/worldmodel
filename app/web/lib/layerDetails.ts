@@ -5,7 +5,7 @@ import { MAP_LAYERS, mapLayersHref } from "@/lib/workspace";
 
 export type LayerSize = { label: string; unit: string; decimals: number; total: "sum" | "mean" | "max" };
 export type LayerInfo = {
-  id: string; one: string; many: string; kind: "stored" | "lines" | "trees" | "live" | "events"; note: string;
+  id: string; one: string; many: string; kind: "stored" | "lines" | "shapes" | "trees" | "live" | "events"; note: string;
   name: string | null; description: string | null; source: string | null; vintage: string | null;
   by_country: boolean; country_from: string; size: LayerSize | null; category: string | null;
   fields: { key: string; label: string }[];

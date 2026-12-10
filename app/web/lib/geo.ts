@@ -1,13 +1,81 @@
-// Country shapes, fetched once and shared by every map on the page.
+// Country shapes, fetched once and shared by every map on the page. The app ships Natural Earth's
+// outlines (public/geo); with Settings > Map detail "Borders as seen by" set to a country, the API's
+// copy of that country's view is used instead once a refresh has loaded it. Small islands Natural
+// Earth leaves out of the country outlines (Natural Earth extras) are added to their nearest country,
+// so they take its colour and its clicks.
 
-let shapes: Promise<GeoJSON.FeatureCollection> | null = null;
+import { get } from "@/lib/api";
 
-export function countryShapes(): Promise<GeoJSON.FeatureCollection> {
+type FC = GeoJSON.FeatureCollection;
+let shapes: Promise<FC> | null = null;
+let fine: Promise<FC> | null = null;
+let extras: Promise<{ view: string; islands: boolean }> | null = null;
+
+function staticShapes(file: string): Promise<FC> {
+  return fetch(file).then((r) => {
+    if (!r.ok) throw new Error(`country shapes: ${r.status}`);
+    return r.json();
+  });
+}
+
+// What the settings ask for (read once per page).
+function wanted(): Promise<{ view: string; islands: boolean }> {
+  extras ??= get<{ settings: { map_worldview?: string; natural_earth_fetch?: boolean } }>("/settings")
+    .then((r) => ({ view: r.settings.natural_earth_fetch === false ? "default" : r.settings.map_worldview || "default",
+      islands: r.settings.natural_earth_fetch !== false }))
+    .catch(() => ({ view: "default", islands: false }));
+  return extras;
+}
+
+async function viewShapes(detail: "coarse" | "fine", view: string): Promise<FC | null> {
+  if (view === "default") return null;
+  try {
+    const fc = await get<FC & { view?: string | null }>("/map/country-shapes", { detail });
+    return fc.view === view && fc.features.length ? fc : null;
+  } catch {
+    return null;
+  }
+}
+
+let islands: Promise<GeoJSON.Feature[]> | null = null;
+function smallIslands(): Promise<GeoJSON.Feature[]> {
+  islands ??= get<FC>("/geo/ne_islands", { zoom: 6 }).then((fc) => fc.features ?? []).catch(() => []);
+  return islands;
+}
+
+// The shapes with each small island added to its country's MultiPolygon (islands with no country nearby are left out).
+export function withIslands(fc: FC, extra: GeoJSON.Feature[]): FC {
+  if (!extra.length) return fc;
+  const by = new Map<string, number[][][][]>();
+  for (const f of extra) {
+    const iso = (f.properties as { iso3?: string | null } | null)?.iso3;
+    const g = f.geometry;
+    if (!iso || !g) continue;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    by.set(iso, [...(by.get(iso) ?? []), ...(polys as number[][][][])]);
+  }
+  return {
+    ...fc,
+    features: fc.features.map((f) => {
+      const iso = (f.properties as { iso3?: string } | null)?.iso3;
+      const add = iso ? by.get(iso) : undefined;
+      const g = f.geometry;
+      if (!add || !g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) return f;
+      const mine = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+      return { ...f, geometry: { type: "MultiPolygon", coordinates: [...mine, ...add] } as GeoJSON.MultiPolygon };
+    }),
+  };
+}
+
+async function build(detail: "coarse" | "fine"): Promise<FC> {
+  const want = await wanted();
+  const base = (await viewShapes(detail, want.view)) ?? await staticShapes(detail === "fine" ? "/geo/countries_fine.json" : "/geo/countries.json");
+  return want.islands ? withIslands(base, await smallIslands()) : base;
+}
+
+export function countryShapes(): Promise<FC> {
   if (!shapes) {
-    shapes = fetch("/geo/countries.json").then((r) => {
-      if (!r.ok) throw new Error(`country shapes: ${r.status}`);
-      return r.json();
-    });
+    shapes = build("coarse");
     shapes.catch(() => { shapes = null; });
   }
   return shapes;
@@ -15,16 +83,18 @@ export function countryShapes(): Promise<GeoJSON.FeatureCollection> {
 
 // Finer outlines (Natural Earth 1:10m, about 5 MB) for a zoomed-in world map; fetched the
 // first time one is needed, then shared by every map on the page.
-let fine: Promise<GeoJSON.FeatureCollection> | null = null;
-export function countryShapesFine(): Promise<GeoJSON.FeatureCollection> {
+export function countryShapesFine(): Promise<FC> {
   if (!fine) {
-    fine = fetch("/geo/countries_fine.json").then((r) => {
-      if (!r.ok) throw new Error(`fine country shapes: ${r.status}`);
-      return r.json();
-    });
+    fine = build("fine");
     fine.catch(() => { fine = null; });
   }
   return fine;
+}
+
+// After Borders as seen by changes: maps opened from now on read the shapes again.
+export function resetCountryShapes(): void {
+  shapes = fine = extras = null;
+  centres = null;
 }
 
 // A point inside each country to draw trade routes from: the centre of its largest

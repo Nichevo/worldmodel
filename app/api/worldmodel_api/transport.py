@@ -58,6 +58,21 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "timezones": ("Time zones", [(99, 1)], 1000),  # every zone (about 300), simplified to the zoom
     # people in squares: 1° for the world, 0.25° from a region's zoom, 0.1° closer in (only the one grid for a zoom)
     "pop_grid": ("Population grid", [(3, 1), (5.5, 2), (99, 3)], 12000),
+    # Natural Earth extras (connector natural_earth). Rank 1 shows on the world map, 4 only close in
+    # (from Natural Earth's own zoom levels); roads: 1 main highways, 2 other highways, 3 the rest.
+    "ne_disputed": ("Disputed areas", [(99, 1)], 500),
+    "ne_subunits": ("Parts of countries", [(3, 1), (4.5, 2), (6, 3), (99, 4)], 800),
+    "ne_lat_lines": ("Lines of latitude", [(99, 1)], 20),
+    "ne_land_names": ("Land names", [(3, 1), (4.5, 2), (6, 3), (99, 4)], 1500),
+    "ne_sea_names": ("Sea names", [(3, 1), (4.5, 2), (6, 3), (99, 4)], 600),
+    "ne_peaks": ("Peaks", [(3, 1), (4.5, 2), (6, 3), (99, 4)], 1000),
+    "ne_lakes": ("Lakes and reservoirs", [(3, 1), (4.5, 2), (6, 3), (99, 4)], 2000),
+    "ne_ice": ("Glaciers and ice shelves", [(3, 1), (4.5, 2), (6, 3), (99, 4)], 2500),
+    "ne_reefs": ("Reefs", [(4.5, 2), (6, 3), (99, 4)], 1500),
+    "ne_playas": ("Dry salt lakes", [(99, 4)], 200),
+    "ne_roads": ("Main roads", [(3.5, 1), (5, 2), (99, 3)], 8000),
+    "ne_ferries": ("Ferry routes", [(99, 1)], 400),
+    "ne_islands": ("Small islands", [(99, 1)], 4000),
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {
@@ -70,6 +85,10 @@ NOT_LOADED = {
     "undersea_features": "none loaded yet: a refresh reads the GEBCO gazetteer of undersea feature names (about 2 MB; Settings > Transport, tourism and networks)",
     "power_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over about four monthly refreshes)",
 }
+for _id in ("ne_disputed", "ne_subunits", "ne_lat_lines", "ne_land_names", "ne_sea_names", "ne_peaks", "ne_lakes", "ne_ice",
+            "ne_reefs", "ne_playas", "ne_roads", "ne_ferries", "ne_islands"):
+    NOT_LOADED[_id] = ("none loaded yet: a refresh downloads Natural Earth's extra map sets (about 85 MB; "
+                       "Settings > Transport, tourism and networks, 'Natural Earth extras')")
 COVID = {"kind": "band", "title": "COVID-19 border closures", "start_date": "2020-03-01", "end_date": "2022-06-30"}
 
 
@@ -99,6 +118,14 @@ def _iso(d) -> str | None:
     return d.isoformat() if d else None
 
 
+def _roads_all() -> bool:
+    from worldmodel_contract import local
+    try:
+        return local.load_settings().get("roads_world") == "all"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 # ----------------------------------------------------------------------------- geo_features by window
 def _spans(west: float, east: float) -> list[tuple[float, float]]:
     if east - west >= 360:
@@ -107,7 +134,7 @@ def _spans(west: float, east: float) -> list[tuple[float, float]]:
     return [(w, e)] if w <= e else [(w, 180.0), (-180.0, e)]
 
 
-SIMPLIFY = {"rivers", "timezones"}
+SIMPLIFY = {"rivers", "timezones", "ne_roads", "ne_lakes", "ne_ice", "ne_subunits", "ne_disputed", "ne_reefs"}
 
 
 def simplified(geom: dict, tol: float) -> dict:
@@ -149,6 +176,8 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
                 "note": NOT_LOADED.get(layer, "none loaded yet: a refresh fetches it")}
     _, by_zoom, limit = GEO_LAYERS[layer]
     max_rank = next(r for z, r in by_zoom if zoom < z)
+    if layer == "ne_roads" and _roads_all():  # Settings: every road at every zoom
+        max_rank = 3
     spans = _spans(west, east)
     where = " OR ".join("(east >= ? AND west <= ?)" for _ in spans)
     extra, params = "", [layer] + [v for sp in spans for v in sp] + [south, north, max_rank]
@@ -178,13 +207,34 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
         elif layer == "urban_centres":
             props = {k: props.get(k) for k in ("people", "growth", "now", "first", "lat", "lon")}
         geom = _zone_shape(r["feature_id"], r["geojson"], tol) if layer == "timezones" else simplified(json.loads(r["geojson"]), tol)
-        feats.append({"type": "Feature", "geometry": geom,
-                      "properties": {"id": r["feature_id"], "name": r["name"], "rank": r["rank"], "layer": layer,
-                                     "countries": r["countries"] or "", **props}})
+        label = props.pop("label", None) if layer.startswith("ne_") else None
+        base = {"id": r["feature_id"], "name": r["name"], "rank": r["rank"], "layer": layer, "countries": r["countries"] or "", **props}
+        feats.append({"type": "Feature", "geometry": geom, "properties": base})
+        if label and r["name"]:  # Natural Earth areas: their name at a point inside (the map draws it beside the area)
+            feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": label}, "properties": {**base, "at_label": True}})
     out: dict = {"type": "FeatureCollection", "features": feats}
     if not feats and not q("SELECT 1 FROM geo_features WHERE layer_id = ? LIMIT 1", [layer]):
         out.update(loaded=False, note=NOT_LOADED.get(layer, "none loaded yet: a refresh fetches it"))
     return out
+
+
+def country_view(q: Q, detail: str = "coarse") -> dict:
+    """Every country's outline as the country picked in Settings > Map draws the borders (Natural
+    Earth's worldviews), shaped like the app's own countries.json: {view, type, features}. Empty
+    (view None) when none is loaded yet, so the app keeps its own outlines."""
+    empty = {"type": "FeatureCollection", "features": [], "view": None}
+    if not _has(q, "geo_features"):
+        return empty
+    got = q("""SELECT props, name, geojson FROM geo_features WHERE layer_id = 'ne_worldview'
+               AND json_extract_string(props, '$.detail') = ?""", ["fine" if detail == "fine" else "coarse"])
+    if not got:
+        return empty
+    feats, view = [], None
+    for r in got:
+        p = json.loads(r["props"] or "{}")
+        view = view or p.get("view")
+        feats.append({"type": "Feature", "properties": {"iso3": p.get("iso3"), "name": r["name"]}, "geometry": json.loads(r["geojson"])})
+    return {"type": "FeatureCollection", "features": feats, "view": view}
 
 
 # Towns and cities of 15,000 people or more (GeoNames, the cities table) for the map: the biggest in view,

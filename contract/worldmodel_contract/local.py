@@ -186,6 +186,7 @@ SETTINGS: dict[str, object] = {
     "tourism_fetch": True,               # UNESCO World Heritage sites
     "rivers_fetch": True,                # HydroRIVERS rivers and HydroBASINS basins (about 700 MB once, roughly 300 MB kept)
     "railways_fetch": True,              # Natural Earth railways (about 40 MB once a year)
+    "natural_earth_fetch": True,         # Natural Earth extras: names, peaks, lakes, ice, roads, ferries, disputed areas... (about 85 MB once a year)
     "rail_freight_fetch": True,          # Australia's freight trains by rail segment (NFDH, about 15 MB every three months)
     "us_fetch": True,                    # US states and counties: Census, BEA, FRED, BLS, FHFA, MIT, County Health Rankings, EIA
     "cables_fetch": True,                # TeleGeography undersea cables (each cable's details read a few at a time)
@@ -300,6 +301,8 @@ SETTINGS: dict[str, object] = {
     "spot_change_from": 2017,            # Land change layer: the first year
     "spot_change_to": 2025,              # Land change layer: the last year (a change must also hold the year before it)
     "sea_floor_style": "colour",         # Sea floor depth layer: "colour" (GEBCO's colours by depth) or "grey" (shading only)
+    "map_worldview": "default",          # Country borders as Natural Earth draws them ("default": who controls the ground) or as a country does ("chn", "ind"...)
+    "roads_world": "major",              # Main roads layer at world zoom: "major" highways only, or "all" (slower to pan)
     "spot_water_show": "changes",        # Water layer: "changes" (only water gained, lost or changed) or "all" (also water that stayed)
     "spot_ask_model": "",                # Ask the picture: a model that can see pictures; "" = your biggest one
     "spot_scan_model": "",               # Area scans: "" = your smallest (fastest) model that can see pictures
@@ -477,7 +480,9 @@ CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "
            "map_key": ("card", "below"),
            "map_style_default": ("light", "deep", "signal"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
-           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
+           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "roads_world": ("major", "all"),
+           "map_worldview": ("default", "arg", "bdg", "bra", "chn", "deu", "egy", "esp", "fra", "gbr", "grc", "idn", "ind", "iso", "isr", "ita", "jpn",
+                             "kor", "mar", "nep", "nld", "pak", "pol", "prt", "pse", "rus", "sau", "swe", "tur", "twn", "ukr", "usa", "vnm"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
            "start_page": ("briefing_after_refresh", "briefing", "map"), "map_window": ("7d", "30d", "90d", "1y"),

@@ -617,6 +617,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: true, why: "", source: "CShapes 2.0 (ETH Zurich, GIGA; CC BY-NC-SA), about 26 MB once a year (a refresh loads it)" };
     if (m.id === "sea_ice") return s.sea_ice_map_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
       : { ok: true, why: "", source: "NSIDC Sea Ice Index monthly outlines (a refresh loads them: about 2,300 small files the first time, then two a month)" };
+    if (m.id.startsWith("ne_")) return s.natural_earth_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks (Natural Earth extras)", source: "" }
+      : { ok: true, why: "", source: "Natural Earth, about 1:10 million (a refresh loads it, about 85 MB once a year)" };
     if (m.id === "arctic_routes") return { ok: true, why: "", source: "Typed into the app from the routes' official descriptions (no download)" };
     if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
     if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
