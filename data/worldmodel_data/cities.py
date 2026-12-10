@@ -21,6 +21,7 @@ from collections import defaultdict
 import duckdb
 from worldmodel_contract.cities import norm_name
 from worldmodel_contract.geo import km
+from worldmodel_data.rows import insert_rows
 
 MATCH_KM = 60
 NEAR_KM = 25
@@ -74,7 +75,7 @@ def compute(con: duckdb.DuckDBPyConnection) -> tuple[int, int, int, list[str]]:
 
     con.execute("CREATE TEMP TABLE city_match (city_name VARCHAR, country_id VARCHAR, lat DOUBLE, lon DOUBLE, city_id VARCHAR)")
     if found:
-        con.executemany("INSERT INTO city_match VALUES (?, ?, ?, ?, ?)", [(*k, v) for k, v in found.items()])
+        insert_rows(con, "city_match", [(*k, v) for k, v in found.items()])
     con.execute("""INSERT INTO city_series
         SELECT m.city_id, v.indicator_id, v.period_start, v.source_id, v.vintage, v.value, v.status, v.city_name
         FROM src.raw_city_values v JOIN city_match m
@@ -151,5 +152,5 @@ def compute_places(con: duckdb.DuckDBPyConnection) -> tuple[int, int]:
                 else f.get("riders") or (f.get("length_km") or 0) * 1e6 or None)
         out.append((f"{src}:{kind}:{key}", kind, sub, name, country, city, city_name, lat, lon, founded, url,
                     json.dumps(f), size, src, vintage))
-    con.executemany(f"INSERT INTO places VALUES ({', '.join('?' * 15)})", out)
+    insert_rows(con, "places", out)
     return len(out), matched

@@ -58,6 +58,25 @@ def refresh_log():
     return local.read_refresh_log()
 
 
+@api.get("/builds")
+def builds_list():
+    """The builds kept on disk (newest first) with their step times, and step times of past builds."""
+    from worldmodel_api import builds
+
+    return builds.listing()
+
+
+@api.post("/builds/{build_id}/use")
+def builds_use(build_id: str):
+    """Go back to a kept build: the app reads it from now until the next build is made."""
+    from worldmodel_api import builds
+
+    try:
+        return builds.use(build_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 @api.get("/manual-files")
 def manual_files():
     """Files you save by hand: each source that needs one always (by_hand) or when its site

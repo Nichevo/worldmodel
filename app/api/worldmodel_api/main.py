@@ -120,6 +120,12 @@ async def lifespan(_app: FastAPI):
         forecast_scores.start(rows, core._build_id, _wh_version, userdata.settings)
     except Exception:  # noqa: BLE001 - the Scores tab says what is wrong
         pass
+    try:  # the slowest pages worked out once after each new build (Settings > Looking after the data)
+        from worldmodel_api import userdata, warmup
+
+        warmup.start(app, core._build_id, userdata.settings)
+    except Exception:  # noqa: BLE001 - pages are then worked out on their first visit, as before
+        pass
     try:  # early warning signs saved per country and day (Settings > Forecasts)
         from worldmodel_api import signals
 

@@ -1324,6 +1324,9 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
       <Toggle k="build_reuse" label="Reuse what has not changed"
         hint="A refresh that brought in nothing new leaves the warehouse as it is instead of building it again, and a build reuses the slow steps whose inputs are the same as last time (the hospital merge, each map layer's dots by country, port pressure). Off: every refresh rebuilds everything from scratch, which takes longer but nothing else changes. Run worldmodel-data build --force to rebuild once."
         on={s.build_reuse} set={(v) => save({ build_reuse: v })} />
+      <Toggle k="warm_after_build" label="Warm slow pages after a build"
+        hint="A minute after a new build appears, the app works out the answers behind its slowest pages (Briefing, Discover, Scorecard, Coming up, Port watch, City stress, Connections, Sectors, the economy grid) so they open at once. Off: each is worked out the first time you open it after a build, which can take several seconds."
+        on={s.warm_after_build} set={(v) => save({ warm_after_build: v })} />
       <h3>Scheduled refresh</h3>
       <Toggle k="schedule_on" label="Refresh by itself"
         hint={u?.schedule.available === false ? "Only on Windows: a Windows scheduled task runs refresh.bat." :

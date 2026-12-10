@@ -1,4 +1,4 @@
-// Smoke test of the running app in a real browser: every page, and the map with every layer on
+// Smoke test of the running app in a real browser: every page and every tab of it, and the map with every layer on
 // (a few at a time), failing on any page error, React hydration warning or MapLibre style error.
 // Catches what the type check and unit tests can't: a layer whose paint is not valid MapLibre,
 // a layer style removed by mistake, a page that throws once its data arrives.
@@ -18,6 +18,7 @@ const { chromium } = require("playwright");
 const BASE = (process.argv[2] || process.env.SMOKE_BASE || "http://localhost:3030").replace(/\/$/, "");
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WAIT = +(process.env.SMOKE_WAIT_MS || 6000);
+const TAB_WAIT = +(process.env.SMOKE_TAB_WAIT_MS || 3000);
 
 // Every map layer letter, from the list the app itself uses.
 const workspace = readFileSync(join(WEB, "lib", "workspace.ts"), "utf8");
@@ -33,6 +34,16 @@ for (let i = 0; i < letters.length; i += GROUP) {
 const pages = readdirSync(join(WEB, "app")).filter((d) => !d.startsWith("[") && !d.startsWith("_") && d !== "api"
   && statSync(join(WEB, "app", d)).isDirectory() && readdirSync(join(WEB, "app", d)).some((f) => /^page\.(t|j)sx?$/.test(f)));
 const pageUrls = [...pages.map((p) => ({ url: `/${p}`, what: `page /${p}` })), { url: "/entity/NZL", what: "page /entity/NZL" }];
+// Every tab of those pages too (?tab=<key>, the keys found as `tab === "<key>"` in the page's code):
+// most of a page's parts only draw on their own tab.
+const tabUrls = [];
+for (const p of pages) {
+  const code = readFileSync(join(WEB, "app", p, readdirSync(join(WEB, "app", p)).find((f) => /^page\.(t|j)sx?$/.test(f))), "utf8");
+  if (!/get\("tab"\)/.test(code)) continue;
+  for (const key of new Set([...code.matchAll(/tab === "([a-z0-9_-]+)"/g)].map((m) => m[1]))) {
+    tabUrls.push({ url: `/${p}?tab=${key}`, what: `page /${p} tab ${key}`, wait: TAB_WAIT });
+  }
+}
 
 const IGNORE = [
   /Failed to load resource/i, // outside services and 404s the page handles
@@ -46,7 +57,7 @@ const BAD = (text) => !IGNORE.some((re) => re.test(text));
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
 const failures = [];
-for (const { url, what } of [...mapUrls, ...pageUrls]) {
+for (const { url, what, wait } of [...mapUrls, ...pageUrls, ...tabUrls]) {
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(`page error: ${e.message}`));
@@ -54,7 +65,7 @@ for (const { url, what } of [...mapUrls, ...pageUrls]) {
   try {
     const r = await page.goto(BASE + url, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (!r || r.status() >= 500) errs.push(`HTTP ${r ? r.status() : "no answer"}`);
-    await page.waitForTimeout(WAIT);
+    await page.waitForTimeout(wait ?? WAIT);
   } catch (e) {
     errs.push(`could not open: ${e.message.split("\n")[0]}`);
   }

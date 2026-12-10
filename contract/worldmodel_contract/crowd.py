@@ -116,9 +116,39 @@ AMBIGUOUS = {
 _US_STATE_CONTEXT = re.compile(r"senate|governor|primary|atlanta|county|state house|house race", re.I)
 
 
+class _Terms(list):
+    """The (entity_id, pattern) pairs, plus one finder over every name: match_countries runs it once to
+    see which countries a title could name, then only their patterns. The crowd step checks ~90,000
+    titles against ~250 countries, which took minutes with every pattern on every title."""
+    finder: re.Pattern | None = None
+    could_be: dict[str, set[str]] = {}  # a name found -> the countries it (or a name it starts with) belongs to
+
+
+def _trie(words: list[str]) -> str:
+    """One pattern for many words with shared beginnings merged (a regex alternation of a thousand names
+    is slow: every name is tried at every position). Longer words win where one starts another."""
+    tree: dict = {}
+    for w in words:
+        node = tree
+        for ch in w:
+            node = node.setdefault(ch, {})
+        node[""] = {}
+
+    def walk(node: dict) -> str:
+        end = "" in node
+        alts = [re.escape(ch) + walk(sub) for ch, sub in sorted(node.items()) if ch]
+        if not alts:
+            return ""
+        body = alts[0] if len(alts) == 1 else "(?:" + "|".join(alts) + ")"
+        return f"(?:{body})?" if end else body
+
+    return walk(tree)
+
+
 def build_terms(entities: list[tuple[str, str, str, str]]) -> list[tuple[str, re.Pattern]]:
     """Country entities (entity_id, name, short_name, synonyms with |) to (entity_id, pattern) pairs."""
-    out = []
+    out = _Terms()
+    by_word: dict[str, set[str]] = {}
     for ent, name, short, syn in entities:
         words = {w.strip() for w in [name or "", short or "", *(syn or "").split("|"), *DEMONYMS.get(ent, [])] if w and len(w.strip()) > 1}
         words = {w for w in words if not (w.isupper() and len(w) <= 3 and ent not in DEMONYMS)}  # bare codes only where listed
@@ -127,6 +157,14 @@ def build_terms(entities: list[tuple[str, str, str, str]]) -> list[tuple[str, re
         alts = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
         # Short upper-case names (US, UK, NZ) only as whole upper-case words
         out.append((ent, re.compile(rf"(?<![\w.])(?:{alts})(?![\w])")))
+        for w in words:
+            by_word.setdefault(w, set()).add(ent)
+    if by_word:
+        names = sorted(by_word, key=len, reverse=True)
+        # A look-ahead finds a name at every position, even inside or overlapping another; at one
+        # position it gives the longest, so the countries of every shorter name it starts with are added.
+        out.finder = re.compile("(?=(" + _trie(names) + "))")
+        out.could_be = {w: set().union(*(by_word[v] for v in by_word if w.startswith(v))) for w in names}
     return out
 
 
@@ -135,6 +173,14 @@ def match_countries(text: str, terms: list[tuple[str, re.Pattern]], limit: int =
     if not text:
         return []
     found = []
+    finder = getattr(terms, "finder", None)
+    if finder is not None:
+        maybe: set[str] = set()
+        for m in finder.finditer(text):
+            maybe |= terms.could_be.get(m.group(1), set())
+        if not maybe:
+            return []
+        terms = [t for t in terms if t[0] in maybe]
     for ent, pat in terms:
         m = pat.search(text)
         if not m:

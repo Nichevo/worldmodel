@@ -577,6 +577,7 @@ export type Settings = {
   sources_off: string; // comma-separated sources switched off: never fetched, never on the To do list
   refresh_alongside: boolean; // slow sites of their own fetched in a second lane during a refresh
   build_reuse: boolean; // skip a rebuild when nothing new came in; reuse unchanged build steps
+  warm_after_build: boolean; // the slowest pages worked out once after each new build
   schedule_on: boolean;
   schedule_often: "weekly" | "daily";
   schedule_day: string;
@@ -1079,6 +1080,16 @@ export async function askStream(body: Record<string, unknown>, onEvent: (e: AskE
     }
   }
   if (buf.trim()) onEvent(JSON.parse(buf) as AskEvent);
+}
+
+export interface BuildRow {
+  build_id: string; file: string; made: string | null; status: "live" | "kept" | "failed";
+  seconds: number | null; steps: Record<string, number> | null; dbt_slowest: [string, number][];
+  schema_version: string | null; usable: boolean; why_not: string | null; size: number; report: string | null;
+}
+export interface BuildList {
+  live: string | null; newest: string | null; went_back: boolean; builds: BuildRow[];
+  history: { build_id: string; made: string | null; seconds: number; steps: Record<string, number>; status: string }[];
 }
 
 export async function send<T>(method: "PUT" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
@@ -2021,6 +2032,8 @@ export const api = {
   expiring: (all = false) => get<{ warn_days: number; items: Expiring[] }>("/storage/expiring", { all: all ? "true" : undefined }),
   keepAsIs: (key: string) => send<{ warn_days: number; items: Expiring[] }>("POST", `/storage/expiring/${encodeURIComponent(key)}/keep`),
   refreshLog: () => get<RefreshRun[]>("/refresh-log"),
+  builds: () => get<BuildList>("/builds"),
+  useBuild: (id: string) => send<BuildList>("POST", `/builds/${encodeURIComponent(id)}/use`),
   problems: () => get<Problem[]>("/problems"),
   acceptShrink: (source_id: string) =>
     send<{ source_id: string; vintage: string; at: string }>("POST", `/problems/accept-shrink/${encodeURIComponent(source_id)}`),

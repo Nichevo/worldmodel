@@ -2720,3 +2720,14 @@ td.sure-greyed { opacity: 0.35; }
 .cb-callout { position: absolute; top: -1px; white-space: nowrap; color: var(--surface); font-weight: 700; font-size: 0.82rem; padding: 1px 8px; border-radius: 3px; margin: 0 6px; }
 .cb-name a { color: inherit; text-decoration: none; }
 .cb-name a:hover { text-decoration: underline; }
+
+/* Data > Builds: kept builds with a bar of step times each */
+.builds { margin-top: 8px; }
+.build-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2.6fr) auto; gap: 6px 16px; align-items: center;
+  padding: 10px 0; border-top: 1px solid var(--border); }
+.build-row:first-child { border-top: 0; }
+.steps-bar { display: flex; height: 18px; border-radius: 4px; overflow: hidden; background: var(--surface-2); margin-bottom: 3px; }
+.steps-bar i { display: block; height: 100%; }
+.confirm { margin-top: 10px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; }
+.confirm p { margin: 4px 0 8px; }
+@media (max-width: 700px) { .build-row { grid-template-columns: minmax(0, 1fr); } }

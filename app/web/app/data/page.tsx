@@ -12,6 +12,7 @@ import { RefreshHistoryCard, StorageCard } from "@/components/RefreshHistory";
 import { api, type AddressCheck, type Dataset, type Meta, type Source } from "@/lib/api";
 import Link from "next/link";
 import { InboxCard, JobPanel, SourceHealthCard, useJob } from "@/components/Upkeep";
+import { BuildsCard } from "@/components/Builds";
 
 type Check = { check_id: string; kind: string; status: string; detail: string };
 type Status = { label: string; tone: "ok" | "warn" | "off"; note: string };
@@ -96,6 +97,7 @@ export default function DataPage() {
       <p className="small" style={{ margin: 0 }}>What needs you is gathered on the <Link href="/todo">To do</Link> page.
         Something not working? <Link href="/selfcheck">Run a self check</Link> of every page, map layer, API call and collector.</p>
       <JobPanel job={job} />
+      <BuildsCard />
       <SourceHealthCard start={start} busy={!!job?.running} />
       <InboxCard start={() => start("inbox")} busy={!!job?.running} />
       <ProblemsCard />

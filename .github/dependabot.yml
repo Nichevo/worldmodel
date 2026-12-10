@@ -1,0 +1,28 @@
+# Monthly check of the packages the app uses. Each kind comes as one grouped pull request
+# (Python, web, GitHub Actions); CI tests it, and you merge it or close it.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/contract", "/data", "/app/api", "/client"]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /app/web
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      web:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

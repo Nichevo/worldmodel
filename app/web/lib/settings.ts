@@ -303,6 +303,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sources_off: "",
   refresh_alongside: true,
   build_reuse: true,
+  warm_after_build: true,
   schedule_on: false,
   schedule_often: "weekly",
   schedule_day: "sun",

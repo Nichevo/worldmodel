@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import EChart from "@/components/EChart";
+import { BuildTimesChart } from "@/components/Builds";
 import { api, type RefreshRun, type Storage } from "@/lib/api";
 import { changesOption, healthOption, spaceOption } from "@/lib/charts";
 import { seriesVar } from "@/lib/colors";
@@ -148,6 +149,7 @@ export function RefreshHistoryCard() {
             <p className="caption"><span className="swatch-inline" style={{ background: seriesVar(0) }} /> passed
               <span className="swatch-inline" style={{ background: "var(--div-neg-3)", marginLeft: 10 }} /> failed (kept the last good build)</p>
           </div>
+          <BuildTimesChart />
         </div>
       )}
       {runs && runs.length > 0 && (

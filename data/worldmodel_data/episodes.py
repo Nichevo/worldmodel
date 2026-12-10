@@ -18,6 +18,7 @@ import duckdb
 import yaml
 
 from worldmodel_contract import catalogue
+from worldmodel_data.rows import insert_rows
 
 SOURCE = "worldmodel"
 
@@ -129,7 +130,7 @@ def compute(con: duckdb.DuckDBPyConnection) -> int:
     if rows:
         cols = ("event_id", "entity_id", "source_id", "vintage", "kind", "subkind", "title", "start_date", "end_date",
                 "precision", "size", "size_unit", "deaths", "affected", "damage_usd", "place", "url", "detail")
-        con.executemany(f"INSERT INTO events ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", rows)
+        insert_rows(con, "events", rows, cols)
     return len(rows)
 
 
