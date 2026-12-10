@@ -31,6 +31,15 @@ function amountText(v: number, unit: string, decimals: number): string {
   const body = a >= 1e4 ? compact(a).replace(/M$/, "m").replace(/B$/, "bn") : formatValue(a, unit, decimals).replace(/ (people|persons)$/, "");
   return `${sign(v)}${body}`;
 }
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// " (mostly Jul)": the end month most countries are compared at.
+function monthNote(rows: ChangeRow[]): string {
+  const n: Record<string, number> = {};
+  for (const r of rows) if (r.to_period) n[r.to_period.slice(5)] = (n[r.to_period.slice(5)] ?? 0) + 1;
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  return top ? ` (mostly ${MONTHS[+top[0] - 1]})` : "";
+}
+
 // Ticks for the axis: about five round steps across [lo, hi].
 function ticks(lo: number, hi: number): number[] {
   const span = hi - lo || 1;
@@ -81,10 +90,12 @@ export default function ChangeBars({ indicator, start, end, highlight, onChange 
     return [...rows, ...extra].sort((a, b) => val(b) - val(a));
   }, [got, sorted, show, each, q, highlight, groupKind, by]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Only years with figures (for monthly data, years with at least one month).
   const years = useMemo(() => {
+    if (got?.years?.length) return got.years;
     const first = ind.first_year ?? 1950, last = got?.last_year ?? ind.last_year ?? new Date().getFullYear();
     return Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  }, [ind.first_year, ind.last_year, got?.last_year]);
+  }, [ind.first_year, ind.last_year, got?.last_year, got?.years]);
 
   if (err) return <section className="card"><h3>Change between two years</h3><p className="error small">{err}</p></section>;
   const vs = list.map(val);
@@ -158,7 +169,12 @@ export default function ChangeBars({ indicator, start, end, highlight, onChange 
       <div className="small" style={{ marginBottom: 8, maxWidth: 420 }}>
         <PlacePicker value={among} onChange={setAmong} placeholder="Among all countries (type a group or country)" />
       </div>
-      {!got ? <p className="muted small">Loading…</p> : list.length === 0 ? <p className="muted small">No country has figures for both {got.start} and {got.end}.</p> : (
+      {!got ? <p className="muted small">Loading…</p> : list.length === 0 ? <p className="small">
+          No country has figures for both {got.start} and {got.end}
+          {years.length ? <> (figures run {years[0]} to {years[years.length - 1]})</> : null}.
+          {got.suggest && <> <button className="link" onClick={() => onChange({ start: got.suggest!.start, end: got.suggest!.end })}>
+            Use {got.suggest.start} to {got.suggest.end} instead</button> ({got.suggest.countries} {got.suggest.countries === 1 ? "country" : "countries"}).</>}
+        </p> : (
         <>
           {finding && <p className="finding">{finding}</p>}
           <div className="cb-plot">
@@ -179,7 +195,7 @@ export default function ChangeBars({ indicator, start, end, highlight, onChange 
               const fill = isPick ? (fixed ? `var(${fixed})` : "var(--cb-pick)") : isW ? "var(--ink)" : v >= 0 ? "var(--good)" : "var(--bad)";
               return (
                 <div key={r.entity_id} className={`cb-row${isW ? " world" : ""}${isPick ? " pick" : ""}${isGroup ? " group" : ""}`}
-                  title={`${r.name}: ${formatValue(r.from, ind.unit, ind.decimals)} in ${got.start}, ${formatValue(r.to, ind.unit, ind.decimals)} in ${got.end}${r.projected ? " (projected)" : ""}`}>
+                  title={`${r.name}: ${formatValue(r.from, ind.unit, ind.decimals)} in ${got.freq && got.freq !== "A" && r.from_period ? r.from_period : got.start}, ${formatValue(r.to, ind.unit, ind.decimals)} in ${got.freq && got.freq !== "A" && r.to_period ? r.to_period : got.end}${r.projected ? " (projected)" : ""}`}>
                   <span className="cb-name" style={isPick ? { color: fill } : fixed && !isW ? { color: `var(${fixed})`, fontWeight: 600 } : undefined}>
                     {isW || isGroup ? r.name : <Link href={`/entity/${r.entity_id}`}>{r.name}</Link>}
                   </span>
@@ -203,6 +219,7 @@ export default function ChangeBars({ indicator, start, end, highlight, onChange 
           <p className="caption">
             Bar = {by === "pct" ? "per cent change" : `change in ${ind.unit}`}, {got.start} to {got.end}; grey = {by === "pct" ? "change in number" : "per cent change"}.
             {projected ? ` Years after ${got.last_estimate_year} are projections.` : ""}
+            {got.freq && got.freq !== "A" ? ` ${got.freq === "Q" ? "Quarterly" : "Monthly"} figures: each country's latest ${got.freq === "Q" ? "quarter" : "month"} in ${got.end}${monthNote(list)} against the same ${got.freq === "Q" ? "quarter" : "month"} in ${got.start} (or its latest there).` : ""}
             {show === "ends" && !q && n > each * 2 + 6 ? ` Showing the ${each} biggest rises and falls of ${n} countries, plus Australia, New Zealand, the UK and the US.` : ""}
             {pick ? "" : ` ${highlight} has no figures for both years.`}
             {sources.length ? ` Source: ${sources.join("; ")}.` : ""}

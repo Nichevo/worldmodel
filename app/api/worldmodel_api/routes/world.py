@@ -1738,21 +1738,33 @@ def indicator_change(indicator_id: str, start: int | None = None, end: int | Non
     last_est = meta.get("last_estimate_year") or meta.get("last_year")
     last = meta.get("last_year") or last_est
     if last is None:
-        return {"indicator": indicator_id, "start": None, "end": None, "rows": [], "groups": [], "world": None}
+        return {"indicator": indicator_id, "start": None, "end": None, "rows": [], "groups": [], "world": None, "years": []}
     start = start or (last_est if last and last_est and last > last_est else (last_est or last) - 10)
     end = end or (min(last, start + 25) if last > last_est else last)
     if start == end:
         raise HTTPException(422, "pick two different years")
-    data = rows("""SELECT a.entity_id, coalesce(e.short_name, e.name) AS name, e.type, a.value AS a, b.value AS b,
-            b.status AS status, a.source_id
-        FROM series a JOIN series b ON b.entity_id = a.entity_id AND b.indicator_id = a.indicator_id
-            AND b.source_id = a.source_id AND b.breakdown = '' AND b.variant = 'central' AND year(b.period_start) = ?
-            AND b.freq = a.freq
-        JOIN entities e ON e.entity_id = a.entity_id
-        JOIN indicator_sources i ON i.indicator_id = a.indicator_id AND i.source_id = a.source_id
-        WHERE a.indicator_id = ? AND year(a.period_start) = ? AND a.breakdown = '' AND a.variant = 'central' AND a.freq = 'A'
-            AND e.type NOT IN ('subnational', 'historical_country')
-        QUALIFY row_number() OVER (PARTITION BY a.entity_id ORDER BY i.rank) = 1""", [end, indicator_id, start])
+    # Monthly and quarterly figures: the latest period in the end year against the same month or
+    # quarter in the start year (else the start year's latest). Yearly figures when there are any.
+    freqs = rows("""SELECT freq, count(*) AS n FROM series WHERE indicator_id = ? AND breakdown = '' AND variant = 'central'
+        GROUP BY 1 ORDER BY (freq = 'A') DESC, n DESC""", [indicator_id])
+    freq = freqs[0]["freq"] if freqs else "A"
+    years = [r["y"] for r in rows("""SELECT DISTINCT year(s.period_start) AS y FROM series s
+        JOIN entities e ON e.entity_id = s.entity_id AND e.type = 'country'
+        WHERE s.indicator_id = ? AND s.freq = ? AND s.breakdown = '' AND s.variant = 'central' ORDER BY 1""", [indicator_id, freq])]
+    data = rows("""WITH s AS (SELECT entity_id, source_id, period_start, value, status FROM series
+            WHERE indicator_id = ? AND freq = ? AND breakdown = '' AND variant = 'central'),
+        b AS (SELECT * FROM s WHERE year(period_start) = ?
+            QUALIFY row_number() OVER (PARTITION BY entity_id, source_id ORDER BY period_start DESC) = 1),
+        a AS (SELECT * FROM s WHERE year(period_start) = ?)
+        SELECT b.entity_id, coalesce(e.short_name, e.name) AS name, e.type, a.value AS a, b.value AS b,
+            b.status AS status, b.source_id, strftime(a.period_start, '%Y-%m') AS from_period, strftime(b.period_start, '%Y-%m') AS to_period
+        FROM b JOIN a ON a.entity_id = b.entity_id AND a.source_id = b.source_id
+        JOIN entities e ON e.entity_id = b.entity_id
+        JOIN indicator_sources i ON i.indicator_id = ? AND i.source_id = b.source_id
+        WHERE e.type NOT IN ('subnational', 'historical_country')
+        QUALIFY row_number() OVER (PARTITION BY b.entity_id ORDER BY i.rank,
+            (month(a.period_start) = month(b.period_start)) DESC, a.period_start DESC) = 1""",
+                [indicator_id, freq, end, start, indicator_id])
     size_ok = set(split(keep)) if keep else None
     keep: set[str] | None = None
     if among:
@@ -1782,8 +1794,30 @@ def indicator_change(indicator_id: str, start: int | None = None, end: int | Non
     out.sort(key=key)
     groups.sort(key=key)
     return {"indicator": indicator_id, "start": start, "end": end, "last_estimate_year": last_est, "last_year": last,
+            "freq": freq, "years": years, "suggest": None if data else _change_suggest(indicator_id, freq, years, start, end),
             "rows": out, "groups": groups, "world": world,
             "growing": sum(1 for r in out if r["change"] > 0), "shrinking": sum(1 for r in out if r["change"] < 0)}
+
+
+def _change_suggest(indicator_id: str, freq: str, years: list[int], start: int, end: int) -> dict | None:
+    """When no country has figures in both years asked for: the nearest pair that has some, keeping
+    the gap between them where it can (else the widest pair), with how many countries share it."""
+    if len(years) < 2:
+        return None
+    per = {r["y"]: set(r["ids"]) for r in rows("""SELECT year(period_start) AS y, list(DISTINCT entity_id) AS ids FROM series
+        WHERE indicator_id = ? AND freq = ? AND breakdown = '' AND variant = 'central' GROUP BY 1""", [indicator_id, freq])}
+    best = None
+    for a in years:
+        for b in years:
+            if (b - a) * (end - start) <= 0:
+                continue
+            n = len(per.get(a, set()) & per.get(b, set()))
+            if n == 0:
+                continue
+            cost = abs(a - start) + abs(b - end)
+            if best is None or (cost, -n) < (best[0], -best[3]):
+                best = (cost, a, b, n)
+    return {"start": best[1], "end": best[2], "countries": best[3]} if best else None
 
 
 def _ranking_continents() -> dict[str, str]:
