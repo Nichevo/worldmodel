@@ -9,6 +9,8 @@ import re
 
 import duckdb
 
+from worldmodel_data.rows import insert_rows
+
 DDL = {
     "geo_features": ("layer_id VARCHAR, feature_id VARCHAR, name VARCHAR, rank INTEGER, props VARCHAR, countries VARCHAR, "
                      "west DOUBLE, south DOUBLE, east DOUBLE, north DOUBLE, geojson VARCHAR, source_id VARCHAR, vintage VARCHAR"),
@@ -140,7 +142,7 @@ def _port_goods(con: duckdb.DuckDBPyConnection) -> None:
         pid = match_port(name, ports.get(iso or "", [])) if kind == "sea" else None
         rows.append((code, pid, kind))
     if rows:
-        con.executemany("INSERT INTO pg_match VALUES (?, ?, ?)", rows)
+        insert_rows(con, "pg_match", rows)
     con.execute(f"""INSERT INTO port_goods
         SELECT g.port_code, any_value(g.port) OVER (PARTITION BY g.port_code), m.port_id, m.kind, c.entity_id, g.period,
                g.freq, g.direction, g.goods, g.goods_name, coalesce(pc.entity_id, ''), g.tonnes, g.value, g.currency,

@@ -397,6 +397,18 @@ WANT = {"2t": ("temp", lambda a: a - 273.15),
         "shts": ("swell", lambda a: a), "mpts": ("swell_period", lambda a: a), "swdir": ("swell_from", lambda a: a)}
 
 
+def _messages(data: bytes):
+    """The GRIB messages in a file's bytes (edition 1 or 2), each as its own bytes."""
+    i = data.find(b"GRIB")
+    while i >= 0 and i + 16 <= len(data):
+        edition = data[i + 7]
+        n = int.from_bytes(data[i + 8:i + 16], "big") if edition == 2 else int.from_bytes(data[i + 4:i + 7], "big")
+        if n < 16 or i + n > len(data):
+            raise ValueError(f"GRIB message at byte {i} is cut off ({n} bytes said, {len(data) - i} there)")
+        yield data[i:i + n]
+        i = data.find(b"GRIB", i + n)
+
+
 def decode(path: Path) -> dict:
     """A GRIB2 file -> {"lat0", "dlat", "lon0", "dlon", "fields": {name: 2-D float32, north row first}}.
     Instant values are preferred over averages (step 0 has no rain or cloud: those are left out)."""
@@ -404,39 +416,36 @@ def decode(path: Path) -> dict:
     fields: dict[str, np.ndarray] = {}
     kinds: dict[str, str] = {}
     grid: dict = {}
-    with open(path, "rb") as fh:
-        while True:
-            h = eccodes.codes_grib_new_from_file(fh)
-            if h is None:
-                break
-            try:
-                key = eccodes.codes_get(h, "shortName")
-                if key not in WANT:
-                    continue
-                if key in ("shts", "mpts", "swdir") and eccodes.codes_get(h, "level") != 1:
-                    continue  # only the main swell
-                name, conv = WANT[key]
-                kind = eccodes.codes_get(h, "stepType")
-                if name in fields and kinds[name] == "instant":
-                    continue
-                ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
-                lat_a = eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees")
-                lat_b = eccodes.codes_get(h, "latitudeOfLastGridPointInDegrees")
-                lon_a = eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
-                dlon = eccodes.codes_get(h, "iDirectionIncrementInDegrees")
-                dlat = eccodes.codes_get(h, "jDirectionIncrementInDegrees")
-                vals = np.asarray(eccodes.codes_get_values(h), dtype=np.float32).reshape(nj, ni)
-                if eccodes.codes_get(h, "bitmapPresent"):  # land in the wave model
-                    vals[vals == np.float32(eccodes.codes_get(h, "missingValue"))] = np.nan
-                if lat_a < lat_b:  # rows run south to north: flip so the first row is the northernmost
-                    vals = vals[::-1]
-                    lat_a = lat_b
-                fields[name] = conv(vals).astype(np.float32)
-                kinds[name] = kind
-                grid = {"lat0": float(lat_a), "dlat": float(dlat), "lon0": float(lon_a) % 360.0, "dlon": float(dlon),
-                        "ni": int(ni), "nj": int(nj)}
-            finally:
-                eccodes.codes_release(h)
+    for msg in _messages(path.read_bytes()):  # read whole: ecCodes holds no file open (Windows could not set it aside)
+        h = eccodes.codes_new_from_message(msg)
+        try:
+            key = eccodes.codes_get(h, "shortName")
+            if key not in WANT:
+                continue
+            if key in ("shts", "mpts", "swdir") and eccodes.codes_get(h, "level") != 1:
+                continue  # only the main swell
+            name, conv = WANT[key]
+            kind = eccodes.codes_get(h, "stepType")
+            if name in fields and kinds[name] == "instant":
+                continue
+            ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+            lat_a = eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees")
+            lat_b = eccodes.codes_get(h, "latitudeOfLastGridPointInDegrees")
+            lon_a = eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
+            dlon = eccodes.codes_get(h, "iDirectionIncrementInDegrees")
+            dlat = eccodes.codes_get(h, "jDirectionIncrementInDegrees")
+            vals = np.asarray(eccodes.codes_get_values(h), dtype=np.float32).reshape(nj, ni)
+            if eccodes.codes_get(h, "bitmapPresent"):  # land in the wave model
+                vals[vals == np.float32(eccodes.codes_get(h, "missingValue"))] = np.nan
+            if lat_a < lat_b:  # rows run south to north: flip so the first row is the northernmost
+                vals = vals[::-1]
+                lat_a = lat_b
+            fields[name] = conv(vals).astype(np.float32)
+            kinds[name] = kind
+            grid = {"lat0": float(lat_a), "dlat": float(dlat), "lon0": float(lon_a) % 360.0, "dlon": float(dlon),
+                    "ni": int(ni), "nj": int(nj)}
+        finally:
+            eccodes.codes_release(h)
     if "u" in fields and "v" in fields:
         fields["wind"] = np.hypot(fields["u"], fields["v"]) * 3.6
     if "cloud" in fields and np.nanmax(fields["cloud"]) <= 1.0001:  # a fraction, not %

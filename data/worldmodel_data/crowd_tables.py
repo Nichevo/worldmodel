@@ -8,6 +8,7 @@ from __future__ import annotations
 import duckdb
 
 from worldmodel_contract import crowd
+from worldmodel_data.rows import insert_rows
 
 DDL = {
     "crowd_questions": ("question_key VARCHAR, site VARCHAR, site_id VARCHAR, title VARCHAR, url VARCHAR, kind VARCHAR, "
@@ -36,14 +37,17 @@ def compute(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
         resolution, chance, volume, forecasters, comments, description, options, source_id, vintage FROM src.raw_crowd_questions
         QUALIFY row_number() OVER (PARTITION BY question_key ORDER BY vintage DESC) = 1""").fetchall()
     out = []
+    seen: dict[str, list[str]] = {}  # the same title on many questions (one per date or option)
     for (key, site, sid, title, url, kind, tags, created, closes, resolved_at, status, resolution, chance, volume,
          forecasters, comments, description, options, source_id, vintage) in qs:
-        countries = crowd.match_countries(title or "", terms)
+        countries = seen.get(title or "")
+        if countries is None:
+            countries = seen[title or ""] = crowd.match_countries(title or "", terms)
         out.append((key, site, sid, title, url, kind, crowd.categorise(title or "", (tags or "").split(","), site),
                     ",".join(countries), crowd.match_indicator(title or ""), created, closes, resolved_at, status,
                     resolution, chance, volume, forecasters, comments, description, options, source_id, vintage))
     if out:
-        con.executemany(f"INSERT INTO crowd_questions VALUES ({', '.join('?' * 22)})", out)
+        insert_rows(con, "crowd_questions", out)
     con.execute("""INSERT INTO crowd_points SELECT question_key, at_time, chance, lower, upper, origin, source_id, vintage
         FROM src.raw_crowd_points WHERE chance IS NOT NULL
         QUALIFY row_number() OVER (PARTITION BY question_key, at_time ORDER BY origin = 'site' DESC, vintage DESC) = 1""")
@@ -97,7 +101,7 @@ def compute_pundits(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
                     src_title, horizon, ",".join(countries), crowd.categorise(title, [], "prediction_archive"), url, seen,
                     source_id, vin))
     if out:
-        con.executemany(f"INSERT INTO pundit_calls VALUES ({', '.join('?' * 21)})", out)
+        insert_rows(con, "pundit_calls", out)
     # A forecaster's counts: the site's own where a saved page gave them, else counted from the calls held.
     con.execute(f"""INSERT INTO pundits
         WITH s AS (SELECT * FROM src.raw_pundit_scores WHERE vintage = ?

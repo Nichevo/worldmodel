@@ -32,7 +32,7 @@ from worldmodel_data.vintage_store import (CITY_COLUMNS, CITY_VALUE_COLUMNS, EVE
 log = logging.getLogger(__name__)
 
 DBT_DIR = Path(str(resources.files("worldmodel_data") / "dbt"))
-KEEP_BUILDS = 3
+KEEP_BUILDS = 5  # the Data page's Builds card can go back to any of them
 
 
 class BuildFailed(RuntimeError):
@@ -112,8 +112,11 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
             con.close()
         lap("sources")
 
-        dbt_ok, checks = _run_dbt(tmp)
+        dbt_ok, checks, dbt_slow = _run_dbt(tmp)
         lap("dbt models and tests")
+        if dbt_slow:
+            checks.append(gates.Check("build:dbt_timing", "build", "info", "Slowest data models: "
+                                      + ", ".join(f"{n} {t:.0f} s" for n, t in dbt_slow)))
 
         con = duckdb.connect(str(tmp))
         try:
@@ -240,7 +243,9 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
             _finish(con, build_id, started, checks, inputs)
             failed = [c for c in checks if c.status == "fail"]
             if not failed and dbt_ok:
+                lap("checks")
                 _compact(con, compact)
+                lap("copy into a fresh file")
         finally:
             con.close()
         if failed or not dbt_ok:
@@ -250,11 +255,13 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
             except OSError:  # Windows can hold the file a moment after closing: report on it where it is
                 kept = tmp
             gates.write_report(report_path, build_id, checks, kept)
+            write_timing(paths, build_id, "failed", took, dbt_slow)
             failures = [{"check_id": c.check_id, "kind": c.kind, "detail": c.detail, "examples": c.examples[:12]}
                         for c in checks if c.status == "fail"]
             raise BuildFailed(f"{len(failures)} validation gate(s) failed; the live warehouse is unchanged. "
                               f"Report: {report_path}. Failed build kept for inspection: {kept}", report_path, failures)
         gates.write_report(report_path, build_id, checks, final)
+        write_timing(paths, build_id, "ok", took, dbt_slow)
     except BuildFailed:
         raise
     except Exception:
@@ -460,7 +467,7 @@ def _create(name: str) -> str:
     return f"CREATE TABLE src.{name} ({cols})"
 
 
-def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check]]:
+def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check], list[tuple[str, float]]]:
     from dbt.cli.main import dbtRunner
 
     # On Windows dbt can still hold its log file open when the run returns, so a
@@ -473,8 +480,11 @@ def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check]]:
         res = dbtRunner().invoke(args)
         checks = []
         failing_sql = {}
+        slow = []
         for r in (res.result or []):
             node = r.node
+            if getattr(r, "execution_time", None):
+                slow.append((node.name, float(r.execution_time)))
             if node.resource_type != "test":
                 if str(r.status) == "error":
                     checks.append(gates.Check(f"dbt:{node.name}", "dbt_model", "fail", r.message or "model failed"))
@@ -491,7 +501,8 @@ def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check]]:
             checks.append(gates.Check("dbt:run", "dbt_model", "fail", str(res.exception)))
     if failing_sql:
         _sample_failures(db_path, [c for c in checks if id(c) in failing_sql], failing_sql)
-    return bool(res.success), checks
+    slow = sorted((x for x in slow if x[1] >= 2), key=lambda x: -x[1])[:6]  # the models and tests worth cutting
+    return bool(res.success), checks, slow
 
 
 MAX_GROUPS = 12  # measures listed per failed check; the rest are counted
@@ -575,11 +586,30 @@ def _point_current(paths: Paths, filename: str) -> None:
     os.replace(tmp, paths.current_pointer)
 
 
+def write_timing(paths: Paths, build_id: str, status: str, took: dict[str, float], dbt_slow=()) -> None:
+    """reports/<build_id>.timing.json: how long each step took, for the Data page's Builds card
+    and its chart of build time by step (the .md report says the same in words)."""
+    try:
+        (paths.reports / f"{build_id}.timing.json").write_text(json.dumps({
+            "build_id": build_id, "status": status, "seconds": round(sum(took.values()), 1),
+            "steps": {k: round(v, 1) for k, v in took.items()},
+            "dbt_slowest": [[n, round(t, 1)] for n, t in dbt_slow]}), encoding="utf-8")
+    except OSError as exc:  # the build itself is fine without it
+        log.warning("could not save the build's step times: %s", exc)
+
+
 def _prune(paths: Paths) -> None:
-    """Keep the newest few builds; skip any file still open elsewhere (Windows)."""
+    """Keep the newest few builds; skip any file still open elsewhere (Windows). The build the app was
+    sent back to (Data > Builds > Go back) is kept whatever its age."""
     builds = sorted(p for p in paths.builds.glob("*.duckdb") if not p.name.endswith(".failed.duckdb"))
     failed = sorted(paths.builds.glob("*.failed.duckdb"))
+    try:
+        live = paths.current_pointer.read_text().strip()
+    except OSError:
+        live = ""
     for old in builds[:-KEEP_BUILDS] + failed[:-1]:
+        if old.name == live:
+            continue
         try:
             old.unlink()
             (old.with_suffix(".duckdb.wal")).unlink(missing_ok=True)

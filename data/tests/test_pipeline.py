@@ -1,5 +1,6 @@
 """End to end on small fixtures: fetch, vintages, build, gates, swap, failure handling."""
 
+import json
 import gzip
 from pathlib import Path
 
@@ -367,3 +368,19 @@ def test_prune_clears_files_left_by_stopped_builds(home):
     _prune(home)
     assert sorted(p.name for p in home.builds.iterdir()) == ["20261207T025606Z.duckdb", "20261208T060915Z.duckdb",
                                                               "20261208T070000Z.duckdb.tmp"]
+
+
+def test_prune_keeps_the_build_the_app_went_back_to(home):
+    from worldmodel_data.build import KEEP_BUILDS, _prune, write_timing
+
+    home.builds.mkdir(parents=True)
+    names = [f"2026120{d}T000000Z.duckdb" for d in range(1, 9)]
+    for n in names:
+        (home.builds / n).write_bytes(b"x")
+    home.current_pointer.write_text(names[0] + "\n")  # went back to the oldest
+    _prune(home)
+    assert sorted(p.name for p in home.builds.iterdir()) == sorted([names[0], *names[-KEEP_BUILDS:]])
+    home.reports.mkdir(parents=True, exist_ok=True)
+    write_timing(home, "20261208T000000Z", "ok", {"crowd": 12.34, "sources": 5.0}, [("series", 3.21)])
+    t = json.loads((home.reports / "20261208T000000Z.timing.json").read_text())
+    assert t["seconds"] == 17.3 and t["steps"]["crowd"] == 12.3 and t["dbt_slowest"] == [["series", 3.2]]

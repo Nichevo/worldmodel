@@ -18,6 +18,23 @@ jobs:
       - name: Test contract, pipeline (on fixtures) and API (on the sample warehouse)
         run: pytest -q -n auto contract/tests data/tests app/api/tests client/tests
 
+  windows:
+    # The app runs on Windows: the same tests there catch path, file-locking and encoding slips that
+    # Linux never shows, and scripts/check_bat.py checks the .bat scripts (inside the data tests).
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e contract -e "data[test]" -e "app/api[test]" -e "client[mcp,test]"
+      - name: Check the .bat scripts
+        run: python scripts/check_bat.py
+      - name: Test contract, pipeline (on fixtures) and API (on the sample warehouse)
+        run: pytest -q -n auto contract/tests data/tests app/api/tests client/tests
+
   web:
     runs-on: ubuntu-latest
     defaults:
@@ -41,7 +58,7 @@ jobs:
     # in development mode so React's hydration warnings show; fails on any error the app's own
     # code makes (scripts/smoke.mjs), and on a map layer style MapLibre would refuse (Self check).
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

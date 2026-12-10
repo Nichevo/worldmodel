@@ -451,7 +451,7 @@ class OSMPowerSites(Connector):
         self._until = time.monotonic() + RUN_MINUTES * 60
         self._why = "done" if not due else "limit"
         for w, s in due[:BOXES_A_RUN]:
-            if time.monotonic() > self._until:
+            if time.monotonic() >= self._until:
                 self._why = "time"
                 log.info("%s: %s minutes used; the rest waits for the next refresh", self.source_id, RUN_MINUTES)
                 break

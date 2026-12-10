@@ -26,6 +26,11 @@ def _no_forecast_scoring_loop():
         from worldmodel_api import forecast_scores
 
         mp.setattr(forecast_scores, "start", lambda *a, **k: None)  # the back-tests worked out after each new build
+        from worldmodel_api import warmup
+
+        # the slow pages asked for a minute after a build appears: left on, that would land in the
+        # middle of a later test and write into its folder (test_builds.py checks warm_once itself)
+        mp.setattr(warmup, "start", lambda *a, **k: None)
         yield
 
 
