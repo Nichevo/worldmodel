@@ -29,6 +29,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from worldmodel_api import userdata
+from worldmodel_api.jsonroute import JSONRoute
 
 _lock = threading.Lock()
 KEYS_FILE = "api_keys.json"
@@ -191,7 +192,7 @@ def guard(request: Request) -> str:
     return hit["name"]
 
 
-router = APIRouter(prefix="/api/public/v1", tags=["Public API"], dependencies=[Depends(guard)])
+router = APIRouter(prefix="/api/public/v1", tags=["Public API"], dependencies=[Depends(guard)], route_class=JSONRoute)
 
 
 def _m():

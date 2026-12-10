@@ -392,3 +392,46 @@ def test_indicator_change_between_years(client):
     d = client.get("/api/v1/indicators/pop_total/change").json()
     assert d["start"] == d["last_estimate_year"] and d["end"] == d["start"] + 25
     assert client.get("/api/v1/indicators/pop_total/change", params={"start": 2020, "end": 2020}).status_code == 422
+
+
+def test_query_cursor_reused_on_a_request_thread(client):
+    """rows() keeps its cursor for the next query on the same request thread (making one lays the
+    estimates over series), and takes a new one when the warehouse changes."""
+    import threading
+
+    got = {}
+
+    def run():
+        core.rows("SELECT 1")
+        got["a"] = core._reuse.kept[1]
+        core.rows("SELECT 2")
+        got["b"] = core._reuse.kept[1]
+        core.warehouse = Warehouse(str(SAMPLE))
+        core.rows("SELECT 3")
+        got["c"] = core._reuse.kept[1]
+
+    t = threading.Thread(target=run, name="AnyIO worker thread")
+    t.start()
+    t.join()
+    assert got["a"] is got["b"] and got["c"] is not got["a"]
+    assert not hasattr(core._reuse, "kept")  # other threads keep nothing
+
+
+def test_query_error_leaves_the_cursor_usable(client):
+    import threading
+
+    import duckdb
+
+    out = {}
+
+    def run():
+        try:
+            core.rows("SELECT * FROM no_such_table")
+        except duckdb.Error:
+            out["failed"] = True
+        out["after"] = core.rows("SELECT 42 AS x")
+
+    t = threading.Thread(target=run, name="AnyIO worker thread")
+    t.start()
+    t.join()
+    assert out == {"failed": True, "after": [{"x": 42}]}

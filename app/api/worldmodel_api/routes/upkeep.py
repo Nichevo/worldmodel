@@ -13,6 +13,7 @@ from fastapi import Body, HTTPException, Query
 from worldmodel_contract import catalogue, local
 from worldmodel_api import numbeo, relationships, userdata, wiki
 from worldmodel_api import upkeep as upkeep_jobs
+from worldmodel_api import core
 from worldmodel_api.core import api, rows
 
 
@@ -291,6 +292,29 @@ def _todo_items() -> list[dict]:
     return items
 
 
+_TODO: dict = {"at": 0.0, "items": None}
+_TODO_LOCK = threading.Lock()
+TODO_KEEP = 20  # seconds: the menu asks on every page change; each list reads the folders and the refresh log
+
+
+def _todo_cached() -> list[dict]:
+    """_todo_items, reused for TODO_KEEP seconds and worked out by one call at a time (others wait
+    and share it). Marking, assigning, loading or accepting something works it out afresh."""
+    import time as _t
+    asked = _t.monotonic()
+    with _TODO_LOCK:
+        if _TODO["items"] is None or asked - _TODO["at"] > TODO_KEEP:
+            _TODO.update(items=_todo_items(), at=_t.monotonic())
+        return [dict(i) for i in _TODO["items"]]
+
+
+def _forget_todo() -> None:
+    _TODO["items"] = None
+
+
+core.AFTER_WRITE.append(_forget_todo)
+
+
 def _sig(item: dict) -> str:
     return f"{item['kind']}|{item['why'][:200]}"
 
@@ -302,7 +326,7 @@ def todo():
     st = _todo_state()
     today = date.today().isoformat()
     shown, hidden = [], []
-    for it in _todo_items():
+    for it in _todo_cached():
         mark = st.get(it["key"]) or {}
         if mark.get("done") == _sig(it) or (mark.get("snooze_until") or "") > today:
             hidden.append({**it, "mark": mark})
@@ -334,6 +358,7 @@ def todo_mark(key: str, change: dict = Body(...)):
     path = local.user_dir() / "todo.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(st, indent=1), encoding="utf-8")
+    _forget_todo()
     return todo()
 
 

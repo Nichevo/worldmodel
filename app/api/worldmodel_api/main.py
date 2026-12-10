@@ -176,6 +176,24 @@ app = FastAPI(title="Worldmodel API", version=__version__, lifespan=lifespan, do
               description="The worldmodel app's API. **Public API** (/api/public/v1) is the stable part for scripts, "
                           "the Python client and AI assistants: switch it on in Settings > API access. The rest (/api/v1) "
                           "serves the app's own pages and may change.")
+class _AfterWrite:
+    """Lists kept for a few seconds (core.AFTER_WRITE: the To do list) are worked out afresh after any
+    change made through the API (a mark, a wish, a setting, a job started)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        write = scope["type"] == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS")
+        try:
+            await self.inner(scope, receive, send)
+        finally:
+            if write:
+                for forget in core.AFTER_WRITE:
+                    forget()
+
+
+app.add_middleware(_AfterWrite)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3030", "http://127.0.0.1:3030"],
                    allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"], allow_headers=["*"])
 
@@ -186,7 +204,7 @@ def _warehouse_error(_, exc: WarehouseError):
 
 
 @app.get("/health")
-def health():
+async def health():  # on the main thread: answers even while every worker thread is busy
     try:
         o = core.warehouse.current()
         return {"ok": True, "warehouse": o.path.name, "build_id": o.meta.get("build_id")}
