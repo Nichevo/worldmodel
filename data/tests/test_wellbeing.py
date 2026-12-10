@@ -74,3 +74,13 @@ def test_hours_from_ilostats_rds_file_with_a_missing_factor_level():
     assert len(got) > 10_000 and {"SEX_T", "SEX_F", "SEX_M"} <= {r["sex"] for r in got}
     us = [r for r in got if r["ref_area"] == "USA" and r["sex"] == "SEX_T"]
     assert us and all(20 < float(r["obs_value"]) < 60 for r in us if r["obs_value"])
+
+
+def test_hours_keep_ilostats_best_source_when_a_year_has_two():
+    # The bulk file has two surveys for some country-years (IRL 2011: 34.86 and 34.77), which
+    # failed the Dec 2026 rebuild on duplicate observations; ILOSTAT marks one best_source = 1.
+    from worldmodel_data.connectors.wellbeing import hours_values
+
+    got = hours_values([FIXTURES / "ilostat_hours_rds" / "HOW_TEMP_SEX_NB_A.rds"])
+    assert got[("IRL", "weekly_hours_worked", 2011)] == pytest.approx(34.86)
+

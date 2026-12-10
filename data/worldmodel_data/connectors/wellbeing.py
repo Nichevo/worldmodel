@@ -72,6 +72,7 @@ HOURS_IDS = {"": "weekly_hours_worked", "_women": "weekly_hours_worked_women", "
 class ILOHours(Connector):
     source_id = "ilostat_hours"
     fetch_every_days = 30
+    stage_version = 2  # 2: one value per country and year (ILOSTAT's best source where it gives two)
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -93,21 +94,9 @@ class ILOHours(Connector):
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         rows = Rows()
-        for f in sorted(raw_dir.iterdir()):
-            if f.suffix.lower() not in (".csv", ".gz", ".xlsx", ".rds"):
-                continue
-            for r in hours_rows(f):
-                sex = _ilo_sex(str(r.get("sex", "") or r.get("sex.label", "") or "SEX_T"))
-                y = re.match(r"(\d{4})", str(r.get("time", "")))
-                if sex is None or not y:
-                    continue
-                # Some tables split by a classification as well (age, status): only the totals.
-                c1 = str(r.get("classif1", "") or r.get("classif1.label", "") or "")
-                if c1 and not re.search(r"(_TOTAL|_TOT|total)$", c1, re.I) and not c1.lower().endswith("total"):
-                    continue
-                ent = _country(str(r.get("ref_area", "") or "")) or _country(str(r.get("ref_area.label", "") or ""))
-                if ent:
-                    rows.add("iso3", ent, HOURS_IDS[sex], int(y.group(1)), num(r.get("obs_value")))
+        files = [f for f in sorted(raw_dir.iterdir()) if f.suffix.lower() in (".csv", ".gz", ".xlsx", ".rds")]
+        for (ent, ind, year), v in hours_values(files).items():
+            rows.add("iso3", ent, ind, year, v)
         if not len(rows):
             raise ConnectorError(f"ilostat_hours: nothing read from {raw_dir}")
         self.listed_indicators = [
@@ -119,6 +108,31 @@ class ILOHours(Connector):
             for sex, ind, who in (("", HOURS_IDS[""], ""), ("_women", HOURS_IDS["_women"], ", women"),
                                   ("_men", HOURS_IDS["_men"], ", men"))]
         return rows.stage(con, self.source_id, vintage)
+
+
+def hours_values(files: list[Path]) -> dict[tuple[str, str, int], float | None]:
+    """(country, indicator, year) -> hours from ILOSTAT hours files, one value for each.
+
+    Where a country has two surveys for a year (a new labour force survey beside the old one),
+    ILOSTAT's bulk file holds both and marks the one it prefers with best_source = 1; the other
+    is left out. Without that mark the first value read is kept."""
+    out: dict[tuple[str, str, int], float | None] = {}
+    for f in files:
+        for r in hours_rows(f):
+            if str(r.get("best_source", "") or "").strip().lower() in ("0", "0.0", "false"):
+                continue
+            sex = _ilo_sex(str(r.get("sex", "") or r.get("sex.label", "") or "SEX_T"))
+            y = re.match(r"(\d{4})", str(r.get("time", "")))
+            if sex is None or not y:
+                continue
+            # Some tables split by a classification as well (age, status): only the totals.
+            c1 = str(r.get("classif1", "") or r.get("classif1.label", "") or "")
+            if c1 and not re.search(r"(_TOTAL|_TOT|total)$", c1, re.I) and not c1.lower().endswith("total"):
+                continue
+            ent = _country(str(r.get("ref_area", "") or "")) or _country(str(r.get("ref_area.label", "") or ""))
+            if ent:
+                out.setdefault((ent, HOURS_IDS[sex], int(y.group(1))), num(r.get("obs_value")))
+    return out
 
 
 def hours_rows(path: Path) -> list[dict]:
