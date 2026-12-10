@@ -1723,6 +1723,69 @@ def indicator_ranking(indicator_id: str, year: int | None = None):
     return {"indicator": indicator_id, "year": y, "rows": ranked, "world": world}
 
 
+@api.get("/indicators/{indicator_id}/change")
+def indicator_change(indicator_id: str, start: int | None = None, end: int | None = None,
+                     among: str | None = None, min_people: float = 0, keep: str | None = None):
+    """Each country's change in an indicator between two years (projections allowed), as a number
+    and per cent, highest per cent first; plus the world and every group with both years. For each
+    place the best-ranked source that has both years. `among` (comma-separated country or group ids)
+    keeps only those countries and the current members of those groups; `min_people` drops countries
+    with fewer people than that in the start year; countries in `keep` stay whatever their size.
+    For the change bars on the indicator page."""
+    meta = next((f for f in _indicator_rows() if f["indicator_id"] == indicator_id), None)
+    if meta is None:
+        raise HTTPException(404, f"no indicator {indicator_id}")
+    last_est = meta.get("last_estimate_year") or meta.get("last_year")
+    last = meta.get("last_year") or last_est
+    if last is None:
+        return {"indicator": indicator_id, "start": None, "end": None, "rows": [], "groups": [], "world": None}
+    start = start or (last_est if last and last_est and last > last_est else (last_est or last) - 10)
+    end = end or (min(last, start + 25) if last > last_est else last)
+    if start == end:
+        raise HTTPException(422, "pick two different years")
+    data = rows("""SELECT a.entity_id, coalesce(e.short_name, e.name) AS name, e.type, a.value AS a, b.value AS b,
+            b.status AS status, a.source_id
+        FROM series a JOIN series b ON b.entity_id = a.entity_id AND b.indicator_id = a.indicator_id
+            AND b.source_id = a.source_id AND b.breakdown = '' AND b.variant = 'central' AND year(b.period_start) = ?
+            AND b.freq = a.freq
+        JOIN entities e ON e.entity_id = a.entity_id
+        JOIN indicator_sources i ON i.indicator_id = a.indicator_id AND i.source_id = a.source_id
+        WHERE a.indicator_id = ? AND year(a.period_start) = ? AND a.breakdown = '' AND a.variant = 'central' AND a.freq = 'A'
+            AND e.type NOT IN ('subnational', 'historical_country')
+        QUALIFY row_number() OVER (PARTITION BY a.entity_id ORDER BY i.rank) = 1""", [end, indicator_id, start])
+    size_ok = set(split(keep)) if keep else None
+    keep: set[str] | None = None
+    if among:
+        ids = split(among)
+        keep = set(ids) | {r["m"] for r in rows(f"""SELECT member_id AS m FROM memberships WHERE valid_to IS NULL
+                AND group_id IN ({",".join("?" * len(ids))})""", ids)}
+    if min_people > 0:
+        big = {r["e"] for r in rows("""SELECT entity_id AS e FROM series WHERE indicator_id = 'pop_total' AND variant = 'central'
+                AND breakdown = '' AND year(period_start) = ? GROUP BY 1 HAVING max(value) >= ?""", [start, min_people])}
+        big |= size_ok or set()
+        keep = big if keep is None else keep & big
+    where = _ranking_continents()
+    out, groups, world = [], [], None
+    for r in data:
+        a, b = r.pop("a"), r.pop("b")
+        r.update({"from": a, "to": b, "change": b - a, "pct": (b / a - 1) * 100 if a else None,
+                  "projected": r["status"] == "P"})
+        if r["type"] == "world":
+            world = r
+        elif r["type"] == "country":
+            if keep is None or r["entity_id"] in keep:
+                r["continent"] = where.get(r["entity_id"])
+                out.append(r)
+        else:
+            groups.append(r)
+    key = lambda r: (r["pct"] is None, -(r["pct"] or 0), -r["change"])  # noqa: E731
+    out.sort(key=key)
+    groups.sort(key=key)
+    return {"indicator": indicator_id, "start": start, "end": end, "last_estimate_year": last_est, "last_year": last,
+            "rows": out, "groups": groups, "world": world,
+            "growing": sum(1 for r in out if r["change"] > 0), "shrinking": sum(1 for r in out if r["change"] < 0)}
+
+
 def _ranking_continents() -> dict[str, str]:
     """Each country's continent for the value-band and share-of-world pictures, with the
     Americas split into North America (with Central America and the Caribbean) and South America."""

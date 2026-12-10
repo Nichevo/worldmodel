@@ -2695,3 +2695,28 @@ td.sure-greyed { opacity: 0.35; }
 .month-bar .month-marks { display: flex; gap: 6px; flex-wrap: wrap; }
 .bloc-pick .lp-set { display: inline-flex; align-items: center; gap: 4px; }
 .map-style .maplibregl-ctrl-attrib.maplibregl-compact, .map-style .maplibregl-ctrl-attrib-inner { background: rgba(10, 16, 26, 0.85); color: var(--ink-2); }
+
+/* Change between two years: bars either side of zero (components/ChangeBars.tsx) */
+.change-bars { --cb-pick: #d9622b; }
+.cb-plot { display: grid; gap: 2px; }
+.cb-row { display: grid; grid-template-columns: minmax(110px, 180px) 1fr; align-items: center; gap: 8px; min-height: 22px; }
+.cb-row.world { background: color-mix(in srgb, var(--good) 10%, transparent); font-weight: 700; }
+.cb-row.pick { background: color-mix(in srgb, var(--cb-pick) 14%, transparent); }
+.cb-row.group .cb-name { font-style: italic; }
+.cb-name { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.88rem; }
+.cb-row.pick .cb-name { font-weight: 700; }
+.cb-track { position: relative; height: 20px; }
+.cb-axis .cb-track { height: 30px; }
+.cb-tick { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 0.72rem; color: var(--muted); }
+.cb-dir { position: absolute; top: 0; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; padding: 0 4px; }
+.cb-dir.up { color: var(--good); }
+.cb-dir.down { color: var(--bad); }
+.cb-grid { position: absolute; top: -2px; bottom: -2px; width: 1px; background: color-mix(in srgb, var(--muted) 25%, transparent); }
+.cb-grid.zero { background: var(--ink); width: 2px; }
+.cb-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 2px; }
+.cb-label { position: absolute; top: 1px; white-space: nowrap; font-size: 0.84rem; padding: 0 5px; }
+.cb-label em { font-style: normal; color: var(--muted); font-size: 0.74rem; }
+.cb-label.down b { color: var(--bad); }
+.cb-callout { position: absolute; top: -1px; white-space: nowrap; color: var(--surface); font-weight: 700; font-size: 0.82rem; padding: 1px 8px; border-radius: 3px; margin: 0 6px; }
+.cb-name a { color: inherit; text-decoration: none; }
+.cb-name a:hover { text-decoration: underline; }
