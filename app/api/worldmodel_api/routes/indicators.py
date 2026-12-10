@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 
 from fastapi import Body, HTTPException
 
@@ -14,10 +15,18 @@ from worldmodel_api.core import _build_id, api, cursor, rows, split
 
 # ----------------------------------------------------------------------------- indicators
 _ind_cache: dict = {"key": None, "rows": []}
+# One call works the lists out after a new build; the others wait for it (several at once froze the API).
+_ind_lock = threading.Lock()
+_q_lock = threading.Lock()
 
 
 def _indicator_rows() -> list[dict]:
     """Every indicator with its years, country count and sources; cached per build."""
+    with _ind_lock:
+        return _indicator_rows_now()
+
+
+def _indicator_rows_now() -> list[dict]:
     build = core.warehouse.current().meta.get("build_id")
     mine = userdata.ratios()
     key = (build, json.dumps(mine, sort_keys=True))
@@ -184,6 +193,11 @@ _q_cache: dict = {"key": None, "scores": {}}
 
 def _quality_raw() -> dict[str, dict]:
     """The grades worked out for the live build: the pipeline's saved copy, else worked out here once."""
+    with _q_lock:
+        return _quality_raw_now()
+
+
+def _quality_raw_now() -> dict[str, dict]:
     build = _build_id()
     key = (build, json.dumps(userdata.ratios(), sort_keys=True))
     if _q_cache["key"] != key:

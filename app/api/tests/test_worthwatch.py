@@ -286,3 +286,29 @@ def test_pool_reads_kept_finds(home, monkeypatch):
     assert drop["title"].startswith('Your field "Home paddock"')
     got = worthwatch.worth_a_look(count=5)
     assert got["shown"] >= 1 and got["total"] == len(finds)
+
+
+# ----------------------------------------------------------------------------- one look at a time
+def test_pool_worked_out_once_when_asked_together(home, monkeypatch):
+    """Several calls at once (the Spotting menu count on every page) share one look at the watches."""
+    import threading
+    import time
+
+    calls = []
+
+    def slow(today, now):
+        calls.append(1)
+        time.sleep(0.3)
+        return [{"id": "x"}]
+
+    worthwatch.forget()
+    monkeypatch.setattr(worthwatch, "_pool", slow)
+    got = []
+    threads = [threading.Thread(target=lambda: got.append(worthwatch.pool(TODAY))) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    worthwatch.forget()
+    assert len(calls) == 1
+    assert got == [[{"id": "x"}]] * 5

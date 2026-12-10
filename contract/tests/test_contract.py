@@ -202,3 +202,43 @@ def test_a_build_that_went_live_smaller_shows_a_warning_not_a_failure(tmp_path):
     old = (datetime.now(timezone.utc) - timedelta(days=local.WARNING_DAYS + 1)).isoformat()
     log.write_text(log.read_text().replace(when, old))
     assert not local.problems(tmp_path)[0]["open"]
+
+
+def test_disk_usage_and_old_reports_worked_out_once_when_asked_together(tmp_path, monkeypatch):
+    """The Upkeep calls ask for these together; one walk of the folder serves them all."""
+    import threading
+    import time
+
+    from worldmodel_contract import local
+
+    (tmp_path / "warehouse" / "reports").mkdir(parents=True)
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "a.bin").write_bytes(b"x" * 10)
+    walks, reads = [], []
+    real_walk, real_read = local._disk_usage, local._read_reports
+
+    def walk(root):
+        walks.append(1)
+        time.sleep(0.2)
+        return real_walk(root)
+
+    def read(root):
+        reads.append(1)
+        time.sleep(0.2)
+        return real_read(root)
+
+    monkeypatch.setattr(local, "_disk_usage", walk)
+    monkeypatch.setattr(local, "_read_reports", read)
+    local._REPORTS.clear()
+    threads = [threading.Thread(target=lambda: (local.disk_usage(tmp_path, max_age=60), local._from_reports(tmp_path)))
+               for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(walks) == 1 and len(reads) == 1
+    assert local.disk_usage(tmp_path, max_age=60)["raw"] == 10
+    # a new report is read at once
+    (tmp_path / "warehouse" / "reports" / "20261201T000000Z.md").write_text("# r\n\nok\n")
+    local._from_reports(tmp_path)
+    assert len(reads) == 2

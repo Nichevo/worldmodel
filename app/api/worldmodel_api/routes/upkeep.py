@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 from datetime import date, timedelta
 
 from fastapi import Body, HTTPException, Query
@@ -18,8 +19,9 @@ from worldmodel_api.core import api, rows
 # ----------------------------------------------------------------------------- storage, refresh log
 @api.get("/storage")
 def storage():
-    """Disk use of the data folder by category against the limits in Settings, with warning levels."""
-    return local.storage()
+    """Disk use of the data folder by category against the limits in Settings, with warning levels.
+    A count from the last two minutes is reused: each one walks the whole data folder."""
+    return local.storage(max_age=120)
 
 
 @api.get("/storage/expiring")
@@ -386,13 +388,23 @@ def jobs_start(change: dict = Body(...)):
 
 
 _HEALTH_SIZES: dict = {"at": 0.0, "sizes": {}}
+_HEALTH_LOCK = threading.Lock()
 
 
 def _source_sizes() -> dict[str, int]:
-    """Bytes on disk per source (downloads and stored vintages), worked out at most every 10 minutes."""
+    """Bytes on disk per source (downloads and stored vintages), worked out at most every 10 minutes,
+    by one call at a time (others wait and share it)."""
     import time as _t
     if _t.monotonic() - _HEALTH_SIZES["at"] < 600 and _HEALTH_SIZES["sizes"]:
         return _HEALTH_SIZES["sizes"]
+    with _HEALTH_LOCK:
+        if _t.monotonic() - _HEALTH_SIZES["at"] < 600 and _HEALTH_SIZES["sizes"]:
+            return _HEALTH_SIZES["sizes"]
+        return _walk_source_sizes()
+
+
+def _walk_source_sizes() -> dict[str, int]:
+    import time as _t
     out: dict[str, int] = {}
     for part in ("raw", "vintages", "manual"):
         base = local.home() / part
