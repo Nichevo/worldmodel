@@ -987,9 +987,10 @@ export type RankingRow = { entity_id: string; name: string; value: number; statu
   ten_years_before: number | null; rank: number };
 export type Ranking = { indicator: string; year: number | null; rows: RankingRow[]; world: RankingRow | null };
 export type ChangeRow = { entity_id: string; name: string; type: string; from: number; to: number; change: number;
-  pct: number | null; projected: boolean; source_id: string; continent?: string | null };
+  pct: number | null; projected: boolean; source_id: string; continent?: string | null; from_period?: string; to_period?: string };
 export type IndicatorChange = { indicator: string; start: number | null; end: number | null; last_estimate_year: number | null;
-  last_year: number | null; rows: ChangeRow[]; groups: ChangeRow[]; world: ChangeRow | null; growing: number; shrinking: number };
+  last_year: number | null; rows: ChangeRow[]; groups: ChangeRow[]; world: ChangeRow | null; growing: number; shrinking: number;
+  freq?: string; years?: number[]; suggest?: { start: number; end: number; countries: number } | null };
 
 export type SourceRef = { source_id: string; name: string };
 export type ComparedIndicator = {
