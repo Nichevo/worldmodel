@@ -2882,3 +2882,8 @@ html[data-text="larger"] body { zoom: 1.25; }
   .map-wrap { height: calc(100dvh - 140px); }
   .seg { flex-wrap: wrap; }
 }
+
+/* Economy World grid: heading row and country column stay put while scrolling. */
+.econ-grid thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; }
+.econ-grid .sticky-col { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.econ-grid thead th.sticky-col { z-index: 3; }

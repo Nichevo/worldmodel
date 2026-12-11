@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Help from "@/components/Help";
 import { Spark } from "@/components/EconomyNowCard";
+import { openHistory } from "@/components/HistoryPopup";
 import { api, type CurrencyRow, type Currencies } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 
@@ -102,7 +103,9 @@ function CurrenciesPage() {
                   <td className="c" style={tone(r.day)}>{sign(r.day, 2)}</td>
                   <td className="c" style={tone(r.month)}>{sign(r.month)}</td>
                   <td className="c" style={tone(r.year)}>{sign(r.year)}</td>
-                  <td><Spark points={r.spark} width={100} height={20} /></td>
+                  <td style={{ cursor: "pointer" }} title="Whole history against the US dollar"
+                    onClick={() => openHistory({ indicator: "fx_usd_d", entity: r.entity_id, name: r.country || r.name, label: `${r.currency} exchange rate`,
+                      note: "Daily rate against the US dollar (the base picked above is not applied here)." })}><Spark points={r.spark} width={100} height={20} /></td>
                   <td className="c">{r.twi ? <>{r.twi.value.toFixed(1)} <span className="muted" style={tone(r.twi.year)}>{sign(r.twi.year)}</span></> : "–"}</td>
                   <td className="c" style={{ color: r.cheap_dear == null ? "var(--ink-3)" : undefined }}>
                     {r.cheap_dear == null ? "–" : Math.abs(r.cheap_dear) < 3 ? "about usual" : `${r.cheap_dear > 0 ? "dear" : "cheap"} ${Math.abs(r.cheap_dear).toFixed(0)}%`}</td>

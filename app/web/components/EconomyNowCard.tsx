@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
+import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
 import Help from "@/components/Help";
 import { api, type EconFigure, type EconNow, type Indicator } from "@/lib/api";
 import { formatValue } from "@/lib/format";
@@ -36,6 +37,20 @@ export function changeText(f: { change: number | null; change_kind: "pt" | "pct"
   return `${arrow} ${n.toFixed(Math.max(1, Math.min(2, f.decimals ?? 1)))}${pts}`;
 }
 
+// Blue when the change is the good way for this figure, orange when not; up blue, down orange when
+// the figure has no better direction.
+function changeColour(f: EconFigure): string | undefined {
+  const c = f.change ?? 0;
+  if (!c) return undefined;
+  let good = c > 0;
+  if (f.good === "down") good = c < 0;
+  else if (f.good && f.good !== "up" && !Number.isNaN(Number(f.good)) && f.previous) {
+    const t = Number(f.good);
+    good = Math.abs(f.latest.value - t) < Math.abs(f.previous.value - t);
+  }
+  return good ? "var(--pos, #174a9c)" : "var(--neg, #a8460a)";
+}
+
 const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 export default function EconomyNowCard({ entity, name, indicators }: { entity: string; name: string; indicators: Map<string, Indicator> }) {
@@ -61,6 +76,9 @@ export default function EconomyNowCard({ entity, name, indicators }: { entity: s
   const chartInd = chartFig ? indicators.get(chartFig.indicator_id) : undefined;
   const others = KEY_COUNTRIES.filter((k) => k.id !== entity).slice(0, 3);
   const thisYear = new Date().getFullYear();
+  const hover = useHoverPreview();
+  const history = (f: EconFigure) => openHistory({ indicator: f.indicator_id, entity, name, label: f.label, unit: f.unit, decimals: f.decimals,
+    source: f.source, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
 
   return (
     <div className="card" id="economy-now">
@@ -93,11 +111,13 @@ export default function EconomyNowCard({ entity, name, indicators }: { entity: s
                     <tr className={picked === f.id ? "selected" : undefined}
                       title={`${f.name}${f.year_ago ? `. A year before (${periodWords(f.year_ago.period)}): ${formatValue(f.year_ago.value, f.unit, f.decimals ?? 1)}` : ""}`}>
                       <td><Link href={`/indicator/${f.indicator_id}?entities=${entity}`}>{f.label}</Link></td>
-                      <td className="num"><b>{formatValue(f.latest.value, f.unit, f.decimals ?? 1)}</b></td>
+                      <td className="num" style={{ cursor: "pointer" }} onClick={() => history(f)} {...hover.bind(f.spark, f.label)}>
+                        <button className="link" style={{ color: "inherit" }} aria-label={`${f.label}: history`}
+                          onClick={(e) => { e.stopPropagation(); history(f); }}><b>{formatValue(f.latest.value, f.unit, f.decimals ?? 1)}</b></button></td>
                       <td className={`small ${f.stale ? "warn" : "muted"}`} title={f.stale ? "More than three years old" : undefined}>{periodWords(f.latest.period)}</td>
                       <td className="num small muted">{f.previous ? formatValue(f.previous.value, f.unit, f.decimals ?? 1) : ""}</td>
-                      <td className="num small" style={{ color: (f.change ?? 0) < 0 ? "var(--neg, #a8460a)" : "var(--pos, #174a9c)" }}>{changeText(f)}</td>
-                      <td><Spark points={f.spark} /></td>
+                      <td className="num small" style={{ color: changeColour(f) }}>{changeText(f)}</td>
+                      <td style={{ cursor: "pointer" }} onClick={() => history(f)} title="Whole history"><Spark points={f.spark} /></td>
                       <td className="small muted">{f.next ? <span title={`${f.next.title}${f.next.period ? `, ${f.next.period}` : ""}${f.next.estimated ? " (estimated date)" : ""}`}>{DAY(f.next.date)}{f.next.estimated ? "?" : ""}</span> : ""}</td>
                       <td className="small muted">{f.source}</td>
                       <td><button className="small" onClick={() => setPicked(picked === f.id ? null : f.id)} aria-label={`Chart ${f.label}`}>{picked === f.id ? "Hide" : "Chart"}</button></td>
@@ -115,12 +135,13 @@ export default function EconomyNowCard({ entity, name, indicators }: { entity: s
           )}
           {chartFig && !chartInd && <p className="small muted">This figure&apos;s indicator is switched off in the menus; open it from its name.</p>}
           <p className="caption">
-            Hover a row for the figure a year before. Change is from the period before. Monthly where the country publishes monthly,
+            Click a value or its line for the whole history. Hover a row for the figure a year before. Change is from the period before. Monthly where the country publishes monthly,
             quarterly or yearly otherwise. Every country side by side: <Link href="/economy">World grid</Link>.
             {data.missing.length > 0 && ` Not available for ${name}: ${data.missing.map((m) => m.label.toLowerCase()).join(", ")}.`}
           </p>
         </>
       )}
+      {hover.el}
     </div>
   );
 }
