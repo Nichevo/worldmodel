@@ -1,0 +1,97 @@
+DATAFLOW,ITM_VIS_001: Country of residence,ITM_VIS_002: Travel purpose,TIME_PERIOD: Time,OBS_VALUE
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-01: 2024-01,420000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-01: 2024-01,210000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-01: 2024-01,168000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-01: 2024-01,84000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-02: 2024-02,403923
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-02: 2024-02,201962
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-02: 2024-02,161569
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-02: 2024-02,80785
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-03: 2024-03,360000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-03: 2024-03,180000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-03: 2024-03,144000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-03: 2024-03,72000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-04: 2024-04,300000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-04: 2024-04,150000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-04: 2024-04,120000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-04: 2024-04,60000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-05: 2024-05,240000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-05: 2024-05,120000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-05: 2024-05,96000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-05: 2024-05,48000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-06: 2024-06,196077
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-06: 2024-06,98038
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-06: 2024-06,78431
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-06: 2024-06,39215
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-07: 2024-07,180000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-07: 2024-07,90000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-07: 2024-07,72000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-07: 2024-07,36000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-08: 2024-08,196077
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-08: 2024-08,98038
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-08: 2024-08,78431
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-08: 2024-08,39215
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-09: 2024-09,240000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-09: 2024-09,120000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-09: 2024-09,96000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-09: 2024-09,48000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-10: 2024-10,300000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-10: 2024-10,150000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-10: 2024-10,120000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-10: 2024-10,60000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-11: 2024-11,360000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-11: 2024-11,180000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-11: 2024-11,144000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-11: 2024-11,72000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2024-12: 2024-12,403923
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2024-12: 2024-12,201962
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2024-12: 2024-12,161569
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2024-12: 2024-12,80785
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-01: 2025-01,440000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-01: 2025-01,220000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-01: 2025-01,176000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-01: 2025-01,88000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-02: 2025-02,423923
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-02: 2025-02,211962
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-02: 2025-02,169569
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-02: 2025-02,84785
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-03: 2025-03,380000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-03: 2025-03,190000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-03: 2025-03,152000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-03: 2025-03,76000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-04: 2025-04,320000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-04: 2025-04,160000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-04: 2025-04,128000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-04: 2025-04,64000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-05: 2025-05,260000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-05: 2025-05,130000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-05: 2025-05,104000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-05: 2025-05,52000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-06: 2025-06,216077
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-06: 2025-06,108038
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-06: 2025-06,86431
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-06: 2025-06,43215
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-07: 2025-07,200000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-07: 2025-07,100000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-07: 2025-07,80000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-07: 2025-07,40000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-08: 2025-08,216077
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-08: 2025-08,108038
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-08: 2025-08,86431
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-08: 2025-08,43215
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-09: 2025-09,260000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-09: 2025-09,130000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-09: 2025-09,104000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-09: 2025-09,52000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-10: 2025-10,320000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-10: 2025-10,160000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-10: 2025-10,128000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-10: 2025-10,64000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-11: 2025-11,380000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-11: 2025-11,190000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-11: 2025-11,152000
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-11: 2025-11,76000
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,TOT: Total all purposes,2025-12: 2025-12,423923
+STATSNZ:ITM_VIS_001(1.0),TOT: Total all countries,HOL: Holiday,2025-12: 2025-12,211962
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,TOT: Total all purposes,2025-12: 2025-12,169569
+STATSNZ:ITM_VIS_001(1.0),AU: Australia,HOL: Holiday,2025-12: 2025-12,84785

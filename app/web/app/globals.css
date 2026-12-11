@@ -2899,3 +2899,4 @@ html[data-text="larger"] body { zoom: 1.25; }
 .ai-item > summary { cursor: pointer; }
 .ai-evidence { white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow-y: auto; }
 .ai-past td, .ai-past th { padding: 2px 8px; text-align: left; }
+.nzc-now { margin: 6px 0 10px; }

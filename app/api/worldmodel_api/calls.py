@@ -72,7 +72,7 @@ FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly fore
               "monthly": "App · monthly figures", "policy": "App · central bank model", "market": "App · market ranges",
               "storage": "App · storage model", "weekly": "App · weekly disease model", "quake": "App · quake chance model",
               "crisis": "App · CrisisWatch model", "crop": "App · crop health model", "port": "App · port traffic model",
-              "downturn": "App · downturn odds"}
+              "downturn": "App · downturn odds", "nzcast": "App · NZ nowcast"}
 USUAL_LABEL = {"usual": "usual for the week", "last": "last week", "naive": "last figure", "prev": "last quarter",
                "rate": "base rate"}
 FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week"}, "price": {"naive": "no change"},
@@ -80,11 +80,11 @@ FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week
                 "policy": {"rate": "base rate"}, "market": {"naive": "now"}, "storage": {"usual": "usual for the date", "last": "now"},
                 "weekly": {"last": "last week"}, "quake": {"rate": "base rate there"}, "crisis": {"rate": "base rate"},
                 "crop": {"usual": "a usual week (50)", "last": "now"}, "port": {"usual": "normal", "last": "now"},
-                "downturn": {"rate": "base rate"}}
+                "downturn": {"rate": "base rate"}, "nzcast": {"usual": "same month last year, grown as lately"}}
 TOPIC_OF = {"fighting": "geopolitics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics",
             "monthly": "economics", "policy": "economics", "market": "economics", "storage": "energy",
             "weekly": "science", "quake": "climate", "crisis": "geopolitics", "crop": "climate", "port": "economics",
-            "downturn": "economics"}
+            "downturn": "economics", "nzcast": "economics"}
 TOPICS["energy"] = "Energy"
 RANGE_ONLY = {"market"}  # calls of "no change" whose worth is the range: graded on how often about 8 in 10 land inside it
 MIN_GRADED = 20
@@ -120,7 +120,7 @@ def due_for(family: str, target: str) -> date | None:
             return d + timedelta(days={"fighting": 20, "price": 10}.get(family, 0))
         if family in ("fires", "aftershock", "market", "storage"):
             return date.fromisoformat(target[:10]) + timedelta(days=1)
-        if family == "monthly":  # most monthly figures are out within about six weeks of the month's end
+        if family in ("monthly", "nzcast"):  # most monthly figures are out within about six weeks of the month's end
             y, m = (int(x) for x in target.split("-"))
             return date(y + m // 12, m % 12 + 1, 1) + timedelta(days=42)
         if family == "policy":  # the rate for the last of the three months, out early the month after
@@ -301,6 +301,8 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
         return "/transport?tab=pressure"
     if family == "downturn":
         return f"/indicator/gdp_growth?country={e}"
+    if family == "nzcast":
+        return "/outlook?tab=nzcast"
     if family == "fires":
         return "/?show=fires_week"
     if family == "aftershock":
@@ -1093,7 +1095,7 @@ def isfinite(v) -> bool:
 # ----------------------------------------------------------------------------- forecast health
 EVERY_DAYS = {"disease": 10, "weekly": 10, "stat": 400, "nowcast": 100, "recession": 45, "fighting": 45, "coup": 400,
               "fires": 3, "price": 45, "monthly": 45, "policy": 45, "market": 10, "storage": 10, "quake": 45, "crisis": 45,
-              "crop": 10, "port": 10, "downturn": 400}  # a kind of forecast with no new call for longer than this looks stale
+              "crop": 10, "port": 10, "downturn": 400, "nzcast": 45}  # a kind of forecast with no new call for longer than this looks stale
 BACKTEST_PART = {"stat": "stat:gdp_growth"}
 
 

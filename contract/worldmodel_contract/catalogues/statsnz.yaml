@@ -15,7 +15,21 @@
 # Files saved by hand from the Data Explorer (Download > "Table in SDMX-CSV with labels") into
 # var\manual\statsnz are read the same way, matched by their file name or the table name inside.
 
+# national: true marks a national monthly figure (not by region): every dimension is held at its
+#        total (or the `keep` value) and each month is kept (freq M). Used by the visitor nowcast.
+
 measures:
+  - id: nz_visitor_arrivals_m
+    name: Overseas visitor arrivals to New Zealand, monthly
+    unit: arrivals
+    decimals: 0
+    domain: tourism
+    description: Overseas visitors arriving in New Zealand each month (all countries of residence and purposes), Stats NZ International travel (not seasonally adjusted).
+    national: true
+    find: [visitor, arrivals]
+    prefer: [country of residence, purpose, monthly, month]
+    keep: {}
+
   - id: nzreg_population
     name: Estimated resident population (NZ regions)
     unit: people

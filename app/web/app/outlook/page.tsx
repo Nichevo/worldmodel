@@ -11,17 +11,19 @@ import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 import ScoreHelp from "@/components/calls/ScoreHelp";
+import NzNowcasts from "@/components/outlook/NzNowcasts";
 import { type AttentionTop, type Calendar, type OddsAll, type OddsReply, oddsTone, outlookApi } from "@/lib/outlook";
 import ForecastHub from "@/components/ForecastHub";
 
-type Tab = "trouble" | "recession" | "nowcasts" | "calendar" | "attention";
-const TABS: [Tab, string][] = [["trouble", "Trouble ahead"], ["recession", "Recession odds"], ["nowcasts", "Nowcasts"], ["calendar", "Release calendar"], ["attention", "Wikipedia attention"]];
+type Tab = "trouble" | "recession" | "nowcasts" | "nzcast" | "calendar" | "attention";
+const TABS: [Tab, string][] = [["trouble", "Trouble ahead"], ["recession", "Recession odds"], ["nowcasts", "Nowcasts"], ["nzcast", "NZ visitors and trade"], ["calendar", "Release calendar"], ["attention", "Wikipedia attention"]];
 const KEY = ["NZL", "AUS", "GBR", "USA"];
 const NAMES: Record<string, string> = { NZL: "New Zealand", AUS: "Australia", GBR: "United Kingdom", USA: "United States" };
 const INTRO: Record<Tab, string> = {
   trouble: "Every country in one table: the app's latest chance of each kind of trouble. Each figure comes from a model that is graded on its own past calls, shown by the coloured dot (hover it for what the grade means). A blank means the app has no model for that country yet, usually because the figures it needs are missing.",
   recession: "The chance that a recession (two quarters running of falling GDP) starts within the next year, from a model fitted across all countries on the OECD leading indicator, central bank rate changes and recent growth. The US also shows the New York Fed's yield-curve model.",
   nowcasts: "This quarter's growth, estimated before the official figure comes out, from last quarter's growth and the months of the OECD leading indicator already out. Each card shows how far the method was off in past quarters.",
+  nzcast: "New Zealand's visitor arrivals and goods trade by sea for the months Stats NZ has not published yet. Visitors come from the international flights landing in New Zealand that the app counts each day; trade from the tonnes going through NZ ports each week. Each is checked against the simple guess in its back-test, and saved so its record builds up.",
   calendar: "Figures and rate decisions coming up for New Zealand, Australia, the UK and the US, in New Zealand time. Where the app has a nowcast for a GDP release, it shows beside it.",
   attention: "How many people read each country's English Wikipedia article. A sudden jump usually means something is happening there, often before the data shows it.",
 };
@@ -47,6 +49,7 @@ function OutlookView() {
       {tab === "trouble" && <TroubleTab />}
       {tab === "recession" && <RecessionTab start={params.get("country") ?? "NZL"} />}
       {tab === "nowcasts" && <div className="cards-2">{KEY.map((e) => <NowcastCard key={e} entity={e} name={NAMES[e]} />)}</div>}
+      {tab === "nzcast" && <NzNowcasts />}
       {tab === "calendar" && <CalendarTab />}
       {tab === "attention" && <AttentionTab />}
     </div>

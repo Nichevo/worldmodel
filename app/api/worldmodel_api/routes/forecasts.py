@@ -617,6 +617,16 @@ def outlook_trouble():
     return {"rows": rows, "kinds": list(TROUBLE)}
 
 
+@api.get("/outlook/nz-nowcasts")
+def outlook_nz_nowcasts(months: int = Query(36, ge=12, le=120)):
+    """New Zealand nowcasts: overseas visitor arrivals from international flights landing, and goods exports and
+    imports by sea from tonnes through NZ ports, for the months Stats NZ has not published yet; each with its
+    back-test against the simple guess (same month last year, grown as the last three months grew)."""
+    from worldmodel_api import nz_nowcasts as NZ
+
+    return NZ.overview(rows, months)
+
+
 @api.get("/calls/calibration")
 def calls_calibration():
     """When each forecaster said X%, how often it happened: its chance calls that came due in ten bins, per model, crowd
