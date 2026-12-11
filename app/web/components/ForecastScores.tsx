@@ -12,20 +12,21 @@ import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, t
 import { formatValue } from "@/lib/format";
 
 type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "coup" | "aftershock" | "fires" | "price"
-  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "downturn" | "live" | "signals";
+  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "downturn" | "nzcast" | "live" | "signals";
 const FAMILIES: [Family, string][] = [
   ["disease", "Flu and RSV"], ["stat", "Yearly figures"], ["nowcast", "Nowcasts"], ["recession", "Recession odds"],
   ["fighting", "Fighting"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
   ["monthly", "Monthly figures"], ["policy", "Central banks"], ["market", "Market ranges"], ["storage", "Gas storage"],
   ["weekly", "Other diseases"], ["quake", "Big quakes"], ["crisis", "CrisisWatch"], ["crop", "Crop health"], ["port", "Port traffic"],
-  ["downturn", "Shrinking economies"], ["live", "Running record"], ["signals", "Warning signs"],
+  ["downturn", "Shrinking economies"], ["nzcast", "NZ visitors and trade"], ["live", "Running record"], ["signals", "Warning signs"],
 ];
 const ODDS = ["recession", "coup", "aftershock", "policy", "quake", "crisis", "downturn"];
 // Back-tests kept as one table per measure (a picker above the table), not one table for the family.
-const PER_MEASURE = ["disease", "price", "monthly", "policy", "market", "weekly", "crop"];
+const PER_MEASURE = ["disease", "price", "monthly", "policy", "market", "weekly", "crop", "nzcast"];
 const FAMILY_BASES: Record<string, string[]> = {
   disease: ["last", "usual"], stat: ["naive"], nowcast: ["prev"], fighting: ["last", "views"], fires: ["last"], price: ["naive"],
   monthly: ["naive"], market: ["naive"], storage: ["usual", "last"], weekly: ["last"], crop: ["last", "usual"], port: ["last", "usual"],
+  nzcast: ["usual"],
 };
 const EVENTS: Record<string, [string, string]> = { // column, and "mean chance before ..."
   recession: ["Recessions", "a recession"], coup: ["Coup attempts", "an attempt"], aftershock: ["Aftershocks", "an aftershock"],
@@ -42,13 +43,14 @@ const baseName = (fam: string, b: string) =>
     : (fam === "price" || fam === "market") && b === "naive" ? "No change" : fam === "monthly" && b === "naive" ? "Same as last month"
     : fam === "storage" && b === "last" ? "No change" : fam === "storage" && b === "usual" ? "Usual for the date"
     : (fam === "crop" || fam === "port") && b === "last" ? "Same as now" : fam === "crop" && b === "usual" ? "A usual week (50)"
-    : fam === "port" && b === "usual" ? "Normal for the week" : BASES[b] ?? b;
+    : fam === "port" && b === "usual" ? "Normal for the week"
+    : fam === "nzcast" && b === "usual" ? "Same month last year, grown as lately" : BASES[b] ?? b;
 const UNIT: Record<string, [string, string]> = {
   disease: ["week", "weeks"], stat: ["year", "years"], nowcast: ["", ""], recession: ["month", "months"], fighting: ["month", "months"],
   coup: ["month", "months"], aftershock: ["day", "days"], fires: ["day", "days"], price: ["month", "months"],
   monthly: ["month", "months"], policy: ["month", "months"], market: ["day", "days"], storage: ["day", "days"],
   weekly: ["week", "weeks"], quake: ["month", "months"], crisis: ["month", "months"], crop: ["week", "weeks"], port: ["week", "weeks"],
-  downturn: ["year", "years"],
+  downturn: ["year", "years"], nzcast: ["month", "months"],
 };
 
 const pct = (v: number | null | undefined, d = 0) => (v === null || v === undefined ? "–" : `${(100 * v).toFixed(d)}%`);
@@ -256,6 +258,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
             : fam === "disease" ? `Forecasts made after every week of the last ${t.years} years (${span}), each from the weeks before it only.`
             : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).${t.honest?.picked_on ? ` Scored fairly: the method was picked on ${t.honest.picked_on} and the scores below are of ${t.honest.scored_on} only, which had no say in the pick (method picked: ${METHOD_NAME[t.method_scored ?? "auto"] ?? t.method_scored}).` : ""}${t.method && t.method !== "auto" ? ` From now on the saved forecasts use ${METHOD_NAME[t.method] ?? t.method}, the best over all the years.` : t.method ? " Saved forecasts use each country's own best method." : ""}${t.honest && t.honest.flattering_skill !== null && t.honest.fair_skill !== null && t.honest.flattering_skill - t.honest.fair_skill > 0.02 ? ` Picked and scored on the same years it would have looked ${Math.round(100 * (t.honest.flattering_skill - t.honest.fair_skill))} points better than it fairly is.` : ""}`
             : fam === "downturn" ? `The chance each country's economy shrinks the next year, made for each of the last ${t.years ?? 15} years from a model fitted only on the years whose outcome was known by then, for every country with yearly growth figures (${span}).`
+            : fam === "nzcast" ? `Each of the last 36 months made again one and two months before Stats NZ published it, from international flights landing (visitors) or tonnes through NZ ports (trade), fitted only on the months known then (${span}).`
             : fam === "nowcast" ? `Each of the last 20 quarters estimated from the quarters before it (${span}). The 80% range uses the misses before each quarter only.`
             : fam === "fighting" ? `Deaths in fighting forecast for each of the last ${t.months ?? 48} months from the months before it, in every country with fighting (${span}). Counted from UCDP and ACLED; ViEWS's own forecasts are scored only in the running record.`
             : fam === "coup" ? `The model refitted for each of the last ${t.years} years on the years before it, and its chance of a coup attempt that year in every country (${span}).`
@@ -342,7 +345,7 @@ const METHOD_NAME: Record<string, string> = { naive: "no change (the last figure
 const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds",
   fighting: "Fighting", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices", monthly: "Monthly figures",
   policy: "Central banks", market: "Market ranges", storage: "Gas storage", weekly: "Other diseases", quake: "Big quakes",
-  crisis: "CrisisWatch", crop: "Crop health", port: "Port traffic", downturn: "Shrinking economies", team: "Team calls" };
+  crisis: "CrisisWatch", crop: "Crop health", port: "Port traffic", downturn: "Shrinking economies", nzcast: "NZ visitors and trade", team: "Team calls" };
 
 function LiveView({ res, entity }: { res: LiveScores; entity: string }) {
   const list = useMemo(() => Object.entries(res?.families ?? {}).flatMap(([f, ms]) => Object.entries(ms).map(([m, t]) => ({ f, m, t }))), [res]);

@@ -1136,6 +1136,20 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
         on={s.ai_search_default} set={(v) => save({ ai_search_default: v })} />
       <NumberField k="ai_search_results" label="Web results per question" value={s.ai_search_results} min={1} max={20} step={1} save={(v) => save({ ai_search_results: v })} />
     </Sec>
+    <Sec id="ai-forecaster" title="AI forecaster">
+      <p className="small muted">Predictions: Ask the AI to forecast. A local model makes its own forecast, a critic checks it, and the middle
+        of several tries is kept as "AI (local)" in your log. It runs only when you click.</p>
+      <NumberField k="ai_forecast_runs" label="Tries per question" value={s.ai_forecast_runs} min={1} max={7} step={1}
+        note="More tries steady the answer but take longer (each try is several model calls)." save={(v) => save({ ai_forecast_runs: v })} />
+      <NumberField k="ai_forecast_rounds" label="Forecaster and critic rounds per try" value={s.ai_forecast_rounds} min={1} max={6} step={1}
+        note="1 = no critic." save={(v) => save({ ai_forecast_rounds: v })} />
+      <Toggle k="ai_forecast_web" label="Search the web" hint="One web search per question, ticked by default in the AI forecaster. Off: it works from the app's figures, similar closed questions and saved news only."
+        on={s.ai_forecast_web} set={(v) => save({ ai_forecast_web: v })} />
+      <NumberField k="ai_forecast_brave_daily" label="Brave searches a day for the AI forecaster" value={s.ai_forecast_brave_daily} min={0} max={1000} step={1}
+        note="Counted inside the Brave limits above. 0 = none." save={(v) => save({ ai_forecast_brave_daily: v })} />
+      <Toggle k="ai_forecast_sees_others" label="Show it the other forecasts" hint="Give the AI the app's, experts' and crowd's answers on the question. Off (default) keeps it an independent voice, which is what makes it worth adding to a Team call; on, it tends to copy them."
+        on={s.ai_forecast_sees_others} set={(v) => save({ ai_forecast_sees_others: v })} />
+    </Sec>
     </>
   );
 }

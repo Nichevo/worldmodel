@@ -1,4 +1,5 @@
-"""Stats NZ Aotearoa Data Explorer: figures for New Zealand's 16 regions.
+"""Stats NZ Aotearoa Data Explorer: figures for New Zealand's 16 regions, and a few national monthly
+figures (measures marked `national: true` in statsnz.yaml, such as visitor arrivals each month).
 
 statsnz
     The Data Explorer's SDMX API (api.data.stats.govt.nz), with the free key
@@ -253,6 +254,97 @@ def read_table(src, m: dict, labels: dict[str, dict[str, str]] | None = None) ->
     return out
 
 
+def month_of(v: str):
+    """The first day of a monthly period: 2024-05, 2024M05, 2024-05-01 (None for years and quarters)."""
+    from datetime import date as _date
+    m = re.match(r"\s*(\d{4})(?:-|M)(\d{2})(?:-\d{2})?\s*$", str(v or ""))
+    if m and 1 <= int(m.group(2)) <= 12:
+        return _date(int(m.group(1)), int(m.group(2)), 1)
+    return None
+
+
+def read_national(src, m: dict, labels: dict[str, dict[str, str]] | None = None) -> dict:
+    """(first day of month) -> value from a national SDMX-CSV table, for a measure marked national: every
+    dimension at its total, or at the value `keep` asks for; monthly periods only."""
+    labels = {k.upper(): v for k, v in (labels or {}).items()}
+    it = _rows(src)
+    head = next(it, None)
+    if not head:
+        return {}
+    ids = [h.split(":", 1)[0].strip().upper() for h in head]
+    names = [plain(h.split(":", 1)[1] if ":" in h else h) for h in head]
+    if "OBS_VALUE" not in ids:
+        raise ConnectorError("statsnz: the table has no OBS_VALUE column (not SDMX-CSV)")
+    vi = ids.index("OBS_VALUE")
+    ti = next((i for i, x in enumerate(ids) if x in ("TIME_PERIOD", "TIME")), None)
+    if ti is None:
+        ti = next((i for i in range(vi) if _is_time(ids[i], names[i])), None)
+    if ti is None:
+        raise ConnectorError(f"statsnz: the table has no period column (columns: {', '.join(ids[:vi])})")
+    dims = [i for i in range(vi) if i != ti and ids[i] not in ("DATAFLOW", "STRUCTURE", "STRUCTURE_ID", "ACTION")]
+
+    def label(i: int, v: str) -> str:
+        if ":" in v:
+            return v
+        name = labels.get(ids[i], {}).get(v.strip())
+        return f"{v}: {name}" if name else v
+    seen: dict[int, Counter] = {i: Counter() for i in dims}
+    for r in it:
+        if len(r) > vi:
+            for i in dims:
+                seen[i][r[i]] += 1
+    keep = {(k if k == "*" else plain(k)): plain(v) for k, v in (m.get("keep") or {}).items()}
+    chosen: dict[int, str] = {}
+    for i in dims:
+        values = seen[i]
+        want = _want(keep, names[i], ids[i])
+        pick = None
+        if want:
+            pick = next((v for v in values if want in plain(label(i, v).partition(":")[2] or v)), None)
+            if pick is None:
+                log.warning("statsnz: %s: no '%s' in %s; skipped", m["id"], want, head[i])
+                return {}
+        if pick is None and keep.get("*"):
+            pick = next((v for v in values if keep["*"] in plain(label(i, v).partition(":")[2] or v)), None)
+        if pick is None and len(values) == 1:
+            pick = next(iter(values))
+        if pick is None:
+            pick = next((v for v in values if is_total(label(i, v))), None)
+        if pick is None:
+            pick = values.most_common(1)[0][0]
+            log.info("statsnz: %s: no total in %s; using %s", m["id"], head[i], pick)
+        chosen[i] = pick
+    out = {}
+    for r in _rows(src):
+        if len(r) <= vi or r[vi] == head[vi]:
+            continue
+        if any(r[i] != v for i, v in chosen.items()):
+            continue
+        d, v = month_of(r[ti].partition(":")[0]), num(r[vi])
+        if d and v is not None:
+            out[d] = v
+    return out
+
+
+def plan_key_national(struct: dict, ms: list[dict]) -> str:
+    """The data key for a national table: on every dimension the totals and the values `keep` asks for."""
+    parts = []
+    for d, name, cl in struct["dims"]:
+        cs = struct["codes"].get(cl, {})
+        if _is_time(d, plain(name)) or not cs:
+            parts.append("")
+            continue
+        want: set[str] = set()
+        for m in ms:
+            keep = {(k if k == "*" else plain(k)): plain(v) for k, v in (m.get("keep") or {}).items()}
+            for v in [_want(keep, plain(name), d), keep.get("*")]:
+                if v:
+                    want |= {c for c, n in cs.items() if v in plain(n)}
+        want |= {c for c, n in cs.items() if is_total(f"{c}: {n}")}
+        parts.append("+".join(sorted(want)) if want and len(cs) > 1 else "")
+    return ".".join(parts)
+
+
 # ----------------------------------------------------------------------------- asking for less
 def parse_structure(xml: bytes | str) -> dict:
     """A table's dimensions in key order and the names of their codes, from the SDMX-ML
@@ -322,8 +414,8 @@ class StatsNZ(Connector):
     pack = "nz"
     needs_env = ("STATSNZ_API_KEY",)
     fetch_every_days = 30
-    fetch_version = 3  # 2: asks for the regions and totals only (whole census tables ran to gigabytes); tables named in statsnz.yaml; 3: farm tables (version 4, PR 6)
-    stage_version = 2  # 2: year columns such as CEN23_YEAR_001; bare area codes named from the structure; read a row at a time
+    fetch_version = 4  # 4: national monthly measures (visitor arrivals); 2: asks for the regions and totals only (whole census tables ran to gigabytes); tables named in statsnz.yaml; 3: farm tables (version 4, PR 6)
+    stage_version = 3  # 3: national monthly measures; 2: year columns such as CEN23_YEAR_001; bare area codes named from the structure; read a row at a time
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -367,7 +459,7 @@ class StatsNZ(Connector):
                 self.get(STRUCTURE_URL.format(**f), raw_dir / f"{fid}.structure.xml",
                          headers={**hdr, "Accept": "application/vnd.sdmx.structure+xml;version=2.1, application/xml;q=0.9"}, cached=False)
                 struct = parse_structure((raw_dir / f"{fid}.structure.xml").read_bytes())
-                key = plan_key(struct, ms) or "all"
+                key = (plan_key_national(struct, ms) if all(m.get("national") for m in ms) else plan_key(struct, ms)) or "all"
                 (raw_dir / f"{fid}.labels.json").write_text(json.dumps({d: struct["codes"].get(cl, {}) for d, _, cl in struct["dims"]},
                                                                        ensure_ascii=False), encoding="utf-8")
                 (raw_dir / f"{fid}.structure.xml").unlink(missing_ok=True)
@@ -392,7 +484,9 @@ class StatsNZ(Connector):
         picks_file = raw_dir / "statsnz_picks.json"
         picks = json.loads(picks_file.read_text(encoding="utf-8")) if picks_file.exists() else {}
         files = {f.stem.upper(): f for f in raw_dir.glob("*.csv") if f.name != "statsnz_dataflows.csv"}
-        rows, found = Rows(), []
+        from worldmodel_data.connectors.markets import DatedRows
+
+        rows, found, monthly = Rows(), [], DatedRows()
         for m in measures():
             texts: list[Path] = []
             if picks.get(m["id"]) and picks[m["id"]].upper() in files:
@@ -406,13 +500,19 @@ class StatsNZ(Connector):
                         texts.append(f)
             for t in texts:
                 lab = raw_dir / f"{t.stem}.labels.json"
-                got = read_table(t, m, json.loads(lab.read_text(encoding="utf-8")) if lab.exists() else None)
-                for (ent, y), v in got.items():
-                    rows.add("iso3", ent, m["id"], y, v)
+                labels = json.loads(lab.read_text(encoding="utf-8")) if lab.exists() else None
+                if m.get("national"):
+                    got = read_national(t, m, labels)
+                    for d, v in got.items():
+                        monthly.add("iso3", "NZL", m["id"], d, v, freq="M")
+                else:
+                    got = read_table(t, m, labels)
+                    for (ent, y), v in got.items():
+                        rows.add("iso3", ent, m["id"], y, v)
                 if got:
                     found.append(m["id"])
                     break
-        if not len(rows):
+        if not len(rows) and not len(monthly):
             raise ConnectorError(f"statsnz: no region figures read from {raw_dir}")
         missing = [m["id"] for m in measures() if m["id"] not in found]
         if missing:
@@ -420,6 +520,9 @@ class StatsNZ(Connector):
         self.listed_indicators = [
             indicator(m["id"], m["name"], m["description"] + " Stats NZ.", m["unit"], m.get("domain", "population"),
                       self.source_id, f"{picks.get(m['id']) or 'file'}:{m['id']}", decimals=m.get("decimals", 0), default_on=False,
-                      bounds=(0, 1e12))
+                      bounds=(0, 1e12), frequency="M" if m.get("national") else "A")
             for m in measures() if m["id"] in found]
-        return rows.stage(con, self.source_id, vintage)
+        yearly = rows.stage(con, self.source_id, vintage)
+        if not len(monthly):
+            return yearly
+        return yearly + " UNION ALL " + monthly.stage(con, self.source_id, vintage)

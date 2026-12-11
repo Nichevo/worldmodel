@@ -112,3 +112,29 @@ def test_briefing_lanes(client):
                                              "due": (predictions.date.today() + predictions.timedelta(days=5)).isoformat()})
     lanes = client.get("/api/v1/briefing").json()["lanes"]
     assert any(c["group"] == "prediction" and c["title"] == "Soon" for c in lanes["due"])
+
+
+def test_ai_forecaster_on_a_crowd_question(client, monkeypatch):
+    import time as _time
+
+    from worldmodel_api import ai_forecast as AF
+
+    key = client.get("/api/v1/calls/coming", params={"place": "all", "who": "crowd", "per_lane": 200}).json()
+    crowd = [c for lane in key["lanes"] for c in lane["calls"]] if "lanes" in key else []
+    monkeypatch.setattr(AF, "_chat", lambda *a, **k: {"verdict": "agree", "problems": [], "reasoning": "base rate", "chance": 40})
+    st = client.get("/api/v1/ai-forecast/state").json()
+    assert st["running"] is None and "search" in st
+    target = next((c for c in crowd if c.get("due")), None)
+    if target is None:
+        pytest.skip("sample warehouse has no open crowd call")
+    j = client.post("/api/v1/ai-forecast", json={"call_id": target["id"], "model": "fake", "runs": 1, "web": False}).json()
+    for _ in range(100):
+        v = client.get(f"/api/v1/ai-forecast/jobs/{j['id']}").json()
+        if v["state"] != "running":
+            break
+        _time.sleep(0.05)
+    assert v["state"] == "done", v
+    assert v["result"]["prediction"]["who"] == "AI (local)" and v["result"]["final"]["chance"] == 0.4
+    items = client.get("/api/v1/ai-forecast/list").json()["items"]
+    assert items and items[0]["id"] == v["result"]["prediction"]["id"]
+    assert client.post("/api/v1/ai-forecast", json={}).status_code == 422
