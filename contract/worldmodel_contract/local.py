@@ -346,6 +346,7 @@ SETTINGS: dict[str, object] = {
     "renewables_fetch": True,            # refresh reads Global Renewables Watch: every solar farm and wind turbine seen from space (about 450 MB)
     "flaring_fetch": True,               # refresh reads the World Bank gas flaring tracker: every flare seen from space and gas flared by country (two Excel files)
     "mines_fetch": True,                 # refresh reads the mining polygons: 44,900 mines outlined from satellite pictures (about 100 MB)
+    "big_mines_fetch": True,             # refresh reads named mines by metal (open mine production database, Wikidata) for the Big mines layer and Sectors > Mines
     # Then and now (Satellite page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)

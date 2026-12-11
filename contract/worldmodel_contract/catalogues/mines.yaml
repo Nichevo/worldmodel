@@ -1,0 +1,61 @@
+# Mines typed in by hand: New Zealand's main working mines (the open lists have only three of
+# them), and the big lithium mines (the open mine production database has almost no lithium).
+# The build merges these with the lists read from the web (contract mines.py); a typed mine wins
+# the name and position, and its output is used when it is newer than a list's.
+#
+# Fields: name, c (ISO3), lat, lon (the pit or main works, to about a kilometre), metal (main),
+# also (other metals), output (in the metal's unit, contract mines.METALS; "about"), year (of
+# output), owners, opened (year production began, the modern operation), closed, status
+# (operating | closed | care and maintenance | being built | project), kind, note.
+# Checked 2026-12-11 against company reports and NZ Petroleum and Minerals; rough, look again yearly.
+
+mines:
+  # ---- New Zealand
+  - {name: Waihi (Martha and underground), c: NZL, lat: -37.392, lon: 175.842, metal: gold, also: [silver], output: 1.5, year: 2024,
+     owners: OceanaGold (100%), opened: 1988, status: operating, kind: open pit and underground,
+     note: "Gold was first mined here in 1878; the modern Martha pit opened in 1988. Output rising with the Martha Underground and Wharekirauponga plans."}
+  - {name: Macraes, c: NZL, lat: -45.385, lon: 170.430, metal: gold, output: 4.0, year: 2024, owners: OceanaGold (100%), opened: 1990,
+     status: operating, kind: open pit and underground, note: "New Zealand's biggest gold mine, in east Otago."}
+  - {name: Reefton (Globe Progress), c: NZL, lat: -42.120, lon: 171.940, metal: gold, owners: OceanaGold (100%), opened: 2007, closed: 2016,
+     status: closed, kind: open pit, note: "Mining stopped in 2016; the site is being rehabilitated."}
+  - {name: Stockton, c: NZL, lat: -41.680, lon: 171.880, metal: coal, output: 1000000, year: 2024, owners: BT Mining (Bathurst Resources 65%, Talley's 35%),
+     opened: 1944, status: operating, kind: open cast, note: "Coking coal for export, on the Buller plateau; New Zealand's biggest coal mine."}
+  - {name: Rotowaro, c: NZL, lat: -37.585, lon: 175.090, metal: coal, output: 700000, year: 2024, owners: BT Mining (Bathurst Resources 65%, Talley's 35%),
+     opened: 1915, status: operating, kind: open cast, note: "Sub-bituminous coal near Huntly, mostly for NZ Steel and Fonterra."}
+  - {name: Takitimu, c: NZL, lat: -45.950, lon: 168.040, metal: coal, output: 200000, year: 2024, owners: Bathurst Resources (100%),
+     opened: 2010, status: operating, kind: open cast, note: "Sub-bituminous coal in Southland for South Island dairy factories."}
+  - {name: Taharoa, c: NZL, lat: -38.175, lon: 174.715, metal: iron, output: 2000000, year: 2023, owners: Taharoa Ironsands Ltd, opened: 1972,
+     status: operating, kind: ironsand dredging, note: "Ironsand slurry piped to ships offshore and sold to Asian steel mills."}
+  - {name: Waikato North Head, c: NZL, lat: -37.385, lon: 174.705, metal: iron, output: 1200000, year: 2023, owners: New Zealand Steel (BlueScope, 100%),
+     opened: 1969, status: operating, kind: ironsand dredging, note: "Ironsand concentrate piped 18 km to the Glenbrook steel mill."}
+
+  # ---- Lithium (output as lithium carbonate equivalent, about 0.15 t per tonne of 6% spodumene concentrate)
+  - {name: Greenbushes, c: AUS, lat: -33.860, lon: 116.060, metal: lithium, also: [tin], output: 220000, year: 2024,
+     owners: "Talison Lithium (Tianqi and IGO 51%, Albemarle 49%)", opened: 1983, status: operating, kind: open pit,
+     note: "The world's biggest hard-rock lithium mine; tin was mined here from 1888."}
+  - {name: Pilgangoora, c: AUS, lat: -21.040, lon: 118.910, metal: lithium, output: 110000, year: 2024,
+     owners: Pilbara Minerals (100%), opened: 2018, status: operating, kind: open pit}
+  - {name: Wodgina, c: AUS, lat: -21.190, lon: 118.680, metal: lithium, output: 70000, year: 2024, owners: "Mineral Resources (50%), Albemarle (50%)",
+     opened: 2019, status: operating, kind: open pit}
+  - {name: Mount Marion, c: AUS, lat: -31.080, lon: 121.400, metal: lithium, output: 50000, year: 2024, owners: "Mineral Resources (50%), Ganfeng Lithium (50%)",
+     opened: 2017, status: operating, kind: open pit}
+  - {name: Salar de Atacama (SQM), c: CHL, lat: -23.500, lon: -68.300, metal: lithium, also: [potash], output: 170000, year: 2023,
+     owners: SQM (lease from CORFO), opened: 1997, status: operating, kind: brine evaporation ponds,
+     note: "Lithium from brine pumped out of the salt flat; SQM and Codelco agreed to run it jointly from 2031."}
+  - {name: Salar de Atacama (Albemarle), c: CHL, lat: -23.650, lon: -68.380, metal: lithium, output: 85000, year: 2023, owners: Albemarle (100%),
+     opened: 1984, status: operating, kind: brine evaporation ponds}
+  - {name: Salar del Hombre Muerto (Fénix), c: ARG, lat: -25.400, lon: -67.050, metal: lithium, output: 20000, year: 2023, owners: Rio Tinto (100%),
+     opened: 1997, status: operating, kind: brine}
+  - {name: Bikita, c: ZWE, lat: -20.080, lon: 31.620, metal: lithium, owners: Sinomine (100%), opened: 1950, status: operating, kind: open pit}
+  - {name: Thacker Pass, c: USA, lat: 41.710, lon: -118.060, metal: lithium, owners: "Lithium Americas (62%), General Motors (38%)",
+     status: being built, kind: open pit (clay), note: "Found in the 1970s-80s; first output planned for the late 2020s."}
+
+  # ---- Big mines that started after the open database's last year (2021)
+  - {name: Kamoa-Kakula, c: COD, lat: -10.780, lon: 25.900, metal: copper, output: 437000, year: 2024,
+     owners: "Ivanhoe Mines (39.6%), Zijin Mining (39.6%), DR Congo government (20%)", opened: 2021, status: operating, kind: underground}
+  - {name: Oyu Tolgoi, c: MNG, lat: 43.000, lon: 106.850, metal: copper, also: [gold], output: 300000, year: 2024,
+     owners: "Rio Tinto (66%), Mongolian government (34%)", opened: 2013, status: operating, kind: open pit and underground}
+  - {name: Quellaveco, c: PER, lat: -17.120, lon: -70.620, metal: copper, output: 310000, year: 2024, owners: "Anglo American (60%), Mitsubishi (40%)",
+     opened: 2022, status: operating, kind: open pit}
+  - {name: Simandou, c: GIN, lat: 8.600, lon: -8.900, metal: iron, owners: "Rio Tinto and Chinalco (Simfer), Winning Consortium, Guinea government",
+     opened: 2025, status: operating, kind: open pit, note: "Found in the 1990s; first ore shipped late 2025 after a 600 km railway was built."}

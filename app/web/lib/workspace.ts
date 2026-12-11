@@ -356,6 +356,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "O", id: "oil_pipelines", label: "Oil pipelines", group: "energy", hint: "Operating and planned (Global Energy Monitor, files saved by hand)" },
   { letter: "N", id: "lng_terminals", label: "LNG terminals", group: "energy" },
   { letter: "Û", id: "refineries", label: "Oil refineries", group: "energy", hint: "Oil refineries sized by crude capacity and coloured by kind: simple (needs light, sweet crude), cracking, or deep conversion (a coker: can run heavy, sour crude); hollow: closed or idle. US ones from EIA with the crude each one actually imported; the biggest elsewhere hand-checked" },
+  { letter: "î", id: "big_mines", label: "Big mines", group: "energy", hint: "Named mines coloured by their main metal (copper, gold, iron ore, coal, lithium...) and sized by output against the biggest mine of the same metal; hollow: closed, not yet built or no output figure. Click one for who owns it, when it opened and its output over the years. From the open mine production database (to 2021), GEM's trackers, Wikidata and a typed-in list" },
   { letter: ",", id: "timezones", label: "Time zones", group: "borders", hint: "Every time zone, out at sea too, coloured by how far ahead of or behind UTC it is now and labelled with the hours (DST: on daylight saving); hover one for its local time and when its clocks next change (timezone-boundary-builder)" },
   { letter: "}", id: "night", label: "Day and night now", group: "now", hint: "Where it is night now, darker through twilight to full night; moves with the Sun, worked out here (no download)" },
   { letter: "2", id: "airspace", label: "Flight information regions", group: "borders", hint: "The airspace each country's air traffic control covers, joined up per country, and each region as you zoom in (VATSIM's outlines, drawn from official charts; not for navigation)" },
@@ -421,7 +422,7 @@ export const LAYER_GROUPS: { id: LayerGroup; label: string }[] = [
   { id: "now", label: "Happening now" }, { id: "weather", label: "Weather now and forecasts" }, { id: "conflict", label: "Conflict and security" },
   { id: "quakes", label: "Earthquakes, volcanoes, storms" }, { id: "cities", label: "Cities, health and education" },
   { id: "ports", label: "Ports and shipping" }, { id: "airrail", label: "Air, rail and cables" },
-  { id: "energy", label: "Energy and pipelines" }, { id: "nature", label: "Climate, land and nature" },
+  { id: "energy", label: "Energy, mines and pipelines" }, { id: "nature", label: "Climate, land and nature" },
   { id: "water", label: "Rivers, water and the sea floor" }, { id: "sights", label: "Sights and heritage" },
   { id: "borders", label: "Borders, Antarctica and the past" }, { id: "names", label: "Names on the map" }, { id: "spotted", label: "From satellite pictures" },
 ];
