@@ -1062,17 +1062,45 @@ def then_and_now(q: Q, version: str, c: dict) -> dict:
     return out
 
 
-def cached(key: tuple, fn: Callable[[], dict]) -> dict:
-    """One result per key (the build, the files' times and the day): the list is worked out once, not per request."""
+def cached(key: tuple, fn: Callable[[], dict], keep: tuple | None = None) -> dict:
+    """One result per key (the build, the files' times and the day): the list is worked out once, not per request.
+    Worked out by one request at a time (the others wait for it, not work it out again). When only the softer parts
+    of the key moved (a score finished, the log was written) and `keep` (build, day, settings) still matches, the
+    last list is answered at once and the new one is worked out in the background."""
     with _lock:
         if _cache.get("key") == key:
             return _cache["value"]
-    v = fn()
-    with _lock:
-        _cache.update(key=key, value=v)
-    return v
+        stale = keep is not None and "value" in _cache and _cache.get("keep") == keep
+        if stale:
+            if not _cache.get("busy"):
+                _cache["busy"] = True
+                threading.Thread(target=_rework, args=(key, fn, keep), daemon=True, name="calls-rework").start()
+            return _cache["value"]
+    with _work:
+        with _lock:
+            if _cache.get("key") == key:
+                return _cache["value"]
+        v = fn()
+        with _lock:
+            _cache.update(key=key, value=v, keep=keep)
+        return v
 
 
+def _rework(key: tuple, fn: Callable[[], dict], keep: tuple | None) -> None:
+    try:
+        with _work:
+            v = fn()
+        with _lock:
+            _cache.update(key=key, value=v, keep=keep)
+    except Exception:  # the old list stays; the next request tries again
+        import logging
+        logging.getLogger(__name__).exception("calls: working out the list again failed")
+    finally:
+        with _lock:
+            _cache["busy"] = False
+
+
+_work = threading.Lock()
 _cache: dict = {}
 
 
