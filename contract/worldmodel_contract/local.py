@@ -744,7 +744,7 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
     return out
 
 
-_SETTINGS_READ: dict[str, tuple[tuple, dict]] = {}  # path -> (file stamp, cleaned settings)
+_SETTINGS_READ: dict[str, tuple[bytes, dict]] = {}  # path -> (file bytes, cleaned settings)
 
 
 def _settings_copy(d: dict) -> dict:
@@ -752,23 +752,23 @@ def _settings_copy(d: dict) -> dict:
 
 
 def load_settings(root: Path | None = None) -> dict:
-    """Settings from the user folder (or root/user when given and no WORLDMODEL_USER_DIR). Read and
-    checked once, then kept until the file changes: the API asks on almost every call."""
+    """Settings from the user folder (or root/user when given and no WORLDMODEL_USER_DIR). Checked once,
+    then kept until the file's bytes change: the API asks on almost every call. The small file is read
+    each time and compared, because on Windows a quick rewrite of the same size can keep the same time stamp."""
     base = root / "user" if root and not os.environ.get("WORLDMODEL_USER_DIR") else user_dir()
     path = base / "settings.json"
     try:
-        st = path.stat()
-        stamp = (st.st_mtime_ns, st.st_size)
+        raw = path.read_bytes()
     except OSError:
         return dict(SETTINGS)
     got = _SETTINGS_READ.get(str(path))
-    if got and got[0] == stamp:
+    if got and got[0] == raw:
         return _settings_copy(got[1])
     try:
-        cleaned = clean_settings(json.loads(path.read_text(encoding="utf-8")))
-    except (FileNotFoundError, json.JSONDecodeError):
+        cleaned = clean_settings(json.loads(raw.decode("utf-8")))
+    except (UnicodeDecodeError, json.JSONDecodeError):
         return dict(SETTINGS)
-    _SETTINGS_READ[str(path)] = (stamp, cleaned)
+    _SETTINGS_READ[str(path)] = (raw, cleaned)
     return _settings_copy(cleaned)
 
 
