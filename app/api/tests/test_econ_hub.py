@@ -42,3 +42,36 @@ def test_good_rank():
     assert econ_hub._good_rank("down", vals, "E") == (5, 5)
     assert econ_hub._good_rank("2", vals, "B") == (1, 5)
     assert econ_hub._good_rank(None, vals, "B") is None
+
+
+def test_central_banks_and_cycles(q):  # noqa: F811
+    from worldmodel_api import econ_trackers
+    cb = econ_trackers.central_banks(q, TODAY)
+    nz = next(b for b in cb["banks"] if b["entity_id"] == "NZL")
+    assert nz["rate"] == 2.25 and nz["last_move"] == {"month": "2026-11", "change": -0.25}
+    assert ["2026-11", 1, 0] in cb["moves"]
+    assert econ_trackers.phase(101, 0.2) == "expansion" and econ_trackers.phase(99, -0.1) == "contraction"
+    assert econ_trackers.phase(101, -0.1) == "slowdown" and econ_trackers.phase(99, 0.3) == "recovery"
+    assert econ_trackers.cycles(q, TODAY) == {"clock": [], "curves": []}
+    assert econ_trackers.revisions(q, "NZL") == {"entity": "NZL", "figures": []}  # no vintages table here
+
+
+def test_revisions_from_vintages():
+    import duckdb
+    from worldmodel_api import econ_trackers
+    con = duckdb.connect()
+    con.execute("CREATE TABLE vintages (source_id VARCHAR, vintage VARCHAR, retrieved_at TIMESTAMP)")
+    con.execute("""CREATE TABLE observations (entity_id VARCHAR, indicator_id VARCHAR, period_start DATE, freq VARCHAR, breakdown VARCHAR,
+                   variant VARCHAR, source_id VARCHAR, vintage VARCHAR, value DOUBLE, status VARCHAR)""")
+    con.execute("INSERT INTO vintages VALUES ('oecd_kei', 'a', '2026-10-01'), ('oecd_kei', 'b', '2026-11-01')")
+    for v, x in (("a", 2.0), ("b", 2.3)):
+        con.execute("INSERT INTO observations VALUES ('NZL', 'm_cpi_yoy', '2026-07-01', 'Q', '', 'central', 'oecd_kei', ?, ?, 'E')", [v, x])
+
+    def run(sql, params=None):
+        cur = con.execute(sql, params or [])
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+    r = econ_trackers.revisions(run, "NZL")
+    cpi = next(f for f in r["figures"] if f["figure"] == "cpi")
+    assert cpi["rows"] == [{"period": "2026-07", "first": 2.0, "now": 2.3, "releases": 2}]
+    assert cpi["mean_abs"] == 0.3 and cpi["revised"] == 1

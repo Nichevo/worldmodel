@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import EconomyGrid from "@/components/EconomyGrid";
+import { CentralBanksTab, CyclesTab, TradeTab } from "@/components/EconomyTrackers";
 import { changeText } from "@/components/EconomyNowCard";
 import { openHistory } from "@/components/HistoryPopup";
 import { api, type EconGrid, type EconWorld } from "@/lib/api";
@@ -17,8 +18,9 @@ import { KEY_COUNTRIES } from "@/lib/topics";
 // figures, unchanged), Countries (a full economy page each) and Indicators (a board for every
 // figure). Markets, Currencies, the release calendar and Outlook stay on their own pages and are
 // linked from here. Old /economy?set=…&cols=… addresses open the World grid.
-type Tab = "world" | "grid" | "countries" | "indicators";
-const TABS: [Tab, string][] = [["world", "World now"], ["grid", "World grid"], ["countries", "Countries"], ["indicators", "Indicators"]];
+type Tab = "world" | "grid" | "countries" | "indicators" | "banks" | "cycles" | "trade";
+const TABS: [Tab, string][] = [["world", "World now"], ["grid", "World grid"], ["countries", "Countries"], ["indicators", "Indicators"],
+  ["banks", "Central banks"], ["cycles", "Cycles"], ["trade", "Trade"]];
 
 const RELATED: [string, string][] = [
   ["Markets", "/sectors?tab=markets"], ["Currencies", "/currencies"], ["Release calendar", "/outlook?tab=calendar"],
@@ -185,6 +187,9 @@ function EconomyHub() {
       {tab === "grid" && <EconomyGrid />}
       {tab === "countries" && <Countries />}
       {tab === "indicators" && <Indicators />}
+      {tab === "banks" && <CentralBanksTab />}
+      {tab === "cycles" && <CyclesTab />}
+      {tab === "trade" && <TradeTab />}
     </div>
   );
 }
