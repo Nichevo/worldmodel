@@ -8,15 +8,18 @@ import CardAsk from "@/components/CardAsk";
 import Flag from "@/components/Flag";
 import { AttentionCard, CalendarList, JumpsCard, NowcastCard, OddsChart, OddsRow } from "@/components/outlook/OutlookParts";
 import { openAsk } from "@/lib/ai";
+import { get } from "@/lib/api";
 import { logHistory } from "@/lib/history";
+import ScoreHelp from "@/components/calls/ScoreHelp";
 import { type AttentionTop, type Calendar, type OddsAll, type OddsReply, oddsTone, outlookApi } from "@/lib/outlook";
 import ForecastHub from "@/components/ForecastHub";
 
-type Tab = "recession" | "nowcasts" | "calendar" | "attention";
-const TABS: [Tab, string][] = [["recession", "Recession odds"], ["nowcasts", "Nowcasts"], ["calendar", "Release calendar"], ["attention", "Wikipedia attention"]];
+type Tab = "trouble" | "recession" | "nowcasts" | "calendar" | "attention";
+const TABS: [Tab, string][] = [["trouble", "Trouble ahead"], ["recession", "Recession odds"], ["nowcasts", "Nowcasts"], ["calendar", "Release calendar"], ["attention", "Wikipedia attention"]];
 const KEY = ["NZL", "AUS", "GBR", "USA"];
 const NAMES: Record<string, string> = { NZL: "New Zealand", AUS: "Australia", GBR: "United Kingdom", USA: "United States" };
 const INTRO: Record<Tab, string> = {
+  trouble: "Every country in one table: the app's latest chance of each kind of trouble. Each figure comes from a model that is graded on its own past calls, shown by the coloured dot (hover it for what the grade means). A blank means the app has no model for that country yet, usually because the figures it needs are missing.",
   recession: "The chance that a recession (two quarters running of falling GDP) starts within the next year, from a model fitted across all countries on the OECD leading indicator, central bank rate changes and recent growth. The US also shows the New York Fed's yield-curve model.",
   nowcasts: "This quarter's growth, estimated before the official figure comes out, from last quarter's growth and the months of the OECD leading indicator already out. Each card shows how far the method was off in past quarters.",
   calendar: "Figures and rate decisions coming up for New Zealand, Australia, the UK and the US, in New Zealand time. Where the app has a nowcast for a GDP release, it shows beside it.",
@@ -41,6 +44,7 @@ function OutlookView() {
         <span className="spacer" /><Link href="/settings#outlook" className="small muted">Settings</Link></div>
       <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+      {tab === "trouble" && <TroubleTab />}
       {tab === "recession" && <RecessionTab start={params.get("country") ?? "NZL"} />}
       {tab === "nowcasts" && <div className="cards-2">{KEY.map((e) => <NowcastCard key={e} entity={e} name={NAMES[e]} />)}</div>}
       {tab === "calendar" && <CalendarTab />}
@@ -157,4 +161,71 @@ function AttentionTab() {
 
 export default function Page() {
   return <Suspense fallback={<p className="muted">Loading…</p>}><OutlookView /></Suspense>;
+}
+
+type TroubleCell = { value: number; lo: number | null; hi: number | null; usual: number | null; target: string | null; id: string;
+  kind: string | null; unit: string | null; grade: string; grade_label: string; grade_text: string };
+type TroubleRow = { entity: string; name: string; key: boolean } & Partial<Record<string, TroubleCell>>;
+const TROUBLE: [string, string, string][] = [
+  ["downturn", "Economy shrinks next year", "Chance that yearly GDP falls next year, from a model fitted on every country since 1980 (recent growth, world growth, debt, inflation)."],
+  ["recession", "Recession in 12 months", "Chance that a recession starts within a year, for countries with quarterly GDP and the OECD leading indicator."],
+  ["crisis", "CrisisWatch worse next month", "Chance that Crisis Group rates the country Deteriorated next month."],
+  ["coup", "Coup attempt in 12 months", "Chance of a coup attempt within a year (only saved at 2% or more)."],
+  ["fighting", "Deaths in fighting next month", "Expected deaths in organised fighting next month, with a range."],
+  ["quake", "Big quake nearby next month", "Chance of a magnitude 6 or bigger earthquake in or near the country next month."],
+];
+const GRADE_TONE: Record<string, string> = { proven: "var(--good, #2e7d32)", mixed: "var(--warn, #b7791f)", new: "var(--ink-3, #999)", weak: "var(--bad, #c62828)" };
+
+function TroubleTab() {
+  const [d, setD] = useState<{ rows: TroubleRow[]; kinds: string[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState("downturn");
+  const [filter, setFilter] = useState("");
+  const [keysOnly, setKeysOnly] = useState(false);
+  useEffect(() => { get<{ rows: TroubleRow[]; kinds: string[] }>("/outlook/trouble").then(setD).catch((e) => setError(String(e))); }, []);
+  if (error) return <p className="error">{error}</p>;
+  if (!d) return <p className="muted">Gathering the latest calls…</p>;
+  if (!d.rows.length) return <p className="muted">No trouble forecasts yet. They come with <code>.\refresh.bat</code> once the figures they need are loaded.</p>;
+  const f = filter.trim().toLowerCase();
+  const rows = d.rows.filter((r) => (!keysOnly || r.key) && (!f || r.name.toLowerCase().includes(f) || r.entity.toLowerCase().includes(f)))
+    .sort((a, b) => (b[sort]?.value ?? -1) - (a[sort]?.value ?? -1));
+  const cell = (c: TroubleCell | undefined) => {
+    if (!c) return <span className="muted">–</span>;
+    const chance = c.kind === "chance";
+    const v = chance ? `${Math.round(100 * c.value)}%` : Math.round(c.value).toLocaleString();
+    const usual = c.usual !== null && c.usual !== undefined ? (chance ? `${Math.round(100 * c.usual)}%` : Math.round(c.usual).toLocaleString()) : null;
+    const tip = `${c.grade_label}: ${c.grade_text}${usual ? `\nUsual: ${usual}` : ""}${c.target ? `\nFor ${c.target}` : ""}`;
+    return (
+      <span title={tip} className="trouble-cell">
+        <i style={{ background: GRADE_TONE[c.grade] ?? "#999" }} />
+        {chance && <span className="odds-bar"><i style={{ width: `${Math.min(100, 100 * c.value)}%`, background: oddsTone(100 * c.value) }} /></span>}
+        <span className="mono">{v}</span>
+      </span>
+    );
+  };
+  return (
+    <div className="card">
+      <div className="card-head"><h3>{rows.length} countries</h3>
+        <CardAsk onAsk={() => openAsk({ title: "Trouble ahead by country", parts: [
+          { key: "description", kind: "description", label: "What the table shows", text: INTRO.trouble },
+          { key: "data", kind: "data", label: "Chances", text: rows.slice(0, 60).map((r) => `${r.name}: ` + TROUBLE.filter(([k]) => r[k]).map(([k, label]) => `${label} ${r[k]!.kind === "chance" ? Math.round(100 * r[k]!.value) + "%" : Math.round(r[k]!.value)} (${r[k]!.grade_label})`).join("; ")).join("\n") }] })} /></div>
+      <div className="row" style={{ gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+        <input placeholder="Filter countries" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <label className="small"><input type="checkbox" checked={keysOnly} onChange={(e) => setKeysOnly(e.target.checked)} /> Key countries only</label>
+        <span className="small muted">Click a column heading to sort. Dot = the model's track record: green good, amber mixed, grey short, red poor.</span>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table className="trouble-table">
+          <thead><tr><th>Country</th>{TROUBLE.map(([k, label, about]) => (
+            <th key={k} title={about}><button className={`link${sort === k ? " strong" : ""}`} onClick={() => setSort(k)}>{label}{sort === k ? " ↓" : ""}</button></th>))}</tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.entity} className={r.key ? "key" : ""}>
+              <td><Link href={`/entity/${r.entity}`}><Flag id={r.entity} />{r.name}</Link></td>
+              {TROUBLE.map(([k]) => <td key={k}>{cell(r[k])}</td>)}
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <ScoreHelp only={["Grades", "Calibration", "Corrected chances", "Brier skill"]} />
+    </div>
+  );
 }

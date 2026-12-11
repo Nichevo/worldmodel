@@ -92,6 +92,11 @@ SETTINGS: dict[str, object] = {
     "warning_signals_save": True,    # while the app runs, save GPS jamming, military planes, internet outages (IODA) and news counts per country and day, for early-warning forecasts later
     "calls_briefing": True,          # the Briefing shows what the app expects this month and what came due this week
     "forecast_backtest_years": 3,    # Forecasts > Scores: years of weekly flu and RSV forecasts made again from the past and scored
+    "forecast_yearly_max": 200,      # yearly figures whose forecasts are kept and scored for every country: the headline 8, then those covering the most countries
+    "forecast_backtest_wide": True,  # after the main back-tests, back-test those other yearly figures too in the background (a minute or so each)
+    "forecast_guards": True,         # check each forecast before it is kept (units slips, stale figures, chances out of 0-100%) and hold back any that fail
+    "forecast_recalibrate": True,    # correct chance models from their own back-test when that made them better calibrated (else raw chances, kept within 2-98%)
+    "calls_teams": True,             # team calls: one best guess per question from the app, the IMF/OECD/World Bank, ViEWS and the NY Fed, weighted by their records
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)
     "map_hospital_beds": 200,        # the Hospitals map layer shows hospitals with at least this many beds
     "map_quake_min": 4.5,            # the Earthquakes map layer shows quakes of at least this magnitude (3 only around New Zealand)
@@ -529,7 +534,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
           "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
-          "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8),
+          "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
           "acled_from_year": (1997, 2030), "ioda_from_year": (2020, 2030), "gfp_pages_per_refresh": (0, 145), "ai_temperature": (0, 2),
@@ -739,7 +744,7 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
     return out
 
 
-_SETTINGS_READ: dict[str, tuple[tuple, dict]] = {}  # path -> (file stamp, cleaned settings)
+_SETTINGS_READ: dict[str, tuple[bytes, dict]] = {}  # path -> (file bytes, cleaned settings)
 
 
 def _settings_copy(d: dict) -> dict:
@@ -747,23 +752,23 @@ def _settings_copy(d: dict) -> dict:
 
 
 def load_settings(root: Path | None = None) -> dict:
-    """Settings from the user folder (or root/user when given and no WORLDMODEL_USER_DIR). Read and
-    checked once, then kept until the file changes: the API asks on almost every call."""
+    """Settings from the user folder (or root/user when given and no WORLDMODEL_USER_DIR). Checked once,
+    then kept until the file's bytes change: the API asks on almost every call. The small file is read
+    each time and compared, because on Windows a quick rewrite of the same size can keep the same time stamp."""
     base = root / "user" if root and not os.environ.get("WORLDMODEL_USER_DIR") else user_dir()
     path = base / "settings.json"
     try:
-        st = path.stat()
-        stamp = (st.st_mtime_ns, st.st_size)
+        raw = path.read_bytes()
     except OSError:
         return dict(SETTINGS)
     got = _SETTINGS_READ.get(str(path))
-    if got and got[0] == stamp:
+    if got and got[0] == raw:
         return _settings_copy(got[1])
     try:
-        cleaned = clean_settings(json.loads(path.read_text(encoding="utf-8")))
-    except (FileNotFoundError, json.JSONDecodeError):
+        cleaned = clean_settings(json.loads(raw.decode("utf-8")))
+    except (UnicodeDecodeError, json.JSONDecodeError):
         return dict(SETTINGS)
-    _SETTINGS_READ[str(path)] = (stamp, cleaned)
+    _SETTINGS_READ[str(path)] = (raw, cleaned)
     return _settings_copy(cleaned)
 
 

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CallCard from "@/components/calls/CallCard";
+import ScoreHelp from "@/components/calls/ScoreHelp";
 import CountryChoice from "@/components/CountryChoice";
 import { callForAI, calls, type Coming } from "@/lib/calls";
 
@@ -22,7 +23,7 @@ export function PlacePicker({ place, setPlace }: { place: string; setPlace: (p: 
   );
 }
 
-export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["you", "You"]];
+export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["team", "Team calls"], ["you", "You"]];
 
 export default function ComingUp() {
   const [place, setPlace] = useState("key");
@@ -94,7 +95,9 @@ export default function ComingUp() {
         the base rate); the blue tick is the call; the band is where it will likely land (8 times in 10). The badge is about the model or
         forecaster&apos;s past calls, not this call (which has not happened yet), and never its own confidence: <b>Good track record</b> beat
         the simple guess by 10% or more over 20 or more checked calls, <b>Mixed record</b> by less, <b>Short record</b> has fewer than 20
-        checked. Hover a badge to see how many past calls it rests on. Every call is saved when it is made and checked on <Link href="/predictions?tab=back">Look back</Link>.</p>
+        checked. Hover a badge to see how many past calls it rests on. Every call is saved when it is made and checked on <Link href="/predictions?tab=back">Look back</Link>.
+        A <b>Team call</b> (thicker edge) is one best guess from the voices that answer the same question, weighted by their records.</p>
+      <ScoreHelp only={["The simple guess", "Grades", "Team call", "Inside the 80% range", "Corrected chances"]} />
     </>
   );
 }

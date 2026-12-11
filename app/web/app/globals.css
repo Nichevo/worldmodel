@@ -2271,6 +2271,25 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .call-card:hover { border-color: var(--accent); }
 .call-card.other { border-style: dashed; }
 .call-card.weak { border-color: var(--div-neg-3); }
+.call-card.team { border-width: 2px; border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.team-members { display: grid; gap: 2px; margin: 2px 0; }
+.team-member { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; gap: 6px; align-items: center; font-size: 0.78rem; }
+.team-member .tm-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-member .tm-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 18%, transparent); overflow: hidden; }
+.team-member .tm-bar i { display: block; height: 100%; background: var(--accent); }
+.team-member .tm-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.team-member.out { color: var(--muted); }
+.score-help summary { cursor: pointer; }
+.call-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.score-help dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px 22px; margin: 10px 0 0; }
+.score-help dt { font-weight: 700; }
+.score-help dd { margin: 2px 0 0; font-size: 0.9rem; }
+.cause-chip { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 0.72rem; border: 1px solid var(--border); white-space: nowrap; }
+.cause-chip.units, .cause-chip.bug { border-color: var(--div-neg-3); color: var(--div-neg-3); }
+.cause-chip.stale, .cause-chip.data { border-color: var(--warn-ink); color: var(--warn-ink); }
+.cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.health-row.bad td:first-child { border-left: 3px solid var(--div-neg-3); }
+.health-row.ok td:first-child { border-left: 3px solid var(--div-pos-3); }
 .call-q { font-size: 0.86rem; font-weight: 600; line-height: 1.3; }
 .call-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .call-big { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
@@ -2745,6 +2764,14 @@ td.sure-greyed { opacity: 0.35; }
 .try-strip i.e { background: var(--series-2); }
 .health-detail td { background: var(--surface-2); }
 
+/* Outlook > Trouble ahead */
+.trouble-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.trouble-table th, .trouble-table td { padding: 4px 8px; border-bottom: 1px solid var(--line, #e5e5e5); text-align: left; white-space: nowrap; }
+.trouble-table th button { font-weight: 500; text-align: left; white-space: normal; max-width: 130px; }
+.trouble-table tr.key td:first-child { font-weight: 600; }
+.trouble-cell { display: inline-grid; grid-template-columns: 8px 60px 40px; gap: 6px; align-items: center; cursor: help; }
+.trouble-cell > i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.trouble-cell .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 /* Menu: Explore as a panel in columns; Mine's favourites and recent pages; the ☆ on the bar */
 .nav-menu.nav-panel { flex-direction: row; flex-wrap: wrap; gap: 4px 18px; width: min(1010px, 94vw); flex-wrap: nowrap; padding: 10px 12px; }
 .nav-col { display: flex; flex-direction: column; min-width: 140px; flex: 1; }

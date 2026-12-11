@@ -378,6 +378,11 @@ export type Settings = {
   forecast_official: boolean; // also draw the IMF's, OECD's and World Bank's own projections
   forecast_scores_keep: boolean; // save each refresh's forecasts and score them as figures come in
   forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Predictions > Track record
+  forecast_yearly_max: number; // yearly figures whose forecasts are kept and scored (headline 8, then the most covered)
+  forecast_backtest_wide: boolean; // back-test those other yearly figures too, in the background
+  forecast_guards: boolean; // check each forecast before keeping it; hold back units slips, stale figures, impossible chances
+  forecast_recalibrate: boolean; // correct chance models from their own back-test when it helps
+  calls_teams: boolean; // team calls: one best guess per question from the voices with the best records
   calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
   event_forecasts_live: boolean; // read fires and quakes daily for the fire and aftershock forecasts
   warning_signals_save: boolean; // save GPS jamming, military planes, outages and news per country and day
@@ -1803,6 +1808,11 @@ export type ScoreTable = {
   pooled: ScoreRow[]; countries: ScoreRow[]; from: string | null; to: string | null; n: number;
   label?: string; unit?: string; decimals?: number; rel_is_share?: boolean; years?: number; origins?: number; months?: number;
   indicator?: string; waiting?: number; first?: string; method?: string; methods?: Record<string, number | null>;
+  /** Yearly figures: the method picked on the older half of the forecast dates (scored on the newer half only), and the two skills. */
+  method_scored?: string; method_names?: Record<string, string>;
+  honest?: { picked_on: string | null; scored_on: string | null; flattering_skill: number | null; fair_skill: number | null };
+  /** Chance models: the correction learned from the back-test (forecast_checks.learn). */
+  calibration?: import("@/lib/calls").CalBack;
 };
 export type LiveScores = {
   saved: number; first: string | null; added: number; keeping: boolean;

@@ -164,6 +164,17 @@ export default function SettingsPage() {
         <NumberField k="forecast_backtest_years" label="Flu and RSV back-test" unit="years" value={s.forecast_backtest_years} min={1} max={8} step={1}
           save={(v) => save({ forecast_backtest_years: v })} />
         <p className="small ink-2">How many past years of weekly flu and RSV forecasts are made again and scored on Predictions &gt; Track record. More years take longer to work out after each refresh (about a minute a year).</p>
+        <NumberField k="forecast_yearly_max" label="Yearly figures kept and scored" unit="figures" value={s.forecast_yearly_max} min={8} max={3000} step={10}
+          save={(v) => save({ forecast_yearly_max: v })} />
+        <p className="small ink-2">After each refresh the app forecasts this many yearly figures for every country, keeps the forecasts and scores them as the figures come in: the 8 headline ones (growth, inflation, jobs, people, life expectancy, births, debt, income) and then those with recent figures for the most countries. More figures take longer after each refresh (a second or two each) and a few more MB a year. Down to 8: only the headline ones; what was kept is still scored.</p>
+        <Toggle k="forecast_backtest_wide" label="Back-test those other yearly figures too" hint="After the main back-tests, make each of those other yearly figures' forecasts again from the past in the background (a minute or so each), so each gets a grade straight away. Off: they are graded only on their own record, once 20 forecasts have been checked (a year or two)."
+          on={s.forecast_backtest_wide} set={(v) => save({ forecast_backtest_wide: v })} />
+        <Toggle k="forecast_guards" label="Guard checks" hint="Check each forecast before it is kept: not a number, a chance below 0 or above 100%, outside its own range, a level figure 10 times away from its latest (a units slip), made from figures older than that kind allows. Ones that fail are held back with the reason (Predictions > Look back > Held). Off: they are kept anyway and can sink a model's grade."
+          on={s.forecast_guards} set={(v) => save({ forecast_guards: v })} />
+        <Toggle k="forecast_recalibrate" label="Correct chances from their record" hint="For each model that gives chances (recession, downturn, coups, CrisisWatch, central banks, quakes), learn from the older half of its back-test whether its chances run too sure or not sure enough, and use the correction only if it helped the newer half. Off: the raw chances are kept, held within 2-98%."
+          on={s.forecast_recalibrate} set={(v) => save({ forecast_recalibrate: v })} />
+        <Toggle k="calls_teams" label="Team calls" hint="Where several voices answer the same question (the app, the IMF, OECD and World Bank, ViEWS, the New York Fed), add one best guess from the ones with a good record, weighted by it, and list where they disagree most. Off: each voice shows on its own, as before."
+          on={s.calls_teams} set={(v) => save({ calls_teams: v })} />
       </Sec>
 
       <AISettings s={s} save={save} />

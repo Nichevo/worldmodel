@@ -499,13 +499,17 @@ def _stat_forecast(indicator: str, entity: str, source: str | None, horizon: int
         raise HTTPException(404, f"no yearly figures of {meta['name']} for {entity}")
     bounds = (meta["bound_min"] if meta["bound_min"] is not None else -1e18,
               meta["bound_max"] if meta["bound_max"] is not None else 1e18)
+    picked = None
+    if not model:  # the method the scores picked for this figure (on older forecasts, checked on newer), as the saved calls use
+        from worldmodel_api import forecast_scores as FS
+        picked = model = FS.stat_methods().get(indicator)
     try:
         out = statforecast.forecast([r["period_start"].year for r in hist], [r["value"] for r in hist], horizon,
                                     meta["unit"], bounds, model)
     except ValueError as exc:
         raise HTTPException(422, f"{meta['name']} for {entity}: {exc}")
     out.update(indicator=indicator, entity=entity, unit=meta["unit"], decimals=meta["decimals"],
-               source=hist[0]["source_id"])
+               source=hist[0]["source_id"], picked_for_figure=picked)
     if len(_fc_cache) > 256:
         _fc_cache.clear()
     _fc_cache[key] = out
@@ -541,8 +545,8 @@ def forecast_view(indicator: str, entity: str, source: str | None = None,
     within 5%) used, with 80% and 95% ranges from its back-test misses. With
     `official`, each forecaster's own latest projections too (IMF, OECD, World Bank,
     UN and any other source with projections)."""
-    if model and model not in statforecast.MODELS:
-        raise HTTPException(422, f"model must be one of {', '.join(statforecast.MODELS)}")
+    if model and model not in (*statforecast.MODELS, "team"):
+        raise HTTPException(422, f"model must be one of {', '.join(statforecast.MODELS)}, team")
     out = dict(_stat_forecast(indicator, entity, source, horizon, model))
     out["official"] = _official(indicator, entity) if official else []
     return out

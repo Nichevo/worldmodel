@@ -8,9 +8,14 @@ export type Grade = {
   key: GradeKey; label: string; n: number; skill: number | null; from: "record" | "back-test"; text: string;
   right: number; settled: number; last5: ("right" | "wrong")[];
 };
+export type Member = {
+  who: string; who_kind: string; group: string; value: number; lo: number | null; hi: number | null; made: string | null;
+  /** 0 to 1: its share of the team call (0 = left out) */ weight: number; checked: number; skill: number | null;
+  left_out: string | null; call_id: string | null;
+};
 export type Call = {
-  id: string; src: "model" | "log" | "crowd"; family: string; measure: string | null; group: string; entity: string | null;
-  who_kind: "app" | "crowd" | "expert" | "you"; who: string; question: string; topic: string; kind: "chance" | "number" | "date";
+  id: string; src: "model" | "log" | "crowd" | "expert" | "team"; family: string; measure: string | null; group: string; entity: string | null;
+  who_kind: "app" | "crowd" | "expert" | "you" | "team"; who: string; question: string; topic: string; kind: "chance" | "number" | "date";
   value: number | string; lo: number | null; hi: number | null; unit: string | null; decimals?: number | null;
   usual: number | null; usual_label: string; made: string; due: string | null; origin?: string; target?: string; horizon?: number;
   why: string[]; href: string; actual: number | boolean | string | null; result?: "right" | "wrong"; surprise?: number;
@@ -20,6 +25,28 @@ export type Call = {
    *  how many related crowd questions (rungs of a ladder) it stands for; a notable call outside your key countries. */
   interest?: number; ahead?: { target: string; due: string | null; value: number; lo: number | null; hi: number | null }[];
   folded?: number; elsewhere?: boolean; week_ago?: number | null; model?: string;
+  /** Team calls: each voice with its weight (or why it was left out); how far apart the voices sit (1 = as far as
+   *  the app's own range); a plain average when no voice has a proven record yet. */
+  members?: Member[]; disagree?: number; plain_average?: boolean;
+  /** A chance that was capped or corrected from its record: the model's raw chance. */
+  raw?: number | null;
+  /** A wrong call's likely cause (units, stale, surprise, or your own tag) and who tagged it. */
+  cause?: string; cause_by?: "app" | "you";
+};
+export type Held = {
+  family: string; measure: string; entity: string; origin: string; target: string; horizon: number; value: number | null;
+  lo: number | null; hi: number | null; reason: string; held_at: string; who: string; name: string;
+};
+export type CalBin = { lo: number; hi: number; n: number; said: number; happened: number };
+export type CalRow = { group: string; who: string; who_kind: string; n: number; bins: CalBin[]; brier: number; gap: number; events: number; grade?: Grade };
+export type CalBack = {
+  family: string; label: string; n: number; use: boolean; why?: string; a?: number; b?: number; cut?: string | null;
+  bins_raw: CalBin[]; bins_newer_raw?: CalBin[]; bins_newer_corrected?: CalBin[]; brier_raw_newer?: number; brier_corrected_newer?: number;
+};
+export type HealthRow = {
+  family: string; who: string; last_made: string | null; age_days: number | null; stale: boolean; open: number; waiting: number;
+  settled: number; held: number; backtest: "ready" | "failed" | "working" | "none"; graded_from: Record<string, number>;
+  grades: Record<string, number>; problems: string[]; ok: boolean;
 };
 export type Lane = { key: string; label: string; total: number; calls: Call[] };
 export type Pattern = { group: string; who: string; kind: string; text: string; weight: number; entity?: string };
@@ -37,6 +64,7 @@ export function movedWords(c: Call): string | null {
 export type Back = {
   total: number; shown: number; right: number; wrong: number; waiting: number; beat_usual: number | null; beat_n: number; calls: Call[];
   patterns: Pattern[]; topics: Record<string, string>; names: Record<string, string>; keys: string[];
+  misses?: Call[]; causes?: Record<string, number>; held?: Held[]; cause_names?: Record<string, string>;
 };
 export type Then = {
   call: Call; unit: string | null; decimals?: number | null; points: [string, number][]; split: string | null; target: string | null;
@@ -51,8 +79,29 @@ export const calls = {
   entity: (id: string) => get<{ calls: Call[]; hidden_weak: number; record: { total: number; right: number; wrong: number; waiting: number }; recent: Call[] }>(`/calls/entity/${id}`),
   series: (indicator: string, entity: string) => get<{ calls: Pick<Call, "id" | "origin" | "target" | "horizon" | "value" | "lo" | "hi" | "actual" | "result" | "made">[]; grade: Grade | null }>("/calls/series", { indicator, entity }),
   then: (id: string) => get<Then>(`/calls/${id}/then`),
-  note: (id: string, note: string) => send<{ note: string }>("PUT", `/calls/${id}/note`, { note }),
+  note: (id: string, note: string, cause?: string) => send<{ note: string; cause?: string }>("PUT", `/calls/${id}/note`, cause === undefined ? { note } : { note, cause }),
+  calibration: () => get<{ record: CalRow[]; backtest: CalBack[] }>("/calls/calibration"),
+  disagree: (q: Q = {}) => get<{ calls: Call[]; names: Record<string, string> }>("/calls/disagree", q),
+  health: () => get<{ families: HealthRow[]; keeping: boolean; guards: boolean; build: string | null }>("/calls/health"),
 };
+
+/** The grade in plain words, with its numbers: what it is about (the record, not this call), what it was
+ *  compared with, by how much, and over how many. */
+export function gradeMeaning(g: Grade, c?: Pick<Call, "kind" | "usual_label" | "src">): string {
+  const whose = c?.src === "team" ? "this team" : c?.src === "model" ? "this model" : "this forecaster";
+  const guess = c?.kind === "chance" ? (c?.src === "model" || c?.src === "team" ? "the base rate" : "a coin toss (50%)")
+    : c?.usual_label ? `the simple guess ("${c.usual_label}")` : "the simple guess";
+  const over = g.from === "back-test" ? `${g.n.toLocaleString()} past forecasts made again from older figures (a back-test)`
+    : `${g.n.toLocaleString()} of its own forecasts already checked`;
+  if (g.key === "new") return `Short record: only ${g.settled} of ${whose}'s forecasts have been checked so far, and a grade needs 20. Until then, treat it as untested.`;
+  const s = g.skill === null ? null : Math.round(100 * g.skill);
+  const how = c?.kind === "chance" ? "its Brier score (how far its chances were from what happened, squared)" : "its typical miss";
+  const by = s === null ? "" : s > 0 ? `${how} was ${s}% smaller than ${guess}'s` : s < 0 ? `${how} was ${-s}% bigger than ${guess}'s` : `${how} was the same as ${guess}'s`;
+  const label = g.key === "proven" ? "Good track record" : g.key === "mixed" ? "Mixed record" : "Poor record";
+  const rule = g.key === "proven" ? "10% or more better earns a good record" : g.key === "mixed" ? "better, but by less than the 10% a good record needs"
+    : "no better than the simple guess, so it adds nothing yet";
+  return `${label}: over ${over}, ${by} (${rule}). This is ${whose}'s record, not a promise about this one forecast.`;
+}
 
 /** A figure in a card: chances as %, numbers with their unit, a few significant digits. */
 export function num(v: number | null | undefined, unit?: string | null, decimals?: number | null): string {

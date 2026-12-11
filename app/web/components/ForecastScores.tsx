@@ -12,15 +12,15 @@ import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, t
 import { formatValue } from "@/lib/format";
 
 type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "coup" | "aftershock" | "fires" | "price"
-  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "live" | "signals";
+  | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "downturn" | "live" | "signals";
 const FAMILIES: [Family, string][] = [
   ["disease", "Flu and RSV"], ["stat", "Yearly figures"], ["nowcast", "Nowcasts"], ["recession", "Recession odds"],
   ["fighting", "Fighting"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
   ["monthly", "Monthly figures"], ["policy", "Central banks"], ["market", "Market ranges"], ["storage", "Gas storage"],
   ["weekly", "Other diseases"], ["quake", "Big quakes"], ["crisis", "CrisisWatch"], ["crop", "Crop health"], ["port", "Port traffic"],
-  ["live", "Running record"], ["signals", "Warning signs"],
+  ["downturn", "Shrinking economies"], ["live", "Running record"], ["signals", "Warning signs"],
 ];
-const ODDS = ["recession", "coup", "aftershock", "policy", "quake", "crisis"];
+const ODDS = ["recession", "coup", "aftershock", "policy", "quake", "crisis", "downturn"];
 // Back-tests kept as one table per measure (a picker above the table), not one table for the family.
 const PER_MEASURE = ["disease", "price", "monthly", "policy", "market", "weekly", "crop"];
 const FAMILY_BASES: Record<string, string[]> = {
@@ -30,6 +30,7 @@ const FAMILY_BASES: Record<string, string[]> = {
 const EVENTS: Record<string, [string, string]> = { // column, and "mean chance before ..."
   recession: ["Recessions", "a recession"], coup: ["Coup attempts", "an attempt"], aftershock: ["Aftershocks", "an aftershock"],
   policy: ["Moves", "a move"], quake: ["Quakes", "a quake"], crisis: ["Got worse", "a worse rating"],
+  downturn: ["Shrank", "a shrinking year"],
 };
 const STAT_DEFAULT = ["gdp_growth", "inflation", "unemployment", "pop_total", "life_expectancy", "tfr", "govt_debt_gdp", "gdp_per_capita_usd"];
 const BASES: Record<string, string> = {
@@ -47,6 +48,7 @@ const UNIT: Record<string, [string, string]> = {
   coup: ["month", "months"], aftershock: ["day", "days"], fires: ["day", "days"], price: ["month", "months"],
   monthly: ["month", "months"], policy: ["month", "months"], market: ["day", "days"], storage: ["day", "days"],
   weekly: ["week", "weeks"], quake: ["month", "months"], crisis: ["month", "months"], crop: ["week", "weeks"], port: ["week", "weeks"],
+  downturn: ["year", "years"],
 };
 
 const pct = (v: number | null | undefined, d = 0) => (v === null || v === undefined ? "–" : `${(100 * v).toFixed(d)}%`);
@@ -252,7 +254,8 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
         <p className="small ink-2" style={{ marginTop: 0 }}>
           {live ? `${t.n} scored${t.waiting ? `, ${t.waiting} waiting for their figures` : ""}${t.first ? `; saved since ${t.first.slice(0, 10)}` : ""}.`
             : fam === "disease" ? `Forecasts made after every week of the last ${t.years} years (${span}), each from the weeks before it only.`
-            : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).${t.method && t.method !== "auto" ? ` Method used for this figure: ${METHOD_NAME[t.method] ?? t.method}, which did best over every country (each country's own best did worse).` : t.method ? " Each country uses the method that did best on its own past." : ""}`
+            : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).${t.honest?.picked_on ? ` Scored fairly: the method was picked on ${t.honest.picked_on} and the scores below are of ${t.honest.scored_on} only, which had no say in the pick (method picked: ${METHOD_NAME[t.method_scored ?? "auto"] ?? t.method_scored}).` : ""}${t.method && t.method !== "auto" ? ` From now on the saved forecasts use ${METHOD_NAME[t.method] ?? t.method}, the best over all the years.` : t.method ? " Saved forecasts use each country's own best method." : ""}${t.honest && t.honest.flattering_skill !== null && t.honest.fair_skill !== null && t.honest.flattering_skill - t.honest.fair_skill > 0.02 ? ` Picked and scored on the same years it would have looked ${Math.round(100 * (t.honest.flattering_skill - t.honest.fair_skill))} points better than it fairly is.` : ""}`
+            : fam === "downturn" ? `The chance each country's economy shrinks the next year, made for each of the last ${t.years ?? 15} years from a model fitted only on the years whose outcome was known by then, for every country with yearly growth figures (${span}).`
             : fam === "nowcast" ? `Each of the last 20 quarters estimated from the quarters before it (${span}). The 80% range uses the misses before each quarter only.`
             : fam === "fighting" ? `Deaths in fighting forecast for each of the last ${t.months ?? 48} months from the months before it, in every country with fighting (${span}). Counted from UCDP and ACLED; ViEWS's own forecasts are scored only in the running record.`
             : fam === "coup" ? `The model refitted for each of the last ${t.years} years on the years before it, and its chance of a coup attempt that year in every country (${span}).`
@@ -285,6 +288,15 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
               </tbody>
             </table>
           </div>
+        )}
+        {fam === "stat" && t.methods && Object.keys(t.methods).length > 1 && (
+          <p className="small">Skill of each method on the newer years (against &quot;last value carries on&quot;):{" "}
+            {Object.entries(t.methods).sort((a, b) => (b[1] ?? -9) - (a[1] ?? -9)).map(([k, v]) =>
+              `${METHOD_NAME[k] ?? k} ${v === null ? "–" : `${v > 0 ? "+" : ""}${Math.round(100 * v)}%`}`).join(" · ")}</p>
+        )}
+        {odds && t.calibration && (
+          <p className="small"><b>Correction from its record:</b> <span className={t.calibration.use ? "tone good" : "muted"}>{t.calibration.why}</span>{" "}
+            <Link href="/predictions?tab=record&view=calibration">See &quot;when it said X%&quot;</Link></p>
         )}
         {!odds && t.n > 0 && (
           <p className="caption">
@@ -324,12 +336,13 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
 }
 
 const METHOD_NAME: Record<string, string> = { naive: "no change (the last figure carries on)", mean: "back toward its usual level",
-  drift: "the recent average change carries on", trend: "a straight-line trend", damped: "a trend that fades" };
+  drift: "the recent average change carries on", trend: "a straight-line trend", damped: "a trend that fades",
+  team: "a team of the three best methods (their average)", auto: "each country's own best method" };
 
 const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds",
   fighting: "Fighting", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices", monthly: "Monthly figures",
   policy: "Central banks", market: "Market ranges", storage: "Gas storage", weekly: "Other diseases", quake: "Big quakes",
-  crisis: "CrisisWatch", crop: "Crop health", port: "Port traffic" };
+  crisis: "CrisisWatch", crop: "Crop health", port: "Port traffic", downturn: "Shrinking economies", team: "Team calls" };
 
 function LiveView({ res, entity }: { res: LiveScores; entity: string }) {
   const list = useMemo(() => Object.entries(res?.families ?? {}).flatMap(([f, ms]) => Object.entries(ms).map(([m, t]) => ({ f, m, t }))), [res]);

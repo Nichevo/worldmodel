@@ -72,6 +72,7 @@ from worldmodel_contract import local
 
 from worldmodel_api import disease_forecast as DF
 from worldmodel_api import event_models as EM
+from worldmodel_api import forecast_checks as FC
 from worldmodel_api import outlook
 from worldmodel_api.disease import split_week, usual_for_week, weekly
 
@@ -84,11 +85,12 @@ ODDS = {"recession", *EM.ODDS}  # forecasts that are chances, scored by Brier sc
 STAT_DEFAULT = ("gdp_growth", "inflation", "unemployment", "pop_total", "life_expectancy", "tfr", "govt_debt_gdp",
                 "gdp_per_capita_usd")
 STAT_ORIGINS = 10        # yearly figures: forecasts made from each of the last ten years
-SCORES_VERSION = 2       # bump when a model or score changes, so saved scores are worked out again without a new build
+SCORES_VERSION = 3       # bump when a model or score changes, so saved scores are worked out again without a new build
 STAT_METHODS_FILE = "stat_methods.json"  # yearly figures: the method that did best over every country, per figure
 RECESSION_YEARS = 15     # recession odds: origins over the last fifteen years ...
 RECESSION_STEP = 3       # ... every third month
 KEY = D.KEY
+YEARLY_MAX = 200         # Settings > Forecasts: yearly figures whose forecasts are saved (the headline eight, then the most covered)
 PARTS_DEFAULT = ("disease", "nowcast", "recession", *(f"stat:{i}" for i in STAT_DEFAULT), *EM.FAMILIES, "live")
 BASE_NAMES = {"last": "Same as last time", "usual": "Usual for the time of year", "naive": "Last value carries on",
               "prev": "Last quarter's growth again", "rate": "Base rate"}
@@ -366,32 +368,61 @@ def _save_method(indicator: str, method: str | None) -> None:
         pass
 
 
-def stat_backtest(q: Q, indicator: str, names: dict[str, str]) -> dict | None:
-    """Each country's own best method (the default) and each method used for every country, made again from
-    the past; whichever did best over all countries one and two years ahead is used for this figure's saved
-    forecasts from then on (stat_methods.json). A method has to beat the default by 0.02 to be picked."""
+def pick_honestly(tried: dict[str, list[dict]], default: str = "auto", margin: float = 0.02) -> dict:
+    """Which method to use, chosen the fair way: picked on the older half of the back-test's forecast dates and
+    scored on the newer half, which had no say in the pick (as FutureEval ranks bots on one set of questions and
+    compares them on another). Also the pick from all of it, for the forecasts made from now on.
+
+    A method has to beat the default by `margin` to be picked. Returns {picked_on_older, score_pairs (the newer
+    half, with the method picked on the older), cut (the first newer date), for_future, skills_all, skills_older,
+    skills_newer}."""
+    def best_of(sk: dict[str, float | None]) -> str:
+        b = max((m for m in sk if sk[m] is not None), key=lambda m: sk[m], default=default)
+        if b != default and (sk.get(default) is None or sk[b] >= sk[default] + margin):
+            return b
+        return default
+    origins = sorted({p["o"] for p in tried.get(default, [])})
+    cut = origins[len(origins) // 2] if len(origins) >= 2 else None
+    older = {m: [p for p in ps if cut is None or p["o"] < cut] for m, ps in tried.items()}
+    newer = {m: [p for p in ps if cut is not None and p["o"] >= cut] for m, ps in tried.items()}
+    sk_all = {m: _near_skill(ps) for m, ps in tried.items()}
+    sk_old = {m: _near_skill(ps) for m, ps in older.items()}
+    sk_new = {m: _near_skill(ps) for m, ps in newer.items()}
+    on_older = best_of(sk_old)
+    return {"picked_on_older": on_older, "score_pairs": newer.get(on_older) or tried.get(on_older, []), "cut": cut,
+            "for_future": best_of(sk_all), "skills_all": sk_all, "skills_older": sk_old, "skills_newer": sk_new}
+
+
+def stat_backtest(q: Q, indicator: str, names: dict[str, str], light: bool | None = None) -> dict | None:
+    """Each country's own best method (the default, "auto"), the team of the three best, and each method used for
+    every country, made again from the past. The method is picked fairly (pick_honestly): on the older half of the
+    forecast dates, and the scores shown are of the newer half only, which had no say in the pick. For the saved
+    forecasts from then on the pick over all of it is used (stat_methods.json)."""
     meta, by = _yearly(q, indicator)
     if not by:
         return None
     tried: dict[str, list[dict]] = {}
-    for m in (None, *statforecast.MODELS):
+    light = indicator not in STAT_DEFAULT if light is None else light  # the wider list: fewer methods tried, to keep it quick
+    for m in ((None, "naive", "team") if light else (None, *statforecast.MODELS, "team")):
         ps = []
         for e, s in by.items():
             ps += stat_pairs(s, meta, e, model=m)
         tried[m or "auto"] = ps
-    pairs = tried["auto"]
-    if not pairs:
+    if not tried["auto"]:
         return None
-    skills = {m: _near_skill(ps) for m, ps in tried.items()}
-    best = max((m for m in skills if skills[m] is not None), key=lambda m: skills[m], default="auto")
-    if best != "auto" and (skills["auto"] is None or skills[best] >= skills["auto"] + 0.02):
-        pairs = tried[best]
-    else:
-        best = "auto"
+    pick = pick_honestly(tried)
+    best = pick["for_future"]
     _save_method(indicator, None if best == "auto" else best)
+    pairs = pick["score_pairs"]
     t = table(pairs, HORIZONS["stat"], ("naive",), names)
     t["method"] = best
-    t["methods"] = {m: (round(s, 3) if s is not None else None) for m, s in skills.items()}
+    t["method_scored"] = pick["picked_on_older"]
+    t["honest"] = {"picked_on": f"forecasts made before {pick['cut']}" if pick["cut"] else None,
+                   "scored_on": f"forecasts made from {pick['cut']} on" if pick["cut"] else None,
+                   "flattering_skill": _r(pick["skills_all"].get(best)),
+                   "fair_skill": _r(pick["skills_newer"].get(pick["picked_on_older"]))}
+    t["methods"] = {m: (round(s, 3) if s is not None else None) for m, s in pick["skills_newer"].items()}
+    t["method_names"] = {**statforecast.MODEL_NAMES, "auto": "Each country's own best method"}
     for row in t["pooled"] + t["countries"]:  # the 95% range too
         sel = [p for p in pairs if p["h"] == row["h"] and (row.get("e") == p["e"] if "e" in row
                                                             else row["group"] == "all" or p["e"] in KEY)]
@@ -477,12 +508,30 @@ def recession_pairs(F: dict, years: int = RECESSION_YEARS, step: int = RECESSION
     return out
 
 
-def recession_backtest(q: Q, version: str, names: dict[str, str]) -> dict | None:
+def recession_backtest(q: Q, version: str, names: dict[str, str], tab: Callable | None = None) -> dict | None:
     pairs = recession_pairs(outlook.fit(q, version))
     if not pairs:
         return None
     return {"label": "Recession starting within 12 months (odds)", "unit": "chance", "years": RECESSION_YEARS,
-            **table(pairs, HORIZONS["recession"], (), names, odds=True)}
+            **(tab or table)(pairs, HORIZONS["recession"], (), names, odds=True)}
+
+
+def odds_backtest(q: Q, part: str, version: str, names: dict[str, str], correct: bool = True) -> dict | None:
+    """A chance model's back-test, and from its chances the correction learned (forecast_checks.learn) and kept for
+    the forecasts saved from now on (only when it helped the newer half); with the "when it said X%" bins."""
+    got: list[dict] = []
+
+    def tab(pairs, *a, **k):
+        got.extend(pairs)
+        return table(pairs, *a, **k)
+    res = recession_backtest(q, version, names, tab) if part == "recession" else EM.backtest(q, part, names, tab)
+    if res and got:
+        cal = FC.learn(got)
+        if not correct:
+            cal = dict(cal, use=False, why="Correction switched off in Settings > Forecasts; raw chances kept within 2-98%")
+        FC.save_recal(part, cal)
+        res["calibration"] = cal
+    return res
 
 
 # ============================================================================= the running record
@@ -496,7 +545,22 @@ def _db() -> sqlite3.Connection:
         PRIMARY KEY (family, measure, entity, origin, target))""")
     if "why" not in {r[1] for r in con.execute("PRAGMA table_info(made)")}:
         con.execute("ALTER TABLE made ADD COLUMN why TEXT")  # the reasons at the time (kept from December 2026)
+    con.execute("""CREATE TABLE IF NOT EXISTS held (
+        family TEXT, measure TEXT, entity TEXT, origin TEXT, target TEXT, horizon INTEGER,
+        value REAL, lo REAL, hi REAL, reason TEXT, held_at TEXT, build TEXT,
+        PRIMARY KEY (family, measure, entity, origin, target))""")  # forecasts the guard checks stopped (forecast_checks.py)
     return con
+
+
+def _setting(key: str) -> bool:
+    try:
+        return bool((SCORES.settings() if SCORES.settings else {}).get(key, True))
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _guards_on() -> bool:
+    return _setting("forecast_guards")
 
 
 def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) -> int:
@@ -506,6 +570,14 @@ def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) ->
     own = con is None
     con = con or _db()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rows, held = FC.screen(rows, ODDS, on=_guards_on(), recal=None if _setting("forecast_recalibrate") else {})
+    if held:
+        con.executemany("""INSERT OR REPLACE INTO held (family, measure, entity, origin, target, horizon, value, lo, hi, reason,
+                           held_at, build) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        [(r["family"], r["measure"], r["e"], r["o"], r["t"], r["h"],
+                          r["f"] if isinstance(r.get("f"), (int, float)) and math.isfinite(r["f"]) else None,
+                          r.get("lo"), r.get("hi"), r["reason"], now, build) for r in held])
+        log.info("%d forecasts held by the guard checks (first: %s)", len(held), held[0]["reason"])
     before = con.total_changes
     con.executemany("""INSERT OR IGNORE INTO made (family, measure, entity, origin, target, horizon, value, lo, hi, scale,
                        bases, made_at, build, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -517,6 +589,19 @@ def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) ->
     if own:
         con.close()
     return n
+
+
+def held(con: sqlite3.Connection | None = None, since: str = "") -> list[dict]:
+    """Forecasts the guard checks held back, newest first."""
+    own = con is None
+    con = con or _db()
+    cur = con.execute("SELECT family, measure, entity, origin, target, horizon, value, lo, hi, reason, held_at FROM held "
+                      "WHERE held_at >= ? ORDER BY held_at DESC LIMIT 2000", [since])
+    cols = [c[0] for c in cur.description]
+    out = [dict(zip(cols, r)) for r in cur.fetchall()]
+    if own:
+        con.close()
+    return out
 
 
 def kept(con: sqlite3.Connection | None = None) -> list[dict]:
@@ -567,6 +652,30 @@ def disease_now(q: Q, measure: str, today: date) -> list[dict]:
     return out
 
 
+YEARLY_MIN_COUNTRIES = 20  # a yearly figure needs recent figures for this many countries to be forecast and kept
+
+
+def stat_list(q: Q, most: int) -> list[str]:
+    """The yearly figures whose forecasts are saved and scored: the eight headline ones, then those with recent
+    figures (the last four years) for the most countries, up to `most` (Settings > Forecasts > Yearly figures kept)."""
+    out = list(STAT_DEFAULT)
+    if most <= len(out):
+        return out[: max(most, 0)] if most < len(out) else out
+    try:
+        got = q("""SELECT s.indicator_id AS i, count(DISTINCT s.entity_id) AS n FROM series s JOIN entities e USING (entity_id)
+                   WHERE s.freq = 'A' AND s.status = 'E' AND s.variant = 'central' AND s.breakdown = '' AND e.type = 'country'
+                     AND s.value IS NOT NULL AND year(s.period_start) >= year(current_date) - 4
+                   GROUP BY 1 HAVING count(DISTINCT s.entity_id) >= ? ORDER BY 2 DESC, 1 LIMIT ?""",
+                [YEARLY_MIN_COUNTRIES, most + len(out)])
+    except Exception as exc:  # noqa: BLE001 - an older warehouse: the headline ones only
+        log.info("yearly figure list: %s", exc)
+        return out
+    for r in got:
+        if r["i"] not in out and len(out) < most:
+            out.append(r["i"])
+    return out
+
+
 def stat_now(q: Q, indicator: str) -> list[dict]:
     meta, by = _yearly(q, indicator)
     method = stat_methods().get(indicator)
@@ -580,9 +689,12 @@ def stat_now(q: Q, indicator: str) -> list[dict]:
         except ValueError:
             continue
         log_scale = statforecast.use_log(vs, meta["unit"])
-        how = ("the one that did best for every country's past figures" if method
-               else "the best of several tried on this country's past")
-        why = [f"Latest figure {_fmt(vs[-1])} ({ys[-1]})", f"Method: {f.get('model_name') or f.get('model')}, {how}",
+        how = ("picked for this figure because it did best over every country's past forecasts (picked on older ones, "
+               "checked on newer)" if method else "the best of several tried on this country's past")
+        name = f.get("model_name") or f.get("model")
+        if f.get("model") == "team" and f.get("team"):
+            name += ": " + ", ".join(statforecast.MODEL_NAMES[m].lower() for m in f["team"])
+        why = [f"Latest figure {_fmt(vs[-1])} ({ys[-1]})", f"Method: {name}, {how}",
                f"Figures from {ys[0]} to {ys[-1]}"]
         for p in f["points"]:
             h = p["year"] - ys[-1]
@@ -620,8 +732,12 @@ def recession_now(q: Q, version: str) -> list[dict]:
                f" ({'raises' if (d.get('push') or 0) > 0 else 'lowers'} the odds)" for d in (c.get("drivers") or [])[:4]]
         if base.get(c["model"]) is not None:
             why.append(f"Base rate {round(100 * base[c['model']])}% of months")
+        b = {"rate": base.get(c["model"])}
+        if (c.get("yield_curve") or {}).get("odds") is not None:  # the New York Fed's yield-curve model: a second voice (team calls)
+            b["nyfed"] = c["yield_curve"]["odds"] / 100
+            why.append(f"New York Fed yield-curve model: {c['yield_curve']['odds']:.0f}%")
         out.append({"family": "recession", "measure": "recession_12m", "e": c["entity"], "h": 12, "o": c["month"], "t": t,
-                    "f": c["odds"] / 100, "scale": 1.0, "base": {"rate": base.get(c["model"])}, "why": why})
+                    "f": c["odds"] / 100, "scale": 1.0, "base": b, "why": why})
     return out
 
 
@@ -699,8 +815,8 @@ def _about(q: Q, family: str, m: str) -> dict:
     return {"label": "Recession starting within 12 months (odds)", "unit": "chance"}
 
 
-def live(q: Q, version: str, build: str, names: dict[str, str], keep: bool) -> dict:
-    """Save this build's forecasts (unless switched off), then score everything kept."""
+def live(q: Q, version: str, build: str, names: dict[str, str], keep: bool, most: int = len(STAT_DEFAULT)) -> dict:
+    """Save this build's forecasts (unless switched off), then score everything kept. `most`: how many yearly figures."""
     con = _db()
     try:
         added = 0
@@ -708,8 +824,11 @@ def live(q: Q, version: str, build: str, names: dict[str, str], keep: bool) -> d
             today = date.today()
             for m in DF.SIGNAL:
                 added += save(disease_now(q, m, today), build, con)
-            for ind in STAT_DEFAULT:
-                added += save(stat_now(q, ind), build, con)
+            for ind in stat_list(q, most):
+                try:
+                    added += save(stat_now(q, ind), build, con)
+                except Exception as exc:  # noqa: BLE001 - one odd figure must not stop the rest
+                    log.info("yearly forecasts of %s not saved: %s", ind, exc)
             added += save(nowcast_now(q, version), build, con)
             added += save(recession_now(q, version), build, con)
             added += save(EM.now_rows(q), build, con)
@@ -736,6 +855,7 @@ class Scores:
         self.version: Callable[[], str] | None = None
         self.build_id: Callable[[], str] | None = None
         self.settings: Callable[[], dict] | None = None
+        self.wide_queued: str | None = None  # the build whose wider yearly back-tests are queued
 
     def _file(self, build: str) -> Path:
         return local.home() / "forecasts" / f"scores-{build}-v{SCORES_VERSION}.json"
@@ -793,7 +913,7 @@ class Scores:
                     "failed": dict(self.failed)}
 
     def _start(self) -> None:
-        if self.queue and not (self.thread and self.thread.is_alive()):
+        if (self.queue or self.wide_queued != self.build) and not (self.thread and self.thread.is_alive()):
             self.thread = threading.Thread(target=self._run, name="forecast-scores", daemon=True)
             self.thread.start()
 
@@ -803,8 +923,27 @@ class Scores:
             self._sync()
             self._start()
 
+    def _wide(self) -> list[str]:
+        """The wider yearly figures' back-tests, after the default parts (Settings > Forecasts), once per build."""
+        s = self.settings() if self.settings else {}
+        if not s.get("forecast_backtest_wide", True) or self.q is None:
+            return []
+        try:
+            return [f"stat:{i}" for i in stat_list(self.q, int(s.get("forecast_yearly_max", YEARLY_MAX)))]
+        except Exception as exc:  # noqa: BLE001
+            log.info("wider back-tests not queued: %s", exc)
+            return []
+
     def _run(self) -> None:
         while True:
+            with self.lock:
+                build = self.build
+                need_wide = not self.queue and self.wide_queued != build
+            if need_wide:
+                more = self._wide()
+                with self.lock:
+                    self.wide_queued = build
+                    self.queue += [p for p in more if p not in self.done and p not in self.queue and p not in self.failed]
             with self.lock:
                 if not self.queue:
                     self.working = None
@@ -844,12 +983,13 @@ class Scores:
             return stat_backtest(q, part[5:], names)
         if part == "nowcast":
             return nowcast_backtest(q, version, names)
-        if part == "recession":
-            return recession_backtest(q, version, names)
+        if part in ODDS:
+            return odds_backtest(q, part, version, names, bool(s.get("forecast_recalibrate", True)))
         if part in EM.FAMILIES:
             return EM.backtest(q, part, names, table)
         if part == "live":
-            return live(q, version, self.build or "", names, bool(s.get("forecast_scores_keep", True)))
+            return live(q, version, self.build or "", names, bool(s.get("forecast_scores_keep", True)),
+                        int(s.get("forecast_yearly_max", YEARLY_MAX)))
         raise ValueError(f"no part {part}")
 
 

@@ -27,6 +27,13 @@ reasons, and checked when its figure comes in. Each has to beat a plain guess to
               (ship calls, IMF PortWatch; normal from traffic_weekly). Busy or quiet spells fade: the
               share of this week's and last week's gap still there two weeks on is fitted on every port's
               weeks (most of a week's gap is noise, so it is small). Plain guesses: same as now, and normal.
+    downturn  the chance that a country's economy shrinks next year (yearly real GDP growth below 0), for
+              every country with yearly growth figures, so the trouble-ahead odds reach the countries
+              without the quarterly figures the recession odds need. Logistic regression on every
+              country-year since 1980: this year's and last year's growth, the country's usual growth
+              (last 10 years), inflation (on a log scale) and the world's middle growth that year.
+              Back-test: each of the last 15 years, fitted only on years whose outcome was known by
+              then. Plain guess: the base rate (the share of country-years that shrank).
 """
 
 from __future__ import annotations
@@ -45,11 +52,14 @@ from worldmodel_api.econ_forecasts import _fmt, _q, mk, policy_fit, policy_p, ym
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
-FAMILIES = ("weekly", "quake", "crisis", "crop", "port")
-ODDS = {"quake", "crisis"}
-HORIZONS = {"weekly": (1, 2, 4), "quake": (1,), "crisis": (1,), "crop": (4,), "port": (2,)}
-HORIZON_UNIT = {"weekly": "weeks", "quake": "months", "crisis": "months", "crop": "weeks", "port": "weeks"}
-BASES = {"weekly": ("last",), "quake": (), "crisis": (), "crop": ("last", "usual"), "port": ("last", "usual")}
+FAMILIES = ("weekly", "quake", "crisis", "crop", "port", "downturn")
+ODDS = {"quake", "crisis", "downturn"}
+HORIZONS = {"weekly": (1, 2, 4), "quake": (1,), "crisis": (1,), "crop": (4,), "port": (2,), "downturn": (1,)}
+HORIZON_UNIT = {"weekly": "weeks", "quake": "months", "crisis": "months", "crop": "weeks", "port": "weeks", "downturn": "years"}
+BASES = {"weekly": ("last",), "quake": (), "crisis": (), "crop": ("last", "usual"), "port": ("last", "usual"), "downturn": ()}
+
+DOWNTURN_FROM = 1980
+DOWNTURN_SCORE_YEARS = 15
 
 WEEKLY = ("covid_wastewater", "covid_pct_positive", "covid_admissions_per_100k", "measles_cases_weekly", "dengue_cases_weekly",
           "pertussis_cases_weekly", "norovirus_cases_weekly")
@@ -679,12 +689,122 @@ def port_actuals(q: Q, m: str) -> dict:
 
 
 # ============================================================================= glue (called from event_models)
+# ============================================================================= downturn: GDP shrinks next year, every country
+def downturn_panel(q: Q) -> tuple[dict[str, dict[int, float]], dict[str, dict[int, float]]]:
+    """Yearly real GDP growth and inflation by country (estimates only, each figure's first-ranked source)."""
+    def yearly(ind: str) -> dict[str, dict[int, float]]:
+        got = q("""SELECT s.entity_id AS e, year(s.period_start) AS y, s.value AS v FROM series s JOIN entities n USING (entity_id)
+                   WHERE s.indicator_id = ? AND s.freq = 'A' AND s.status = 'E' AND s.variant = 'central' AND s.breakdown = ''
+                     AND n.type = 'country' AND s.value IS NOT NULL
+                     AND s.source_id = (SELECT source_id FROM indicator_sources WHERE indicator_id = ? ORDER BY rank LIMIT 1)""",
+                [ind, ind])
+        out: dict[str, dict[int, float]] = defaultdict(dict)
+        for r in got:
+            out[r["e"]][int(r["y"])] = float(r["v"])
+        return dict(out)
+    try:
+        return yearly("gdp_growth"), yearly("inflation")
+    except Exception as exc:  # noqa: BLE001 - a warehouse without the figures
+        log.info("downturn panel: %s", exc)
+        return {}, {}
+
+
+def _world_mid(g: dict[str, dict[int, float]]) -> dict[int, float]:
+    by: dict[int, list[float]] = defaultdict(list)
+    for s in g.values():
+        for y, v in s.items():
+            by[y].append(v)
+    return {y: statistics.median(v) for y, v in by.items() if len(v) >= 20}
+
+
+def downturn_features(g: dict[int, float], inf: dict[int, float], world: dict[int, float], y: int) -> list[float] | None:
+    if y not in g or y - 1 not in g or y not in world:
+        return None
+    past = [g[k] for k in range(y - 9, y + 1) if k in g]
+    if len(past) < 5:
+        return None
+    i = inf.get(y, inf.get(y - 1))
+    i = 0.0 if i is None else math.copysign(math.log1p(min(abs(i), 1e4)), i)
+    return [max(-30.0, min(30.0, g[y])), max(-30.0, min(30.0, g[y - 1])), statistics.median(past), i, world[y]]
+
+
+def downturn_rows(g, inf, world, lo: int, hi: int) -> list[tuple[str, int, list[float], int]]:
+    """(country, year, features at the year's end, 1 if the next year shrank) for years lo to hi."""
+    out = []
+    for e, s in g.items():
+        for y in range(lo, hi + 1):
+            if y + 1 not in s:
+                continue
+            x = downturn_features(s, inf.get(e, {}), world, y)
+            if x is not None:
+                out.append((e, y, x, int(s[y + 1] < 0)))
+    return out
+
+
+def downturn_backtest(q: Q, names: dict[str, str], table: Callable) -> dict | None:
+    g, inf = downturn_panel(q)
+    if not g:
+        return None
+    world = _world_mid(g)
+    last = max(max(s) for s in g.values() if s)
+    rows = downturn_rows(g, inf, world, DOWNTURN_FROM, last - 1)
+    pairs = []
+    for y in range(last - DOWNTURN_SCORE_YEARS, last):
+        m = policy_fit([(x, a) for _e, yy, x, a in rows if yy + 1 <= y])  # only outcomes known by the end of year y
+        if not m:
+            continue
+        pairs += [{"e": e, "h": 1, "o": str(y), "t": str(y + 1), "p": policy_p(m, x), "a": a, "base": m["base"]}
+                  for e, yy, x, a in rows if yy == y]
+    if not pairs:
+        return None
+    return {"label": "Economy shrinks next year (chance)", "unit": "chance", "years": DOWNTURN_SCORE_YEARS,
+            **table(pairs, HORIZONS["downturn"], (), names, odds=True)}
+
+
+def downturn_now(q: Q, today: date | None = None) -> list[dict]:
+    g, inf = downturn_panel(q)
+    if not g:
+        return []
+    today = today or date.today()
+    world = _world_mid(g)
+    last = max(max(s) for s in g.values() if s)
+    m = policy_fit([(x, a) for _e, _y, x, a in downturn_rows(g, inf, world, DOWNTURN_FROM, last - 1)])
+    if not m:
+        return []
+    out = []
+    for e, s in g.items():
+        y = max(s)
+        if y < today.year - 2:
+            continue
+        x = downturn_features(s, inf.get(e, {}), world, y)
+        if x is None:
+            continue
+        p = policy_p(m, x)
+        why = [f"Growth {s[y]:.1f}% in {y}, {s[y - 1]:.1f}% the year before",
+               f"Usual growth (middle of the last 10 years): {x[2]:.1f}%",
+               f"World's middle growth in {y}: {x[4]:.1f}%",
+               f"Base rate {100 * m['base']:.0f}% of country-years shrank"]
+        out.append({"family": "downturn", "measure": "gdp_shrinks", "e": e, "h": 1, "o": str(y), "t": str(y + 1),
+                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": why})
+    return out
+
+
+def downturn_actuals(q: Q, rs: list[dict]) -> dict:
+    g, _inf = downturn_panel(q)
+    out = {}
+    for r in rs:
+        v = g.get(r["entity"], {}).get(int(r["target"]))
+        if v is not None:
+            out[(r["entity"], r["target"])] = int(v < 0)
+    return out
+
+
 def now_rows(q: Q, keys: tuple[str, ...] | None = None) -> list[dict]:
     if keys is None:
         from worldmodel_contract import disease as D
         keys = tuple(D.KEY)
     rows = []
-    for fn in (weekly_now, crisis_now, crop_now, port_now, lambda q: quake_now(q, keys=keys)):
+    for fn in (weekly_now, crisis_now, crop_now, port_now, downturn_now, lambda q: quake_now(q, keys=keys)):
         try:
             rows += fn(q)
         except Exception as exc:  # noqa: BLE001 - one model failing leaves the others
@@ -703,6 +823,8 @@ def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
         return crop_actuals(m)
     if family == "port":
         return port_actuals(q, m)
+    if family == "downturn":
+        return downturn_actuals(q, rs)
     return {}
 
 
@@ -716,15 +838,19 @@ def about(q: Q, family: str, m: str) -> dict:
         return {"label": "CrisisWatch: Deteriorated next month (chance)", "unit": "chance"}
     if family == "crop":
         return {"label": f"Crop health, {m.split('|', 1)[-1]} (VHI, 50 usual)", "unit": "VHI", "decimals": 0}
+    if family == "downturn":
+        return {"label": "Economy shrinks next year (chance)", "unit": "chance"}
     return {"label": f"Ship calls at {m.split('|')[-1]}, % of normal", "unit": "% of normal", "decimals": 0}
 
 
 def backtest(q: Q, family: str, names: dict[str, str], table: Callable):
     return {"weekly": weekly_backtest, "quake": quake_backtest, "crisis": crisis_backtest, "crop": crop_backtest,
-            "port": port_backtest}[family](q, names, table)
+            "port": port_backtest, "downturn": downturn_backtest}[family](q, names, table)
 
 
 def question(family: str, label: str, name: str, target: str, base: dict) -> str:
+    if family == "downturn":
+        return f"{name}'s economy shrinks in {target} (real GDP growth below 0)"
     if family in ("quake", "crisis"):
         t = date.fromisoformat(target + "-01")
         if family == "quake":
