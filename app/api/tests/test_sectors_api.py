@@ -104,6 +104,21 @@ def add_sector_rows(path):
     con.execute("INSERT INTO layers BY NAME SELECT 'refineries' AS layer_id, 'Oil refineries' AS name, '' AS description, 'point' AS kind, "
                 "'eia_refineries' AS source_id, 't' AS vintage, 3 AS feature_count, ? AS geojson",
                 [json.dumps({"type": "FeatureCollection", "features": refs})])
+    mines = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [141.9, -12.6]},
+              "properties": {"id": "m1", "name": "Weipa", "country": "AUS", "metal": "bauxite", "output": 35e6, "year": 2023, "rank": 1,
+                             "size": 1.0, "owners": "Rio Tinto (100%)", "opened": 1963, "years": 63, "series": "[[2022,34000000],[2023,35000000]]",
+                             "found": "Typed in"}},
+             {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-13.6, 11.2]},
+              "properties": {"id": "m2", "name": "Sangaredi", "country": "GIN", "metal": "bauxite", "output": 14e6, "year": 2023, "rank": 2, "size": 0.63}},
+             {"type": "Feature", "geometry": {"type": "Point", "coordinates": [116.06, -33.86]},
+              "properties": {"id": "m3", "name": "Greenbushes", "country": "AUS", "metal": "lithium", "also": "tin", "output": 220000, "year": 2024,
+                             "rank": 1, "size": 1.0, "status": "operating"}},
+             {"type": "Feature", "geometry": {"type": "Point", "coordinates": [116.0, -33.0]},
+              "properties": {"id": "m4", "name": "Old tin pit", "country": "AUS", "metal": "tin", "status": "closed", "closed": 1990}}]
+    con.execute("DELETE FROM layers WHERE layer_id = 'big_mines'")
+    con.execute("INSERT INTO layers BY NAME SELECT 'big_mines' AS layer_id, 'Big mines' AS name, '' AS description, 'point' AS kind, "
+                "'mine_production' AS source_id, 't' AS vintage, 4 AS feature_count, ? AS geojson",
+                [json.dumps({"type": "FeatureCollection", "features": mines})])
     con.close()
 
 
@@ -425,3 +440,37 @@ def test_oil_grades_and_refinery_cargoes(client):
     assert c["year"] == 2025 and [r["name"] for r in c["rows"]] == ["Whiting (BP)", "Linden (Phillips 66)"]
     assert c["kinds"]["deep"]["api"] == 23.8 and c["kinds"]["cracking"]["sulfur"] == 0.34
     assert client.get("/api/v1/sectors/cars").json()["grades"] == []
+
+
+def test_mines_and_lead_times(client):
+    r = client.get("/api/v1/sectors/mines?metal=bauxite").json()
+    assert [m["name"] for m in r["rows"]] == ["Weipa", "Sangaredi"] and r["total"] == 2 and r["counts"]["bauxite"] == 2
+    w = r["rows"][0]
+    # 35 Mt of 2023 world bauxite mine output 287 Mt (AUS 100 + CHN 90 + GIN 97, the best-ranked source each)
+    assert w["share"] == pytest.approx(12.2, abs=0.05) and w["series"] == [[2022, 34000000], [2023, 35000000]] and w["unit"] == "t bauxite"
+    li = client.get("/api/v1/sectors/mines?metal=lithium").json()["rows"][0]
+    assert li["share"] is None and li["also"] == ["tin"]  # USGS counts lithium content, not carbonate equivalent
+    assert client.get("/api/v1/sectors/mines?metal=tin").json()["total"] == 2  # Greenbushes also mines tin
+    assert client.get("/api/v1/sectors/mines?status=closed").json()["rows"][0]["name"] == "Old tin pit"
+    assert client.get("/api/v1/sectors/mines?country=GIN").json()["total"] == 1
+    assert client.get("/api/v1/sectors/mines?q=rio").json()["rows"][0]["name"] == "Weipa"
+    lt = client.get("/api/v1/sectors/mine-lead-times").json()
+    gold = next(x for x in lt["by_metal"] if x["metal"] == "gold")
+    assert gold["years"] == 14.4 and len(gold["parts"]) == 3 and gold["source_name"].startswith("S&P")
+    assert any(w["name"] == "Bystrinskoye" and w["years"] == 32 for w in lt["waiting"])
+    page = client.get("/api/v1/sectors/aluminium").json()["mining"]
+    assert page["metal"] == "bauxite" and page["mines"][0]["name"] == "Weipa" and page["lead"] is None
+    cu = client.get("/api/v1/sectors/copper").json()["mining"]
+    assert cu["lead"]["years"] == 17.5 and cu["mines"] == []
+
+
+def test_web_mine_metals_match_the_contract():
+    """lib/mines.ts copies each metal's name, colour and unit from contract mines.METALS."""
+    import re
+    from pathlib import Path
+
+    from worldmodel_contract import mines as spec
+
+    ts = (Path(__file__).resolve().parents[2] / "web" / "lib" / "mines.ts").read_text(encoding="utf-8")
+    got = re.findall(r'\["([a-z_]+)", "([^"]+)", "(#[0-9a-f]{6})", "([^"]+)"\]', ts)
+    assert [(k, n, c, u) for k, n, c, u in got] == [(k, m["name"], m["colour"], m["unit"]) for k, m in spec.METALS.items()]

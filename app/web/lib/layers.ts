@@ -4,6 +4,7 @@
 
 import type { CircleLayerSpecification, ExpressionSpecification, FillLayerSpecification, LayerSpecification, LineLayerSpecification, SymbolLayerSpecification } from "maplibre-gl";
 import { fuelColourExpr } from "@/lib/fuels";
+import { metalColourExpr, metalName, metalUnit, STATUS_WORDS, tonnes } from "@/lib/mines";
 import { groupColor, planeColour, PLANE_GROUPS, SHIP_GROUPS } from "@/lib/mapIcons";
 import { shipsAtQuery, shipsTooBigQuery } from "@/lib/ships";
 import { get, getAbortable } from "@/lib/api";
@@ -811,6 +812,21 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-color": "#ffffff", "circle-stroke-width": 0.4 }),
     sortKey: ["coalesce", ["get", "km2"], 0],
   },
+  big_mines: {
+    legend: "Named mine, coloured by its main metal and sized by output against the biggest mine of the same metal; hollow: closed, not yet built or no output figure",
+    swatch: () => "#b5622d", dot: true, click: "here",
+    paint: () => {
+      const open = ["all", ["has", "size"], ["!", ["in", ["coalesce", ["get", "status"], "operating"], ["literal", ["closed", "being built", "project"]]]]] as unknown as ExpressionSpecification;
+      return {
+        "circle-color": ["case", open, metalColourExpr(), cssVar("--surface")] as ExpressionSpecification, "circle-opacity": 0.88,
+        "circle-stroke-color": ["case", open, "#ffffff", metalColourExpr()] as ExpressionSpecification,
+        "circle-stroke-width": ["case", open, 0.6, 1.6] as ExpressionSpecification,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["+", 1.8, ["*", 7, ["coalesce", ["get", "size"], 0]]],
+          6, ["+", 3, ["*", 14, ["coalesce", ["get", "size"], 0]]]] as unknown as ExpressionSpecification,
+      };
+    },
+    sortKey: ["coalesce", ["get", "size"], 0],
+  },
   datacentres: {
     legend: "Data centre (as mapped in OpenStreetMap; many are missing)", swatch: () => "#3b5bdb", dot: true,
     paint: () => ({ "circle-color": "#3b5bdb", "circle-radius": zoomWidth(2.2, 5), "circle-opacity": 0.85,
@@ -995,6 +1011,9 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "gas_flares") return `<b>Gas flare</b>${p.country ? `, ${esc(p.country)}` : ""}<br/>${num(Number(p.bcm) * 1000, 0)} million m³ burnt off in ${esc(p.year)}`
     + (typeof p.bcm_before === "number" ? ` (${num(Number(p.bcm_before) * 1000, 0)} the year before)` : "");
   if (layer === "mines") return `<b>Mine</b>${p.country ? `, ${esc(p.country)}` : ""}<br/>${num(Number(p.ha), 0)} ha outlined (about 2019)`;
+  if (layer === "big_mines") return `<b>${esc(p.name)}</b> (${esc(metalName(p.metal as string).toLowerCase())})${p.country ? `, ${esc(p.country)}` : ""}`
+    + `${typeof p.output === "number" ? `<br/>${esc(tonnes(p.output, metalUnit(p.metal as string)))} in ${esc(p.year)}` : ""}`
+    + `${p.owners ? `<br/>${esc(p.owners)}` : ""}${p.opened ? `<br/>Opened ${esc(p.opened)}${typeof p.years === "number" ? ` (${p.years} years${p.closed ? ", closed " + esc(p.closed) : ""})` : ""}` : ""}`;
   if (layer === "refineries") {
     const kinds: Record<string, string> = { simple: "Simple refinery (needs light, sweet crude)", cracking: "Cracking refinery", deep: "Deep conversion (coker: takes heavy, sour crude)" };
     const units = [["coking_kbd", "coker"], ["cracking_kbd", "cat cracker"], ["hydrocracking_kbd", "hydrocracker"]].filter(([k]) => typeof p[k] === "number")
@@ -1234,6 +1253,26 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         "What is mined is not in the outlines. Mine activity on the Satellite page shows whether its bare ground is growing."],
       links: [{ label: "Is it growing?", hint: "Satellite > Mine activity", href: `/spotting?tab=extract&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` },
         { label: "Then and now pictures", hint: "See it over the years", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${box && box[2] - box[0] > 0.05 ? 13 : 15}` }] };
+  }
+  if (layer === "big_mines") {
+    const unit = metalUnit(p.metal as string);
+    let series: [number, number][] = [];
+    try { series = typeof p.series === "string" ? JSON.parse(p.series) : Array.isArray(p.series) ? (p.series as [number, number][]) : []; } catch { series = []; }
+    const bars = "▁▂▃▄▅▆▇█";
+    const top = Math.max(...series.map(([, v]) => v), 0);
+    const spark = series.length > 2 && top > 0 ? series.map(([, v]) => bars[Math.min(7, Math.floor((v / top) * 7.999))]).join("") : "";
+    const also = String(p.also ?? "").split(",").filter(Boolean).map((m) => metalName(m).toLowerCase());
+    return { title: `${p.name}${p.country ? `, ${p.country}` : ""}`,
+      lines: [`${metalName(p.metal as string)} mine${also.length ? `, also ${also.join(", ")}` : ""}${p.kind ? ` (${String(p.kind).toLowerCase()})` : ""}`,
+        typeof p.output === "number" ? `Output: ${tonnes(p.output, unit)} in ${p.year}${typeof p.rank === "number" ? `, #${p.rank} of the ${metalName(p.metal as string).toLowerCase()} mines on the map` : ""}` : "No output figure",
+        spark ? `Output ${series[0][0]}-${series[series.length - 1][0]}: ${spark}` : "",
+        p.owners ? `Owned by ${p.owners}` : "", p.operator && p.operator !== p.owners ? `Run by ${p.operator}` : "",
+        p.opened ? `Opened ${p.opened}${typeof p.years === "number" ? `: ${p.years} years ${p.closed || p.status === "closed" ? "of mining" : "so far"}` : ""}${p.closed ? `, closed ${p.closed}` : ""}` : "Opening year not known",
+        p.status && p.status !== "operating" ? `Status: ${STATUS_WORDS[String(p.status)] ?? p.status}` : "",
+        p.note ? String(p.note) : "", `Listed by ${p.found}`].filter(Boolean),
+      links: [{ label: "Biggest mines of this metal", hint: "Sectors > Mines", href: `/sectors?tab=mines&metal=${encodeURIComponent(String(p.metal ?? ""))}` },
+        ...(p.wiki ? [{ label: "Wikipedia", hint: "Its article", href: String(p.wiki) }] : []),
+        { label: "Then and now pictures", hint: "See the pit over the years", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=13` }] };
   }
   if (layer === "renewables") {
     const wind = p.kind === "wind";

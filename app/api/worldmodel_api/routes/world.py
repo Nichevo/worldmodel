@@ -1485,6 +1485,23 @@ def sectors_leaders(every: bool = False, year: int | None = Query(None, ge=1900,
     return sectors.leaders(rows, every, year)
 
 
+@api.get("/sectors/mines")
+def sectors_mines(metal: str | None = None, country: str | None = None, status: str | None = None, q: str | None = None,
+                  sort: str = Query("output", pattern="^(output|opened|years|name)$"), limit: int = Query(200, ge=1, le=5000)):
+    """Named mines (the Big mines map layer): for one metal or all, biggest first, with output,
+    share of world mine output, owners, opening year, years running and status; counts by metal."""
+    from worldmodel_api import mines
+    return mines.mines(rows, metal, country, status, q, sort, limit)
+
+
+@api.get("/sectors/mine-lead-times")
+def sectors_mine_lead_times():
+    """How long new mines take from discovery to production: by metal (finding and studies, waiting
+    after feasibility, building), by period, by country and named examples, each with its source."""
+    from worldmodel_api import mines
+    return mines.lead_times(rows)
+
+
 @api.get("/sectors/prices")
 def sectors_prices():
     """Every monthly commodity price and price index with its latest month, changes over a

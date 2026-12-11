@@ -492,6 +492,7 @@ export type Settings = {
   renewables_fetch: boolean; // refresh reads Global Renewables Watch (solar farms and wind turbines)
   flaring_fetch: boolean; // refresh reads the World Bank gas flaring tracker
   mines_fetch: boolean; // refresh reads the mining polygons (mines outlined from satellite pictures)
+  big_mines_fetch: boolean; // refresh reads named mines by metal (Big mines layer, Sectors > Mines)
   datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly
   weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ
@@ -1617,10 +1618,36 @@ export type SectorFind = {
   research: { sector: string; sector_name: string; stage: string; name: string; ready: string }[];
   inventions: { id: string; name: string }[];
 };
+export type MineRow = {
+  id: string; name: string; country: string | null; country_name: string | null; metal: string; also: string[];
+  output: number | null; year: number | null; unit: string; share: number | null; owners: string | null; operator: string | null;
+  opened: number | null; closed: number | null; years: number | null; status: string | null; kind: string | null; rank: number | null;
+  series: [number, number][]; note: string | null; found: string | null; wiki: string | null; lon: number; lat: number; stale: boolean;
+};
+export type MineList = {
+  total: number; rows: MineRow[]; counts: Record<string, number>; stored: number; sources: string[];
+  metals: { id: string; name: string; colour: string; unit: string; sector: string | null }[];
+  countries: { entity_id: string; name: string }[];
+};
+type Cited = { source: string; source_name?: string; source_url?: string };
+export type LeadMetal = Cited & { metal: string; name: string; colour: string; sector: string | null; years: number; parts?: number[]; estimated?: boolean };
+export type LeadWaiting = Cited & { name: string; c: string; country_name: string; metal: string; metal_name: string; found?: number; started?: number;
+  years: number | null; waiting_so_far: number | null; note?: string };
+export type MineLeadTimes = {
+  parts: string[]; headline: (Cited & { years: number; text: string }) | null; by_metal: LeadMetal[];
+  earlier: (Cited & { metal: string; name: string; years: number; studies?: number; mines?: number; note?: string })[];
+  by_period: (Cited & { period: string; years: number; note?: string })[];
+  by_country: (Cited & { c: string; name: string; years: number })[]; waiting: LeadWaiting[];
+  sources: { id: string; name: string; year: number; url: string }[];
+};
+export type SectorMining = {
+  metal: string; metal_name: string; unit: string; mines: MineRow[]; total: number; stored: number;
+  lead: LeadMetal | null; earlier: MineLeadTimes["earlier"]; waiting: LeadWaiting[]; headline: MineLeadTimes["headline"]; parts: string[];
+};
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
   stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes[];
-  grades: SectorGrades[]; explain: SectorExplain | null;
+  grades: SectorGrades[]; explain: SectorExplain | null; mining: SectorMining | null;
   nav: { prev: { id: string; name: string } | null; next: { id: string; name: string } | null; position: number; of: number };
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };
@@ -2207,6 +2234,9 @@ export const api = {
   sectorsOverview: () => get<SectorOverview>("/sectors/overview"),
   sectorsLeaders: (every = false, year?: number) =>
     get<MineralLeaders>(`/sectors/leaders?every=${every}${year ? `&year=${year}` : ""}`),
+  sectorMines: (p: { metal?: string; country?: string; status?: string; q?: string; sort?: string; limit?: number }) =>
+    get<MineList>("/sectors/mines", p),
+  mineLeadTimes: () => get<MineLeadTimes>("/sectors/mine-lead-times"),
   sectorIndicators: (ids: string[]) => get<Indicator[]>("/indicators/sector", { ids: ids.join(",") }),
   sectorChoices: () => get<SectorChoices>("/sectors/measure/choices"),
   sectorRoutes: (indicator: string, year: number | null, entity?: string | null) =>

@@ -69,6 +69,7 @@ from worldmodel_data.connectors.energy import EurostatPowerTrade, UNSDEnergy
 from worldmodel_data.connectors.datacentres import OSMDataCentres
 from worldmodel_data.connectors.renewables import GlobalRenewablesWatch
 from worldmodel_data.connectors.extractive import WBGasFlaring, MiningPolygons
+from worldmodel_data.connectors.mines import GEMCoalMines, GEMIronMines, MineProduction, WikidataMines
 from worldmodel_data.connectors.power import Gridfinder, OSMPowerSites, WRIPowerPlants
 from worldmodel_data.connectors.refining import EIARefineries
 from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
@@ -103,7 +104,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     TAICInquiries, TransportCurated,
     UNESCOHeritage, UNTourism, WEFTTDI, NZTourism, HydroSHEDS, Waterways, SubmarineCables, GEMInfrastructure, NERailways, NFDHRailFreight,
     HYDELand, GHSLUrbanCentres, GHSLPopGrid, FarmGrid, GFWTreeCover, CouncilTrees, NZLCDB, NZForestry,
-    Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, EIARefineries, OSMDataCentres, GlobalRenewablesWatch, WBGasFlaring, MiningPolygons, OECDCLI, FREDCycle, OECDKEI, WBGEM,
+    Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, EIARefineries, OSMDataCentres, GlobalRenewablesWatch, WBGasFlaring, MiningPolygons, MineProduction, GEMIronMines, GEMCoalMines, WikidataMines, OECDCLI, FREDCycle, OECDKEI, WBGEM,
     OECDEcon, BISMore, EurostatLabour, FREDUS, WBWGI, TaxFoundation, CreditRatings, TICPI, ILOQuarterly, MBIEFuel,
     USCensusPEP, USACS, BEARegional, USUnemployment, BLSLAUSCounty, FHFAHPI, MITElections, MITCountyElections,
     CountyHealthRankings, EIASEDS, USShapes, NEAdmin1, USDANASS, UNSDEnergy, EurostatPowerTrade,

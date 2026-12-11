@@ -44,6 +44,7 @@ import { COUNTRY_SPIKE, SPIKES, spikeColour, spikeFeatures, spikeLayer, type Spi
 import { EMPTY as EMPTY_QUERY, queryHref } from "@/lib/query";
 import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS } from "@/lib/fuels";
+import { metalFilter } from "@/lib/mines";
 import { KeyCard, Legend, PlaneColourKey } from "@/components/MapKey";
 
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
@@ -532,6 +533,7 @@ export default function WorldMap({
   const [focus, setFocus] = useState<number[]>([]);
   const [preview, setPreview] = useState<number | null>(null);
   const [fuels, setFuels] = useState<string[]>([]);
+  const [metals, setMetals] = useState<string[]>([]);
   const scaleKey = JSON.stringify(scale.breaks);
   useEffect(() => { setFocus([]); setPreview(null); }, [scaleKey, mapKey === null]);
   const shownFocus = preview !== null ? [preview] : focus;
@@ -1077,7 +1079,8 @@ export default function WorldMap({
   // Filters on overlays (kept for layers still loading).
   const filters = useRef<Record<string, unknown[] | null>>({});
   const fuelF = fuelFilter(fuels);
-  const filterKey = JSON.stringify(layerFilter ?? {}) + JSON.stringify(fuelF);
+  const metalF = metalFilter(metals);
+  const filterKey = JSON.stringify(layerFilter ?? {}) + JSON.stringify(fuelF) + JSON.stringify(metalF);
   useEffect(() => {
     // The fuels picked in the key go with any filter the page gives the power plant layers.
     const both = (a: unknown[] | null | undefined) => (a && fuelF ? ["all", a, fuelF] : a ?? fuelF);
@@ -1087,9 +1090,13 @@ export default function WorldMap({
       if (f) filters.current[id] = f;
       else delete filters.current[id];
     }
+    // The metals picked in the key go with any filter the page gives the Big mines layer.
+    const mf = layerFilter?.big_mines && metalF ? ["all", layerFilter.big_mines, metalF] : layerFilter?.big_mines ?? metalF;
+    if (mf) filters.current.big_mines = mf;
+    else delete filters.current.big_mines;
     const m = map.current;
     if (!m) return;
-    for (const id of ["power_plants", "power_sites"]) if (!filters.current[id] && m.getLayer(`ov-${id}`)) setLayerFilter(m, `ov-${id}`, null);
+    for (const id of ["power_plants", "power_sites", "big_mines"]) if (!filters.current[id] && m.getLayer(`ov-${id}`)) setLayerFilter(m, `ov-${id}`, null);
     for (const [id, f] of Object.entries(filters.current)) {
       if (m.getLayer(`ov-${id}`)) setLayerFilter(m, `ov-${id}`, f);
     }
@@ -1827,6 +1834,7 @@ export default function WorldMap({
         {mapKey && hydrated && (
           <KeyCard k={mapKey} scale={hideScale ? null : scale} unit={unit} values={values} legend={legend}
             fuelsShown={layers.includes("power_plants") || layers.includes("power_sites")} fuels={fuels} setFuels={setFuels}
+            metalsShown={layers.includes("big_mines")} metals={metals} setMetals={setMetals}
             landUse={layers.includes(LANDUSE_LAYER)} landUseHidden={(settings.map_landuse_hidden ?? "").split(",").filter(Boolean)}
             focus={focus} setFocus={setFocus} setPreview={setPreview} notes={Object.values(notes).filter(Boolean)} />
         )}

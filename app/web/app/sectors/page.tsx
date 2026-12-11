@@ -12,6 +12,7 @@ import Help from "@/components/Help";
 import SectorCompare from "@/components/SectorCompare";
 import SectorFindResults from "@/components/SectorFind";
 import SectorLeaders from "@/components/SectorLeaders";
+import SectorMines from "@/components/SectorMines";
 import SectorsOverview, { GroupFilter } from "@/components/SectorsOverview";
 import { api, type SectorCard, type SectorList, type SectorsByCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -205,8 +206,8 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
   );
 }
 
-type Tab = "overview" | "sectors" | "leaders" | "prices" | "markets" | "country" | "compare";
-const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["prices", "Commodity prices"], ["markets", "Markets"], ["country", "By country"], ["compare", "Compare"]];
+type Tab = "overview" | "sectors" | "leaders" | "mines" | "prices" | "markets" | "country" | "compare";
+const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["mines", "Mines"], ["prices", "Commodity prices"], ["markets", "Markets"], ["country", "By country"], ["compare", "Compare"]];
 
 function SectorsPage() {
   const router = useRouter();
@@ -216,13 +217,14 @@ function SectorsPage() {
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [ids, setIdsState] = useState<string[]>((params.get("ids") ?? "").split(",").filter(Boolean));
   const [focus, setFocus] = useState<string | undefined>(params.get("group") ?? undefined);
+  const [metal, setMetal] = useState(params.get("metal") ?? "");
   const [list, setList] = useState<SectorList | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api.sectors().then(setList).catch((e) => setError(String(e.message || e))); }, []);
   const url = (t: Tab, c: string, i: string[], g?: string) =>
     t === "country" ? `/sectors?tab=country&country=${c}` : t === "prices" ? `/sectors?tab=prices${i.length ? `&ids=${i.join(",")}` : ""}`
       : t === "sectors" ? `/sectors?tab=sectors${g ? `&group=${g}` : ""}` : t === "compare" ? "/sectors?tab=compare"
-      : t === "leaders" ? "/sectors?tab=leaders" : t === "markets" ? "/sectors?tab=markets" : "/sectors";
+      : t === "leaders" ? "/sectors?tab=leaders" : t === "mines" ? `/sectors?tab=mines${metal ? `&metal=${metal}` : ""}` : t === "markets" ? "/sectors?tab=markets" : "/sectors";
   const go = (t: Tab, c = country, i = ids, g?: string) => {
     setTab(t);
     setCountry(c);
@@ -247,6 +249,7 @@ function SectorsPage() {
         : tab === "markets" ? <MarketsBoard />
         : tab === "compare" ? <SectorCompare />
         : tab === "leaders" ? <SectorLeaders />
+        : tab === "mines" ? <SectorMines metal={metal} setMetal={(m) => { setMetal(m); router.replace(`/sectors?tab=mines${m ? `&metal=${m}` : ""}`, { scroll: false }); }} />
         : <ByCountry country={country} setCountry={(c) => go("country", c)} />}
     </div>
   );

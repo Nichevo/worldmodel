@@ -195,6 +195,9 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
            "high_hhi": HIGH_HHI, "routes": _with_takes(_with_names(sec.routes(s["id"]), names, q), sec.grades(s["id"])),
            "grades": _grades(q, sec.grades(s["id"]), names),
            "explain": sec.explain(s["id"]), "nav": _nav(s)}
+    from worldmodel_api import mines as mine_cards  # noqa: PLC0415 - mines imports this module
+
+    out["mining"] = mine_cards.for_sector(q, s["id"])
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
     if s.get("kind") == "batteries":

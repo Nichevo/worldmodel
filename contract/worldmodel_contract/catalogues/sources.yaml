@@ -2855,6 +2855,81 @@
   standing: 3
   definition: exploratory
 
+- id: mine_production
+  name: Open database on global coal and metal mine production (named mines with yearly output, 2000-2021)
+  short_name: Mine production database
+  publisher: Jasansky, Lieber, Giljum and Maus (Scientific Data 2023), Zenodo
+  url: https://zenodo.org/records/7369478
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: One release (to 2021); checked twice a year
+  attribution: "Jasansky, S., Lieber, M., Giljum, S. and Maus, V. (2023), An open database on global coal and metal mine production, Scientific Data 10, 52; Zenodo, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["open_database_mine_production.zip"]
+    get: https://zenodo.org/records/7369478
+    what: "If the download fails, save open_database_mine_production.zip (about 1 MB) from the Zenodo page here."
+
+- id: gem_iron_mines
+  name: Global Iron Ore Mines Tracker (iron ore mines with owners, status, capacity and output)
+  short_name: GEM iron ore mines
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-iron-ore-mines-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Iron Ore Mines Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-iron-ore-mines-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_iron_mines."
+
+- id: gem_coal_mines
+  name: Global Coal Mine Tracker (coal mines with owners, status, output and opening year)
+  short_name: GEM coal mines
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-coal-mine-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Coal Mine Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-coal-mine-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_coal_mines."
+
+- id: wikidata_mines
+  name: Mines in Wikidata (product, operator, owner, opening and closing years)
+  short_name: Wikidata mines
+  publisher: Wikidata (Wikimedia Foundation)
+  url: https://query.wikidata.org/
+  licence: CC0 1.0
+  licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: true
+  cadence: One query a month
+  attribution: "Wikidata (CC0)."
+  status: active
+  default_rank: 4
+  standing: 3
+  definition: exploratory
+
 - id: osm_datacentres
   name: Data centres (OpenStreetMap)
   short_name: OSM data centres
