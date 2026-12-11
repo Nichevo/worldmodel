@@ -23,6 +23,7 @@ import {
   type Watch, WHO_TEXT,
 } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
+import ForecastHub from "@/components/ForecastHub";
 
 // Predictions: every call in one place. Coming up (open calls by when they are due, on one card with a
 // grade from the record), Look back (what we thought against what happened, with reasons and lessons),
@@ -52,6 +53,7 @@ function PredictionsView() {
   useEffect(() => { logHistory({ kind: "page", title: "Predictions", url: "/predictions", detail: "page" }); }, []);
   return (
     <div className="grid sector-page">
+      <ForecastHub />
       <div className="title-row"><h1>Predictions</h1>
         <AskButton title={`Predictions: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
           const l = await pred.list();

@@ -309,6 +309,11 @@ export const DEFAULT_SETTINGS: Settings = {
   refresh_alongside: true,
   build_reuse: true,
   warm_after_build: true,
+  profile_tab: "overview",
+  favourites: [],
+  colour_safe: false,
+  text_size: "normal",
+  lan_view_only: false,
   schedule_on: true,
   schedule_often: "daily",
   schedule_day: "sun",
@@ -434,6 +439,8 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 let current: Settings = DEFAULT_SETTINGS;
+// True when this browser is on another computer and Settings > View only for other computers is on.
+let viewOnly = false;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
@@ -443,17 +450,28 @@ function set(next: Settings) {
   look.values = next.chart_values !== false;
   look.findings = next.chart_findings !== false;
   look.eventLabels = next.event_labels !== false;
+  if (typeof document !== "undefined") {
+    const root = document.documentElement;
+    root.dataset.colours = next.colour_safe ? "safe" : "";
+    root.dataset.text = next.text_size && next.text_size !== "normal" ? next.text_size : "";
+    try { localStorage.setItem("worldmodel-look", JSON.stringify({ c: root.dataset.colours, t: root.dataset.text })); } catch { /* private mode */ }
+  }
   listeners.forEach((l) => l());
 }
 
 function subscribe(l: () => void) {
   listeners.add(l);
-  loading ??= api.settings().then((r) => set({ ...DEFAULT_SETTINGS, ...r.settings })).catch(() => { loading = null; });
+  loading ??= api.settings().then((r) => { viewOnly = !!r.view_only; set({ ...DEFAULT_SETTINGS, ...r.settings }); }).catch(() => { loading = null; });
   return () => { listeners.delete(l); };
 }
 
 // The settings as last loaded (for code outside React, such as map layer set-up).
 export const readSettings = (): Settings => current;
+
+// View only (see above): menus hide pages that change things, and the API refuses changes anyway.
+export function useViewOnly(): boolean {
+  return useSyncExternalStore(subscribe, () => viewOnly, () => false);
+}
 
 export function useSettings(): Settings {
   return useSyncExternalStore(subscribe, () => current, () => DEFAULT_SETTINGS);

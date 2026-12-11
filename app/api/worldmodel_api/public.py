@@ -145,6 +145,17 @@ def is_local(request: Request) -> bool:
     return _loopback(host) and all(_loopback(x) for x in fwd)
 
 
+def view_only_for(request: Request) -> bool:
+    """Settings > View only for other computers: on, and this request comes from another machine."""
+    from worldmodel_api import userdata
+
+    try:
+        on = bool(userdata.settings().get("lan_view_only"))
+    except Exception:  # noqa: BLE001 - unreadable settings never lock this PC out
+        return False
+    return on and not is_local(request)
+
+
 def _given_key(request: Request) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):

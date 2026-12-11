@@ -5,7 +5,7 @@ import { KINDS, kindVar } from "@/lib/events";
 import { Fragment, useEffect, useState } from "react";
 import { api, TYPE_TEXT, type AIStatus, type Expiring, type MeasureType, type Settings, type Storage, type Upkeep } from "@/lib/api";
 import { useJob } from "@/components/Upkeep";
-import { DEFAULT_SETTINGS, saveSettings, useSettings } from "@/lib/settings";
+import { DEFAULT_SETTINGS, saveSettings, useSettings, useViewOnly } from "@/lib/settings";
 import { visionModels, type VisionModels } from "@/lib/spotting";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import IndicatorSelect from "@/components/IndicatorSelect";
@@ -34,7 +34,15 @@ export default function SettingsPage() {
       setMsg(`Not saved: ${(e as Error).message || e}`);
     }
   };
+  const viewOnly = useViewOnly();
   const gb = (b: number) => `${(b / 1024 ** 3).toFixed(b < 1024 ** 3 ? 2 : 1)} GB`;
+  if (viewOnly) {
+    return (
+      <div className="grid"><section className="card"><h1>Settings</h1>
+        <p>This app is shared view only with other computers on the network, so settings can only be changed on the computer it runs on.</p>
+      </section></div>
+    );
+  }
   const used = (key: string) => storage?.limits.find((l) => l.key === key);
 
   return (
@@ -269,6 +277,9 @@ export default function SettingsPage() {
         <Toggle k="web_dev_mode" label="Development mode"
           hint="On: start.bat runs the development server instead (slower pages, but code changes show without a build, and React's own warnings appear). Takes effect the next time you run start.bat."
           on={s.web_dev_mode} set={(v) => save({ web_dev_mode: v })} />
+        <Toggle k="lan_view_only" label="View only for other computers on your network"
+          hint="Others who open the app from another computer or phone on your network can look but not change anything: no Settings, keys, Data console, jobs, refreshes or saved calls, and the API refuses their changes. This computer is unaffected. Off: anyone on your network can change things, as before."
+          on={!!s.lan_view_only} set={(v) => save({ lan_view_only: v })} />
         <Toggle k="background_process" label="Heavy background work in a helper program"
           hint="Forecast scores, worked-out flight timetables and New Zealand's ready-made land use are worked out in a second Python program beside the API, so pages stay quick while they run (it uses a few hundred MB of memory while it works). Off: they run inside the API again, and pages can be slow while they do. Takes effect with the next job."
           on={s.background_process} set={(v) => save({ background_process: v })} />
@@ -903,6 +914,16 @@ export default function SettingsPage() {
           on={s.wikipedia_background} set={(v) => save({ wikipedia_background: v })} />
       </Sec>
 
+      <Sec id="country-pages" title="Country pages">
+        <Field k="profile_tab" label="Country pages open on" hint="Overview shows the headline figures, latest news, what is coming up and the key cards, with a tab for each section (Money, People, Power and so on). Everything shows every card on one long page, as before.">
+          <div className="seg" role="group" aria-label="Country pages open on">
+            {([["overview", "Overview"], ["everything", "Everything"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.profile_tab ?? "overview") === v ? "on" : ""} aria-pressed={(s.profile_tab ?? "overview") === v} onClick={() => save({ profile_tab: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
+      </Sec>
+
       <Sec id="city-pages" title="City pages">
         <TextField k="distance_key_cities" label="Key cities for Distance to…" value={s.distance_key_cities} placeholder="Auckland, Sydney, London, Los Angeles, Tokyo, Singapore"
           note="Each city page lists how far these are. Separate with commas. A name picks the biggest city of that name; add a country code to pick another (London CAN)."
@@ -914,6 +935,16 @@ export default function SettingsPage() {
           How charts across the app show their figures. New Zealand, Australia, the UK, the US, the world and the main groups always
           keep the same colour on every chart, and continents keep theirs on every map.
         </p>
+        <Toggle k="colour_safe" label="Colour-blind-safe colours"
+          hint="Chart colours come from a set that people with red-green colour blindness can tell apart, and good/bad marks and the two-way map scales become blue and orange instead of green and red. Your fixed country colours stay. Off: the usual colours."
+          on={!!s.colour_safe} set={(v) => save({ colour_safe: v })} />
+        <Field k="text_size" label="Text size" hint="Makes the whole page bigger, charts and maps included. Your browser's own zoom (Ctrl and +) works too.">
+          <div className="seg" role="group" aria-label="Text size">
+            {([["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.text_size ?? "normal") === v ? "on" : ""} aria-pressed={(s.text_size ?? "normal") === v} onClick={() => save({ text_size: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
         <Toggle k="show_estimates" label="Show our estimates"
           hint="Where a source has no figure, the app fills a year between two sourced years, takes a second source's change, or fills a group's missing members, always marked: dotted lines with hollow dots, hatched bars and map areas, and “≈ … est.” in numbers, with how it was made on hover. Off shows sourced figures only everywhere (charts, maps, tables, cards, downloads and Ask AI), and group figures go back to the members that reported. Each chart also has its own switch."
           on={s.show_estimates} set={(v) => save({ show_estimates: v })} />

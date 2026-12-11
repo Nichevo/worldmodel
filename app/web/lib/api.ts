@@ -583,6 +583,11 @@ export type Settings = {
   refresh_alongside: boolean; // slow sites fetched in lanes of their own during a refresh
   build_reuse: boolean; // skip a rebuild when nothing new came in; reuse unchanged build steps
   warm_after_build: boolean; // the slowest pages worked out once after each new build
+  profile_tab: "overview" | "everything"; // the tab a country page opens on
+  favourites: { name: string; href: string }[]; // pages you starred (Mine menu)
+  colour_safe: boolean; // colours that work for red-green colour blindness
+  text_size: "normal" | "large" | "larger";
+  lan_view_only: boolean; // other devices on the network can only look
   schedule_on: boolean;
   schedule_often: "weekly" | "daily";
   schedule_day: string;
@@ -2038,7 +2043,7 @@ export const api = {
   mapBorders: (month: string) => get<GeoJSON.FeatureCollection & { note?: string; loaded?: boolean }>(`/map/borders?month=${month}&zoom=3`),
   saveLayout: (name: string, query: string) => send<SavedLayout>("PUT", `/layouts/${encodeURIComponent(name)}`, { query }),
   deleteLayout: (name: string) => send<{ deleted: string }>("DELETE", `/layouts/${encodeURIComponent(name)}`),
-  settings: () => get<{ settings: Settings; defaults: Settings }>("/settings"),
+  settings: () => get<{ settings: Settings; defaults: Settings; view_only?: boolean }>("/settings"),
   saveSettings: (patch: Partial<Settings>) => send<{ settings: Settings; defaults: Settings }>("PUT", "/settings", patch),
   switchIndicators: (changes: Record<string, boolean>) => send<{ changed: number }>("PUT", "/indicator-switches", changes),
   resetIndicators: () => send<{ reset: boolean }>("DELETE", "/indicator-switches"),

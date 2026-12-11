@@ -2772,3 +2772,113 @@ td.sure-greyed { opacity: 0.35; }
 .trouble-cell { display: inline-grid; grid-template-columns: 8px 60px 40px; gap: 6px; align-items: center; cursor: help; }
 .trouble-cell > i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .trouble-cell .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+/* Menu: Explore as a panel in columns; Mine's favourites and recent pages; the ☆ on the bar */
+.nav-menu.nav-panel { flex-direction: row; flex-wrap: wrap; gap: 4px 18px; width: min(1010px, 94vw); flex-wrap: nowrap; padding: 10px 12px; }
+.nav-col { display: flex; flex-direction: column; min-width: 140px; flex: 1; }
+@media (max-width: 1250px) { .nav-menu.nav-panel { flex-wrap: wrap; width: min(760px, 88vw); } }
+.nav-col-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 8px 10px 2px; }
+.nav-empty { font-size: 12px; color: var(--muted); padding: 4px 10px; max-width: 220px; }
+.nav-menu .nav-all { border-top: 1px solid var(--border); margin-top: 4px; color: var(--accent); }
+.nav-panel .nav-all { border-top: 0; margin-top: 0; }
+.fav-star-wrap { position: relative; }
+.fav-star { background: none; border: 0; font-size: 18px; color: var(--muted); cursor: pointer; padding: 2px 6px; line-height: 1; }
+.fav-star.on, .fav-star:hover { color: var(--accent); }
+.fav-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; width: 280px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.fav-pop input { width: 100%; }
+.all-pages { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 6px 20px; }
+.all-pages li { padding: 3px 0; }
+/* The forecast pages' shared tab bar (ForecastHub.tsx) */
+.hub-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.hub-tabs .hub-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-right: 8px; }
+.hub-tabs a { padding: 4px 10px; border-radius: 6px; color: var(--ink-2); font-size: 14px; }
+.hub-tabs a:hover { background: var(--grid); }
+.hub-tabs a.on { background: var(--accent); color: #fff; }
+/* Settings presets (SettingsPresets.tsx) */
+.set-presets { margin-bottom: 12px; }
+.preset-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin-top: 8px; }
+.preset { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; font: inherit; color: inherit; }
+.preset.on { outline: 2px solid var(--accent); }
+.preset-check { margin-top: 8px; }
+/* Every chart's ⋯ menu (EChart.tsx): picture, figures, link, favourite */
+.echart-box { position: relative; }
+.echart-more { position: absolute; top: 0; right: 0; opacity: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-size: 14px; line-height: 1; padding: 3px 7px; cursor: pointer; color: var(--ink-2); transition: opacity 0.15s; z-index: 2; }
+.echart-box:hover .echart-more, .echart-more:focus-visible, .echart-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .echart-more { opacity: 0.7; } }
+.echart-menu { position: absolute; top: 26px; right: 0; z-index: 20; display: flex; flex-direction: column; min-width: 220px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+.echart-menu button { text-align: left; background: none; border: 0; padding: 6px 10px; border-radius: 6px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
+.echart-menu button:hover { background: var(--grid); }
+
+/* Settings > Look of charts > Colour-blind-safe colours: chart colours from the Okabe-Ito set,
+   and good/bad and the two-way scales become blue/orange instead of green/red. The fixed
+   country colours (--c-nzl and friends) stay. */
+html:root[data-colours="safe"] {
+  --series-1: #0072b2;
+  --series-2: #e69f00;
+  --series-3: #009e73;
+  --series-4: #cc79a7;
+  --series-5: #56b4e9;
+  --series-6: #d55e00;
+  --series-7: #7a6fd0;
+  --series-8: #8c8c8c;
+  --good: #1f6fb4;
+  --bad: #d55e00;
+  --div-neg-3: #b35806;
+  --div-neg-2: #f1a340;
+  --div-neg-1: #fee0b6;
+  --div-pos-1: #c6dbef;
+  --div-pos-2: #6baed6;
+  --div-pos-3: #2166ac;
+  --kind-record: #d55e00;
+}
+@media (prefers-color-scheme: dark) {
+  html:root[data-colours="safe"]:not([data-theme="light"]) {
+    --series-1: #3a9ad9;
+    --series-5: #7fc8f0;
+    --good: #5aa8e6;
+    --bad: #f08a3c;
+    --div-neg-3: #f1a340;
+    --div-neg-2: #b35806;
+    --div-neg-1: #5a3510;
+    --div-pos-1: #173a5e;
+    --div-pos-2: #2f78c0;
+    --div-pos-3: #8cc0ec;
+  }
+}
+/* Settings > Look of charts > Text size: the whole page grows, charts and maps with it. */
+html[data-text="large"] body { zoom: 1.12; }
+html[data-text="larger"] body { zoom: 1.25; }
+.nav-viewonly { font-size: 12px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--ink-2); white-space: nowrap; }
+
+/* Phones: a bar along the bottom instead of the menu groups, cards one under another,
+   wide tables scroll sideways, and the map fills the screen. */
+.phone-bar, .phone-sheet { display: none; }
+@media (max-width: 700px) {
+  .nav .nav-group, .nav .nav-quick, .nav .nav-ask, .nav .nav-slot, .nav .spacer { display: none; }
+  .nav > div[style] { width: auto !important; flex: 1; min-width: 0; }
+  main { padding-bottom: 72px; }
+  .phone-bar {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: var(--surface); border-top: 1px solid var(--border); padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
+  }
+  .phone-bar a, .phone-bar button {
+    display: flex; flex-direction: column; align-items: center; gap: 1px; font: inherit; font-size: 11px;
+    color: var(--muted); background: none; border: 0; padding: 4px 0; text-decoration: none; cursor: pointer;
+  }
+  .phone-bar span { font-size: 18px; line-height: 1.1; }
+  .phone-bar .active { color: var(--ink); font-weight: 600; }
+  .phone-sheet {
+    display: flex; flex-direction: column; position: fixed; inset: 0 0 56px 0; z-index: 29; overflow-y: auto;
+    background: var(--surface); padding: 12px 18px;
+  }
+  .phone-sheet a { display: block; padding: 7px 0; color: var(--ink); border-bottom: 1px solid var(--grid); }
+  .phone-sheet a.active { font-weight: 600; }
+  .phone-sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .grid.two, .grid.three, .grid.four { grid-template-columns: minmax(0, 1fr) !important; }
+  .card { overflow-x: auto; }
+  .card table { display: block; overflow-x: auto; white-space: nowrap; }
+  .map-wrap { height: calc(100dvh - 140px); }
+  .seg { flex-wrap: wrap; }
+}

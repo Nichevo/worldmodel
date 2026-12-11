@@ -61,6 +61,11 @@ SETTINGS: dict[str, object] = {
     "profile_charts": "",            # indicator ids charted on country pages, in order ("" = the standard set)
     "profile_cards_hidden": "",      # country page cards switched off (debt, housing, cities...)
     "profile_saved": {},             # named country page set-ups: name -> {charts, hidden}
+    "profile_tab": "overview",       # the tab a country page opens on: overview (key cards and charts) or everything (the whole page)
+    "favourites": [],                # pages you starred: [{"name", "href"}] in your order, at most 60 (Mine menu)
+    "colour_safe": False,            # chart colours and red-to-green scales that work for red-green colour blindness
+    "text_size": "normal",           # every page's text: normal, large or larger
+    "lan_view_only": False,          # other devices on your network can look but not change anything (this PC is unchanged)
     "profile_average": "",           # a group (oecd, g20, world...) whose average joins a country page's rate charts
     "show_estimates": True,          # our estimates where a source has no value (marked: dotted line, hollow dot, hatching, ≈ est.); off shows sourced values only
     "projections_on_charts": True,   # years after the last estimate (UN projections and the like) on charts
@@ -486,7 +491,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"profile_tab": ("overview", "everything"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -520,6 +525,7 @@ FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
+FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
 RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "inferred_asks_day": (0, 2000), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "port_weather_ports": (0, 400), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
@@ -619,6 +625,17 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
         v = data[key]
         if isinstance(default, bool):
             out[key] = bool(v)
+        elif key in FAVOURITES:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "[]")
+                except ValueError:
+                    continue
+            if not isinstance(v, list):
+                continue
+            out[key] = [{"name": " ".join(str(f.get("name") or f["href"]).split())[:80], "href": str(f["href"])[:500]}
+                        for f in v[:60] if isinstance(f, dict) and isinstance(f.get("href"), str)
+                        and f["href"].startswith("/") and not f["href"].startswith("//") and "\n" not in f["href"]]
         elif key in PROFILES:
             if isinstance(v, str):
                 try:
