@@ -52,11 +52,11 @@ from worldmodel_api.econ_forecasts import _fmt, _q, mk, policy_fit, policy_p, ym
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
-FAMILIES = ("weekly", "quake", "crisis", "crop", "port", "downturn")
+FAMILIES = ("weekly", "quake", "crisis", "crop", "port", "downturn", "nzcast")
 ODDS = {"quake", "crisis", "downturn"}
-HORIZONS = {"weekly": (1, 2, 4), "quake": (1,), "crisis": (1,), "crop": (4,), "port": (2,), "downturn": (1,)}
-HORIZON_UNIT = {"weekly": "weeks", "quake": "months", "crisis": "months", "crop": "weeks", "port": "weeks", "downturn": "years"}
-BASES = {"weekly": ("last",), "quake": (), "crisis": (), "crop": ("last", "usual"), "port": ("last", "usual"), "downturn": ()}
+HORIZONS = {"weekly": (1, 2, 4), "quake": (1,), "crisis": (1,), "crop": (4,), "port": (2,), "downturn": (1,), "nzcast": (1, 2)}
+HORIZON_UNIT = {"weekly": "weeks", "quake": "months", "crisis": "months", "crop": "weeks", "port": "weeks", "downturn": "years", "nzcast": "months"}
+BASES = {"weekly": ("last",), "quake": (), "crisis": (), "crop": ("last", "usual"), "port": ("last", "usual"), "downturn": (), "nzcast": ("usual",)}
 
 DOWNTURN_FROM = 1980
 DOWNTURN_SCORE_YEARS = 15
@@ -804,7 +804,9 @@ def now_rows(q: Q, keys: tuple[str, ...] | None = None) -> list[dict]:
         from worldmodel_contract import disease as D
         keys = tuple(D.KEY)
     rows = []
-    for fn in (weekly_now, crisis_now, crop_now, port_now, downturn_now, lambda q: quake_now(q, keys=keys)):
+    from worldmodel_api import nz_nowcasts as NZ
+
+    for fn in (weekly_now, crisis_now, crop_now, port_now, downturn_now, NZ.now_rows, lambda q: quake_now(q, keys=keys)):
         try:
             rows += fn(q)
         except Exception as exc:  # noqa: BLE001 - one model failing leaves the others
@@ -825,6 +827,9 @@ def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
         return port_actuals(q, m)
     if family == "downturn":
         return downturn_actuals(q, rs)
+    if family == "nzcast":
+        from worldmodel_api import nz_nowcasts as NZ
+        return NZ.actuals(q, m)
     return {}
 
 
@@ -840,15 +845,25 @@ def about(q: Q, family: str, m: str) -> dict:
         return {"label": f"Crop health, {m.split('|', 1)[-1]} (VHI, 50 usual)", "unit": "VHI", "decimals": 0}
     if family == "downturn":
         return {"label": "Economy shrinks next year (chance)", "unit": "chance"}
+    if family == "nzcast":
+        from worldmodel_api import nz_nowcasts as NZ
+        a = NZ.MEASURES.get(m, {})
+        return {"label": a.get("label", m), "unit": a.get("unit"), "decimals": a.get("decimals", 0)}
     return {"label": f"Ship calls at {m.split('|')[-1]}, % of normal", "unit": "% of normal", "decimals": 0}
 
 
 def backtest(q: Q, family: str, names: dict[str, str], table: Callable):
+    if family == "nzcast":
+        from worldmodel_api import nz_nowcasts as NZ
+        return NZ.backtest(q, names, table)
     return {"weekly": weekly_backtest, "quake": quake_backtest, "crisis": crisis_backtest, "crop": crop_backtest,
             "port": port_backtest, "downturn": downturn_backtest}[family](q, names, table)
 
 
 def question(family: str, label: str, name: str, target: str, base: dict) -> str:
+    if family == "nzcast":
+        t = date.fromisoformat(target + "-01")
+        return f"{label}, {t:%B %Y} (before Stats NZ publishes it)"
     if family == "downturn":
         return f"{name}'s economy shrinks in {target} (real GDP growth below 0)"
     if family in ("quake", "crisis"):

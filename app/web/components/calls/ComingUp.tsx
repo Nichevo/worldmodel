@@ -7,9 +7,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CallCard from "@/components/calls/CallCard";
+import AiForecastPanel from "@/components/calls/AiForecast";
 import ScoreHelp from "@/components/calls/ScoreHelp";
 import CountryChoice from "@/components/CountryChoice";
-import { callForAI, calls, type Coming } from "@/lib/calls";
+import { type Call, callForAI, calls, type Coming } from "@/lib/calls";
 
 export function PlacePicker({ place, setPlace }: { place: string; setPlace: (p: string) => void }) {
   const one = place !== "key" && place !== "all";
@@ -23,7 +24,7 @@ export function PlacePicker({ place, setPlace }: { place: string; setPlace: (p: 
   );
 }
 
-export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["team", "Team calls"], ["you", "You"]];
+export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["team", "Team calls"], ["ai", "AI (local)"], ["you", "You"]];
 
 export default function ComingUp() {
   const [place, setPlace] = useState("key");
@@ -33,6 +34,7 @@ export default function ComingUp() {
   const [all, setAll] = useState<Record<string, boolean>>({});
   const [d, setD] = useState<Coming | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [ask, setAsk] = useState<Call | null>(null);
   useEffect(() => {
     let live = true;
     calls.coming({ place, topic: topic || undefined, who: who || undefined, hide_weak: showWeak === undefined ? undefined : String(!showWeak), per_lane: 200 })
@@ -66,7 +68,7 @@ export default function ComingUp() {
           <section className="call-top" aria-label="Worth a look">
             <h3>Worth a look <span className="muted small">one per topic, due within two months</span></h3>
             <div className="call-top-row">
-              {d.top.map((c) => <CallCard key={c.id} c={c} names={d.names} showTopic={d.topics[c.topic] ?? c.topic} />)}
+              {d.top.map((c) => <CallCard key={c.id} c={c} onAsk={setAsk} names={d.names} showTopic={d.topics[c.topic] ?? c.topic} />)}
             </div>
           </section>
         )}
@@ -78,7 +80,7 @@ export default function ComingUp() {
               <section key={l.key} className="call-lane" aria-label={l.label}>
                 <h3>{l.label} <span className="muted small">{l.total.toLocaleString()}</span></h3>
                 {!l.total && <p className="muted small">Nothing due.</p>}
-                {shown.map((c) => <CallCard key={c.id} c={c} names={d.names} />)}
+                {shown.map((c) => <CallCard key={c.id} c={c} onAsk={setAsk} names={d.names} />)}
                 {l.calls.length > shown.length && <button className="link small" onClick={() => setAll({ ...all, [l.key]: true })}>Show all {l.calls.length.toLocaleString()}</button>}
                 {l.total > l.calls.length && open && <p className="muted small">The first {l.calls.length} of {l.total.toLocaleString()}; pick a country or topic to narrow.</p>}
               </section>
@@ -98,6 +100,7 @@ export default function ComingUp() {
         checked. Hover a badge to see how many past calls it rests on. Every call is saved when it is made and checked on <Link href="/predictions?tab=back">Look back</Link>.
         A <b>Team call</b> (thicker edge) is one best guess from the voices that answer the same question, weighted by their records.</p>
       <ScoreHelp only={["The simple guess", "Grades", "Team call", "Inside the 80% range", "Corrected chances"]} />
+      {ask && <AiForecastPanel c={ask} onClose={() => setAsk(null)} />}
     </>
   );
 }

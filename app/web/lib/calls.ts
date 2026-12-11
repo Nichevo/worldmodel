@@ -15,7 +15,7 @@ export type Member = {
 };
 export type Call = {
   id: string; src: "model" | "log" | "crowd" | "expert" | "team"; family: string; measure: string | null; group: string; entity: string | null;
-  who_kind: "app" | "crowd" | "expert" | "you" | "team"; who: string; question: string; topic: string; kind: "chance" | "number" | "date";
+  who_kind: "app" | "crowd" | "expert" | "you" | "team" | "ai"; who: string; question: string; topic: string; kind: "chance" | "number" | "date";
   value: number | string; lo: number | null; hi: number | null; unit: string | null; decimals?: number | null;
   usual: number | null; usual_label: string; made: string; due: string | null; origin?: string; target?: string; horizon?: number;
   why: string[]; href: string; actual: number | boolean | string | null; result?: "right" | "wrong"; surprise?: number;
@@ -83,6 +83,39 @@ export const calls = {
   calibration: () => get<{ record: CalRow[]; backtest: CalBack[] }>("/calls/calibration"),
   disagree: (q: Q = {}) => get<{ calls: Call[]; names: Record<string, string> }>("/calls/disagree", q),
   health: () => get<{ families: HealthRow[]; keeping: boolean; guards: boolean; build: string | null }>("/calls/health"),
+  youVs: () => get<YouVs>("/calls/you-vs"),
+};
+
+/** The AI forecaster (a local model in Ollama): its job steps, tries and saved calls, and the past-question test. */
+export type AiAnswer = { chance?: number; value?: number; low?: number; high?: number; spread?: number };
+export type AiStep = { who: "forecaster" | "critic"; said?: AiAnswer | null; reasoning?: string; base_rate?: string;
+  agree?: boolean; problems?: string[]; suggested?: number | null };
+export type AiTry = { answer: AiAnswer; steps: AiStep[] };
+export type AiJob = { id: string; kind: "forecast" | "pastcast"; title: string; state: "running" | "done" | "failed";
+  steps: { at: string; text: string }[]; started: string; error: string | null;
+  result: (AiForecastResult & Partial<Pastcast>) | null };
+export type AiForecastResult = { prediction: { id: string; who: string }; final: AiAnswer; tries: AiTry[]; model: string;
+  used: { as_of: string; figures?: number; similar?: number; news?: number; web?: { query: string; results: { title: string; url: string }[] } } };
+export type AiItem = { id: string; at: string; question: string; kind: "chance" | "number"; model: string; final: AiAnswer;
+  tries: AiTry[]; evidence: { label: string; text: string }[]; used: AiForecastResult["used"]; runs: number; rounds: number;
+  outcome: { actual: number | boolean } | null; due: string | null; deleted: boolean };
+export type PastRow = { key: string; title: string; site: string; closes: string; asked: string; ai: number; crowd: number | null;
+  yes: boolean; brier_ai: number; brier_crowd: number | null };
+export type Pastcast = { id: string; at: string; model: string; cutoff: string; runs: number; rows: PastRow[]; n: number;
+  brier_ai?: number; brier_crowd?: number; brier_ai_same?: number; n_crowd?: number; words: string };
+export type AiState = { running: AiJob | null; search: { ready: boolean; why: string; left_today: number | null; daily: number };
+  settings: Record<string, unknown> };
+export type YouVs = { rows: { id: string; question: string; value: number; actual: number; miss: number; unit: string | null;
+  vs: { who: string; value: number; miss: number; closer: "you" | "them" | "tie" }[] }[];
+  tally: { who: string; n: number; you: number; them: number }[] };
+export const aiForecast = {
+  state: () => get<AiState>("/ai-forecast/state"),
+  start: (body: { call_id?: string; crowd_key?: string; model?: string; runs?: number; web?: boolean }) => send<AiJob>("POST", "/ai-forecast", body),
+  job: (id: string) => get<AiJob>(`/ai-forecast/jobs/${id}`),
+  stop: (id: string) => send<AiJob>("POST", `/ai-forecast/jobs/${id}/stop`),
+  list: () => get<{ items: AiItem[] }>("/ai-forecast/list"),
+  pastcast: (body: { cutoff: string; n: number; model?: string; runs?: number }) => send<AiJob>("POST", "/ai-forecast/pastcast", body),
+  pastcasts: () => get<{ runs: Pastcast[] }>("/ai-forecast/pastcasts"),
 };
 
 /** The grade in plain words, with its numbers: what it is about (the record, not this call), what it was

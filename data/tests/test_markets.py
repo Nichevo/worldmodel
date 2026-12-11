@@ -226,3 +226,20 @@ def test_jodi_refined_fuels_by_year(con):
     assert value(con, "NZL", "fuel_jet_fuel_imports", "2024-01-01", freq="A") == 1_200_000
     assert value(con, "AUS", "sp_petrol", "2024-01-01", freq="A") == 3_600_000  # refinery output is the stage's production
     assert value(con, "NZL", "fuel_diesel_use", "2025-01-01") is None  # half a year is left out
+
+
+def test_statsnz_national_monthly_visitor_arrivals(con):
+    # every other dimension held at its total; each month kept (freq M)
+    assert value(con, "NZL", "nz_visitor_arrivals_m", "2025-01-01", "statsnz", "M") == 440000
+    assert value(con, "NZL", "nz_visitor_arrivals_m", "2024-07-01", "statsnz", "M") == 180000
+    n = con.execute("SELECT count(*) FROM series WHERE indicator_id = 'nz_visitor_arrivals_m' AND freq = 'M'").fetchone()[0]
+    assert n == 24
+
+
+def test_statsnz_national_key_asks_for_totals_only():
+    from worldmodel_data.connectors.statsnz import month_of, plan_key_national
+
+    st = {"dims": [("ITM_CTRY", "Country of residence", "CL_C"), ("ITM_PURP", "Travel purpose", "CL_P"), ("TIME_PERIOD", "Time", None)],
+          "codes": {"CL_C": {"TOT": "Total all countries", "AU": "Australia"}, "CL_P": {"TOT": "Total all purposes", "HOL": "Holiday"}}}
+    assert plan_key_national(st, [{"id": "x", "keep": {}}]) == "TOT.TOT."
+    assert str(month_of("2025-03")) == "2025-03-01" and month_of("2025") is None and month_of("2025-Q1") is None

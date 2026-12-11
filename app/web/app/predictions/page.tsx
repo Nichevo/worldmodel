@@ -1,5 +1,7 @@
 "use client";
 
+import AiTab from "@/components/calls/AiTab";
+import YouVs from "@/components/calls/YouVs";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -30,12 +32,13 @@ import ForecastHub from "@/components/ForecastHub";
 // Track record (the app's models scored against simple guesses, and each forecaster), your log, how
 // often things have happened before, and the watchlist.
 
-type Tab = "coming" | "disagree" | "back" | "record" | "health" | "log" | "base" | "watchlist";
+type Tab = "coming" | "disagree" | "back" | "record" | "ai" | "health" | "log" | "base" | "watchlist";
 const TABS: [Tab, string][] = [["coming", "Coming up"], ["disagree", "Where they disagree"], ["back", "Look back"], ["record", "Track record"],
-  ["health", "Forecast health"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
+  ["ai", "AI forecaster"], ["health", "Forecast health"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
 const INTRO: Record<Tab, string> = {
   coming: "Every prediction still open: the app's own forecasts, your log and crowd sites' chances on your key countries, sorted into when they are due. Each card shows the call against the usual, and a grade earned from its record.",
   disagree: "Questions several voices answer (the app, the IMF, OECD and World Bank, ViEWS, the New York Fed), where they sit furthest apart, each with the team's one best guess.",
+  ai: "A local model makes its own forecasts, checked by a critic and run several times, scored like every other forecaster. Test it on past questions it cannot have seen.",
   health: "Is each of the app's forecasts running? When it last made one, whether it has a back-test grade, and any the guard checks held back.",
   back: "Every prediction that came due, beside what happened. Nothing is thrown away: each keeps the reasons it was made for, so you can see what was missed. Add a lesson to any of them.",
   record: "How good each model and forecaster has been. The app's models: made again from the past with only the figures there were then, and the running record since. Forecasters: you, experts and crowd sites, by hit rate and Brier score.",
@@ -68,6 +71,7 @@ function PredictionsView() {
       {tab === "disagree" && <Disagree />}
       {tab === "back" && <LookBack />}
       {tab === "health" && <Health />}
+      {tab === "ai" && <AiTab />}
       {tab === "record" && <RecordTab who={asked === "scorecard" ? "people" : "app"} />}
       {tab === "log" && <LogTab />}
       {tab === "base" && <BaseTab />}
@@ -97,7 +101,7 @@ function RecordTab({ who: first }: { who: "app" | "people" | "calibration" }) {
       </div>
       {who === "app" ? <><ForecastScores entity={entity} name={name} /><ScoreHelp /></>
         : who === "calibration" ? <Calibration />
-        : <><p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{SCORECARD_INTRO}</p><ScoreTab /><ScoreHelp only={["Brier score (chances)", "Brier skill", "Calibration", "Grades"]} /></>}
+        : <><p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{SCORECARD_INTRO}</p><ScoreTab /><YouVs /><ScoreHelp only={["Brier score (chances)", "Brier skill", "Calibration", "Grades"]} /></>}
     </>
   );
 }
@@ -130,7 +134,7 @@ function LogTab() {
         <span className="spacer" /><a href="/api/v1/predictions/export.csv" className="small">Download as CSV</a>
       </div>
       {!items ? <p className="muted">Loading…</p> : !items.length ? (
-        <div className="card"><p>No predictions yet. Add one here, press <b>Predict</b> under any chart, <b>Add as a prediction</b> on a forecast,
+        <div className="card"><p>No predictions yet. Add one here, press <b>Make a call…</b> in any chart&apos;s menu, <b>Add as a prediction</b> on a forecast,
           or follow a <Link href="/crowd">crowd question</Link> and add its chance.</p></div>
       ) : (
         <div className="card" style={{ overflowX: "auto" }}>

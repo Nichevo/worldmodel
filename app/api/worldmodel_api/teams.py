@@ -60,6 +60,18 @@ def question_key(c: dict) -> tuple | None:
         return ("yearly", c.get("measure"), c.get("entity"), str(c.get("target")))
     if c["src"] == "model" and c["family"] in ("fighting", "recession"):
         return (c["family"], c.get("measure"), c.get("entity"), str(c.get("target")))
+    if c["src"] == "log" and c.get("who_kind") == "ai" and c.get("about"):
+        return about_key(c["about"])
+    return None
+
+
+def about_key(a: dict) -> tuple | None:
+    """The question key of the app's call that an AI forecast answers (from its saved 'about')."""
+    fam = a.get("family")
+    if fam in ("stat", "expert", "team") and a.get("measure"):
+        return ("yearly", a.get("measure"), a.get("entity"), str(a.get("target")))
+    if fam in ("fighting", "recession"):
+        return (fam, a.get("measure"), a.get("entity"), str(a.get("target")))
     return None
 
 

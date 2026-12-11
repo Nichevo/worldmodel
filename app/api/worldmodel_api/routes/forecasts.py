@@ -478,7 +478,7 @@ def _place(place: str) -> str:
 
 @api.get("/calls/coming")
 def calls_coming(place: str = Query("key", description="key (your key countries), all, or a country id"),
-                 topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team"] | None = None,
+                 topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai"] | None = None,
                  hide_weak: bool | None = Query(None, description="default: Settings > Forecasts"),
                  per_lane: int = Query(12, ge=1, le=200)):
     """Predictions > Coming up: every open call in four lanes (next 48 hours, this week, this month, further ahead),
@@ -492,7 +492,7 @@ def calls_coming(place: str = Query("key", description="key (your key countries)
 
 
 @api.get("/calls/back")
-def calls_back(place: str = Query("key"), topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team"] | None = None,
+def calls_back(place: str = Query("key"), topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai"] | None = None,
                outcome: Literal["right", "wrong", "waiting", "settled"] | None = None, days: int | None = Query(90, ge=1, le=36500),
                sort: Literal["surprise", "newest", "noted"] = "surprise", limit: int = Query(200, ge=1, le=2000),
                cause: str | None = Query(None, description="only misses tagged with this cause: units, stale, surprise, bug, data, other")):
@@ -617,6 +617,16 @@ def outlook_trouble():
     return {"rows": rows, "kinds": list(TROUBLE)}
 
 
+@api.get("/outlook/nz-nowcasts")
+def outlook_nz_nowcasts(months: int = Query(36, ge=12, le=120)):
+    """New Zealand nowcasts: overseas visitor arrivals from international flights landing, and goods exports and
+    imports by sea from tonnes through NZ ports, for the months Stats NZ has not published yet; each with its
+    back-test against the simple guess (same month last year, grown as the last three months grew)."""
+    from worldmodel_api import nz_nowcasts as NZ
+
+    return NZ.overview(rows, months)
+
+
 @api.get("/calls/calibration")
 def calls_calibration():
     """When each forecaster said X%, how often it happened: its chance calls that came due in ten bins, per model, crowd
@@ -677,3 +687,155 @@ def calls_note(call_id: str = Path(..., pattern=r"^[mpcet][0-9a-f]{6,20}$"), bod
 
     _call(call_id)
     return C.set_note(call_id, body.get("note", ""), body.get("cause"))
+
+
+# ----------------------------------------------------------------------------- AI forecaster (local model)
+def _ai_model(model: str | None, s: dict) -> str:
+    if not s.get("ai_enabled", True):
+        raise HTTPException(409, "Local AI is switched off (Settings: Local AI).")
+    if model:
+        return model
+    try:
+        got = ai.default_model(s, ai.models(s))
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, ai._ollama_problem(exc, s))
+    if not got:
+        raise HTTPException(409, "No model installed in Ollama. Install one, for example: ollama pull qwen3:32b")
+    return got
+
+
+@api.get("/ai-forecast/state")
+def ai_forecast_state():
+    """The AI forecaster: the job running now (if any), web searches left today and the settings it uses."""
+    from worldmodel_api import ai_forecast as AF
+
+    s = userdata.settings()
+    return {"running": AF.JOBS.running(), "search": AF.search_left(s),
+            "settings": {k: s.get(k) for k in ("ai_forecast_runs", "ai_forecast_rounds", "ai_forecast_web",
+                                               "ai_forecast_brave_daily", "ai_forecast_sees_others", "ai_model")}}
+
+
+@api.post("/ai-forecast")
+def ai_forecast_start(call_id: str | None = Body(None, pattern=r"^[mpcet][0-9a-f]{6,20}$"), crowd_key: str | None = Body(None, max_length=120),
+                      model: str | None = Body(None, max_length=120), runs: int | None = Body(None, ge=1, le=7),
+                      web: bool | None = Body(None)):
+    """Ask the local model to forecast one of the app's questions (a call on Coming up, or a crowd question). Runs in
+    the background: poll /ai-forecast/jobs/{id}. When done, the forecast is in your predictions log as "AI (local)"."""
+    from worldmodel_api import ai_forecast as AF
+
+    s = userdata.settings()
+    if call_id:
+        got, _keys, _s = _calls()
+        c = next((c for c in got["calls"] if c["id"] == call_id), None)
+        if c is None:
+            raise HTTPException(404, f"no call {call_id}")
+        if c["src"] == "log":
+            raise HTTPException(409, "That is already a call in your log; pick the app's, an expert's or the crowd's.")
+        sub = AF.subject_from_call(c, got["names"])
+    elif crowd_key:
+        qs = rows("""SELECT question_key, title, closes, countries, category, kind FROM crowd_questions WHERE question_key = ?""",
+                  [crowd_key]) if _has_crowd() else []
+        if not qs or qs[0]["kind"] != "binary":
+            raise HTTPException(404, "no such yes/no crowd question")
+        r = qs[0]
+        ents = [e for e in (r["countries"] or "").split(",") if e]
+        sub = {"question": r["title"], "kind": "chance", "due": str(r["closes"])[:10] if r["closes"] else None,
+               "entity": ents[0] if ents else None, "entity_name": ents[0] if ents else None, "measure": None,
+               "crowd_key": crowd_key, "usual": None, "topic": r["category"], "others": []}
+    else:
+        raise HTTPException(422, "Give call_id or crowd_key")
+    if not sub.get("due") and not sub.get("year"):
+        raise HTTPException(409, "That question has no due date to score it on.")
+    m = _ai_model(model, s)
+
+    def job(say, _stop):
+        got = AF.forecast(rows, sub, model=m, s=s, runs=runs, web=web, say=say)
+        p = AF.save(sub, got)
+        say("Saved to your predictions log as AI (local)")
+        return {"prediction": p, "final": got["final"], "tries": got["tries"], "used": got["used"], "model": m}
+    try:
+        return AF.JOBS.start("forecast", sub["question"], job)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+def _has_crowd() -> bool:
+    try:
+        rows("SELECT 1 FROM crowd_questions LIMIT 1")
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@api.get("/ai-forecast/jobs/{job_id}")
+def ai_forecast_job(job_id: str = Path(..., pattern=r"^[0-9a-f]{10}$")):
+    from worldmodel_api import ai_forecast as AF
+
+    try:
+        return AF.JOBS.view(job_id)
+    except KeyError:
+        raise HTTPException(404, "no such job (the API may have restarted)")
+
+
+@api.post("/ai-forecast/jobs/{job_id}/stop")
+def ai_forecast_stop(job_id: str = Path(..., pattern=r"^[0-9a-f]{10}$")):
+    """Stop a past-question test after the question it is on (a single forecast finishes its tries)."""
+    from worldmodel_api import ai_forecast as AF
+
+    try:
+        return AF.JOBS.stop(job_id)
+    except KeyError:
+        raise HTTPException(404, "no such job")
+
+
+@api.get("/ai-forecast/list")
+def ai_forecast_list(limit: int = Query(100, ge=1, le=2000)):
+    """The AI forecaster's calls, newest first, each with its tries (forecaster and critic rounds) and evidence,
+    and how it turned out where it has."""
+    from worldmodel_api import ai_forecast as AF
+
+    by_id = {p["id"]: p for p in predictions.items()}
+    out = []
+    for t in AF.transcripts(limit):
+        p = by_id.get(t["id"])
+        out.append({**t, "outcome": (p or {}).get("outcome"), "due": (p or {}).get("due"), "deleted": p is None})
+    return {"items": out}
+
+
+@api.post("/ai-forecast/pastcast")
+def ai_forecast_pastcast(cutoff: str = Body(..., pattern=r"^\d{4}-\d{2}(-\d{2})?$"), n: int = Body(20, ge=1, le=200),
+                         model: str | None = Body(None, max_length=120), runs: int = Body(1, ge=1, le=5)):
+    """Test the AI on past questions: yes/no crowd questions created after the model's training cut-off that have
+    closed. Asked two weeks before each closed, with no web or news, and scored against the crowd then."""
+    from datetime import date as _date
+
+    from worldmodel_api import ai_forecast as AF
+
+    s = userdata.settings()
+    m = _ai_model(model, s)
+    cut = _date.fromisoformat(cutoff if len(cutoff) == 10 else cutoff + "-01")
+    if not AF.past_questions(rows, cut, 1):
+        raise HTTPException(409, f"No closed yes/no crowd questions created after {cut.isoformat()} yet. Load crowd forecasts "
+                                 "(refresh.bat) or give an earlier cut-off.")
+    try:
+        return AF.JOBS.start("pastcast", f"{m} on past questions after {cut.isoformat()}",
+                             lambda say, stop: AF.pastcast(rows, model=m, cutoff=cut, n=n, s=s, runs=runs, say=say, stop=stop))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@api.get("/ai-forecast/pastcasts")
+def ai_forecast_pastcasts():
+    from worldmodel_api import ai_forecast as AF
+
+    return {"runs": AF.pastcasts()}
+
+
+@api.get("/calls/you-vs")
+def calls_you_vs():
+    """Your own calls (made with Make a call on a chart, or typed in the log) against the app's, the experts' and the
+    AI's on the same question: who came closer, once the figure is out."""
+    from worldmodel_api import calls as C
+
+    got, _keys, _s = _calls()
+    return C.you_vs(got["calls"])

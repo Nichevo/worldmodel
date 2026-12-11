@@ -29,7 +29,7 @@ from worldmodel_contract import crowd, local
 Rows = Callable[..., list[dict]]
 _lock = threading.Lock()
 KINDS = ("binary", "number", "date")
-WHO_KINDS = ("you", "expert", "app", "crowd")
+WHO_KINDS = ("you", "expert", "app", "crowd", "ai")
 MAX_TEXT = 2000
 
 
@@ -85,6 +85,14 @@ def _text(v, n: int = MAX_TEXT) -> str:
 
 
 # ----------------------------------------------------------------------------- the log
+def _about(v) -> dict | None:
+    """The app's call a prediction answers too (family, measure, entity, target), so it settles with it."""
+    if not isinstance(v, dict):
+        return None
+    out = {k: _text(v.get(k), 80) or None for k in ("family", "measure", "entity", "target", "call_id")}
+    return out if out["family"] and out["target"] else None
+
+
 def clean(data: dict, old: dict | None = None) -> dict:
     """A prediction from a form, checked: raises ValueError with a message for the page."""
     d = {**(old or {}), **data}
@@ -110,6 +118,8 @@ def clean(data: dict, old: dict | None = None) -> dict:
         "crowd_key": _text(d.get("crowd_key"), 80) or None, "strike_key": _text(d.get("strike_key"), 80) or None,
         "disrupt_key": _text(d.get("disrupt_key"), 120) or None,
         "unit": _text(d.get("unit"), 40) or None,
+        "ai_model": _text(d.get("ai_model"), 80) or None,
+        "about": _about(d.get("about")),
         "created_at": (old or {}).get("created_at") or now(), "outcome": (old or {}).get("outcome"),
     }
     if out["who_kind"] != "you" and not out["who"]:

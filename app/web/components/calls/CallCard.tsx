@@ -77,8 +77,10 @@ export function AheadPath({ c }: { c: Call }) {
   );
 }
 
-export default function CallCard({ c, names = {}, compact = false, showOutcome = false, showTopic }: {
+export default function CallCard({ c, names = {}, compact = false, showOutcome = false, showTopic, onAsk }: {
   c: Call; names?: Record<string, string>; compact?: boolean; showOutcome?: boolean; showTopic?: string;
+  /** Offer "Ask the AI to forecast this" under open questions the AI can answer. */
+  onAsk?: (c: Call) => void;
 }) {
   const usual = movedWords(c) ?? usualWords(c);
   const later = c.ahead?.length ?? 0;
@@ -114,8 +116,14 @@ export default function CallCard({ c, names = {}, compact = false, showOutcome =
   );
   const cls = `call-card${c.src === "team" ? " team" : c.who_kind !== "app" ? " other" : ""}${c.grade.key === "weak" ? " weak" : ""}${compact ? " compact" : ""}`;
   const title = c.why.length ? `Why: ${c.why.join(" · ")}` : undefined;
-  return c.href.startsWith("http")
+  const card = c.href.startsWith("http")
     ? <a className={cls} href={c.href} target="_blank" rel="noreferrer" title={title}>{inner}</a>
     : <Link className={cls} href={c.href} title={title}>{inner}</Link>;
+  if (!onAsk || c.src === "log" || c.kind === "date" || c.state !== "open") return card;
+  return (
+    <div className="call-cell">{card}
+      <button className="link small ai-ask" onClick={() => onAsk(c)} title="A local model makes its own forecast on this question, checked by a critic">Ask the AI to forecast this</button>
+    </div>
+  );
 }
 
