@@ -23,7 +23,8 @@ export function Spark({ points, width = 110, height = 22 }: { points: [string, n
   const pts = points.map((p, i) => `${(((xs[i] - x0) / (x1 - x0 || 1)) * (width - 2) + 1).toFixed(1)},${(height - 1 - ((p[1] - lo) / (hi - lo || 1)) * (height - 2)).toFixed(1)}`).join(" ");
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      <polyline points={pts} fill="none" stroke="var(--ink-2)" strokeWidth="1.3" />
+      <polyline points={pts} fill="none" stroke="var(--ink-2)" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={pts.split(" ").pop()!.split(",")[0]} cy={pts.split(" ").pop()!.split(",")[1]} r="2" fill="var(--ink)" />
     </svg>
   );
 }
@@ -78,7 +79,7 @@ export default function EconomyNowCard({ entity, name, indicators }: { entity: s
   const thisYear = new Date().getFullYear();
   const hover = useHoverPreview();
   const history = (f: EconFigure) => openHistory({ indicator: f.indicator_id, entity, name, label: f.label, unit: f.unit, decimals: f.decimals,
-    source: f.source, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
+    source: f.source, good: f.good, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
 
   return (
     <div className="card" id="economy-now">

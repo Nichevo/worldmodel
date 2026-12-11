@@ -2905,3 +2905,10 @@ html[data-text="larger"] body { zoom: 1.25; }
 .ai-evidence { white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow-y: auto; }
 .ai-past td, .ai-past th { padding: 2px 8px; text-align: left; }
 .nzc-now { margin: 6px 0 10px; }
+
+/* History pop-up (Economy pages): header, tool row, chart, stats and footer like the plan's mock-up. */
+.history-pop { max-width: 960px; padding: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.history-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.history-tools { padding: 8px 14px 0; gap: 6px; }
+.history-stats { margin: 0; padding: 0 14px 6px; }
+.history-foot { padding: 8px 14px; border-top: 1px solid var(--border); color: var(--ink-2); }
