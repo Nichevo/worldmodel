@@ -2003,6 +2003,28 @@ def economy_board(figure: str, set: str | None = Query(None, description="A set 
     return out
 
 
+@api.get("/economy/central-banks")
+def economy_central_banks():
+    """Every central bank's policy rate (BIS monthly): last move, change on a year, real rate, next decision,
+    and how many banks cut or raised in each month of the last ten years."""
+    from worldmodel_api import econ_trackers
+    return econ_trackers.central_banks(rows)
+
+
+@api.get("/economy/cycles")
+def economy_cycles():
+    """The OECD leading indicator clock (expansion, slowdown, contraction, recovery) and yield curves."""
+    from worldmodel_api import econ_trackers
+    return econ_trackers.cycles(rows)
+
+
+@api.get("/economy/revisions/{entity_id}")
+def economy_revisions(entity_id: str):
+    """A country's GDP, inflation and jobs figures as first published against today's, from the stored vintages."""
+    from worldmodel_api import econ_trackers
+    return econ_trackers.revisions(rows, entity_id)
+
+
 @api.get("/economy/markets")
 def economy_markets():
     """The Markets tab: bond yields, currencies, share prices and main commodities, each with its latest

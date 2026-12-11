@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { Spark, changeText } from "@/components/EconomyNowCard";
 import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
+import { RevisionsCard } from "@/components/EconomyTrackers";
 import { api, type EconCountry, type EconFigure } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
@@ -91,6 +92,7 @@ export default function EconomyCountryPage() {
               </div>
             </div>
           ))}
+          <RevisionsCard entity={d.entity} name={d.name} />
           {d.missing.length > 0 && <p className="caption">Not available for {d.name}: {d.missing.map((m) => m.label.toLowerCase()).join(", ")}.</p>}
         </>
       )}

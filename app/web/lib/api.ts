@@ -1895,6 +1895,17 @@ export type EconBoard = {
   share: [string, number, number][]; moves: { entity_id: string; name: string; value: number; change_year: number | null }[];
   figures: { id: string; label: string; group: string }[];
 };
+export type CentralBank = { entity_id: string; name: string; rate: number; month: string; last_move: { month: string; change: number } | null;
+  year_change: number | null; inflation: number | null; real_rate: number | null; next: { date: string; title: string; estimated: boolean } | null };
+export type CentralBanks = { banks: CentralBank[]; moves: [string, number, number][] };
+export type EconCycles = {
+  clock: { entity_id: string; name: string; month: string; level: number; change_3m: number; phase: "expansion" | "slowdown" | "contraction" | "recovery";
+    trail: [string, number][] }[];
+  curves: { entity_id: string; name: string; month: string; spread: number; inverted: boolean; months_inverted_2y: number; run: number;
+    points: [string, number][] }[];
+};
+export type EconRevisions = { entity: string; figures: { figure: string; label: string; indicator_id: string; source_id: string;
+  rows: { period: string; first: number; now: number; releases: number }[]; mean_abs: number | null; revised: number }[] };
 // Markets tab, Currencies page, commodity links and figure alerts.
 export type MarketRow = {
   label: string; entity_id: string; indicator_id: string; freq: string; value: number; date: string; period: string;
@@ -1929,6 +1940,9 @@ export const api = {
   economyNow: (entity: string) => get<EconNow>("/economy/now", { entity }),
   economyGrid: (o: { set?: string; countries?: string; figures?: string } = {}) => get<EconGrid>("/economy/grid", o),
   economyWorld: () => get<EconWorld>("/economy/world"),
+  economyCentralBanks: () => get<CentralBanks>("/economy/central-banks"),
+  economyCycles: () => get<EconCycles>("/economy/cycles"),
+  economyRevisions: (entity: string) => get<EconRevisions>(`/economy/revisions/${encodeURIComponent(entity)}`),
   economyCountry: (entity: string) => get<EconCountry>(`/economy/country/${encodeURIComponent(entity)}`),
   economyBoard: (figure: string, o: { set?: string; periods?: number; line?: number } = {}) =>
     get<EconBoard>(`/economy/board/${encodeURIComponent(figure)}`, o),

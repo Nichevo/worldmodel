@@ -28,7 +28,7 @@ export function openHistory(ask: HistoryAsk) {
 }
 
 let indicatorCache: Promise<Map<string, Indicator>> | null = null;
-function indicatorsById(): Promise<Map<string, Indicator>> {
+export function indicatorsById(): Promise<Map<string, Indicator>> {
   if (!indicatorCache) {
     indicatorCache = api.indicators().then((xs) => new Map(xs.map((i) => [i.indicator_id, i])))
       .catch((e) => { indicatorCache = null; throw e; });
