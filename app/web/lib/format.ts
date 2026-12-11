@@ -3,6 +3,8 @@
 export function formatValue(value: number | null | undefined, unit: string, decimals = 1): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "no data";
   if (unit === "yes/no") return value >= 0.5 ? "Yes" : "No";
+  if (unit === "rating score") return ratingLetters(value);
+  if (unit === "outlook") return value > 0 ? "Positive" : value < 0 ? "Negative" : "Stable";
   const abs = Math.abs(value);
   if (unit === "persons" || unit.includes("dollars")) {
     const money = unit.includes("dollars") && !unit.includes("per person");
@@ -16,6 +18,14 @@ export function formatValue(value: number | null | undefined, unit: string, deci
   }
   const n = value.toLocaleString("en", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return unit === "percent" ? `${n}%` : n;
+}
+
+// Credit ratings are stored as a score, AAA = 22 down to D = 1 (same scale for all three agencies,
+// Moody's Aaa/Baa1 shown in S&P letters).
+const RATING_LETTERS = ["D", "C", "CC", "CCC-", "CCC", "CCC+", "B-", "B", "B+", "BB-", "BB", "BB+", "BBB-", "BBB", "BBB+",
+  "A-", "A", "A+", "AA-", "AA", "AA+", "AAA"];
+export function ratingLetters(score: number): string {
+  return RATING_LETTERS[Math.max(0, Math.min(21, Math.round(score) - 1))];
 }
 
 export function shortUnit(unit: string): string {

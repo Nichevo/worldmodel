@@ -70,6 +70,8 @@ export const DEFAULT_SETTINGS: Settings = {
   weather_air: true,
   weather_skill: true,
   econ_monthly_fetch: true,
+  econ_more_fetch: true,
+  econ_hover_preview: true,
   outlook_fetch: true,
   calendar_live: true,
   attention_on: true,

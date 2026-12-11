@@ -247,6 +247,12 @@ ALSI_AREAS = ["eu", "GB"]
 GIE_PAUSE = 1.1  # seconds between requests: the API allows about 60 a minute
 
 GIE_INDICATORS = [
+    indicator("gas_injection_gwh", "Gas put into storage, daily", "Gas injected into underground storage in the gas day, "
+              "gigawatt hours. GIE AGSI+.", "GWh a day", "energy", "gie_agsi", "agsi:injection", decimals=0, default_on=False,
+              bounds=(0, 1e5), frequency="D"),
+    indicator("gas_withdrawal_gwh", "Gas taken out of storage, daily", "Gas withdrawn from underground storage in the gas "
+              "day, gigawatt hours. GIE AGSI+.", "GWh a day", "energy", "gie_agsi", "agsi:withdrawal", decimals=0,
+              default_on=False, bounds=(0, 1e5), frequency="D"),
     indicator("gas_storage_fill", "Gas storage fill, daily", "How full underground gas storage is, as a share of "
               "its working capacity, at the start of each gas day. GIE AGSI+.", "percent", "energy", "gie_agsi",
               "agsi:full", decimals=1, default_on=False, bounds=(0, 110), frequency="D"),
@@ -350,6 +356,7 @@ class GIEStorage(Connector):
     needs_env = ("GIE_API_KEY",)
     keeps_files = True  # finished years stay; only the current one is fetched again
     fetch_version = 1
+    stage_version = 2  # 2: injection and withdrawal
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -411,6 +418,8 @@ class GIEStorage(Connector):
                     rows.add(scheme, code, "gas_storage_fill", d, num(r.get("full")))
                     rows.add(scheme, code, "gas_storage_twh", d, num(r.get("gasInStorage")))
                     rows.add(scheme, code, "gas_storage_capacity_twh", d, num(r.get("workingGasVolume")))
+                    rows.add(scheme, code, "gas_injection_gwh", d, num(r.get("injection")))
+                    rows.add(scheme, code, "gas_withdrawal_gwh", d, num(r.get("withdrawal")))
                 else:
                     inv = r.get("lngInventory")
                     inv = num(inv.get("lng") if isinstance(inv, dict) else inv)
@@ -506,12 +515,16 @@ JODI_FILES = {
 # (product, flow, unit) -> indicator
 JODI_KEEP = {
     ("CRUDEOIL", "CLOSTLV", "KBBL"): "jodi_crude_stocks",
+    ("CRUDEOIL", "INDPROD", "KBD"): "jodi_crude_production",
     ("TOTPRODS", "CLOSTLV", "KBBL"): "jodi_product_stocks",
     ("TOTPRODS", "TOTDEMO", "KBD"): "jodi_product_demand",
     ("NATGAS", "CLOSTLV", "M3"): "jodi_gas_stocks",
     ("NATGAS", "TOTDEMO", "M3"): "jodi_gas_demand",
 }
 JODI_INDICATORS = [
+    indicator("jodi_crude_production", "Crude oil production, monthly", "Crude oil produced, thousand barrels a day, "
+              "month by month. JODI Oil.", "thousand barrels a day", "energy", "jodi", "CRUDEOIL/INDPROD/KBD", decimals=0,
+              default_on=False, bounds=(0, 3e4), frequency="M"),
     indicator("jodi_crude_stocks", "Crude oil stocks, monthly", "Closing stocks of crude oil at the end of each "
               "month, thousand barrels. JODI Oil.", "thousand barrels", "energy", "jodi", "CRUDEOIL/CLOSTLV/KBBL",
               decimals=0, default_on=False, bounds=(0, 1e7), frequency="M"),
@@ -570,7 +583,7 @@ def fuel_indicators(found: set[str]) -> list[dict]:
 class JODI(Connector):
     source_id = "jodi"
     fetch_every_days = 14
-    stage_version = 2  # 2: refined fuels one by one, yearly, for the sector pages
+    stage_version = 3  # 2: refined fuels one by one, yearly, for the sector pages; 3: crude oil production
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")

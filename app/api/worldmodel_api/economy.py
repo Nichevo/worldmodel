@@ -125,6 +125,7 @@ def now(q: Rows, entity: str, today: date | None = None) -> dict:
         m = meta.get(ind, {})
         groups.setdefault(f["group"], []).append({
             "id": f["id"], "label": f["label"], "key": bool(f.get("key")), "indicator_id": ind,
+            "good": str(f["good"]) if f.get("good") is not None else None,
             "name": m.get("name") or ind, "unit": m.get("unit") or "", "decimals": m.get("decimals"), "freq": last["f"],
             "latest": {"period": last["p"], "value": last["v"]},
             "previous": {"period": prev["p"], "value": prev["v"]} if prev else None,
@@ -162,7 +163,7 @@ def grid(q: Rows, set_name: str | None = None, ids: list[str] | None = None, col
     use = [by_id[c] for c in (cols or []) if c in by_id] or [f for f in figs if f.get("grid")]
     inds = list(dict.fromkeys(i for f in use for i in f.get("use") or []))
     pts = _points(q, inds, members, today)
-    meta = _meta(q, inds)
+    meta, srcs = _meta(q, inds), _sources(q)
     names = {r["entity_id"]: r["n"] for r in q("""SELECT entity_id, coalesce(short_name, name) AS n FROM entities
                                                    WHERE entity_id IN (SELECT unnest(?))""", [members])}
     rows = []
@@ -174,11 +175,16 @@ def grid(q: Rows, set_name: str | None = None, ids: list[str] | None = None, col
             got = _pick(f, pts, e, today)
             if got:
                 ind, p = got
+                ago = _year_before(p)
                 cells[f["id"]] = {"value": p[-1]["v"], "period": p[-1]["p"], "indicator_id": ind,
                                   "change": _change(f.get("change", "pt"), p[-1]["v"], p[-2]["v"] if len(p) > 1 else None),
+                                  "change_year": _change(f.get("change", "pt"), p[-1]["v"], ago["v"] if ago else None),
+                                  "spark": [[x["p"], x["v"]] for x in p[-13:]],
+                                  "source": srcs.get(p[-1]["src"], p[-1]["src"]),
                                   "stale": p[-1]["d"] < today - timedelta(days=RECENT_DAYS)}
         rows.append({"entity_id": e, "name": names[e], "cells": cells})
     columns = [{"id": f["id"], "label": f["label"], "group": f["group"], "change_kind": f.get("change", "pt"),
+                "good": str(f["good"]) if f.get("good") is not None else None,
                 "unit": next((meta[i]["unit"] for i in f.get("use") or [] if i in meta), ""),
                 "decimals": next((meta[i]["decimals"] for i in f.get("use") or [] if i in meta), 1)} for f in use]
     return {"set": chosen.get("name"), "sets": [s["name"] for s in sets], "columns": columns, "rows": rows,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Help from "@/components/Help";
 import { Spark } from "@/components/EconomyNowCard";
+import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
 import { api, type MarketRow, type Markets } from "@/lib/api";
 
 // The Markets tab (Sectors): bond yields, currencies, share prices and main commodities in one
@@ -28,6 +29,7 @@ const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefine
 export default function MarketsBoard() {
   const [d, setD] = useState<Markets | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hover = useHoverPreview();
   useEffect(() => { api.economyMarkets().then(setD).catch((e) => setError(String(e.message || e))); }, []);
   if (error) return <p className="error">{error}</p>;
   if (!d) return <p className="muted">Loading…</p>;
@@ -51,7 +53,9 @@ export default function MarketsBoard() {
                         <td className="c" title={`${r.freq === "D" ? DAY(r.date) : r.period} · ${r.source}`}><b>{level(r)}</b>
                           <div className="muted" style={{ fontSize: 11 }}>{r.freq === "D" ? DAY(r.date) : r.period}</div></td>
                         <td className="c" style={w.style}>{w.text}</td><td className="c" style={m.style}>{m.text}</td><td className="c" style={y.style}>{y.text}</td>
-                        <td><Spark points={r.spark} width={96} height={20} /></td>
+                        <td style={{ cursor: "pointer" }} title="Whole history" {...hover.bind(r.spark, r.label)}
+                          onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.label, label: r.label, unit: r.unit,
+                            decimals: r.decimals, source: r.source })}><Spark points={r.spark} width={96} height={20} /></td>
                       </tr>
                     );
                   })}</tbody>
@@ -62,6 +66,7 @@ export default function MarketsBoard() {
           </div>
         )}
       </div>
+      {hover.el}
     </>
   );
 }

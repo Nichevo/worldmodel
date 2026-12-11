@@ -351,6 +351,8 @@ export type Settings = {
   energy_flows_fetch: boolean; // refresh reads UN energy statistics and Eurostat power trade
   grid_now: boolean; // Grid now cards read live while open
   econ_monthly_fetch: boolean; // OECD short-term indicators and confidence, World Bank Global Economic Monitor, monthly
+  econ_more_fetch: boolean; // more free economic figures: OECD prices/labour/national accounts, BIS, Eurostat, FRED, WGI, ratings, fuel prices
+  econ_hover_preview: boolean; // Economy pages: show a figure's recent line when the pointer rests on it
   outlook_fetch: boolean; // OECD leading indicators, quarterly GDP, US yield curve and GDPNow downloaded at refresh
   calendar_live: boolean; // the release calendar reads the ONS and ABS calendars once a day
   attention_on: boolean; // Wikipedia page views per country
@@ -1861,14 +1863,15 @@ export type EconFigure = {
   id: string; label: string; key: boolean; indicator_id: string; name: string; unit: string; decimals: number | null; freq: string;
   latest: { period: string; value: number }; previous: { period: string; value: number } | null;
   change: number | null; change_kind: "pt" | "pct"; year_ago: { period: string; value: number } | null; change_year: number | null;
-  spark: [string, number][]; source_id: string; source: string; stale: boolean;
+  spark: [string, number][]; source_id: string; source: string; stale: boolean; good?: string | null;
   next: { date: string; title: string; period: string; estimated: boolean; url?: string } | null;
 };
 export type EconNow = { entity: string; groups: { name: string; figures: EconFigure[] }[]; missing: { id: string; label: string; group: string }[]; count: number };
-export type EconCell = { value: number; period: string; indicator_id: string; change: number | null; stale: boolean };
+export type EconCell = { value: number; period: string; indicator_id: string; change: number | null; stale: boolean;
+  change_year?: number | null; spark?: [string, number][]; source?: string };
 export type EconGrid = {
   set: string; sets: string[];
-  columns: { id: string; label: string; group: string; change_kind: "pt" | "pct"; unit: string; decimals: number | null }[];
+  columns: { id: string; label: string; group: string; change_kind: "pt" | "pct"; unit: string; decimals: number | null; good?: string | null }[];
   rows: { entity_id: string; name: string; cells: Record<string, EconCell> }[];
   figures: { id: string; label: string; group: string }[];
 };

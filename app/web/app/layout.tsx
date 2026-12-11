@@ -8,6 +8,7 @@ import SampleBanner from "@/components/SampleBanner";
 import StorageBanner from "@/components/StorageBanner";
 import CommandPalette from "@/components/CommandPalette";
 import TourBar from "@/components/TourBar";
+import HistoryHost from "@/components/HistoryPopup";
 
 export const metadata: Metadata = {
   title: "Worldmodel",
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AIHost />
         <TourBar />
         <CommandPalette />
+        <HistoryHost />
       </body>
     </html>
   );

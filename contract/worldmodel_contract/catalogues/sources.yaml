@@ -2570,6 +2570,166 @@
   standing: 5
   definition: established
 
+- id: oecd_econ
+  name: OECD prices, money, labour, households, national accounts, wages and taxes
+  short_name: OECD economy tables
+  publisher: Organisation for Economic Co-operation and Development
+  url: https://data-explorer.oecd.org/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly and quarterly (wages and tax rates yearly); checked weekly
+  attribution: "OECD (2026), OECD Data Explorer: Prices (DF_PRICES_ALL), Financial markets (DF_FINMARK), Monetary aggregates (DF_MONAGG), Production and sales (DF_INDSERV), Business tendency surveys (DF_BTS), Infra-annual labour statistics (DF_IALFS_INDIC), Household dashboard (DF_HHDASH_INDIC), Unit labour costs (DF_PDB_ULC_Q), Timely indicators of entrepreneurship (DF_TIE), Quarterly national accounts (DF_QNA), Average annual wages (AV_AN_WAGE), Corporate income tax rates (DF_CIT)."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: bis_more
+  name: BIS central bank total assets and credit to the private sector
+  short_name: BIS central bank assets and credit
+  publisher: Bank for International Settlements
+  url: https://data.bis.org/
+  licence: Free to use with attribution (BIS terms)
+  licence_url: https://www.bis.org/terms_conditions.htm
+  commercial_use: true
+  cadence: Monthly (central bank assets), quarterly (credit); checked every two weeks
+  attribution: "Bank for International Settlements, Central bank total assets (WS_CBTA) and Credit to the non-financial sector (WS_TC)."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: eurostat_labour
+  name: Eurostat job vacancy rate and home ownership
+  short_name: Eurostat vacancies and home ownership
+  publisher: Eurostat
+  url: https://ec.europa.eu/eurostat/web/labour-market/job-vacancies
+  licence: CC BY 4.0
+  licence_url: https://ec.europa.eu/eurostat/about-us/policies/copyright
+  commercial_use: true
+  cadence: Quarterly (vacancies), yearly (home ownership); checked monthly
+  attribution: "Eurostat, Job vacancy statistics (jvs_q_nace2) and Distribution of population by tenure status (ilc_lvho02)."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: fred_us
+  name: US jobs, housing, orders, profits, credit, saving, inflation expectations, Fed balance sheet and crypto prices (from FRED)
+  short_name: FRED US economy
+  publisher: Federal Reserve Bank of St. Louis (FRED), from the BLS, Census Bureau, BEA, Federal Reserve, University of Michigan, EIA and Coinbase
+  url: https://fred.stlouisfed.org/
+  licence: Public domain (US government data); others cited to their owners
+  licence_url: https://fred.stlouisfed.org/legal/
+  commercial_use: false
+  cadence: Daily to quarterly; checked daily
+  attribution: "Federal Reserve Bank of St. Louis, FRED: PAYEMS, ICSA, JTSJOL, HOUST, PERMIT, AMTMNO, NEWORDER, TCU, CP, TOTALSL, PSAVERT, DSPIC96, PCE, MICH, T10YIE, WALCL, M2SL, GASREGW, CBBTCUSD, CBETHUSD."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: wb_wgi
+  name: World Bank Worldwide Governance Indicators
+  short_name: World Bank governance (WGI)
+  publisher: World Bank
+  url: https://www.worldbank.org/en/publication/worldwide-governance-indicators
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; checked monthly
+  attribution: "World Bank, Worldwide Governance Indicators (World Bank API source 3)."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: tax_foundation
+  name: Tax Foundation corporate tax rates around the world
+  short_name: Tax Foundation
+  publisher: Tax Foundation
+  url: https://github.com/TaxFoundation/worldwide-corporate-tax-rates
+  licence: Free to use with credit
+  licence_url: https://taxfoundation.org/publications/corporate-tax-rates-around-the-world/
+  commercial_use: true
+  cadence: Yearly; checked every two months
+  attribution: "Tax Foundation, Corporate Tax Rates around the World (worldwide-corporate-tax-rates on GitHub)."
+  status: active
+  default_rank: 3
+  standing: 4
+  definition: established
+
+- id: credit_ratings
+  name: Sovereign credit ratings (S&P, Moody's, Fitch), as listed on Wikipedia
+  short_name: Credit ratings (Wikipedia)
+  publisher: Wikipedia contributors, from S&P Global Ratings, Moody's and Fitch Ratings announcements
+  url: https://en.wikipedia.org/wiki/List_of_countries_by_credit_rating
+  licence: CC BY-SA 4.0 (the list); the ratings belong to the agencies
+  licence_url: https://creativecommons.org/licenses/by-sa/4.0/
+  commercial_use: false
+  cadence: One page read once a month
+  attribution: "Wikipedia, List of countries by credit rating (CC BY-SA 4.0), from S&P, Moody's and Fitch."
+  status: active
+  default_rank: 3
+  standing: 3
+  definition: established
+
+- id: ti_cpi
+  name: Transparency International Corruption Perceptions Index
+  short_name: Corruption Perceptions Index
+  publisher: Transparency International
+  url: https://www.transparency.org/en/cpi
+  licence: CC BY-ND 4.0
+  licence_url: https://www.transparency.org/en/terms
+  commercial_use: true
+  cadence: Yearly, each February; save the file when it comes out
+  attribution: "Transparency International, Corruption Perceptions Index (CC BY-ND 4.0)."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*CPI*", "*cpi*", "*.xlsx", "*.csv"]
+    get: https://www.transparency.org/en/cpi
+    what: "Open the latest year's CPI page, download the full results (Excel or CSV, the file with an ISO3 column) and save it here. The historical file (CPI 2012 onwards) works too."
+
+- id: ilostat_quarterly
+  name: ILOSTAT quarterly employment and unemployment
+  short_name: ILOSTAT quarterly
+  publisher: International Labour Organization
+  url: https://ilostat.ilo.org/data/
+  licence: CC BY 4.0
+  licence_url: https://ilostat.ilo.org/about/terms-of-use/
+  commercial_use: true
+  cadence: Quarterly; checked monthly
+  attribution: "ILO, ILOSTAT: UNE_TUNE_SEX_AGE_NB_Q, EMP_TEMP_SEX_AGE_NB_Q, UNE_DEAP_SEX_AGE_RT_Q, EAP_DWAP_SEX_AGE_RT_Q, EMP_DWAP_SEX_AGE_RT_Q."
+  status: active
+  default_rank: 4
+  standing: 5
+  definition: established
+
+- id: mbie_fuel
+  name: MBIE weekly fuel price monitoring (New Zealand)
+  short_name: MBIE fuel prices
+  publisher: Ministry of Business, Innovation and Employment (New Zealand)
+  url: https://www.mbie.govt.nz/building-and-energy/energy-and-natural-resources/energy-statistics-and-modelling/energy-statistics/weekly-fuel-price-monitoring
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Weekly; checked weekly
+  attribution: "Ministry of Business, Innovation and Employment, Weekly fuel price monitoring."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+  manual:
+    by_hand: false
+    files: ["weekly-table*.csv", "*fuel*price*.csv"]
+    get: https://www.mbie.govt.nz/building-and-energy/energy-and-natural-resources/energy-statistics-and-modelling/energy-statistics/weekly-fuel-price-monitoring
+    what: "When the refresh is refused, download the weekly fuel price table (CSV) from MBIE's page and save it here."
+
 - id: fred_cycle
   name: US yield curve and Atlanta Fed GDPNow (from FRED)
   short_name: FRED yield curve and GDPNow

@@ -2883,6 +2883,11 @@ html[data-text="larger"] body { zoom: 1.25; }
   .seg { flex-wrap: wrap; }
 }
 
+/* Economy World grid: heading row and country column stay put while scrolling. */
+.econ-grid thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; }
+.econ-grid .sticky-col { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.econ-grid thead th.sticky-col { z-index: 3; }
+
 /* AI forecaster */
 .call-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .call-cell > .call-card { flex: 1; }
