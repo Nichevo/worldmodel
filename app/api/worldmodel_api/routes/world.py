@@ -1722,15 +1722,20 @@ def indicator_ranking(indicator_id: str, year: int | None = None):
     y = year or meta.get("main_year") or meta.get("last_estimate_year")
     if y is None:
         return {"indicator": indicator_id, "year": None, "rows": [], "world": None}
-    data = rows("""SELECT s.entity_id, e.short_name AS name, s.value, s.status, s.source_id,
-            (SELECT p.value FROM series p WHERE p.entity_id = s.entity_id AND p.indicator_id = s.indicator_id
+    # Monthly and quarterly figures: each country's latest period in the year (one row per country,
+    # so the map gets one value each), against the same period ten years before.
+    data = rows("""WITH s AS (SELECT s.entity_id, e.short_name AS name, s.value, s.status, s.source_id, s.period_start
+            FROM series s JOIN entities e ON e.entity_id = s.entity_id
+            WHERE s.indicator_id = ? AND year(s.period_start) = ? AND s.breakdown = '' AND s.variant = 'central'
+                AND s.source_id = (SELECT source_id FROM indicator_sources WHERE indicator_id = ? ORDER BY rank LIMIT 1)
+                AND e.type IN ('country', 'world')
+            QUALIFY row_number() OVER (PARTITION BY s.entity_id ORDER BY s.period_start DESC) = 1)
+        SELECT s.entity_id, s.name, s.value, s.status, s.source_id,
+            (SELECT p.value FROM series p WHERE p.entity_id = s.entity_id AND p.indicator_id = ?
                 AND p.source_id = s.source_id AND p.breakdown = '' AND p.variant = 'central'
-                AND year(p.period_start) = ? - 10) AS ten_years_before
-        FROM series s JOIN entities e ON e.entity_id = s.entity_id
-        WHERE s.indicator_id = ? AND year(s.period_start) = ? AND s.breakdown = '' AND s.variant = 'central'
-            AND s.source_id = (SELECT source_id FROM indicator_sources WHERE indicator_id = ? ORDER BY rank LIMIT 1)
-            AND e.type IN ('country', 'world')
-        ORDER BY s.value DESC""", [y, indicator_id, y, indicator_id])
+                AND year(p.period_start) = ? - 10 AND p.period_start <= s.period_start - INTERVAL 10 YEAR
+                ORDER BY p.period_start DESC LIMIT 1) AS ten_years_before
+        FROM s ORDER BY s.value DESC""", [indicator_id, y, indicator_id, indicator_id, y])
     world = next((r for r in data if r["entity_id"] == "world"), None)
     ranked = [r for r in data if r["entity_id"] != "world"]
     where = _ranking_continents()

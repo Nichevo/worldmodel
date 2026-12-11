@@ -177,7 +177,7 @@ export default function EconomyGrid() {
                   const v = shown(x);
                   const latest = formatValue(x.value, c.unit, c.decimals ?? 1);
                   const open = () => openHistory({ indicator: x.indicator_id, entity: r.entity_id, name: r.name, label: c.label,
-                    unit: c.unit, decimals: c.decimals, source: x.source });
+                    unit: c.unit, decimals: c.decimals, source: x.source, good: c.good });
                   return (
                     <td key={c.id} className="num" style={{ background: v == null ? undefined : shade(c, v), cursor: "pointer" }}
                       onClick={open} {...hover.bind(x.spark ?? [], `${r.name}, ${c.label}`)}>
@@ -186,7 +186,7 @@ export default function EconomyGrid() {
                         <b>{show === "latest" ? latest : v == null ? "–" : changeText({ ...c, change: v, change_kind: c.change_kind })}</b>
                       </button>
                       <div className="small muted">{show === "latest" ? periodWords(x.period) : `${latest}, ${periodWords(x.period)}`}</div>
-                      {lines && x.spark && <Spark points={x.spark} width={80} height={16} />}
+                      {lines && x.spark && <Spark points={x.spark} width={96} height={22} />}
                     </td>
                   );
                 })}

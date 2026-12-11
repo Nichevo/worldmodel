@@ -125,7 +125,7 @@ function Board() {
             <tbody>{rows.map((r) => {
               const by = new Map(r.points);
               const open = () => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: f.label, unit: f.unit,
-                decimals: f.decimals, source: r.source });
+                decimals: f.decimals, source: r.source, good: f.good });
               return (
                 <tr key={r.entity_id}>
                   <td className="sticky-col"><Link href={`/economy/${r.entity_id}`}>{r.name}</Link></td>

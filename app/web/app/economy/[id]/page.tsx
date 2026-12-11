@@ -36,7 +36,7 @@ export default function EconomyCountryPage() {
   if (err) return <p className="error">{err}</p>;
   if (!d) return <p className="muted">Loading…</p>;
   const open = (f: EconFigure) => openHistory({ indicator: f.indicator_id, entity: d.entity, name: d.name, label: f.label, unit: f.unit,
-    decimals: f.decimals, source: f.source, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
+    decimals: f.decimals, source: f.source, good: f.good, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
   const groups = d.groups.filter((g) => g.figures.length);
   return (
     <div className="grid">
