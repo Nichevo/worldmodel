@@ -1,0 +1,53 @@
+import threading
+import time
+
+from worldmodel_api import calls as C
+
+
+def _reset():
+    C._cache.clear()
+
+
+def test_one_request_works_it_out_others_wait():
+    _reset()
+    n = []
+
+    def slow():
+        n.append(1)
+        time.sleep(0.2)
+        return {"v": len(n)}
+
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(C.cached(("a",), slow, keep=("b",)))) for _ in range(5)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(n) == 1 and all(g == {"v": 1} for g in got)
+
+
+def test_soft_change_answers_old_list_and_works_out_new_one_behind():
+    _reset()
+    C.cached(("a", 1), lambda: {"v": 1}, keep=("b",))
+    started = threading.Event()
+
+    def slow():
+        started.set()
+        time.sleep(0.2)
+        return {"v": 2}
+
+    t0 = time.time()
+    assert C.cached(("a", 2), slow, keep=("b",)) == {"v": 1}
+    assert time.time() - t0 < 0.1
+    assert started.wait(2)
+    for _ in range(50):
+        if C._cache.get("key") == ("a", 2):
+            break
+        time.sleep(0.05)
+    assert C.cached(("a", 2), slow, keep=("b",)) == {"v": 2}
+
+
+def test_hard_change_waits_for_the_new_list():
+    _reset()
+    C.cached(("a", 1), lambda: {"v": 1}, keep=("b",))
+    assert C.cached(("a", 2), lambda: {"v": 3}, keep=("c",)) == {"v": 3}
