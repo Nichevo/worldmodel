@@ -218,6 +218,7 @@ export const DEFAULT_SETTINGS: Settings = {
   renewables_fetch: true,
   flaring_fetch: true,
   mines_fetch: true,
+  big_mines_fetch: true,
   datacentres_fetch: true,
   weather_warnings: true,
   weather_warnings_min: "severe",

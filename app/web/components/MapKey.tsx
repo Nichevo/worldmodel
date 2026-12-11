@@ -9,16 +9,17 @@ import { saveSettings } from "@/lib/settings";
 import { CLIMB_COLOURS, HEIGHT_STOPS, SPEED_STOPS } from "@/lib/mapIcons";
 import { LAND_USE } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
+import { MINE_METALS } from "@/lib/mines";
 import type { MapKey, Scale } from "@/components/WorldMap";
 
 /** Which colour band a value falls in. */
 export const bandOf = (scale: Scale, v: number) => scale.breaks.filter((b) => v >= b).length;
 
 // The map page's key: a card in the map's corner (or a chip when folded). Bands, layers and fuels can be clicked.
-export function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, landUse, landUseHidden, focus, setFocus, setPreview, notes }: {
+export function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, setFuels, metalsShown, metals, setMetals, landUse, landUseHidden, focus, setFocus, setPreview, notes }: {
   k: MapKey; scale: Scale | null; unit: string; values: { entity_id: string; value: number }[];
   legend: { label: string; color: string; shape: "dot" | "ring" | "outline" }[]; fuelsShown: boolean;
-  fuels: string[]; setFuels: (f: string[]) => void; landUse: boolean; landUseHidden: string[]; focus: number[]; setFocus: (f: number[]) => void;
+  fuels: string[]; setFuels: (f: string[]) => void; metalsShown: boolean; metals: string[]; setMetals: (m: string[]) => void; landUse: boolean; landUseHidden: string[]; focus: number[]; setFocus: (f: number[]) => void;
   setPreview: (b: number | null) => void; notes: string[];
 }) {
   const [info, setInfo] = useState(false);
@@ -142,6 +143,21 @@ export function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, set
             );
           })}
           {fuels.length > 0 && <button className="link small" onClick={() => setFuels([])}>All fuels</button>}
+        </div>
+      )}
+      {metalsShown && (
+        <div className="key-fuels" title="Big mines by main metal: click one to show only it, shift-click to add more">
+          <span className="key-sub small muted">Mines</span>
+          {MINE_METALS.map(([m, name, c]) => {
+            const on = !metals.length || metals.includes(m);
+            return (
+              <button key={m} className={`key-fuel${on ? "" : " off"}${metals.includes(m) ? " on" : ""}`} aria-pressed={metals.includes(m)}
+                onClick={(e) => setMetals(e.shiftKey ? (metals.includes(m) ? metals.filter((x) => x !== m) : [...metals, m]) : metals.length === 1 && metals[0] === m ? [] : [m])}>
+                <i style={{ background: c }} />{name}
+              </button>
+            );
+          })}
+          {metals.length > 0 && <button className="link small" onClick={() => setMetals([])}>All metals</button>}
         </div>
       )}
       {landUse && (() => {

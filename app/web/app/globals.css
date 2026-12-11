@@ -2905,3 +2905,20 @@ html[data-text="larger"] body { zoom: 1.25; }
 .ai-evidence { white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow-y: auto; }
 .ai-past td, .ai-past th { padding: 2px 8px; text-align: left; }
 .nzc-now { margin: 6px 0 10px; }
+
+/* Big mines: lead-time bars (Sectors > Mines, metal sector pages) and the mines table */
+.mine-lead { display: grid; gap: 4px; margin: .4rem 0; }
+.mine-lead-row { display: grid; grid-template-columns: 6.5rem 1fr 2.6rem; align-items: center; gap: .5rem; }
+.mine-lead-row .mine-lead-bar { grid-column: 2; display: flex; height: 18px; border-radius: 3px; overflow: hidden; }
+.mine-lead-bar span { display: block; height: 100%; }
+.mine-lead-n { text-align: right; font-variant-numeric: tabular-nums; }
+.mine-part-a { background: color-mix(in srgb, var(--ink-2, #5b6770) 22%, transparent); }
+.mine-part-b { background: color-mix(in srgb, var(--ink-2, #5b6770) 50%, transparent); }
+.mine-part-c { background: var(--ink-2, #5b6770); }
+.mine-lead-key { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: .2rem; }
+.mine-lead-key i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.mine-lead-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-top: .6rem; }
+.mine-lead-more h4 { margin: 0 0 .2rem; }
+.mine-table td.num, .mine-table th.num, .mine-lead-more td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mine-table tbody tr { cursor: default; }
+.dot-sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }

@@ -403,6 +403,8 @@ export default function SettingsPage() {
         <NumberField k="sectors_trade_from" label="Trade kept from" unit="year" value={s.sectors_trade_from} min={1995} max={2030} step={1}
           note="BACI starts in 1995. Earlier years make the warehouse bigger; the change shows at the next refresh."
           save={(v) => save({ sectors_trade_from: v })} />
+        <Toggle k="big_mines_fetch" label="Named mines by metal" hint="A refresh reads the open mine production database (1 MB, twice a year) and Wikidata's mines (one query a month), merged with the mines typed in by hand and any GEM iron ore or coal tracker saved in var\manual. Off: not read, so map layer Big mines and Sectors > Mines show only what is already stored."
+          on={s.big_mines_fetch} set={(v) => save({ big_mines_fetch: v })} />
       </Sec>
 
       <Sec id="internet" title="Internet speeds">

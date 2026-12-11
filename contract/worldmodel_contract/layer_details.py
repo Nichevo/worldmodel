@@ -117,6 +117,12 @@ LAYERS: tuple[LayerDetail, ...] = (
                 Size("km2", "Area", "km²", 2, bands=(0.5, 2, 10, 50)), None, (("ha", "Hectares"),), as_of=2019,
                 note="Mines outlined by hand from satellite pictures of about 2019 (Maus et al. 2022). The outlines say nothing "
                      "of what is mined, and underground mines show only their surface works."),
+    LayerDetail("big_mines", "big mine", "big mines", "stored", "resources", None, ("metal", "Main metal"),
+                (("output", "Output (tonnes, in its metal's unit)"), ("year", "Output year"), ("owners", "Owners"),
+                 ("opened", "Opened"), ("years", "Years running"), ("status", "Status"), ("found", "Listed by")),
+                note="Named mines from the open mine production database (big mines, output to 2021), GEM's iron ore and coal "
+                     "trackers where saved, Wikidata and a typed-in list (New Zealand, lithium, newer big mines). Output is "
+                     "counted in each metal's own unit, so there is no size total; small and Chinese state mines are thin."),
     LayerDetail("datacentres", "data centre", "data centres", "stored", "economy", None, ("operator", "Operator"),
                 (("website", "Website"),), country_from="place",
                 note="Only the data centres mapped in OpenStreetMap (tagged telecom or building = data_center): many are missing, "

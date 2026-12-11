@@ -1,0 +1,59 @@
+# How long new mines take, from discovery to first production. Typed in from free public
+# summaries (no paid data): each row names its source below. Averages over many mines, not a
+# forecast for any one mine. Checked 2026-12-11; look again each year (S&P publishes in mid-year).
+#
+# by_metal parts: [finding and studies, waiting after the feasibility study, building] in years.
+# `estimated: true` means the split was read off a published chart by eye (about ±0.5 years);
+# the total is the published figure.
+
+sources:
+  sp2026: {name: "S&P Global Market Intelligence (2026), as charted by Visual Capitalist for Bonterra Resources, 'How long does it take to build a mine?'", year: 2026,
+           url: "https://www.visualcapitalist.com/"}
+  sp2026_pipeline: {name: "S&P Global Market Intelligence, 'From discovery to delay: permitting slows mining pipeline' (June 2026)", year: 2026,
+                    url: "https://www.spglobal.com/market-intelligence/en/news-insights/research/2026/06/from-discovery-to-delay-permitting-slows-mining-pipeline"}
+  sp2024: {name: "S&P Global Market Intelligence, 'Average lead time almost 18 years for mines started in 2020-23' (2024)", year: 2024,
+           url: "https://www.spglobal.com/marketintelligence/en/news-insights/research/average-lead-time-almost-18-years-for-mines-started-in-2020-23"}
+  sp2024_us: {name: "S&P Global for the National Mining Association, 'Mine development times: the US in perspective' (June 2024)", year: 2024,
+              url: "https://press.spglobal.com/2024-07-18-United-States-Ranks-Next-to-Last-in-Development-Time-for-New-Mines-that-Produce-Critical-Minerals-for-Energy-Transition,-S-P-Global-Finds"}
+  sp2023: {name: "S&P Global Market Intelligence, 'Discovery to production averages 15.7 years for 127 mines' (June 2023)", year: 2023,
+           url: "https://www.spglobal.com/marketintelligence/en/news-insights/research/discovery-to-production-averages-15-7-years-for-127-mines"}
+  iea2021: {name: "IEA, The Role of Critical Minerals in Clean Energy Transitions (2021), 'Reliable supply of minerals' (CC BY 4.0)", year: 2021,
+            url: "https://www.iea.org/reports/the-role-of-critical-minerals-in-clean-energy-transitions/reliable-supply-of-minerals"}
+
+parts: [Finding and studies, Waiting after the feasibility study, Building]
+
+headline: {years: 16, text: "About 16 years on average from finding the ore to first production; mines that are already running took about 14, and projects still waiting after a feasibility study have waited nearly 30 so far.", source: sp2026_pipeline}
+
+by_metal:
+  - {metal: gold, years: 14.4, parts: [10.2, 1.9, 2.3], estimated: true, source: sp2026}
+  - {metal: lithium, years: 16.7, parts: [12.7, 1.5, 2.5], estimated: true, source: sp2026}
+  - {metal: copper, years: 17.5, parts: [11.6, 2.8, 3.1], estimated: true, source: sp2026}
+  - {metal: zinc, years: 17.8, parts: [11.4, 2.8, 3.6], estimated: true, source: sp2026}
+  - {metal: nickel, years: 18.0, parts: [10.0, 3.6, 4.4], estimated: true, source: sp2026}
+
+# The same metals in the 2023 study of 127 mines that started 2002-2023 (finding and studies only
+# where published): shows the numbers move with the mines counted.
+earlier:
+  - {metal: gold, years: 15.2, studies: 11.9, mines: 70, source: sp2023}
+  - {metal: copper, years: 14.2, studies: 12.4, note: "a year shorter than gold, as the study puts it", source: sp2023}
+  - {metal: nickel, years: 17.5, studies: 11.0, note: "range 11 to 29 years", source: sp2023}
+
+by_period:
+  - {period: "Mines started 2005-09", years: 12.7, source: sp2024}
+  - {period: "Mines started 2010-19", years: 16.5, note: "over 12 years of exploration and studies, then 4-5 years building", source: iea2021}
+  - {period: "Mines started 2020-23", years: 17.9, source: sp2024}
+
+by_country:
+  - {c: ZMB, years: 34, source: sp2024_us}
+  - {c: USA, years: 29, source: sp2024_us}
+  - {c: CAN, years: 27, source: sp2024_us}
+
+# Named mines, as examples of the long waits: found -> first production (or still waiting).
+waiting:
+  - {name: Bystrinskoye, c: RUS, metal: copper, found: 1986, started: 2018, note: "feasibility study done in 2011", source: sp2024}
+  - {name: Celestial, c: PHL, metal: gold, found: 1993, started: 2022, source: sp2024}
+  - {name: Goro, c: NCL, metal: nickel, years: 28, source: sp2023}
+  - {name: Eagle, c: USA, metal: nickel, years: 12, note: "fast: permitted in 2007", source: sp2023}
+  - {name: Resolution Copper, c: USA, metal: copper, found: 1995, note: "still waiting; start hoped for in the mid-2030s", source: sp2026_pipeline}
+  - {name: Donlin Gold, c: USA, metal: gold, found: 1990, note: "still waiting", source: sp2023}
+  - {name: Back Forty, c: USA, metal: zinc, found: 2002, note: "still waiting", source: sp2023}

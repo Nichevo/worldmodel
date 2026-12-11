@@ -247,6 +247,15 @@ export const HELP = {
     units: "Percent of world output",
     sources: [{ label: "USGS Mineral Commodity Summaries" }],
   },
+  sectors_mines: {
+    title: "Mines and how long a new one takes",
+    what: "How long a new mine takes from the discovery of the ore to first production, by metal, split into finding the ore and studying it, waiting after the feasibility study (money, permits, legal fights) and building; then the named mines of each metal, biggest first, with their output, share of world mine output, owners, opening year and years running. Click Map on a row, or turn on map layer Big mines, to see them on the map; the map's key lets you show only some metals.",
+    how: "Lead times are typed in from free public summaries of S&P Global's studies and the IEA (each row names its source); they are averages over many mines, not forecasts. The mines come from the open mine production database (Jasansky et al. 2023: 1,171 large mines with yearly output to 2021), Global Energy Monitor's iron ore and coal mine trackers when their spreadsheets are saved in var\\manual, Wikidata, and a short list typed in by hand (New Zealand's mines, lithium mines and big mines that opened after 2021). A mine two lists share is counted once; the newest output figure wins. Share of world divides by the sector's world mine output that year (USGS, World Mining Data), only where both count the same thing.",
+    units: "Years; tonnes in each metal's own unit (metal content, or ore for iron ore, coal and bauxite; lithium carbonate equivalent)",
+    sources: [{ label: "Open database on global coal and metal mine production (Zenodo)" },
+      { label: "S&P Global Market Intelligence (public summaries)" }, { label: "IEA, The Role of Critical Minerals in Clean Energy Transitions" },
+      { label: "Global Energy Monitor mine trackers" }, { label: "Wikidata" }],
+  },
   sectors_routes: {
     title: "Ways of making it",
     what: "The different ways this step is made (for copper: smelting, leaching with acid and electricity, and recycling), what each needs per tonne, and what you give up with each. Map shows the steps as lanes: click a step to read what happens in it. Cards shows one card per way. Simple shows plain words; With numbers adds rough figures. Both choices are remembered. The step it belongs to shows \"N ways to make it\" at the top of the page.",
