@@ -136,7 +136,8 @@ export default function EconomyNowCard({ entity, name, indicators }: { entity: s
           {chartFig && !chartInd && <p className="small muted">This figure&apos;s indicator is switched off in the menus; open it from its name.</p>}
           <p className="caption">
             Click a value or its line for the whole history. Hover a row for the figure a year before. Change is from the period before. Monthly where the country publishes monthly,
-            quarterly or yearly otherwise. Every country side by side: <Link href="/economy">World grid</Link>.
+            quarterly or yearly otherwise. Every country side by side: <Link href="/economy?tab=grid">World grid</Link>. Everything on {name}&apos;s economy, with findings:{" "}
+            <Link href={`/economy/${entity}`}>full economy page</Link>.
             {data.missing.length > 0 && ` Not available for ${name}: ${data.missing.map((m) => m.label.toLowerCase()).join(", ")}.`}
           </p>
         </>

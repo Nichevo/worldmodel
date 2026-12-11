@@ -37,7 +37,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/scorecard", label: "Scorecard", hint: "Life in the countries you pick: health, health care, water, air, work and safety, coloured by rank, with the best starred", col: "Places" },
     { href: "/transport", label: "Transport", hint: "Ports, chokepoints, airports, rivers, cables, pipelines and accidents", col: "Places" },
     { href: "/zones", label: "Beyond borders", col: "Places" },
-    { href: "/economy", label: "Economy now", hint: "Every country's latest economic figures side by side, month by month where published: growth, inflation, jobs, rates, trade, confidence", col: "Money" },
+    { href: "/economy", label: "Economy", hint: "The economy hub: the world economy now, every country's latest figures side by side, a full economy page per country and a board per figure", col: "Money" },
     { href: "/currencies", label: "Currencies", hint: "Every currency priced in the one you pick, with day, month and year changes, trade-weighted, cheap or dear, rate gap and the commodity it follows", col: "Money" },
     { href: "/sectors", label: "Sectors", col: "Money" },
     { href: "/storage", label: "Storage", col: "Money" },

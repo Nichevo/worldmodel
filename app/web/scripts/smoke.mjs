@@ -33,7 +33,8 @@ for (let i = 0; i < letters.length; i += GROUP) {
 // Every page without a [parameter] in its path, plus a country page.
 const pages = readdirSync(join(WEB, "app")).filter((d) => !d.startsWith("[") && !d.startsWith("_") && d !== "api"
   && statSync(join(WEB, "app", d)).isDirectory() && readdirSync(join(WEB, "app", d)).some((f) => /^page\.(t|j)sx?$/.test(f)));
-const pageUrls = [...pages.map((p) => ({ url: `/${p}`, what: `page /${p}` })), { url: "/entity/NZL", what: "page /entity/NZL" }];
+const pageUrls = [...pages.map((p) => ({ url: `/${p}`, what: `page /${p}` })), { url: "/entity/NZL", what: "page /entity/NZL" },
+  { url: "/economy/NZL", what: "page /economy/NZL" }, { url: "/economy/indicator/cpi", what: "page /economy/indicator/cpi" }];
 // Every tab of those pages too (?tab=<key>, the keys found as `tab === "<key>"` in the page's code):
 // most of a page's parts only draw on their own tab.
 const tabUrls = [];

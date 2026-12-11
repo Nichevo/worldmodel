@@ -1975,6 +1975,34 @@ def economy_grid(set: str | None = Query(None, description="A set from economy_n
 
 
 # ----------------------------------------------------------------------------- Markets, Currencies, commodity links
+@api.get("/economy/world")
+def economy_world():
+    """The Economy hub's World now page: headline tiles, the latest figures out for the key countries,
+    central bank moves in the last six months and what is coming up."""
+    from worldmodel_api import econ_hub
+    return econ_hub.world(rows)
+
+
+@api.get("/economy/country/{entity_id}")
+def economy_country(entity_id: str):
+    """A full economy page for one country: the Economy now groups with findings, ranks among peers and links."""
+    from worldmodel_api import econ_hub
+    if not rows("SELECT 1 FROM entities WHERE entity_id = ?", [entity_id]):
+        raise HTTPException(404, f"no entity {entity_id}")
+    return econ_hub.country(rows, entity_id)
+
+
+@api.get("/economy/board/{figure}")
+def economy_board(figure: str, set: str | None = Query(None, description="A set from economy_now.yaml"),
+                  periods: int = Query(24, ge=4, le=120), line: float | None = Query(None, description="The line for 'share above'")):
+    """One figure for every country of a set: last periods, share above a line over time, biggest moves on a year."""
+    from worldmodel_api import econ_hub
+    out = econ_hub.board(rows, figure, set, periods, line)
+    if out is None:
+        raise HTTPException(404, f"no figure {figure} in economy_now.yaml")
+    return out
+
+
 @api.get("/economy/markets")
 def economy_markets():
     """The Markets tab: bond yields, currencies, share prices and main commodities, each with its latest

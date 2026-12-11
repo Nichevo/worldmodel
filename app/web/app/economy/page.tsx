@@ -2,209 +2,193 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
-import Help from "@/components/Help";
-import { api, type EconCell, type EconGrid } from "@/lib/api";
+import EconomyGrid from "@/components/EconomyGrid";
+import { changeText } from "@/components/EconomyNowCard";
+import { openHistory } from "@/components/HistoryPopup";
+import { api, type EconGrid, type EconWorld } from "@/lib/api";
 import { formatValue } from "@/lib/format";
-import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
-import { Spark, changeText } from "@/components/EconomyNowCard";
 import { logHistory } from "@/lib/history";
 import { periodWords } from "@/lib/period";
+import { KEY_COUNTRIES } from "@/lib/topics";
 
-// The World grid: every country of a set against the headline economic figures, each cell the
-// newest value with the month (quarter, year) it is for, shaded against the set's middle value.
-// Click a heading to sort; pick columns from the figure list. The set, columns and sort are kept
-// in the address (?set=OECD&cols=cpi,rate&sort=cpi_up&show=year&q=new). Show: the latest value, or its
-// change on a year ago or on the period before. Click a cell for its whole history (pop-up).
-type Show = "latest" | "year" | "period";
+// The Economy hub. Tabs: World now (front page), World grid (every country against the headline
+// figures, unchanged), Countries (a full economy page each) and Indicators (a board for every
+// figure). Markets, Currencies, the release calendar and Outlook stay on their own pages and are
+// linked from here. Old /economy?set=…&cols=… addresses open the World grid.
+type Tab = "world" | "grid" | "countries" | "indicators";
+const TABS: [Tab, string][] = [["world", "World now"], ["grid", "World grid"], ["countries", "Countries"], ["indicators", "Indicators"]];
 
-// Which way is better for a figure: "up", "down" or a target number ("2" for inflation).
-// Returns +1 when v is better than the middle value m, -1 when worse, 0 when no direction is set.
-function better(good: string | null | undefined, v: number, m: number): number {
-  if (!good) return 0;
-  if (good === "up") return v > m ? 1 : v < m ? -1 : 0;
-  if (good === "down") return v < m ? 1 : v > m ? -1 : 0;
-  const t = Number(good);
-  if (Number.isNaN(t)) return 0;
-  const a = Math.abs(v - t), b = Math.abs(m - t);
-  return a < b ? 1 : a > b ? -1 : 0;
-}
-function median(vs: number[]): number | null {
-  if (!vs.length) return null;
-  const s = [...vs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
-}
+const RELATED: [string, string][] = [
+  ["Markets", "/sectors?tab=markets"], ["Currencies", "/currencies"], ["Release calendar", "/outlook?tab=calendar"],
+  ["Outlook: recession odds and nowcasts", "/outlook"], ["Commodity prices", "/sectors?tab=prices"], ["Financial crises", "/crises"],
+  ["Episodes", "/episodes"], ["Forecasts", "/forecasts"],
+];
 
-function EconomyPage() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const set = params.get("set") ?? "";
-  const cols = params.get("cols") ?? "";
-  const sort = params.get("sort") ?? "";
-  const show = (params.get("show") ?? "latest") as Show;
-  const q = params.get("q") ?? "";
-  const lines = params.get("lines") === "1";
-  const hover = useHoverPreview();
-  const [d, setD] = useState<EconGrid | null>(null);
+const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+function WorldNow() {
+  const [d, setD] = useState<EconWorld | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  useEffect(() => { logHistory({ kind: "page", title: "Economy now: world grid", url: "/economy", detail: "page" }); }, []);
-  useEffect(() => {
-    let live = true;
-    setErr(null);
-    api.economyGrid({ set: set || undefined, figures: cols || undefined }).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
-    return () => { live = false; };
-  }, [set, cols]);
-  const go = (next: { set?: string; cols?: string; sort?: string; show?: string; q?: string; lines?: string }) => {
-    const p = new URLSearchParams();
-    const v = { set, cols, sort, show: show === "latest" ? "" : show, q, lines: lines ? "1" : "", ...next };
-    if (v.set) p.set("set", v.set);
-    if (v.cols) p.set("cols", v.cols);
-    if (v.sort) p.set("sort", v.sort);
-    if (v.show && v.show !== "latest") p.set("show", v.show);
-    if (v.q) p.set("q", v.q);
-    if (v.lines) p.set("lines", v.lines);
-    router.replace(`/economy${p.toString() ? `?${p}` : ""}`, { scroll: false });
-  };
-  // The number a cell shows: the value, or its change on a year ago / the period before.
-  const shown = useCallback((x: EconCell | undefined): number | null => {
-    if (!x || x.stale) return null;
-    if (show === "year") return x.change_year ?? null;
-    if (show === "period") return x.change ?? null;
-    return x.value;
-  }, [show]);
-  const mid = useMemo(() => Object.fromEntries((d?.columns ?? []).map((c) =>
-    [c.id, median((d?.rows ?? []).map((r) => shown(r.cells[c.id])).filter((x): x is number => x != null))])), [d, shown]);
-  const rows = useMemo(() => {
-    const words = q.trim().toLowerCase();
-    const out = (d?.rows ?? []).filter((r) => !words || r.name.toLowerCase().includes(words) || r.entity_id.toLowerCase() === words);
-    const [col, dir] = sort.split("_");
-    if (col && col !== "name") {
-      out.sort((a, b) => {
-        const x = shown(a.cells[col]), y = shown(b.cells[col]);
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return dir === "up" ? x - y : y - x;
-      });
-    } else if (col === "name") out.sort((a, b) => a.name.localeCompare(b.name));
-    return out;
-  }, [d, sort, q, shown]);
-
+  useEffect(() => { api.economyWorld().then(setD).catch((e) => setErr(String(e.message || e))); }, []);
   if (err) return <p className="error">{err}</p>;
   if (!d) return <p className="muted">Loading…</p>;
-  const shownIds = d.columns.map((c) => c.id);
-  // Shading: where a figure has a better direction, blue is better and orange worse than the set's
-  // middle value (in change mode, better = moving the good way); otherwise blue above, orange below.
-  const shade = (c: EconGrid["columns"][number], v: number) => {
-    const m = show === "latest" ? mid[c.id] : 0;
-    if (m == null) return undefined;
-    const rel = (v - m) / (Math.abs(mid[c.id] ?? 0) + 3);
-    const a = Math.min(0.3, Math.abs(rel) * 0.25);
-    const good = show !== "latest" && c.good && !["up", "down"].includes(c.good) ? null : c.good;
-    const b = better(good, v, m);
-    const blue = b !== 0 ? b > 0 : rel > 0;
-    return `rgba(${blue ? "31,95,191" : "214,120,40"},${a.toFixed(2)})`;
-  };
-  const head = (id: string, label: string) => {
-    const [col, dir] = sort.split("_");
-    const on = col === id;
-    return (
-      <button className="link" onClick={() => go({ sort: on && dir !== "up" ? `${id}_up` : id })}
-        title="Sort; click again to turn round">{label}{on ? (dir === "up" ? " ▲" : " ▼") : ""}</button>
-    );
-  };
+  const name = (id: string) => d.names[id] ?? KEY_COUNTRIES.find((k) => k.id === id)?.name ?? id;
+  return (
+    <>
+      <div className="grid three" style={{ gap: 10 }}>
+        {d.tiles.map((t) => {
+          const clickable = t.indicator && t.entity;
+          const body = (
+            <>
+              <div className="small muted">{t.label}</div>
+              <div style={{ fontSize: 26, fontWeight: 600 }}>{t.text ?? formatValue(t.value ?? null, t.unit === "%" ? "percent" : "", t.unit === "%" ? 1 : 0)}</div>
+              <div className="small muted">{t.note}</div>
+            </>
+          );
+          return (
+            <div key={t.id} className="card" style={{ cursor: clickable || t.figure ? "pointer" : undefined }}
+              onClick={() => clickable ? openHistory({ indicator: t.indicator!, entity: t.entity!, name: "World", label: t.label })
+                : undefined}>
+              {t.figure ? <Link href={`/economy/indicator/${t.figure}`} style={{ color: "inherit" }}>{body}</Link> : body}
+            </div>
+          );
+        })}
+        {!d.tiles.length && <p className="muted">No headline figures stored yet; run <code>.\refresh.bat</code>.</p>}
+      </div>
+      <div className="grid two">
+        <div className="card">
+          <h3>Latest figures out, key economies</h3>
+          {!d.latest.length ? <p className="small muted">No monthly or quarterly figures from the last five months.</p> : (
+            <table className="summary-table small">
+              <thead><tr><th>Figure</th><th>For</th><th className="num">Out</th><th className="num">Before</th><th className="num">Change</th></tr></thead>
+              <tbody>{d.latest.map((r) => (
+                <tr key={`${r.entity_id}-${r.figure}`} style={{ cursor: "pointer" }}
+                  onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.label, unit: r.unit, decimals: r.decimals })}>
+                  <td><Link href={`/economy/${r.entity_id}`} onClick={(e) => e.stopPropagation()}>{r.name}</Link> {r.label.toLowerCase()}</td>
+                  <td className="muted">{periodWords(r.period)}</td>
+                  <td className="num"><b>{formatValue(r.value, r.unit, r.decimals ?? 1)}</b></td>
+                  <td className="num muted">{formatValue(r.before, r.unit, r.decimals ?? 1)}</td>
+                  <td className="num">{changeText({ change: r.change, change_kind: r.change_kind, unit: r.unit, decimals: r.decimals })}</td>
+                </tr>))}</tbody>
+            </table>
+          )}
+          <p className="caption">Click a row for its whole history.</p>
+        </div>
+        <div>
+          <div className="card">
+            <h3>Coming up</h3>
+            {!d.coming.length ? <p className="small muted">Nothing in the release calendar for the next three weeks.</p> : (
+              <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                {d.coming.map((c, i) => <li key={i}><b>{DAY(c.date)}</b> · {c.title}{c.estimated ? " (date estimated)" : ""}</li>)}
+              </ul>
+            )}
+            <p className="caption"><Link href="/outlook?tab=calendar">Full release calendar</Link></p>
+          </div>
+          <div className="card">
+            <h3>Central bank moves, last six months</h3>
+            {!d.rate_moves.length ? <p className="small muted">No policy rate changes stored for the last six months.</p> : (
+              <table className="summary-table small"><tbody>{d.rate_moves.map((m) => (
+                <tr key={m.entity_id} style={{ cursor: "pointer" }}
+                  onClick={() => openHistory({ indicator: "bis_policy_rate_m", entity: m.entity_id, name: name(m.entity_id), label: "Policy rate" })}>
+                  <td><Link href={`/economy/${m.entity_id}`} onClick={(e) => e.stopPropagation()}>{name(m.entity_id)}</Link></td>
+                  <td className="num">{m.rate.toFixed(2)}%</td>
+                  <td className="num" style={{ color: m.change < 0 ? "var(--pos, #174a9c)" : "var(--neg, #a8460a)" }}>{m.change > 0 ? "+" : ""}{m.change.toFixed(2)}</td>
+                </tr>))}</tbody></table>
+            )}
+            <p className="caption">From the BIS monthly policy rates.</p>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <h3>Key economies</h3>
+        <div className="chips-row">{d.key.map((k) => <Link key={k} className="chip" href={`/economy/${k}`}>{name(k)}</Link>)}</div>
+      </div>
+    </>
+  );
+}
 
+function Countries() {
+  const [d, setD] = useState<EconGrid | null>(null);
+  const [q, setQ] = useState("");
+  useEffect(() => { api.economyGrid({ set: "Every country", figures: "gdp_y" }).then(setD).catch(() => setD(null)); }, []);
+  const rows = useMemo(() => (d?.rows ?? []).filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name)), [d, q]);
+  return (
+    <div className="card">
+      <div className="row"><h3 style={{ margin: 0 }}>A full economy page for every country</h3><span className="spacer" />
+        <input type="search" placeholder="Find a country" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a country" /></div>
+      <div className="chips-row" style={{ marginTop: 8 }}>
+        {KEY_COUNTRIES.map((k) => <Link key={k.id} className="chip on" href={`/economy/${k.id}`}>{k.name}</Link>)}
+      </div>
+      {!d ? <p className="muted">Loading…</p> : (
+        <div style={{ columns: "4 180px", marginTop: 8 }}>
+          {rows.map((r) => <div key={r.entity_id}><Link href={`/economy/${r.entity_id}`}>{r.name}</Link></div>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Indicators() {
+  const [d, setD] = useState<EconGrid | null>(null);
+  const [q, setQ] = useState("");
+  useEffect(() => { api.economyGrid({ countries: "NZL" }).then(setD).catch(() => setD(null)); }, []);
+  const groups = useMemo(() => {
+    const out = new Map<string, { id: string; label: string }[]>();
+    for (const f of d?.figures ?? []) {
+      if (q && !f.label.toLowerCase().includes(q.toLowerCase())) continue;
+      out.set(f.group, [...(out.get(f.group) ?? []), f]);
+    }
+    return [...out.entries()];
+  }, [d, q]);
+  return (
+    <div className="card">
+      <div className="row"><h3 style={{ margin: 0 }}>A board for every figure</h3><span className="spacer" />
+        <input type="search" placeholder="Find a figure" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a figure" /></div>
+      <p className="small muted">Every country on one figure over time: a heat table, the share of countries above a line, and the biggest moves.</p>
+      {!d ? <p className="muted">Loading…</p> : (
+        <div style={{ columns: "3 260px" }}>
+          {groups.map(([g, fs]) => (
+            <div key={g} style={{ breakInside: "avoid", marginBottom: 10 }}>
+              <h4 style={{ margin: "4px 0" }}>{g}</h4>
+              {fs.map((f) => <div key={f.id} className="small"><Link href={`/economy/indicator/${f.id}`}>{f.label}</Link></div>)}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EconomyHub() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const asked = params.get("tab") as Tab | null;
+  const tab: Tab = asked && TABS.some(([t]) => t === asked) ? asked : params.get("set") || params.get("cols") || params.get("sort") ? "grid" : "world";
+  useEffect(() => { if (tab !== "grid") logHistory({ kind: "page", title: `Economy: ${TABS.find(([t]) => t === tab)?.[1]}`, url: `/economy?tab=${tab}`, detail: "page" }); }, [tab]);
   return (
     <div className="grid">
       <div className="title-row">
-        <h1>Economy now <Help note="economy_grid" /></h1>
-        <AskButton title="Economy now: world grid" parts={() => [{ key: "grid", kind: "data", label: "World grid",
-          text: ["Country," + d.columns.map((c) => c.label).join(","), ...rows.map((r) => [r.name, ...d.columns.map((c) => {
-            const x = r.cells[c.id]; return x && !x.stale ? `${x.value} (${x.period})` : ""; })].join(","))].join("\n") }]} />
+        <h1>Economy</h1>
+        <AskButton title="Economy" parts={() => [{ key: "tab", kind: "data", label: "Economy hub", text: `Economy hub, tab: ${tab}` }]} />
       </div>
-      <p className="ink-2" style={{ maxWidth: 860 }}>
-        Every country&apos;s newest figures side by side: monthly where published, quarterly or yearly otherwise, with the period in small
-        type. Shaded against the set&apos;s middle value (blue above, orange below). A country&apos;s full list, with charts, is the Economy now card on its page.
+      <div className="seg" role="tablist">
+        {TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""}
+          onClick={() => router.replace(t === "world" ? "/economy" : `/economy?tab=${t}`, { scroll: false })}>{label}</button>)}
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        Also: {RELATED.map(([l, h], i) => <span key={h}>{i ? " · " : ""}<Link href={h}>{l}</Link></span>)}
       </p>
-      <div className="chips-row" role="group" aria-label="Countries">
-        {d.sets.map((s) => (
-          <button key={s} className={`chip${(set || d.set) === s ? " on" : ""}`} onClick={() => go({ set: s })}>{s}</button>
-        ))}
-        <span style={{ flex: 1 }} />
-        <button className="small" onClick={() => setAdding(!adding)}>{adding ? "Done" : "Columns…"}</button>
-      </div>
-      <div className="chips-row" style={{ alignItems: "center" }}>
-        <span className="small muted">Show</span>
-        <span className="seg small" role="group" aria-label="Show">
-          {([["latest", "Latest"], ["year", "Change on a year ago"], ["period", "Change on the period before"]] as [Show, string][]).map(([k, l]) => (
-            <button key={k} className={show === k ? "on" : ""} aria-pressed={show === k} onClick={() => go({ show: k })}>{l}</button>))}
-        </span>
-        <label className="small"><input type="checkbox" checked={lines} onChange={(e) => go({ lines: e.target.checked ? "1" : "" })} /> Small lines</label>
-        <input type="search" className="small" placeholder="Find a country" value={q} aria-label="Find a country"
-          onChange={(e) => go({ q: e.target.value })} style={{ width: 180 }} />
-      </div>
-      {adding && (
-        <div className="card" style={{ marginBottom: 8 }}>
-          <p className="small muted" style={{ marginTop: 0 }}>Tick the figures to show as columns.</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px" }}>
-            {d.figures.map((f) => (
-              <label key={f.id} className="small" style={{ minWidth: 260 }}>
-                <input type="checkbox" checked={shownIds.includes(f.id)}
-                  onChange={(e) => go({ cols: (e.target.checked ? [...shownIds, f.id] : shownIds.filter((x) => x !== f.id)).join(",") })} />
-                {" "}{f.label} <span className="muted">({f.group})</span>
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="card econ-grid" style={{ overflow: "auto", padding: 0, maxHeight: "75vh" }}>
-        <table className="summary-table" style={{ minWidth: 900 }}>
-          <thead>
-            <tr>
-              <th className="sticky-col">{head("name", "Country")}</th>
-              {d.columns.map((c) => <th key={c.id} className="num" title={c.good ? `Better: ${c.good === "up" ? "higher" : c.good === "down" ? "lower" : `nearer ${c.good}`}` : undefined}>{head(c.id, c.label)}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.entity_id}>
-                <td className="sticky-col"><Link href={`/entity/${r.entity_id}#economy-now`}>{r.name}</Link></td>
-                {d.columns.map((c) => {
-                  const x = r.cells[c.id];
-                  if (!x || x.stale) return <td key={c.id} className="num muted" title={x ? `Only an old figure (${periodWords(x.period)})` : "No figure"}>–</td>;
-                  const v = shown(x);
-                  const latest = formatValue(x.value, c.unit, c.decimals ?? 1);
-                  const open = () => openHistory({ indicator: x.indicator_id, entity: r.entity_id, name: r.name, label: c.label,
-                    unit: c.unit, decimals: c.decimals, source: x.source });
-                  return (
-                    <td key={c.id} className="num" style={{ background: v == null ? undefined : shade(c, v), cursor: "pointer" }}
-                      onClick={open} {...hover.bind(x.spark ?? [], `${r.name}, ${c.label}`)}>
-                      <button className="link" style={{ color: "inherit" }} onClick={(e) => { e.stopPropagation(); open(); }}
-                        aria-label={`${c.label}, ${r.name}: history`}>
-                        <b>{show === "latest" ? latest : v == null ? "–" : changeText({ ...c, change: v, change_kind: c.change_kind })}</b>
-                      </button>
-                      <div className="small muted">{show === "latest" ? periodWords(x.period) : `${latest}, ${periodWords(x.period)}`}</div>
-                      {lines && x.spark && <Spark points={x.spark} width={80} height={16} />}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="caption">
-        {rows.length} countries. Sources: OECD key short-term indicators and confidence surveys, World Bank Global Economic Monitor, BIS, then
-        the IMF and World Bank yearly figures, and the other free sources listed in Settings › Outlook; each country&apos;s cell uses the first
-        that has a figure from the last three years. Click a cell for its whole history. The release calendar is on the{" "}
-        <Link href="/outlook?tab=calendar">Outlook</Link> page.
-      </p>
-      {hover.el}
+      {tab === "world" && <WorldNow />}
+      {tab === "grid" && <EconomyGrid />}
+      {tab === "countries" && <Countries />}
+      {tab === "indicators" && <Indicators />}
     </div>
   );
 }
 
 export default function Page() {
-  return <Suspense fallback={<p className="muted">Loading…</p>}><EconomyPage /></Suspense>;
+  return <Suspense fallback={<p className="muted">Loading…</p>}><EconomyHub /></Suspense>;
 }
