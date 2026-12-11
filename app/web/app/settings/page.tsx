@@ -175,6 +175,15 @@ export default function SettingsPage() {
           on={s.forecast_recalibrate} set={(v) => save({ forecast_recalibrate: v })} />
         <Toggle k="calls_teams" label="Team calls" hint="Where several voices answer the same question (the app, the IMF, OECD and World Bank, ViEWS, the New York Fed), add one best guess from the ones with a good record, weighted by it, and list where they disagree most. Off: each voice shows on its own, as before."
           on={s.calls_teams} set={(v) => save({ calls_teams: v })} />
+        <Toggle k="trouble_revisions" label="Keep every move in Trouble ahead" hint="Keep each Trouble ahead call that moves (a new month's call, or the same month's moved by revised figures or a refitted model), with its inputs, so Outlook can show how it changed and why. Off: only the first call from each month's figures is kept, so moves inside a month are not shown."
+          on={s.trouble_revisions} set={(v) => save({ trouble_revisions: v })} />
+        <Toggle k="trouble_backcast" label="Back-cast earlier history" hint="Trouble ahead lines start years back, with today's model run on past months (dotted and labelled, never scored). Off: each line starts at the first real call, late November 2026."
+          on={s.trouble_backcast} set={(v) => save({ trouble_backcast: v })} />
+        <Toggle k="trouble_news" label="News around each change" hint="Under each change in a Trouble ahead forecast, list what happened in the country between the two calls: CrisisWatch notes, the deadliest fighting, coups, disasters, elections and news headlines. Off: only the model's inputs are shown."
+          on={s.trouble_news} set={(v) => save({ trouble_news: v })} />
+        <NumberField k="trouble_min_change" label="Smallest move marked" unit="percentage points" value={s.trouble_min_change} min={1} max={20} step={1}
+          save={(v) => save({ trouble_min_change: v })} />
+        <p className="small ink-2">Trouble ahead marks a chance that moved at least this much (deaths in fighting: by a quarter) and lists it among the biggest moves. Smaller moves are still kept and shown in each country&apos;s story.</p>
       </Sec>
 
       <AISettings s={s} save={save} />

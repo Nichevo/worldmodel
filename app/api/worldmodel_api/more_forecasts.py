@@ -47,7 +47,7 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
-from worldmodel_api.econ_forecasts import _fmt, _q, mk, policy_fit, policy_p, ym
+from worldmodel_api.econ_forecasts import _fmt, _q, mk, policy_fit, policy_inputs, policy_p, ym
 
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
@@ -359,8 +359,11 @@ def quake_now(q: Q, today: date | None = None, keys: tuple[str, ...] = ()) -> li
         why = [f"Months with a quake of {QUAKE_MAG:g}+ in or near it since {QUAKE_FROM}: {100 * base:.1f}%",
                f"Last one: {last:%d %b %Y}",
                "One in the last 3 months raises the chance (big quakes cluster)" if x[1] else None]
+        ins = policy_inputs(m, x, [("rate", "Share of months with one since %d" % QUAKE_FROM, f"{100 * base:.1f}%"),
+                                   ("q3", "A big quake in the last 3 months", "yes" if x[1] else "no"),
+                                   ("q12", "A big quake in the last 12 months", "yes" if x[2] else "no")])
         out.append({"family": "quake", "measure": f"m{QUAKE_MAG:g}_month", "e": e, "h": 1, "o": ym(o), "t": ym(o + 1),
-                    "f": round(p, 4), "scale": 1.0, "base": {"rate": base}, "why": [w for w in why if w]})
+                    "f": round(p, 4), "scale": 1.0, "base": {"rate": base}, "why": [w for w in why if w], "inputs": ins})
     return out
 
 
@@ -455,8 +458,14 @@ def crisis_now(q: Q, today: date | None = None) -> list[dict]:
                f"Deteriorated in {int(x[1])} of the last 12 months",
                f"Deaths in fighting that month: {math.expm1(x[4]):,.0f}" if x[4] else None,
                f"Base rate {100 * m['base']:.0f}% of listed country-months"]
+        ins = policy_inputs(m, x, [("det", "CrisisWatch rated it Deteriorated this month", "yes" if x[0] else "no"),
+                                   ("det12", "Months rated Deteriorated in the last 12", f"{int(x[1])}"),
+                                   ("alert", "Conflict risk alert this month", "yes" if x[2] else "no"),
+                                   ("better", "Rated Improved or a resolution chance", "yes" if x[3] else "no"),
+                                   ("deaths", "Deaths in fighting that month", f"{math.expm1(x[4]):,.0f}"),
+                                   ("rise", "Deaths against the 3 months before", f"{math.expm1(x[4]):,.0f} vs {sum(deaths.get(e, {}).get(last - i, 0.0) for i in (1, 2, 3)) / 3:,.0f}")])
         out.append({"family": "crisis", "measure": "deteriorated", "e": e, "h": 1, "o": ym(last), "t": ym(last + 1),
-                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": [w for w in why if w]})
+                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": [w for w in why if w], "inputs": ins})
     return out
 
 
@@ -784,8 +793,13 @@ def downturn_now(q: Q, today: date | None = None) -> list[dict]:
                f"Usual growth (middle of the last 10 years): {x[2]:.1f}%",
                f"World's middle growth in {y}: {x[4]:.1f}%",
                f"Base rate {100 * m['base']:.0f}% of country-years shrank"]
+        infl = inf.get(e, {}).get(y, inf.get(e, {}).get(y - 1))
+        ins = policy_inputs(m, x, [("g", f"Growth in {y}", f"{x[0]:.1f}%"), ("g1", f"Growth in {y - 1}", f"{x[1]:.1f}%"),
+                                   ("usual", "Usual growth (middle of 10 years)", f"{x[2]:.1f}%"),
+                                   ("infl", "Inflation", "–" if infl is None else f"{infl:.1f}%"),
+                                   ("world", f"World's middle growth in {y}", f"{x[4]:.1f}%")])
         out.append({"family": "downturn", "measure": "gdp_shrinks", "e": e, "h": 1, "o": str(y), "t": str(y + 1),
-                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": why})
+                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": why, "inputs": ins})
     return out
 
 

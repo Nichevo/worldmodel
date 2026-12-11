@@ -229,7 +229,14 @@ def fighting_now(q: Q) -> list[dict]:
         if v is not None:
             why.append(f"ViEWS expects {_fmt(v)} (fighting involving a state)")
         why.append("Counted from UCDP and ACLED events (the larger of the two each month)")
-        out.append({"family": "fighting", "measure": "deaths", "e": e, "h": 1, "o": ym(last), "t": ym(last + 1),
+        prev = s.get(last - 1) if s.get(last - 1) is not None else s[last]
+        lv = [math.log1p(v) for v in (s.get(k) for k in range(last - 11, last + 1)) if v is not None]
+        ins = {"link": "log1p", "b": 0.0, "parts": [
+            {"k": "last", "label": "Deaths last month", "show": _fmt(s[last]), "z": round(math.log1p(s[last]), 5), "s": W_LAST},
+            {"k": "prev", "label": "Deaths the month before", "show": _fmt(prev), "z": round(math.log1p(prev), 5), "s": W_PREV},
+            {"k": "year", "label": "Usual level (last 12 months)", "show": _fmt(math.expm1(sum(lv) / len(lv))),
+             "z": round(sum(lv) / len(lv), 5), "s": W_YEAR}]}
+        out.append({"family": "fighting", "measure": "deaths", "e": e, "h": 1, "o": ym(last), "t": ym(last + 1), "inputs": ins,
                     "f": round(math.expm1(f), 1), "lo": round(max(0.0, math.expm1(f + lo)), 1), "hi": round(math.expm1(f + hi), 1),
                     "scale": max(sum(year[-3:]) / 3, 10.0), "base": {"last": s[last], **({"views": v} if v is not None else {})},
                     "why": why})
@@ -358,7 +365,12 @@ def coup_now(q: Q, today: date | None = None) -> list[dict]:
                f"Income per person about US${_fmt(math.exp(f['income']))}", f"Growth last year {_fmt(f['growth'], 2)}%",
                f"Base rate {100 * m['base']:.1f}% of country-years since 1960"]
         out.append({"family": "coup", "measure": "attempt_12m", "e": e, "h": 12, "o": ym(o), "t": ym(o + 12),
-                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": why})
+                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": why,
+                    "inputs": EF.policy_inputs(m, [f[k] for k in COUP_FEATURES], [
+                        ("recent", "An attempt in the last five years", "yes" if f["recent"] else "no"),
+                        ("past", "Attempts since 1950", str(sum(d.year >= 1950 for d in cs))),
+                        ("income", "Income per person", f"US${_fmt(math.exp(f['income']))}"),
+                        ("growth", "Growth last year", f"{_fmt(f['growth'], 2)}%")])})
     return out
 
 
