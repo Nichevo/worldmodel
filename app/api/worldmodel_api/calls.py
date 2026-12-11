@@ -65,7 +65,7 @@ LANES = (("48h", "Next 48 hours", 2), ("week", "This week", 7), ("month", "This 
 TOPICS = {"economics": "Economy", "people": "People", "science": "Health and science", "geopolitics": "Conflict and geopolitics",
           "politics": "Politics", "climate": "Climate and nature", "other": "Other"}
 PEOPLE = {"pop_total", "life_expectancy", "tfr", "net_migration", "pop_growth", "median_age", "urban_pct"}
-WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd", "team": "Team call"}
+WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd", "team": "Team call", "ai": "AI (local)"}
 FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly forecast", "nowcast": "App · nowcast",
               "recession": "App · recession odds", "fighting": "App · fighting model", "coup": "App · coup risk model",
               "aftershock": "App · aftershock model", "fires": "App · fire model", "price": "App · price model",
@@ -323,7 +323,8 @@ def log_calls(names: dict[str, str]) -> list[dict]:
              "usual": None, "usual_label": "", "made": p["made"], "due": p["due"], "why": [p["why"]] if p.get("why") else [],
              "href": p.get("link") or "/predictions?tab=log", "actual": o["actual"] if o else None,
              "model": f"who:{p['who_kind']}:{p['who']}",
-             "crowd_key": p.get("crowd_key")}
+             "crowd_key": p.get("crowd_key"), "about": p.get("about"), "ai_model": p.get("ai_model"),
+             "target": (p.get("about") or {}).get("target") or (str(p["year"]) if p.get("year") else None)}
         out.append(settle(c) if c["value"] is not None else c)
     return out
 
@@ -701,6 +702,7 @@ def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follo
     today = today or date.today()
     calls = model_calls(q, version, names) + log_calls(names) + crowd_calls(q, keys, follow, today) + \
         expert_calls(q, keys, names, today, experts_everywhere)
+    link_answers(calls)
     if teams_on:
         calls += [settle(c) for c in T.team_calls(calls)]
     g = grades(calls, done)
@@ -717,6 +719,42 @@ def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follo
             c["cause_by"] = "you" if n.get("cause") else "app"
         c["news"] = news(c) if c["state"] == "open" else None
     return {"calls": calls, "grades": g, "patterns": patterns(calls, names), "calibration": calibration(calls, g)}
+
+
+def link_answers(calls: list[dict]) -> None:
+    """Calls in your log that answer one of the app's questions (the AI forecaster's, made from a card) take that
+    question's simple guess, and settle when it does. In place."""
+    from worldmodel_api import teams as T
+
+    by_fam: dict[tuple, dict] = {}
+    by_q: dict[tuple, dict] = {}
+    for c in calls:
+        if c["src"] == "log":
+            continue
+        k = (c.get("family"), c.get("measure"), c.get("entity"), str(c.get("target")))
+        if k not in by_fam or (c.get("actual") is not None and by_fam[k].get("actual") is None):
+            by_fam[k] = c
+        qk = T.question_key(c)
+        if qk and (qk not in by_q or (c.get("actual") is not None and by_q[qk].get("actual") is None)):
+            by_q[qk] = c
+    for c in calls:
+        a = c.get("about")
+        if c["src"] != "log" or not a:
+            continue
+        twin = by_fam.get((a.get("family"), a.get("measure"), a.get("entity"), str(a.get("target")))) or \
+            by_q.get(T.about_key(a) or ())
+        if twin is None:
+            continue
+        if c.get("usual") is None and twin.get("usual") is not None:
+            c["usual"], c["usual_label"] = twin["usual"], twin.get("usual_label") or ""
+        if c.get("actual") is None and twin.get("actual") is not None:
+            c["actual"] = twin["actual"]
+        c["topic"] = twin.get("topic") or c["topic"]
+        c["due"] = c.get("due") or twin.get("due")
+        if c["value"] is not None:
+            for k in ("result", "surprise", "beat_usual", "miss"):
+                c.pop(k, None)
+            settle(c)
 
 
 def calibration(calls: list[dict], g: dict[str, dict] | None = None) -> list[dict]:
@@ -1109,3 +1147,45 @@ def health(calls: list[dict], grades_: dict, made: list[dict], held: list[dict],
                     "ok": not problems or problems == ["No back-test grade yet: graded only on its own record once 20 calls are checked"]})
     return {"families": out, "keeping": bool(settings.get("forecast_scores_keep", True)),
             "guards": bool(settings.get("forecast_guards", True)), "build": state.get("build")}
+
+
+def you_vs(calls: list[dict]) -> dict:
+    """Your yearly-figure calls against every other voice on the same figure and year: who came closer."""
+    def key(c):
+        if c.get("kind") != "number":
+            return None
+        if c["src"] == "log":
+            return (c.get("measure"), c.get("entity"), str(c.get("target"))) if c.get("measure") and c.get("target") else None
+        if c["src"] in ("model", "expert", "team") and (c["family"] in ("stat", "expert", "team")):
+            return (c.get("measure"), c.get("entity"), str(c.get("target")))
+        return None
+    others: dict[tuple, list[dict]] = defaultdict(list)
+    for c in calls:
+        k = key(c)
+        if k and not (c["src"] == "log" and c.get("who_kind") == "you"):
+            others[k].append(c)
+    rows, tally = [], defaultdict(lambda: {"you": 0, "them": 0, "n": 0})
+    for c in calls:
+        if c["src"] != "log" or c.get("who_kind") != "you" or c.get("actual") is None:
+            continue
+        k = key(c)
+        if not k:
+            continue
+        mine = abs(c["actual"] - c["value"])
+        vs = []
+        for o in others.get(k, []):
+            if not isinstance(o.get("value"), (int, float)):
+                continue
+            theirs = abs(c["actual"] - o["value"])
+            vs.append({"who": o["who"], "value": o["value"], "miss": theirs, "closer": "you" if mine < theirs else
+                       "them" if theirs < mine else "tie"})
+            t = tally[o.get("group") if o["src"] != "expert" else "expert:" + o["who"].split(" (")[0]]
+            t["who"] = o["who"].split(" (")[0]
+            t["n"] += 1
+            if mine < theirs:
+                t["you"] += 1
+            elif theirs < mine:
+                t["them"] += 1
+        rows.append({"id": c["id"], "question": c["question"], "value": c["value"], "actual": c["actual"], "miss": mine,
+                     "unit": c.get("unit"), "vs": vs})
+    return {"rows": rows, "tally": sorted(tally.values(), key=lambda t: -t["n"])}

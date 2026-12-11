@@ -4,6 +4,7 @@
 // World Bank, ViEWS, the New York Fed), furthest apart first, with the team's one best guess.
 import { useEffect, useState } from "react";
 import CallCard from "@/components/calls/CallCard";
+import AiForecastPanel from "@/components/calls/AiForecast";
 import { PlacePicker } from "@/components/calls/ComingUp";
 import ScoreHelp, { TIPS } from "@/components/calls/ScoreHelp";
 import { type Call, calls } from "@/lib/calls";
@@ -12,6 +13,7 @@ export default function Disagree() {
   const [place, setPlace] = useState("all");
   const [d, setD] = useState<{ calls: Call[]; names: Record<string, string> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [ask, setAsk] = useState<Call | null>(null);
   useEffect(() => {
     let live = true;
     setD(null);
@@ -28,8 +30,9 @@ export default function Disagree() {
       {!d ? <p className="muted">Loading…</p> : !d.calls.length ? (
         <div className="card"><p>No open questions with more than one voice here yet. They come from the app&apos;s yearly forecasts set beside
           the IMF&apos;s, OECD&apos;s and World Bank&apos;s, the fighting model beside ViEWS, and recession odds beside the New York Fed&apos;s.</p></div>
-      ) : <div className="call-grid">{d.calls.map((c) => <CallCard key={c.id} c={c} names={d.names} showTopic={`Gap ${c.disagree?.toFixed(1)}`} />)}</div>}
+      ) : <div className="call-grid">{d.calls.map((c) => <CallCard key={c.id} c={c} onAsk={setAsk} names={d.names} showTopic={`Gap ${c.disagree?.toFixed(1)}`} />)}</div>}
       <ScoreHelp only={["Team call", "Grades", "The simple guess"]} />
+      {ask && <AiForecastPanel c={ask} onClose={() => setAsk(null)} />}
     </>
   );
 }

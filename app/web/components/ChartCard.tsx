@@ -140,7 +140,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
             <MoreMenu items={[
               { label: forecastOn ? "Hide forecast" : "Forecast", on: forecastOn, hidden: kind !== "line", onClick: () => setForecastOn(!forecastOn),
                 title: "Extend each line with a statistical forecast and its ranges (Settings: Forecasts)" },
-              { label: "Predict…", onClick: () => setPredicting(true), title: "Add your prediction for this figure to the Predictions log; it is checked when the figure arrives" },
+              { label: "Make a call…", onClick: () => setPredicting(true), title: "Your own forecast for this figure, kept in the Predictions log and checked when the figure arrives, against the app's, the experts' and the AI's (Track record > Forecasters)" },
               { label: "Keep on Highlights", onClick: keepChart, title: "Keep this chart on the Highlights page" },
               { label: "Save picture", onClick: savePicture, title: "Save this chart as a picture, with its sources" },
               { label: "Copy API link", onClick: copyApiLink, title: "Copy the address of these figures in the public API (CSV), for Excel, PowerShell or a script" },
@@ -153,7 +153,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
       {error && <p className="error">{error}</p>}
       {rows && rows.length === 0 && <p className="muted">No data for this indicator yet. <FindDataLink topic={indicator.name} country={entities.length === 1 ? entities[0].id : null} /></p>}
       {rows && rows.length > 0 && <EChart option={option} height={height} label={`${indicator.name} chart`} onReady={onReady} />}
-      {predicting && <PredictDialog title={`Predict: ${indicator.name}`} onClose={() => setPredicting(false)}
+      {predicting && <PredictDialog title={`Make a call: ${indicator.name}`} onClose={() => setPredicting(false)}
         onSaved={() => { forgetChartPredictions(); setPredTick((t) => t + 1); }}
         initial={{ kind: "number", indicator: indicator.indicator_id, entity: entities[0]?.id, unit: indicator.unit,
           year: Math.max((years?.[1] ?? 0) + 1, new Date().getFullYear()),

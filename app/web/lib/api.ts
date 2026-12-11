@@ -688,6 +688,11 @@ export type Settings = {
   ai_search_results: number;
   ai_search_default: boolean; // Search the web ticked when the box opens
   brave_daily_limit: number; // 0 = no limit
+  ai_forecast_runs: number;
+  ai_forecast_rounds: number;
+  ai_forecast_web: boolean;
+  ai_forecast_brave_daily: number;
+  ai_forecast_sees_others: boolean;
   brave_monthly_limit: number; // 0 = no limit
   brave_free_monthly: number;
   brave_price_per_1000: number;

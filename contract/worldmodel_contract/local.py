@@ -408,6 +408,12 @@ SETTINGS: dict[str, object] = {
     "brave_free_monthly": 1000,      # searches the monthly credit covers ($5 at $5 per 1,000)
     "brave_price_per_1000": 5.0,     # US dollars per 1,000 searches past the credit
     "highlight_menu": True,          # selecting text on a page shows Ask AI / Save highlight
+    # AI forecaster (Predictions: Ask the AI to forecast; runs only when you click)
+    "ai_forecast_runs": 3,           # separate tries per question; the middle answer is kept
+    "ai_forecast_rounds": 4,         # forecaster and critic rounds per try at most
+    "ai_forecast_web": True,         # search the web once per question (Brave counts against the limit below)
+    "ai_forecast_brave_daily": 20,   # Brave searches a day the AI forecaster may use (inside the Local AI limits)
+    "ai_forecast_sees_others": False,  # show the AI the app's, experts' and crowd's own forecasts (off keeps it an independent voice)
     # Indicator quality (grades A to D; see worldmodel_contract.quality)
     "quality_show": "B",             # indicator drop-downs list grades up to this: "A", "B", "C", "all" or "starred" (starred ones always show)
     "quality_type": "",              # and only this measure type ("" = all): level, per_person, rate, index, money, count, projection
@@ -538,7 +544,8 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
           "acled_from_year": (1997, 2030), "ioda_from_year": (2020, 2030), "gfp_pages_per_refresh": (0, 145), "ai_temperature": (0, 2),
-          "ai_context_tokens": (1024, 1_048_576), "ai_search_results": (1, 20), "brave_daily_limit": (0, 1_000_000),
+          "ai_context_tokens": (1024, 1_048_576), "ai_forecast_runs": (1, 7), "ai_forecast_rounds": (1, 6),
+          "ai_forecast_brave_daily": (0, 1000), "ai_search_results": (1, 20), "brave_daily_limit": (0, 1_000_000),
           "brave_monthly_limit": (0, 10_000_000), "brave_free_monthly": (0, 10_000_000), "brave_price_per_1000": (0, 1_000),
           "storage_years": (2, 15), "discover_keep": (50, 5000), "discover_key_boost": (1, 5), "news_keep_days": (7, 36_500),
           "news_every_hours": (1, 720),
