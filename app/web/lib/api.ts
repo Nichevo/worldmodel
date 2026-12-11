@@ -1875,6 +1875,26 @@ export type EconGrid = {
   rows: { entity_id: string; name: string; cells: Record<string, EconCell> }[];
   figures: { id: string; label: string; group: string }[];
 };
+// Economy hub: World now, a country's full economy page, a board for one figure.
+export type EconTile = { id: string; label: string; value?: number; text?: string; unit?: string; note: string;
+  indicator?: string; entity?: string; figure?: string };
+export type EconLatest = { entity_id: string; name: string; figure: string; label: string; indicator_id: string; period: string; date: string;
+  value: number; before: number; change: number | null; change_kind: "pt" | "pct"; unit: string; decimals: number | null };
+export type EconWorld = { tiles: EconTile[]; latest: EconLatest[]; key: string[]; names: Record<string, string>;
+  coming: { date: string; title: string; entity_id: string; estimated: boolean }[];
+  rate_moves: { entity_id: string; rate: number; change: number }[] };
+export type EconCountry = { entity: string; name: string; peers: string; count: number; top: string[];
+  groups: { name: string; figures: EconFigure[]; findings: string[]; ranks: Record<string, { rank: number; of: number }>;
+    links: { label: string; href: string }[] }[];
+  missing: { id: string; label: string; group: string }[] };
+export type EconBoard = {
+  figure: { id: string; label: string; group: string; good: string | null; change_kind: "pt" | "pct"; unit: string; decimals: number | null; indicators: string[] };
+  set: string; sets: string[]; freq: string; columns: string[]; line: number | null;
+  rows: { entity_id: string; name: string; indicator_id: string; freq: string; points: [string, number][]; latest: { period: string; value: number };
+    change_year: number | null; source: string }[];
+  share: [string, number, number][]; moves: { entity_id: string; name: string; value: number; change_year: number | null }[];
+  figures: { id: string; label: string; group: string }[];
+};
 // Markets tab, Currencies page, commodity links and figure alerts.
 export type MarketRow = {
   label: string; entity_id: string; indicator_id: string; freq: string; value: number; date: string; period: string;
@@ -1908,6 +1928,10 @@ export const api = {
   economyAlertSet: (entity: string, figure: string, on: boolean) => send<{ alerts: FigureAlert[] }>("POST", "/economy/alerts", { entity, figure, on }),
   economyNow: (entity: string) => get<EconNow>("/economy/now", { entity }),
   economyGrid: (o: { set?: string; countries?: string; figures?: string } = {}) => get<EconGrid>("/economy/grid", o),
+  economyWorld: () => get<EconWorld>("/economy/world"),
+  economyCountry: (entity: string) => get<EconCountry>(`/economy/country/${encodeURIComponent(entity)}`),
+  economyBoard: (figure: string, o: { set?: string; periods?: number; line?: number } = {}) =>
+    get<EconBoard>(`/economy/board/${encodeURIComponent(figure)}`, o),
   briefing: (days?: number) => get<Briefing>("/briefing", { days }),
   entityLatest: (id: string, days = 30) => get<EntityLatest>(`/entities/${encodeURIComponent(id)}/latest`, { days }),
   mapEvents: (start: string, end: string) => get<MapEvents>("/map-events", { start, end }),
