@@ -1030,19 +1030,39 @@ def read_refresh_log(root: Path | None = None) -> list[dict]:
     """One record per refresh or build, oldest first. Builds from before the log
     existed are filled in from their reports and the stored vintages."""
     root = root or home()
-    logged: list[dict] = []
-    try:
-        for line in refresh_log_path(root).read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                try:
-                    logged.append(json.loads(line))
-                except json.JSONDecodeError:
-                    pass
-    except FileNotFoundError:
-        pass
+    logged = [dict(r) for r in _logged_runs(refresh_log_path(root))]
     known = {r.get("build_id") for r in logged}
     backfill = [r for r in _from_reports(root) if r["build_id"] not in known]
     return sorted(logged + backfill, key=lambda r: r.get("started_at") or "")
+
+
+_LOGGED: dict[str, tuple[tuple, list[dict]]] = {}  # log path -> (its size and time, its records)
+
+
+def _logged_runs(p: Path) -> list[dict]:
+    """The log's records, read again only when the file changed (it grows to megabytes; To do, Upkeep and the
+    morning note each read it)."""
+    try:
+        st = p.stat()
+    except OSError:
+        return []
+    stamp = (st.st_size, st.st_mtime_ns)
+    hit = _LOGGED.get(str(p))
+    if hit and hit[0] == stamp:
+        return hit[1]
+    out: list[dict] = []
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+    except OSError:
+        return []
+    _LOGGED.clear()
+    _LOGGED[str(p)] = (stamp, out)
+    return out
 
 
 _REPORTS: dict[str, tuple[float, tuple, list[dict]]] = {}  # root -> (when, reports folder stamp, records)

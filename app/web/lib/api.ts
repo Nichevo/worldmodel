@@ -279,10 +279,30 @@ function fromApi(res: Response): boolean {
   return (res.headers.get("content-type") ?? "").includes("json");
 }
 
+// A list the API works out on its own thread (busy.py) answers 503 {"working": true} until it is ready:
+// ask again quietly, for up to about three minutes, rather than show an error.
+const WORKING_WAIT = 5000;
+const WORKING_TRIES = 36;
+
+async function stillWorking(res: Response): Promise<boolean> {
+  if (res.status !== 503 || !fromApi(res)) return false;
+  try {
+    return Boolean((await res.clone().json()).working);
+  } catch {
+    return false;
+  }
+}
+
 async function fetchOnce(url: string, signal?: AbortSignal): Promise<Response> {
-  for (let i = 0; ; i++) {
+  for (let i = 0, w = 0; ; i++) {
     try {
       const res = await timedFetch(url, () => fetch(url, { signal })); // timed for the Speed page (lib/speed.ts)
+      if (w < WORKING_TRIES && !signal?.aborted && (await stillWorking(res))) {
+        w++;
+        i--;
+        await new Promise((r) => setTimeout(r, WORKING_WAIT));
+        continue;
+      }
       if (apiSeen || fromApi(res) || res.ok || res.status < 500 || i >= STARTING_WAITS.length) {
         if (fromApi(res)) apiSeen = true;
         return res;

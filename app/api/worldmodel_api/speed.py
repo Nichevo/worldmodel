@@ -733,12 +733,19 @@ def look_inside(app, path: str) -> dict:
     from fastapi.testclient import TestClient
 
     client = TestClient(app, raise_server_exceptions=False)
-    with _inside_lock:  # one at a time: the call looked inside is handed back through _LAST_INSIDE
+    # One at a time (the call looked inside is handed back through _LAST_INSIDE); a second ask while one runs is
+    # told so at once instead of holding a worker thread until the first is done.
+    if not _inside_lock.acquire(timeout=5):
+        return {"path": path, "status": 0, "ms": 0, "bytes": 0, "queries": None,
+                "verdict": "Another call is being looked inside; try again when it is done."}
+    try:
         _LAST_INSIDE.clear()
         t = time.perf_counter()
         r = client.get(path, headers={"x-speed-inside": "1"})
         ms = (time.perf_counter() - t) * 1000
         call: Call | None = _LAST_INSIDE.pop("call", None)
+    finally:
+        _inside_lock.release()
     out: dict = {"path": path, "status": r.status_code, "ms": round(ms, 1), "bytes": len(r.content)}
     if call is None:
         out.update(queries=None, verdict="Could not look inside this call.")
