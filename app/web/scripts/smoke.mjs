@@ -4,6 +4,7 @@
 // a layer style removed by mistake, a page that throws once its data arrives.
 //
 //   node scripts/smoke.mjs [http://localhost:3030]       (the API and web app must be running)
+//   SMOKE_PARALLEL=1 node scripts/smoke.mjs              (one page at a time, as before)
 //
 // Network failures of outside services (map tiles, live feeds) are not counted: only errors
 // the app's own code makes.
@@ -60,7 +61,11 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } })
 const failures = [];
 const times = [];
 const layerTimes = [];
-for (const { url, what, wait } of [...mapUrls, ...pageUrls, ...tabUrls]) {
+// Several pages at once (SMOKE_PARALLEL, default 4): each page mostly waits (for data, and in
+// development mode for the page to be compiled), so a few side by side take a quarter of the time.
+const PARALLEL = Math.max(1, +(process.env.SMOKE_PARALLEL || 4));
+const queue = [...mapUrls, ...pageUrls, ...tabUrls];
+async function visit({ url, what, wait }) {
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(`page error: ${e.message}`));
@@ -82,11 +87,14 @@ for (const { url, what, wait } of [...mapUrls, ...pageUrls, ...tabUrls]) {
   } catch (e) {
     errs.push(`could not open: ${e.message.split("\n")[0]}`);
   }
-  console.log(`${errs.length ? "FAIL" : "ok  "} ${what}`);
-  for (const e of errs) console.log(`       ${e}`);
+  // one block per page, so the lines of pages opened side by side don't mix
+  console.log([`${errs.length ? "FAIL" : "ok  "} ${what}`, ...errs.map((e) => `       ${e}`)].join("\n"));
   if (errs.length) failures.push(what);
   await page.close();
 }
+await Promise.all(Array.from({ length: PARALLEL }, async () => {
+  for (let next; (next = queue.shift()); ) await visit(next);
+}));
 // The Self check page: map layer styles against MapLibre's rules, every API call, every page.
 // Collectors and sources are left out here (a test machine has no live data or downloads).
 {
