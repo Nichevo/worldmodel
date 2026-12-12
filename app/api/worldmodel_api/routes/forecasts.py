@@ -468,7 +468,9 @@ def _calls() -> tuple[dict, list[str], dict]:
         names = {r["e"]: r["n"] for r in rows("SELECT entity_id AS e, coalesce(short_name, name) AS n FROM entities")}
         return {**C.everything(rows, _wh_version(), names, keys, follow, done, teams_on=bool(s.get("calls_teams", True))),
                 "names": names}
-    return C.cached(key, work, keep=(key[0], key[1][1:3], key[2], key[3], key[4], key[6])), keys, s
+    got = C.cached(key, work, keep=(key[0], key[1][1:3], key[2], key[3], key[4], key[6]))
+    C.apply_notes(got)
+    return got, keys, s
 
 
 def _place(place: str) -> str:
@@ -489,7 +491,7 @@ def calls_coming(place: str = Query("key", description="key (your key countries)
     got, keys, s = _calls()
     hw = s.get("calls_hide_weak", True) if hide_weak is None else hide_weak
     out = C.coming(got["calls"], place=_place(place), keys=keys, topic=topic, who=who, hide_weak=hw, per_lane=per_lane)
-    return {**out, "keys": keys, "topics": C.TOPICS, "names": got["names"], "hide_weak": hw}
+    return {**out, "keys": keys, "topics": C.TOPICS, "names": got["names"], "hide_weak": hw, "updating": C.updating()}
 
 
 @api.get("/calls/back")
