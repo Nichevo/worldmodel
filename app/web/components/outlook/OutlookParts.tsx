@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import ResearchNote from "@/components/ResearchNote";
 import { api } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import {
@@ -64,10 +65,11 @@ export function OddsChart({ o, note }: { o: Odds; note: string }) {
         <b>What moves the latest reading ({o.month}):</b>
         <ul>{o.drivers.map((d) => (
           <li key={d.feature}><span style={{ color: d.push > 0 ? "var(--bad)" : "var(--good)" }}>{d.push > 0 ? "▲" : "▼"}</span> {d.about}: <b>{d.value > 0 ? "+" : ""}{d.value}{d.unit === "%" ? "%" : ` ${d.unit}`}</b>
-            {" "}({d.push > 0 ? "raises" : "lowers"} the odds{Math.abs(d.push) < 0.15 ? ", a little" : ""})</li>))}</ul>
-        {o.yield_curve && <p>New York Fed yield-curve model: <b>{o.yield_curve.odds.toFixed(0)}%</b>, with the 10-year yield {o.yield_curve.spread >= 0 ? "above" : "below"} the 3-month rate by {Math.abs(o.yield_curve.spread).toFixed(2)} points ({o.yield_curve.month}).</p>}
+            {" "}({d.push > 0 ? "raises" : "lowers"} the odds{Math.abs(d.push) < 0.15 ? ", a little" : ""}) <ResearchNote at={`forecast.recession.${d.feature}`} /></li>))}</ul>
+        {o.yield_curve && <p>New York Fed yield-curve model: <b>{o.yield_curve.odds.toFixed(0)}%</b>, with the 10-year yield {o.yield_curve.spread >= 0 ? "above" : "below"} the 3-month rate by {Math.abs(o.yield_curve.spread).toFixed(2)} points ({o.yield_curve.month}). <ResearchNote at="forecast.recession.yield_curve" /></p>}
       </div>
-      <p className="caption">Grey bands are recessions (two quarters running of falling GDP). Model: {MODEL_NAMES[o.model ?? ""]}. {note}</p>
+      <p className="caption">Grey bands are recessions (two quarters running of falling GDP). Model: {MODEL_NAMES[o.model ?? ""]}. {note}{" "}
+        <ResearchNote at="forecast.recession.model" label="Research: can recessions be forecast?" /></p>
     </div>
   );
 }
@@ -92,7 +94,7 @@ export function NowcastCard({ entity, name, compact = false }: { entity: string;
       <p className="small">Likely range {fmtPct(n.low)} to {fmtPct(n.high)}. Last official figure, {n.last_quarter}: <b>{fmtPct(n.last_actual)}</b>.
         {n.gdpnow && <> Atlanta Fed GDPNow for {n.gdpnow.quarter}: <b>{fmtPct(n.gdpnow.annualised)} a year</b> ({fmtPct(n.gdpnow.quarterly, 2)} on the quarter).</>}</p>
       {!compact && (n.track?.length ?? 0) > 0 && <EChart option={option} height={220} label={`Nowcast track record, ${name}`} />}
-      <p className="caption">{n.note}{n.typical_error ? ` Typically off by ${n.typical_error.toFixed(2)} points.` : ""}</p>
+      <p className="caption">{n.note}{n.typical_error ? ` Typically off by ${n.typical_error.toFixed(2)} points.` : ""} <ResearchNote at="forecast.nowcast.model" /></p>
     </div>
   );
 }

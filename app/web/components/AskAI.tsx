@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, askStream, type AIAnswer, type AIStatus, type WebResult, type WebSearch } from "@/lib/api";
+import { researchPart } from "@/lib/research";
 import { keep, onAsk, pageCharts, type AskPart, type AskRequest, type PageChart } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
 
@@ -60,10 +61,14 @@ export default function AskAI() {
     setSecond("");
     setStatus(null); // a question from the top bar waits for the models, then asks
     pending.current = !!(r.send && r.question);
+    // What the studies behind the page's Research links say, unless the request already carries research.
+    if (s.research_links !== false && !r.parts.some((p) => p.key === "research")) {
+      researchPart().then((rp) => { if (rp) setParts((ps) => (ps.some((p) => p.key === "research") ? ps : [...ps, { ...rp, on: true, open: false }])); });
+    }
     r.picture?.().then((url) => { if (url) setPics([{ key: "this", title: r.pictureTitle ?? "the chart", url, on: true }]); }).catch(() => undefined);
     loadStatus(s.ai_compare_default, s.ai_model_compare, false, r.model);
     setTimeout(() => box.current?.focus(), 50);
-  }), [s.ai_context_default, s.ai_model_compare, s.ai_compare_default, s.ai_search_default]);
+  }), [s.ai_context_default, s.ai_model_compare, s.ai_compare_default, s.ai_search_default, s.research_links]);
 
   useEffect(() => {
     if (!req) return;

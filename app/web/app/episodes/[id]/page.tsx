@@ -11,6 +11,7 @@ import { openAsk } from "@/lib/ai";
 import { useSavePicture } from "@/lib/cards";
 import { type Episode, type EpisodeChart, cyclesApi, episodeOption, fmt1 } from "@/lib/cycles";
 import { logHistory } from "@/lib/history";
+import ResearchNote from "@/components/ResearchNote";
 
 // One big episode: what happened when, the key charts with the episode shaded, who was hit,
 // figures before, during and after, and does today look like the run-up.
@@ -35,7 +36,7 @@ export default function EpisodePage() {
     <div className="grid sector-page">
       <p className="small"><Link href="/episodes">Episodes</Link> · {e.kind_name}{e.nz ? " · touches New Zealand" : ""}</p>
       <div className="title-row"><h1>{e.title}, {span}</h1></div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{e.summary}</p>
+      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{e.summary} <ResearchNote at={`episode.${id}`} /> <ResearchNote at="page.crises.main" label="Research on crises" /></p>
       <p className="small">{e.countries.map((c, i) => <span key={c} className="chip small"><Flag id={c} />{e.country_names[i]}</span>)}
         {" "}Read more: {e.links.map((l, i) => <span key={l.url}>{i ? " · " : ""}<a href={l.url} target="_blank" rel="noreferrer">{l.title}</a></span>)}</p>
 

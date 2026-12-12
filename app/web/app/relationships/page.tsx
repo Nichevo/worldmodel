@@ -9,6 +9,7 @@ import Help from "@/components/Help";
 import { api, type BuiltFilter, type EventLink, type RelationDetail, type RelationLabel, type RelationList, type RelationPair, type RelationScan } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { eventPathOption, lagOption, relationScatterOption } from "@/lib/charts";
+import ResearchNote from "@/components/ResearchNote";
 
 // Which figures move together, which tends to come first, and which links hold after
 // allowing for income and time; plus how figures changed after events. Never cause and effect.
@@ -136,12 +137,13 @@ function RelationshipsPage() {
               {indicator && <p className="small">Pairs with <b>{indicator}</b> only. <Link href="/relationships">Show all</Link></p>}
               {pick && <PairDetail x={pick.x} y={pick.y} close={() => open(null)} />}
               <div className="card">
-                <h3>{list.total.toLocaleString()} pair{list.total === 1 ? "" : "s"}{group ? ` where the link also shows among ${scan.groups[group]} countries` : ""}</h3>
+                <h3>{list.total.toLocaleString()} pair{list.total === 1 ? "" : "s"}{group ? ` where the link also shows among ${scan.groups[group]} countries` : ""}{" "}
+                  <ResearchNote at="page.relationships.scan" label="Research: links found by scanning" /></h3>
                 <div style={{ overflowX: "auto" }}>
                   <table className="small rel-table">
                     <thead><tr><th>Left figure</th><th>Right figure</th><th>Evidence</th>
                       <th className="num" title="Correlation of yearly changes, each country's own average change taken out">Together</th>
-                      <th>Which first</th><th className="num">Countries</th><th>Years</th></tr></thead>
+                      <th>Which first <ResearchNote at="page.relationships.which_first" label="?" /></th><th className="num">Countries</th><th>Years</th></tr></thead>
                     <tbody>
                       {list.rows.map((p) => (
                         <tr key={`${p.x}:${p.y}`} className={pick && pick.x === p.x && pick.y === p.y ? "selected" : ""}

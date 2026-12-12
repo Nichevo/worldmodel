@@ -18,6 +18,7 @@ import { useSettings } from "@/lib/settings";
 import AskButton from "@/components/AskButton";
 import { alikeApi, type Synthetic } from "@/lib/alike";
 import ForecastHub from "@/components/ForecastHub";
+import ResearchNote from "@/components/ResearchNote";
 
 // Forecasts: the population what-if (move fertility, life expectancy and
 // migration away from the UN projection and see the population and its age
@@ -774,7 +775,8 @@ function SynthView({ entity, indicator, setIndicator, year, setYear }: {
               </p>
             </section>
             <section className="card">
-              <h3>Is the gap unusual?</h3>
+              <h3>Is the gap unusual? <ResearchNote at="page.alike.synthetic" ours={{
+                text: `Fit before ${d.event_year}: off by ${formatValue(d.pre_rmspe, unit, dec)} on average (${(d.fit_share * 100).toFixed(0)}% of the usual level, ${d.fit_share > 0.2 ? "a loose fit" : "a close fit"}). Placebo check: ${d.name} ranks ${d.rank} of ${d.placebos.length + 1}${d.p_value !== null ? ` (p = ${d.p_value})` : ""}.` }} /></h3>
               <EChart option={gaps} height={300} label="Gap between each country and its synthetic mix" />
               <p className="small" style={{ marginBottom: 4 }}><b>{d.verdict}</b></p>
               <p className="caption">

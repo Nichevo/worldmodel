@@ -1,0 +1,132 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { researchApi, KIND_TAG, type Library, type LibraryStudy } from "@/lib/research";
+
+// The research library: every study the app's research notes cite, what it found, where in the app it is used,
+// and whether it agrees with what that place shows. The monthly OpenAlex check adds citation counts, newer free
+// copies and dead links when Settings has it on.
+const SAYS: Record<string, { word: string; cls: string }> = {
+  supports: { word: "Agrees", cls: "ok" }, mixed: { word: "Mixed", cls: "warn" }, against: { word: "Disagrees", cls: "bad" },
+};
+
+function matches(s: LibraryStudy, words: string): boolean {
+  if (!words) return true;
+  const text = [s.who, s.title, s.where, s.finding, s.numbers, s.covers, s.caveat, String(s.year),
+    ...s.used.flatMap((u) => [u.claim, ...u.places.map((p) => p.label)])].join(" ").toLowerCase();
+  return words.split(/\s+/).every((w) => text.includes(w));
+}
+
+export default function Page() {
+  return <Suspense fallback={<p className="muted">Loading…</p>}><ResearchPage /></Suspense>;
+}
+
+function ResearchPage() {
+  const params = useSearchParams();
+  const claim = params.get("claim") ?? "";
+  const [lib, setLib] = useState<Library | null>(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [area, setArea] = useState("");
+  const [kind, setKind] = useState("");
+  const [against, setAgainst] = useState(false);
+  const [freeOnly, setFreeOnly] = useState(false);
+  useEffect(() => { researchApi.library().then(setLib).catch((e) => setErr(String(e?.message ?? e))); }, []);
+
+  const kinds = useMemo(() => [...new Set((lib?.studies ?? []).map((s) => s.kind || "paper"))].sort(), [lib]);
+  const words = q.trim().toLowerCase();
+  const shown = useMemo(() => (lib?.studies ?? []).filter((s) =>
+    (!claim || s.used.some((u) => u.key === claim || u.places.some((p) => p.key === claim)))
+    && (!area || s.area === area) && (!kind || (s.kind || "paper") === kind)
+    && (!against || s.used.some((u) => u.says !== "supports"))
+    && (!freeOnly || s.free || !!s.check?.oa_url)
+    && matches(s, words)), [lib, claim, area, kind, against, freeOnly, words]);
+  const claimText = claim ? lib?.studies.flatMap((s) => s.used).find((u) => u.key === claim || u.places.some((p) => p.key === claim))?.claim : "";
+
+  if (err) return <div className="grid"><h1>Research library</h1><p className="bad">Could not load the research library: {err}</p></div>;
+  if (!lib) return <div className="grid"><h1>Research library</h1><p className="muted">Loading…</p></div>;
+  if (lib.off) return (
+    <div className="grid"><h1>Research library</h1>
+      <p className="muted">Research links are off in <a href="/settings#pressures">Settings</a>, so the library is hidden.</p></div>
+  );
+  return (
+    <div className="grid">
+      <div className="title-row">
+        <h1>Research library</h1>
+        <span className="muted small">{lib.studies.length} studies behind {lib.claims} notes in {lib.places} places in the app</span>
+      </div>
+      <p className="small ink-2" style={{ maxWidth: 820 }}>
+        Each study is a paper, book or report that a research note in the app cites, with what it found and where we use it.
+        Studies that disagree with what a page shows are kept and marked, so you can weigh both sides. Books are not peer-reviewed and say so.
+        {lib.checked ? ` Links, citation counts and free copies last checked with OpenAlex on ${lib.checked.slice(0, 10)}.` : " Citation counts appear after the first monthly link check."}
+        {lib.note ? ` ${lib.note}` : ""}
+      </p>
+      {claim && (
+        <div className="card">
+          <b>Studies for one note:</b> {claimText || claim} <a href="/research" className="small">Show all studies</a>
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <input type="search" placeholder="Find a study, author, finding or page" value={q} onChange={(e) => setQ(e.target.value)}
+          aria-label="Find a study" style={{ minWidth: 280 }} />
+        <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">
+          <option value="">All areas</option>
+          {lib.areas.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind">
+          <option value="">All kinds</option>
+          {kinds.map((k) => <option key={k} value={k}>{KIND_TAG[k] ?? k}</option>)}
+        </select>
+        <label className="small"><input type="checkbox" checked={against} onChange={(e) => setAgainst(e.target.checked)} /> Disagrees or mixed on something we show</label>
+        <label className="small"><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} /> Free to read</label>
+        <span className="muted small">{shown.length} shown</span>
+      </div>
+      {(area ? [area] : lib.areas).map((a) => {
+        const list = shown.filter((s) => s.area === a);
+        if (!list.length) return null;
+        return (
+          <div className="card" key={a}>
+            <h3>{a} <span className="muted small">{list.length}</span></h3>
+            {list.map((s) => <StudyRow key={s.id} s={s} />)}
+          </div>
+        );
+      })}
+      {!shown.length && <p className="muted">No study matches these filters.</p>}
+    </div>
+  );
+}
+
+function StudyRow({ s }: { s: LibraryStudy }) {
+  const free = s.check?.oa_url || (s.free ? s.url : null);
+  return (
+    <div id={s.id} style={{ borderTop: "1px solid var(--line, #e5e5e5)", padding: "8px 0" }}>
+      <div>
+        <b>{s.who} ({s.year})</b>, <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>
+        {s.where ? <span className="muted">, {s.where}</span> : null}
+        {s.kind && s.kind !== "paper" ? <span className="tag small" style={{ marginLeft: 6 }}>{KIND_TAG[s.kind] ?? s.kind}{s.kind === "book" ? ", not peer-reviewed" : ""}</span> : null}
+        {" "}<span className="small muted">
+          {free ? <a href={free} target="_blank" rel="noreferrer">free to read</a> : "paywalled"}
+          {s.check?.cited_by != null ? ` · cited ${s.check.cited_by.toLocaleString()} times` : ""}
+          {s.check?.broken ? <span className="bad"> · link did not open at the last check</span> : null}
+        </span>
+      </div>
+      {s.finding && <div className="small">{s.finding}</div>}
+      {s.numbers && <div className="small ink-2">Key numbers: {s.numbers}</div>}
+      {(s.covers || s.caveat) && (
+        <div className="small muted">{s.covers ? `Covers: ${s.covers}. ` : ""}{s.caveat ? `Caveat: ${s.caveat}` : ""}</div>
+      )}
+      {s.used.length > 0 && (
+        <ul className="small" style={{ margin: "4px 0 0 0", paddingLeft: 18 }}>
+          {s.used.map((u) => (
+            <li key={u.key}>
+              <span className={SAYS[u.says]?.cls}>{SAYS[u.says]?.word ?? u.says}</span>: {u.claim}{" "}
+              <span className="muted">Used on {u.places.map((p, i) => (
+                <span key={p.key}>{i ? ", " : ""}{p.href ? <a href={p.href}>{p.label}</a> : p.label}</span>))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

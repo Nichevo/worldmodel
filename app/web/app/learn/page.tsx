@@ -8,6 +8,7 @@ import { api, type Entity, type Indicator, type LearnPage, type Quiz } from "@/l
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { setTour } from "@/lib/tour";
+import ResearchNote from "@/components/ResearchNote";
 
 // Learn: draw your guess, a quiz made from the app's own figures, and guided tours round the app.
 type Tab = "guess" | "quiz" | "tours";
@@ -159,7 +160,7 @@ function QuizTab({ page, onDone }: { page: LearnPage; onDone: () => void }) {
           </>}
         </>}
         {finished && quiz!.questions.length > 0 && <>
-          <h3>{right} out of {quiz!.questions.length}</h3>
+          <h3>{right} out of {quiz!.questions.length} <ResearchNote at="page.learn.quiz" label="How most people do" /></h3>
           <button className="primary" onClick={start}>Another round</button>
         </>}
       </div>

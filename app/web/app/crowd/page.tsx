@@ -14,6 +14,7 @@ import { logHistory } from "@/lib/history";
 import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, METACULUS_HIDDEN, pct } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
 import ForecastHub from "@/components/ForecastHub";
+import ResearchNote from "@/components/ResearchNote";
 
 // Crowd forecasts: Polymarket, Metaculus and Manifold questions matched to countries and
 // indicators, the biggest moves, how the crowd did on what happened, and ViEWS conflict forecasts.
@@ -50,7 +51,7 @@ function CrowdView() {
         <span className="spacer" /><Link href="/predictions" className="small">Your predictions</Link>
         <Link href="/settings#predictions" className="small muted">Settings</Link></div>
       <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]} <ResearchNote at={tab === "pundits" ? "page.crowd.pundits" : "forecast.crowd.model"} /></p>
       {tab === "topics" && <CrowdTopics onMore={(category, country) => { setFilter({ category, country }); go("questions"); }} />}
       {tab === "questions" && <QuestionsTab key={`${filter.category}|${filter.country}`} country={filter.country} category={filter.category} />}
       {tab === "moves" && <MovesTab />}

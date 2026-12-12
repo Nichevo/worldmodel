@@ -824,7 +824,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           open: keyOpts.open, onOpen: keyOpts.onOpen,
           title: shaded ? shade.label : indicator ? `${indicator.name}, ${year}` : "Layers",
           layers: MAP_LAYERS.filter((m) => panel.layers.includes(m.letter)).map((m) => ({
-            key: m.letter, label: m.label, color: layerSwatch(m), hidden: hidden.includes(m.letter),
+            key: m.letter, id: m.id, label: m.label, color: layerSwatch(m), hidden: hidden.includes(m.letter),
             details: DETAIL_LAYERS.has(m.id) ? detailsHref(m.id) : null })),
           onLayer: keyOpts.onLayer, info: caption(hint), unitHelp: indicator && !shaded ? keyOpts.unitHelp : null,
           onSelect: keyOpts.onSelect, onCounts: keyOpts.onCounts, extra: cartoKey,

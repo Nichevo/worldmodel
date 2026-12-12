@@ -144,6 +144,7 @@ pages:
   - {href: /guide, name: Source guide, areas: [other]}
   - {href: /sources, name: Sources compared, areas: [economy, population, health]}
   - {href: /glossary, name: Glossary, areas: [other]}
+  - {href: /research, name: Research library, areas: [other]}
 
 stories:
   - {id: country-south-korea, name: "South Korea: from aid to advanced", indicators: [gdp_per_capita_constant_usd, life_expectancy, infant_mortality, tfr, urban_share, agriculture_share_gdp, manufacturing_share_gdp, exports_share_gdp, high_tech_share_exports, tertiary_enrolment, median_age, vdem_liberal]}

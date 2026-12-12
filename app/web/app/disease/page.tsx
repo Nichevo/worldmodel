@@ -8,6 +8,7 @@ import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import ResearchNote from "@/components/ResearchNote";
 import WorldMap from "@/components/WorldMap";
 import { openAsk } from "@/lib/ai";
 import {
@@ -287,7 +288,7 @@ function ForecastCard({ f, country }: { f: ForecastView; country: string }) {
   const pct = (r: number) => `${Math.round(r * 100)}%`;
   return (
     <div className="card">
-      <div className="card-head"><h3>{x.label} season forecast</h3>
+      <div className="card-head"><h3>{x.label} season forecast <ResearchNote at="forecast.disease.model" /></h3>
         <CardAsk onAsk={() => openAsk({ title: `${m.label} forecast, ${country}`, entity: country, parts: [{ key: "data", kind: "data", label: "Forecast",
           text: [`Season ${x.label}: peak ${fmt(x.peak, m)} (likely ${fmt(x.peak_lo, m)} to ${fmt(x.peak_hi, m)}) around ${x.peak_week}; usual peak ${fmt(x.normal_peak, m)}.`,
             sig ? `Other (${sig.hemisphere}) hemisphere's latest season: ${sig.ratio !== null ? pct(sig.ratio) : "unknown"} of usual.` : "",

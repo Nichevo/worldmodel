@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { GLOSSARY, glossaryGroups } from "@/lib/glossary";
+import ResearchNote from "@/components/ResearchNote";
 
 // The glossary: short notes on the terms charts use, and how to read the charts. Each
 // chart's "?" note links here when it uses one of these terms.
@@ -39,7 +40,7 @@ export default function GlossaryPage() {
               <div key={t.id} id={t.id} className={hash === t.id ? "here" : ""}>
                 <dt>{t.term}</dt>
                 <dd>{t.text}{t.see?.length ? <span className="muted"> See also: {t.see.map((s, i) => (
-                  <span key={s}>{i ? ", " : ""}<a href={`#${s}`}>{name[s] ?? s}</a></span>))}.</span> : null}</dd>
+                  <span key={s}>{i ? ", " : ""}<a href={`#${s}`}>{name[s] ?? s}</a></span>))}.</span> : null} <ResearchNote at={`term.${t.id}`} /></dd>
               </div>
             ))}
           </dl>

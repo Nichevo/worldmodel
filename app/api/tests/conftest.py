@@ -82,10 +82,14 @@ def _warehouse_put_back():
 def _no_congestion_collectors():
     """The congestion collectors (airport flights, road counts, trains) start with the app; in tests
     they would wait and then reach for the network, so they are switched off for the whole run."""
-    from worldmodel_api import airbusy, roads, trains
+    from worldmodel_api import airbusy, flightlists, flightpatterns, roads, trains
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(airbusy.COLLECTOR, "start", lambda *a, **k: None)
+        # the routes-flown collector and the route learner too: started by a test that runs the lifespan, the
+        # collector's first round left COLLECTOR.busy set while a later flight-patterns test on that worker ran
+        mp.setattr(flightlists.COLLECTOR, "start", lambda *a, **k: None)
+        mp.setattr(flightpatterns.LEARNER, "start", lambda *a, **k: None)
         mp.setattr(roads.COLLECTOR, "start", lambda *a, **k: None)
         mp.setattr(trains.TRAINS, "start", lambda *a, **k: None)
         yield

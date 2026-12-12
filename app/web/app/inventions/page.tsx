@@ -13,6 +13,7 @@ import {
   type Along, type CrowdMatch, type Dot, type FutureCard as FutureCardData, type FutureList, type InventionCard, type InventionChart,
   type InventionList, catVar, futureChartOption, futureOption, inventionChartOption, inventionsApi, startFor, timelineOption, yearText,
 } from "@/lib/inventions";
+import ResearchNote from "@/components/ResearchNote";
 
 // Inventions over time: a timeline in ten categories, a card for each invention with how it
 // spread and the changes seen around it, any measure with the inventions along it, and a list.
@@ -48,7 +49,7 @@ function InventionsView() {
   const open = (iid: string) => set({ id: iid, tab: null });
   return (
     <div className="grid sector-page">
-      <div className="title-row"><h1>Inventions</h1></div>
+      <div className="title-row"><h1>Inventions</h1> <ResearchNote at="page.inventions.main" /></div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{d ? d.inventions.length : "Over a hundred"} inventions from stone tools to large language models, in
         ten categories. Pick one to see how it spread and the changes in health, food, work and growth seen around the same time.
         {" "}{d?.caution} Coming next has the ones still expected, with the years people expect them.</p>

@@ -85,6 +85,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/guide", label: "Source guide", hint: "Every source: what we get, the columns and their units, example rows, and how its API works" },
     { href: "/sources", label: "Sources compared", hint: "Where two sources publish the same figure, how far apart they are" },
     { href: "/glossary", label: "Glossary", hint: "The terms the charts use" },
+    { href: "/research", label: "Research library", hint: "Every study the research notes cite: what it found, where the app uses it, and whether it agrees" },
     { href: "/data", label: "Data status" },
     { href: "/web-sources", label: "Web sources", hint: "Sources read from web pages or saved from your own browser: read now, check, pages to save, moved pages" },
     { href: "/console", label: "Data console", hint: "Ask the warehouse questions in SQL, read-only (switched on in Settings)" },

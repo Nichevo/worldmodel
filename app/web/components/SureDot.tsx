@@ -10,6 +10,7 @@ import { api, type SureFigure } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { MARK_NAMES, gapText, loadSureKinds, loadSureMarks, showsDot, sureOf, type SureState } from "@/lib/sure";
+import ResearchNote from "@/components/ResearchNote";
 
 export function sureTitle(s: SureState): string {
   return [s.mark && s.mark !== "one" ? MARK_NAMES[s.mark] : null, s.kind ? `Disputed kind: ${s.kind.name}` : null]
@@ -95,6 +96,7 @@ function SureCard({ fig, s, err, indicator, entity }: { fig: SureFigure | null; 
       {(fig.kind ?? s.kind) && (
         <span className="sure-line"><b>Disputed kind of number ({(fig.kind ?? s.kind)!.name.toLowerCase()}):</b> {(fig.kind ?? s.kind)!.why}</span>
       )}
+      {(fig.dispute || fig.kind || s.kind || s.mark === "disputed") && <span className="sure-line small"><ResearchNote at="page.sureness.disputed" label="Research on uncertain figures" /></span>}
       {fig.source_count > 1 && (
         <Link className="sure-line small" href={`/sources?ind=${encodeURIComponent(indicator)}&e=${encodeURIComponent(entity)}`}>
           Compare the sources over time</Link>

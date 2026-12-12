@@ -16,6 +16,7 @@ import { api, type Indicator, type IndicatorQuality, type Ranking, type Topic } 
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { KEY_COUNTRIES, WORLD } from "@/lib/topics";
+import ResearchNote from "@/components/ResearchNote";
 
 // One indicator: what it is, a map, the key countries against the world (with the
 // Forecast button), every country ranked, and where the figures come from.
@@ -79,7 +80,7 @@ export default function IndicatorPage() {
               text: `${ind.description || ""}\nUnit: ${ind.unit}. Years ${ind.first_year ?? "?"}–${ind.last_year ?? "?"}. Sources: ${ind.sources.map((x) => x.source_name ?? x.source_id).join("; ")}.` },
           ]} />
         </div>
-        <p className="ink-2" style={{ marginTop: 0 }}>{ind.description || "No description in the catalogue yet."}</p>
+        <p className="ink-2" style={{ marginTop: 0 }}>{ind.description || "No description in the catalogue yet."} <ResearchNote at={`indicator.${ind.indicator_id}`} /></p>
         <div className="ind-facts">
           <div><b>Unit</b>{ind.unit || "–"}</div>
           <div><b>Years</b>{ind.first_year ?? "–"}–{ind.last_year ?? "–"}{ind.last_year && ind.last_estimate_year && ind.last_year > ind.last_estimate_year ? ` (projections from ${ind.last_estimate_year + 1})` : ""}</div>

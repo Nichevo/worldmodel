@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { type LightsEvent, type LightsPlace, nightLights } from "@/lib/watches";
+import ResearchNote from "@/components/ResearchNote";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const pct = (v: number | null) => (v == null ? "" : `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`);
@@ -32,7 +33,7 @@ export default function NightLightsTab() {
                 <td className={p.change != null && Math.abs(p.change) >= 0.2 ? (p.change > 0 ? "check-agrees" : "check-differs") : ""}>{pct(p.change)}</td>
                 <td>{p.lit_share != null ? `${Math.round(p.lit_share * 100)}%` : ""}</td></tr>))}
             </tbody></table>) : <p className="small muted">Nothing read yet. Once a token is added, the monthly pictures are read in the background (NASA is a few weeks behind).</p>}
-        <p className="caption">Mean light in nW/cm²/sr over the place&apos;s 500 m squares, moonlight and snow removed. Add places on What changed? with &quot;Watch the map&apos;s view&quot;.</p>
+        <p className="caption">Mean light in nW/cm²/sr over the place&apos;s 500 m squares, moonlight and snow removed. Add places on What changed? with &quot;Watch the map&apos;s view&quot;. <ResearchNote at="page.sureness.lights" label="Research: lights and GDP" /></p>
       </div>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Disasters: lights before and after</h3>

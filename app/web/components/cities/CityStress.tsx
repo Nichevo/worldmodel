@@ -8,6 +8,8 @@ import { openAsk } from "@/lib/ai";
 import { api, type CityScoreRow, type CityScores } from "@/lib/api";
 import { shortUnit, stressColor } from "@/lib/cities";
 import { formatValue } from "@/lib/format";
+import WeightsCheck from "@/components/WeightsCheck";
+import ResearchNote from "@/components/ResearchNote";
 
 // Cities > City stress: our own score from traffic, cost of living, health care, crime and
 // air, set up in contract city_scores.yaml so parts can be added later. A ranked table with
@@ -99,7 +101,10 @@ export default function CityStress() {
               {!shown.length && <p className="muted small">No city matches.</p>}
             </div>
             <p className="caption">{d.how} The dot by each figure shows its place among the cities (green calm, red stressful); hover for the year.
-              To add a part, it goes in contract city_scores.yaml.</p>
+              To add a part, it goes in contract city_scores.yaml. <ResearchNote at="page.city_stress.main" /></p>
+            <WeightsCheck what="cities" missing="skip" parts={d.parts.map((p) => ({ id: p.indicator, name: p.name, weight: p.weight }))}
+              rows={d.rows.map((r) => ({ id: r.city_id, name: r.name, href: `/city/${r.city_id}`,
+                parts: Object.fromEntries(d.parts.map((p) => [p.indicator, r.parts[p.indicator]?.points ?? null])) }))} />
           </section>
           <section className="card">
             <div className="city-map"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} points={points} /></div>

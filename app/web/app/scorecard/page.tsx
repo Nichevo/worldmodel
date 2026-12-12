@@ -8,6 +8,7 @@ import Flag from "@/components/Flag";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import { entityVar } from "@/lib/look";
 import { BY_HAND, STEPS, cellText, scorecardApi, stepOf, type ScoreRow, type Scorecard } from "@/lib/scorecard";
+import ResearchNote from "@/components/ResearchNote";
 
 // The Scorecard: life in the countries you pick, measure by measure, in groups (health, health
 // care, water and sanitation, environment, work and safety). Each cell is coloured by its rank
@@ -74,7 +75,7 @@ function ScorecardPage() {
         <AskButton title={title} parts={ask} />
       </div>
       <p className="muted" style={{ marginTop: -6 }}>
-        {d.measures} measures of how people live. Colour is the rank among the countries shown; ★ marks the best (ties count for everyone).
+        {d.measures} measures of how people live. Colour is the rank among the countries shown; ★ marks the best (ties count for everyone). <ResearchNote at="page.scorecard.main" />
       </p>
       <div className="chips-row small">
         <div style={{ minWidth: 320, flex: "1 1 320px" }}>

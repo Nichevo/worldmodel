@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ResearchBlock } from "@/components/ResearchNote";
 import StoryStep from "@/components/StoryStep";
 import { api, type Indicator } from "@/lib/api";
 import { logHistory } from "@/lib/history";
@@ -41,6 +42,7 @@ export default function StoryPage() {
       {!inds ? <p className="muted">Loading…</p> : story.steps.map((s, i) => (
         <StoryStep key={i} step={s} i={i} total={story.steps.length} inds={inds} colour={story.colour} title={story.title} />
       ))}
+      {inds && <ResearchBlock at={`story.${story.id}`} />}
       <footer className="story-foot">
         <p className="caption">Figures: {story.sources} Sentences are worked out from the figures each time the story opens.</p>
         {next && next.id !== story.id && <p className="no-print">Next story: <Link href={`/stories/${next.id}`}>{next.title} →</Link></p>}
