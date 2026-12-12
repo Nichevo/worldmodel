@@ -11,6 +11,7 @@ import { LAND_USE } from "@/lib/siteOutlines";
 import { FUEL_COLOURS, OTHER_FUEL } from "@/lib/fuels";
 import { MINE_METALS } from "@/lib/mines";
 import type { MapKey, Scale } from "@/components/WorldMap";
+import ResearchNote from "@/components/ResearchNote";
 
 /** Which colour band a value falls in. */
 export const bandOf = (scale: Scale, v: number) => scale.breaks.filter((b) => v >= b).length;
@@ -106,6 +107,7 @@ export function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, set
                 <i style={{ background: l.color }} />{l.label}
               </button>
               <button className="key-more" onClick={() => setMenu(menu === l.key ? null : l.key)} aria-label={`More for ${l.label}`} aria-expanded={menu === l.key}>⋯</button>
+              {l.id && <ResearchNote at={`layer.${l.id}`} label="Research" />}
             </span>
           ))}
           {(() => { const l = k.layers.find((x) => x.key === menu); if (!l) return null; return (

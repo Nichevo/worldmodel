@@ -395,7 +395,8 @@ export type Settings = {
   epr_fetch: boolean; // ETH Ethnic Power Relations: groups shut out of power
   pressures_from: number; // first year scored
   pressures_in_forecast: "better" | "all" | "none"; // pressures as inputs to the fighting forecast
-  research_links: boolean; // "Research" links beside forecast inputs, pressures and conditions
+  research_links: boolean; // "Research" notes across the app and the research library
+  research_check: boolean; // monthly OpenAlex check of the studies (citations, free copies, dead links)
   calls_teams: boolean; // team calls: one best guess per question from the voices with the best records
   calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
   event_forecasts_live: boolean; // read fires and quakes daily for the fire and aftershock forecasts

@@ -11,6 +11,7 @@ import { openAsk } from "@/lib/ai";
 import { useSavePicture } from "@/lib/cards";
 import { type Arcs, type Clock, type DebtCycle, type ShortCycle, type Stages, STAGE_COLOR, arcsOption, cyclesApi, debtOption, shortOption } from "@/lib/cycles";
 import { entityVar } from "@/lib/look";
+import ResearchNote from "@/components/ResearchNote";
 
 // Long history > Big cycles: rise and decline, stage over time, the long-term debt cycle and
 // the short-term cycle clock. Copies of Ray Dalio's ideas rebuilt from free data.
@@ -54,7 +55,7 @@ function RiseAndDecline() {
   const toggle = (e: string) => setShown(shown.includes(e) ? shown.filter((x) => x !== e) : [...shown, e]);
   return (
     <div className="card">
-      <div className="card-head"><h3>Rise and decline: each power&apos;s strength over 500 years</h3>
+      <div className="card-head"><h3>Rise and decline: each power&apos;s strength over 500 years <ResearchNote at="page.long.cycles" /></h3>
         <CardAsk onAsk={() => ask(title, note, ["owid_longrun", "crisis_history"])} />
         <button className="link small" onClick={() => save(title, note, ["owid_longrun", "crisis_history"], "rise-and-decline")}>Save picture</button></div>
       {!d ? <p className="muted">Working it out…</p> : !d.lines.length ? <p className="muted">No long-run figures loaded yet (run .\refresh.bat).</p> : <>
@@ -86,7 +87,7 @@ function StageOverTime() {
     { key: "data", kind: "data", label: "Stage by decade", text: d.countries.map((c) => `${c.name}: ${c.cells.map((x) => `${x.year} ${x.stage ?? "–"}`).join(", ")}`).join("\n") }] });
   return (
     <div className="card">
-      <div className="card-head"><h3>Stage over time, decade by decade</h3><CardAsk onAsk={ask} /></div>
+      <div className="card-head"><h3>Stage over time, decade by decade <ResearchNote at="page.long.stages" /></h3><CardAsk onAsk={ask} /></div>
       <div className="ep-scroll"><div className="stage-grid" style={{ gridTemplateColumns: `minmax(96px, 160px) repeat(${d.years.length}, minmax(34px, 1fr))` }}>
         <span />{d.years.map((y) => <span key={y} className="small muted stage-year">{y}</span>)}
         {d.countries.map((c) => [
@@ -126,7 +127,7 @@ export function LongDebtCycle({ start, fixed, name }: { start: string; fixed?: b
   const note = d?.how ?? "";
   return (
     <div className="card" id={fixed ? "debt-cycle" : undefined}>
-      <div className="card-head"><h3>{title}</h3>
+      <div className="card-head"><h3>{title} <ResearchNote at="page.long.debt_cycle" /></h3>
         <CardAsk onAsk={() => ask(title, note, ["imf_gdd", "imf_weo", "crisis_history"], ent)} />
         <button className="link small" onClick={() => save(title, note, ["imf_gdd", "imf_weo", "crisis_history"], "debt-cycle", ent)}>Save picture</button>
         {fixed && <Link className="small" href="/long?tab=bigcycles">More</Link>}</div>
@@ -154,7 +155,7 @@ function CycleClock() {
     { key: "data", kind: "data", label: "Phases", text: d.countries.map((c) => `${c.name}: ${c.phase ?? "not placed"}. ${c.reasons.join(" ")}`).join("\n") }] });
   return (
     <div className="card">
-      <div className="card-head"><h3>Short-term debt cycle: where each country is now</h3><CardAsk onAsk={ask} /></div>
+      <div className="card-head"><h3>Short-term debt cycle: where each country is now <ResearchNote at="page.long.short_cycle" /></h3><CardAsk onAsk={ask} /></div>
       <div className="clock-wrap">
         <ClockFace clock={d} />
         <div className="small clock-list">
@@ -239,7 +240,7 @@ export function DebtCycleCard({ entity, name }: { entity: string; name: string }
       <LongDebtCycle start={entity} fixed name={name} />
       {me && me.phase && (
         <div className="card">
-          <div className="card-head"><h3>Short-term debt cycle: {me.phase.toLowerCase()}</h3>
+          <div className="card-head"><h3>Short-term debt cycle: {me.phase.toLowerCase()} <ResearchNote at="page.long.short_cycle" /></h3>
             <CardAsk onAsk={() => openAsk({ title: `${name}: short-term debt cycle`, entity, parts: [
               { key: "data", kind: "data", label: "Phase and reasons", text: `${me.phase}. ${me.reasons.join(" ")}` },
               { key: "description", kind: "description", label: "How it is placed", text: c!.how }] })} /></div>

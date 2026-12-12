@@ -177,7 +177,7 @@ type Props = {
 export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
 
 // A layer on the map as the key lists it (key: the layer's letter on the map page).
-export type MapKeyLayer = { key: string; label: string; color: string; hidden: boolean; details?: string | null };
+export type MapKeyLayer = { key: string; id?: string; label: string; color: string; hidden: boolean; details?: string | null };
 export type MapKey = {
   open: boolean;
   onOpen: (open: boolean) => void;

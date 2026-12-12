@@ -18,6 +18,7 @@ import { api, type SectorCard, type SectorList, type SectorsByCountry } from "@/
 import { openAsk } from "@/lib/ai";
 import { amount, chapterBars, money, yearLines } from "@/lib/sectors";
 import { saveSettings, useSettings } from "@/lib/settings";
+import ResearchNote from "@/components/ResearchNote";
 
 // One industry across the globe, stage by stage; or one country's trade by sector.
 
@@ -237,7 +238,7 @@ function SectorsPage() {
   if (!list) return <p className="muted">Loading…</p>;
   return (
     <div className="grid sector-page">
-      <div className="title-row"><h1>Sectors</h1> <Help note="sectors" /></div>
+      <div className="title-row"><h1>Sectors</h1> <Help note="sectors" /> <ResearchNote at="page.sectors.resources" label="Research: the resource curse" /></div>
       <div className="seg" role="tablist">
         {TABS.map(([t, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>

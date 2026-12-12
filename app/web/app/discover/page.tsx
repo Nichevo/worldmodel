@@ -7,6 +7,7 @@ import FindCard, { KIND_LABEL } from "@/components/FindCard";
 import { api, type DiscoverFeed, type DiscoverTab, type Find } from "@/lib/api";
 import { toast } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
+import ResearchNote from "@/components/ResearchNote";
 
 // Discover: interesting things the app finds in its own figures after each refresh (records,
 // big movers, turning points, overtakes, outliers, sources that disagree, forecast changes,
@@ -80,7 +81,7 @@ function DiscoverPage() {
         <p className="ink-2" style={{ marginTop: 0 }}>
           Things the app noticed in its own figures after the last refresh: records, big moves, turning points, overtakes and more, each with
           the numbers behind it. Mark what is <b>Interesting</b> or <b>Not interesting</b> and the feed learns what you like.
-          {feed && feed.new_count > 0 && <> <b>{feed.new_count} new</b> since your last visit.</>}
+          {feed && feed.new_count > 0 && <> <b>{feed.new_count} new</b> since your last visit.</>} <ResearchNote at="page.discover.main" label="Research: finds that may be luck" />
         </p>
       </div>
       <div className="chips-row small">

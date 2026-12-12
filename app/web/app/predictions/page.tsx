@@ -26,6 +26,7 @@ import {
 } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
 import ForecastHub from "@/components/ForecastHub";
+import ResearchNote from "@/components/ResearchNote";
 
 // Predictions: every call in one place. Coming up (open calls by when they are due, on one card with a
 // grade from the record), Look back (what we thought against what happened, with reasons and lessons),
@@ -240,7 +241,8 @@ function BaseTab() {
   return (
     <>
       <div className="seg small">{(["preset", "event", "rule"] as const).map((m) => <button key={m} className={own === m ? "on" : ""} onClick={() => mode(m)}>
-        {m === "preset" ? "Ready-made" : m === "event" ? "An event" : "A rule on an indicator"}</button>)}</div>
+        {m === "preset" ? "Ready-made" : m === "event" ? "An event" : "A rule on an indicator"}</button>)}{" "}
+        <ResearchNote at="page.outlook.base_rates" label="Why start from base rates" /></div>
       <div className="card ratio-form">
         {own === "preset" && <label style={{ gridColumn: "1 / -1" }}>How often…<select value={String(q.preset)} onChange={(e) => set("preset", e.target.value)}>
           {presets.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>}

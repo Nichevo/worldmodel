@@ -12,6 +12,7 @@ import { api, type Indicator, type Topic } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 import { latestTable } from "@/lib/ai";
 import { KEY_COUNTRIES, WORLD } from "@/lib/topics";
+import ResearchNote from "@/components/ResearchNote";
 
 // A topic: its introduction, a map of one of its indicators, and a chart of each
 // indicator for the key countries against the world, each linked to its own page.
@@ -50,7 +51,7 @@ export default function TopicPage() {
             ];
           }} />
         </div>
-        <p className="ink-2" style={{ marginTop: 0, maxWidth: 820 }}>{topic.intro}</p>
+        <p className="ink-2" style={{ marginTop: 0, maxWidth: 820 }}>{topic.intro} <ResearchNote at={`topic.${topic.id}`} /></p>
         {topic.missing.length > 0 && (
           <p className="small warn-note">
             Not loaded yet: {topic.missing.map((m) => inds.get(m)?.name ?? m).join(", ")}.

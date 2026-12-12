@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import IndicatorSelect from "@/components/IndicatorSelect";
+import ResearchNote from "@/components/ResearchNote";
 import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable, type SignalsSummary } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 
@@ -20,6 +21,13 @@ const FAMILIES: [Family, string][] = [
   ["weekly", "Other diseases"], ["quake", "Big quakes"], ["crisis", "CrisisWatch"], ["crop", "Crop health"], ["port", "Port traffic"],
   ["downturn", "Shrinking economies"], ["nzcast", "NZ visitors and trade"], ["live", "Running record"], ["signals", "Warning signs"],
 ];
+// The research note on whether each kind of forecast can be done well (contract catalogues/research.yaml).
+const RESEARCH: Record<string, string> = {
+  disease: "forecast.disease.model", stat: "forecast.stat.model", monthly: "forecast.stat.model", nowcast: "forecast.nowcast.model",
+  recession: "forecast.recession.model", fighting: "forecast.fighting.last", fighting_start: "forecast.fighting_start.past",
+  coup: "forecast.coup.recent", aftershock: "forecast.aftershock.model", price: "forecast.price.model", market: "forecast.price.model",
+  crowd: "forecast.crowd.model", quake: "forecast.quake.q3", crisis: "forecast.crisis.det", downturn: "forecast.downturn.g",
+};
 const ODDS = ["recession", "fighting_start", "coup", "aftershock", "policy", "quake", "crisis", "downturn"];
 // Back-tests kept as one table per measure (a picker above the table), not one table for the family.
 const PER_MEASURE = ["disease", "price", "monthly", "policy", "market", "weekly", "crop", "nzcast"];
@@ -252,7 +260,8 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
   return (
     <>
       <section className="card">
-        <h3>{t.label}{live ? ": forecasts saved after each refresh" : ": made again from the past"}</h3>
+        <h3>{t.label}{live ? ": forecasts saved after each refresh" : ": made again from the past"}{" "}
+          {RESEARCH[fam] && <ResearchNote at={RESEARCH[fam]} label="Research" />} <ResearchNote at="page.predictions.scores" label="How scores work" /></h3>
         <p className="small ink-2" style={{ marginTop: 0 }}>
           {live ? `${t.n} scored${t.waiting ? `, ${t.waiting} waiting for their figures` : ""}${t.first ? `; saved since ${t.first.slice(0, 10)}` : ""}.`
             : fam === "disease" ? `Forecasts made after every week of the last ${t.years} years (${span}), each from the weeks before it only.`

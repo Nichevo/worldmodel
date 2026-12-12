@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { get } from "@/lib/api";
+import ResearchNote from "@/components/ResearchNote";
 
 // Space > Earth orbit: how close orbit is to a debris chain reaction (Kessler syndrome).
 // Four plain signals, then objects by height, objects in orbit over time with the big breakups,
@@ -165,7 +166,7 @@ export default function OrbitView() {
             <Shelf cat={cat} />
           </section>
           <section className="card" style={{ flex: "2 1 300px", minWidth: 0 }}>
-            <h3 style={{ marginTop: 0 }}>Why height matters</h3>
+            <h3 style={{ marginTop: 0 }}>Why height matters <ResearchNote at="page.space.orbit" /></h3>
             <ol className="small" style={{ paddingLeft: 18, display: "grid", gap: 8 }}>
               <li><b>One hit.</b> Objects meet at up to about 15 km a second. Even a 1 cm piece can wreck a satellite.</li>
               <li><b>Hundreds of pieces.</b> The 2009 crash of Iridium 33 and Cosmos 2251 made over 2,000 tracked pieces.</li>

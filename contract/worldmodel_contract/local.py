@@ -108,7 +108,8 @@ SETTINGS: dict[str, object] = {
     "epr_fetch": True,               # Ethnic Power Relations (groups shut out of power): off leaves that condition out
     "pressures_from": 1989,          # first year of drought and heat kept (each earlier year is about 40 MB)
     "pressures_in_forecast": "better",  # better: only pressures that make the fighting forecast's back-test better; all; none (show only)
-    "research_links": True,          # "Research" links beside forecast inputs, pressures and conditions (off: none shown)
+    "research_links": True,          # "Research" notes on forecasts, scores, cycles, map keys, stories and the research library (off: none shown)
+    "research_check": True,          # monthly OpenAlex check of the studies: citation counts, newer free copies, broken links (off: typed-in links only)
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)
     "map_hospital_beds": 200,        # the Hospitals map layer shows hospitals with at least this many beds
     "map_quake_min": 4.5,            # the Earthquakes map layer shows quakes of at least this magnitude (3 only around New Zealand)

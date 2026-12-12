@@ -6,6 +6,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Flag from "@/components/Flag";
 import { partValue, stressColour, stressWorld, type StressWorld } from "@/lib/stress";
 import { mapLayersHref } from "@/lib/workspace";
+import WeightsCheck from "@/components/WeightsCheck";
+import ResearchNote from "@/components/ResearchNote";
 
 // Every country's stress now, worst first: the score, each part, the week's change, and the
 // flag where three or more parts jumped this week.
@@ -30,7 +32,7 @@ function StressPage() {
       <p className="muted" style={{ maxWidth: "70ch" }}>A 0 to 10 score for each country from things this app already gathers: deaths in fighting, protests and riots,
         internet outages, travel advice, news volume against its usual week, and CrisisWatch. Each part is shown on its own 0-10 scale; the
         score is their mean (weights in contract stress_now.yaml). <b>Jumping together</b> marks countries where {d?.together ?? 3} or more parts got
-        clearly worse this week. A signal to look closer, not a forecast. <Link href={mapLayersHref("Å")}>On the map</Link></p>
+        clearly worse this week. A signal to look closer, not a forecast. <Link href={mapLayersHref("Å")}>On the map</Link> <ResearchNote at="page.stress.main" /></p>
       {err && <p>Could not read the scores: is the app's server running?</p>}
       {!d && !err && <p className="muted">Working it out…</p>}
       {d && <>
@@ -59,6 +61,9 @@ function StressPage() {
               </tr>))}</tbody>
           </table>
         </div>
+        <WeightsCheck what="countries" missing="zero" parts={d.parts.map((p) => ({ id: p.id, name: p.name, weight: p.weight }))}
+          rows={d.countries.map((r) => ({ id: r.entity_id, name: r.name, href: `/entity/${r.entity_id}`,
+            parts: Object.fromEntries(d.parts.map((p) => [p.id, r.parts[p.id]?.score ?? null])) }))} />
       </>}
     </div>
   );

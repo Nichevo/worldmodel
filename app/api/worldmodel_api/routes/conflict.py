@@ -341,3 +341,17 @@ def research_studies():
     from worldmodel_contract import research as R
 
     return {"studies": [{"id": k, **v} for k, v in sorted(R.studies().items(), key=lambda kv: (-int(kv[1].get("year") or 0), kv[0]))]}
+
+
+@api.get("/research/library")
+def research_library():
+    """The research library page: every study with what it found, the claims and places in the app that use it, and
+    the monthly link check (citations, newer free copies, dead links) when Settings has it on."""
+    from worldmodel_api import research, research_check
+
+    s = userdata.settings()
+    if not s.get("research_links", True):
+        return {"studies": [], "areas": [], "claims": 0, "places": 0, "checked": None, "off": True}
+    research_check.start_if_due(bool(s.get("research_check", True)))
+    k = research_check.kept()
+    return {**research.library(k), "note": (k or {}).get("note"), "off": False}

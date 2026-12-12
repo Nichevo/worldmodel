@@ -110,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pressures_from: 1989,
   pressures_in_forecast: "better",
   research_links: true,
+  research_check: true,
   calls_teams: true,
   calls_hide_weak: true,
   event_forecasts_live: true,

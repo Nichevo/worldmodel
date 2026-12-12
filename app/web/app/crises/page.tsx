@@ -13,6 +13,7 @@ import { useEntityNames } from "@/lib/flags";
 import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
 import { useKeys } from "@/components/PageLook";
+import ResearchNote from "@/components/ResearchNote";
 
 // Two centuries of financial crises (Reinhart and Rogoff): the waves (share of countries in
 // crisis each year) and one strip per country with its crisis spells, on the same years.
@@ -98,7 +99,7 @@ function CrisesPage() {
     <div className="grid">
       <div className="title-row">
         <h1>Financial crises</h1>
-        <span className="muted small">Banking crises, defaults, currency crashes and runaway inflation since {y0}</span>
+        <span className="muted small">Banking crises, defaults, currency crashes and runaway inflation since {y0} <ResearchNote at="page.crises.main" /></span>
       </div>
       <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <div className="seg" style={{ flexWrap: "wrap" }}>
