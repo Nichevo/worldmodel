@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
-import { stressColour, stressWorld, type StressWorld } from "@/lib/stress";
+import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
 import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
 import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
 import { CartoPick } from "@/components/CartogramLayer";
@@ -163,10 +163,15 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       : [];
     if (on("Å") && stressW) {
       const taken = new Set(outlines.map((o) => o.entity));
+      const by = st.stress_map_by || "score";
       for (const r of stressW.countries) {
-        if (r.score < 2 || taken.has(r.entity_id)) continue;
-        outlines.push({ entity: r.entity_id, color: stressColour(r.score),
-          label: `Stress now: <b>${r.score.toFixed(1)}</b> of 10 (#${r.rank}), ${r.week_change > 0 ? "+" : ""}${r.week_change.toFixed(1)} on a week before${r.together ? `<br/><b>${r.jumping.length} parts jumping together</b>: ${esc(r.jumping.join(", "))}` : ""}` });
+        const mv = stressMapValue(r, by, stressW);
+        if (!mv || mv.value < 2 || taken.has(r.entity_id)) continue;
+        const bar = stressW.groups.map((g) => `<span style="display:inline-block;height:8px;width:${(r.groups[g.id] ?? 0) * 12}px;background:${GROUP_COLOUR[g.id] ?? "#999"}"></span>`).join("");
+        const top = Object.entries(r.parts).filter(([, c]) => (c.points ?? 0) > 0).sort((a, b) => (b[1].points ?? 0) - (a[1].points ?? 0)).slice(0, 3)
+          .map(([id, c]) => `${esc(stressW.parts.find((p) => p.id === id)?.name ?? id)}: ${esc(c.shown)}`).join("<br/>");
+        outlines.push({ entity: r.entity_id, color: stressColour(mv.value),
+          label: `${by === "score" ? "" : `${esc(mv.label)}: <b>${mv.value.toFixed(1)}</b> of 10<br/>`}Stress now: <b>${r.score.toFixed(1)}</b> of 10 (#${r.rank}), ${r.week_change > 0 ? "+" : ""}${r.week_change.toFixed(1)} on a week before<br/>${bar}<br/>${top}${r.together ? `<br/><b>${r.jumping.length} parts jumping together</b>: ${esc(r.jumping.join(", "))}` : ""}<br/><a href="/stress?pick=${r.entity_id}">Where the score comes from</a>` });
       }
     }
     const advBy = st.advisories_map_by ?? "nz";
@@ -235,7 +240,9 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         { label: "alert", color: cssVar(CW_OUTLINE.risk_alert), shape: "outline" }, { label: "better", color: cssVar(CW_OUTLINE.improved), shape: "outline" });
     }
     if (on("Å") && stressW) {
-      legend.push({ label: "Stress now 7+", color: stressColour(7), shape: "outline" }, { label: "4 to 7", color: stressColour(4), shape: "outline" },
+      const by = st.stress_map_by || "score";
+      const what = by === "score" ? "Stress now" : (stressW.groups.find((g) => g.id === by)?.name ?? stressW.parts.find((p) => p.id === by)?.name ?? "Stress now");
+      legend.push({ label: `${what} 7+`, color: stressColour(7), shape: "outline" }, { label: "4 to 7", color: stressColour(4), shape: "outline" },
         { label: "2 to 4", color: stressColour(2), shape: "outline" });
     }
     if (on("Á") && adv) {
@@ -353,7 +360,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: allies?.areas ?? world, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [allies, month, cw, adv, stressW, st.advisories_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {

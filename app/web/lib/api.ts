@@ -395,6 +395,7 @@ export type Settings = {
   epr_fetch: boolean; // ETH Ethnic Power Relations: groups shut out of power
   pressures_from: number; // first year scored
   pressures_in_forecast: "better" | "all" | "none"; // pressures as inputs to the fighting forecast
+  stress_parts: "all" | "original"; // Stress now: all 20 parts, or the original six
   research_links: boolean; // "Research" notes across the app and the research library
   research_check: boolean; // monthly OpenAlex check of the studies (citations, free copies, dead links)
   calls_teams: boolean; // team calls: one best guess per question from the voices with the best records
@@ -511,6 +512,7 @@ export type Settings = {
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ
   advisories_on: boolean; // read the NZ/AU/UK/US travel advisory registers daily
   advisories_map_by: "nz" | "au" | "gb" | "us" | "strictest"; // whose level colours the map layer
+  stress_map_by: string; // the Stress now map layer: "score", a group id or a part id
   live_ships: boolean; // the map's Ships now layer
   ships_collect: boolean; // keep an aisstream connection open and save ships (var/live/ships)
   ships_area: "pacific" | "world"; // where ships are collected
@@ -1863,6 +1865,8 @@ export type ScoreTable = {
   /** Fighting: the pressures tried as inputs, the ones kept (only if the test months went better) and the misses. */
   pressures?: { mode: string; kept: { id: string; label: string; weight: number; research: string }[]; tried: string[];
     miss_without: number | null; miss_with: number | null; test_months: number };
+  /** Protest wave and currency crash: whether the back-test beats the base rate (only then are calls saved). */
+  gate?: { better: boolean; brier?: number; brier_base?: number; n: number; note?: string };
 };
 export type LiveScores = {
   saved: number; first: string | null; added: number; keeping: boolean;

@@ -1,58 +1,236 @@
 # Country stress now: a 0 to 10 score per country, worked out daily from things this app already
 # gathers (the API's stress.py). Each part becomes 0 to 10 on its own scale below; the score is the
-# weighted mean of the parts (a part with no figure counts as 0, since every source covers every
-# country it lists). Change a weight to change the score; set it to 0 to leave a part out.
+# weighted mean of the parts, so each part adds (its 0-10 score x its weight / the total weight)
+# points and the points add up to the score.
+#
+# A count or rating with nothing recorded counts as 0 (quiet is real). A measured pressure
+# (missing: skip) with no figure for a country is left out of that country's mean and marked.
 #
 # "Jumping together": a part jumps when this week is clearly worse than the four weeks before
-# (see `jump` under each part). A country with `together` or more parts jumping in the same
-# week is flagged, as worldmonitor's "signals converging" idea.
+# (see `jump` under each part), a rating was raised, or a pressure crossed "high" this month.
+# A country with `together` or more parts jumping in the same week is flagged.
 #
-# scale: log   value v becomes 10 * log10(1 + v) / log10(1 + cap), at most 10
-# scale: steps value looked up in `steps` (CrisisWatch rating, advice level)
+# scale: log       value v becomes 10 * log10(1 + v) / log10(1 + cap), at most 10
+# scale: steps     value looked up in `steps` (CrisisWatch rating, advice level)
+# scale: pressure  the "unusual for this country" score of What comes before fighting (0 usual, 4 far
+#                  above usual; contract pressures.py) times 2.5; below usual counts as 0
+#
+# group: one of `groups`, for the split bar, the group columns and the map.
+# source / window: shown beside each part so every figure says where it is from and up to when.
+# research: the place key of its research note (catalogues/research.yaml).
+# history: false for parts the app has no past of (travel advice, news, attention), which the
+# Past view (monthly scores back to `past_from`) leaves out and says so.
 
 window_days: 30      # the parts look at the last 30 days (CrisisWatch: the latest month)
 together: 3
+past_from: 2018      # the Past view's first year (ACLED's protests start about then)
+building_up: {high_pressures: 3, max_deaths3: 25}   # the "building up" view: 3+ pressures high, under 25 deaths in 3 months
+
+groups:
+  - {id: violence, name: Violence}
+  - {id: unrest, name: Unrest and politics}
+  - {id: money, name: Food and money}
+  - {id: nature, name: Weather and nature}
+  - {id: people, name: People and attention}
 
 parts:
+  # ---------------------------------------------------------------- violence
   - id: fighting
     name: Deaths in fighting
+    group: violence
     about: Deaths in battles, bombings and killings of civilians in the last 30 days (the larger of UCDP's and ACLED's counts).
-    weight: 1
+    source: UCDP (GED + Candidate) and ACLED, the larger of the two
+    weight: 3
     scale: log
     cap: 3000
     jump: {ratio: 1.5, min: 10}        # this week at least 1.5 times the weekly average before, and 10 or more
+    research: condition.recent_fighting
+  - id: next_door
+    name: Fighting next door
+    group: violence
+    about: Deaths in fighting over the last 3 months in countries touching it (or within 200 km), against its usual.
+    source: UCDP and ACLED, neighbours from Natural Earth borders
+    weight: 1
+    scale: pressure
+    pressure: next_door
+    research: pressure.next_door
+  - id: coups
+    name: Coups
+    group: violence
+    about: A coup or attempt in the country in the last 12 months, or next door in the last 6.
+    source: Powell and Thyne coups list
+    weight: 1
+    scale: pressure
+    pressure: coups
+    research: pressure.coups
+  # ---------------------------------------------------------------- unrest and politics
   - id: unrest
     name: Protests and riots
+    group: unrest
     about: Protests and riots ACLED recorded in the last 30 days.
+    source: ACLED
     weight: 1
     scale: log
     cap: 600
     jump: {ratio: 1.5, min: 10}
+    research: pressure.protests
   - id: outages
     name: Internet outages
+    group: unrest
     about: Internet outages (IODA, KeepItOn) that began in the last 30 days.
+    source: IODA, KeepItOn
     weight: 1
     scale: log
     cap: 6
     jump: {ratio: 2, min: 1}
+  - id: elections
+    name: Elections
+    group: unrest
+    about: A national vote this month or in the 2 months before.
+    source: the app's elections list
+    weight: 1
+    scale: pressure
+    pressure: elections
+    research: pressure.elections
+  - id: crisiswatch
+    name: CrisisWatch
+    group: unrest
+    about: Crisis Group's latest monthly rating (deteriorated or alert 10, unchanged 5, improved 3, not listed 0).
+    source: International Crisis Group CrisisWatch
+    weight: 2
+    scale: steps
+    steps: {deteriorated: 10, risk_alert: 10, unchanged: 5, improved: 3, resolution_opportunity: 2}
+    jump: {rating: [deteriorated, risk_alert]}
+    research: forecast.crisis.det
   - id: advisories
     name: Travel advice
+    group: unrest
     about: The strictest of New Zealand's, Australia's, the UK's and the US's travel advice (1 normal to 4 do not travel).
-    weight: 1
+    source: NZ SafeTravel, Smartraveller, UK FCDO, US State Department
+    weight: 2
     scale: steps
     steps: {0: 0, 1: 0, 2: 3.3, 3: 6.7, 4: 10}
     jump: {raised: true}               # any register raised its level this week
+    history: false
+  # ---------------------------------------------------------------- food and money
+  - id: staple_prices
+    name: Staple food prices
+    group: money
+    about: Change over 12 months in local market prices of staples, against the country's usual.
+    source: WFP market prices
+    weight: 1
+    scale: pressure
+    pressure: staple_prices
+    missing: skip
+    research: pressure.staple_prices
+  - id: inflation_fx
+    name: Inflation and currency
+    group: money
+    about: Consumer price rises, or the currency's fall against the US dollar over 12 months, whichever is further above usual.
+    source: monthly consumer prices and exchange rates
+    weight: 1
+    scale: pressure
+    pressure: inflation_fx
+    missing: skip
+    research: pressure.inflation_fx
+  - id: fuel
+    name: Fuel prices
+    group: money
+    about: Change over 12 months in local fuel prices where known, else the world energy price index.
+    source: WFP fuel prices, World Bank Pink Sheet energy index
+    weight: 1
+    scale: pressure
+    pressure: fuel
+    missing: skip
+    research: pressure.fuel
+  - id: export_prices
+    name: Export price crash
+    group: money
+    about: Fall over 12 months in the prices of what the country sells abroad.
+    source: World Bank Pink Sheet prices weighted by BACI exports
+    weight: 1
+    scale: pressure
+    pressure: export_prices
+    missing: skip
+    research: pressure.export_prices
+  - id: recession
+    name: Recession
+    group: money
+    about: Last year's growth below the country's usual growth (yearly).
+    source: GDP growth (World Bank, IMF)
+    weight: 1
+    scale: pressure
+    pressure: recession
+    missing: skip
+    research: pressure.recession
+  # ---------------------------------------------------------------- weather and nature
+  - id: drought
+    name: Drought
+    group: nature
+    about: Rain against evaporation over 3 months on farmland (SPEI-3); below -1 is drought.
+    source: Copernicus ERA5 (SPEIbase when not set up)
+    weight: 1
+    scale: pressure
+    pressure: drought
+    missing: skip
+    research: pressure.drought
+  - id: heat
+    name: Heat
+    group: nature
+    about: Temperature against the usual for that month (1991-2020) over the country's land.
+    source: Copernicus ERA5
+    weight: 1
+    scale: pressure
+    pressure: heat
+    missing: skip
+    research: pressure.heat
+  - id: floods
+    name: Floods and storms
+    group: nature
+    about: A flood or storm that month (big when it killed 100 or more).
+    source: EM-DAT, GDACS orange and red alerts
+    weight: 1
+    scale: pressure
+    pressure: floods
+    research: pressure.floods
+  - id: quakes
+    name: Earthquakes
+    group: nature
+    about: An earthquake of magnitude 6 or more in or near the country that month.
+    source: USGS
+    weight: 1
+    scale: pressure
+    pressure: quakes
+    research: pressure.quakes
+  # ---------------------------------------------------------------- people and attention
+  - id: refugees
+    name: Refugees arriving
+    group: people
+    about: Rise in refugees hosted over the last year, per 1,000 people (yearly).
+    source: UNHCR
+    weight: 1
+    scale: pressure
+    pressure: refugees
+    missing: skip
+    research: pressure.refugees
   - id: news
     name: News volume
+    group: people
     about: News items naming the country in the last 7 days against its usual week (Wikipedia Current events, feeds, GDELT spikes).
+    source: Wikipedia Current events, news feeds, GDELT
     weight: 1
     scale: log
     cap: 4                             # 4 times the usual week or more is 10 (the value is the ratio less 1)
     jump: {ratio: 2, min: 3}
-  - id: crisiswatch
-    name: CrisisWatch
-    about: Crisis Group's latest monthly rating (deteriorated or alert 10, unchanged 5, improved 3, not listed 0).
+    history: false
+  - id: attention
+    name: Wikipedia attention
+    group: people
+    about: Readers of the country's Wikipedia article over the last 7 days against its usual (the 28 days before), where 500 or more read it a day.
+    source: Wikimedia page views (Settings > Wikipedia attention)
     weight: 1
-    scale: steps
-    steps: {deteriorated: 10, risk_alert: 10, unchanged: 5, improved: 3, resolution_opportunity: 2}
-    jump: {rating: [deteriorated, risk_alert]}
+    scale: log
+    cap: 4                             # the value is the ratio less 1, as for news
+    min_views: 500
+    jump: {ratio: 2}
+    history: false

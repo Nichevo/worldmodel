@@ -61,8 +61,6 @@ import { DebtCycleCard } from "@/components/cycles/BigCycles";
 import Flag from "@/components/Flag";
 import LatestOn from "@/components/LatestOn";
 import EntityComingUp from "@/components/calls/EntityComingUp";
-import TroubleStory from "@/components/outlook/TroubleStory";
-import PressuresCard from "@/components/wars/PressuresCard";
 import Timeline from "@/components/Timeline";
 import Pyramid from "@/components/Pyramid";
 import HeadlineTile from "@/components/HeadlineTile";
@@ -194,12 +192,10 @@ export default function EntityPage() {
     { key: "nature", title: "Nature", section: "climate", on: !isGroup, el: <NatureCard entity={e} name={nm} /> },
     { key: "voting", title: "UN voting", section: "world", on: !isGroup, el: <VotingCard entity={e} name={nm} /> },
     { key: "between", title: "Between countries", section: "world", on: !isGroup || e === "eu", el: <BetweenCard entity={e} name={nm} /> },
-    { key: "stress", title: "Stress now", section: "world", on: !isGroup, el: <StressCard entity={e} name={nm} /> },
+    { key: "stress", title: "Trouble here: now, building up, ahead, past", section: "world", on: !isGroup, el: <StressCard entity={e} name={nm} /> },
     { key: "whatif", title: "Trade through chokepoints", section: "world", on: !isGroup, el: <WhatIfCountry entity={e} name={nm} /> },
     { key: "advisories", title: "Travel advice", section: "world", on: !isGroup, el: <AdvisoriesCard entity={e} name={nm} /> },
     { key: "crisiswatch", title: "CrisisWatch", section: "world", on: !isGroup, el: <CrisisWatchCard entity={e} name={nm} /> },
-    { key: "trouble", title: "Trouble, then and now", section: "world", on: entity.type === "country", el: <TroubleStory entity={e} name={nm} /> },
-    { key: "pressures", title: "Pressures and fighting", section: "world", on: entity.type === "country" && settings.pressures_on !== false, el: <PressuresCard entity={e} name={nm} /> },
     { key: "fighting", title: "Fighting, unrest and outages", section: "world", on: !isGroup, el: <FightingCard entity={e} name={nm} /> },
     { key: "military", title: "Military strength and arms", section: "world", on: !isGroup, el: <MilitaryCard entity={e} name={nm} /> },
     { key: "attention", title: "Wikipedia attention", section: "world", on: !isGroup, el: <AttentionCard entity={e} name={nm} /> },
