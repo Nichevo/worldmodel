@@ -586,7 +586,9 @@ class SPEIBase(Connector):
 
 # ============================================================================= WFP market prices (HDX)
 HDX = "https://data.humdata.org/api/3/action/"
-WFP_SEARCH = HDX + "package_search?q=name:wfp-food-prices-for-*&rows=500&fl=name,title,groups,resources,metadata_modified"
+# No fl= field list: with one, CKAN answers from its search index, where groups are bare names and
+# resources are left out, instead of the full records read below.
+WFP_SEARCH = HDX + "package_search?q=name:wfp-food-prices-for-*&rows=500"
 STAPLE_CATEGORIES = ("cereals and tubers", "pulses and nuts", "oil and fats", "miscellaneous food")
 STAPLE_WORDS = re.compile(r"\b(maize|wheat|rice|sorghum|millet|bread|flour|teff|cassava|beans|lentils|oil|potatoes|barley)\b", re.I)
 FUEL_WORDS = re.compile(r"\b(fuel|petrol|gasoline|diesel|kerosene)\b", re.I)
@@ -646,8 +648,12 @@ class WFPPrices(Connector):
         pkgs = (r.json().get("result") or {}).get("results") or []
         n = 0
         for p in pkgs:
-            iso = next((g.get("name", "").upper() for g in p.get("groups") or [] if len(g.get("name", "")) == 3), None)
-            res = next((x for x in p.get("resources") or [] if str(x.get("url", "")).lower().endswith(".csv")
+            if not isinstance(p, dict):
+                continue
+            groups = [g.get("name", "") if isinstance(g, dict) else str(g) for g in p.get("groups") or []]
+            iso = next((g.upper() for g in groups if len(g) == 3), None)
+            res = next((x for x in p.get("resources") or [] if isinstance(x, dict)
+                        and str(x.get("url", "")).lower().endswith(".csv")
                         and "quickchart" not in (x.get("name") or "").lower() and "quickchart" not in str(x.get("url")).lower()), None)
             if not iso or not res:
                 continue

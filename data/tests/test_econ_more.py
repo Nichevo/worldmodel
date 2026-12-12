@@ -93,10 +93,13 @@ TI = [["CORRUPTION PERCEPTIONS INDEX 2025", None, None], [None, None, None],
       ["Country / Territory", "ISO3", "Region", "CPI score 2025", "Rank"],
       ["New Zealand", "NZL", "AP", 81, 4], ["Denmark", "DNK", "WE", 89, 1], ["Nowhere", "XXX", "", 10, 180]]
 
-ILO = ("ref_area,source,indicator,sex,classif1,time,obs_value\n"
-       "FJI,X,UNE_DEAP_SEX_AGE_RT_Q,SEX_T,AGE_YTHADULT_YGE15,2026Q2,4.1\n"
-       "FJI,X,UNE_DEAP_SEX_AGE_RT_Q,SEX_T,AGE_YTHADULT_Y15-24,2026Q2,12.0\n"
-       "FJI,X,UNE_DEAP_SEX_AGE_RT_Q,SEX_F,AGE_YTHADULT_YGE15,2026Q2,5.0\n")
+# Two surveys for one quarter: ILOSTAT marks the one it prefers with best_source = 1.
+ILO = ("ref_area,source,indicator,sex,classif1,time,obs_value,best_source\n"
+       "FJI,X,UNE_DEAP_SEX_AGE_RT_Q,SEX_T,AGE_YTHADULT_YGE15,2026Q2,4.1,1\n"
+       "FJI,Y,UNE_DEAP_SEX_AGE_RT_Q,SEX_T,AGE_YTHADULT_YGE15,2026Q2,4.6,0\n"
+       "FJI,X,UNE_DEAP_SEX_AGE_RT_Q,SEX_T,AGE_YTHADULT_Y15-24,2026Q2,12.0,1\n"
+       "FJI,Y,UNE_DEAP_SEX_AGE_RT_Q,SEX_T,AGE_YTHADULT_Y15-24,2026Q2,13.0,0\n"
+       "FJI,X,UNE_DEAP_SEX_AGE_RT_Q,SEX_F,AGE_YTHADULT_YGE15,2026Q2,5.0,1\n")
 
 FUEL = ("Week,Date,Fuel,Variable,Value,Unit,Status\n"
         "45,2026-11-06,Regular Petrol,Adjusted retail price,265.4,NZc/litre,\n"

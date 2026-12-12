@@ -52,7 +52,10 @@ CONF = ("STRUCTURE,STRUCTURE_ID,STRUCTURE_NAME,ACTION,REF_AREA,Reference area,FR
 
 def gem(series, name, rows):
     return [{"page": 1, "pages": 1, "per_page": 20000, "total": len(rows)},
-            [{"indicator": {"id": series, "value": name}, "country": {"id": "X", "value": "X"}, "countryiso3code": iso,
+            [{"indicator": {"id": series, "value": name},
+              # "id:WSM" stands for a row whose code is only in country.id (countryiso3code left empty)
+              "country": {"id": iso[3:] if iso.startswith("id:") else "X", "value": "X"},
+              "countryiso3code": "" if iso.startswith("id:") else iso,
               "date": d, "value": v} for iso, d, v in rows]]
 
 
@@ -72,7 +75,8 @@ def con(tmp_path_factory):
     (tmp / "kei" / "confidence.csv").write_text(CONF, encoding="utf-8")
     (tmp / "gem").mkdir()
     files = {
-        "CPTOTSAXNZGY": gem("CPTOTSAXNZGY", "CPI Price, % y-o-y", [("FJI", "2026M09", 3.1), ("USA", "2026M09", 2.95), ("", "2026M09", 5)]),
+        "CPTOTSAXNZGY": gem("CPTOTSAXNZGY", "CPI Price, % y-o-y", [("FJI", "2026M09", 3.1), ("USA", "2026M09", 2.95), ("", "2026M09", 5),
+                                                                ("id:WSM", "2026M09", 4.4)]),
         "DXGSRMRCHSACD": gem("DXGSRMRCHSACD", "Exports Merchandise, current US$, millions", [("FJI", "2026M09", 100.0)]),
         "DMGSRMRCHSACD": gem("DMGSRMRCHSACD", "Imports Merchandise, current US$, millions", [("FJI", "2026M09", 250.0)]),
         "IPTOTSAKD": gem("IPTOTSAKD", "Industrial production", [("FJI", "2025M09", 50.0), ("FJI", "2026M09", 51.0)]),
@@ -109,6 +113,7 @@ def test_kei(con):
 def test_gem(con):
     assert vals(con, "m_cpi_yoy", "FJI") == [("2026-09", "M", 3.1)]
     assert vals(con, "m_cpi_yoy", "USA", "wb_gem") == [("2026-09", "M", 2.95)]  # kept as the second source
+    assert vals(con, "m_cpi_yoy", "WSM", "wb_gem") == [("2026-09", "M", 4.4)]  # code only in country.id
     assert vals(con, "m_trade_balance_usd", "FJI") == [("2026-09", "M", -150e6)]
     assert vals(con, "m_ip_yoy", "FJI") == [("2026-09", "M", 2.0)]
 
