@@ -384,13 +384,47 @@ def _sources() -> dict[str, tuple[dict, dict]]:
             "nsw": (_read("nsw_sites.json", {}), _read("nsw_hours.json", {}))}
 
 
+_feats_kept: dict = {}
+
+
+def _all_features() -> list[dict]:
+    """Every site as a map point with its latest figures, worked out again only when a counts file changed
+    (thousands of sites, each with weeks of hourly counts: over half a minute on every map move before)."""
+    stamp = []
+    for name in ("nzta_sites.json", "nzta_counts.json", "webtris_sites.json", "webtris_hours.json", "nsw_sites.json", "nsw_hours.json"):
+        try:
+            stamp.append((name, (root() / name).stat().st_mtime_ns))
+        except OSError:
+            stamp.append((name, 0))
+    key = (str(root()), tuple(stamp))
+    with _feats_lock:
+        if _feats_kept.get("key") == key:
+            return _feats_kept["feats"]
+        feats = _features()
+        _feats_kept.update(key=key, feats=feats)
+        return feats
+
+
+_feats_lock = threading.Lock()
+
+
 def sites_geojson(west: float = -180, south: float = -90, east: float = 180, north: float = 90) -> dict:
+    feats = []
+    for f in _all_features():
+        lon, lat = f["geometry"]["coordinates"]
+        if south <= lat <= north and (west <= lon <= east if west <= east else lon >= west or lon <= east):
+            feats.append(f)
+    out = {"type": "FeatureCollection", "features": feats}
+    if not feats:
+        out["note"] = "No traffic counts kept yet: they are read once a week (Settings > Transport > Road traffic counts)."
+    return out
+
+
+def _features() -> list[dict]:
     feats = []
     for src, (sites, data) in _sources().items():
         for sid, s in sites.items():
             lon, lat = s["lon"], s["lat"]
-            if not (south <= lat <= north and (west <= lon <= east if west <= east else lon >= west or lon <= east)):
-                continue
             daily = _daily(src, data.get(sid) or {})
             now, vs = vs_normal(daily)
             aadt = next((a for a in reversed(s.get("aadt") or []) if a), None)
@@ -400,10 +434,7 @@ def sites_geojson(west: float = -180, south: float = -90, east: float = 180, nor
                           "properties": {"id": f"{src}:{sid}", "name": s.get("name"), "source": src, "source_name": SOURCES[src]["name"],
                                          "vehicles": round(now) if now else aadt, "vs_normal": vs,
                                          "latest": max(daily) if daily else None, "hourly": SOURCES[src]["hourly"]}})
-    out = {"type": "FeatureCollection", "features": feats}
-    if not feats:
-        out["note"] = "No traffic counts kept yet: they are read once a week (Settings > Transport > Road traffic counts)."
-    return out
+    return feats
 
 
 def site(site_id: str) -> dict | None:

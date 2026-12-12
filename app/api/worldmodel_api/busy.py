@@ -23,9 +23,32 @@ WAIT_S = 20.0  # how long a request waits for the work before it is told to come
 class StillWorking(Exception):
     """The answer is being worked out; ask again shortly."""
 
-    def __init__(self, what: str):
-        super().__init__(f"Still working out {what}; this page asks again by itself in a few seconds.")
+    def __init__(self, what: str, so_far: float | None = None, step: str | None = None):
+        took = f", {_mins(so_far)} so far" if so_far else ""
+        at = f" (now: {step})" if step else ""
+        super().__init__(f"Still working out {what}{took}{at}. The page asks again by itself.")
         self.what = what
+
+
+def _mins(s: float) -> str:
+    return f"{s:.0f} s" if s < 90 else f"{s / 60:.0f} min"
+
+
+_here = threading.local()
+
+
+def step(text: str) -> None:
+    """Says which part of the work is running (shown to the pages that wait); a part that took long is logged."""
+    k: Kept | None = getattr(_here, "kept", None)
+    if k is None:
+        tell = getattr(_here, "tell", None)  # in the helper program (offload.py): passed back to the API
+        if tell:
+            tell(text)
+        return
+    now = time.monotonic()
+    if k.step and k.step_at and now - k.step_at > 10:
+        log.warning("%s: %s took %s", k.what, k.step, _mins(now - k.step_at))
+    k.step, k.step_at = text, now
 
 
 class Kept:
@@ -38,8 +61,10 @@ class Kept:
     """
 
     def __init__(self, what: str, wait: float = WAIT_S,
-                 stale_ok: Callable[[Hashable, Hashable], bool] | None = None):
+                 stale_ok: Callable[[Hashable, Hashable], bool] | None = None,
+                 on_done: Callable[[Hashable, Any], None] | None = None):
         self.what = what
+        self.on_done = on_done
         self.wait = wait
         self.stale_ok = stale_ok
         self.lock = threading.Lock()
@@ -50,6 +75,19 @@ class Kept:
         self._busy = False
         self._done = threading.Condition(self.lock)
         self._error: tuple[Hashable, BaseException] | None = None
+        self.started: float | None = None  # when the running work began (monotonic)
+        self.step: str | None = None
+        self.step_at: float | None = None
+
+    def working(self) -> bool:
+        with self.lock:
+            return self._busy
+
+    def seed(self, key: Hashable, value: Any) -> None:
+        """A value kept from before (read back from disk after a restart), answered while a newer one is made."""
+        with self.lock:
+            if not self.has_value:
+                self.key, self.value, self.has_value = key, value, True
 
     def clear(self) -> None:
         with self.lock:
@@ -75,7 +113,7 @@ class Kept:
                 err = self._error[1]
                 self._error = None  # the next request tries again
                 raise err
-            raise StillWorking(self.what)
+            raise StillWorking(self.what, time.monotonic() - self.started if self.started else None, self.step)
 
     def _run(self) -> None:
         while True:
@@ -87,6 +125,8 @@ class Kept:
                     return
                 self._want = None
             key, fn = want
+            self.started, self.step, self.step_at = time.monotonic(), None, None
+            _here.kept = self
             try:
                 v = _timed(self.what, fn)
             except Exception as exc:  # noqa: BLE001 - handed to whoever waits; the kept value stays
@@ -95,9 +135,25 @@ class Kept:
                     self._error = (key, exc)
                     self._done.notify_all()
                 continue
+            finally:
+                step("done")
+                _here.kept = None
+            took = time.monotonic() - (self.started or time.monotonic())
+            if took > 30:
+                log.warning("%s worked out in %s", self.what, _mins(took))
             with self.lock:
                 self.key, self.value, self.has_value = key, v, True
                 self._done.notify_all()
+            if self.on_done:
+                try:
+                    self.on_done(key, v)
+                except Exception as exc:  # noqa: BLE001 - keeping a copy never breaks the answer
+                    log.warning("%s: not kept on disk: %s", self.what, exc)
+
+
+def telling(fn: Callable[[str], None] | None) -> None:
+    """In work sent to the helper program: where step() reports (the progress offload.run hands back)."""
+    _here.tell = fn
 
 
 def _timed(what: str, fn: Callable[[], Any]) -> Any:

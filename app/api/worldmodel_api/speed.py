@@ -21,6 +21,7 @@ Settings (How the web app runs > Speed): speed_record, speed_queries, speed_slow
 from __future__ import annotations
 
 import contextvars
+from collections import Counter
 import cProfile
 import json
 import logging
@@ -40,6 +41,7 @@ log = logging.getLogger(__name__)
 FLUSH_S = 300  # the day's book is written this often
 SAMPLE = 300  # times kept per name per day (a random sample beyond that), for the median and 95th
 SQL_KEYS = 200  # different queries told apart in one call
+VERY_SLOW_S = 10  # speed.bat marks calls over this VERY SLOW (or twice the slow setting, if higher)
 REPEAT_FLAG = 25  # the same query this many times in one call is worth a look (also the GitHub test's limit)
 SWEEPS_KEPT = 20
 INSIDE_KEPT = 30
@@ -564,7 +566,7 @@ def summary(days: int = 7) -> dict:
 
 # ------------------------------------------------------------------ sweeps
 SKIP_SWEEP = re.compile(r"stream|events$|export|download|tiles|backup|cover-change|selfcheck|problem-report|/speed|\.md$|\.csv$|"
-                        r"/live/|/watch")
+                        r"/live/|/watch|/find/search")  # find/search: asks Dateno online and needs words to search
 _sweep: dict = {"running": False, "id": None, "done": 0, "of": 0, "now": "", "error": None}
 _sweep_lock = threading.Lock()
 
@@ -894,11 +896,25 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError):
             before_d = None
 
+    slow_ms = slow_s("api") * 1000
+    very_ms = max(VERY_SLOW_S * 1000, slow_ms * 2)
+
+    def tier(row: dict) -> str:
+        if (row.get("status") or 0) >= 500 or row.get("status") == 0:
+            return "FAILED"
+        if 400 <= (row.get("status") or 0) < 500:
+            return "not asked right"  # needs an input the sweep does not give: not a speed result
+        return "VERY SLOW" if row["ms"] > very_ms else "slow" if row["ms"] > slow_ms else ""
+
     def show(i: int, n: int, row: dict) -> None:
-        mark = "  SLOW" if row["ms"] > 2000 else ("  FAILED" if (row.get("status") or 0) >= 500 or row.get("status") == 0 else "")
-        print(f"\r{i + 1:4d}/{n}  {row['ms'] / 1000:6.2f} s  {row['name'][:70]:<70}{mark}", end="\n" if mark else "", flush=True)
+        mark = tier(row)
+        if mark == "not asked right":
+            mark = ""
+        print(f"\r{i + 1:4d}/{n}  {row['ms'] / 1000:6.2f} s  {row['name'][:70]:<70}  {mark}".rstrip(), end="\n" if mark else "", flush=True)
 
     print(f"Timing every API call on {a.url or 'the warehouse'} (one at a time; Ctrl+C stops and keeps what was timed)")
+    print(f"Only slow calls are listed: slow over {slow_ms / 1000:g} s (Settings > Speed), VERY SLOW over {very_ms / 1000:g} s. "
+          "In the first few minutes after the API starts it is still warming up, so times run high.")
     try:
         d = run_sweep(app, base_url=a.url or None, on_row=show, how="speed.bat")
     except KeyboardInterrupt:
@@ -907,11 +923,14 @@ def main(argv: list[str] | None = None) -> int:
     print()
     out = folder() / f"sweep-{d['id']}.html"
     out.write_text(_html_report(d, before_d), encoding="utf-8")
-    rows = sorted(d["rows"], key=lambda r: -r.get("ms", 0))
-    print(f"{len(rows)} calls, {sum(r['ms'] for r in rows) / 1000:.0f} s in all. Slowest:")
-    for r in rows[:10]:
+    tiers = Counter(tier(r) for r in d["rows"])
+    rows = sorted((r for r in d["rows"] if tier(r) != "not asked right"), key=lambda r: -r.get("ms", 0))
+    print(f"{len(rows)} calls, {sum(r['ms'] for r in rows) / 1000:.0f} s in all: {tiers.get('', 0)} quick, {tiers.get('slow', 0)} slow, "
+          f"{tiers.get('VERY SLOW', 0)} very slow, {tiers.get('FAILED', 0)} failed"
+          + (f" ({tiers['not asked right']} needed an input and were left out)" if tiers.get("not asked right") else "") + ". Worst first:")
+    for r in rows[:15]:
         rep = f", same query {r['repeat']}x" if (r.get("repeat") or 0) >= REPEAT_FLAG else ""
-        print(f"  {r['ms'] / 1000:7.2f} s  {r['name']}{rep}")
+        print(f"  {r['ms'] / 1000:7.2f} s  {r['name']}{rep}  {tier(r)}".rstrip())
     print(f"Report: {out}")
     if not a.no_open and sys.platform.startswith("win"):
         import os

@@ -23,6 +23,7 @@ import bz2
 import csv
 import io
 import json
+import os
 import logging
 import re
 import threading
@@ -663,9 +664,34 @@ def _summary(a: dict, lim: dict, gates: dict) -> dict:
             "days": pr["days"]}
 
 
+_rows_kept: dict = {}
+_rows_lock = threading.Lock()
+
+
+def _stamp() -> tuple:
+    """When the counts, gates and limits files last changed (one folder listing, no reading)."""
+    out = []
+    for folder in (root(), local.home() / "manual" / "airport_limits"):
+        try:
+            with os.scandir(folder) as it:
+                out += sorted((e.name, e.stat().st_mtime_ns) for e in it if e.is_file())
+        except OSError:
+            pass
+    return tuple(out)
+
+
 def airport_list(q, settings: dict | None = None) -> dict:
-    lim, gates = limits(), _read(root() / "gates.json", {})
-    rows = [_summary(a, lim, gates) for a in airports(q, settings)]
+    """Every counted airport's summary. Each airport's counts file is read again only after it changed: reading
+    and adding up hundreds of them on every call took over a minute on the full list."""
+    got = airports(q, settings)
+    key = (id(got), _stamp())
+    with _rows_lock:
+        if _rows_kept.get("key") == key:
+            rows = _rows_kept["rows"]
+        else:
+            lim, gates = limits(), _read(root() / "gates.json", {})
+            rows = [_summary(a, lim, gates) for a in got]
+            _rows_kept.update(key=key, rows=rows)
     return {"airports": rows, "status": COLLECTOR.status(), "has_counts": any(r["days"] for r in rows)}
 
 

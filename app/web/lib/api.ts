@@ -294,14 +294,24 @@ function fromApi(res: Response): boolean {
 }
 
 // A list the API works out on its own thread (busy.py) answers 503 {"working": true} until it is ready:
-// ask again quietly, for up to about three minutes, rather than show an error.
+// ask again quietly (for up to about half an hour) rather than show an error.
 const WORKING_WAIT = 5000;
-const WORKING_TRIES = 36;
+const WORKING_TRIES = 120;
 
-async function stillWorking(res: Response): Promise<boolean> {
+// What the API says it is still working out, for pages that want to show it while they wait.
+const workingWatchers = new Set<(url: string, note: string | null) => void>();
+export function onWorking(fn: (url: string, note: string | null) => void): () => void {
+  workingWatchers.add(fn);
+  return () => { workingWatchers.delete(fn); };
+}
+
+async function stillWorking(res: Response, url: string): Promise<boolean> {
   if (res.status !== 503 || !fromApi(res)) return false;
   try {
-    return Boolean((await res.clone().json()).working);
+    const d = await res.clone().json();
+    if (!d.working) return false;
+    workingWatchers.forEach((fn) => fn(url, typeof d.detail === "string" ? d.detail : null));
+    return true;
   } catch {
     return false;
   }
@@ -311,7 +321,7 @@ async function fetchOnce(url: string, signal?: AbortSignal): Promise<Response> {
   for (let i = 0, w = 0; ; i++) {
     try {
       const res = await timedFetch(url, () => fetch(url, { signal })); // timed for the Speed page (lib/speed.ts)
-      if (w < WORKING_TRIES && !signal?.aborted && (await stillWorking(res))) {
+      if (w < WORKING_TRIES && !signal?.aborted && (await stillWorking(res, url))) {
         w++;
         i--;
         await new Promise((r) => setTimeout(r, WORKING_WAIT));

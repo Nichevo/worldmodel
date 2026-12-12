@@ -5,7 +5,12 @@ from worldmodel_api import calls as C
 
 
 def _reset():
+    for _ in range(100):  # let a list still being made finish first
+        if not C._kept.working():
+            break
+        time.sleep(0.05)
     C._kept.clear()
+    C._disk().unlink(missing_ok=True)
 
 
 def test_one_request_works_it_out_others_wait():
@@ -41,16 +46,36 @@ def test_soft_change_answers_old_list_and_works_out_new_one_behind():
     assert time.time() - t0 < 0.1
     assert started.wait(2)
     for _ in range(50):
-        if C._kept.key == (("a", 2), ("b",)):
+        if C._kept.key[1:] == (("a", 2), ("b",)):
             break
         time.sleep(0.05)
     assert C.cached(("a", 2), slow, keep=("b",)) == {"v": 2}
 
 
-def test_hard_change_waits_for_the_new_list():
+def test_any_change_answers_the_last_list_while_the_new_one_is_made():
     _reset()
     C.cached(("a", 1), lambda: {"v": 1}, keep=("b",))
+    assert C.cached(("a", 2), lambda: {"v": 3}, keep=("c",)) == {"v": 1}
+    for _ in range(50):
+        if C._kept.key[1:] == (("a", 2), ("c",)):
+            break
+        time.sleep(0.05)
     assert C.cached(("a", 2), lambda: {"v": 3}, keep=("c",)) == {"v": 3}
+
+
+def test_list_kept_on_disk_is_answered_after_a_restart(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    _reset()
+    C.cached(("d", 1), lambda: {"v": 5}, keep=("k",))
+    for _ in range(50):
+        if C._disk().exists():
+            break
+        time.sleep(0.05)
+    C._kept.clear()  # a restart (the copy on disk stays)
+    gate = threading.Event()
+    assert C.cached(("d", 2), lambda: gate.wait(5) or {"v": 6}, keep=("k2",)) == {"v": 5}
+    assert C.updating()
+    gate.set()
 
 
 def test_slow_work_answers_still_working_and_keeps_going(monkeypatch):
@@ -67,7 +92,7 @@ def test_slow_work_answers_still_working_and_keeps_going(monkeypatch):
 
     t0 = time.time()
     with pytest.raises(busy.StillWorking):
-        C._kept.get((("x",), ("k",)), slow, wait=0.2)
+        C._kept.get((str(C.local.home()), ("x",), ("k",)), slow, wait=0.2)
     assert time.time() - t0 < 1
     gate.set()
     assert C.cached(("x",), slow, keep=("k",)) == {"v": 9}

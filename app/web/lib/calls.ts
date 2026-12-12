@@ -52,7 +52,7 @@ export type Lane = { key: string; label: string; total: number; calls: Call[] };
 export type Pattern = { group: string; who: string; kind: string; text: string; weight: number; entity?: string };
 export type Coming = {
   lanes: Lane[]; top: Call[]; hidden_weak: number; hidden_sure: number; keys: string[]; topics: Record<string, string>;
-  names: Record<string, string>; hide_weak: boolean;
+  names: Record<string, string>; hide_weak: boolean; updating?: string | null; // the last list, while a new one is worked out
 };
 
 /** "moved +11 points this week" for a crowd chance that moved, else null. */
