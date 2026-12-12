@@ -51,7 +51,7 @@ def _ask(app, path: str) -> tuple[int, float, str]:
 
     t = time.monotonic()
     try:
-        r = TestClient(app, raise_server_exceptions=False).get(path)  # one each: asked from several threads
+        r = TestClient(app, raise_server_exceptions=False).get(path, headers={"x-speed-sweep": "1"})  # one each: asked from several threads; not counted as your own use (Speed page)
         return r.status_code, time.monotonic() - t, r.text[:400]
     except Exception as exc:  # noqa: BLE001 - a call that breaks is what the check looks for
         return 500, time.monotonic() - t, f"{type(exc).__name__}: {exc}"[:400]

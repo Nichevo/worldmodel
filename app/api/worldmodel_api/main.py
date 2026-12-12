@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from worldmodel_contract import local
-from worldmodel_api import __version__, core, spotting, tiles, wiki
+from worldmodel_api import __version__, core, speed, spotting, tiles, wiki
 from worldmodel_api import public as public_api
 from worldmodel_api.core import api, rows, split  # noqa: F401 - also used as main.rows by tools and tests
 from worldmodel_api.routes import AREAS
@@ -174,6 +174,7 @@ async def lifespan(_app: FastAPI):
     except Exception:  # noqa: BLE001 - shown on the Satellite page
         pass
     yield
+    speed.BOOK.write()  # the day's timings, as far as they go
     background.close()
     from worldmodel_api import offload
 
@@ -235,6 +236,9 @@ class _ViewOnly:
 
 
 app.add_middleware(_ViewOnly)
+
+# Every call timed for the Speed page (speed.py), outermost but for CORS, so its time includes the others.
+app.add_middleware(speed.Stopwatch)
 
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3030", "http://127.0.0.1:3030"],
                    allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"], allow_headers=["*"])

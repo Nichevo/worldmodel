@@ -39,7 +39,7 @@ def warm_once(app, paths=PATHS) -> dict[str, float]:
     for p in paths:
         t = time.monotonic()
         try:
-            r = client.get(p)
+            r = client.get(p, headers={"x-speed-sweep": "1"})  # not counted as your own use on the Speed page
             if r.status_code < 400:
                 took[p] = round(time.monotonic() - t, 2)
         except Exception as exc:  # noqa: BLE001 - warming is a nicety
@@ -64,6 +64,10 @@ def start(app, build_id, settings) -> threading.Thread:
                         if selfcheck.due(settings()):  # once a week, while the build is fresh
                             d = selfcheck.run(app)
                             log.info("weekly self check: %s", d["counts"])
+                            from worldmodel_api import speed
+
+                            if speed.recording():  # and every call timed, kept on the Speed page's Sweeps tab
+                                speed.run_sweep(app, how="weekly")
                     seen = bid
             except Exception as exc:  # noqa: BLE001 - try again on the next look
                 log.debug("warm-up: %s", exc)
