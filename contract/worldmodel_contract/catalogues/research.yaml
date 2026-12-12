@@ -31,7 +31,7 @@ studies:
     title: Climate as a risk factor for armed conflict
     where: Nature 571, 193-197
     kind: expert assessment
-    url: https://eprints.lancs.ac.uk/id/eprint/134710
+    url: https://hdl.handle.net/10067/1600240151162165141
     doi: 10.1038/s41586-019-1300-6
     free: true
     finding: Eleven experts agreed that climate has affected organised armed conflict within countries, but far less than poverty, weak states and unequal groups.
@@ -45,7 +45,7 @@ studies:
     title: Civil conflict sensitivity to growing-season drought
     where: PNAS 113 (44), 12391-12396
     kind: paper
-    url: https://www.pnas.org/doi/10.1073/pnas.1607542113
+    url: https://doi.org/10.1073/pnas.1607542113
     doi: 10.1073/pnas.1607542113
     free: true
     finding: Drought in the growing season made lasting fighting more likely for groups that depend on farming and are shut out of power, in very poor countries.
@@ -58,9 +58,9 @@ studies:
     title: "Conflict, climate, and cells: a disaggregated analysis"
     where: Review of Economics and Statistics 100 (4), 594-608
     kind: paper
-    url: https://doi.org/10.1162/rest_a_00730
+    url: https://repec.unibocconi.it/igier/igi/wp/2012/461.pdf
     doi: 10.1162/rest_a_00730
-    free: false
+    free: true
     finding: In Africa, drought (SPEI) in a place's growing season raised fighting there and in neighbouring places, and the effect lasted.
     covers: Africa in 1 degree squares, 1997-2011
     updated: 2026-12-12
@@ -70,9 +70,9 @@ studies:
     title: Quantifying the influence of climate on human conflict
     where: Science 341 (6151)
     kind: meta-analysis
-    url: https://www.science.org/doi/10.1126/science.1235367
+    url: https://escholarship.org/uc/item/28c3c631
     doi: 10.1126/science.1235367
-    free: false
+    free: true
     finding: Pooling 60 studies, hotter weather and more extreme rainfall went with more conflict between groups.
     numbers: about 14% more intergroup conflict for each standard deviation towards hotter or more extreme rain
     covers: Many places and periods, 10,000 BCE to the present
@@ -84,7 +84,7 @@ studies:
     title: "One effect to rule them all? A comment on climate and conflict"
     where: Climatic Change 127, 391-397
     kind: paper
-    url: https://link.springer.com/article/10.1007/s10584-014-1266-1
+    url: https://doi.org/10.1007/s10584-014-1266-1
     doi: 10.1007/s10584-014-1266-1
     free: true
     finding: Argued that pooling very different studies overstated a single climate effect on conflict; the link varies by place and kind of conflict.
@@ -95,7 +95,7 @@ studies:
     title: Warming increases the risk of civil war in Africa
     where: PNAS 106 (49), 20670-20674
     kind: paper
-    url: https://www.pnas.org/doi/10.1073/pnas.0907998106
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC2781059/
     doi: 10.1073/pnas.0907998106
     free: true
     finding: Hotter years went with more civil war in Africa.
@@ -109,7 +109,7 @@ studies:
     title: Climate not to blame for African civil wars
     where: PNAS 107 (38), 16477-16482
     kind: paper
-    url: https://www.pnas.org/doi/10.1073/pnas.1005739107
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC2944737/
     doi: 10.1073/pnas.1005739107
     free: true
     finding: With other ways of measuring civil war, warm or dry years did not explain African wars; politics and economics did.
@@ -121,7 +121,7 @@ studies:
     title: Climate change in the Fertile Crescent and implications of the recent Syrian drought
     where: PNAS 112 (11), 3241-3246
     kind: paper
-    url: https://www.pnas.org/doi/10.1073/pnas.1421533112
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4371967/
     doi: 10.1073/pnas.1421533112
     free: true
     finding: The 2006-2010 drought, the worst in the record, drove farm families to the cities and helped set the scene for the 2011 uprising.
@@ -136,7 +136,7 @@ studies:
     kind: paper
     url: https://doi.org/10.1016/j.polgeo.2017.05.007
     doi: 10.1016/j.polgeo.2017.05.007
-    free: false
+    free: true
     finding: Found little sound evidence that the drought caused large moves to the cities or the uprising; policy and politics mattered more.
     covers: Syria, 2006-2011
     updated: 2026-12-12
@@ -186,7 +186,7 @@ studies:
     kind: paper
     url: https://doi.org/10.1093/restud/rdt009
     doi: 10.1093/restud/rdt009
-    free: false
+    free: true
     finding: Falls in coffee prices (which cut farm wages) raised violence in coffee areas; rises in oil prices (more to fight over) raised it in oil areas.
     covers: Colombia's municipalities, 1988-2005
     updated: 2026-12-12
@@ -198,7 +198,7 @@ studies:
     kind: paper
     url: https://doi.org/10.1257/mac.6.4.1
     doi: 10.1257/mac.6.4.1
-    free: false
+    free: true
     finding: Swings in the prices of what a country exports did not make new wars start; higher prices made fighting already going on a little shorter and less deadly.
     covers: The world, 1957-2007
     updated: 2026-12-12
@@ -208,9 +208,9 @@ studies:
     title: Rising food prices, food price volatility, and social unrest
     where: American Journal of Agricultural Economics 97 (1), 1-21
     kind: paper
-    url: https://doi.org/10.1093/ajae/aau038
+    url: https://doi.org/10.2139/ssrn.1874101
     doi: 10.1093/ajae/aau038
-    free: false
+    free: true
     finding: Months with higher world food prices had more food riots and unrest around the world.
     covers: The world, 1990-2011
     caveat: Unrest is not armed fighting; the link to war is less direct.
@@ -283,7 +283,7 @@ studies:
     kind: paper
     url: https://doi.org/10.1177/0010414012453697
     doi: 10.1177/0010414012453697
-    free: false
+    free: true
     finding: Ethnic civil war was more likely just after competitive elections, above all the first ones after a change of regime.
     covers: The world, 1960-2005
     updated: 2026-12-12
@@ -295,7 +295,7 @@ studies:
     kind: paper
     url: https://doi.org/10.1017/S0043887111000049
     doi: 10.1017/S0043887111000049
-    free: false
+    free: true
     finding: Rulers who purge rivals to guard against coups push those groups out of power, which makes civil war more likely later.
     covers: Sub-Saharan Africa, 1960-2004
     updated: 2026-12-12
@@ -331,7 +331,7 @@ studies:
     kind: paper
     url: https://doi.org/10.1017/S0043887109990219
     doi: 10.1017/S0043887109990219
-    free: false
+    free: true
     finding: Groups shut out of power, especially those that lost it recently, rebelled far more often (the Ethnic Power Relations data).
     covers: The world, 1946-2005
     updated: 2026-12-12
@@ -366,9 +366,9 @@ studies:
     title: "Predicting U.S. recessions: financial variables as leading indicators"
     where: Review of Economics and Statistics 80 (1), 45-61
     kind: paper
-    url: https://doi.org/10.1162/003465398557320
+    url: https://www.nber.org/papers/w5379.pdf
     doi: 10.1162/003465398557320
-    free: false
+    free: true
     finding: Interest rates and the yield curve warn of US recessions two to six quarters ahead better than most other leading figures.
     covers: United States, quarters 1959-1995
     caveat: One country; how well it carries to others varies.
@@ -420,6 +420,1210 @@ studies:
     free: false
     finding: A country's growth in one decade says little about the next; world shocks such as terms of trade explain much of the change.
     covers: Countries worldwide, 1960-1988
+    updated: 2026-12-12
+
+  # ---------------------------------------------------------------- forecasting and judging forecasts
+  an2018:
+    who: An, Z., Jalles, J. T. and Loungani, P.
+    year: 2018
+    title: How well do economists forecast recessions?
+    where: International Finance 21 (2), 100-121
+    kind: paper
+    url: https://doi.org/10.1111/infi.12130
+    doi: 10.1111/infi.12130
+    free: false
+    finding: Consensus forecasts missed most recessions; almost none were foreseen in the spring of the year before, and the size of the fall was underestimated even once it began.
+    numbers: 153 recessions in 63 countries; only 5 forecast by April of the year before
+    covers: 63 countries, 1992-2014
+    updated: 2026-12-12
+  estrella1991:
+    who: Estrella, A. and Hardouvelis, G. A.
+    year: 1991
+    title: The term structure as a predictor of real economic activity
+    where: Journal of Finance 46 (2), 555-576
+    kind: paper
+    url: https://doi.org/10.1111/j.1540-6261.1991.tb02674.x
+    doi: 10.1111/j.1540-6261.1991.tb02674.x
+    free: false
+    finding: A steeper yield curve (long rates well above short ones) goes with faster growth over the next few years, and a flat or inverted one with recessions.
+    covers: United States, 1955-1988
+    updated: 2026-12-12
+  wright2006:
+    who: Wright, J. H.
+    year: 2006
+    title: The yield curve and predicting recessions
+    where: Federal Reserve Board, Finance and Economics Discussion Series 2006-07
+    kind: working paper
+    url: https://www.federalreserve.gov/pubs/feds/2006/200607/200607abs.html
+    free: true
+    finding: Adding the level of the central bank rate to the yield spread makes recession forecasts better than the spread alone.
+    covers: United States, 1964-2005
+    updated: 2026-12-12
+  stock2003:
+    who: Stock, J. H. and Watson, M. W.
+    year: 2003
+    title: "Forecasting output and inflation: the role of asset prices"
+    where: Journal of Economic Literature 41 (3), 788-829
+    kind: paper
+    url: https://doi.org/10.1257/002205103322436197
+    doi: 10.1257/002205103322436197
+    free: false
+    finding: Interest rate spreads and other asset prices help forecast growth in some countries and decades but not others; a signal that worked once often fails next time.
+    covers: Seven rich countries, 1959-1999
+    updated: 2026-12-12
+  giannone2008:
+    who: Giannone, D., Reichlin, L. and Small, D.
+    year: 2008
+    title: "Nowcasting: the real-time informational content of macroeconomic data"
+    where: Journal of Monetary Economics 55 (4), 665-676
+    kind: paper
+    url: https://hdl.handle.net/2013/ULB-DIPOT:oai:dipot.ulb.ac.be:2013/6409
+    doi: 10.1016/j.jmoneco.2008.05.010
+    free: true
+    finding: Reading monthly figures as they are released gives a good estimate of this quarter's growth before the official number, and it gets better with each release.
+    covers: United States, 1982-2005
+    updated: 2026-12-12
+  banbura2013:
+    who: Banbura, M., Giannone, D., Modugno, M. and Reichlin, L.
+    year: 2013
+    title: Now-casting and the real-time data flow
+    where: Handbook of Economic Forecasting 2A, 195-237
+    kind: paper
+    url: https://www.ecb.europa.eu/pub/pdf/scpwps/ecbwp1564.pdf
+    doi: 10.1016/B978-0-444-53683-9.00004-9
+    free: true
+    finding: Surveys and other quick monthly figures carry most of the early news about a quarter; hard data such as output takes over later.
+    covers: United States and the euro area
+    updated: 2026-12-12
+  alquist2010:
+    who: Alquist, R. and Kilian, L.
+    year: 2010
+    title: What do we learn from the price of crude oil futures?
+    where: Journal of Applied Econometrics 25 (4), 539-573
+    kind: paper
+    url: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1140075
+    doi: 10.1002/jae.1159
+    free: true
+    finding: Oil futures prices forecast the oil price no better than simply assuming no change; "no change" is hard to beat a few months ahead.
+    covers: Oil prices, 1991-2007
+    updated: 2026-12-12
+  makridakis2020:
+    who: Makridakis, S., Spiliotis, E. and Assimakopoulos, V.
+    year: 2020
+    title: "The M4 Competition: 100,000 time series and 61 forecasting methods"
+    where: International Journal of Forecasting 36 (1), 54-74
+    kind: paper
+    url: https://doi.org/10.1016/j.ijforecast.2019.04.014
+    doi: 10.1016/j.ijforecast.2019.04.014
+    free: true
+    finding: Averages of several simple methods beat most single methods, and most pure machine-learning methods did worse than simple statistics.
+    covers: 100,000 yearly, quarterly, monthly and other series
+    updated: 2026-12-12
+  reich2019:
+    who: Reich, N. G. and others
+    year: 2019
+    title: A collaborative multiyear, multimodel assessment of seasonal influenza forecasting in the United States
+    where: PNAS 116 (8), 3146-3154
+    kind: paper
+    url: https://doi.org/10.1073/pnas.1812594116
+    doi: 10.1073/pnas.1812594116
+    free: true
+    finding: Flu forecasts are good one to two weeks ahead and fade after that; an average of many teams' models beat most single models.
+    covers: United States, seven flu seasons 2010-2017
+    updated: 2026-12-12
+  utsu1995:
+    who: Utsu, T., Ogata, Y. and Matsu'ura, R. S.
+    year: 1995
+    title: The centenary of the Omori formula for a decay law of aftershock activity
+    where: Journal of Physics of the Earth 43 (1), 1-33
+    kind: paper
+    url: https://doi.org/10.4294/jpe1952.43.1
+    doi: 10.4294/jpe1952.43.1
+    free: true
+    finding: Aftershocks fall off roughly as one over the time since the main shock, a rule that has held for a hundred years of quakes.
+    covers: Aftershock sequences worldwide
+    updated: 2026-12-12
+  gutenberg1944:
+    who: Gutenberg, B. and Richter, C. F.
+    year: 1944
+    title: Frequency of earthquakes in California
+    where: Bulletin of the Seismological Society of America 34 (4), 185-188
+    kind: paper
+    url: https://authors.library.caltech.edu/47734/
+    doi: 10.1785/BSSA0340040185
+    free: true
+    finding: Each step up in magnitude brings about ten times fewer quakes, so big quakes are rare but never ruled out.
+    covers: California
+    updated: 2026-12-12
+  unwpp2024:
+    who: United Nations, Population Division
+    year: 2024
+    title: "World Population Prospects 2024: summary of results"
+    where: United Nations
+    kind: report
+    url: https://population.un.org/wpp/
+    free: true
+    finding: The world's population is expected to peak at about 10.3 billion in the mid-2080s and then slowly fall.
+    covers: Every country, 1950-2100
+    caveat: Long-range figures rest on what fertility does, which is the least certain part.
+    updated: 2026-12-12
+  vollset2020:
+    who: Vollset, S. E. and others
+    year: 2020
+    title: "Fertility, mortality, migration, and population scenarios for 195 countries and territories from 2017 to 2100"
+    where: The Lancet 396 (10258), 1285-1306
+    kind: paper
+    url: https://doi.org/10.1016/S0140-6736(20)30677-2
+    doi: 10.1016/S0140-6736(20)30677-2
+    free: true
+    finding: Expects fertility to fall faster than the UN does, so the world's population peaks sooner and lower.
+    numbers: peak about 9.7 billion in 2064, 8.8 billion by 2100
+    covers: 195 countries, 2017-2100
+    updated: 2026-12-12
+  tetlock2005:
+    who: Tetlock, P. E.
+    year: 2005
+    title: "Expert Political Judgment: How Good Is It? How Can We Know?"
+    where: Princeton University Press
+    kind: book
+    url: https://doi.org/10.1515/9781400830312
+    doi: 10.1515/9781400830312
+    free: false
+    finding: Over 20 years, 284 experts' political forecasts were barely better than chance; those who knew one big idea did worse than those who drew on many.
+    covers: About 28,000 forecasts, 1984-2003
+    updated: 2026-12-12
+  mellers2014:
+    who: Mellers, B. and others
+    year: 2014
+    title: "Psychological strategies for winning a geopolitical forecasting tournament"
+    where: Psychological Science 25 (5), 1106-1115
+    kind: paper
+    url: https://escholarship.org/uc/item/4rg4n9vr
+    doi: 10.1177/0956797614524255
+    free: true
+    finding: A short training in thinking in chances, working in teams, and following the best forecasters each made forecasts clearly more accurate.
+    covers: A US government forecasting tournament, 2011-2013
+    updated: 2026-12-12
+  atanasov2017:
+    who: Atanasov, P. and others
+    year: 2017
+    title: "Distilling the wisdom of crowds: prediction markets vs. prediction polls"
+    where: Management Science 63 (3), 691-706
+    kind: paper
+    url: https://doi.org/10.1287/mnsc.2015.2374
+    doi: 10.1287/mnsc.2015.2374
+    free: false
+    finding: Polls of forecasters, weighted toward the best and most recent, did as well as or better than a betting market on the same questions.
+    covers: Over 2,400 forecasters, world-politics questions
+    updated: 2026-12-12
+  wolfers2004:
+    who: Wolfers, J. and Zitzewitz, E.
+    year: 2004
+    title: Prediction markets
+    where: Journal of Economic Perspectives 18 (2), 107-126
+    kind: paper
+    url: https://doi.org/10.1257/0895330041371321
+    doi: 10.1257/0895330041371321
+    free: true
+    finding: Betting-market prices are usually fair guides to the chance of an event, but long shots tend to be priced too high and thin markets can be pushed around.
+    covers: Election, sports and other markets
+    updated: 2026-12-12
+  brier1950:
+    who: Brier, G. W.
+    year: 1950
+    title: Verification of forecasts expressed in terms of probability
+    where: Monthly Weather Review 78 (1), 1-3
+    kind: paper
+    url: https://doi.org/10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2
+    doi: 10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2
+    free: false
+    finding: Proposed the score used to grade chance forecasts, the average squared gap between the chance given and what happened; 0 is perfect.
+    covers: Weather forecasts
+    updated: 2026-12-12
+  kahneman1993:
+    who: Kahneman, D. and Lovallo, D.
+    year: 1993
+    title: "Timid choices and bold forecasts: a cognitive perspective on risk taking"
+    where: Management Science 39 (1), 17-31
+    kind: paper
+    url: https://doi.org/10.1287/mnsc.39.1.17
+    doi: 10.1287/mnsc.39.1.17
+    free: false
+    finding: People forecasting a case from its own details (the inside view) are too hopeful; starting from how often similar cases turned out (the outside view) does better.
+    covers: Studies of plans and forecasts
+    updated: 2026-12-12
+
+  # ---------------------------------------------------------------- debt, crises and long cycles
+  schularick2012:
+    who: Schularick, M. and Taylor, A. M.
+    year: 2012
+    title: "Credit booms gone bust: monetary policy, leverage cycles, and financial crises, 1870-2008"
+    where: American Economic Review 102 (2), 1029-1061
+    kind: paper
+    url: https://www.nber.org/papers/w15512.pdf
+    doi: 10.1257/aer.102.2.1029
+    free: true
+    finding: Fast growth in bank lending over the five years before is the best single warning of a financial crisis.
+    covers: 14 rich countries, 1870-2008
+    updated: 2026-12-12
+  jorda2013:
+    who: Jorda, O., Schularick, M. and Taylor, A. M.
+    year: 2013
+    title: "When credit bites back"
+    where: Journal of Money, Credit and Banking 45 (s2), 3-28
+    kind: paper
+    url: https://red-files-public.s3.amazonaws.com/meetpapers/2013/paper_71.pdf
+    doi: 10.1111/jmcb.12069
+    free: true
+    finding: Recessions that follow a big rise in lending are deeper and recoveries slower, most of all when a financial crisis comes too.
+    covers: 14 rich countries, 1870-2008
+    updated: 2026-12-12
+  reinhart2009:
+    who: Reinhart, C. M. and Rogoff, K. S.
+    year: 2009
+    title: "This Time Is Different: Eight Centuries of Financial Folly"
+    where: Princeton University Press
+    kind: book
+    url: https://doi.org/10.1515/9781400831722
+    doi: 10.1515/9781400831722
+    free: false
+    finding: Debt, banking and currency crises repeat in much the same way across countries and centuries; each time people say this time is different.
+    numbers: after banking crises, house prices fell about 35% and unemployment rose about 7 points on average
+    covers: 66 countries, 800 years
+    updated: 2026-12-12
+  reinhart2010:
+    who: Reinhart, C. M. and Rogoff, K. S.
+    year: 2010
+    title: Growth in a time of debt
+    where: American Economic Review 100 (2), 573-578
+    kind: paper
+    url: https://doi.org/10.3386/w15639
+    doi: 10.1257/aer.100.2.573
+    free: true
+    finding: Growth was much lower in years when government debt was above 90% of GDP.
+    covers: 44 countries, about 200 years
+    caveat: Later found to contain spreadsheet and weighting errors (Herndon and others, 2014).
+    updated: 2026-12-12
+  herndon2014:
+    who: Herndon, T., Ash, M. and Pollin, R.
+    year: 2014
+    title: Does high public debt consistently stifle economic growth? A critique of Reinhart and Rogoff
+    where: Cambridge Journal of Economics 38 (2), 257-279
+    kind: paper
+    url: https://zenodo.org/record/4017423
+    doi: 10.1093/cje/bet075
+    free: true
+    finding: With the errors fixed, growth above 90% debt was lower but not sharply so; there is no cliff at 90%.
+    covers: Rich countries, 1946-2009
+    updated: 2026-12-12
+  laeven2020:
+    who: Laeven, L. and Valencia, F.
+    year: 2020
+    title: Systemic banking crises database II
+    where: IMF Economic Review 68, 307-361
+    kind: dataset
+    url: https://doi.org/10.1057/s41308-020-00107-3
+    doi: 10.1057/s41308-020-00107-3
+    free: false
+    finding: The list of banking, currency and debt crises the app uses; banking crises cost a large share of a year's output on average.
+    covers: Every country, 1970-2017
+    updated: 2026-12-12
+  drehmann2014:
+    who: Drehmann, M. and Juselius, M.
+    year: 2014
+    title: "Evaluating early warning indicators of banking crises: satisfying policy requirements"
+    where: International Journal of Forecasting 30 (3), 759-780
+    kind: paper
+    url: https://www.bis.org/publ/work421.htm
+    doi: 10.1016/j.ijforecast.2013.10.002
+    free: true
+    finding: Lending running well above its long trend (the credit gap) and a high share of income spent on debt payments are the best early warnings of banking crises.
+    covers: 26 countries, 1980-2012
+    updated: 2026-12-12
+  kindleberger2015:
+    who: Kindleberger, C. P. and Aliber, R. Z.
+    year: 2015
+    title: "Manias, Panics, and Crashes: A History of Financial Crises (7th edition)"
+    where: Palgrave Macmillan
+    kind: book
+    url: https://doi.org/10.1007/978-1-137-52574-1
+    doi: 10.1007/978-1-137-52574-1
+    free: false
+    finding: Crises follow a common path, from a new opportunity through easy credit and a mania to distress and panic.
+    covers: Crises from the 1600s on
+    updated: 2026-12-12
+  dalio2018:
+    who: Dalio, R.
+    year: 2018
+    title: Principles for Navigating Big Debt Crises
+    where: Bridgewater Associates
+    kind: book
+    url: https://www.principles.com/big-debt-crises/
+    free: true
+    finding: Debt builds over a long cycle of 50 to 75 years inside shorter business cycles, and ends in either a deflationary or an inflationary deleveraging.
+    covers: 48 debt crises
+    caveat: An investor's framework, not peer-reviewed or tested out of sample.
+    updated: 2026-12-12
+  dalio2021:
+    who: Dalio, R.
+    year: 2021
+    title: "Principles for Dealing with the Changing World Order: Why Nations Succeed and Fail"
+    where: Avid Reader Press
+    kind: book
+    url: https://en.wikipedia.org/wiki/The_Changing_World_Order
+    free: false
+    finding: Eight measures of power (education, innovation, trade, output, military, finance, reserve currency, debt) rise and fall together in cycles of about 250 years.
+    covers: Nine empires, 500 years
+    caveat: Not peer-reviewed; the stages are fitted after the fact on few cases.
+    updated: 2026-12-12
+  turchin2009:
+    who: Turchin, P. and Nefedov, S. A.
+    year: 2009
+    title: Secular Cycles
+    where: Princeton University Press
+    kind: book
+    url: https://doi.org/10.1515/9781400830688
+    doi: 10.1515/9781400830688
+    free: false
+    finding: In farming states, population, the number of elites and state finances moved in waves of two to three centuries, with unrest when elites outgrew their places.
+    covers: Eight states in England, France, Rome and Russia
+    caveat: Pre-industrial states; how far it carries to today is argued over.
+    updated: 2026-12-12
+  kennedy1987:
+    who: Kennedy, P.
+    year: 1987
+    title: "The Rise and Fall of the Great Powers"
+    where: Random House
+    kind: book
+    url: https://en.wikipedia.org/wiki/The_Rise_and_Fall_of_the_Great_Powers
+    free: false
+    finding: Great powers rise on economic strength and fall when military commitments outrun it ("imperial overstretch").
+    covers: Great powers, 1500-1980
+    caveat: A historian's reading; it expected US decline sooner than came.
+    updated: 2026-12-12
+  burns1946:
+    who: Burns, A. F. and Mitchell, W. C.
+    year: 1946
+    title: Measuring Business Cycles
+    where: National Bureau of Economic Research
+    kind: book
+    url: https://www.nber.org/books-and-chapters/measuring-business-cycles
+    free: true
+    finding: Set out how to date booms and recessions from many figures moving together, the method still used to date US recessions.
+    covers: United States, Britain, France and Germany
+    updated: 2026-12-12
+  eichengreen1992:
+    who: Eichengreen, B.
+    year: 1992
+    title: "Golden Fetters: The Gold Standard and the Great Depression, 1919-1939"
+    where: Oxford University Press
+    kind: book
+    url: https://doi.org/10.1093/0195101138.001.0001
+    doi: 10.1093/0195101138.001.0001
+    free: false
+    finding: The gold standard spread the slump between countries and stopped them fighting it; countries that left gold early recovered sooner.
+    covers: Rich countries, 1919-1939
+    updated: 2026-12-12
+  mian2009:
+    who: Mian, A. and Sufi, A.
+    year: 2009
+    title: "The consequences of mortgage credit expansion: evidence from the U.S. mortgage default crisis"
+    where: Quarterly Journal of Economics 124 (4), 1449-1496
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.1072304
+    doi: 10.1162/qjec.2009.124.4.1449
+    free: true
+    finding: Before 2007, mortgage lending grew fastest in poorer areas where incomes were not rising, and those areas later had the most defaults.
+    covers: United States, zip codes, 1996-2007
+    updated: 2026-12-12
+  radelet1998:
+    who: Radelet, S. and Sachs, J. D.
+    year: 1998
+    title: "The East Asian financial crisis: diagnosis, remedies, prospects"
+    where: Brookings Papers on Economic Activity 1998 (1), 1-90
+    kind: paper
+    url: https://www.brookings.edu/wp-content/uploads/1998/01/1998a_bpea_radelet_sachs_cooper_bosworth.pdf
+    doi: 10.2307/2534670
+    free: true
+    finding: The crisis was mainly a panic of foreign lenders pulling short-term loans, made worse by the first rescue plans, rather than bad basic economics.
+    covers: Thailand, Indonesia, Korea, Malaysia, Philippines, 1997-98
+    updated: 2026-12-12
+  hoshi2004:
+    who: Hoshi, T. and Kashyap, A. K.
+    year: 2004
+    title: Japan's financial crisis and economic stagnation
+    where: Journal of Economic Perspectives 18 (1), 3-26
+    kind: paper
+    url: https://doi.org/10.1257/089533004773563412
+    doi: 10.1257/089533004773563412
+    free: false
+    finding: Banks kept lending to failing firms rather than admit losses, which held back healthy firms and kept Japan slow through the 1990s.
+    covers: Japan, 1990-2003
+    updated: 2026-12-12
+  goodfriend2005:
+    who: Goodfriend, M. and King, R. G.
+    year: 2005
+    title: The incredible Volcker disinflation
+    where: Journal of Monetary Economics 52 (5), 981-1015
+    kind: paper
+    url: https://doi.org/10.3386/w11562
+    doi: 10.1016/j.jmoneco.2005.07.001
+    free: true
+    finding: Bringing US inflation down cost a deep recession partly because people did not at first believe the Fed would stick with it.
+    covers: United States, 1979-1984
+    updated: 2026-12-12
+  hamilton1983:
+    who: Hamilton, J. D.
+    year: 1983
+    title: Oil and the macroeconomy since World War II
+    where: Journal of Political Economy 91 (2), 228-248
+    kind: paper
+    url: https://doi.org/10.1086/261140
+    doi: 10.1086/261140
+    free: false
+    finding: All but one US recession after 1945 came after a jump in the oil price.
+    covers: United States, 1948-1980
+    updated: 2026-12-12
+  lane2012:
+    who: Lane, P. R.
+    year: 2012
+    title: The European sovereign debt crisis
+    where: Journal of Economic Perspectives 26 (3), 49-68
+    kind: paper
+    url: https://doi.org/10.1257/jep.26.3.49
+    doi: 10.1257/jep.26.3.49
+    free: true
+    finding: Cheap borrowing after the euro began fed private debt booms in some members; when it stopped, bank rescues and recessions turned into government debt crises.
+    covers: Euro area, 1999-2012
+    updated: 2026-12-12
+  ofek2003:
+    who: Ofek, E. and Richardson, M.
+    year: 2003
+    title: "DotCom mania: the rise and fall of internet stock prices"
+    where: Journal of Finance 58 (3), 1113-1137
+    kind: paper
+    url: https://doi.org/10.1111/1540-6261.00560
+    doi: 10.1111/1540-6261.00560
+    free: false
+    finding: Internet shares were priced far above any likely profits, held up by limits on betting against them; prices fell when large numbers of locked-up shares came onto the market.
+    covers: United States, 1998-2000
+    updated: 2026-12-12
+
+  # ---------------------------------------------------------------- made-up scores and methods
+  oecd2008:
+    who: OECD and European Commission Joint Research Centre
+    year: 2008
+    title: "Handbook on Constructing Composite Indicators: Methodology and User Guide"
+    where: OECD Publishing
+    kind: report
+    url: https://doi.org/10.1787/9789264043466-en
+    doi: 10.1787/9789264043466-en
+    free: true
+    finding: How parts are scaled and weighted is a choice that can move rankings a lot; say what was chosen and show what other reasonable choices would give.
+    updated: 2026-12-12
+  saisana2005:
+    who: Saisana, M., Saltelli, A. and Tarantola, S.
+    year: 2005
+    title: Uncertainty and sensitivity analysis techniques as tools for the quality assessment of composite indicators
+    where: Journal of the Royal Statistical Society A 168 (2), 307-323
+    kind: paper
+    url: https://doi.org/10.1111/j.1467-985X.2005.00350.x
+    doi: 10.1111/j.1467-985X.2005.00350.x
+    free: false
+    finding: Testing a published index with other weights showed many countries' ranks could move by many places, so only big gaps in rank mean much.
+    covers: Technology Achievement Index
+    updated: 2026-12-12
+  goldstone2010:
+    who: Goldstone, J. A. and others
+    year: 2010
+    title: A global model for forecasting political instability
+    where: American Journal of Political Science 54 (1), 190-208
+    kind: paper
+    url: https://doi.org/10.1111/j.1540-5907.2009.00426.x
+    doi: 10.1111/j.1540-5907.2009.00426.x
+    free: false
+    finding: Four simple measures (type of government, infant deaths, fighting in neighbours, groups treated unfairly by the state) picked out over 80% of the countries that fell into instability two years ahead.
+    covers: The world, 1955-2003
+    updated: 2026-12-12
+  stutzer2008:
+    who: Stutzer, A. and Frey, B. S.
+    year: 2008
+    title: "Stress that doesn't pay: the commuting paradox"
+    where: Scandinavian Journal of Economics 110 (2), 339-366
+    kind: paper
+    url: https://doi.org/10.1111/j.1467-9442.2008.00542.x
+    doi: 10.1111/j.1467-9442.2008.00542.x
+    free: true
+    finding: People with long commutes are less satisfied with their lives, and are not made up for by higher pay or cheaper homes.
+    covers: Germany, 1985-2003
+    updated: 2026-12-12
+  who2021:
+    who: World Health Organization
+    year: 2021
+    title: "WHO global air quality guidelines: particulate matter (PM2.5 and PM10), ozone, nitrogen dioxide, sulfur dioxide and carbon monoxide"
+    where: World Health Organization
+    kind: report
+    url: https://www.who.int/publications/i/item/9789240034228
+    free: true
+    finding: Fine dust in the air harms health even at low levels, so the yearly guideline for PM2.5 was halved to 5 micrograms per cubic metre.
+    updated: 2026-12-12
+  burnett2018:
+    who: Burnett, R. and others
+    year: 2018
+    title: Global estimates of mortality associated with long-term exposure to outdoor fine particulate matter
+    where: PNAS 115 (38), 9592-9597
+    kind: paper
+    url: https://doi.org/10.1073/pnas.1803222115
+    doi: 10.1073/pnas.1803222115
+    free: true
+    finding: Breathing fine dust over years causes far more deaths than earlier estimates said.
+    numbers: about 8.9 million deaths a year worldwide (2015)
+    covers: 41 groups of people followed in 16 countries
+    updated: 2026-12-12
+  stiglitz2009:
+    who: Stiglitz, J. E., Sen, A. and Fitoussi, J.-P.
+    year: 2009
+    title: Report by the Commission on the Measurement of Economic Performance and Social Progress
+    where: Commission on the Measurement of Economic Performance and Social Progress (France)
+    kind: report
+    url: https://ec.europa.eu/eurostat/documents/8131721/8131772/Stiglitz-Sen-Fitoussi-Commission-report.pdf
+    free: true
+    finding: GDP misses much of how people live; track income, health, education, safety, environment and how people feel side by side, rather than fold them into one number.
+    updated: 2026-12-12
+  abadie2003:
+    who: Abadie, A. and Gardeazabal, J.
+    year: 2003
+    title: "The economic costs of conflict: a case study of the Basque Country"
+    where: American Economic Review 93 (1), 113-132
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.293120
+    doi: 10.1257/000282803321455188
+    free: true
+    finding: Built a "synthetic" Basque Country from other Spanish regions; terrorism cut income per person by about a tenth.
+    covers: Spain, 1955-1997
+    updated: 2026-12-12
+  abadie2010:
+    who: Abadie, A., Diamond, A. and Hainmueller, J.
+    year: 2010
+    title: "Synthetic control methods for comparative case studies: estimating the effect of California's tobacco control program"
+    where: Journal of the American Statistical Association 105 (490), 493-505
+    kind: paper
+    url: https://www.nber.org/papers/w12831.pdf
+    doi: 10.1198/jasa.2009.ap08746
+    free: true
+    finding: Set out the method in full, with "placebo" checks (pretend each comparison place had the change) to see whether the gap is unusual.
+    covers: United States states, 1970-2000
+    updated: 2026-12-12
+  abadie2015:
+    who: Abadie, A., Diamond, A. and Hainmueller, J.
+    year: 2015
+    title: Comparative politics and the synthetic control method
+    where: American Journal of Political Science 59 (2), 495-510
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.1950298
+    doi: 10.1111/ajps.12116
+    free: true
+    finding: West German income per person was about 8% lower on average after reunification than a synthetic twin made of other rich countries.
+    covers: OECD countries, 1960-2003
+    updated: 2026-12-12
+  abadie2021:
+    who: Abadie, A.
+    year: 2021
+    title: "Using synthetic controls: feasibility, data requirements, and methodological aspects"
+    where: Journal of Economic Literature 59 (2), 391-425
+    kind: paper
+    url: https://doi.org/10.1257/jel.20191450
+    doi: 10.1257/jel.20191450
+    free: false
+    finding: Only trust a synthetic twin that tracks the real country closely for many years before the event, built from countries not hit by the same thing.
+    updated: 2026-12-12
+  granger1969:
+    who: Granger, C. W. J.
+    year: 1969
+    title: Investigating causal relations by econometric models and cross-spectral methods
+    where: Econometrica 37 (3), 424-438
+    kind: paper
+    url: https://doi.org/10.2307/1912791
+    doi: 10.2307/1912791
+    free: false
+    finding: Defined "A comes first" as past values of A helping to forecast B beyond B's own past; it is about forecasting, not proof of cause.
+    updated: 2026-12-12
+  granger1974:
+    who: Granger, C. W. J. and Newbold, P.
+    year: 1974
+    title: Spurious regressions in econometrics
+    where: Journal of Econometrics 2 (2), 111-120
+    kind: paper
+    url: https://doi.org/10.1016/0304-4076(74)90034-7
+    doi: 10.1016/0304-4076(74)90034-7
+    free: false
+    finding: Two unrelated figures that both drift over time very often look strongly linked; comparing changes rather than levels helps.
+    updated: 2026-12-12
+  benjamini1995:
+    who: Benjamini, Y. and Hochberg, Y.
+    year: 1995
+    title: "Controlling the false discovery rate: a practical and powerful approach to multiple testing"
+    where: Journal of the Royal Statistical Society B 57 (1), 289-300
+    kind: paper
+    url: https://doi.org/10.1111/j.2517-6161.1995.tb02031.x
+    doi: 10.1111/j.2517-6161.1995.tb02031.x
+    free: false
+    finding: When many links are tested at once, some pass by luck; a stricter bar that grows with the number of tests keeps the share of false finds low.
+    updated: 2026-12-12
+  ioannidis2005:
+    who: Ioannidis, J. P. A.
+    year: 2005
+    title: Why most published research findings are false
+    where: PLoS Medicine 2 (8), e124
+    kind: paper
+    url: https://doi.org/10.1371/journal.pmed.0020124
+    doi: 10.1371/journal.pmed.0020124
+    free: true
+    finding: Small samples, small effects and testing many things at once make a large share of claimed findings likely to be wrong.
+    updated: 2026-12-12
+
+  # ---------------------------------------------------------------- how sure, map layer rules
+  jerven2013:
+    who: Jerven, M.
+    year: 2013
+    title: "Poor Numbers: How We Are Misled by African Development Statistics and What to Do about It"
+    where: Cornell University Press
+    kind: book
+    url: https://doi.org/10.7591/9780801467615
+    doi: 10.7591/9780801467615
+    free: false
+    finding: GDP and other figures for many poor countries rest on old surveys and guesses; Ghana's GDP jumped by about 60% in 2010 when it was re-based.
+    covers: Sub-Saharan Africa
+    updated: 2026-12-12
+  martinez2022:
+    who: Martinez, L. R.
+    year: 2022
+    title: How much should we trust the dictator's GDP growth estimates?
+    where: Journal of Political Economy 130 (10), 2731-2769
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.3882062
+    doi: 10.1086/720458
+    free: true
+    finding: Checked against night lights seen from space, autocracies report yearly growth about a third higher than democracies with the same rise in lights.
+    covers: 184 countries, 1992-2013
+    updated: 2026-12-12
+  henderson2012:
+    who: Henderson, J. V., Storeygard, A. and Weil, D. N.
+    year: 2012
+    title: Measuring economic growth from outer space
+    where: American Economic Review 102 (2), 994-1028
+    kind: paper
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4108272/
+    doi: 10.1257/aer.102.2.994
+    free: true
+    finding: Changes in night lights track changes in GDP, so they can check or fill growth figures where statistics are weak.
+    covers: The world, 1992-2008
+    updated: 2026-12-12
+  chen2011:
+    who: Chen, X. and Nordhaus, W. D.
+    year: 2011
+    title: Using luminosity data as a proxy for economic statistics
+    where: PNAS 108 (21), 8589-8594
+    kind: paper
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3102367/
+    doi: 10.1073/pnas.1017031108
+    free: true
+    finding: Night lights add little where official figures are good, but help for countries with poor statistics.
+    covers: The world, 1992-2008
+    updated: 2026-12-12
+  obermeyer2008:
+    who: Obermeyer, Z., Murray, C. J. L. and Gakidou, E.
+    year: 2008
+    title: "Fifty years of violent war deaths from Vietnam to Bosnia: analysis of data from the World Health Survey programme"
+    where: BMJ 336, a137
+    kind: paper
+    url: https://doi.org/10.1136/bmj.a137
+    doi: 10.1136/bmj.a137
+    free: true
+    finding: Household surveys gave about three times as many war deaths as counts from news reports.
+    covers: 13 countries, 1955-2002
+    updated: 2026-12-12
+  spagat2009:
+    who: Spagat, M., Mack, A., Cooper, T. and Kreutz, J.
+    year: 2009
+    title: "Estimating war deaths: an arena of contestation"
+    where: Journal of Conflict Resolution 53 (6), 934-950
+    kind: paper
+    url: https://doi.org/10.1177/0022002709346253
+    doi: 10.1177/0022002709346253
+    free: false
+    finding: Argues the survey method behind the higher war death estimates has its own large errors, so neither kind of count is settled.
+    updated: 2026-12-12
+  sherwood2010:
+    who: Sherwood, S. C. and Huber, M.
+    year: 2010
+    title: An adaptability limit to climate change due to heat stress
+    where: PNAS 107 (21), 9552-9555
+    kind: paper
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC2906879/
+    doi: 10.1073/pnas.0913352107
+    free: true
+    finding: A wet-bulb temperature (heat and humidity together) of 35 °C held for hours is beyond what the human body can survive, even in shade with water.
+    updated: 2026-12-12
+  vecellio2022:
+    who: Vecellio, D. J. and others
+    year: 2022
+    title: "Evaluating the 35 °C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project)"
+    where: Journal of Applied Physiology 132 (2), 340-345
+    kind: paper
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC8799385/
+    doi: 10.1152/japplphysiol.00738.2021
+    free: true
+    finding: In the lab, young healthy people lost control of their body heat at a wet-bulb of about 31 °C, well below 35 °C.
+    covers: 24 volunteers
+    updated: 2026-12-12
+  skirving2020:
+    who: Skirving, W. and others
+    year: 2020
+    title: CoralTemp and the Coral Reef Watch coral bleaching heat stress product suite version 3.1
+    where: Remote Sensing 12 (23), 3856
+    kind: paper
+    url: https://doi.org/10.3390/rs12233856
+    doi: 10.3390/rs12233856
+    free: true
+    finding: Explains the heat stress measure behind the coral alerts; about 4 degree heating weeks means bleaching is likely, about 8 means severe bleaching and deaths.
+    updated: 2026-12-12
+  hughes2018:
+    who: Hughes, T. P. and others
+    year: 2018
+    title: Spatial and temporal patterns of mass bleaching of corals in the Anthropocene
+    where: Science 359 (6371), 80-83
+    kind: paper
+    url: https://eprints.lancs.ac.uk/id/eprint/89736/1/Hughes_et_al._Science_2018_accepted.pdf
+    doi: 10.1126/science.aan8048
+    free: true
+    finding: Severe bleaching now comes back about every six years at a typical reef, down from 25 to 30 years in the early 1980s, too short for full recovery.
+    covers: 100 reefs worldwide, 1980-2016
+    updated: 2026-12-12
+  giglio2016:
+    who: Giglio, L., Schroeder, W. and Justice, C. O.
+    year: 2016
+    title: The collection 6 MODIS active fire detection algorithm and fire products
+    where: Remote Sensing of Environment 178, 31-41
+    kind: paper
+    url: https://doi.org/10.1016/j.rse.2016.02.054
+    doi: 10.1016/j.rse.2016.02.054
+    free: true
+    finding: How fires are picked out from space; small or cloud-covered fires are missed, and some hot industry and gas flares show up as fires.
+    updated: 2026-12-12
+  jones2022:
+    who: Jones, M. W. and others
+    year: 2022
+    title: Global and regional trends and drivers of fire under climate change
+    where: Reviews of Geophysics 60 (3), e2020RG000726
+    kind: paper
+    url: https://doi.org/10.1029/2020RG000726
+    doi: 10.1029/2020RG000726
+    free: true
+    finding: Fire weather seasons have grown longer and more extreme with warming, while the total area burned worldwide has fallen as farmland replaced grassland.
+    updated: 2026-12-12
+
+  # ---------------------------------------------------------------- stories and topics
+  wilding2021:
+    who: Wilding, J. P. H. and others
+    year: 2021
+    title: Once-weekly semaglutide in adults with overweight or obesity
+    where: New England Journal of Medicine 384, 989-1002
+    kind: paper
+    url: https://livrepository.liverpool.ac.uk/3120145/
+    doi: 10.1056/NEJMoa2032183
+    free: true
+    finding: A weekly semaglutide jab cut weight by about 15% over 68 weeks, against about 2% on dummy jabs.
+    covers: 1,961 adults in 16 countries
+    updated: 2026-12-12
+  lincoff2023:
+    who: Lincoff, A. M. and others
+    year: 2023
+    title: Semaglutide and cardiovascular outcomes in obesity without diabetes
+    where: New England Journal of Medicine 389, 2221-2232
+    kind: paper
+    url: https://pure.amsterdamumc.nl/en/publications/67b61779-5590-42d6-a920-c3759e2fc67b
+    doi: 10.1056/NEJMoa2307563
+    free: true
+    finding: In people with heart disease and overweight, semaglutide cut heart attacks, strokes and heart deaths by about a fifth.
+    covers: 17,604 adults, about 3 years
+    updated: 2026-12-12
+  doepke2023:
+    who: Doepke, M., Hannusch, A., Kindermann, F. and Tertilt, M.
+    year: 2023
+    title: "The economics of fertility: a new era"
+    where: Handbook of the Economics of the Family 1, 151-254
+    kind: paper
+    url: https://doi.org/10.1016/bs.hefam.2023.01.003
+    doi: 10.1016/bs.hefam.2023.01.003
+    free: false
+    finding: In rich countries today, more babies are born where it is easier to combine work and children (childcare, flexible jobs, fathers who help) rather than where fewer women work.
+    covers: Rich countries
+    updated: 2026-12-12
+  knoll2017:
+    who: Knoll, K., Schularick, M. and Steger, T.
+    year: 2017
+    title: "No price like home: global house prices, 1870-2012"
+    where: American Economic Review 107 (2), 331-353
+    kind: paper
+    url: https://www.cesifo-group.de/DocDL/cesifo1_wp5006.pdf
+    doi: 10.1257/aer.20150501
+    free: true
+    finding: After inflation, house prices were flat for about 80 years, then roughly trebled after 1950, mostly because land got dearer, not buildings.
+    covers: 14 rich countries, 1870-2012
+    updated: 2026-12-12
+  acemoglu2019:
+    who: Acemoglu, D., Naidu, S., Restrepo, P. and Robinson, J. A.
+    year: 2019
+    title: Democracy does cause growth
+    where: Journal of Political Economy 127 (1), 47-100
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.2411791
+    doi: 10.1086/700936
+    free: true
+    finding: Countries that became democracies had about 20% higher income per person 25 years later than they would have otherwise.
+    covers: 175 countries, 1960-2010
+    updated: 2026-12-12
+  luhrmann2019:
+    who: Luhrmann, A. and Lindberg, S. I.
+    year: 2019
+    title: "A third wave of autocratization is here: what is new about it?"
+    where: Democratization 26 (7), 1095-1113
+    kind: paper
+    url: https://doi.org/10.1080/13510347.2019.1582029
+    doi: 10.1080/13510347.2019.1582029
+    free: true
+    finding: Democracy is slipping in more countries than at any time since the 1930s, mostly by elected leaders slowly wearing down checks rather than by coups.
+    covers: The world, 1900-2017 (V-Dem)
+    updated: 2026-12-12
+  piketty2003:
+    who: Piketty, T. and Saez, E.
+    year: 2003
+    title: Income inequality in the United States, 1913-1998
+    where: Quarterly Journal of Economics 118 (1), 1-41
+    kind: paper
+    url: https://doi.org/10.1162/00335530360535135
+    doi: 10.1162/00335530360535135
+    free: false
+    finding: From tax records, the top 1%'s share of income fell sharply from the 1930s to the 1970s and rose back to 1920s levels by the late 1990s.
+    covers: United States, 1913-1998
+    updated: 2026-12-12
+  auten2024:
+    who: Auten, G. and Splinter, D.
+    year: 2024
+    title: "Income inequality in the United States: using tax data to measure long-term trends"
+    where: Journal of Political Economy 132 (7), 2179-2227
+    kind: paper
+    url: https://doi.org/10.1086/728741
+    doi: 10.1086/728741
+    free: false
+    finding: Counting taxes, benefits and changes in tax rules, the top 1%'s share of income after tax has risen only a little since the 1960s.
+    covers: United States, 1960-2019
+    updated: 2026-12-12
+  clemens2011:
+    who: Clemens, M. A.
+    year: 2011
+    title: "Economics and emigration: trillion-dollar bills on the sidewalk?"
+    where: Journal of Economic Perspectives 25 (3), 83-106
+    kind: paper
+    url: https://doi.org/10.1257/jep.25.3.83
+    doi: 10.1257/jep.25.3.83
+    free: true
+    finding: The same worker earns several times more in a rich country than a poor one, so studies estimate that freer migration would add far more to world income than freer trade.
+    updated: 2026-12-12
+  hanushek2008:
+    who: Hanushek, E. A. and Woessmann, L.
+    year: 2008
+    title: The role of cognitive skills in economic development
+    where: Journal of Economic Literature 46 (3), 607-668
+    kind: paper
+    url: https://doi.org/10.1257/jel.46.3.607
+    doi: 10.1257/jel.46.3.607
+    free: false
+    finding: What pupils actually learn (test scores) explains countries' long-run growth far better than how many years they spend in school.
+    covers: About 50 countries, 1960-2000
+    updated: 2026-12-12
+  frankel1999:
+    who: Frankel, J. A. and Romer, D.
+    year: 1999
+    title: Does trade cause growth?
+    where: American Economic Review 89 (3), 379-399
+    kind: paper
+    url: https://doi.org/10.1257/aer.89.3.379
+    doi: 10.1257/aer.89.3.379
+    free: false
+    finding: Using geography to separate cause from effect, countries that trade more have higher incomes because of it.
+    covers: About 150 countries, 1985
+    caveat: Later work found the effect hard to tell apart from good institutions.
+    updated: 2026-12-12
+  sachs2001:
+    who: Sachs, J. D. and Warner, A. M.
+    year: 2001
+    title: The curse of natural resources
+    where: European Economic Review 45 (4-6), 827-838
+    kind: paper
+    url: https://doi.org/10.1016/S0014-2921(01)00125-8
+    doi: 10.1016/S0014-2921(01)00125-8
+    free: false
+    finding: Countries rich in oil, minerals or farm exports grew more slowly from 1970 than others.
+    covers: About 95 countries, 1970-1990
+    updated: 2026-12-12
+  brunnschweiler2008:
+    who: Brunnschweiler, C. N. and Bulte, E. H.
+    year: 2008
+    title: "The resource curse revisited and revised: a tale of paradoxes and red herrings"
+    where: Journal of Environmental Economics and Management 55 (3), 248-264
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.959149
+    doi: 10.1016/j.jeem.2007.08.004
+    free: true
+    finding: Measured as resources in the ground rather than as a share of exports, resources go with faster growth; the "curse" came from how it was measured.
+    updated: 2026-12-12
+  preston1975:
+    who: Preston, S. H.
+    year: 1975
+    title: The changing relation between mortality and level of economic development
+    where: Population Studies 29 (2), 231-248
+    kind: paper
+    url: https://europepmc.org/abstract/MED/14758412
+    doi: 10.1080/00324728.1975.10410201
+    free: true
+    finding: Richer countries live longer, but the whole curve moved up over time; the same income bought many more years of life by the 1960s than in the 1930s.
+    covers: Countries, 1900s, 1930s and 1960s
+    updated: 2026-12-12
+  oeppen2002:
+    who: Oeppen, J. and Vaupel, J. W.
+    year: 2002
+    title: Broken limits to life expectancy
+    where: Science 296 (5570), 1029-1031
+    kind: paper
+    url: https://doi.org/10.1126/science.1069675
+    doi: 10.1126/science.1069675
+    free: false
+    finding: The world's longest life expectancy rose about three months every year for 160 years, and forecasts of a limit kept being broken.
+    covers: Best-performing country each year, 1840-2000
+    updated: 2026-12-12
+  maestas2023:
+    who: Maestas, N., Mullen, K. J. and Powell, D.
+    year: 2023
+    title: The effect of population aging on economic growth, the labor force, and productivity
+    where: "American Economic Journal: Macroeconomics 15 (2), 306-332"
+    kind: paper
+    url: https://doi.org/10.1257/mac.20190196
+    doi: 10.1257/mac.20190196
+    free: false
+    finding: In US states, a 10% rise in the share of people over 60 cut income per person growth by about 5.5%, mostly through slower productivity.
+    covers: United States states, 1980-2010
+    updated: 2026-12-12
+  algan2010:
+    who: Algan, Y. and Cahuc, P.
+    year: 2010
+    title: Inherited trust and growth
+    where: American Economic Review 100 (5), 2060-2092
+    kind: paper
+    url: https://hal.science/hal-03384693
+    doi: 10.1257/aer.100.5.2060
+    free: true
+    finding: Trust passed down from ancestors' home countries explains a sizeable part of today's income gaps between countries.
+    covers: 24 countries, using US descendants of migrants
+    updated: 2026-12-12
+  norris2004:
+    who: Norris, P. and Inglehart, R.
+    year: 2004
+    title: "Sacred and Secular: Religion and Politics Worldwide"
+    where: Cambridge University Press
+    kind: book
+    url: https://doi.org/10.1017/CBO9780511791017
+    doi: 10.1017/CBO9780511791017
+    free: false
+    finding: Religion fades where life is secure (wealth, health, welfare), but the world grows more religious overall because poorer, more religious countries have more children.
+    covers: About 80 countries, World Values Survey
+    updated: 2026-12-12
+  reyes2007:
+    who: Reyes, J. W.
+    year: 2007
+    title: "Environmental policy as social policy? The impact of childhood lead exposure on crime"
+    where: The B.E. Journal of Economic Analysis and Policy 7 (1)
+    kind: paper
+    url: https://www.nber.org/papers/w13097.pdf
+    doi: 10.2202/1935-1682.1796
+    free: true
+    finding: Taking lead out of petrol explains over half of the fall in US violent crime in the 1990s.
+    covers: United States states, 1985-2002
+    updated: 2026-12-12
+  higney2022:
+    who: Higney, A., Hanley, N. and Moro, M.
+    year: 2022
+    title: "The lead-crime hypothesis: a meta-analysis"
+    where: Regional Science and Urban Economics 97, 103826
+    kind: meta-analysis
+    url: https://doi.org/10.1016/j.regsciurbeco.2022.103826
+    doi: 10.1016/j.regsciurbeco.2022.103826
+    free: true
+    finding: Pooling 24 studies and allowing for the habit of publishing only striking results, lead has some effect on crime but explains only a small part of the fall.
+    updated: 2026-12-12
+  twenge2018:
+    who: Twenge, J. M., Joiner, T. E., Rogers, M. L. and Martin, G. N.
+    year: 2018
+    title: Increases in depressive symptoms, suicide-related outcomes, and suicide rates among U.S. adolescents after 2010 and links to increased new media screen time
+    where: Clinical Psychological Science 6 (1), 3-17
+    kind: paper
+    url: https://doi.org/10.1177/2167702617723376
+    doi: 10.1177/2167702617723376
+    free: false
+    finding: US teenagers' depression and suicide rates rose after 2010, the same years smartphones spread, and heavier screen users reported more symptoms.
+    covers: United States, 2010-2015
+    updated: 2026-12-12
+  orben2019:
+    who: Orben, A. and Przybylski, A. K.
+    year: 2019
+    title: The association between adolescent well-being and digital technology use
+    where: Nature Human Behaviour 3, 173-182
+    kind: paper
+    url: https://ora.ox.ac.uk/objects/uuid:5d844350-a359-47d3-b10c-4bfb93ce613b
+    doi: 10.1038/s41562-018-0506-1
+    free: true
+    finding: Across three large surveys, screen use explained at most 0.4% of the differences in teenagers' well-being, about as much as eating potatoes.
+    covers: 355,358 teenagers in the US and UK
+    updated: 2026-12-12
+  doll1950:
+    who: Doll, R. and Hill, A. B.
+    year: 1950
+    title: Smoking and carcinoma of the lung
+    where: British Medical Journal 2 (4682), 739-748
+    kind: paper
+    url: https://doi.org/10.1136/bmj.2.4682.739
+    doi: 10.1136/bmj.2.4682.739
+    free: true
+    finding: Lung cancer patients were far more likely to be heavy smokers than other patients, the start of the evidence that smoking causes it.
+    covers: London hospitals, 1948-1949
+    updated: 2026-12-12
+  case2015:
+    who: Case, A. and Deaton, A.
+    year: 2015
+    title: Rising morbidity and mortality in midlife among white non-Hispanic Americans in the 21st century
+    where: PNAS 112 (49), 15078-15083
+    kind: paper
+    url: https://doi.org/10.1073/pnas.1518393112
+    doi: 10.1073/pnas.1518393112
+    free: true
+    finding: Deaths of middle-aged white Americans rose from 1999 after decades of falling, driven by drug and alcohol poisoning, suicide and liver disease.
+    covers: United States, 1999-2013
+    updated: 2026-12-12
+  way2022:
+    who: Way, R., Ives, M. C., Mealy, P. and Farmer, J. D.
+    year: 2022
+    title: Empirically grounded technology forecasts and the energy transition
+    where: Joule 6 (9), 2057-2082
+    kind: paper
+    url: https://doi.org/10.1016/j.joule.2022.08.009
+    doi: 10.1016/j.joule.2022.08.009
+    free: true
+    finding: Solar, wind and battery costs have fallen about 10% a year for decades; past official forecasts kept expecting the fall to stop and were too gloomy.
+    updated: 2026-12-12
+  rantanen2022:
+    who: Rantanen, M. and others
+    year: 2022
+    title: The Arctic has warmed nearly four times faster than the globe since 1979
+    where: Communications Earth and Environment 3, 168
+    kind: paper
+    url: https://doi.org/10.1038/s43247-022-00498-3
+    doi: 10.1038/s43247-022-00498-3
+    free: true
+    finding: The Arctic warmed nearly four times as fast as the world as a whole from 1979 to 2021, faster than models expected.
+    covers: Arctic, 1979-2021
+    updated: 2026-12-12
+  ipcc2021:
+    who: IPCC
+    year: 2021
+    title: "Climate Change 2021: The Physical Science Basis, Summary for Policymakers"
+    where: Cambridge University Press
+    kind: report
+    url: https://doi.org/10.1017/9781009157896.001
+    doi: 10.1017/9781009157896.001
+    free: true
+    finding: The world was about 1.1 °C warmer in 2011-2020 than in 1850-1900, and it is unequivocal that people caused the warming.
+    updated: 2026-12-12
+  hansen2013:
+    who: Hansen, M. C. and others
+    year: 2013
+    title: High-resolution global maps of 21st-century forest cover change
+    where: Science 342 (6160), 850-853
+    kind: paper
+    url: https://doi.org/10.1126/science.1244693
+    doi: 10.1126/science.1244693
+    free: false
+    finding: Mapped every 30 metres from satellites, the world lost 2.3 million km² of tree cover and gained 0.8 million from 2000 to 2012.
+    covers: The world, 2000-2012
+    updated: 2026-12-12
+  bloom2020:
+    who: Bloom, N., Jones, C. I., Van Reenen, J. and Webb, M.
+    year: 2020
+    title: Are ideas getting harder to find?
+    where: American Economic Review 110 (4), 1104-1144
+    kind: paper
+    url: https://researchonline.lse.ac.uk/id/eprint/104481/
+    doi: 10.1257/aer.20180338
+    free: true
+    finding: Ever more researchers are needed to keep progress going; keeping chips doubling took 18 times as many researchers as in the early 1970s.
+    covers: United States, chips, crops, medicine and firms
+    updated: 2026-12-12
+  comin2010:
+    who: Comin, D. and Hobijn, B.
+    year: 2010
+    title: An exploration of technology diffusion
+    where: American Economic Review 100 (5), 2031-2059
+    kind: paper
+    url: https://doi.org/10.2139/ssrn.1116606
+    doi: 10.1257/aer.100.5.2031
+    free: true
+    finding: New technologies reached poorer countries on average about 45 years after they were invented, but the gap has shrunk for newer ones.
+    covers: 166 countries, 15 technologies over 200 years
+    updated: 2026-12-12
+  davies2023:
+    who: Davies, S., Pettersson, T. and Oberg, M.
+    year: 2023
+    title: Organized violence 1989-2022, and the return of conflict between states
+    where: Journal of Peace Research 60 (4), 691-708
+    kind: paper
+    url: https://doi.org/10.1177/00223433231185169
+    doi: 10.1177/00223433231185169
+    free: true
+    finding: Deaths in fighting in 2022 were the highest since the Rwandan genocide in 1994, driven by the wars in Ethiopia and Ukraine.
+    covers: The world, 1989-2022 (UCDP)
+    updated: 2026-12-12
+  cirillo2016:
+    who: Cirillo, P. and Taleb, N. N.
+    year: 2016
+    title: On the statistical properties and tail risk of violent conflicts
+    where: "Physica A: Statistical Mechanics and its Applications 452, 29-45"
+    kind: paper
+    url: https://arxiv.org/abs/1505.04722
+    doi: 10.1016/j.physa.2016.01.050
+    free: true
+    finding: War deaths have such a long tail that a few decades of peace say little about whether big wars have become rarer.
+    covers: Wars with over 3,000 deaths, 1-2015
+    updated: 2026-12-12
+  rosling2018:
+    who: Rosling, H., Rosling, O. and Rosling Ronnlund, A.
+    year: 2018
+    title: "Factfulness: Ten Reasons We're Wrong About the World and Why Things Are Better Than You Think"
+    where: Flatiron Books
+    kind: book
+    url: https://www.gapminder.org/factfulness-book/
+    free: true
+    finding: Most people, experts included, do worse than chance on simple questions about world health, income and population, nearly always guessing too gloomy.
+    updated: 2026-12-12
+  kessler1978:
+    who: Kessler, D. J. and Cour-Palais, B. G.
+    year: 1978
+    title: "Collision frequency of artificial satellites: the creation of a debris belt"
+    where: Journal of Geophysical Research 83 (A6), 2637-2646
+    kind: paper
+    url: https://doi.org/10.1029/JA083iA06p02637
+    doi: 10.1029/JA083iA06p02637
+    free: false
+    finding: Once enough objects are in orbit, collisions make debris faster than it falls away, and the debris keeps growing even if launches stop.
     updated: 2026-12-12
 
 claims:
@@ -681,6 +1885,8 @@ claims:
       - Tighter money works on the economy with a lag of a year or more.
     studies:
       - {id: estrella1998, says: supports}
+      - {id: wright2006, says: supports, note: The level of the central bank rate adds to the yield spread}
+      - {id: stock2003, says: mixed, note: Leading signals work in some countries and decades, not others}
     also: [forecast.recession.cli_gap, forecast.recession.cli_chg, forecast.recession.g_last]
   forecast.downturn.g:
     claim: Recent growth is only a rough guide to next year's, and world conditions matter as much.
@@ -689,3 +1895,508 @@ claims:
     studies:
       - {id: easterly1993, says: mixed}
     also: [forecast.downturn.g1, forecast.downturn.usual, forecast.downturn.infl, forecast.downturn.world]
+
+  # ---------------------------------------------------------------- forecasts: is this kind of model any good?
+  forecast.recession.model:
+    claim: Recessions are hard to see coming; most were missed by forecasters a year ahead.
+    facts:
+      - Professional forecasters foresaw almost none of 153 recessions by the spring of the year before.
+      - The yield curve and leading indicators help, but signals that worked once often fail the next time.
+      - So treat a recession chance as a warning light, not a date.
+    studies:
+      - {id: an2018, says: supports}
+      - {id: estrella1998, says: supports, note: The yield spread and rates are the most useful signals found}
+      - {id: stock2003, says: mixed, note: Signals that worked in one country or decade often failed in another}
+    ours: forecast.recession.model
+    also: [page.outlook.recession, term.recession]
+  forecast.recession.yield_curve:
+    claim: When short-term interest rates rise above long-term ones (an inverted yield curve), a recession has often followed within one to two years.
+    facts:
+      - The gap between 10-year and 3-month rates has been the best single financial warning of US recessions.
+      - Adding the level of the central bank rate helps.
+      - It works less well outside the US, and the 2022-24 inversion was not followed by a US recession.
+    studies:
+      - {id: estrella1991, says: supports}
+      - {id: estrella1998, says: supports}
+      - {id: wright2006, says: supports, note: The central bank rate adds to the spread}
+      - {id: stock2003, says: mixed, note: Less steady across countries and decades}
+    also: [page.outlook.yield_curve, indicator.us_term_spread]
+  forecast.nowcast.model:
+    claim: This quarter's growth can be estimated before the official figure from monthly figures as they come out.
+    facts:
+      - Each new monthly release makes the estimate a little better, so it is shakiest early in the quarter.
+      - Surveys give most of the early news; output and trade figures take over later.
+    studies:
+      - {id: giannone2008, says: supports}
+      - {id: banbura2013, says: supports}
+    ours: forecast.nowcast.model
+    also: [page.outlook.nowcasts, page.outlook.nzcast]
+  forecast.price.model:
+    claim: Commodity prices a few months ahead are very hard to beat "no change" on.
+    facts:
+      - Even futures prices, set by traders with money at stake, did no better than assuming no change for oil.
+      - So a price forecast's range matters more than its middle line.
+    studies:
+      - {id: alquist2010, says: supports}
+      - {id: makridakis2020, says: mixed, note: Averages of simple methods were the best of the rest}
+  forecast.stat.model:
+    claim: For a single series, averages of several simple methods are hard to beat.
+    facts:
+      - In a contest on 100,000 series, combinations beat most single methods.
+      - Most pure machine-learning methods did worse than simple statistics.
+    studies:
+      - {id: makridakis2020, says: supports}
+    also: [page.forecasts.stat]
+  forecast.disease.model:
+    claim: Flu and RSV forecasts are useful one to two weeks ahead and fade after that.
+    facts:
+      - Averaging many teams' models beat most single models in seven US flu seasons.
+      - The season's peak timing is easier to forecast than its height.
+    studies:
+      - {id: reich2019, says: supports}
+    also: [page.disease.forecast]
+  forecast.aftershock.model:
+    claim: After a big quake, more quakes follow, fast at first and then fewer and fewer.
+    facts:
+      - Aftershocks fall off roughly as one over the time since the main shock.
+      - Each step up in magnitude is about ten times rarer, so a bigger quake than the first is possible but unlikely.
+    studies:
+      - {id: reasenberg1989, says: supports}
+      - {id: utsu1995, says: supports}
+      - {id: gutenberg1944, says: supports}
+    also: [layer.earthquakes]
+  forecast.whatif.model:
+    claim: Population projections rest most on what happens to the number of children per woman, and serious forecasters disagree on it.
+    facts:
+      - The UN expects the world's population to peak at about 10.3 billion in the mid-2080s.
+      - The IHME team expects fertility to fall faster, giving a peak of about 9.7 billion in the 2060s.
+      - Births already happened fix the near future; the further out, the wider the range.
+    studies:
+      - {id: unwpp2024, says: supports}
+      - {id: vollset2020, says: mixed, note: Expects a sooner and lower peak than the UN}
+    also: [forecast.projections.population, indicator.tfr, topic.population, term.tfr]
+  forecast.projections.model:
+    claim: Published economic projections are a sensible middle guess but rarely see turning points.
+    facts:
+      - Forecasters' growth projections missed most recessions until they had begun.
+      - Growth one decade says little about the next.
+    studies:
+      - {id: an2018, says: supports}
+      - {id: easterly1993, says: supports}
+    also: [term.projection, indicator.gdp_growth]
+  forecast.crowd.model:
+    claim: Pooled forecasts from many people, or from betting markets, are usually better than most single experts.
+    facts:
+      - Betting-market prices are fair guides to chances, though long shots are often priced too high.
+      - Polls of forecasters, weighted toward the best, did as well as markets.
+      - Small markets with few traders are easier to push around.
+    studies:
+      - {id: wolfers2004, says: supports}
+      - {id: atanasov2017, says: supports}
+      - {id: mellers2014, says: supports}
+    also: [page.crowd.main]
+  page.crowd.pundits:
+    claim: Named experts' forecasts are often barely better than chance, and the most confident do worst.
+    facts:
+      - Over 20 years, 284 experts' political forecasts were little better than chance.
+      - Forecasters who drew on many ideas did better than those with one big theory.
+      - Training, teams and keeping score made forecasts clearly better.
+    studies:
+      - {id: tetlock2005, says: supports}
+      - {id: mellers2014, says: supports}
+  page.predictions.scores:
+    claim: A chance forecast can only be judged over many calls, by how close its chances were to what happened.
+    facts:
+      - The Brier score is the average squared gap between the chance given and what happened; 0 is perfect, 0.25 is a coin toss on yes-or-no questions.
+      - A forecaster who says 70% should see about 7 in 10 of those things happen.
+    studies:
+      - {id: brier1950, says: supports}
+      - {id: tetlock2005, says: supports}
+    also: [page.forecasts.scores, term.grade]
+  page.outlook.base_rates:
+    claim: Start from how often something like this has happened before, then adjust for the case at hand.
+    facts:
+      - Forecasting from a case's own story (the inside view) is too hopeful.
+      - The share of similar past cases (the base rate) is a better starting point.
+    studies:
+      - {id: kahneman1993, says: supports}
+      - {id: mellers2014, says: supports, note: Starting from base rates was part of the training that worked}
+    also: [page.crowd.base_rates]
+
+  # ---------------------------------------------------------------- debt, crises and long cycles
+  page.long.cycles:
+    claim: Great powers rise and fall in long cycles, with education, trade, money and military strength moving together.
+    facts:
+      - The eight-measure arcs here follow one investor's framework, which is not peer-reviewed.
+      - Historians and cliodynamics researchers find similar long waves, but with very few cases to test them.
+      - Stages are easy to fit after the fact and hard to call at the time.
+    studies:
+      - {id: dalio2021, says: mixed, note: The framework the arcs follow; not tested out of sample}
+      - {id: turchin2009, says: mixed, note: Long waves in farming states, two to three centuries}
+      - {id: kennedy1987, says: mixed, note: Decline when military reach outruns the economy}
+    also: [page.long.arcs, page.long.stages]
+  page.long.debt_cycle:
+    claim: Lending booms come before financial crises, and the bigger the boom the deeper the slump after it.
+    facts:
+      - Fast growth in bank lending over five years has been the best single warning of a crisis.
+      - Recessions after credit booms are deeper and recoveries slower.
+      - The idea of one long debt cycle of 50 to 75 years is a framework, not a tested finding.
+    studies:
+      - {id: schularick2012, says: supports}
+      - {id: jorda2013, says: supports}
+      - {id: drehmann2014, says: supports, note: Lending far above its trend and high debt payments warn best}
+      - {id: dalio2018, says: mixed, note: The long-cycle framework; not peer-reviewed}
+    ours: page.long.debt_cycle
+    also: [page.country.debt_cycles, topic.debt]
+  page.long.short_cycle:
+    claim: Business cycles are real but irregular; dating them is easier looking back than calling the turn.
+    facts:
+      - Booms and recessions are dated from many figures turning together.
+      - Forecasters rarely see the turn coming.
+    studies:
+      - {id: burns1946, says: supports}
+      - {id: an2018, says: supports}
+  page.crises.main:
+    claim: Financial crises repeat in much the same way, and their costs are large and long-lasting.
+    facts:
+      - Banking crises usually follow lending and house price booms.
+      - After them, house prices fell about a third and unemployment rose about 7 points on average.
+      - Each boom tends to be explained as different from the last.
+    studies:
+      - {id: reinhart2009, says: supports}
+      - {id: laeven2020, says: supports}
+      - {id: schularick2012, says: supports}
+      - {id: kindleberger2015, says: supports}
+    ours: page.long.debt_cycle
+    also: [topic.crises, term.banking-crisis, term.default, term.currency-crisis]
+  page.debt.threshold:
+    claim: High government debt goes with slower growth, but there is no sharp cliff at 90% of GDP.
+    facts:
+      - An influential study found a sharp drop in growth above 90% debt.
+      - With its spreadsheet errors fixed, growth was lower but not sharply so.
+      - Slow growth can also cause high debt, not only the other way round.
+    studies:
+      - {id: reinhart2010, says: supports}
+      - {id: herndon2014, says: against}
+    also: [indicator.govt_debt_gdp, story.debt]
+  episode.great-depression:
+    claim: The gold standard spread the Great Depression and stopped countries fighting it.
+    facts:
+      - Countries that left gold early recovered sooner.
+    studies:
+      - {id: eichengreen1992, says: supports}
+  episode.gfc:
+    claim: The 2008 crisis grew out of a mortgage lending boom to borrowers whose incomes were not rising.
+    facts:
+      - Areas with the fastest mortgage growth had the most defaults later.
+      - Recessions after such credit booms are deeper.
+    studies:
+      - {id: mian2009, says: supports}
+      - {id: jorda2013, says: supports}
+  episode.asian-crisis:
+    claim: The 1997 Asian crisis was mainly a run by foreign lenders on short-term loans.
+    studies:
+      - {id: radelet1998, says: supports}
+  episode.japan-lost-decade:
+    claim: Banks propping up failing firms kept Japan slow after its 1990 crash.
+    studies:
+      - {id: hoshi2004, says: supports}
+  episode.volcker:
+    claim: Bringing inflation down in the early 1980s cost a deep recession, partly because people doubted the Fed at first.
+    studies:
+      - {id: goodfriend2005, says: supports}
+  episode.oil-shocks:
+    claim: Jumps in the oil price came before most post-war US recessions.
+    studies:
+      - {id: hamilton1983, says: supports}
+  episode.euro-debt:
+    claim: Private debt booms after the euro began turned into government debt crises when lending stopped.
+    studies:
+      - {id: lane2012, says: supports}
+  episode.dotcom:
+    claim: Internet shares were priced far above any likely profits before the 2000 crash.
+    studies:
+      - {id: ofek2003, says: supports}
+
+  # ---------------------------------------------------------------- made-up scores
+  page.stress.main:
+    claim: A few simple warning signs taken together pick out countries heading for trouble better than any one alone.
+    facts:
+      - A model of four simple measures picked out over 80% of countries that fell into instability two years ahead.
+      - The parts and weights here are this app's choice; other reasonable weights give somewhat different rankings.
+    studies:
+      - {id: goldstone2010, says: supports}
+      - {id: oecd2008, says: mixed, note: Weights are a choice; show what other weights give}
+      - {id: saisana2005, says: mixed, note: Ranks can move a lot under other weights}
+    also: [page.stress.together]
+  page.city_stress.main:
+    claim: Long commutes, dirty air, high costs and crime each wear on city life, but how much each counts is a choice.
+    facts:
+      - Long commutes lower life satisfaction and are not made up for by pay or cheaper homes.
+      - Fine dust harms health even at low levels; the WHO guideline is 5 micrograms per cubic metre a year.
+      - Crime and health care scores are from surveys of what residents feel, not recorded figures.
+      - Equal weights are this app's choice.
+    studies:
+      - {id: stutzer2008, says: supports}
+      - {id: who2021, says: supports}
+      - {id: burnett2018, says: supports}
+      - {id: oecd2008, says: mixed, note: Weights are a choice; show what other weights give}
+  page.scorecard.main:
+    claim: Wellbeing is best shown as several measures side by side rather than one number.
+    facts:
+      - GDP misses health, safety, environment and how people feel.
+      - Folding measures into one score hides trade-offs and depends on chosen weights.
+    studies:
+      - {id: stiglitz2009, says: supports}
+      - {id: oecd2008, says: supports}
+
+  # ---------------------------------------------------------------- methods
+  page.alike.synthetic:
+    claim: A "synthetic twin", a blend of similar countries that tracked this one before an event, shows what might have happened without it.
+    facts:
+      - First used for the Basque Country; also for German reunification and California's tobacco law.
+      - Trust it only when the twin tracks the real country closely for many years before.
+      - Placebo checks (pretending each other country had the event) show whether the gap is unusual.
+    studies:
+      - {id: abadie2003, says: supports}
+      - {id: abadie2010, says: supports}
+      - {id: abadie2015, says: supports}
+      - {id: abadie2021, says: mixed, note: Lists when the method should not be trusted}
+  page.relationships.which_first:
+    claim: '"One comes first" means past values of one help forecast the other; it does not prove cause.'
+    facts:
+      - A third thing can move both, one a little sooner.
+      - Two figures that both drift over time often look linked by chance.
+      - Scanning many pairs finds some links by luck alone.
+    studies:
+      - {id: granger1969, says: supports}
+      - {id: granger1974, says: against, note: Drifting figures look linked by chance}
+      - {id: benjamini1995, says: mixed, note: Raise the bar when testing many pairs}
+    ours: page.relationships.which_first
+  page.relationships.scan:
+    claim: Strong links found by scanning many figures include some that are luck.
+    facts:
+      - The more pairs tested, the more pass by chance; the bar should rise with the number of tests.
+      - Comparing changes, not levels, removes many false links between figures that both trend.
+    studies:
+      - {id: benjamini1995, says: supports}
+      - {id: ioannidis2005, says: supports}
+      - {id: granger1974, says: supports}
+    ours: page.relationships.which_first
+    also: [page.discover.main, term.correlation]
+
+  # ---------------------------------------------------------------- how sure
+  page.sureness.disputed:
+    claim: Some official figures are much less certain than they look, especially GDP in poor countries and autocracies, and war deaths.
+    facts:
+      - Ghana's GDP jumped about 60% in one revision in 2010.
+      - Measured against night lights, autocracies report growth about a third higher.
+      - Surveys gave about three times the war deaths that news-based counts did, and both are argued over.
+    studies:
+      - {id: jerven2013, says: supports}
+      - {id: martinez2022, says: supports}
+      - {id: obermeyer2008, says: supports}
+      - {id: spagat2009, says: mixed, note: Survey counts have large errors too}
+  page.sureness.lights:
+    claim: Night lights seen from space are a rough check on GDP where official figures are weak.
+    facts:
+      - Changes in light track changes in GDP.
+      - Where statistics are good, lights add little.
+    studies:
+      - {id: henderson2012, says: supports}
+      - {id: martinez2022, says: supports}
+      - {id: chen2011, says: mixed, note: Little extra where figures are already good}
+    also: [layer.night_lights, layer.lights]
+
+  # ---------------------------------------------------------------- map layer rules
+  layer.heat_now:
+    claim: Heat is most dangerous when it is also humid; air temperature alone misses that.
+    facts:
+      - This layer marks cities forecast to reach 35 °C air temperature, which misses humid heat.
+      - A wet-bulb of 35 °C (heat and humidity together) is beyond human survival for long.
+      - In lab tests young healthy people lost control of body heat at a wet-bulb of about 31 °C.
+    studies:
+      - {id: sherwood2010, says: mixed, note: The 35 °C limit is wet-bulb, not air temperature}
+      - {id: vecellio2022, says: mixed, note: Danger starts lower, around 31 °C wet-bulb}
+  layer.coral_alerts:
+    claim: Weeks of unusually warm sea bleach corals, and bleaching now comes back too often for reefs to recover.
+    facts:
+      - About 4 degree heating weeks means bleaching is likely; about 8 means severe bleaching and deaths.
+      - Severe bleaching returns about every six years, down from 25 to 30 in the early 1980s.
+    studies:
+      - {id: skirving2020, says: supports}
+      - {id: hughes2018, says: supports}
+  layer.fires_now:
+    claim: Fires seen from space are a good guide to where land is burning, with known gaps.
+    facts:
+      - Small fires and fires under cloud or trees are missed.
+      - Some hot industry and gas flares show up as fires.
+      - Fire weather seasons have grown longer with warming, though total area burned has fallen.
+    studies:
+      - {id: giglio2016, says: supports}
+      - {id: jones2022, says: supports}
+    also: [layer.fires_week]
+
+  # ---------------------------------------------------------------- stories
+  story.weight-drugs-health:
+    claim: The new weight-loss drugs work well in trials, and one cut heart attacks and strokes.
+    facts:
+      - Semaglutide cut weight about 15% in 68 weeks, against about 2% on dummy jabs.
+      - In people with heart disease, it cut heart attacks, strokes and heart deaths by about a fifth.
+      - Weight tends to come back when people stop; long-term effects and cost are still open questions.
+    studies:
+      - {id: wilding2021, says: supports}
+      - {id: lincoff2023, says: supports}
+  story.fertility:
+    claim: Fewer babies are born almost everywhere, and forecasters disagree on how low it will go.
+    facts:
+      - In rich countries, more babies are born where work and family fit together more easily.
+      - The UN and the IHME team differ by decades on when world population peaks.
+    studies:
+      - {id: doepke2023, says: supports}
+      - {id: unwpp2024, says: supports}
+      - {id: vollset2020, says: mixed, note: Expects a sooner and lower peak}
+    also: [story.fewer-babies]
+  story.housing:
+    claim: House prices were flat for decades after inflation and only took off after 1950, mostly because land got dearer.
+    studies:
+      - {id: knoll2017, says: supports}
+    also: [topic.housing]
+  story.democracy:
+    claim: Democracy raises growth over time, and it is now slipping in more countries, mostly by slow erosion rather than coups.
+    facts:
+      - Countries that became democracies were about 20% richer per person 25 years later.
+      - Most backsliding now comes from elected leaders wearing down checks.
+    studies:
+      - {id: acemoglu2019, says: supports}
+      - {id: luhrmann2019, says: supports}
+    also: [topic.democracy]
+  story.top-1-percent:
+    claim: The top 1%'s share of income fell for half a century and then rose again, though by how much depends on how it is measured.
+    facts:
+      - Before tax, from tax records, the US top 1% share rose back to 1920s levels by the late 1990s.
+      - After taxes and benefits, and allowing for tax rule changes, the rise is much smaller.
+    studies:
+      - {id: piketty2003, says: supports}
+      - {id: auten2024, says: mixed, note: Much smaller rise after tax and benefits}
+    also: [topic.inequality, term.top-share, term.gini]
+  story.migrants:
+    claim: Moving to a richer country multiplies what the same worker earns.
+    facts:
+      - The same worker earns several times more in a rich country than a poor one.
+      - Studies estimate freer migration would add more to world income than freer trade.
+    studies:
+      - {id: clemens2011, says: supports}
+    also: [topic.migration, term.net-migration]
+  story.schooling:
+    claim: What children learn matters more for a country's growth than how many years they spend in school.
+    studies:
+      - {id: hanushek2008, says: supports}
+    also: [topic.education]
+  story.richer-longer:
+    claim: Richer countries live longer, and the same income buys more years of life over time.
+    facts:
+      - The record life expectancy rose about three months a year for 160 years.
+    studies:
+      - {id: preston1975, says: supports}
+      - {id: oeppen2002, says: supports}
+    also: [indicator.life_expectancy, term.life-expectancy, topic.health]
+  story.greying:
+    claim: An older population slows growth in income per person.
+    facts:
+      - In US states, a 10% rise in the share over 60 cut income per person growth by about 5.5%.
+    studies:
+      - {id: maestas2023, says: supports}
+    also: [term.dependency, term.median-age]
+  story.trust:
+    claim: Trust between people helps economies grow.
+    studies:
+      - {id: algan2010, says: supports}
+    also: [topic.values]
+  story.no-religion:
+    claim: Religion fades where life feels secure, but the world grows more religious because religious countries have more children.
+    studies:
+      - {id: norris2004, says: supports}
+  story.lead-and-crime:
+    claim: Lead in petrol may have raised crime, but how much of the later fall it explains is disputed.
+    facts:
+      - An early study put over half of the 1990s fall in US violent crime down to taking lead out of petrol.
+      - A later pooling of 24 studies, allowing for selective publishing, found a much smaller part.
+    studies:
+      - {id: reyes2007, says: supports}
+      - {id: higney2022, says: mixed, note: Small effect once publication bias is allowed for}
+  story.teens-and-phones:
+    claim: Teenage depression rose as smartphones spread, but how much phones caused it is hotly disputed.
+    facts:
+      - US teens' depression and suicide rates rose after 2010, and heavy screen users reported more symptoms.
+      - Across three large surveys, screen use explained at most 0.4% of the differences in well-being.
+    studies:
+      - {id: twenge2018, says: supports}
+      - {id: orben2019, says: against}
+  story.smoking-rise-fall:
+    claim: Smoking causes lung cancer, first shown by comparing patients in 1950.
+    studies:
+      - {id: doll1950, says: supports}
+  story.opioids:
+    claim: Deaths from drugs, alcohol and suicide reversed the long fall in deaths of middle-aged Americans.
+    studies:
+      - {id: case2015, says: supports}
+  story.cheap-solar:
+    claim: Solar, wind and battery costs have fallen about 10% a year, faster than official forecasts kept expecting.
+    studies:
+      - {id: way2022, says: supports}
+    also: [topic.energy]
+  story.arctic:
+    claim: The Arctic has warmed nearly four times as fast as the world since 1979.
+    studies:
+      - {id: rantanen2022, says: supports}
+  story.warmer:
+    claim: The world is about 1.1 °C warmer than before industry, and people caused it.
+    studies:
+      - {id: ipcc2021, says: supports}
+    also: [term.anomaly]
+  story.forests:
+    claim: Satellites show large forest losses this century, only partly made up by regrowth.
+    studies:
+      - {id: hansen2013, says: supports}
+  story.ideas-inventions:
+    claim: New ideas take more and more research effort, and new technologies take decades to spread to poorer countries, though less than they used to.
+    studies:
+      - {id: bloom2020, says: supports}
+      - {id: comin2010, says: supports}
+    also: [page.inventions.main, topic.science]
+  story.return-of-war:
+    claim: Deaths in fighting in 2022 were the highest since 1994, and a few calm decades say little about whether big wars have become rarer.
+    studies:
+      - {id: davies2023, says: supports}
+      - {id: cirillo2016, says: mixed, note: War sizes are too uneven to call a trend from decades}
+  story.coups:
+    claim: Coups come in runs; poorer countries with a recent coup are most at risk.
+    studies:
+      - {id: powell2011, says: supports}
+      - {id: londregan1990, says: supports}
+  story.forecasts:
+    claim: Keeping score of forecasts and pooling many of them beats trusting single experts.
+    studies:
+      - {id: tetlock2005, says: supports}
+      - {id: mellers2014, says: supports}
+      - {id: wolfers2004, says: supports}
+
+  # ---------------------------------------------------------------- other pages and topics
+  topic.trade:
+    claim: Countries that trade more tend to be richer because of it, though trade and good institutions are hard to tell apart.
+    studies:
+      - {id: frankel1999, says: supports}
+  page.sectors.resources:
+    claim: Countries rich in natural resources grew more slowly in some studies, but the "resource curse" depends on how resources are measured.
+    studies:
+      - {id: sachs2001, says: supports}
+      - {id: brunnschweiler2008, says: against}
+  page.learn.quiz:
+    claim: Most people, experts too, guess worse than chance on basic facts about the world, usually too gloomy.
+    studies:
+      - {id: rosling2018, says: supports}
+  page.space.orbit:
+    claim: Past a certain crowding, collisions in orbit make debris faster than it falls away.
+    studies:
+      - {id: kessler1978, says: supports}
