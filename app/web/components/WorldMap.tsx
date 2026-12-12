@@ -1913,11 +1913,11 @@ export default function WorldMap({
                 {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.profile && <FlightProfile rows={info.profile.rows} from={info.profile.from} />}
-                {info.site && <SiteCard key={`${info.layer}:${info.site.at.lat}:${info.site.at.lng}`} layer={info.layer} at={info.site.at} name={info.site.name} />}
+                {info.site && <SiteCard key={`site:${info.layer}:${info.site.at.lat}:${info.site.at.lng}`} layer={info.layer} at={info.site.at} name={info.site.name} />}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
-                {info.dot && <DotCard key={`${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
-                {info.planeNote && <PlaneNote key={info.title} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
-                {info.nextPort && <NextPortNote key={info.title} lat={info.nextPort.lat} lon={info.nextPort.lon} name={info.nextPort.name} shipId={info.nextPort.ship} />}
+                {info.dot && <DotCard key={`dot:${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
+                {info.planeNote && <PlaneNote key={`plane:${info.title}`} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
+                {info.nextPort && <NextPortNote key={`next:${info.title}`} lat={info.nextPort.lat} lon={info.nextPort.lon} name={info.nextPort.name} shipId={info.nextPort.ship} />}
                 {info.split?.length ? (
                   <table className="small"><thead><tr><th>Country</th><th>Of the basin</th><th>Of the country</th><th>People (rough)</th></tr></thead>
                     <tbody>{info.split.map((x) => (
