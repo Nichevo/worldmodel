@@ -117,7 +117,7 @@ def load(
     record = {"kind": "load", "started_at": now_utc().isoformat(), "status": "ok", "sources": []}
     for s_id in sources:
         d = manual.folder(p, s_id)
-        for line in manual.set_aside(p, s_id):
+        for line in manual.set_aside(p, s_id) + manual.unbundle(p, s_id):
             typer.echo(line)
         if not manual.files(d):
             if source:
@@ -445,7 +445,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
             typer.echo(f"{source_id}: skipped (switched off in Settings)")
             continue
         folder = manual.folder(p, source_id)
-        for line in manual.set_aside(p, source_id):
+        for line in manual.set_aside(p, source_id) + manual.unbundle(p, source_id):
             typer.echo(line)
         missing = [v for v in cls.needs_env if not os.environ.get(v, "").strip()]
         if missing and not manual.files(folder):

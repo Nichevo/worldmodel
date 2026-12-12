@@ -152,3 +152,32 @@ def test_merge_step_in_build():
 def test_typed_and_lead_times_are_valid():
     assert spec.validate() == []
     assert spec.metal_of("Sub-bituminous coal") == "coal" and spec.metal_of("PGM") == "pgm" and spec.metal_of("sand") is None
+
+
+def test_gem_readers_as_published(tmp_path):
+    """GEM's iron ore tracker gives a 'Coordinates' cell and one production column per year; the
+    coal tracker lists a mine once per part, with production in Mtpa beside output in short tons."""
+    wb = openpyxl.Workbook()
+    wb.active.title = "About"
+    ws = wb.create_sheet("Main Data")
+    ws.append(["GEM asset ID", "Asset name (English)", "Coordinates", "Country/area", "Production 2025 (ttpa)", "Production 2024 (ttpa)",
+               "Design capacity (ttpa)", "Operating status", "Start date", "Stop date", "Owner (English)", "Parent (English)"])
+    ws.append(["A1", "Taharoa Mine", "-38.17328, 174.70796", "New Zealand", None, 2100, 3000, "operating", 1972, None,
+               "Taharoa Ironsands Ltd", "Taharoa Ironsands Ltd [100%]"])
+    wb.save(tmp_path / "iron.xlsx")
+    t = mc.read_gem(tmp_path / "iron.xlsx", "iron", 1e3)[0]
+    assert round(t["lat"], 2) == -38.17 and t["output"] == 2_100_000 and t["year"] == 2024 and t["capacity"] == 3_000_000
+    assert t["owners"] == "Taharoa Ironsands Ltd" and t["opened"] == 1972
+
+    wb = openpyxl.Workbook()
+    wb.active.title = "README"
+    ws = wb.create_sheet("Non-closed mines")
+    ws.append(["GEM Mine ID", "Country / Area", "Mine Name", "Status", "Status Detail", "Owners", "Parent Company", "Capacity (Mtpa)",
+               "Production (Mtpa)", "Year of Production", "Coal Output (Annual, Mst)", "Mine Type", "Opening Year", "Latitude", "Longitude"])
+    ws.append(["M1", "New Zealand", "Awaroa Coal Mine", "Proposed", "Permitted", "BT Mining", "Bathurst", None, None, None, None,
+               "Surface", None, -37.59, 175.07])
+    ws.append(["M1", "New Zealand", "Awaroa Coal Mine", "Operating", None, "BT Mining", "Bathurst", None, 0.49, 2024, 0.54,
+               "Surface", 1958, -37.59, 175.07])
+    wb.save(tmp_path / "coal.xlsx")
+    a = mc.read_gem(tmp_path / "coal.xlsx", "coal", 1e6)[0]
+    assert a["output"] == 490_000 and a["year"] == 2024 and a["status"] == "operating" and a["opened"] == 1958

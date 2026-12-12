@@ -263,6 +263,20 @@ export function get<T>(path: string, params: Record<string, string | number | un
   return p;
 }
 
+// The same as get, but given up after `ms` milliseconds (a card under a clicked dot says the
+// server is busy and offers to try again, rather than waiting for ever).
+export class SlowError extends ApiError {}
+
+export function getWithin<T>(path: string, params: Record<string, string | number | undefined>, ms: number): Promise<T> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetchJson<T>(`/api/v1${path}${qs.toString() ? `?${qs}` : ""}`, ctl.signal)
+    .catch((e) => { throw ctl.signal.aborted ? new SlowError(`no answer after ${Math.round(ms / 1000)} seconds`) : e; })
+    .finally(() => clearTimeout(timer));
+}
+
 // The same as get, but not shared with other callers and stopped when `signal` aborts (a map
 // layer asking for a new view drops its older question, and gives up on one that hangs).
 export function getAbortable<T>(path: string, signal: AbortSignal): Promise<T> {

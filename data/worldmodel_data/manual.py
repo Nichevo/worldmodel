@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import shutil
+import zipfile
 from pathlib import Path
 
 from worldmodel_data.config import Paths
@@ -136,6 +138,52 @@ def set_aside(p: Paths, source_id: str) -> list[str]:
                 continue
             said.append(f"{source_id}: moved {f.name} to {d / OLD} ({rule[1]}, not this source's file)")
     return said
+
+
+# Sources whose file can come inside another source's download: Global Energy Monitor's
+# "download everything" is one zip of every tracker, saved in the gem_infrastructure folder.
+BUNDLED = {
+    "gem_oil_gas_fields": ("gem_infrastructure", re.compile(r"Oil[- ]and[- ]Gas[- ]Extraction[- ]Tracker.*\.xlsx$", re.IGNORECASE)),
+    "gem_steel_plants": ("gem_infrastructure", re.compile(r"^Plant-level data - Global Iron and Steel Tracker.*\.xlsx$", re.IGNORECASE)),
+    "gem_cement_plants": ("gem_infrastructure", re.compile(r"^Plant-level data - Global Cement.*\.xlsx$", re.IGNORECASE)),
+    "gem_iron_mines": ("gem_infrastructure", re.compile(r"Iron Ore Mines Tracker.*\.xlsx$", re.IGNORECASE)),
+    "gem_coal_mines": ("gem_infrastructure", re.compile(r"^Global[- ]Coal[- ]Mine[- ]Tracker(?!.*Supplement).*\.xlsx$", re.IGNORECASE)),
+}
+
+
+def unbundle(p: Paths, source_id: str) -> list[str]:
+    """Take this source's workbook out of the newest bundle zip that holds one (see BUNDLED)
+    into its own folder, unless a file there is already newer than that zip. Older files in
+    the folder move to 'old'. Returns a line for what was taken."""
+    rule = BUNDLED.get(source_id)
+    if not rule:
+        return []
+    zips = sorted((f for f in files(folder(p, rule[0])) if f.suffix.lower() == ".zip"),
+                  key=lambda f: f.stat().st_mtime, reverse=True)
+    d = folder(p, source_id)
+    own = files(d)
+    for zp in zips:
+        when = zp.stat().st_mtime
+        if any(f.stat().st_mtime >= when for f in own):
+            return []  # a file saved here by hand (or taken before) is as new as the bundle
+        try:
+            with zipfile.ZipFile(zp) as zf:
+                hits = sorted((i for i in zf.infolist() if not i.is_dir() and rule[1].search(Path(i.filename).name)),
+                              key=lambda i: i.file_size, reverse=True)
+                if not hits:
+                    continue
+                name = Path(hits[0].filename).name
+                d.mkdir(parents=True, exist_ok=True)
+                for f in own:
+                    (d / OLD).mkdir(exist_ok=True)
+                    shutil.move(str(f), str(d / OLD / f.name))
+                with zf.open(hits[0]) as src, open(d / name, "wb") as out:
+                    shutil.copyfileobj(src, out)
+        except (OSError, zipfile.BadZipFile) as exc:
+            return [f"{source_id}: could not read {zp.name} ({exc})"]
+        os.utime(d / name, (when, when))
+        return [f"{source_id}: took {name} from {rule[0]}\\{zp.name}"]
+    return []
 
 
 def keep_copy(p: Paths, source_id: str, file: Path, keeps_files: bool) -> Path:
