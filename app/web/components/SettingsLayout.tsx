@@ -29,7 +29,7 @@ export const GROUPS: Group[] = [
   { id: "storage", name: "Storage and upkeep", blurb: "Limits, what is kept and for how long, the inbox, rebuilding, scheduled refresh and backups.",
     sections: ["storage-limits", "expiry", "looking-after", "limits", "history"] },
   { id: "tools", name: "Tools and access", blurb: "The public API, Find data, Query, the Data console, how the web app runs and the libraries it uses.",
-    sections: ["api-access", "find-data", "query", "console", "web-app", "libraries", "reset"] },
+    sections: ["api-access", "find-data", "query", "console", "web-app", "speed", "libraries", "reset"] },
 ];
 const SEC_GROUP: Record<string, string> = Object.fromEntries(GROUPS.flatMap((g) => g.sections.map((s) => [s, g.id])));
 const SEC_ORDER: Record<string, number> = Object.fromEntries(GROUPS.flatMap((g, gi) => g.sections.map((s, si) => [s, gi * 100 + si])));

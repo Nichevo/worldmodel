@@ -91,6 +91,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/console", label: "Data console", hint: "Ask the warehouse questions in SQL, read-only (switched on in Settings)" },
     { href: "/api-access", label: "API", hint: "Use the app's data from scripts, Python, Excel or an AI assistant" },
     { href: "/selfcheck", label: "Self check", hint: "Check every page, map layer, API call and collector in one go" },
+    { href: "/speed", label: "Speed", hint: "The slowest pages, API calls and map layers on this PC, why, and where the time goes" },
     { href: "/settings", label: "Settings" },
   ] },
 ];

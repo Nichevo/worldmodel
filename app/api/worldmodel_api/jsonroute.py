@@ -24,6 +24,8 @@ from fastapi.datastructures import DefaultPlaceholder
 from fastapi.encoders import jsonable_encoder
 from fastapi.routing import APIRoute
 
+from worldmodel_api import speed
+
 
 def _default(o: Any) -> Any:
     # Whatever json does not know (dates, Decimals, sets, models...) as FastAPI would give it.
@@ -67,10 +69,10 @@ def _takes_response(endpoint) -> bool:
 def wrap(endpoint, status_code: int | None):
     @functools.wraps(endpoint)
     def run(*args, **kwargs):
-        got = endpoint(*args, **kwargs)
+        got = speed.run_endpoint(endpoint, args, kwargs)  # under a profiler when the Speed page looks inside
         if isinstance(got, Response):
             return got
-        return Response(content=encode(got), media_type="application/json", status_code=status_code or 200)
+        return Response(content=speed.timed_encode(encode, got), media_type="application/json", status_code=status_code or 200)
 
     return run
 
