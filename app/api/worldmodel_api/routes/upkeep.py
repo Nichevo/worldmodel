@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from fastapi import Body, HTTPException, Query, Request
 
 from worldmodel_contract import catalogue, local
-from worldmodel_api import numbeo, relationships, userdata, wiki
+from worldmodel_api import busy, numbeo, relationships, userdata, wiki
 from worldmodel_api import upkeep as upkeep_jobs
 from worldmodel_api import core
 from worldmodel_api.core import api, rows
@@ -21,8 +21,15 @@ from worldmodel_api.core import api, rows
 @api.get("/storage")
 def storage():
     """Disk use of the data folder by category against the limits in Settings, with warning levels.
-    A count from the last two minutes is reused: each one walks the whole data folder."""
-    return local.storage(max_age=120)
+    Counted on a thread of its own every two minutes at most (each count walks the whole data folder, minutes
+    with hundreds of GB on Windows); meanwhile the last count is answered."""
+    import time
+
+    key = (str(local.home()), json.dumps(local.load_settings(), sort_keys=True, default=str), int(time.time() // 120))
+    return _storage_kept.get(key, lambda: local.storage(max_age=120))
+
+
+_storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[:2] == new[:2])
 
 
 @api.get("/storage/expiring")
