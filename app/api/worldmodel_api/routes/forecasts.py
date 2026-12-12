@@ -448,6 +448,20 @@ def forecast_scores_state():
 
 
 # ----------------------------------------------------------------------------- every prediction in one list (Coming up, Look back)
+def calls_list(keys: list[str], follow: list[str], done: dict, teams_on: bool, progress=None) -> dict:
+    """Every call with its state, grade and note (calls.everything) and the names: the list behind Predictions."""
+    from worldmodel_api import busy
+    from worldmodel_api import calls as C
+
+    if progress:
+        busy.telling(lambda step: progress(0, 1, step))
+    try:
+        names = {r["e"]: r["n"] for r in rows("SELECT entity_id AS e, coalesce(short_name, name) AS n FROM entities")}
+        return {**C.everything(rows, _wh_version(), names, keys, follow, done, teams_on=teams_on), "names": names}
+    finally:
+        busy.telling(None)
+
+
 def _calls() -> tuple[dict, list[str], dict]:
     """All calls (the app's saved forecasts, your log, crowd questions on key countries), worked out once per
     build, file change and day."""
@@ -465,9 +479,11 @@ def _calls() -> tuple[dict, list[str], dict]:
            bool(s.get("calls_teams", True)))
 
     def work() -> dict:
-        names = {r["e"]: r["n"] for r in rows("SELECT entity_id AS e, coalesce(short_name, name) AS n FROM entities")}
-        return {**C.everything(rows, _wh_version(), names, keys, follow, done, teams_on=bool(s.get("calls_teams", True))),
-                "names": names}
+        from worldmodel_api import busy, offload
+
+        # In the helper program beside the API (offload.py): minutes of Python work that, run here, slowed every page.
+        return offload.run(calls_list, keys, follow, done, bool(s.get("calls_teams", True)),
+                           progress=lambda _d, _o, step="": busy.step(step))
     got = C.cached(key, work, keep=(key[0], key[1][1:3], key[2], key[3], key[4], key[6]))
     C.apply_notes(got)
     return got, keys, s

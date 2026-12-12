@@ -41,6 +41,9 @@ def step(text: str) -> None:
     """Says which part of the work is running (shown to the pages that wait); a part that took long is logged."""
     k: Kept | None = getattr(_here, "kept", None)
     if k is None:
+        tell = getattr(_here, "tell", None)  # in the helper program (offload.py): passed back to the API
+        if tell:
+            tell(text)
         return
     now = time.monotonic()
     if k.step and k.step_at and now - k.step_at > 10:
@@ -146,6 +149,11 @@ class Kept:
                     self.on_done(key, v)
                 except Exception as exc:  # noqa: BLE001 - keeping a copy never breaks the answer
                     log.warning("%s: not kept on disk: %s", self.what, exc)
+
+
+def telling(fn: Callable[[str], None] | None) -> None:
+    """In work sent to the helper program: where step() reports (the progress offload.run hands back)."""
+    _here.tell = fn
 
 
 def _timed(what: str, fn: Callable[[], Any]) -> Any:
