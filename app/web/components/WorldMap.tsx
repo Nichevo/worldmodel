@@ -18,6 +18,8 @@ import RadioPlayer, { type RadioStation } from "@/components/RadioPlayer";
 import Expandable from "@/components/Expandable";
 import CameraWall from "@/components/CameraWall";
 import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
+import SiteCard, { SITE_LAYERS } from "@/components/SiteCard";
+import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
 import { hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
@@ -373,7 +375,9 @@ export default function WorldMap({
       const c = hereCard(layer, p, at);
       const detail = layer === "live_military" && p.id
         ? { kind: "plane" as const, id: String(p.id), plane: { ...p, id: String(p.id), lat: at.lat, lon: at.lng, military: true } as unknown as Plane } : undefined;
-      setInfo({ layer, title: c.title, lines: c.lines, links: c.links, detail, image: c.image, radio: c.radio });
+      const site = SITE_LAYERS.has(layer) ? { at, name: typeof p.name === "string" ? p.name : undefined } : undefined;
+      setInfo({ layer, title: c.title, lines: c.lines, links: c.links, detail, image: c.image, radio: c.radio, site,
+        dot: site ? { at, name: site.name } : undefined });
       if (layer === "live_trains" && p.id) {  // its path over the last two hours, drawn like a ship's
         get<{ path: [number, number, number][] }>(`/live/trains/${encodeURIComponent(String(p.id))}`).then((t) => {
           const coords = (t.path ?? []).map((r) => [r[1], r[2]]);
@@ -1901,6 +1905,7 @@ export default function WorldMap({
                 {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.profile && <FlightProfile rows={info.profile.rows} from={info.profile.from} />}
+                {info.site && <SiteCard key={`${info.layer}:${info.site.at.lat}:${info.site.at.lng}`} layer={info.layer} at={info.site.at} name={info.site.name} />}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
                 {info.dot && <DotCard key={`${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
                 {info.planeNote && <PlaneNote key={info.title} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
@@ -1960,6 +1965,16 @@ export default function WorldMap({
                 style={layers.includes("power_sites") ? { background: c, borderColor: c } : { background: c }} />{f}</span>)}
             </span>
           )}
+          {(layers.includes("big_fields") || layers.includes("field_outlines")) && (
+            <span className="fuel-key" title="Oil and gas fields: mainly oil, mainly gas, or both">
+              {FIELD_KINDS.map(([k, n, c]) => <span key={k} className="step"><i className="dot" style={{ background: c }} />{n}</span>)}
+            </span>
+          )}
+          {layers.includes("steel_plants") && (
+            <span className="fuel-key" title="How each steel plant makes its steel">
+              {STEEL_ROUTES.map(([k, n, c]) => <span key={k} className="step"><i className="dot" style={{ background: c }} />{n}</span>)}
+            </span>
+          )}
         </div>
       )}
       {overlays.map((o) => { const target = els.get(o.key); return target ? createPortal(o.node, target, o.key) : null; })}
@@ -1998,6 +2013,7 @@ type FeatureInfo = {
   port?: { p: Record<string, unknown>; at: { lng: number; lat: number } }; // a clicked port: its full card (MapCards)
   chokepoint?: { id: string; name: string }; // a clicked chokepoint: its card
   airportCard?: { p: Record<string, unknown>; at: { lng: number; lat: number } }; // a clicked airport (Airports layer): its card
+  site?: { at: { lng: number; lat: number }; name?: string }; // a big mine or field: its picture, output chart, shares and what is near (SiteCard)
   dot?: { at: { lng: number; lat: number }; name?: string; built?: unknown }; // a clicked dot of a counted layer: its place in its country (DotCard)
   city?: string; // a clicked city dot: its short card (Settings: City dots open a short card)
   planeNote?: { callsign: string | null; dest: { lat: number; lon: number; name: string | null } | null }; // a clicked plane: lateness before, weather where it lands

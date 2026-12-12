@@ -360,6 +360,9 @@ SETTINGS: dict[str, object] = {
     "flaring_fetch": True,               # refresh reads the World Bank gas flaring tracker: every flare seen from space and gas flared by country (two Excel files)
     "mines_fetch": True,                 # refresh reads the mining polygons: 44,900 mines outlined from satellite pictures (about 100 MB)
     "big_mines_fetch": True,             # refresh reads named mines by metal (open mine production database, Wikidata) for the Big mines layer and Sectors > Mines
+    "fields_fetch": True,                # refresh reads oil and gas fields (Sodir, NSTA, MBIE, Wikidata; GEM when saved) for the Big oil and gas fields layer and Sectors > Fields
+    "plants_fetch": True,                # load reads GEM steel and cement plant trackers saved in var\\manual (map layers Steel plants, Cement plants)
+    "industry_sites_fetch": True,        # refresh reads steel works, cement works and oil platform grounds from OpenStreetMap (Overpass) for outlines when zoomed in
     # Then and now (Satellite page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)

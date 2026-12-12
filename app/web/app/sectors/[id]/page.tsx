@@ -9,6 +9,7 @@ import LandCard from "@/components/LandCard";
 import SectorGrades from "@/components/SectorGrades";
 import SectorRoutes from "@/components/SectorRoutes";
 import { MiningCard } from "@/components/SectorMines";
+import { FieldsCard, PlantsCard } from "@/components/SectorFields";
 import { Connected, PriceParts, StartHere, WhatIf } from "@/components/SectorExplain";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
@@ -295,7 +296,7 @@ function SectorPage() {
       </div>
       <nav className="sx-jump small" aria-label="On this page">
         {[["start", "Start here", !!d.explain], ["how", "How it's made", d.routes.length > 0], ["grades", "Grades", d.grades.some((g) => g.at === st.id)], ["price", "What's in the price", !!d.explain?.price],
-          ["connected", "Connected sectors", !!(d.explain && (d.explain.needs.length || d.explain.into.length))], ["whatif", "What if", !!d.explain?.whatif.length], ["mines", "Mines", !!d.mining],
+          ["connected", "Connected sectors", !!(d.explain && (d.explain.needs.length || d.explain.into.length))], ["whatif", "What if", !!d.explain?.whatif.length], ["mines", "Mines", !!d.mining], [d.extraction?.kind === "plants" ? "plants" : "fields", d.extraction?.kind === "plants" ? "Plants" : "Fields", !!d.extraction],
           ["trade", "Trade and makers", true], ["prices", "Prices", d.prices.length > 0], ["companies", "Companies", d.companies.length > 0]]
           .filter(([, , on]) => on).map(([id, label]) => <a key={id as string} href={`#${id}`}>{label}</a>)}
         {recent.length ? <span className="sx-recent">Recently: {recent.map((r, i) => <Fragment key={r.id}>{i ? " · " : ""}<Link href={`/sectors/${r.id}`}>{r.name}</Link></Fragment>)}</span> : null}
@@ -347,6 +348,7 @@ function SectorPage() {
       {d.explain ? <Connected e={d.explain} name={d.name} /> : null}
       {d.explain ? <WhatIf e={d.explain} /> : null}
       {d.mining ? <MiningCard m={d.mining} sector={d.name} /> : null}
+      {d.extraction?.kind === "fields" ? <FieldsCard x={d.extraction} sector={d.name} /> : d.extraction?.kind === "plants" ? <PlantsCard x={d.extraction} /> : null}
       <div id="trade" className="sx-anchor" />
       <StageView key={st.id} d={d} st={st} country={country} year={year} />
       {st.fuel ? <FuelBalance st={st} /> : null}

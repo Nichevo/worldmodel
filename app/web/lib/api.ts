@@ -1,3 +1,4 @@
+import type { SectorExtraction } from "@/components/SectorFields";
 // Typed helpers for the local worldmodel API (proxied at /api by next.config.mjs).
 
 export type AddressCheck = {
@@ -506,6 +507,9 @@ export type Settings = {
   flaring_fetch: boolean; // refresh reads the World Bank gas flaring tracker
   mines_fetch: boolean; // refresh reads the mining polygons (mines outlined from satellite pictures)
   big_mines_fetch: boolean; // refresh reads named mines by metal (Big mines layer, Sectors > Mines)
+  fields_fetch: boolean; // refresh reads oil and gas fields (Sodir, NSTA, MBIE, Wikidata; GEM when saved)
+  plants_fetch: boolean; // load reads GEM steel and cement plant trackers saved in var\manual
+  industry_sites_fetch: boolean; // refresh reads steel, cement and oil and gas grounds from OpenStreetMap
   datacentres_fetch: boolean; // data centres from OpenStreetMap, yearly
   weather_warnings: boolean; // the map's Weather warnings now layer (MetService + WMO)
   weather_warnings_min: "moderate" | "severe" | "extreme"; // smallest WMO warning shown outside NZ
@@ -1660,7 +1664,7 @@ export type SectorMining = {
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
   stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes[];
-  grades: SectorGrades[]; explain: SectorExplain | null; mining: SectorMining | null;
+  grades: SectorGrades[]; explain: SectorExplain | null; mining: SectorMining | null; extraction?: SectorExtraction | null;
   nav: { prev: { id: string; name: string } | null; next: { id: string; name: string } | null; position: number; of: number };
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };

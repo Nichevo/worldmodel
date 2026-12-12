@@ -59,7 +59,7 @@ export const DETAIL_LAYERS = new Set([
   "hospitals", "military_bases", "ports", "ports_all", "airports", "power_plants", "lng_terminals", "refineries", "universities", "companies",
   "major_cities", "transit_stations", "heritage_sites", "visited_sites", "volcanoes", "earthquakes", "tide_gauges",
   "antarctic_stations", "cable_landings", "chokepoints", "cables", "gas_pipelines", "oil_pipelines", "street_trees",
-  "fires_now", "fires_week", "heat_now", "air_now", "city_stress", "conflict_events", "datacentres", "gas_flares", "mines", "big_mines",
+  "fires_now", "fires_week", "heat_now", "air_now", "city_stress", "conflict_events", "datacentres", "gas_flares", "mines", "big_mines", "big_fields", "steel_plants", "cement_plants",
 ]);
 export const detailsHref = (id: string, country?: string) => `/layers/${id}${country ? `?country=${encodeURIComponent(country)}` : ""}`;
 

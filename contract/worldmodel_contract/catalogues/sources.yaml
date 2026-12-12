@@ -2930,6 +2930,146 @@
   standing: 3
   definition: exploratory
 
+- id: sodir_fields
+  name: Norwegian oil and gas fields (Sodir FactPages and FactMaps; outlines, yearly output, reserves, owners)
+  short_name: Sodir fields
+  publisher: Norwegian Offshore Directorate (Sodir)
+  url: https://factpages.sodir.no/
+  licence: NLOD 2.0
+  licence_url: https://data.norge.no/nlod/en/2.0
+  commercial_use: true
+  cadence: Monthly output, yearly reserves; read every four weeks
+  attribution: "Norwegian Offshore Directorate (Sodir) FactPages, NLOD 2.0."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: established
+
+- id: nsta_fields
+  name: UK oil and gas fields (NSTA field outlines and PPRS monthly production by field)
+  short_name: NSTA fields
+  publisher: North Sea Transition Authority
+  url: https://opendata-nstauthority.hub.arcgis.com/
+  licence: Open Government Licence v3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  commercial_use: true
+  cadence: Monthly; read every four weeks
+  attribution: "Contains information provided by the North Sea Transition Authority, OGL v3.0."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: established
+
+- id: nz_petroleum_reserves
+  name: New Zealand petroleum reserves by field (MBIE, 1 January each year; remaining reserves and production outlook)
+  short_name: MBIE petroleum reserves
+  publisher: Ministry of Business, Innovation and Employment (New Zealand)
+  url: https://www.mbie.govt.nz/building-and-energy/energy-and-natural-resources/energy-statistics-and-modelling/energy-statistics/petroleum-reserves-data
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly (around mid-year); checked every two months
+  attribution: "MBIE, Petroleum reserves data, CC BY 4.0."
+  status: active
+  default_rank: 1
+  standing: 5
+  definition: established
+  manual:
+    by_hand: false
+    files: ["petroleum-reserves-*.xlsx"]
+    get: https://www.mbie.govt.nz/building-and-energy/energy-and-natural-resources/energy-statistics-and-modelling/energy-statistics/petroleum-reserves-data
+    what: "If the download fails, save the latest petroleum reserves workbook (.xlsx) here and run load.bat nz_petroleum_reserves."
+
+- id: gem_oil_gas_fields
+  name: Global Oil and Gas Extraction Tracker (oil and gas fields with owners, status, discovery and start years, output and reserves)
+  short_name: GEM oil and gas fields
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Oil and Gas Extraction Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_oil_gas_fields."
+
+- id: wikidata_fields
+  name: Oil and gas fields in Wikidata (operator, owners, discovery and start years, picture)
+  short_name: Wikidata fields
+  publisher: Wikidata (Wikimedia Foundation)
+  url: https://query.wikidata.org/
+  licence: CC0 1.0
+  licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: true
+  cadence: One query a month
+  attribution: "Wikidata (CC0)."
+  status: active
+  default_rank: 4
+  standing: 3
+  definition: exploratory
+
+- id: gem_steel_plants
+  name: Global Iron and Steel Tracker (steel plants with owners, status, route and capacity)
+  short_name: GEM steel plants
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-iron-and-steel-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Iron and Steel Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-iron-and-steel-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_steel_plants."
+
+- id: gem_cement_plants
+  name: Global Cement and Concrete Tracker (cement plants with owners, status and capacity)
+  short_name: GEM cement plants
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-cement-and-concrete-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Cement and Concrete Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-cement-and-concrete-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_cement_plants."
+
+- id: osm_industry_sites
+  name: Steel works, cement works and oil and gas platforms (OpenStreetMap grounds)
+  short_name: OSM industry grounds
+  publisher: OpenStreetMap contributors
+  url: https://wiki.openstreetmap.org/wiki/Tag:man_made%3Dworks
+  licence: ODbL 1.0
+  licence_url: https://www.openstreetmap.org/copyright
+  commercial_use: true
+  cadence: Read through Overpass in 10-degree squares, ten seconds apart, up to 20 minutes a refresh (NZ, Australia, UK and US first), at every refresh until the world is read, then monthly
+  attribution: "© OpenStreetMap contributors (ODbL)."
+  status: active
+  default_rank: 5
+  standing: 3
+  definition: exploratory
+
 - id: osm_datacentres
   name: Data centres (OpenStreetMap)
   short_name: OSM data centres

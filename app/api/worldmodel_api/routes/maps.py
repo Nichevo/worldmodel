@@ -89,6 +89,19 @@ def layer_details_items(layer_id: str, country: str | None = Query(None, descrip
                                  min_size=min_size, date_from=date_from, date_to=date_to, box=box, category=category)
 
 
+@api.get("/map/site/{layer_id}")
+def map_site_card(layer_id: Literal["big_mines", "big_fields"], lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-540, le=540),
+                  name: str | None = Query(None, description="The dot's name, to pick it among close ones")):
+    """A big mine's or oil and gas field's fuller card: picture, output over the years and any official
+    outlook, share of its country's and the world's output, years from discovery to output, the
+    outline's size, and the port, gas flares and fighting or unrest near it. found is false when no
+    mine or field sits at the dot."""
+    from worldmodel_api import fields
+
+    lon = ((lon + 180) % 360) - 180
+    return fields.site(rows, layer_id, lat, lon, name)
+
+
 @api.get("/map/card/{layer_id}")
 def map_dot_card(layer_id: str, lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-540, le=540),
                  name: str | None = Query(None, description="The dot's name, to pick it among close ones")):
