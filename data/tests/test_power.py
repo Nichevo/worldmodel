@@ -144,7 +144,8 @@ def test_sites_built(tmp_path):
 
 
 def test_sites_download(tmp_path, monkeypatch):
-    """Squares read in turn, one too big read as four, and a refusal stops the run."""
+    """Squares read in turn, one too big read as four; a square with no usable answer is skipped,
+    and three in a row stop the run."""
     from worldmodel_data.connectors import power
 
     monkeypatch.setattr(power, "BUSY_WAITS", (0, 0))
@@ -159,14 +160,14 @@ def test_sites_download(tmp_path, monkeypatch):
     def post(url, data, timeout):
         asked.append(data["data"])
         n = len(asked)
-        return R(200, late) if n == 2 else R(403, b"<html>no</html>") if n == 8 else R(200)
+        return R(200, late) if n == 2 else R(403, b"<html>no</html>") if n >= 8 else R(200)
 
     c = CONNECTORS["osm_power_sites"]()
     c.gap = 0
     c._client = type("C", (), {"post": staticmethod(post)})()
     c.download(tmp_path, "2026-11-28")
     files = sorted(p.name for p in tmp_path.glob("osm_power_*.json"))
-    assert len(asked) == 8 and len(files) == 6  # 1 whole square, 4 quarters, 1 more square, then refused
+    assert len(asked) == 10 and len(files) == 6  # 1 whole square, 4 quarters, 1 more square, then 3 refused
     assert "osm_power_160_-50_10.json" in files and any(f.endswith("_5.json") for f in files)
     done = json.loads((tmp_path / "fetched.json").read_text())
     assert len(done) == 3
@@ -174,6 +175,19 @@ def test_sites_download(tmp_path, monkeypatch):
     assert progress["read"] == 3 and progress["squares"] == 504 and progress["stopped"].startswith("refused")
     assert progress["areas"]["New Zealand"] == {"read": 3, "of": 4} and progress["last_read"] == date.today().isoformat()
     assert c.more_due(tmp_path)  # squares still to read: the next refresh runs it again
+    skipped = json.loads((tmp_path / "skipped.json").read_text())
+    assert len(skipped) == 3 and progress["skipped"] == 3 and "no" in progress["last_remark"]
+
+    # the next refresh starts with squares that did not fail; the skipped ones wait at the back
+    nxt = tmp_path.parent / "next"
+    nxt.mkdir()
+    monkeypatch.setattr(c, "last_vintage_dir", lambda raw_dir: tmp_path)
+    monkeypatch.setattr(power, "BOXES_A_RUN", 1)
+    asked.clear()
+    c._client = type("C", (), {"post": staticmethod(lambda url, data, timeout: asked.append(data["data"]) or R(200))})()
+    c.download(nxt, "2026-11-29")
+    first = next(iter(json.loads((nxt / "fetched.json").read_text()).keys() - done.keys()))
+    assert first not in skipped
 
 
 def test_sites_busy_server(tmp_path, monkeypatch):
@@ -213,6 +227,30 @@ def test_sites_busy_server(tmp_path, monkeypatch):
     c2._client = type("C", (), {"post": staticmethod(lambda url, data, timeout: type("R", (), {"status_code": 429, "content": busy})())})()
     with pytest.raises(power.ConnectorError, match="busy"):
         c2.download(tmp_path / "x", "2026-11-28") if (tmp_path / "x").mkdir() is None else None
+
+
+def test_sites_rate_limited_is_busy_not_too_big(tmp_path, monkeypatch):
+    """A 200 answer whose remark says the address used its quota is a busy server (wait, then the
+    next one), not a square too big (which would ask four times as often)."""
+    from worldmodel_data.connectors import power
+
+    monkeypatch.setattr(power, "BUSY_WAITS", (0,))
+    monkeypatch.setattr(power, "BOXES_A_RUN", 1)
+    limited = (b'{"elements": [], "remark": "runtime error: open64: 0 Success /osm3s_osm_base '
+               b'Dispatcher_Client::request_read_and_idx::rate_limited. Please check /api/status for the quota of your IP address."}')
+    hosts = []
+
+    def post(url, data, timeout):
+        hosts.append(url.split("/")[2])
+        ok = "kumi" in url
+        return type("R", (), {"status_code": 200, "content": b'{"elements": []}' if ok else limited})()
+
+    c = CONNECTORS["osm_power_sites"]()
+    c.gap = 0
+    c._client = type("C", (), {"post": staticmethod(post)})()
+    c.download(tmp_path, "2026-11-28")
+    assert hosts == ["overpass-api.de"] * 2 + ["overpass.private.coffee"] * 2 + ["overpass.kumi.systems"]
+    assert [p.name for p in tmp_path.glob("osm_power_*.json")] == ["osm_power_160_-50_10.json"]
 
 
 def test_sites_run_again_until_whole(tmp_path, monkeypatch):

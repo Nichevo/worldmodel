@@ -204,6 +204,22 @@ def test_a_build_that_went_live_smaller_shows_a_warning_not_a_failure(tmp_path):
     assert not local.problems(tmp_path)[0]["open"]
 
 
+def test_an_expected_shrink_is_not_a_problem(tmp_path):
+    """Rows moved to another stage on purpose (the build says 'expected: ...'): nothing to look at."""
+    import json
+    from datetime import datetime, timezone
+
+    from worldmodel_contract import local
+
+    log = local.refresh_log_path(tmp_path)
+    log.parent.mkdir(parents=True)
+    log.write_text(json.dumps({"kind": "refresh", "status": "ok", "started_at": datetime.now(timezone.utc).isoformat(),
+                               "build_id": "B1", "sources": [], "shrank": [
+                                   {"check_id": "shrinkage:baci:sm_natural_gas",
+                                    "detail": "4,400 rows before, 3,304 now (expected: LPG moved to its own stage)"}]}) + "\n")
+    assert local.problems(tmp_path) == []
+
+
 def test_disk_usage_and_old_reports_worked_out_once_when_asked_together(tmp_path, monkeypatch):
     """The Upkeep calls ask for these together; one walk of the folder serves them all."""
     import threading

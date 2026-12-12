@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import type { CameraBus } from "@/lib/camera";
 import { csvText, fileName, saveText } from "@/lib/download";
 import { fuelColour } from "@/lib/fuels";
+import { fieldKindColour, fieldKindName, steelRouteColour, steelRouteName } from "@/lib/fields";
+import { metalColour, metalName } from "@/lib/mines";
 import { layerApi, type LayerInfo, type LayerItem } from "@/lib/layerDetails";
 import SiteFetchStatus from "@/components/SiteFetchStatus";
 
@@ -18,8 +20,17 @@ export const PLACE_TABLES: [id: string, label: string][] = [
   ["power_plants", "Power plants"], ["ports", "Ports (ship calls)"], ["ports_all", "Every port"], ["airports", "Airports"],
   ["hospitals", "Hospitals"], ["universities", "Universities"], ["military_bases", "Military bases"], ["lng_terminals", "LNG terminals"],
   ["heritage_sites", "Heritage sites"], ["volcanoes", "Volcanoes"], ["major_cities", "Big cities"],
+  ["big_mines", "Mines"], ["mines", "Mine grounds (satellite outlines)"], ["big_fields", "Oil and gas fields"], ["refineries", "Oil refineries"],
+  ["gas_flares", "Gas flares"], ["steel_plants", "Steel plants"], ["cement_plants", "Cement plants"], ["datacentres", "Data centres"],
 ];
 export const PLACE_TABLE_IDS = PLACE_TABLES.map(([id]) => id);
+// Layers whose kinds have their own colours (and words) on the map: the chips and rows show them.
+const KIND_LOOK: Record<string, { colour: (k: string | null) => string; name?: (k: string | null) => string }> = {
+  power_plants: { colour: (k) => fuelColour(k) },
+  big_mines: { colour: (k) => metalColour(k), name: (k) => metalName(k) },
+  big_fields: { colour: (k) => fieldKindColour(k), name: (k) => fieldKindName(k) },
+  steel_plants: { colour: (k) => steelRouteColour(k), name: (k) => steelRouteName(k) },
+};
 
 type Got = { rows: LayerItem[]; total: number; categories?: { category: string | null; count: number; size: number }[] };
 type Sort = "size" | "name";
@@ -68,6 +79,8 @@ export function PlacesTable({ layer, setLayer, cameraBus, group, selection, name
 
   const S = info?.size ?? null;
   const fuels = id === "power_plants";
+  const look = KIND_LOOK[id];
+  const kindName = (k: string | null) => (k && look?.name ? look.name(k) : k);
   const toggleKind = (k: string) => setKinds((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
   const goTo = (r: LayerItem) => cameraBus?.publish(`places-${group}`, group, { center: [r.lon, r.lat], zoom: 13 });
   const csv = () => layerApi.items(id, ask(5000)).then((r) => saveText(csvText(
@@ -112,8 +125,8 @@ export function PlacesTable({ layer, setLayer, cameraBus, group, selection, name
               <button key={k} className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleKind(k)}
                 title={`Show only ${k || "those with no kind given"} (click more to add them; click again to take off)`}
                 style={{ display: "inline-flex", alignItems: "center", gap: 4, opacity: kinds.length && !on ? 0.55 : 1 }}>
-                {fuels && <i style={{ width: 10, height: 10, borderRadius: 2, background: fuelColour(c.category), display: "inline-block" }} />}
-                {c.category ?? "Not given"} <span className="muted">{fmt(c.count)}{S && c.size ? ` · ${fmt(c.size)} ${S.unit}` : ""}
+                {look && <i style={{ width: 10, height: 10, borderRadius: 2, background: look.colour(c.category), display: "inline-block" }} />}
+                {kindName(c.category) ?? "Not given"} <span className="muted">{fmt(c.count)}{S && c.size ? ` · ${fmt(c.size)} ${S.unit}` : ""}
                   {S && sizeSum && c.size ? ` (${Math.round((100 * c.size) / sizeSum)}%)` : ""}</span>
               </button>
             );
@@ -144,8 +157,8 @@ export function PlacesTable({ layer, setLayer, cameraBus, group, selection, name
                   <td style={{ whiteSpace: "nowrap" }}>{r.country_names.join(", ")}</td>
                   {S && <td style={{ textAlign: "right" }}>{r.size === null ? <span className="muted">–</span> : fmt(r.size, S.decimals)}</td>}
                   {info?.category && <td style={{ whiteSpace: "nowrap" }}>
-                    {fuels && <i style={{ width: 9, height: 9, borderRadius: 2, background: fuelColour(r.category), display: "inline-block", marginRight: 5 }} />}
-                    {r.category ?? <span className="muted">–</span>}</td>}
+                    {look && <i style={{ width: 9, height: 9, borderRadius: 2, background: look.colour(r.category), display: "inline-block", marginRight: 5 }} />}
+                    {kindName(r.category) ?? <span className="muted">–</span>}</td>}
                   {(info?.fields ?? []).map((f) => <td key={f.key}>{show(r.fields[f.key], f.key)}</td>)}
                   <td style={{ whiteSpace: "nowrap" }}><a className="small" href={`https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lon}#map=15/${r.lat}/${r.lon}`}
                     target="_blank" rel="noreferrer" title="Where it is (OpenStreetMap)">Where</a></td>

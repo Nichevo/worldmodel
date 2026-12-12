@@ -8,7 +8,7 @@
 import type * as echarts from "echarts";
 import { useCallback, useEffect, useState } from "react";
 import EChart from "@/components/EChart";
-import { get } from "@/lib/api";
+import { getWithin, SlowError } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
 import { compact } from "@/lib/format";
 import { boe, fieldKindColour } from "@/lib/fields";
@@ -16,6 +16,7 @@ import { ESRI_NOW } from "@/lib/maplook";
 import { metalColour, tonnes } from "@/lib/mines";
 
 export const SITE_LAYERS = new Set(["big_mines", "big_fields"]);
+const SITE_WAIT_MS = 45_000; // a card that has had no answer by then says the server is busy
 
 type Site = {
   layer: string; found: boolean; name?: string; country?: string; country_name?: string; kind?: "mine" | "field";
@@ -46,15 +47,19 @@ export default function SiteCard({ layer, at, name }: { layer: string; at: { lng
   const [s, setS] = useState<Site | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     setS(null);
     setErr(null);
     setPhotoFailed(false);
-    get<Site>(`/map/site/${layer}`, { lat: at.lat.toFixed(5), lon: at.lng.toFixed(5), name })
-      .then((d) => { if (live) setS(d); }).catch(() => { if (live) setErr("Could not ask the server for more about it."); });
+    getWithin<Site>(`/map/site/${layer}`, { lat: at.lat.toFixed(5), lon: at.lng.toFixed(5), name }, SITE_WAIT_MS)
+      .then((d) => { if (live) setS(d); })
+      .catch((e) => {
+        if (live) setErr(e instanceof SlowError ? `The server is busy: ${e.message}.` : "Could not ask the server for more about it.");
+      });
     return () => { live = false; };
-  }, [layer, at.lat, at.lng, name]);
+  }, [layer, at.lat, at.lng, name, tries]);
 
   const option = useCallback((): echarts.EChartsOption => {
     if (!s) return {};
@@ -79,7 +84,9 @@ export default function SiteCard({ layer, at, name }: { layer: string; at: { lng
     };
   }, [s]);
 
-  if (err) return <p className="small muted" style={{ margin: "4px 0" }}>{err}</p>;
+  if (err) return (
+    <p className="small muted" style={{ margin: "4px 0" }}>{err}{" "}
+      <button className="small" onClick={() => setTries((n) => n + 1)}>Try again</button></p>);
   if (!s) return <p className="small muted" style={{ margin: "4px 0" }}>Loading more about it…</p>;
   if (!s.found) return null;
   const sh = s.share ?? {};

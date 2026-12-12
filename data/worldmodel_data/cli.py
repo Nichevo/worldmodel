@@ -117,7 +117,7 @@ def load(
     record = {"kind": "load", "started_at": now_utc().isoformat(), "status": "ok", "sources": []}
     for s_id in sources:
         d = manual.folder(p, s_id)
-        for line in manual.set_aside(p, s_id):
+        for line in manual.set_aside(p, s_id) + manual.unbundle(p, s_id):
             typer.echo(line)
         if not manual.files(d):
             if source:
@@ -306,7 +306,12 @@ def _discover_after(p, warehouse: Path, build_id: str) -> None:
 def _echo_problems(p) -> None:
     """Say which problems are open and how often each has happened (also on the Data status page)."""
     try:
-        found = [x for x in local.problems(p.home) if x["open"]]
+        runs = local.read_refresh_log(p.home)
+        latest = (runs[-1].get("started_at") or "") if runs else ""
+        # Warnings (a source went live with fewer rows) are said once, by the run that saw them;
+        # after that they stay on To do and Data status for a while without being repeated here.
+        found = [x for x in local.problems(p.home) if x["open"]
+                 and (x.get("kind") != "warning" or x.get("last_seen") == latest)]
     except Exception:  # noqa: BLE001 - a summary must never hide the failure itself
         return
     if not found:
@@ -440,7 +445,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
             typer.echo(f"{source_id}: skipped (switched off in Settings)")
             continue
         folder = manual.folder(p, source_id)
-        for line in manual.set_aside(p, source_id):
+        for line in manual.set_aside(p, source_id) + manual.unbundle(p, source_id):
             typer.echo(line)
         missing = [v for v in cls.needs_env if not os.environ.get(v, "").strip()]
         if missing and not manual.files(folder):
