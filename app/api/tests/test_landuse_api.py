@@ -412,3 +412,17 @@ def test_view_uses_ready_made_squares_inside_new_zealand(tmp_path, monkeypatch):
     assert called["key"].startswith("view")
     landuse.view((151.1, -34.0, 151.3, -33.8))  # Sydney: live
     assert called["key"].startswith("view")
+
+
+def test_a_wide_view_is_too_big_at_once():
+    """A Pacific-centred view of half the world used to list every zoom-14 piece (tens of millions)
+    before saying it was too big, so the request ran for minutes and the page showed a 500."""
+    import time
+
+    from worldmodel_api import landuse as L
+
+    t = time.time()
+    assert L.zoom_for(L.parse_box("10,-10,215,80"), L.MAX_TILES) is None
+    assert L.view(L.parse_box("10,-10,215,80"))["state"] == "too_big"
+    assert L.zoom_for(L.parse_box("174.7,-36.9,174.8,-36.8"), L.MAX_TILES) == 14
+    assert time.time() - t < 2
