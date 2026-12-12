@@ -51,3 +51,22 @@ def test_hard_change_waits_for_the_new_list():
     _reset()
     C.cached(("a", 1), lambda: {"v": 1}, keep=("b",))
     assert C.cached(("a", 2), lambda: {"v": 3}, keep=("c",)) == {"v": 3}
+
+
+def test_port_table_read_once_for_many_ports():
+    from datetime import date
+
+    from worldmodel_api import more_forecasts as MF
+
+    MF._port_kept.clear()
+    asked = []
+
+    def q(sql, params=None):
+        asked.append(sql)
+        return [{"p": "port1", "e": "NZL", "w": date(date.today().year, 1, 5), "r": 1.0, "n": 10.0},
+                {"p": "port2", "e": "AUS", "w": date(date.today().year, 1, 5), "r": 0.5, "n": 10.0}]
+
+    a = MF.port_actuals(q, "calls|port1|One")
+    b = MF.port_actuals(q, "calls|port2|Two")
+    assert len(asked) == 1
+    assert a == {("NZL", f"{date.today().year}-01-05"): 100.0} and round(b[("AUS", f"{date.today().year}-01-05")]) == 50
