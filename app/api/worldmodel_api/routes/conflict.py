@@ -27,19 +27,54 @@ def osint_country(entity_id: str, months: int = Query(24, ge=3, le=240)):
     return osint.country_months(rows, entity_id, months)
 
 
+AHEAD = ("fighting", "fighting_start", "coup", "crisis", "downturn")
+
+
 @api.get("/stress")
-def stress_now():
-    """Country stress now: a 0-10 score per country from deaths in fighting, protests and riots, internet
-    outages, travel advice, news volume and CrisisWatch (contract stress_now.yaml), each part shown, the
-    change on a week before, and which parts jumped this week ('together' when three or more did)."""
+def stress_now(ahead: bool = False):
+    """Country stress now: a 0-10 score per country from up to 20 parts in five groups (violence, unrest and
+    politics, food and money, weather and nature, people and attention; contract stress_now.yaml). Each row has
+    every part's figure, 0-10 score and the points it adds (they add up to the score), its group points, the last
+    26 weekly scores, which parts jumped this week ('together' when three or more did), and whether pressures are
+    building up with little fighting yet. Each part says its source, up to when, and how it is scaled.
+    ahead=true adds the app's open forecasts (fighting next month, fighting starts, coup, CrisisWatch worse,
+    economy shrinks) beside each row; they are never part of the score."""
     from worldmodel_api import stress
 
-    return stress.STRESS.get(rows, _build_id())
+    got = stress.STRESS.get(rows, _build_id())
+    if not ahead:
+        return got
+    calls = _latest_calls(AHEAD)
+    return {**got, "countries": [{**r, "ahead": calls.get(r["entity_id"], {})} for r in got["countries"]]}
+
+
+@api.get("/stress/past")
+def stress_past(at_least: float = Query(5.0, ge=0, le=10)):
+    """Every country's own stress record, month by month from 2018, from the parts that have a past (not travel
+    advice, news or Wikipedia attention): months at `at_least` or more, the last one, the worst month and the
+    two groups behind it, and the monthly scores as a strip."""
+    from worldmodel_api import stress
+
+    got = stress.STRESS.past(rows, _build_id())
+    return {"months": got["months"], "parts": got["parts"], "at_least": at_least, "countries": stress.past_summary(got, at_least=at_least)}
+
+
+@api.get("/stress/past/{entity_id}")
+def stress_past_one(entity_id: str):
+    """One country's monthly score and every part's 0-10 score by month, so any month opens as a breakdown."""
+    from worldmodel_api import stress
+
+    got = stress.STRESS.past(rows, _build_id())
+    c = got["countries"].get(entity_id.upper())
+    if c is None:
+        raise HTTPException(404, f"No stress record for '{entity_id}'")
+    return {"entity_id": entity_id.upper(), "name": c["name"], "months": got["months"], "part_ids": got["parts"],
+            "scores": c["scores"], "by_part": c["parts"]}
 
 
 @api.get("/stress/{entity_id}")
 def stress_one(entity_id: str):
-    """One country's stress now, its parts and rank (null when nothing is recorded for it)."""
+    """One country's stress now, its parts, group points, weekly scores and rank (row null when nothing is recorded for it)."""
     from worldmodel_api import stress
 
     got = stress.STRESS.get(rows, _build_id())

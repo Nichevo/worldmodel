@@ -102,6 +102,7 @@ SETTINGS: dict[str, object] = {
     "trouble_news": True,            # list news and events around each change in a Trouble ahead forecast (off: only the model's inputs)
     "trouble_min_change": 3,         # smallest move in a chance, in percentage points, marked on Trouble ahead (deaths: a quarter)
     "pressures_on": True,            # Wars > What comes before fighting, the country card and the checks (off: none of them, and no pressure inputs in forecasts)
+    "stress_parts": "all",           # Stress now: all (20 parts in five groups, with the pressures) or original (the first six: fighting, protests, outages, travel advice, news, CrisisWatch)
     "drought_fetch": True,           # drought indices (Copernicus ERA5 with a free key, else SPEIbase saved by hand): off leaves drought out everywhere
     "heat_fetch": True,              # monthly temperature against usual (Copernicus ERA5, same key): off leaves heat out everywhere
     "food_prices_fetch": True,       # WFP market prices of staples and fuel (HDX): off leaves local food and fuel prices out
@@ -300,6 +301,7 @@ SETTINGS: dict[str, object] = {
     "conflict_events_fetch": True,       # UCDP located events: the yearly dataset (about 30 MB) and monthly candidate events
     "advisories_on": True,               # travel advisories from NZ SafeTravel, Smartraveller, the FCDO and the US State Department, read once a day
     "advisories_map_by": "nz",           # the map's Travel advisories layer: "nz", "au", "gb", "us" or "strictest" of the four
+    "stress_map_by": "score",             # the map's Stress now layer: "score", a group (violence, unrest, money, nature, people) or a part id
     "acled_on": True,                    # ACLED battles, protests and riots (needs a free myACLED account in .env)
     "acled_from_year": 2024,             # the first year of ACLED events read (each year is about 300,000 events)
     "wars_fetch": True,                  # Oryx losses (two pages a day), Ukraine's claimed losses and DeepState's front line (GitHub)
@@ -516,7 +518,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"profile_tab": ("overview", "everything"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"profile_tab": ("overview", "everything"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),

@@ -14,6 +14,8 @@ import ScoreHelp from "@/components/calls/ScoreHelp";
 import NzNowcasts from "@/components/outlook/NzNowcasts";
 import { type AttentionTop, type Calendar, type OddsAll, type OddsReply, oddsTone, outlookApi } from "@/lib/outlook";
 import ForecastHub from "@/components/ForecastHub";
+import ResearchNote from "@/components/ResearchNote";
+import { stressColour } from "@/lib/stress";
 import { type Past, StripBar, TroubleStoryBody, fmt as fmtTrouble, fmtChange } from "@/components/outlook/TroubleStory";
 
 type Tab = "trouble" | "recession" | "nowcasts" | "nzcast" | "calendar" | "attention";
@@ -169,24 +171,33 @@ export default function Page() {
 
 type TroubleCell = { value: number; lo: number | null; hi: number | null; usual: number | null; target: string | null; id: string;
   kind: string | null; unit: string | null; grade: string; grade_label: string; grade_text: string;
-  was?: { prev: number; prev_made: string; change: number; big: boolean; first: boolean } };
-type TroubleRow = { entity: string; name: string; key: boolean } & Partial<Record<string, TroubleCell>>;
+  was?: { prev: number; prev_made: string; change: number; big: boolean; first: boolean };
+  reasons?: { k: string; label: string; show: string | null; push: number }[] };
+type TroubleRow = { entity: string; name: string; key: boolean; stress?: number | null } & Partial<Record<string, TroubleCell>>;
+type TroubleAbout = Record<string, { what: string; from: string; research: string | null }>;
 type TroubleMove = { entity: string; name: string; family: string; from: number; to: number; made_from: string; made_to: string; why: string };
-type TroubleReply = { rows: TroubleRow[]; kinds: string[]; since: number; min_change?: number; moves: TroubleMove[] };
+type TroubleReply = { rows: TroubleRow[]; kinds: string[]; since: number; min_change?: number; moves: TroubleMove[]; about?: TroubleAbout };
 type PastRow = { entity: string; name: string; key: boolean } & Partial<Record<string, Past>>;
 const TROUBLE: [string, string, string][] = [
   ["downturn", "Economy shrinks next year", "Chance that yearly GDP falls next year, from a model fitted on every country since 1980 (recent growth, world growth, debt, inflation)."],
   ["recession", "Recession in 12 months", "Chance that a recession starts within a year, for countries with quarterly GDP and the OECD leading indicator."],
+  ["currency_crash", "Currency loses 25% in 12 months", "Chance the currency loses a quarter of its value against the US dollar within a year (only saved at 2% or more, and only while the model beats the base rate)."],
   ["crisis", "CrisisWatch worse next month", "Chance that Crisis Group rates the country Deteriorated next month."],
   ["coup", "Coup attempt in 12 months", "Chance of a coup attempt within a year (only saved at 2% or more)."],
+  ["protest_wave", "Protest wave in 3 months", "Chance of a month with twice the usual protests and riots within 3 months (only saved at 2% or more, and only while the model beats the base rate)."],
   ["fighting", "Deaths in fighting next month", "Expected deaths in organised fighting next month, with a range."],
+  ["fighting_start", "Fighting starts in 6 months", "Chance that fighting (25 or more deaths) starts within 6 months where the last year was quiet."],
   ["quake", "Big quake nearby next month", "Chance of a magnitude 6 or bigger earthquake in or near the country next month."],
 ];
 const GRADE_TONE: Record<string, string> = { proven: "var(--good, #2e7d32)", mixed: "var(--warn, #b7791f)", new: "var(--ink-3, #999)", weak: "var(--bad, #c62828)" };
 
 const SINCE: [number, string][] = [[30, "Last month"], [91, "3 months ago"], [365, "A year ago"], [0, "Off"]];
 const PAST_HEAD: Record<string, string> = { downturn: "Economy shrank", recession: "Recessions", crisis: "CrisisWatch Deteriorated",
-  coup: "Coup attempts", fighting: "Deaths in fighting", quake: "Big quakes nearby" };
+  coup: "Coup attempts", fighting: "Deaths in fighting", quake: "Big quakes nearby", currency_crash: "Currency crashes",
+  protest_wave: "Protest waves", fighting_start: "Fighting started" };
+// The kind groups, so the economic columns and the conflict ones can be shown on their own.
+const TROUBLE_GROUP: Record<string, "economy" | "conflict" | "nature"> = { downturn: "economy", recession: "economy", currency_crash: "economy",
+  crisis: "conflict", coup: "conflict", protest_wave: "conflict", fighting: "conflict", fighting_start: "conflict", quake: "nature" };
 // How each kind's past sorts: how often, as a number.
 const pastScore = (k: string, p: Past | undefined): number => {
   if (!p) return -1;
@@ -207,6 +218,9 @@ function TroubleTab() {
   const [filter, setFilter] = useState("");
   const [keysOnly, setKeysOnly] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [cellOpen, setCellOpen] = useState<string | null>(null);
+  const [kinds, setKinds] = useState<"all" | "economy" | "conflict">("all");
+  const [asc, setAsc] = useState(false);
   useEffect(() => { get<TroubleReply>("/outlook/trouble", { since }).then(setD).catch((e) => setError(String(e))); }, [since]);
   useEffect(() => { if (view === "past" && !past) get<{ rows: PastRow[] }>("/outlook/trouble/past").then(setPast).catch((e) => setError(String(e))); }, [view, past]);
   if (error) return <p className="error">{error}</p>;
@@ -214,8 +228,19 @@ function TroubleTab() {
   if (!d.rows.length) return <p className="muted">No trouble forecasts yet. They come with <code>.\refresh.bat</code> once the figures they need are loaded.</p>;
   const f = filter.trim().toLowerCase();
   const pick = <T extends { entity: string; name: string; key: boolean }>(r: T) => (!keysOnly || r.key) && (!f || r.name.toLowerCase().includes(f) || r.entity.toLowerCase().includes(f));
-  const rows = d.rows.filter(pick).sort((a, b) => (b[sort]?.value ?? -1) - (a[sort]?.value ?? -1));
-  const pastRows = (past?.rows ?? []).filter(pick).sort((a, b) => pastScore(sort, b[sort]) - pastScore(sort, a[sort]));
+  const dir = asc ? -1 : 1;
+  const sortVal = (r: TroubleRow) => sort === "name" ? 0 : sort === "stress" ? (r.stress ?? -1) : ((r[sort] as TroubleCell | undefined)?.value ?? -1);
+  const rows = d.rows.filter(pick).sort((a, b) => sort === "name" ? dir * -a.name.localeCompare(b.name) : dir * (sortVal(b) - sortVal(a)));
+  const pastRows = (past?.rows ?? []).filter(pick).sort((a, b) => sort === "name" ? dir * -a.name.localeCompare(b.name) : dir * (pastScore(sort, b[sort]) - pastScore(sort, a[sort])));
+  const cols = TROUBLE.filter(([k]) => kinds === "all" || TROUBLE_GROUP[k] === kinds);
+  const sortBy = (k: string) => { if (sort === k) setAsc(!asc); else { setSort(k); setAsc(k === "name"); } };
+  const arrow = (k: string) => sort === k ? (asc ? " ↑" : " ↓") : "";
+  const mainReasons = (r: TroubleRow) => {
+    const all = cols.flatMap(([k]) => ((r[k] as TroubleCell | undefined)?.reasons ?? []).filter((x) => x.push > 0).map((x) => ({ ...x, fam: k })));
+    const seen = new Set<string>();
+    return all.sort((a, b) => b.push / (b.fam === "fighting" ? 10 : 1) - a.push / (a.fam === "fighting" ? 10 : 1))
+      .filter((x) => !seen.has(x.label) && seen.add(x.label)).slice(0, 2);
+  };
   const names = Object.fromEntries(TROUBLE.map(([k, l]) => [k, l]));
   const mark = (c: TroubleCell, k: string) => {
     const w = c.was;
@@ -233,7 +258,9 @@ function TroubleTab() {
     const tip = `${c.grade_label}: ${c.grade_text}${usual ? `\nUsual: ${usual}` : ""}${c.target ? `\nFor ${c.target}` : ""}`;
     return (
       <span style={{ whiteSpace: "nowrap" }}>
-        <span title={tip} className="trouble-cell">
+        <span title={tip} className="trouble-cell" role="button" tabIndex={0} style={{ cursor: "pointer" }}
+          onClick={(e) => { e.stopPropagation(); setCellOpen(cellOpen === `${c.id}` ? null : `${c.id}`); }}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setCellOpen(cellOpen === `${c.id}` ? null : `${c.id}`); } }}>
           <i style={{ background: GRADE_TONE[c.grade] ?? "#999" }} />
           {chance && <span className="odds-bar"><i style={{ width: `${Math.min(100, 100 * c.value)}%`, background: oddsTone(100 * c.value) }} /></span>}
           <span className="mono">{v}</span>
@@ -262,6 +289,9 @@ function TroubleTab() {
           {SINCE.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></label>}
         <input placeholder="Filter countries" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <label className="small"><input type="checkbox" checked={keysOnly} onChange={(e) => setKeysOnly(e.target.checked)} /> Key countries only</label>
+        <span className="seg" role="group" aria-label="Kinds of trouble">
+          {(["all", "economy", "conflict"] as const).map((k) => <button key={k} className={kinds === k ? "on" : ""} onClick={() => setKinds(k)}>{k === "all" ? "All kinds" : k === "economy" ? "Economy" : "Conflict and unrest"}</button>)}
+        </span>
         <span className="small muted">{view === "now" ? "Click a column heading to sort, a country for its story. Dot = the model's track record: green good, amber mixed, grey short, red poor. ▲ more trouble expected, ▼ less."
           : "Each country's own record, from the figures the models learn from. Sort a column to see where it happened most."}</span>
       </div>
@@ -280,26 +310,81 @@ function TroubleTab() {
       {view === "past" && !past ? <p className="muted">Working out each country&apos;s record…</p> : (
       <div style={{ overflowX: "auto" }}>
         <table className="trouble-table">
-          <thead><tr><th>Country</th>{TROUBLE.map(([k, label, about]) => (
-            <th key={k} title={about}><button className={`link${sort === k ? " strong" : ""}`} onClick={() => setSort(k)}>{view === "now" ? label : PAST_HEAD[k]}{sort === k ? " ↓" : ""}</button></th>))}</tr></thead>
+          <thead><tr><th><button className={`link${sort === "name" ? " strong" : ""}`} onClick={() => sortBy("name")}>Country{arrow("name")}</button></th>
+            {cols.map(([k, label, about]) => (
+            <th key={k} title={about}><button className={`link${sort === k ? " strong" : ""}`} onClick={() => sortBy(k)}>{view === "now" ? label : PAST_HEAD[k]}{arrow(k)}</button>
+              {d.about?.[k] && <ColumnInfo k={k} a={d.about[k]} label={label} />}</th>))}
+            {view === "now" && <><th><button className={`link${sort === "stress" ? " strong" : ""}`} onClick={() => sortBy("stress")} title="This country's Stress now score (0-10), what is happening now">Stress now{arrow("stress")}</button></th>
+              <th title="The inputs pushing this country's chances up most, against the average country with the same model">Main reasons</th></>}</tr></thead>
           <tbody>{shown.map((r) => (
             <Fragment key={r.entity}>
               <tr className={`${r.key ? "key" : ""}${open === r.entity ? " on" : ""}`} style={{ cursor: "pointer" }} onClick={() => setOpen(open === r.entity ? null : r.entity)}>
                 <td><Link href={`/entity/${r.entity}`} onClick={(e) => e.stopPropagation()}><Flag id={r.entity} />{r.name}</Link>
                   <span className="small muted"> {open === r.entity ? "▾" : "▸"}</span></td>
-                {TROUBLE.map(([k]) => <td key={k} style={view === "past" ? { verticalAlign: "top" } : undefined}>
+                {cols.map(([k]) => <td key={k} style={view === "past" ? { verticalAlign: "top" } : undefined}>
                   {view === "now" ? cell((r as TroubleRow)[k], k) : pastCell((r as PastRow)[k])}</td>)}
+                {view === "now" && <><td>{(r as TroubleRow).stress != null ? <Link href={`/stress?pick=${r.entity}`} onClick={(e) => e.stopPropagation()}
+                  style={{ fontWeight: 600, color: stressColour((r as TroubleRow).stress!) }}>{(r as TroubleRow).stress!.toFixed(1)}</Link> : <span className="muted">–</span>}</td>
+                  <td className="small muted" style={{ whiteSpace: "normal", minWidth: 180 }}>{mainReasons(r as TroubleRow).map((x) => x.label.replace(/ \((score|log|log ratio)\)$/, "").toLowerCase()).join("; ") || "–"}</td></>}
               </tr>
-              {open === r.entity && <tr><td colSpan={TROUBLE.length + 1} style={{ background: "var(--surface-2)", whiteSpace: "normal", padding: 10 }}>
+              {view === "now" && cols.map(([k, label]) => { const c = (r as TroubleRow)[k] as TroubleCell | undefined;
+                return c && cellOpen === c.id ? <tr key={`in-${k}`}><td colSpan={cols.length + 3} style={{ background: "var(--surface-2)", whiteSpace: "normal", padding: 10 }}>
+                  <CellInputs c={c} fam={k} label={label} name={r.name} about={d.about?.[k]} /></td></tr> : null; })}
+              {open === r.entity && <tr><td colSpan={cols.length + 3} style={{ background: "var(--surface-2)", whiteSpace: "normal", padding: 10 }}>
                 <TroubleStoryBody entity={r.entity} name={r.name} />
               </td></tr>}
             </Fragment>))}</tbody>
         </table>
       </div>)}
-      <p className="caption">Changes compare each figure with the latest call the app had made by then ({since ? sinceLabel : "off"}); where it had none that old, with its first call.
+      <p className="caption">Click a chance to see what pushes it up or down; click a country for its story (past, the forecast over time and why it moved).
+        Main reasons are the two inputs pushing a country&apos;s chances up most against the average country with the same model. The Stress now column is what is
+        happening now (0-10), not a forecast. Changes compare each figure with the latest call the app had made by then ({since ? sinceLabel : "off"}); where it had none that old, with its first call.
         Moves under {d.min_change ?? 3} points (a quarter for deaths) are not marked. The Past view counts from each source&apos;s start: GDP growth (yearly), quarterly GDP,
         CrisisWatch since 2003, coup attempts since 1950, deaths from UCDP and ACLED, magnitude 6+ quakes since 1976.</p>
       <ScoreHelp only={["Grades", "Calibration", "Corrected chances", "Brier skill"]} />
+    </div>
+  );
+}
+
+// What a Trouble ahead column predicts and from what, as a small fold-out under the heading.
+function ColumnInfo({ k, a, label }: { k: string; a: { what: string; from: string; research: string | null }; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span style={{ position: "relative" }}>
+      <button className="link small" aria-label={`About ${label}`} aria-expanded={open} onClick={() => setOpen(!open)} style={{ marginLeft: 3 }}>ⓘ</button>
+      {open && <span className="card small" style={{ position: "absolute", zIndex: 20, top: "100%", left: 0, width: 300, whiteSpace: "normal", fontWeight: 400, textAlign: "left", padding: 10 }}>
+        <b>{label}</b><br />{a.what}<br /><span className="muted">From: {a.from}</span>
+        {a.research ? <><br /><ResearchNote at={a.research} /></> : null}
+        <br /><Link href="/predictions?tab=record">How it has done</Link></span>}
+    </span>
+  );
+}
+
+// One chance opened: each input's figure now and how far it pushes this country's chance against the average country.
+function CellInputs({ c, fam, label, name, about }: { c: TroubleCell; fam: string; label: string; name: string;
+  about?: { what: string; from: string; research: string | null } }) {
+  const unit = fam === "fighting" ? "deaths" : "pts";
+  const rs = c.reasons ?? [];
+  const v = c.kind === "chance" || fam !== "fighting" ? `${Math.round(100 * c.value)}%` : Math.round(c.value).toLocaleString();
+  const usual = c.usual != null ? (fam === "fighting" ? Math.round(c.usual).toLocaleString() : `${Math.round(100 * c.usual)}%`) : null;
+  return (
+    <div className="small">
+      <div className="row" style={{ gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+        <b>{name} · {label}: {v}</b>
+        {usual && <span className="muted">usual {usual}</span>}
+        <span className="muted">model grade: {c.grade_label}</span>
+        <span className="spacer" />
+        <CardAsk onAsk={() => openAsk({ title: `${label}: ${name}`, entity: undefined, parts: [
+          { key: "about", kind: "description", label: "The forecast", text: `${about?.what ?? label} From: ${about?.from ?? ""}` },
+          { key: "data", kind: "data", label: "Inputs", text: `${label} ${v}${usual ? ` (usual ${usual})` : ""}. ` + rs.map((x) => `${x.label}: ${x.show ?? ""} (${x.push > 0 ? "+" : ""}${x.push} ${unit})`).join("; ") }] })} />
+      </div>
+      {rs.length ? <table className="summary-table" style={{ marginTop: 6 }}>
+        <thead><tr><th>Input</th><th>Figure now</th><th className="num">Pushes it by</th></tr></thead>
+        <tbody>{rs.map((x) => <tr key={x.k}><td>{x.label}</td><td>{x.show ?? "–"}</td>
+          <td className="num" style={{ color: x.push > 0 ? "var(--bad, #c8371e)" : "var(--good, #2e7d32)" }}>{x.push > 0 ? "+" : ""}{x.push} {unit}</td></tr>)}</tbody>
+      </table> : <p className="muted" style={{ margin: "4px 0" }}>This call was saved without its inputs (calls before December 2026), so only its reasons in words are kept; open the country for its story.</p>}
+      <p className="muted" style={{ margin: "4px 0 0" }}>Each push is the input&apos;s weight times how far it is from the average country with this model, turned into {fam === "fighting" ? "deaths" : "percentage points"} at this chance.
+        {about?.research ? <> <ResearchNote at={about.research} /></> : null}</p>
     </div>
   );
 }

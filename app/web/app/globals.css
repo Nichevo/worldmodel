@@ -2929,3 +2929,7 @@ html[data-text="larger"] body { zoom: 1.25; }
 .mine-table td.num, .mine-table th.num, .mine-lead-more td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mine-table tbody tr { cursor: default; }
 .dot-sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.stress-top { display: grid; gap: 4px; margin: 6px 0; }
+.stress-top-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) 2fr minmax(140px, 1fr); gap: 10px; align-items: center; }
+.stress-top-row .stress-bar { height: 8px; background: var(--grid); border-radius: 3px; overflow: hidden; display: block; margin: 0; }
+.stress-top-row .stress-bar > span { display: block; height: 100%; position: static; }

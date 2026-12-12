@@ -394,7 +394,9 @@ def stress_now() -> dict:
     """Country stress now (stress_now.yaml): its parts with their scales, caps and weights, the days
     looked at, and how many parts must jump in one week for the 'jumping together' flag."""
     data = _yaml("stress_now.yaml") or {}
-    return {"window_days": int(data.get("window_days", 30)), "together": int(data.get("together", 3)), "parts": data.get("parts") or []}
+    return {"window_days": int(data.get("window_days", 30)), "together": int(data.get("together", 3)), "parts": data.get("parts") or [],
+            "groups": data.get("groups") or [], "past_from": int(data.get("past_from", 2018)),
+            "building_up": data.get("building_up") or {"high_pressures": 3, "max_deaths3": 25}}
 
 
 @lru_cache

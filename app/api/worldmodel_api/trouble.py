@@ -27,9 +27,11 @@ from typing import Callable
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
-KINDS = ("downturn", "recession", "crisis", "coup", "fighting", "quake")
+KINDS = ("downturn", "recession", "currency_crash", "crisis", "coup", "protest_wave", "fighting", "fighting_start", "quake")
 LABEL = {"downturn": "Economy shrinks next year", "recession": "Recession in 12 months", "crisis": "CrisisWatch worse next month",
-         "coup": "Coup attempt in 12 months", "fighting": "Deaths in fighting next month", "quake": "Big quake nearby next month"}
+         "coup": "Coup attempt in 12 months", "fighting": "Deaths in fighting next month", "quake": "Big quake nearby next month",
+         "fighting_start": "Fighting starts within 6 months", "protest_wave": "Protest wave within 3 months",
+         "currency_crash": "Currency loses 25% within 12 months"}
 STRIP_MONTHS = 120  # monthly strips cover the last ten years
 
 _cache: dict = {}
@@ -73,7 +75,9 @@ def panels(q: Q, version: str) -> dict:
                          ("crisis", lambda: MF.crisis_panel(q)),
                          ("deaths", lambda: EM.monthly_deaths(q)[0]),
                          ("quakes", lambda: MF.big_quakes(q)),
-                         ("coups", lambda: _coups(q))):
+                         ("coups", lambda: _coups(q)),
+                         ("unrest", lambda: EM._panel(q)["unrest"]),
+                         ("fx", lambda: _fx(q))):
             try:
                 out[name] = fn()
             except Exception as exc:  # noqa: BLE001 - a warehouse without one of these leaves the others
@@ -81,6 +85,11 @@ def panels(q: Q, version: str) -> dict:
                 out[name] = None
         return out
     return _kept(("panels", version), work)
+
+
+def _fx(q: Q) -> dict[str, dict[int, float]]:
+    from worldmodel_api import pressures as PR
+    return PR.monthly(q, "m_fx_usd")
 
 
 def _coups(q: Q) -> dict[str, list[tuple[date, str]]]:
@@ -194,6 +203,55 @@ def _past_quake(days: list[date], today: date) -> dict | None:
             "strip": {"from": str(MF.QUAKE_FROM), "step": "year", "v": [min(1.0, by.get(y, 0) / 3) for y in range(MF.QUAKE_FROM, today.year + 1)]}}
 
 
+def _past_start(s: dict[int, float], now_k: int) -> dict | None:
+    """Fighting starts: a month of 25 or more deaths after 12 months with under 10."""
+    if not s:
+        return None
+    ks = sorted(s)
+    starts = [k for k in ks if s[k] >= 25 and all(j in s for j in range(k - 12, k)) and sum(s[j] for j in range(k - 12, k)) < 10]
+    lo = now_k - STRIP_MONTHS
+    return {"n": len(starts), "from": _mon(ks[0]), "last": _mon(starts[-1]) if starts else None,
+            "head": f"Started {len(starts)} time{'' if len(starts) == 1 else 's'} since {_mon(ks[0])[:4]}" if starts else f"No new fighting since {_mon(ks[0])[:4]}",
+            "sub": f"last {date(starts[-1] // 12, starts[-1] % 12 + 1, 1):%b %Y}" if starts else "",
+            "strip": {"from": _mon(lo + 1), "step": "month", "v": [None if k not in s else (1 if k in starts else 0) for k in range(lo + 1, now_k + 1)]}}
+
+
+def _past_wave(s: dict[int, float], now_k: int) -> dict | None:
+    from worldmodel_api import unrest_models as UM
+    if not s:
+        return None
+    ks = sorted(s)
+    waves = []
+    for k in range(ks[0] + 12, ks[-1] + 1):
+        u = UM._usual(s, k - 1)
+        if u is not None and s.get(k, 0.0) >= max(UM.WAVE_X * u, u + UM.WAVE_PLUS):
+            waves.append(k)
+    lo = now_k - STRIP_MONTHS
+    return {"n": len(waves), "from": _mon(ks[0]), "last": _mon(waves[-1]) if waves else None,
+            "head": f"Waves in {len(waves)} month{'' if len(waves) == 1 else 's'} since {_mon(ks[0])[:4]}" if waves else f"No wave since {_mon(ks[0])[:4]}",
+            "sub": f"last {date(waves[-1] // 12, waves[-1] % 12 + 1, 1):%b %Y}" if waves else "twice the usual protests in a month",
+            "strip": {"from": _mon(lo + 1), "step": "month", "v": [None if k < ks[0] else (1 if k in waves else 0) for k in range(lo + 1, now_k + 1)]}}
+
+
+def _past_crash(s: dict[int, float], today: date) -> dict | None:
+    """Years in which the currency lost a quarter of its value against the US dollar within 12 months."""
+    from worldmodel_api import unrest_models as UM
+    if not s or len(s) < 24:
+        return None
+    ks = sorted(s)
+    starts = []
+    for k in ks:
+        fut = [s.get(j) for j in range(k + 1, k + 13) if s.get(j)]
+        if s[k] and any(s[k] / f <= 1 - UM.CRASH for f in fut) and not (starts and k - starts[-1] < 12):
+            starts.append(k)
+    y0 = ks[0] // 12
+    years = {k // 12 for k in starts}
+    return {"n": len(starts), "from": str(y0), "last": _mon(starts[-1]) if starts else None,
+            "head": f"{len(starts)} crash{'' if len(starts) == 1 else 'es'} since {y0}" if starts else f"None since {y0}",
+            "sub": f"last began {date(starts[-1] // 12, starts[-1] % 12 + 1, 1):%b %Y}" if starts else "a quarter of its value lost within a year",
+            "strip": {"from": str(y0), "step": "year", "v": [1 if y in years else 0 for y in range(y0, today.year + 1)]}}
+
+
 def past_one(P: dict, e: str, today: date | None = None) -> dict:
     """One country's record of each kind of trouble ({} for a kind with nothing to go on)."""
     today = today or date.today()
@@ -211,6 +269,12 @@ def past_one(P: dict, e: str, today: date | None = None) -> dict:
         out["fighting"] = _past_fighting(P["deaths"].get(e, {}), now_k)
     if P.get("quakes") is not None:
         out["quake"] = _past_quake(P["quakes"].get(e, []), today)
+    if P.get("deaths") is not None:
+        out["fighting_start"] = _past_start(P["deaths"].get(e, {}), now_k)
+    if P.get("unrest"):
+        out["protest_wave"] = _past_wave(P["unrest"].get(e, {}), now_k)
+    if P.get("fx"):
+        out["currency_crash"] = _past_crash(P["fx"].get(e, {}), today)
     return {k: v for k, v in out.items() if v}
 
 
@@ -371,6 +435,43 @@ def reason(x: dict, family: str) -> str:
     return new[0] if new and old else (x["why_to"][0] if x["why_to"] else "")
 
 
+def _unlink(x: float, family: str) -> float:
+    if family == "fighting":
+        return math.expm1(max(0.0, x))
+    return 1 / (1 + math.exp(-max(-30.0, min(30.0, x))))
+
+
+def reasons(newest: dict[tuple[str, str], dict], most: int = 4) -> dict[tuple[str, str], list[dict]]:
+    """For each newest call with its inputs: what pushes it up or down most against the average country with the
+    same model: each input's slope times its distance from that average, in the call's own units (points of
+    chance, or deaths), biggest first."""
+    by_fam: dict[str, list[tuple[tuple[str, str], dict]]] = defaultdict(list)
+    for key, c in newest.items():
+        c = _load(dict(c))
+        if isinstance(c.get("inputs"), dict) and c["inputs"].get("parts"):
+            by_fam[key[1]].append((key, c))
+    out: dict[tuple[str, str], list[dict]] = {}
+    for fam, got in by_fam.items():
+        zs: dict[str, list[float]] = defaultdict(list)
+        for _k, c in got:
+            for p in c["inputs"]["parts"]:
+                zs[p["k"]].append(float(p["z"]))
+        mid = {k: sum(v) / len(v) for k, v in zs.items()}
+        for key, c in got:
+            v = c.get("value") or 0.0
+            lv = _link(v, fam)
+            rs = []
+            for p in c["inputs"]["parts"]:
+                push = float(p["s"]) * (float(p["z"]) - mid[p["k"]])
+                pts = v - _unlink(lv - push, fam)
+                if abs(pts) < (0.5 if fam == "fighting" else 0.002):
+                    continue
+                rs.append({"k": p["k"], "label": p["label"], "show": p.get("show"), "push": round(pts if fam == "fighting" else 100 * pts, 1)})
+            rs.sort(key=lambda r: -abs(r["push"]))
+            out[key] = rs[:most]
+    return out
+
+
 def latest(calls: list[dict]) -> dict[tuple[str, str], dict]:
     """The newest kept call for each (country, kind): a revision can move a month's call after the first was kept."""
     return {k: s[-1] for k, s in series(calls).items() if s}
@@ -410,7 +511,8 @@ def changes(calls: list[dict], since_days: int, min_pts: float = 3.0, today: dat
 
 # ============================================================================= around then
 INPUT_KINDS = {"crisis": {"crisiswatch", "fighting"}, "fighting": {"fighting", "crisiswatch"}, "coup": {"coup"},
-               "quake": {"quake"}, "downturn": set(), "recession": set()}
+               "quake": {"quake"}, "downturn": set(), "recession": set(), "fighting_start": {"fighting", "coup"},
+               "protest_wave": {"election", "coup"}, "currency_crash": set()}
 
 
 def around(q: Q, e: str, d0: str, d1: str, family: str, news: bool = True, most: int = 8) -> list[dict]:

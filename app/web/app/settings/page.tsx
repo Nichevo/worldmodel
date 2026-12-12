@@ -801,6 +801,13 @@ export default function SettingsPage() {
           </select>
         </Field>
         <p className="small ink-2">The pick is checked again after each refresh; Predictions &gt; Track record &gt; Fighting says which were kept and by how much they helped.</p>
+        <Field k="stress_parts" label="Stress now parts">
+          <select value={s.stress_parts} onChange={(e) => save({ stress_parts: e.target.value as typeof s.stress_parts })} aria-label="Stress now parts">
+            <option value="all">All 20 parts in five groups (with the pressures above)</option>
+            <option value="original">The first six only: fighting, protests, outages, travel advice, news, CrisisWatch</option>
+          </select>
+        </Field>
+        <p className="small ink-2">The first six only: the score, the country card and the map layer leave out the pressures (prices, weather, coups, elections, refugees, fighting next door) and Wikipedia attention, and the &quot;building up&quot; view is empty. Turning the pressures off above does the same.</p>
         <Toggle k="research_links" label="Research links" hint="A 'Research' link beside forecast inputs, pressures, scores, cycles, map keys, glossary words and stories: what studies found (each with a link and whether it agrees) and the app's own result from your data, plus the Research library page. Off: the links, the library and the research part of Ask AI are hidden."
           on={s.research_links} set={(v) => save({ research_links: v })} />
         <Toggle k="research_check" label="Check research links monthly" hint="Once a month asks OpenAlex (free, no key) for citation counts and newer free copies of the studies, and checks the other links still open. Off: the library shows only the typed-in links and no citation counts."

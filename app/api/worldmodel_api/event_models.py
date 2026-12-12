@@ -47,6 +47,7 @@ from worldmodel_contract.geo import km
 
 from worldmodel_api import econ_forecasts as EF
 from worldmodel_api import more_forecasts as MF
+from worldmodel_api import unrest_models as UM
 
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
@@ -54,11 +55,11 @@ Q = Callable[..., list[dict]]
 OWN = ("fighting", "fighting_start", "coup", "aftershock", "fires", "price")
 # the economic ones (monthly figures, central banks, markets, storage) live in econ_forecasts.py; other diseases by week,
 # big quakes, CrisisWatch, crop health and ports in more_forecasts.py
-FAMILIES = (*OWN, *EF.FAMILIES, *MF.FAMILIES)
-ODDS = {"coup", "aftershock", "fighting_start", *EF.ODDS, *MF.ODDS}
-HORIZONS = {"fighting": (1,), "fighting_start": (6,), "coup": (12,), "aftershock": (7,), "fires": (7,), "price": (3,), **EF.HORIZONS, **MF.HORIZONS}
-HORIZON_UNIT = {"fighting": "months", "fighting_start": "months", "coup": "months", "aftershock": "days", "fires": "days", "price": "months", **EF.HORIZON_UNIT, **MF.HORIZON_UNIT}
-BASES = {"fighting": ("last", "views"), "fighting_start": (), "coup": (), "aftershock": (), "fires": ("last",), "price": ("naive",), **EF.BASES, **MF.BASES}
+FAMILIES = (*OWN, *UM.FAMILIES, *EF.FAMILIES, *MF.FAMILIES)
+ODDS = {"coup", "aftershock", "fighting_start", *UM.FAMILIES, *EF.ODDS, *MF.ODDS}
+HORIZONS = {"fighting": (1,), "fighting_start": (6,), "coup": (12,), "aftershock": (7,), "fires": (7,), "price": (3,), **UM.HORIZONS, **EF.HORIZONS, **MF.HORIZONS}
+HORIZON_UNIT = {"fighting": "months", "fighting_start": "months", "coup": "months", "aftershock": "days", "fires": "days", "price": "months", **UM.HORIZON_UNIT, **EF.HORIZON_UNIT, **MF.HORIZON_UNIT}
+BASES = {"fighting": ("last", "views"), "fighting_start": (), "coup": (), "aftershock": (), "fires": ("last",), "price": ("naive",), "protest_wave": (), "currency_crash": (), **EF.BASES, **MF.BASES}
 LABELS = {"fighting": "Deaths in fighting next month", "fighting_start": "Fighting starts within 6 months (chance)", "coup": "Coup attempt within 12 months (chance)",
           "aftershock": "Aftershock within 7 days (chance)", "fires": "Fires seen in the next 7 days"}
 VIOLENT = ("state", "nonstate", "onesided", "battle", "explosion", "civilians")
@@ -1142,10 +1143,12 @@ def now_rows(q: Q) -> list[dict]:
             rows += fn(q)
         except Exception as exc:  # noqa: BLE001 - one model failing leaves the others
             log.warning("event forecasts %s failed: %s", fn.__name__, exc)
-    return rows + EF.now_rows(q) + MF.now_rows(q)
+    return rows + UM.now_rows(q) + EF.now_rows(q) + MF.now_rows(q)
 
 
 def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
+    if family in UM.FAMILIES:
+        return UM.actuals(q, family, rs)
     if family in EF.FAMILIES:
         return EF.actuals(q, family, m, rs)
     if family in MF.FAMILIES:
@@ -1166,6 +1169,8 @@ def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
 
 
 def about(q: Q, family: str, m: str) -> dict:
+    if family in UM.FAMILIES:
+        return UM.about(family)
     if family in EF.FAMILIES:
         return EF.about(q, family, m)
     if family in MF.FAMILIES:
@@ -1184,6 +1189,8 @@ def about(q: Q, family: str, m: str) -> dict:
 
 
 def backtest(q: Q, family: str, names: dict[str, str], table: Callable):
+    if family in UM.FAMILIES:
+        return UM.backtest(q, family, names, table)
     if family in EF.FAMILIES:
         return EF.backtest(q, family, names, table)
     if family in MF.FAMILIES:
