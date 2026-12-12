@@ -343,7 +343,9 @@ def gem_points(pages: list) -> tuple[str, list[tuple[str, date, str, float]]]:
             continue
         for r in page[1]:
             name = name or ((r.get("indicator") or {}).get("value") or "")
-            iso = (r.get("countryiso3code") or "").upper()
+            # The API used to fill countryiso3code; since late 2026 it is often empty and the code is
+            # only in country.id.
+            iso = (r.get("countryiso3code") or (r.get("country") or {}).get("id") or "").upper()
             ps, v = period_start(r.get("date")), num(r.get("value"))
             if iso and ps and v is not None and entity_for("iso3", iso):
                 pts.append((iso, ps[0], ps[1], v))

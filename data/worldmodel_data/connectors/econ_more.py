@@ -1072,6 +1072,7 @@ class ILOQuarterly(Connector):
     source_id = "ilostat_quarterly"
     switch = "econ_more_fetch"
     fetch_every_days = 30
+    stage_version = 2  # 2: one value per country and quarter (ILOSTAT's best_source), not one per survey
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -1099,7 +1100,10 @@ class ILOQuarterly(Connector):
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         from worldmodel_data.connectors.cities import _ilo_rows
 
-        out, found = DatedRows(), set()
+        # Where a country has two surveys for the same quarter (a new labour force survey beside the
+        # old one), ILOSTAT's bulk file holds both and marks the one it prefers with best_source = 1.
+        # Only that one is kept; without the mark the first value read wins.
+        vals: dict[tuple[str, str, date, str], float] = {}
         for f in sorted(raw_dir.iterdir()):
             sid = next((s for s in ILO_Q if f.name.upper().startswith(s)), None)
             if not sid:
@@ -1107,6 +1111,8 @@ class ILOQuarterly(Connector):
             fid, scale, age = ILO_Q[sid]
             for r in _ilo_rows(f):
                 if str(r.get("sex", "")) not in ("SEX_T", ""):
+                    continue
+                if str(r.get("best_source", "") or "").strip().lower() in ("0", "0.0", "false"):
                     continue
                 cl = str(r.get("classif1", "") or "")
                 target = fid if cl in (age, "") else ("m_youth_unemployment" if cl == ILO_YOUTH and sid.startswith("UNE_DEAP")
@@ -1116,8 +1122,11 @@ class ILOQuarterly(Connector):
                 v = num(r.get("obs_value"))
                 if not target or not ps or v is None or not entity_for("iso3", area):
                     continue
-                out.add("iso3", area, target, ps[0], v * scale, freq=ps[1])
-                found.add(target)
+                vals.setdefault((area, target, ps[0], ps[1]), v * scale)
+        out, found = DatedRows(), set()
+        for (area, target, d, freq), v in vals.items():
+            out.add("iso3", area, target, d, v, freq=freq)
+            found.add(target)
         if not found:
             raise ConnectorError(f"ilostat_quarterly: nothing read from {raw_dir}")
         ids = [i for i in ("m_employed", "m_unemployed", "m_youth_unemployment") if i in found]
