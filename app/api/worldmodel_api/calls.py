@@ -53,6 +53,7 @@ from datetime import date, datetime, timedelta, timezone
 from worldmodel_contract import crowd as crowd_terms
 from worldmodel_contract import local
 
+from worldmodel_api import busy
 from worldmodel_api import econ_forecasts as EF
 from worldmodel_api import forecast_scores as FS
 from worldmodel_api import more_forecasts as MF
@@ -1079,45 +1080,19 @@ def then_and_now(q: Q, version: str, c: dict) -> dict:
 
 
 def cached(key: tuple, fn: Callable[[], dict], keep: tuple | None = None) -> dict:
-    """One result per key (the build, the files' times and the day): the list is worked out once, not per request.
-    Worked out by one request at a time (the others wait for it, not work it out again). When only the softer parts
-    of the key moved (a score finished, the log was written) and `keep` (build, day, settings) still matches, the
-    last list is answered at once and the new one is worked out in the background."""
-    with _lock:
-        if _cache.get("key") == key:
-            return _cache["value"]
-        stale = keep is not None and "value" in _cache and _cache.get("keep") == keep
-        if stale:
-            if not _cache.get("busy"):
-                _cache["busy"] = True
-                threading.Thread(target=_rework, args=(key, fn, keep), daemon=True, name="calls-rework").start()
-            return _cache["value"]
-    with _work:
-        with _lock:
-            if _cache.get("key") == key:
-                return _cache["value"]
-        v = fn()
-        with _lock:
-            _cache.update(key=key, value=v, keep=keep)
-        return v
+    """One result per key (the build, the files' times and the day): the list is worked out once, not per request,
+    on a thread of its own (busy.Kept): a request waits for it a few seconds, then is told to ask again
+    (busy.StillWorking), so a minute's work on the full data never holds the API's worker threads. When only the
+    softer parts of the key moved (a score finished, the log was written) and `keep` (build, day, settings) still
+    matches, the last list is answered at once and the new one is worked out behind."""
+    return _kept.get((key, keep), fn)
 
 
-def _rework(key: tuple, fn: Callable[[], dict], keep: tuple | None) -> None:
-    try:
-        with _work:
-            v = fn()
-        with _lock:
-            _cache.update(key=key, value=v, keep=keep)
-    except Exception:  # the old list stays; the next request tries again
-        import logging
-        logging.getLogger(__name__).exception("calls: working out the list again failed")
-    finally:
-        with _lock:
-            _cache["busy"] = False
+def _soft_change(old, new) -> bool:
+    return old is not None and new is not None and old[1] is not None and old[1] == new[1]
 
 
-_work = threading.Lock()
-_cache: dict = {}
+_kept = busy.Kept("the list of forecasts", stale_ok=_soft_change)
 
 
 def stamp() -> tuple:

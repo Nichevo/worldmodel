@@ -313,9 +313,9 @@ def test_sector_figures_on_the_map(client):
 def fresh_indicator_rows():
     """Indicator rows are cached per build id, which the sample copies share: start and end empty."""
     from worldmodel_api.routes import indicators
-    indicators._ind_cache.update(key=None)
+    indicators.forget()
     yield
-    indicators._ind_cache.update(key=None)
+    indicators.forget()
 
 
 def test_sector_indicator_rows(client, fresh_indicator_rows):

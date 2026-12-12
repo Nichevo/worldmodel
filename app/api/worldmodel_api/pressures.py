@@ -80,6 +80,27 @@ def monthly(q: Q, ind: str) -> dict[str, dict[int, float]]:
     return dict(out)
 
 
+def monthly_many(q: Q, inds: list[str]) -> dict[str, dict[str, dict[int, float]]]:
+    """monthly() for many figures in one query: {figure: {entity: {month: value}}} (the export price
+    pressure reads about forty world prices; one query each was most of Trouble ahead's time)."""
+    inds = sorted({i for i in inds if i})
+    if not inds:
+        return {}
+    ph = ", ".join("?" for _ in inds)
+    got = q(f"""SELECT indicator_id AS i, entity_id AS e, period_start AS d, source_id AS s, value AS v FROM series
+                WHERE indicator_id IN ({ph}) AND freq = 'M' AND breakdown = '' AND variant = 'central' AND value IS NOT NULL""", inds)
+    best: dict[tuple[str, str, int], tuple[int, float]] = {}
+    for r in got:
+        k = (r["i"], r["e"], mk(r["d"]))
+        rank = PREFER.get(r["s"], 5)
+        if k not in best or rank < best[k][0]:
+            best[k] = (rank, float(r["v"]))
+    out: dict[str, dict[str, dict[int, float]]] = {i: defaultdict(dict) for i in inds}
+    for (i, e, k), (_r, v) in best.items():
+        out[i][e][k] = v
+    return {i: dict(v) for i, v in out.items()}
+
+
 def yearly(q: Q, ind: str) -> dict[str, dict[int, float]]:
     got = q("""SELECT entity_id AS e, year(period_start) AS y, avg(value) AS v FROM series
                WHERE indicator_id = ? AND freq = 'A' AND breakdown = '' AND variant = 'central' AND value IS NOT NULL
@@ -238,11 +259,12 @@ def _b_export_prices(q, deaths, last):
     """Weighted 12-month change in the world prices of what each country exports (Pink Sheet, BACI weights)."""
     from worldmodel_contract import sectors as sec
     by_sector: dict[str, dict[int, float]] = {}
+    prices = monthly_many(q, [i for s in sec.sectors() for i in sec.price_ids(s) if i])
     for s in sec.sectors():
         ids = [i for i in sec.price_ids(s) if i]
         chg: dict[int, list[float]] = defaultdict(list)
         for i in ids:
-            ser = monthly(q, i).get("world", {})
+            ser = prices.get(i, {}).get("world", {})
             for k, v in ser.items():
                 b = ser.get(k - 12)
                 if b and b > 0 and v > 0:

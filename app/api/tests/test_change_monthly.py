@@ -34,10 +34,10 @@ def client(tmp_path_factory):
     con.close()
     old = core.warehouse
     core.warehouse = Warehouse(str(db))
-    indicators._ind_cache["key"] = None  # cached per build id, which the copy shares
+    indicators.forget()  # cached per build id, which the copy shares
     yield TestClient(main.app)
     core.warehouse = old
-    indicators._ind_cache["key"] = None
+    indicators.forget()
 
 
 def test_monthly_same_month_both_years(client):

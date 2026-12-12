@@ -70,7 +70,10 @@ def kept() -> dict:
 
 
 def _save(d: dict) -> None:
-    _file().write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    p = _file()  # whole or not at all: a reader meeting a half-written file took it as empty, and the next save kept that
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(p)
 
 
 # ----------------------------------------------------------------------------- the plants

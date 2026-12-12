@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from worldmodel_contract import local
-from worldmodel_api import __version__, core, speed, spotting, tiles, wiki
+from worldmodel_api import __version__, busy, core, speed, spotting, tiles, wiki
 from worldmodel_api import public as public_api
 from worldmodel_api.core import api, rows, split  # noqa: F401 - also used as main.rows by tools and tests
 from worldmodel_api.routes import AREAS
@@ -242,6 +242,12 @@ app.add_middleware(speed.Stopwatch)
 
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3030", "http://127.0.0.1:3030"],
                    allow_methods=["GET", "PUT", "POST", "PATCH", "DELETE"], allow_headers=["*"])
+
+
+@app.exception_handler(busy.StillWorking)
+def _still_working(_, exc: busy.StillWorking):
+    # Not an error: the answer is being worked out on its own thread. The web app asks again (lib/api.ts).
+    return JSONResponse(status_code=503, content={"detail": str(exc), "working": True}, headers={"Retry-After": "5"})
 
 
 @app.exception_handler(WarehouseError)

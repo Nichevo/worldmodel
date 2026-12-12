@@ -8,10 +8,4 @@ queries: 200
 repeat: 25
 
 # Calls allowed more, each with its own limit and why. Fixing one: take it off this list.
-exceptions:
-  /api/v1/congestion/airports:
-    repeat: 200
-    why: "Reads each airport's busy hours one airport at a time (154 times on the sample). To fix: one query for all airports."
-  /api/v1/outlook/trouble:
-    repeat: 80
-    why: "Trouble ahead asks the same series query per country and kind (52 times on the sample). To fix: read them together."
+exceptions: {}

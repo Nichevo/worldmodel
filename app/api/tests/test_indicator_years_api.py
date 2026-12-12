@@ -16,7 +16,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
     monkeypatch.setattr(core, "warehouse", Warehouse(SAMPLE))
     indicators_routes._years_cache["key"] = None
-    indicators_routes._ind_cache["key"] = None
+    indicators_routes.forget()
     return TestClient(main.app)
 
 

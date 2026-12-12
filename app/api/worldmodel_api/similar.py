@@ -142,13 +142,13 @@ def move_alike(rows: Rows, names: dict[str, str], indicator: str, start: int, en
         return {"indicator_id": indicator, "groups": [], "members": {}, "note": "Too few countries with enough years."}
     m = np.array([series[e] for e in ents])
     m = (m - np.nanmean(m, axis=1, keepdims=True)) / np.nanstd(m, axis=1, keepdims=True)
-    k = len(ents)
-    corr = np.zeros((k, k))
-    for i in range(k):
-        for j in range(i, k):
-            ok = np.isfinite(m[i]) & np.isfinite(m[j])
-            c = float(np.mean(m[i][ok] * m[j][ok])) if ok.sum() >= min_years // 2 else 0.0
-            corr[i, j] = corr[j, i] = c
+    # each pair's mean product over the years both have, as two matrix products (a loop over the pairs took
+    # most of the call with two hundred countries)
+    fin = np.isfinite(m)
+    m0 = np.where(fin, m, 0.0)
+    both = fin.astype(float) @ fin.T.astype(float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        corr = np.where(both >= min_years // 2, (m0 @ m0.T) / np.maximum(both, 1), 0.0)
     # k-means on each country's row of correlations (countries that move with the same others end up
     # together); average linkage leaves one huge group and a few strays, this gives usable groups
     clusters = _kmeans_groups(corr, groups)
