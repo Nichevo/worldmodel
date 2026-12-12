@@ -201,6 +201,12 @@ BOX_DEG = 10            # the world read in 10° squares (504 over land and sea)
 BOXES_A_RUN = 200       # at most this many squares in one refresh...
 RUN_MINUTES = 20        # ...and no more than this long; the rest the next time, starting where this one stopped
 ASK_TIMEOUT = 240       # seconds to wait for one answer (the query itself may run 180)
+FAILS_IN_A_ROW = 3      # squares in a row that get no usable answer before the run stops (one bad square is skipped)
+SKIP_DAYS = 7           # a square that got no usable answer goes to the back of the queue for this long
+# Overpass answers 200 with a "runtime error" remark both when a query is too big (split the square)
+# and when the server is busy or this address has used its quota (wait, then the next server).
+BUSY_REMARKS = (b"rate_limited", b"too busy", b"Dispatcher_Client", b"at capacity")
+TOO_BIG_REMARKS = (b"timed out", b"Timeout", b"out of memory", b"run out of memory")
 SITE_TOL = 0.00003      # degrees (about 3 m) when simplifying an outline
 SITE_MIN_M2 = 1000      # smaller grounds (a plant that is one building) are left out
 # The squares read first: the key countries (west, south, east, north), each listed in the status
@@ -413,7 +419,8 @@ class OSMPowerSites(Connector):
     keeps_files = True
     gap = 10.0  # Overpass is shared by everyone: one query at a time, well apart
     stage_version = 2  # 2: site relations' areas
-    fetch_version = 4  # 2: busy servers asked again, then the other public Overpass servers; relations with their members
+    fetch_version = 5  # 5: a square with no usable answer is skipped (not the whole run); busy remarks wait; slot cooldown
+    # 2: busy servers asked again, then the other public Overpass servers; relations with their members
     # 3: 10° squares with lighter queries, 20 minutes a refresh at most, progress kept after each square
     # 4: checked every refresh (not monthly) until every square is read; key countries whole first; progress.json
     _server = 0  # the Overpass server that answered last
@@ -440,15 +447,26 @@ class OSMPowerSites(Connector):
                 done = json.loads((prev / "fetched.json").read_text(encoding="utf-8"))
             except ValueError:
                 done = {}
+        skipped: dict[str, dict] = {}
+        if prev and (prev / "skipped.json").exists():
+            try:
+                skipped = json.loads((prev / "skipped.json").read_text(encoding="utf-8"))
+            except ValueError:
+                skipped = {}
         today = date.today()
-        due = []
+        due, later = [], []
         for w, s in site_boxes():
             k = f"{BOX_DEG}:{w}_{s}"
             last = done.get(k)
             if last and (today - datetime.strptime(last, "%Y-%m-%d").date()).days < 330:
                 continue
-            due.append((w, s))
-        got = 0
+            bad = skipped.get(k, {}).get("on")
+            recent = bad and (today - datetime.strptime(bad, "%Y-%m-%d").date()).days < SKIP_DAYS
+            (later if recent else due).append((w, s))
+        due += later  # squares that failed lately are tried after the others, so one cannot hold the rest up
+        self._skipped = skipped
+        got = fails = 0
+        self._remark = ""
         self._until = time.monotonic() + RUN_MINUTES * 60
         self._why = "done" if not due else "limit"
         for w, s in due[:BOXES_A_RUN]:
@@ -458,8 +476,18 @@ class OSMPowerSites(Connector):
                 break
             ok = self._read_box(raw_dir, w, s, BOX_DEG)
             if ok is None:
-                break  # refused or out of time: the rest waits for the next refresh
-            done[f"{BOX_DEG}:{w}_{s}"] = today.isoformat()
+                break  # busy or out of time: the rest waits for the next refresh
+            k = f"{BOX_DEG}:{w}_{s}"
+            if ok is False:  # this square got no usable answer: skip it, go on with the next
+                skipped[k] = {"on": today.isoformat(), "why": self._remark[:300]}
+                fails += 1
+                self._save(raw_dir, done, got, len(due))
+                if fails >= FAILS_IN_A_ROW:
+                    break
+                continue
+            fails = 0
+            skipped.pop(k, None)
+            done[k] = today.isoformat()
             got += 1
             # kept after each square, so a refresh that is stopped part way resumes where it was
             self._save(raw_dir, done, got, len(due))
@@ -470,6 +498,8 @@ class OSMPowerSites(Connector):
         log.info("%s: %s of %s squares due read this time", self.source_id, got, len(due))
         if due and not got:
             why = {"busy": "the Overpass servers were all busy", "time": "it ran out of time"}.get(self._why, f"Overpass {self._why}")
+            if self._remark and self._why not in ("busy", "time"):
+                why += f": {self._remark[:160]}"
             raise ConnectorError(f"{self.source_id}: nothing read this time ({why}); {len(due)} of {len(site_boxes())} squares "
                                  "still to read. The outlines already stored are kept; the next refresh tries again")
         return OVERPASS_URL
@@ -486,6 +516,8 @@ class OSMPowerSites(Connector):
     def _save(self, raw_dir: Path, done: dict, got: int, due: int) -> None:
         """fetched.json (each square's last reading) and progress.json (how far it has got)."""
         (raw_dir / "fetched.json").write_text(json.dumps(done, sort_keys=True), encoding="utf-8")
+        (raw_dir / "skipped.json").write_text(json.dumps(getattr(self, "_skipped", {}), sort_keys=True, indent=1),
+                                              encoding="utf-8")
         today = date.today()
         fresh = {k for k, v in done.items() if k.startswith(f"{BOX_DEG}:")
                  and (today - datetime.strptime(v, "%Y-%m-%d").date()).days < 330}
@@ -496,7 +528,9 @@ class OSMPowerSites(Connector):
         (raw_dir / "progress.json").write_text(json.dumps({
             "last_read": max(done.values(), default=None), "square_deg": BOX_DEG,
             "squares": len(site_boxes()), "read": len(fresh), "this_run": got, "due_at_start": due,
-            "stopped": getattr(self, "_why", ""), "minutes": RUN_MINUTES, "areas": areas}, indent=1), encoding="utf-8")
+            "stopped": getattr(self, "_why", ""), "minutes": RUN_MINUTES, "areas": areas,
+            "skipped": len(getattr(self, "_skipped", {})), "last_remark": getattr(self, "_remark", "")[:300]},
+            indent=1), encoding="utf-8")
 
     def _ask(self, query: str):
         """An Overpass answer to a query: the server that answered last first, a busy one asked
@@ -509,12 +543,15 @@ class OSMPowerSites(Connector):
                     return None  # out of time for this refresh
                 if wait:
                     time.sleep(wait)
+                started = time.monotonic()
                 try:
                     r = self.client.post(url, data={"data": query}, timeout=ASK_TIMEOUT)
                 except Exception as exc:  # noqa: BLE001
                     log.warning("%s: %s did not answer (%s)", self.source_id, url.split("/")[2], exc)
                     break  # unreachable: try the next server
-                busy = r.status_code in (429, 502, 503, 504) or b"at capacity" in r.content[:600]
+                self._took = time.monotonic() - started
+                ends = r.content[:600] + r.content[-2000:]
+                busy = r.status_code in (429, 502, 503, 504) or any(b in ends for b in BUSY_REMARKS)
                 if not busy:
                     self._server = OVERPASS_URLS.index(url)
                     return r
@@ -525,26 +562,33 @@ class OSMPowerSites(Connector):
 
     def _read_box(self, raw_dir: Path, w: float, s: float, size: float, depth: int = 0) -> bool | None:
         """One square into osm_power_<w>_<s>_<size>.json; a square too big to answer in time is
-        read as four smaller ones. None: no Overpass server would answer, stop."""
+        read as four smaller ones (down to 1.25°). None: no Overpass server would answer, stop;
+        False: this square got no usable answer (skipped, the run goes on)."""
         r = self._ask(self.query(w, s, size))
         if r is None:
             log.warning("%s: no Overpass server would answer for the square at %s,%s; "
                         "the rest waits for the next refresh", self.source_id, w, s)
             return None
-        time.sleep(self.gap)
+        # Overpass gives each address a slot back about as long after a query as the query ran:
+        # wait that long on top of the usual gap, so the next query is not turned away.
+        time.sleep(self.gap + min(getattr(self, "_took", 0.0), 180.0))
         tail = r.content[-2000:]
-        too_big = r.status_code == 200 and b'"remark"' in tail and (b"runtime error" in tail or b"Timeout" in tail)
-        if too_big and depth < 2:
+        remark = re.search(rb'"remark"\s*:\s*"((?:[^"\\]|\\.)*)"', tail)
+        too_big = r.status_code == 200 and remark is not None and any(b in remark.group(1) for b in TOO_BIG_REMARKS)
+        if too_big and depth < 3:
             half = size / 2
-            for dw, ds in ((0, 0), (half, 0), (0, half), (half, half)):
-                if self._read_box(raw_dir, w + dw, s + ds, half, depth + 1) is None:
-                    return None
-            return True
-        if r.status_code != 200 or too_big or not r.content.lstrip().startswith(b"{"):
-            log.warning("%s: Overpass answered %s for the square at %s,%s; stopping until the next refresh",
-                        self.source_id, r.status_code, w, s)
+            parts = [self._read_box(raw_dir, w + dw, s + ds, half, depth + 1)
+                     for dw, ds in ((0, 0), (half, 0), (0, half), (half, half))]
+            if None in parts:
+                return None
+            return all(parts)
+        if r.status_code != 200 or remark is not None or not r.content.lstrip().startswith(b"{"):
+            text = remark.group(1) if remark else r.content[:300]
+            self._remark = " ".join(text.decode("utf-8", "replace").split())
+            log.warning("%s: Overpass answered %s for the square at %s,%s (%s); skipped this time",
+                        self.source_id, r.status_code, w, s, self._remark[:160])
             self._why = f"refused ({r.status_code})"
-            return None
+            return False
         (raw_dir / f"{self.file_prefix}_{w:g}_{s:g}_{size:g}.json").write_bytes(r.content)
         return True
 

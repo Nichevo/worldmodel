@@ -94,7 +94,7 @@ measures:
     table: CEN23_INC_004
     find: [census, income]
     prefer: [personal, total personal income, median, rc, regional council, 2023]
-    keep: {"*": median}
+    keep: {personal income: median}
 
   - id: nzreg_home_ownership
     name: Households owning their home, census (NZ regions)
