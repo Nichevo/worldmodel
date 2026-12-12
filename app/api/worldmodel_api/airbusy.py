@@ -118,6 +118,38 @@ def pick_airports(features: list[dict], cfg: dict, world: bool = True) -> list[d
     return sorted(out.values(), key=lambda a: (a["why"] != "home", a["rank"] if a["rank"] is not None else 999, a["icao"]))
 
 
+def _zones_of(q, points: dict[str, tuple[float, float]]) -> dict[str, str]:
+    """The time zone at many points at once, from the time zone outlines (geo_features 'timezones'):
+    one query for the outlines that box any of them, each outline read once."""
+    if not points:
+        return {}
+    lons = [p[0] for p in points.values()]
+    lats = [p[1] for p in points.values()]
+    try:
+        from shapely.geometry import Point, shape
+        from shapely.prepared import prep
+        got = q("""SELECT props, geojson, west, east, south, north FROM geo_features WHERE layer_id = 'timezones'
+                   AND west <= ? AND east >= ? AND south <= ? AND north >= ?""", [max(lons), min(lons), max(lats), min(lats)])
+    except Exception:  # noqa: BLE001 - no outlines loaded
+        return {}
+    out: dict[str, str] = {}
+    left = dict(points)
+    for r in got:
+        inside = {k: (x, y) for k, (x, y) in left.items() if r["west"] <= x <= r["east"] and r["south"] <= y <= r["north"]}
+        if not inside:
+            continue
+        try:
+            shp = prep(shape(json.loads(r["geojson"])))
+            tz = (json.loads(r["props"] or "{}")).get("tz")
+        except Exception:  # noqa: BLE001
+            continue
+        for k, (x, y) in inside.items():
+            if tz and shp.contains(Point(x, y)):
+                out[k] = tz
+                left.pop(k, None)
+    return out
+
+
 def _zone_of(q, lon: float, lat: float) -> str | None:
     """The time zone at a point, from the time zone outlines (geo_features 'timezones')."""
     try:
@@ -148,10 +180,12 @@ def airports(q, settings: dict | None = None) -> list[dict]:
     zones_file = root() / "zones.json"
     zones = _read(zones_file, {})
     fallback = cfg.get("country_time_zones") or {}
+    missing = {a["icao"]: (a["lon"], a["lat"]) for a in got if a["icao"] not in zones}
+    found = _zones_of(q, missing)
     changed = False
     for a in got:
-        if a["icao"] not in zones:
-            zones[a["icao"]] = _zone_of(q, a["lon"], a["lat"]) or fallback.get(a["country"]) or ""
+        if a["icao"] in missing:
+            zones[a["icao"]] = found.get(a["icao"]) or fallback.get(a["country"]) or ""
             changed = changed or bool(zones[a["icao"]])
         a["tz"] = zones.get(a["icao"]) or fallback.get(a["country"]) or _lon_zone(a["lon"])
     if changed:
