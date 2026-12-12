@@ -567,6 +567,9 @@ def validate() -> list[str]:
     from worldmodel_contract import sectors  # sectors.yaml refers back to entities
 
     problems += sectors.validate()
+    from worldmodel_contract import pressures, research
+
+    problems += research.validate() + pressures.validate()
     return problems
 
 

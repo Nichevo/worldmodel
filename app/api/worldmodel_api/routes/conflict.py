@@ -231,3 +231,113 @@ def beyond_others():
                (SELECT count(*) FROM events v WHERE v.entity_id = e.entity_id) AS events
         FROM entities e WHERE e.type IN ('organisation', 'bloc', 'alliance', 'armed_group')
         ORDER BY e.type = 'armed_group', sanctions_on DESC, most_imposed DESC NULLS LAST, e.short_name""")
+
+
+# ----------------------------------------------------------------------------- what comes before fighting
+def _pressures_on() -> None:
+    if not userdata.settings().get("pressures_on", True):
+        raise HTTPException(404, "Pressures are switched off (Settings > Wars and fighting: What comes before fighting).")
+
+
+def _panel():
+    from worldmodel_api import pressures as P
+
+    return P.panel(rows, _build_id())
+
+
+@api.get("/pressures/meta")
+def pressures_meta():
+    """The 16 pressures (drought, prices, fighting next door...), the conditions, how many countries each covers,
+    the newest month most pressures have, and the outcomes the check can use."""
+    from worldmodel_api import pressures as P
+
+    _pressures_on()
+    return P.meta(_panel())
+
+
+@api.get("/pressures/map")
+def pressures_map(month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"), pressure: str = "count"):
+    """Each country's score for one pressure in a month (2 = well above its usual, capped at 4), or with
+    pressure=count how many pressures are high there; with deaths in fighting over the 3 months to then."""
+    from worldmodel_api import pressures as P
+
+    _pressures_on()
+    if pressure != "count" and pressure not in P.P.BY_ID:
+        raise HTTPException(404, f"No pressure '{pressure}'")
+    return P.map_month(_panel(), month, pressure)
+
+
+@api.get("/pressures/check")
+def pressures_check(measure: str = "deaths", where: str = "all", side: str = Query("yes", pattern="^(yes|no)$")):
+    """The league table: for each pressure, fighting in the 6 months after a high month against the same country's
+    other months (a multiple, with an 80% range from resampling countries), and in the 6 months before (to see
+    which way round it runs). `where` keeps countries where a condition holds (side=yes) or does not (side=no)."""
+    from worldmodel_api import pressures as P
+
+    _pressures_on()
+    return P.check_cached(_panel(), _build_id(), measure, where, side)
+
+
+def _latest_calls(families: tuple[str, ...]) -> dict[str, dict]:
+    """{country: {family: value}} from the app's open forecasts."""
+    try:
+        from worldmodel_api.routes.forecasts import _calls
+
+        got, _keys, _s = _calls()
+    except Exception:  # noqa: BLE001 - the watch list still shows without the forecasts
+        return {}
+    out: dict[str, dict] = {}
+    best: dict[tuple[str, str], dict] = {}
+    for c in got["calls"]:
+        if c["src"] != "model" or c["family"] not in families or c["state"] != "open" or not c.get("entity"):
+            continue
+        k = (c["entity"], c["family"])
+        if k not in best or (c.get("origin") or "") > (best[k].get("origin") or ""):
+            best[k] = c
+    for (e, fam), c in best.items():
+        out.setdefault(e, {})[fam] = c["value"]
+    return out
+
+
+@api.get("/pressures/watch")
+def pressures_watch():
+    """Countries with pressures high now (the newest month most are in), each with its conditions, deaths in the
+    last 3 months, whether it has been quiet for a year, and the app's fighting forecasts."""
+    from worldmodel_api import pressures as P
+
+    _pressures_on()
+    return P.watch(_panel(), _latest_calls(("fighting", "fighting_start")))
+
+
+@api.get("/pressures/country/{entity_id}")
+def pressures_country(entity_id: str, months: int = Query(240, ge=12, le=480)):
+    """One country: a strip per pressure month by month, deaths in fighting, its conditions now, the pressures
+    high now, and how fighting went after months with 3 or more pressures high there."""
+    from worldmodel_api import pressures as P
+
+    _pressures_on()
+    pn = _panel()
+    e = entity_id.upper()
+    if e not in pn["names"]:
+        raise HTTPException(404, f"No country '{entity_id}'")
+    return P.timeline(pn, e, months)
+
+
+# ----------------------------------------------------------------------------- research notes
+@api.get("/research")
+def research_notes(at: str = Query(..., min_length=1, max_length=2000), ours: bool = True):
+    """What studies say about each place in the app (at=forecast.fighting.drought,pressure.heat,...): the claim, a few
+    facts, the studies (newest first, each with whether it supports it), and the app's own result where it has one."""
+    from worldmodel_api import research
+
+    if not userdata.settings().get("research_links", True):
+        return {"notes": {}, "off": True}
+    return {"notes": research.notes(rows, _build_id(), split(at)[:60], with_ours=ours), "off": False}
+
+
+@api.get("/research/studies")
+def research_studies():
+    """Every study the research notes cite, with what it found, what it covers and its caveats."""
+    from worldmodel_contract import research as R
+
+    return {"studies": [{"id": k, **v} for k, v in sorted(R.studies().items(), key=lambda kv: (-int(kv[1].get("year") or 0), kv[0]))]}

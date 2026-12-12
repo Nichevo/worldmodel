@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
+import ResearchNote from "@/components/ResearchNote";
 import { get } from "@/lib/api";
 
 // Trouble, then and now: for one country, each kind of trouble's own past (how often, last time, worst, a strip),
@@ -13,7 +14,7 @@ import { get } from "@/lib/api";
 
 export type Strip = { from: string; step: "year" | "month"; v: (number | null)[] };
 export type Past = { head: string; sub: string; strip?: Strip; list?: (string | number)[][] } & Record<string, unknown>;
-type Part = { label: string; from: string; to: string; share: number; input: boolean };
+type Part = { k?: string; label: string; from: string; to: string; share: number; input: boolean };
 type Around = { day: string; text: string; url: string | null; input: boolean; kind: string; source?: string };
 type Change = { from: number; to: number; change: number; made_from: string; made_to: string; origin_from: string; origin_to: string;
   why_to: string[]; parts: Part[]; exact: boolean; reason: string; around: Around[] };
@@ -105,7 +106,8 @@ export function WhyMoved({ c, fam, name, label }: { c: Change; fam: string; name
               const w = (Math.abs(p.share) / most) * 50;
               const up = p.share > 0;
               return [
-                <span key={`l${i}`}>{p.label}{p.from || p.to ? <span className="muted"> {p.from} → {p.to}</span> : null}</span>,
+                <span key={`l${i}`}>{p.label}{p.from || p.to ? <span className="muted"> {p.from} → {p.to}</span> : null}
+                  {p.k ? <> <ResearchNote at={`forecast.${fam}.${p.k}`} /></> : null}</span>,
                 <span key={`b${i}`} style={{ position: "relative", height: 10, background: "var(--surface-2, #eee)", borderRadius: 2 }}>
                   <i style={{ position: "absolute", top: 0, bottom: 0, left: `${up ? 50 : 50 - w}%`, width: `${w}%`, background: up ? "var(--bad, #c8371e)" : "var(--good, #2e7d32)", borderRadius: 2 }} />
                   <i style={{ position: "absolute", top: -2, bottom: -2, left: "50%", width: 1, background: "var(--ink-3, #999)" }} />

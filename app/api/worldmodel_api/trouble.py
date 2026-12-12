@@ -350,7 +350,7 @@ def explain(old: dict, new: dict, family: str) -> dict:
         raw.append((p, q_, p["s"] * (p["z"] - q_["z"])))
     refit = total - sum(r[2] for r in raw)
     scale = dv / total if abs(total) > 1e-9 else 0.0
-    parts = [{"label": p["label"], "from": q_["show"], "to": p["show"], "share": r * scale, "input": True}
+    parts = [{"k": p["k"], "label": p["label"], "from": q_["show"], "to": p["show"], "share": r * scale, "input": True}
              for p, q_, r in raw if q_["show"] != p["show"] or abs(r * scale) > 1e-4]
     if abs(refit * scale) > 1e-4:
         parts.append({"label": "Model refitted with newer figures, or chance corrected from its record", "from": "", "to": "",

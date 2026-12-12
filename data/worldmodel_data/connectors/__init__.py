@@ -55,6 +55,7 @@ from worldmodel_data.connectors.port_goods import (BITRESeaFreight, CensusPortTr
                                                    StatsNZPortTrade)
 from worldmodel_data.connectors.turnout import IDEATurnout
 from worldmodel_data.connectors.ucdp import UCDPConflicts
+from worldmodel_data.connectors.pressures import EPR, ERA5Drought, SPEIBase, WFPPrices
 from worldmodel_data.connectors.un_wpp import UNWPP
 from worldmodel_data.connectors.us import (BEARegional, BLSLAUSCounty, CountyHealthRankings, EIASEDS, FHFAHPI, MITCountyElections,
                                           MITElections, NEAdmin1, USACS, USCensusPEP, USShapes, USUnemployment)
@@ -110,6 +111,6 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     CountyHealthRankings, EIASEDS, USShapes, NEAdmin1, USDANASS, UNSDEnergy, EurostatPowerTrade,
     WHOFluNet, NZWastewater, UKHSA, DelphiFluView, CDCNHSN, CDCNNDSS, ECDCERVISS, OWIDCovid, WHOGHODisease, OpenDengue,
     HMDSTMF, WHODON, NZNotifiable, WHOGHONcd, NHSGLP1, WeightCurated, CyclesCurated,
-    HealthsitesOSM, OvertureHospitals, NationalHospitals, HospitalCounts)}
+    HealthsitesOSM, OvertureHospitals, NationalHospitals, HospitalCounts, ERA5Drought, SPEIBase, WFPPrices, EPR)}
 
 __all__ = ["CONNECTORS", "Connector", "ConnectorError"]

@@ -22,6 +22,7 @@ import { EventsStep, LayerStep, MonthlyStep } from "@/components/story/ExtraStep
 import LandCompare from "@/components/LandCompare";
 import { ThenNowStep } from "@/components/story/CountrySteps";
 import { FiguresStep, TimelineStep, WhatIfStep } from "@/components/story/TypedSteps";
+import { PressuresStep } from "@/components/story/PressureSteps";
 import { bandMarks, Frame, notLoaded, type Props, useStoryBands } from "@/components/story/Frame";
 
 
@@ -46,6 +47,7 @@ export default function StoryStep(p: Props) {
   if (s.kind === "timeline") return <TimelineStep {...p} step={s} />;
   if (s.kind === "figures") return <FiguresStep {...p} step={s} />;
   if (s.kind === "whatif") return <WhatIfStep {...p} step={s} />;
+  if (s.kind === "pressures") return <PressuresStep {...p} step={s} />;
   return <Frame {...p} sentence={s.say} data="">{s.view === "seaice" ? <SeaIceCard /> : s.view === "electricity" ? <ElectricityMap />
     : s.view === "landcompare" ? <LandCompare initial={s.with ?? ["NZL", "AUS"]} />
     : s.view === "energyflow" ? <EnergyFlowCard entity={s.entity ?? "NZL"} name={s.entity === "NZL" || !s.entity ? "New Zealand" : s.entity} /> : <LargestCities />}</Frame>;
