@@ -233,3 +233,79 @@ def test_mine_outline_polygons():
     assert polys["type"] in ("Polygon", "MultiPolygon")
     first = polys["coordinates"][0] if polys["type"] == "Polygon" else polys["coordinates"][0][0]
     assert first[0] == [0.0, 0.0] and first[0] == first[-1]
+
+
+def test_read_gem_as_published(tmp_path):
+    """The tracker as GEM hands it out: production and reserves on sheets of their own (the sheet
+    name says which), project-level sheets beside the field ones, fuels split over several rows."""
+    wb = openpyxl.Workbook()
+    wb.active.title = "About"
+    main = wb.create_sheet("Field-level main data")
+    main.append(["Unit ID", "Unit Name", "Fuel type", "Country/Area", "Status", "Discovery year", "FID Year", "Production start year",
+                 "Operator", "Owner(s)", "Parent(s)", "Wiki URL (field)", "Latitude", "Longitude", "Onshore/Offshore", "Basin"])
+    main.append(["OG1", "Kupe Oil and Gas Field (New Zealand)", "oil and gas", "New Zealand", "operating", 1986, None, 2009,
+                 "Beach Energy", "Beach 50%", "", "", -39.86, 174.12, "offshore", "Taranaki"])
+    res = wb.create_sheet("Field-level reserves data")
+    res.append(["Unit ID", "Unit Name", "Country/Area", "Fuel description", "Reserves classification", "Quantity", "Units",
+                "Quantity (converted)", "Units (converted)", "Data Year"])
+    res.append(["OG1", "Kupe", "New Zealand", "oil and condensate", "2P reserves", 28, "million bbl", 28, "million bbl", 2022])
+    res.append(["OG1", "Kupe", "New Zealand", "gas", "2P reserves", 155.2, "bcf", 4394.8, "million m³", 2022])
+    res.append(["OG1", "Kupe", "New Zealand", "oil", "original oil in place", 900, "million bbl", 900, "million bbl", 2022])
+    prod = wb.create_sheet("Field-level production data")
+    prod.append(["Unit ID", "Unit Name", "Country/Area", "Fuel description", "Quantity (original)", "Units (original)",
+                 "Quantity (converted)", "Units (converted)", "Data Year"])
+    prod.append(["OG1", "Kupe", "New Zealand", "liquids", 0.54, "million boe/y", 0.54, "million boe/y", 2022])
+    prod.append(["OG1", "Kupe", "New Zealand", "gas", 15.24, "bcf/y", 431.6, "million m³/y", 2022])
+    prod.append(["OG1", "Kupe", "New Zealand", "sales gas", 14, "bcf/y", 400, "million m³/y", 2022])
+    proj = wb.create_sheet("Project-level production data")
+    proj.append(["Unit ID", "Project Name", "Fuel description", "Quantity (converted)", "Units (converted)", "Data Year"])
+    proj.append(["OG1", "Kupe project", "oil", 999, "million bbl/y", 2023])
+    wb.save(tmp_path / "Global-Oil-and-Gas-Extraction-Tracker-March-2026.xlsx")
+    k = fc.read_gem(tmp_path / "Global-Oil-and-Gas-Extraction-Tracker-March-2026.xlsx")[0]
+    assert k["year"] == 2022 and round(k["oil_kbd"], 2) == 1.48  # liquids in boe count as oil; the project sheet is left out
+    assert round(k["gas_mcmd"], 3) == round(431.6 / 365, 3)  # gas and sales gas overlap: the bigger one
+    assert round(k["reserves_mboe"]) == 28 + round(4394.8 * spec.BOE_PER_KSM3_GAS / 1000)  # oil in place is not reserves
+    assert fc.reserves_rank("Remaining reserves") > fc.reserves_rank("2P reserves") > fc.reserves_rank("EUR")
+    assert fc.reserves_rank("volume in place") is None
+
+
+def test_read_plants_as_published(tmp_path):
+    """GEM's steel tracker: a 'SOE status' heading before the real status, a yearly production sheet,
+    owners with share marks."""
+    wb = openpyxl.Workbook()
+    wb.active.title = "About"
+    wb.create_sheet("Metadata").append(["GEM plant ID", "Plant name (English)", "Status", "What it means"])
+    ws = wb.create_sheet("Plant data")
+    ws.append(["GEM plant ID", "Plant name (English)", "Owner", "SOE status", "Parent (English)", "Country/area", "Coordinates",
+               "GEM wiki page", "Plant age", "Start date", "Main production equipment"])
+    ws.append(["P1", "Glenbrook", "New Zealand Steel Ltd", "n/a", "BlueScope Steel Ltd [100.0%]", "New Zealand", "-37.20688, 174.7281",
+               "", 57, "1969", "BF; BOF"])
+    cap = wb.create_sheet("Plant capacities and status")
+    cap.append(["GEM plant ID", "Plant name (English)", "Country/area", "Main production equipment", "Status", "Start date",
+                "Nominal crude steel capacity (ttpa)", "Nominal BOF steel capacity (ttpa)", "Nominal EAF steel capacity (ttpa)",
+                "Nominal BF capacity (ttpa)", "Nominal DRI capacity (ttpa)"])
+    cap.append(["P1", "Glenbrook", "New Zealand", "BF; BOF", "operating", "1969", 1320, 1320, "N/A", 652, "N/A"])
+    prod = wb.create_sheet("Plant production")
+    prod.append(["GEM plant ID", "Plant name (English)", "Type of production", 2023, 2024])
+    prod.append(["P1", "Glenbrook", "Crude steel", 600, 610])
+    wb.save(tmp_path / "steel.xlsx")
+    g = pc.read_plants(tmp_path / "steel.xlsx", "steel")[0]
+    assert g["status"] == "operating" and g["capacity"] == 1320 and g["iron"] == 652 and g["route"] == "bf"
+    assert g["owners"] == "New Zealand Steel Ltd / BlueScope Steel Ltd" and g["opened"] == 1969
+    assert pc.owners_text("A Ltd [60.0%]; B Ltd [40.0%]", "A Ltd") == "A Ltd / B Ltd"
+
+
+def test_gem_sources_say_where_to_get_the_file(tmp_path):
+    from pathlib import Path
+
+    import pytest
+    from worldmodel_data.connectors import mines as mc
+    from worldmodel_data.connectors.base import ConnectorError
+
+    for cls in (fc.GEMOilGasFields, pc.GEMSteelPlants, pc.GEMCementPlants, mc.GEMIronMines, mc.GEMCoalMines):
+        with pytest.raises(ConnectorError, match="load.bat"):
+            cls().download(tmp_path, "2026-01")
+    assert pc.gem_release([Path("Global Iron Ore Mines Tracker - September 2026 - Standard Copy (V1).xlsx")]) == "2026-09"
+    assert pc.gem_release([Path("Global-Oil-and-Gas-Extraction-Tracker-March-2026.xlsx")]) == "2026-03"
+    assert pc.gem_release([Path("Global Coal Mine Tracker, August 2026.xlsx")]) == "2026-08"
+    assert pc.gem_release([Path("GEM-GGIT-Gas-Pipelines-2026-10.xlsx")]) == "2026-10"

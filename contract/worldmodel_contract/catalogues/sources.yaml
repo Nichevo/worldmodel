@@ -2893,7 +2893,7 @@
     by_hand: true
     files: ["*.xlsx"]
     get: https://globalenergymonitor.org/projects/global-iron-ore-mines-tracker/download-data/
-    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_iron_mines."
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_iron_mines. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too: the tracker is taken out of it."
 
 - id: gem_coal_mines
   name: Global Coal Mine Tracker (coal mines with owners, status, output and opening year)
@@ -2913,7 +2913,7 @@
     by_hand: true
     files: ["*.xlsx"]
     get: https://globalenergymonitor.org/projects/global-coal-mine-tracker/download-data/
-    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_coal_mines."
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_coal_mines. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too: the tracker is taken out of it."
 
 - id: wikidata_mines
   name: Mines in Wikidata (product, operator, owner, opening and closing years)
@@ -2998,7 +2998,7 @@
     by_hand: true
     files: ["*.xlsx"]
     get: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/download-data/
-    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_oil_gas_fields."
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_oil_gas_fields. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too: the tracker is taken out of it."
 
 - id: wikidata_fields
   name: Oil and gas fields in Wikidata (operator, owners, discovery and start years, picture)
@@ -3033,7 +3033,7 @@
     by_hand: true
     files: ["*.xlsx"]
     get: https://globalenergymonitor.org/projects/global-iron-and-steel-tracker/download-data/
-    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_steel_plants."
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_steel_plants. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too: the tracker is taken out of it."
 
 - id: gem_cement_plants
   name: Global Cement and Concrete Tracker (cement plants with owners, status and capacity)
@@ -3053,7 +3053,7 @@
     by_hand: true
     files: ["*.xlsx"]
     get: https://globalenergymonitor.org/projects/global-cement-and-concrete-tracker/download-data/
-    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_cement_plants."
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_cement_plants. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too: the tracker is taken out of it."
 
 - id: osm_industry_sites
   name: Steel works, cement works and oil and gas platforms (OpenStreetMap grounds)

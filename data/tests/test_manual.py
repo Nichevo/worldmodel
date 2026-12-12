@@ -544,3 +544,43 @@ def test_each_slow_site_has_a_lane_of_its_own(home, monkeypatch):
     assert out.output.count("fetching alongside") == 3, out.output
     assert most["a"] == 1  # one at a time on the shared site
     assert most["all"] == 2  # the other site went at the same time
+
+
+def test_gem_trackers_come_out_of_the_whole_gem_download(home):
+    """GEM's 'download everything' zip saved in gem_infrastructure feeds the tracker sources too."""
+    import io
+    import os
+    import zipfile
+
+    import openpyxl
+
+    p = paths()
+    bundle = manual.folder(p, "gem_infrastructure")
+    bundle.mkdir(parents=True)
+    zp = bundle / "gem-data2.zip"
+    with zipfile.ZipFile(zp, "w") as zf:
+        for name in ("Global Coal Mine Tracker, August 2026.xlsx", "Global-Coal-Mine-Tracker-September-2024-Supplement-v2.xlsx",
+                     "Plant-level data - Global Iron and Steel Tracker - September 2026 (V1).xlsx",
+                     "Iron unit data - Global Iron and Steel Tracker - September 2026 (V1).xlsx"):
+            buf = io.BytesIO()
+            openpyxl.Workbook().save(buf)
+            zf.writestr(name, buf.getvalue())
+    os.utime(zp, (1_800_000_000, 1_800_000_000))
+    said = manual.unbundle(p, "gem_coal_mines")
+    assert said and [f.name for f in manual.files(manual.folder(p, "gem_coal_mines"))] == ["Global Coal Mine Tracker, August 2026.xlsx"]
+    assert manual.unbundle(p, "gem_coal_mines") == []  # taken already
+    manual.unbundle(p, "gem_steel_plants")
+    assert [f.name for f in manual.files(manual.folder(p, "gem_steel_plants"))] == [
+        "Plant-level data - Global Iron and Steel Tracker - September 2026 (V1).xlsx"]
+    assert manual.unbundle(p, "gem_cement_plants") == []  # not in this zip
+    assert manual.unbundle(p, "emdat") == []
+    # a newer download replaces the file taken before, which moves to 'old'
+    os.utime(zp, (1_900_000_000, 1_900_000_000))
+    with zipfile.ZipFile(zp, "a") as zf:
+        buf = io.BytesIO()
+        openpyxl.Workbook().save(buf)
+        zf.writestr("Global Coal Mine Tracker, March 2027.xlsx", buf.getvalue())
+    os.utime(zp, (1_900_000_000, 1_900_000_000))
+    manual.unbundle(p, "gem_coal_mines")
+    d = manual.folder(p, "gem_coal_mines")
+    assert len(manual.files(d)) == 1 and (d / manual.OLD / "Global Coal Mine Tracker, August 2026.xlsx").is_file()
