@@ -41,6 +41,8 @@ from __future__ import annotations
 import logging
 import math
 import statistics
+import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -580,8 +582,27 @@ def crop_actuals(m: str, kept: dict | None = None) -> dict:
 
 
 # ============================================================================= port traffic against normal
+_port_kept: dict[tuple, tuple[float, dict]] = {}
+_port_lock = threading.Lock()
+PORT_KEEP_S = 300  # the list of calls asks for one port at a time (hundreds of ports); read the table once for all of them
+
+
 def port_series(q: Q, since: date) -> dict[str, dict]:
-    """{port id: {entity, normal (typical calls a week), by: {week: log(calls / normal)}}}"""
+    """{port id: {entity, normal (typical calls a week), by: {week: log(calls / normal)}}} (read-only: shared for
+    a few minutes between callers)."""
+    key = (id(q), since)
+    with _port_lock:
+        hit = _port_kept.get(key)
+        if hit and time.monotonic() - hit[0] < PORT_KEEP_S:
+            return hit[1]
+        out = _port_series(q, since)
+        for k in [k for k, (t, _) in _port_kept.items() if time.monotonic() - t >= PORT_KEEP_S]:
+            _port_kept.pop(k, None)
+        _port_kept[key] = (time.monotonic(), out)
+        return out
+
+
+def _port_series(q: Q, since: date) -> dict[str, dict]:
     try:
         got = q("""SELECT place_id AS p, entity_id AS e, week AS w, ratio AS r, normal AS n FROM traffic_weekly
                    WHERE place_kind = 'port' AND week >= ? AND normal > 0 AND ratio IS NOT NULL""", [since])
@@ -691,10 +712,11 @@ def port_now(q: Q, today: date | None = None) -> list[dict]:
 
 def port_actuals(q: Q, m: str) -> dict:
     pid = m.split("|")[1] if "|" in m else m
-    s = port_series(q, date(date.today().year - 1, 1, 1)).get(pid)
+    since = date(date.today().year - 1, 1, 1)
+    s = port_series(q, date(date.today().year - 4, 1, 1)).get(pid)  # the same read the forecasts use
     if not s:
         return {}
-    return {(s["entity"] or "world", d.isoformat()): 100 * math.exp(v) for d, v in s["by"].items()}
+    return {(s["entity"] or "world", d.isoformat()): 100 * math.exp(v) for d, v in s["by"].items() if d >= since}
 
 
 # ============================================================================= glue (called from event_models)
