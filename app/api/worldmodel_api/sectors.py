@@ -198,6 +198,9 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
     from worldmodel_api import mines as mine_cards  # noqa: PLC0415 - mines imports this module
 
     out["mining"] = mine_cards.for_sector(q, s["id"])
+    from worldmodel_api import fields as field_cards  # noqa: PLC0415 - fields imports this module
+
+    out["extraction"] = field_cards.for_sector(q, s["id"])
     if s["id"] == "cars":
         out["electric"] = electric(q, names)
     if s.get("kind") == "batteries":

@@ -119,6 +119,32 @@ def add_sector_rows(path):
     con.execute("INSERT INTO layers BY NAME SELECT 'big_mines' AS layer_id, 'Big mines' AS name, '' AS description, 'point' AS kind, "
                 "'mine_production' AS source_id, 't' AS vintage, 4 AS feature_count, ? AS geojson",
                 [json.dumps({"type": "FeatureCollection", "features": mines})])
+    pt = lambda lon, lat, **p: {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": p}  # noqa: E731
+    fields = [pt(2.8, 58.85, id="f1", name="Johan Sverdrup", country="NOR", kind="oil", status="producing", setting="offshore",
+                 oil_kbd=690.0, gas_mcmd=2.7, boe_kbd=707.0, year=2024, found=2010, fid=2015, first=2019, rank=1, size=1.0,
+                 reserves_mboe=1700.0, years_left=6.6, image="Johan Sverdrup field.jpg", found_by="Typed in + Sodir",
+                 series=json.dumps([[2019 + i, v] for i, v in enumerate([100, 400, 520, 600, 690, 707])])),
+              pt(2.2, 61.2, id="f2", name="Troll", country="NOR", kind="gas", status="producing", setting="offshore", oil_kbd=30.0,
+                 gas_mcmd=110.0, boe_kbd=722.0, year=2024, found=1979, fid=1986, first=1995, rank=2,
+                 series=json.dumps([[2000 + i, 900 - 15 * i] for i in range(25)])),
+              pt(174.0, -39.4, id="f3", name="Pohokura", country="NZL", kind="gas", status="producing", setting="offshore", gas_mcmd=3.0,
+                 boe_kbd=19.0, year=2026, forecast=True, found=2000, first=2006, outlook=json.dumps([[2026, 19.0], [2027, 15.0], [2028, 12.0]])),
+              pt(10.0, 10.0, id="f4", name="Waiting field", country="NGA", kind="oil", status="found", setting="onshore", found=2008,
+                 reserves_mboe=500.0)]
+    for i in range(6):  # more North Sea fields that peaked, for the run-down curve
+        fields.append(pt(1.0 + i / 10, 57.0, id=f"n{i}", name=f"North {i}", country="GBR", kind="oil", status="producing", setting="offshore",
+                         found=1975, fid=1978, first=1980 + i, oil_kbd=20.0, boe_kbd=20.0, year=2024,
+                         series=json.dumps([[2000 + k, round(200 * 0.9 ** k, 1)] for k in range(25)])))
+    con.execute("DELETE FROM layers WHERE layer_id = 'big_fields'")
+    con.execute("INSERT INTO layers BY NAME SELECT 'big_fields' AS layer_id, 'Big oil and gas fields' AS name, '' AS description, 'point' AS kind, "
+                "'sodir_fields' AS source_id, 't' AS vintage, ? AS feature_count, ? AS geojson",
+                [len(fields), json.dumps({"type": "FeatureCollection", "features": fields})])
+    steel = [pt(174.73, -37.2, id="s1", name="Glenbrook", country="NZL", status="operating", route="dri", capacity=650, owners="BlueScope"),
+             pt(129.4, 36.0, id="s2", name="Pohang", country="KOR", status="operating", route="bf", capacity=17000)]
+    con.execute("DELETE FROM layers WHERE layer_id = 'steel_plants'")
+    con.execute("INSERT INTO layers BY NAME SELECT 'steel_plants' AS layer_id, 'Steel plants' AS name, '' AS description, 'point' AS kind, "
+                "'gem_steel_plants' AS source_id, 't' AS vintage, 2 AS feature_count, ? AS geojson",
+                [json.dumps({"type": "FeatureCollection", "features": steel})])
     con.close()
 
 
@@ -474,3 +500,52 @@ def test_web_mine_metals_match_the_contract():
     ts = (Path(__file__).resolve().parents[2] / "web" / "lib" / "mines.ts").read_text(encoding="utf-8")
     got = re.findall(r'\["([a-z_]+)", "([^"]+)", "(#[0-9a-f]{6})", "([^"]+)"\]', ts)
     assert [(k, n, c, u) for k, n, c, u in got] == [(k, m["name"], m["colour"], m["unit"]) for k, m in spec.METALS.items()]
+
+
+def test_fields_lead_times_and_run_down(client):
+    r = client.get("/api/v1/sectors/fields").json()
+    assert r["stored"] == 10 and r["rows"][0]["name"] == "Troll" and r["counts"]["oil"] == 8
+    js = client.get("/api/v1/sectors/fields?kind=oil&country=NOR").json()["rows"][0]
+    # 690 kb/d of oil for a year is about 428 TWh: 42.9% of Norway's 999 TWh in 2024 (the sample's OWID figures), 0.81% of the world's
+    assert js["name"] == "Johan Sverdrup" and js["oil_country"] == pytest.approx(42.9, abs=0.2) and js["oil_world"] == pytest.approx(0.81, abs=0.01)
+    assert client.get("/api/v1/sectors/fields?kind=gas").json()["total"] == 2
+    assert client.get("/api/v1/sectors/fields?q=equinor").json()["total"] == 0
+    lt = client.get("/api/v1/sectors/field-lead-times").json()
+    off = next(x for x in lt["by_setting"] if x["setting"] == "offshore")
+    assert off["n"] == 9 and off["to_first"] == 8.0 and lt["waiting"][0]["name"] == "Waiting field"
+    d = client.get("/api/v1/sectors/field-decline").json()
+    assert d["fields"] == 7 and d["middle"][0][:2] == [0, 100.0] and d["drop_per_year"] == pytest.approx(10.0, abs=0.5)
+    nz = client.get("/api/v1/sectors/field-outlook/NZL").json()
+    assert nz["total"] == [[2026, 19.0], [2027, 15.0], [2028, 12.0]]
+    page = client.get("/api/v1/sectors/oil").json()["extraction"]
+    assert page["kind"] == "fields" and page["fields"][0]["name"] == "Johan Sverdrup"
+    st = client.get("/api/v1/sectors/plants/steel").json()
+    assert st["rows"][0]["name"] == "Pohang" and st["routes"] == {"bf": 1, "dri": 1}
+    c = client.get("/api/v1/entities/NZL/fields").json()
+    assert c["fields"][0]["name"] == "Pohokura" and c["outlook"]["fields"][0]["name"] == "Pohokura" and c["plants"]["steel"]["count"] == 1
+
+
+def test_site_card_for_a_field_and_a_mine(client):
+    f = client.get("/api/v1/map/site/big_fields?lat=58.85&lon=2.8&name=Johan%20Sverdrup").json()
+    assert f["found"] and f["kind"] == "field" and f["image"]["src"].startswith("https://commons.wikimedia.org/wiki/Special:FilePath/Johan_Sverdrup")
+    assert [t[0] for t in f["timeline"]] == ["Found", "Go-ahead (FID)", "First output"] and f["lead"]["years"] == 9
+    assert f["share"]["oil_country"] == pytest.approx(42.9, abs=0.2) and len(f["series"]) == 6
+    m = client.get("/api/v1/map/site/big_mines?lat=-12.6&lon=141.9").json()
+    assert m["found"] and m["kind"] == "mine" and m["name"] == "Weipa" and m["image"] is None
+    assert client.get("/api/v1/map/site/big_mines?lat=0&lon=0").json()["found"] is False
+
+
+def test_web_field_kinds_match_the_contract():
+    """lib/fields.ts copies the field kinds and steel routes (name, colour) from contract fields.py."""
+    import re
+    from pathlib import Path
+
+    from worldmodel_contract import fields as spec
+
+    ts = (Path(__file__).resolve().parents[2] / "web" / "lib" / "fields.ts").read_text(encoding="utf-8")
+    kinds = ts.split("export const FIELD_KINDS")[1].split("];")[0]
+    routes = ts.split("export const STEEL_ROUTES")[1].split("];")[0]
+    pick = lambda t: re.findall(r'\["([a-z_]+)", "([^"]+)", "(#[0-9a-f]{6})"\]', t)  # noqa: E731
+    assert pick(kinds) == [(k, v["name"], v["colour"]) for k, v in spec.KINDS.items()]
+    assert pick(routes) == [(k, v["name"], v["colour"]) for k, v in spec.STEEL_ROUTES.items()]
+    assert spec.PLANTS["steel"]["colour"] in ts and spec.PLANTS["cement"]["colour"] in ts

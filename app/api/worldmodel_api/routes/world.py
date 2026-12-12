@@ -1502,6 +1502,56 @@ def sectors_mine_lead_times():
     return mines.lead_times(rows)
 
 
+@api.get("/sectors/fields")
+def sectors_fields(kind: str | None = Query(None, pattern="^(oil|gas|both)$"), country: str | None = None, status: str | None = None,
+                   q: str | None = None, sort: str = Query("output", pattern="^(output|reserves|found|name)$"),
+                   limit: int = Query(200, ge=1, le=5000)):
+    """Named oil and gas fields (the Big oil and gas fields map layer): biggest first, with output in
+    thousand barrels of oil equivalent a day, shares of the country's and world's oil and gas,
+    reserves left, owners and the years found, given the go-ahead and first producing."""
+    from worldmodel_api import fields
+    return fields.fields(rows, kind, country, status, q, sort, limit)
+
+
+@api.get("/sectors/field-lead-times")
+def sectors_field_lead_times():
+    """Years from discovery to the go-ahead (FID) and to first output: by onshore, offshore and deep
+    water, by decade found, named examples, and big fields found but not yet producing."""
+    from worldmodel_api import fields
+    return fields.lead_times(rows)
+
+
+@api.get("/sectors/field-decline")
+def sectors_field_decline(country: str | None = Query(None, pattern=r"^[A-Z]{3}$")):
+    """How fields run down after their peak: output as % of peak by years since, the middle field's
+    curve and the yearly drop, from fields with yearly output (mostly Norway and the UK)."""
+    from worldmodel_api import fields
+    return fields.decline(rows, country)
+
+
+@api.get("/sectors/field-outlook/{country}")
+def sectors_field_outlook(country: str):
+    """A country's expected oil and gas output by field (MBIE's outlook for New Zealand)."""
+    from worldmodel_api import fields
+    return fields.outlook(rows, country.upper()) or {"country": country.upper(), "fields": [], "total": []}
+
+
+@api.get("/sectors/plants/{kind}")
+def sectors_plants(kind: Literal["steel", "cement"], country: str | None = None, status: str | None = None, q: str | None = None,
+                   limit: int = Query(200, ge=1, le=5000)):
+    """GEM steel or cement plants, biggest first, with counts by route and capacity by country."""
+    from worldmodel_api import fields
+    return fields.plants(rows, kind, country, status, q, limit)
+
+
+@api.get("/entities/{entity_id}/fields")
+def entity_fields(entity_id: str):
+    """A country's biggest oil and gas fields with their shares of its output, how much of its output
+    the listed fields cover, its official outlook, and its steel and cement plants."""
+    from worldmodel_api import fields
+    return fields.country(rows, entity_id.upper()) or {"country": entity_id.upper(), "fields": [], "total": 0, "plants": {}}
+
+
 @api.get("/sectors/prices")
 def sectors_prices():
     """Every monthly commodity price and price index with its latest month, changes over a

@@ -1,0 +1,144 @@
+# Oil and gas fields typed in by hand: the world's giant fields (so the map has them before
+# Global Energy Monitor's tracker is saved, and each is tied to the crude grade it feeds) and every
+# New Zealand field in MBIE's reserves table (which gives no positions: these place them).
+# The build merges these with the lists read from the web (contract fields.py); a typed field wins
+# the name and position, and its output is used only when no list has a newer year.
+#
+# Fields: name, c (ISO3), lat, lon (the middle of the field, to about 10 km), kind (oil | gas |
+# both), setting (onshore | offshore | deep water), operator, owners, found (discovery year),
+# fid (go-ahead year), first (first production), shut (year production stopped), status
+# (producing | being built | found | shut), oil_kbd (oil, condensate and NGL, thousand barrels a
+# day), gas_mcmd (gas, million cubic metres a day), year (of the output), grade (crude grade id
+# in sector_grades.yaml), aka (other names lists use), basin (true: a whole basin or play rather
+# than one field), note.
+# Output figures are rough public numbers (company reports, EIA, national regulators), checked
+# 2026-12-12; the lists read from the web replace them where they have a newer year.
+
+fields:
+  # ---- Middle East
+  - {name: Ghawar, c: SAU, lat: 25.40, lon: 49.60, kind: oil, setting: onshore, operator: Saudi Aramco, owners: Saudi Aramco (100%),
+     found: 1948, first: 1951, oil_kbd: 3800, year: 2019, grade: arab_light,
+     note: "The world's biggest oil field, about 280 km long. Aramco gave its output (3.8 million barrels a day) only once, in its 2019 bond prospectus."}
+  - {name: Safaniya, c: SAU, lat: 28.00, lon: 48.80, kind: oil, setting: offshore, operator: Saudi Aramco, owners: Saudi Aramco (100%),
+     found: 1951, first: 1957, oil_kbd: 1300, year: 2019, grade: arab_heavy, note: "The world's biggest offshore oil field."}
+  - {name: Khurais, c: SAU, lat: 25.10, lon: 48.00, kind: oil, setting: onshore, operator: Saudi Aramco, owners: Saudi Aramco (100%),
+     found: 1957, first: 1959, oil_kbd: 1450, year: 2019, grade: arab_light, note: "Brought back to full output in 2009 with sea water piped 200 km inland."}
+  - {name: Manifa, c: SAU, lat: 27.60, lon: 49.00, kind: oil, setting: offshore, operator: Saudi Aramco, owners: Saudi Aramco (100%),
+     found: 1957, first: 2013, oil_kbd: 900, year: 2019, grade: arab_heavy, note: "Heavy, sour crude in shallow water, reached from causeways and islands."}
+  - {name: Burgan, c: KWT, lat: 28.90, lon: 47.90, kind: oil, setting: onshore, operator: Kuwait Oil Company, owners: Kuwait Petroleum Corporation (100%),
+     found: 1938, first: 1946, oil_kbd: 1700, year: 2022, grade: kuwait, aka: [Greater Burgan], note: "The world's second biggest oil field."}
+  - {name: Rumaila, c: IRQ, lat: 30.30, lon: 47.30, kind: oil, setting: onshore, operator: Rumaila Operating Organisation (BP and Basra Oil Company),
+     owners: Basra Oil Company 51%, BP 47.6%, PetroChina 1.4%, found: 1953, first: 1954, oil_kbd: 1450, year: 2024, grade: basrah}
+  - {name: West Qurna, c: IRQ, lat: 31.00, lon: 47.30, kind: oil, setting: onshore, operator: Basra Oil Company with Lukoil (West Qurna 2) and PetroChina (West Qurna 1),
+     found: 1973, first: 1999, oil_kbd: 900, year: 2024, grade: basrah, aka: [West Qurna 1, West Qurna 2, West Qurna-1, West Qurna-2]}
+  - {name: Majnoon, c: IRQ, lat: 31.10, lon: 47.60, kind: oil, setting: onshore, operator: Basra Oil Company, found: 1975, first: 2014, grade: basrah}
+  - {name: Kirkuk, c: IRQ, lat: 35.50, lon: 44.40, kind: oil, setting: onshore, operator: North Oil Company, found: 1927, first: 1934,
+     note: "Iraq's oldest big field; its crude went north by pipeline to Ceyhan in Turkey until 2023."}
+  - {name: Upper Zakum, c: ARE, lat: 24.90, lon: 53.60, kind: oil, setting: offshore, operator: ADNOC Offshore, owners: ADNOC 60%, ExxonMobil 28%, INPEX 12%,
+     found: 1963, first: 1982, oil_kbd: 1000, year: 2024, grade: murban, note: "Pumped from four artificial islands built in shallow water."}
+  - {name: Bab, c: ARE, lat: 23.90, lon: 54.00, kind: oil, setting: onshore, operator: ADNOC Onshore, found: 1954, first: 1963, grade: murban,
+     note: "One of the onshore fields whose crude is sold as Murban."}
+  - {name: Ahvaz, c: IRN, lat: 31.30, lon: 48.70, kind: oil, setting: onshore, operator: National Iranian South Oil Company, found: 1953, first: 1958,
+     oil_kbd: 750, year: 2019, grade: iran_heavy, aka: [Ahwaz]}
+  - {name: North Field, c: QAT, lat: 26.60, lon: 51.90, kind: gas, setting: offshore, operator: QatarEnergy, owners: QatarEnergy with foreign partners in each LNG train,
+     found: 1971, first: 1991, gas_mcmd: 490, year: 2024, aka: [North Dome, North Field (North Dome)],
+     note: "One gas field with Iran's South Pars across the sea border: the world's biggest. Feeds Qatar's LNG trains at Ras Laffan."}
+  - {name: South Pars, c: IRN, lat: 26.90, lon: 52.40, kind: gas, setting: offshore, operator: Pars Oil and Gas Company, found: 1990, first: 2002,
+     gas_mcmd: 700, year: 2024, note: "Iran's side of the North Field / South Pars gas field."}
+  # ---- Caspian and Russia
+  - {name: Tengiz, c: KAZ, lat: 46.15, lon: 53.40, kind: oil, setting: onshore, operator: Tengizchevroil, owners: Chevron 50%, ExxonMobil 25%, KazMunayGas 20%, Lukarco 5%,
+     found: 1979, first: 1993, oil_kbd: 900, year: 2025, grade: cpc, note: "Its crude goes 1,500 km by the CPC pipeline to Novorossiysk on the Black Sea."}
+  - {name: Kashagan, c: KAZ, lat: 46.20, lon: 51.90, kind: oil, setting: offshore, operator: North Caspian Operating Company,
+     owners: KazMunayGas 16.9%, Eni 16.8%, Shell 16.8%, TotalEnergies 16.8%, ExxonMobil 16.8%, CNPC 8.3%, INPEX 7.6%,
+     found: 2000, fid: 2001, first: 2016, oil_kbd: 400, year: 2024, grade: cpc,
+     note: "First oil in 2013 failed within weeks when sour gas cracked the pipelines; restarted in 2016. One of the costliest projects ever."}
+  - {name: Karachaganak, c: KAZ, lat: 51.40, lon: 53.10, kind: both, setting: onshore, operator: Karachaganak Petroleum Operating, found: 1979, first: 1984, grade: cpc}
+  - {name: Azeri-Chirag-Gunashli, c: AZE, lat: 40.00, lon: 51.00, kind: oil, setting: offshore, operator: BP, owners: BP 30.4%, SOCAR 31.7% and others,
+     found: 1985, first: 1997, oil_kbd: 340, year: 2024, grade: azeri, aka: [ACG, Azeri Chirag Gunashli]}
+  - {name: Samotlor, c: RUS, lat: 61.10, lon: 76.70, kind: oil, setting: onshore, operator: Rosneft, found: 1965, first: 1969, oil_kbd: 400, year: 2020, grade: urals,
+     note: "Russia's biggest oil field, in West Siberia; it gave over 3 million barrels a day in 1980."}
+  - {name: Vankor, c: RUS, lat: 67.80, lon: 83.50, kind: oil, setting: onshore, operator: Rosneft, found: 1988, first: 2009}
+  - {name: Urengoy, c: RUS, lat: 66.10, lon: 76.70, kind: gas, setting: onshore, operator: Gazprom, found: 1966, first: 1978,
+     note: "For decades the world's biggest gas producing field; its gas went to Europe through the Urengoy–Pomary–Uzhhorod pipeline."}
+  - {name: Yamburg, c: RUS, lat: 67.90, lon: 75.50, kind: gas, setting: onshore, operator: Gazprom, found: 1969, first: 1986}
+  - {name: Bovanenkovo, c: RUS, lat: 70.40, lon: 68.40, kind: gas, setting: onshore, operator: Gazprom, found: 1971, first: 2012,
+     note: "On the Yamal peninsula, in the far north of West Siberia."}
+  # ---- Europe
+  - {name: Johan Sverdrup, c: NOR, lat: 58.85, lon: 2.60, kind: oil, setting: offshore, operator: Equinor, owners: Equinor 42.6%, Aker BP 31.6%, Petoro 17.4%, TotalEnergies 8.4%,
+     found: 2010, fid: 2015, first: 2019, oil_kbd: 755, year: 2025, grade: sverdrup, note: "Runs on power from shore, so very low CO2 per barrel."}
+  - {name: Troll, c: NOR, lat: 60.75, lon: 3.60, kind: gas, setting: offshore, operator: Equinor, found: 1979, first: 1995, grade: brent,
+     note: "Western Europe's biggest gas field; the Troll A platform is one of the tallest structures ever moved."}
+  - {name: Ekofisk, c: NOR, lat: 56.55, lon: 3.20, kind: oil, setting: offshore, operator: ConocoPhillips, found: 1969, first: 1971, grade: brent,
+     note: "The find that started Norway's oil age."}
+  - {name: Forties, c: GBR, lat: 57.73, lon: 0.93, kind: oil, setting: offshore, operator: Apache, found: 1970, first: 1975, grade: brent,
+     note: "Britain's biggest oil field; its pipeline system carries many fields' crude to Cruden Bay."}
+  - {name: Clair, c: GBR, lat: 60.70, lon: -2.50, kind: oil, setting: offshore, operator: BP, found: 1977, first: 2005, grade: brent, aka: [Clair Ridge, Clair Phase 1]}
+  - {name: Groningen, c: NLD, lat: 53.25, lon: 6.75, kind: gas, setting: onshore, operator: NAM (Shell and ExxonMobil), found: 1959, first: 1963, shut: 2024, status: shut,
+     note: "Europe's biggest gas field, closed for good in 2024 after its production caused earthquakes under Groningen province."}
+  # ---- Africa
+  - {name: Hassi Messaoud, c: DZA, lat: 31.70, lon: 6.10, kind: oil, setting: onshore, operator: Sonatrach, found: 1956, first: 1958}
+  - {name: Hassi R'Mel, c: DZA, lat: 32.90, lon: 3.30, kind: gas, setting: onshore, operator: Sonatrach, found: 1956, first: 1961,
+     note: "Feeds the gas pipelines to Italy and Spain."}
+  - {name: Zohr, c: EGY, lat: 32.60, lon: 31.90, kind: gas, setting: deep water, operator: Eni (Petrobel), found: 2015, fid: 2016, first: 2017,
+     note: "Found in 2015 and producing two years later, one of the fastest deep-water starts; output has fallen since 2021."}
+  - {name: Leviathan, c: ISR, lat: 33.00, lon: 33.90, kind: gas, setting: deep water, operator: Chevron, found: 2010, fid: 2017, first: 2019,
+     note: "Sells gas to Israel, Egypt and Jordan."}
+  - {name: Bonga, c: NGA, lat: 4.55, lon: 4.60, kind: oil, setting: deep water, operator: Shell, found: 1996, first: 2005, grade: bonny}
+  # ---- Americas
+  - {name: Búzios, c: BRA, lat: -24.80, lon: -42.40, kind: oil, setting: deep water, operator: Petrobras, found: 2010, first: 2018,
+     oil_kbd: 700, year: 2025, grade: buzios, aka: [Buzios, Franco], note: "Pre-salt crude under 2 km of water and 2 km of salt."}
+  - {name: Tupi, c: BRA, lat: -25.50, lon: -42.80, kind: oil, setting: deep water, operator: Petrobras, found: 2006, first: 2010, grade: buzios,
+     aka: [Lula], note: "The first big pre-salt find, called Lula from 2010 to 2020."}
+  - {name: Liza, c: GUY, lat: 8.00, lon: -57.30, kind: oil, setting: deep water, operator: ExxonMobil, owners: ExxonMobil 45%, Hess (Chevron) 30%, CNOOC 25%,
+     found: 2015, fid: 2017, first: 2019, oil_kbd: 650, year: 2025, grade: liza, aka: [Stabroek, Liza Phase 1, Liza Phase 2],
+     note: "The first of the Stabroek block's finds, which made Guyana an oil exporter within five years."}
+  - {name: Permian (basin), c: USA, lat: 31.80, lon: -102.40, kind: oil, setting: onshore, operator: many (ExxonMobil, Chevron, Oxy, ConocoPhillips...),
+     found: 1921, first: 1921, oil_kbd: 6300, year: 2025, grade: wti, basin: true, aka: [Permian Basin, Permian],
+     note: "A whole basin of shale and older fields, not one field: about half of US oil."}
+  - {name: Bakken (basin), c: USA, lat: 47.80, lon: -103.30, kind: oil, setting: onshore, operator: many, found: 1951, first: 1953, oil_kbd: 1200, year: 2025,
+     grade: wti, basin: true, aka: [Bakken]}
+  - {name: Eagle Ford (basin), c: USA, lat: 28.70, lon: -98.50, kind: oil, setting: onshore, operator: many, found: 2008, first: 2008, oil_kbd: 1100, year: 2025,
+     grade: wti, basin: true, aka: [Eagle Ford]}
+  - {name: Marcellus (basin), c: USA, lat: 41.50, lon: -77.00, kind: gas, setting: onshore, operator: many, found: 2004, first: 2005, gas_mcmd: 1000, year: 2025,
+     basin: true, aka: [Marcellus], note: "Shale gas under Pennsylvania and West Virginia: about a third of US gas."}
+  - {name: Prudhoe Bay, c: USA, lat: 70.30, lon: -148.50, kind: oil, setting: onshore, operator: Hilcorp, found: 1968, first: 1977, grade: wti,
+     note: "North America's biggest field; its oil goes south by the Trans-Alaska Pipeline."}
+  - {name: Athabasca oil sands, c: CAN, lat: 57.00, lon: -111.50, kind: oil, setting: onshore, operator: many (Suncor, Canadian Natural, Syncrude...),
+     found: 1967, first: 1967, oil_kbd: 3500, year: 2024, grade: wcs, basin: true, aka: [Athabasca, Athabasca Oil Sands],
+     note: "Bitumen mined from open pits or steamed out of the ground. The mines are also on the Big mines layer."}
+  - {name: Cantarell, c: MEX, lat: 19.70, lon: -92.20, kind: oil, setting: offshore, operator: Pemex, found: 1976, first: 1979, grade: maya,
+     note: "Gave 2.1 million barrels a day in 2004, then fell fast: now under 150 thousand."}
+  - {name: Ku-Maloob-Zaap, c: MEX, lat: 19.80, lon: -92.40, kind: oil, setting: offshore, operator: Pemex, found: 1979, first: 1981, grade: maya, aka: [KMZ, Ku Maloob Zaap]}
+  # ---- Asia and Oceania
+  - {name: Daqing, c: CHN, lat: 46.60, lon: 125.00, kind: oil, setting: onshore, operator: PetroChina, found: 1959, first: 1960, oil_kbd: 600, year: 2024,
+     note: "China's biggest oil field, kept up with water and polymer flooding."}
+  - {name: Changqing (Ordos basin), c: CHN, lat: 37.50, lon: 108.50, kind: both, setting: onshore, operator: PetroChina, found: 1970, first: 1970, basin: true,
+     aka: [Changqing], note: "China's biggest oil and gas producing area, many tight fields in the Ordos basin."}
+  - {name: Sulige, c: CHN, lat: 38.80, lon: 108.50, kind: gas, setting: onshore, operator: PetroChina, found: 2000, first: 2006}
+  - {name: Gorgon, c: AUS, lat: -20.60, lon: 114.10, kind: gas, setting: deep water, operator: Chevron, owners: Chevron 47.3%, ExxonMobil 25%, Shell 25% and others,
+     found: 1981, fid: 2009, first: 2016, note: "Gas to an LNG plant on Barrow Island; 35 years from discovery to first gas."}
+  - {name: North Rankin, c: AUS, lat: -19.60, lon: 116.10, kind: gas, setting: offshore, operator: Woodside, found: 1971, first: 1984,
+     aka: [North West Shelf], note: "The heart of the North West Shelf project that feeds the Karratha LNG plant."}
+  - {name: Ichthys, c: AUS, lat: -13.90, lon: 123.30, kind: gas, setting: offshore, operator: INPEX, found: 2000, fid: 2012, first: 2018,
+     note: "Gas piped 890 km to an LNG plant in Darwin."}
+  - {name: Gippsland Basin (Bass Strait), c: AUS, lat: -38.30, lon: 148.00, kind: both, setting: offshore, operator: Esso (ExxonMobil), found: 1965, first: 1969,
+     basin: true, aka: [Bass Strait, Gippsland], note: "Australia's east coast gas supply for 50 years, now running down."}
+  # ---- New Zealand (every field in MBIE's reserves table; positions to about 5 km)
+  - {name: Maui, c: NZL, lat: -39.55, lon: 173.45, kind: both, setting: offshore, operator: OMV, found: 1969, first: 1979, grade: taranaki,
+     note: "New Zealand's biggest field ever: it gave about 80% of the country's gas in the 1990s and is now almost done."}
+  - {name: Pohokura, c: NZL, lat: -38.92, lon: 174.22, kind: gas, setting: offshore, operator: OMV, found: 2000, first: 2006,
+     note: "The biggest gas field still producing, off the north Taranaki coast."}
+  - {name: Kupe, c: NZL, lat: -39.83, lon: 174.13, kind: gas, setting: offshore, operator: Genesis Energy, found: 1975, first: 2009}
+  - {name: Kapuni, c: NZL, lat: -39.48, lon: 174.17, kind: gas, setting: onshore, operator: Todd Energy, found: 1959, first: 1970,
+     note: "New Zealand's first big gas field; its gas once made urea fertiliser at Kapuni."}
+  - {name: Mangahewa, c: NZL, lat: -39.00, lon: 174.34, kind: gas, setting: onshore, operator: Todd Energy, found: 1970, first: 1984}
+  - {name: McKee, c: NZL, lat: -39.04, lon: 174.29, kind: oil, setting: onshore, operator: Todd Energy, found: 1980, first: 1984, grade: taranaki}
+  - {name: Turangi, c: NZL, lat: -38.95, lon: 174.30, kind: gas, setting: onshore, operator: Greymouth Petroleum, found: 2005, first: 2006,
+     aka: [Turangi and Turangi McKee Overthrust]}
+  - {name: Kowhai, c: NZL, lat: -38.98, lon: 174.27, kind: gas, setting: onshore, operator: Greymouth Petroleum, found: 2001, first: 2006}
+  - {name: Maari and Manaia, c: NZL, lat: -39.97, lon: 173.30, kind: oil, setting: offshore, operator: OMV, found: 1983, first: 2009, grade: taranaki,
+     aka: [Maari & Manaia, Maari, Maari &amp; Manaia]}
+  - {name: Greater Ngatoro, c: NZL, lat: -39.10, lon: 174.18, kind: oil, setting: onshore, operator: OMV, found: 1991, first: 1992, grade: taranaki}
+  - {name: Cheal and Cardiff, c: NZL, lat: -39.25, lon: 174.32, kind: oil, setting: onshore, operator: TAG Oil, found: 1995, first: 2006, grade: taranaki, aka: [Cheal]}
+  - {name: Tariki, c: NZL, lat: -39.20, lon: 174.29, kind: gas, setting: onshore, operator: Greymouth Petroleum, found: 1986, first: 1996}
+  - {name: Waihapa and Ngaere, c: NZL, lat: -39.30, lon: 174.36, kind: oil, setting: onshore, operator: TAG Oil, found: 1988, first: 1989, grade: taranaki, aka: [Waihapa/Ngaere]}
