@@ -26,6 +26,7 @@ dependencies = [
     "py7zr>=0.21",  # UNCTADstat bulk downloads come as .7z
     "pyarrow>=15",  # Overture hospitals: reads only the needed parts of its remote GeoParquet files
     "playwright>=1.45",  # verify.bat: opens sites with a person check in your own Edge or Chrome
+    "h5py>=3.10",  # reads the Copernicus drought and temperature grids (NetCDF-4)
 ]
 
 [project.optional-dependencies]

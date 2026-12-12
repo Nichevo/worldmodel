@@ -51,15 +51,15 @@ from worldmodel_api import more_forecasts as MF
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
-OWN = ("fighting", "coup", "aftershock", "fires", "price")
+OWN = ("fighting", "fighting_start", "coup", "aftershock", "fires", "price")
 # the economic ones (monthly figures, central banks, markets, storage) live in econ_forecasts.py; other diseases by week,
 # big quakes, CrisisWatch, crop health and ports in more_forecasts.py
 FAMILIES = (*OWN, *EF.FAMILIES, *MF.FAMILIES)
-ODDS = {"coup", "aftershock", *EF.ODDS, *MF.ODDS}
-HORIZONS = {"fighting": (1,), "coup": (12,), "aftershock": (7,), "fires": (7,), "price": (3,), **EF.HORIZONS, **MF.HORIZONS}
-HORIZON_UNIT = {"fighting": "months", "coup": "months", "aftershock": "days", "fires": "days", "price": "months", **EF.HORIZON_UNIT, **MF.HORIZON_UNIT}
-BASES = {"fighting": ("last", "views"), "coup": (), "aftershock": (), "fires": ("last",), "price": ("naive",), **EF.BASES, **MF.BASES}
-LABELS = {"fighting": "Deaths in fighting next month", "coup": "Coup attempt within 12 months (chance)",
+ODDS = {"coup", "aftershock", "fighting_start", *EF.ODDS, *MF.ODDS}
+HORIZONS = {"fighting": (1,), "fighting_start": (6,), "coup": (12,), "aftershock": (7,), "fires": (7,), "price": (3,), **EF.HORIZONS, **MF.HORIZONS}
+HORIZON_UNIT = {"fighting": "months", "fighting_start": "months", "coup": "months", "aftershock": "days", "fires": "days", "price": "months", **EF.HORIZON_UNIT, **MF.HORIZON_UNIT}
+BASES = {"fighting": ("last", "views"), "fighting_start": (), "coup": (), "aftershock": (), "fires": ("last",), "price": ("naive",), **EF.BASES, **MF.BASES}
+LABELS = {"fighting": "Deaths in fighting next month", "fighting_start": "Fighting starts within 6 months (chance)", "coup": "Coup attempt within 12 months (chance)",
           "aftershock": "Aftershock within 7 days (chance)", "fires": "Fires seen in the next 7 days"}
 VIOLENT = ("state", "nonstate", "onesided", "battle", "explosion", "civilians")
 _lock = threading.Lock()
@@ -193,11 +193,15 @@ def fighting_backtest(q: Q, names: dict[str, str], table: Callable) -> dict | No
     pairs = fighting_pairs(by, last)
     if not pairs:
         return None
+    extra = fighting_extra(q, by, last)
+    if extra and extra["keep"]:
+        _push(pairs, extra, extra["tested"])
     rg = _ranges(pairs)
     for p in pairs:
         lo, hi = rg[_band(p["lf"])]
         p["lo"], p["hi"] = max(0.0, math.expm1(p["lf"] + lo)), math.expm1(p["lf"] + hi)
     return {"label": LABELS["fighting"], "unit": "deaths", "decimals": 0, "months": 48,
+            **({"pressures": extra["about"]} if extra else {}),
             **table(pairs, HORIZONS["fighting"], ("last",), names)}
 
 
@@ -212,7 +216,11 @@ def fighting_now(q: Q) -> list[dict]:
     by, last = monthly_deaths(q)
     if last is None:
         return []
-    rg = _ranges(fighting_pairs(by, last))
+    pairs = fighting_pairs(by, last)
+    extra = fighting_extra(q, by, last)
+    if extra and extra["keep"]:
+        _push(pairs, extra, extra["tested"])
+    rg = _ranges(pairs)
     views = views_for(q)
     out = []
     for e, s in by.items():
@@ -221,6 +229,9 @@ def fighting_now(q: Q) -> list[dict]:
         f = fighting_point(s, last)
         if f is None:
             continue
+        add = []
+        if extra and extra["keep"]:
+            f, add = _pressure_parts(extra, e, last, f)
         lo, hi = rg[_band(f)]
         year = [s.get(k, 0) for k in range(last - 11, last + 1)]
         v = views.get((e, ym(last + 1)))
@@ -236,6 +247,12 @@ def fighting_now(q: Q) -> list[dict]:
             {"k": "prev", "label": "Deaths the month before", "show": _fmt(prev), "z": round(math.log1p(prev), 5), "s": W_PREV},
             {"k": "year", "label": "Usual level (last 12 months)", "show": _fmt(math.expm1(sum(lv) / len(lv))),
              "z": round(sum(lv) / len(lv), 5), "s": W_YEAR}]}
+        if add:
+            ins["b"] = round(extra["final"][0], 5)
+            ins["parts"] += add
+            high = [p for p in add if p["z"] >= 1.5]
+            why.insert(3, "Pressures high now: " + ", ".join(f"{p['label'].lower()} ({p['show']})" for p in high) if high
+                       else "No pressure in the model is high now")
         out.append({"family": "fighting", "measure": "deaths", "e": e, "h": 1, "o": ym(last), "t": ym(last + 1), "inputs": ins,
                     "f": round(math.expm1(f), 1), "lo": round(max(0.0, math.expm1(f + lo)), 1), "hi": round(math.expm1(f + hi), 1),
                     "scale": max(sum(year[-3:]) / 3, 10.0), "base": {"last": s[last], **({"views": v} if v is not None else {})},
@@ -387,6 +404,207 @@ def coup_actuals(q: Q, rs: list[dict], today: date | None = None) -> dict:
         if hit:
             out[(r["entity"], r["target"])] = 1
         elif today >= t + timedelta(days=COUP_LAG_DAYS):
+            out[(r["entity"], r["target"])] = 0
+    return out
+
+
+# ============================================================================= pressures as inputs (pressures.py)
+# The fighting forecast above uses only the country's own past. Pressures (drought, prices, fighting next door...)
+# join it as a correction on the log scale, each kept only if it makes the forecast better on months it was not
+# fitted on (Settings > Forecasts: pressures_in_forecast = better / all / none).
+TEST_MONTHS = 48
+MIN_GAIN = 0.002  # a pressure must cut the mean miss (log scale) by this share to be added
+_extra: dict[tuple, tuple[dict, dict]] = {}
+
+
+def _panel(q: Q) -> dict:
+    from worldmodel_api import pressures as PR
+    try:
+        from worldmodel_api.core import _build_id
+        build = _build_id()
+    except Exception:  # noqa: BLE001 - outside the server (tests, the build) the panel is made afresh
+        build = ""
+    return PR.panel(q, build)
+
+
+def _mae(R: np.ndarray, X: np.ndarray, fit: tuple[float, list[float]] | None) -> float:
+    if fit is None:
+        return float(np.abs(R).mean())
+    b, w = fit
+    return float(np.abs(R - b - X @ np.asarray(w)).mean())
+
+
+def _fit(R: np.ndarray, X: np.ndarray) -> tuple[float, list[float]] | None:
+    from worldmodel_api import pressures as PR
+    return PR.fit_residual([(list(x), float(r)) for x, r in zip(X, R)])
+
+
+def fighting_extra(q: Q, by: dict[str, dict[int, float]], last: int) -> dict | None:
+    """Which pressures join the fighting forecast, with their weights: chosen one at a time on the 48 months
+    before the test months, then kept only if the test months (the last 48) go better with them than without."""
+    st = local.load_settings()
+    mode = st.get("pressures_in_forecast", "better")
+    if not st.get("pressures_on", True) or mode == "none":
+        return None
+    pn = _panel(q)
+    ids = list(pn["score"])
+    if not ids:
+        return None
+    key = (last, mode, tuple(ids))
+    hit = _extra.get(key)
+    if hit is not None and hit[0] is pn:  # the same panel (one warehouse build): no need to choose again
+        return hit[1]
+    from worldmodel_api import pressures as PR
+    O, R, X, E = [], [], [], []
+    first = max(PR.FIRST_K + 12, min((min(s) for s in by.values() if s), default=last) + 12)
+    for e, s in by.items():
+        for o in range(first, last):
+            f = fighting_point(s, o)
+            a = s.get(o + 1)
+            if f is None or a is None or (s[o] == 0 and a == 0 and s.get(o - 1, 0) == 0):
+                continue
+            O.append(o)
+            E.append(e)
+            R.append(math.log1p(a) - f)
+            X.append(PR.inputs_for(pn, e, o, ids))
+    if len(R) < 300:
+        return None
+    O, R, X = np.asarray(O), np.asarray(R), np.asarray(X, dtype=float)
+    t0, v0 = last - TEST_MONTHS, last - 2 * TEST_MONTHS
+    tr_v, va, tr_t, te = O < v0, (O >= v0) & (O < t0), O < t0, O >= t0
+    if mode == "all":
+        keep = list(range(len(ids)))
+    else:
+        keep = []
+        best = _mae(R[va], X[va][:, []], _fit(R[tr_v], X[tr_v][:, []])) if tr_v.sum() >= 100 else float("inf")
+        while tr_v.sum() >= 100 and va.sum() >= 50:
+            tries = []
+            for j in range(len(ids)):
+                if j in keep:
+                    continue
+                cols = [*keep, j]
+                m = _fit(R[tr_v], X[tr_v][:, cols])
+                if m and m[1][-1] > 0:  # a pressure that lowers fighting is left to the check page
+                    tries.append((_mae(R[va], X[va][:, cols], m), j))
+            if not tries:
+                break
+            mae, j = min(tries)
+            if mae > best * (1 - MIN_GAIN):
+                break
+            keep.append(j)
+            best = mae
+    tested = _fit(R[tr_t], X[tr_t][:, keep]) if keep and tr_t.sum() >= 100 else None
+    plain = float(np.abs(R[te]).mean()) if te.any() else None
+    withp = _mae(R[te], X[te][:, keep], tested) if tested and te.any() else None
+    if mode == "better" and (withp is None or plain is None or withp >= plain):
+        keep, tested = [], None
+    final = _fit(R, X[:, keep]) if keep else None
+    names = [ids[j] for j in keep]
+    about = {"mode": mode, "kept": [{"id": pid, "label": PR.P.BY_ID[pid]["label"], "weight": round(w, 4), "research": PR.P.research_key(pid)}
+                                    for pid, w in zip(names, final[1] if final else [])],
+             "tried": ids, "miss_without": round(plain, 4) if plain is not None else None,
+             "miss_with": round(withp, 4) if withp is not None and names else None, "test_months": TEST_MONTHS}
+    got = {"keep": names, "tested": tested, "final": final, "pn": pn, "about": about} if names else {"keep": [], "about": about}
+    with _lock:
+        _extra.clear()
+        _extra[key] = (pn, got)
+    return got
+
+
+def _push(pairs: list[dict], extra: dict, fit: tuple[float, list[float]] | None) -> None:
+    """Move back-test pairs by the pressures' correction (fitted before the test months, so nothing peeks)."""
+    if not fit:
+        return
+    from worldmodel_api import pressures as PR
+    b, w = fit
+    for p in pairs:
+        x = PR.inputs_for(extra["pn"], p["e"], mk(p["o"]), extra["keep"])
+        p["lf"] = max(0.0, p["lf"] + b + sum(wi * xi for wi, xi in zip(w, x)))
+        p["f"] = math.expm1(p["lf"])
+
+
+def _pressure_parts(extra: dict, e: str, o: int, f: float) -> tuple[float, list[dict]]:
+    from worldmodel_api import pressures as PR
+    b, w = extra["final"]
+    x = PR.inputs_for(extra["pn"], e, o, extra["keep"])
+    parts = [{"k": pid, "label": PR.P.BY_ID[pid]["label"], "show": PR.show(pid, extra["pn"], e, o), "z": round(xi, 5), "s": round(wi, 5)}
+             for pid, xi, wi in zip(extra["keep"], x, w)]
+    return max(0.0, f + b + sum(wi * xi for wi, xi in zip(w, x))), parts
+
+
+# ----------------------------------------------------------------------------- fighting starts
+START_SHOW = 0.02  # chances below this are not saved
+
+
+def _start_data(q: Q):
+    from worldmodel_api import pressures as PR
+    st = local.load_settings()
+    if not st.get("pressures_on", True):
+        return None, None
+    pn = _panel(q)
+    if not pn["deaths"]:
+        return None, None
+    return PR, pn
+
+
+def fighting_start_backtest(q: Q, names: dict[str, str], table: Callable, months: int = TEST_MONTHS) -> dict | None:
+    PR, pn = _start_data(q)
+    if pn is None:
+        return None
+    last = pn["last"] - PR.LOOK  # the newest month whose six months after are all in
+    rows = PR.start_rows(pn, PR.FIRST_K, last)
+    pairs = []
+    for o in range(last - months + 1, last + 1, 6):  # refitted every six months on what was known then
+        m = EF.policy_fit([(x, y) for _e, k, x, y in rows if k + PR.LOOK < o])
+        if not m:
+            continue
+        for e, k, x, y in rows:
+            if o <= k < o + 6:
+                pairs.append({"e": e, "h": 6, "o": ym(k), "t": ym(k + PR.LOOK), "a": y, "base": m["base"], "p": EF.policy_p(m, x)})
+    if not pairs:
+        return None
+    return {"label": LABELS["fighting_start"], "unit": "chance", "months": months,
+            **table(pairs, HORIZONS["fighting_start"], (), names, odds=True)}
+
+
+def fighting_start_now(q: Q) -> list[dict]:
+    PR, pn = _start_data(q)
+    if pn is None:
+        return []
+    last = pn["last"]
+    m = EF.policy_fit([(x, y) for _e, _k, x, y in PR.start_rows(pn, PR.FIRST_K, last - PR.LOOK)])
+    if not m:
+        return []
+    out = []
+    for e, k, x, _y in PR.start_rows(pn, last, last, with_outcome=False):
+        p = EF.policy_p(m, x)
+        if p < START_SHOW:
+            continue
+        shown = [str(int(x[0])), PR.show("next_door", pn, e, k), PR.show("staple_prices", pn, e, k), PR.show("drought", pn, e, k),
+                 f"US${_fmt(math.exp(x[4]))}", f"{x[5]:.0f}%", f"{x[6]:.0f}%", "yes" if x[7] else "no"]
+        high = [PR.P.BY_ID[pid]["label"].lower() for pid, v in PR.scores_at(pn, e, k).items() if v >= PR.P.HIGH]
+        why = [f"Fewer than 10 deaths in fighting in the 12 months to {ym(k)}",
+               "Pressures high now: " + (", ".join(high) if high else "none"),
+               f"Income per person about US${_fmt(math.exp(x[4]))}",
+               "Fought in the last 10 years" if x[7] else "No fighting of 25 or more deaths in a year in the last 10 years",
+               f"Base rate {100 * m['base']:.1f}% of quiet country-months since {PR.P.FROM_YEAR}"]
+        out.append({"family": "fighting_start", "measure": "start_6m", "e": e, "h": 6, "o": ym(k), "t": ym(k + PR.LOOK),
+                    "f": round(p, 4), "scale": 1.0, "base": {"rate": m["base"]}, "why": why,
+                    "inputs": EF.policy_inputs(m, x, [(k_, label, sh) for (k_, label, _r), sh in zip(PR.START_ABOUT, shown)])})
+    return out
+
+
+def fighting_start_actuals(q: Q, rs: list[dict]) -> dict:
+    """1 once 25 deaths are counted in the six months; 0 once all six months are in without."""
+    by, last = monthly_deaths(q)
+    out = {}
+    for r in rs:
+        o, t = mk(r["origin"]), mk(r["target"])
+        s = by.get(r["entity"], {})
+        got = sum(s.get(k, 0.0) for k in range(o + 1, t + 1))
+        if got >= 25:
+            out[(r["entity"], r["target"])] = 1
+        elif last is not None and last >= t:
             out[(r["entity"], r["target"])] = 0
     return out
 
@@ -919,7 +1137,7 @@ def price_about(q: Q, m: str) -> dict:
 def now_rows(q: Q) -> list[dict]:
     """The forecasts made at each new build (fires and aftershocks are made by daily() instead)."""
     rows = []
-    for fn in (fighting_now, coup_now, price_now):
+    for fn in (fighting_now, fighting_start_now, coup_now, price_now):
         try:
             rows += fn(q)
         except Exception as exc:  # noqa: BLE001 - one model failing leaves the others
@@ -936,6 +1154,8 @@ def actuals(q: Q, family: str, m: str, rs: list[dict]) -> dict:
         return fighting_actuals(q)
     if family == "coup":
         return coup_actuals(q, rs)
+    if family == "fighting_start":
+        return fighting_start_actuals(q, rs)
     if family == "aftershock":
         return aftershock_actuals(rs)
     if family == "fires":
@@ -954,6 +1174,8 @@ def about(q: Q, family: str, m: str) -> dict:
         return {"label": LABELS["fighting"], "unit": "deaths", "decimals": 0}
     if family == "coup":
         return {"label": LABELS["coup"], "unit": "chance"}
+    if family == "fighting_start":
+        return {"label": LABELS["fighting_start"], "unit": "chance"}
     if family == "aftershock":
         return {"label": f"Aftershock of {at_least_of(m):g} or more within 7 days (chance)", "unit": "chance"}
     if family == "fires":
@@ -970,6 +1192,8 @@ def backtest(q: Q, family: str, names: dict[str, str], table: Callable):
         return fighting_backtest(q, names, table)
     if family == "coup":
         return coup_backtest(q, names, table)
+    if family == "fighting_start":
+        return fighting_start_backtest(q, names, table)
     if family == "aftershock":
         return aftershock_backtest(q, names, table)
     if family == "fires":

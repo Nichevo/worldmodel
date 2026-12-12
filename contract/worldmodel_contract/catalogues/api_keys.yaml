@@ -140,6 +140,20 @@
   limits: Free tier about 500 calls a day and 100,000 records per call; bulk files need a subscription.
   status: optional, not used yet
 
+- source: era5_drought
+  name: Copernicus Climate Data Store API (CDS account)
+  env: [CDS_API_KEY]
+  needs_key: true
+  signup: https://cds.climate.copernicus.eu/
+  how: Register a free account on the Climate Data Store, then copy the Personal Access Token from your profile page. On
+    each of the two datasets (Monthly drought indices from 1940 to present derived from ERA5 reanalysis, and ERA5 monthly
+    averaged data on single levels), open the Download tab once and accept the CC BY licence at the bottom.
+  unlocks: Drought (SPEI over 3 and 12 months, on farmland and all land) and heat (temperature against usual) for every
+    country and month from 1989, for Wars > What comes before fighting and the fighting forecast. Without it, drought
+    comes from SPEIbase files saved by hand (to December 2024) and heat is left out.
+  limits: Free; requests wait in a queue on the CDS. A refresh asks for up to 8 years, so the first fill takes a few refreshes.
+  status: active
+
 - source: acled
   name: ACLED API (myACLED account)
   env: [ACLED_EMAIL, ACLED_PASSWORD]

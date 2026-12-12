@@ -1,0 +1,691 @@
+# Research notes: the studies behind a forecast input, a pressure, a condition or a page, and what
+# they found, so a "Research" link can sit beside any of them.
+#
+# studies: keyed by id
+#   who       authors as cited (first author and others)
+#   year      year published
+#   title     the paper's title
+#   where     journal or publisher
+#   kind      paper | working paper | meta-analysis | book | report | dataset | expert assessment
+#   url       where to read it, a free copy first where one is known
+#   doi       the DOI, if it has one
+#   free      true when the url is free to read
+#   finding   one plain line: what it found
+#   numbers   optional: the key effect in numbers
+#   covers    places and years it studied
+#   caveat    optional: what to bear in mind
+#   updated   the date this entry was last checked by hand
+#
+# claims: keyed by a place key (dotted: forecast.<family>.<input>, pressure.<id>, condition.<id>,
+# page.<route>.<part>, indicator.<id>, story.<id>, layer.<id>, term.<glossary id>)
+#   claim     the claim in one plain sentence
+#   facts     2 to 4 plain bullets
+#   studies   [{id, says: supports | mixed | against, note}]
+#   ours      optional: a key the API fills with the app's own result (research_ours in the API)
+#   also      optional: more place keys this same claim stands at
+
+studies:
+  mach2019:
+    who: Mach, K. J. and others
+    year: 2019
+    title: Climate as a risk factor for armed conflict
+    where: Nature 571, 193-197
+    kind: expert assessment
+    url: https://eprints.lancs.ac.uk/id/eprint/134710
+    doi: 10.1038/s41586-019-1300-6
+    free: true
+    finding: Eleven experts agreed that climate has affected organised armed conflict within countries, but far less than poverty, weak states and unequal groups.
+    numbers: 3% to 20% of conflict risk over the last century put down to climate
+    covers: The world, the last century
+    caveat: A judgement of experts, not a new data analysis.
+    updated: 2026-12-12
+  vonuexkull2016:
+    who: von Uexkull, N., Croicu, M., Fjelde, H. and Buhaug, H.
+    year: 2016
+    title: Civil conflict sensitivity to growing-season drought
+    where: PNAS 113 (44), 12391-12396
+    kind: paper
+    url: https://www.pnas.org/doi/10.1073/pnas.1607542113
+    doi: 10.1073/pnas.1607542113
+    free: true
+    finding: Drought in the growing season made lasting fighting more likely for groups that depend on farming and are shut out of power, in very poor countries.
+    covers: Africa and Asia, 1989-2014
+    caveat: No clear effect for groups that are included in power or do not farm.
+    updated: 2026-12-12
+  harari2018:
+    who: Harari, M. and La Ferrara, E.
+    year: 2018
+    title: "Conflict, climate, and cells: a disaggregated analysis"
+    where: Review of Economics and Statistics 100 (4), 594-608
+    kind: paper
+    url: https://doi.org/10.1162/rest_a_00730
+    doi: 10.1162/rest_a_00730
+    free: false
+    finding: In Africa, drought (SPEI) in a place's growing season raised fighting there and in neighbouring places, and the effect lasted.
+    covers: Africa in 1 degree squares, 1997-2011
+    updated: 2026-12-12
+  hsiang2013:
+    who: Hsiang, S. M., Burke, M. and Miguel, E.
+    year: 2013
+    title: Quantifying the influence of climate on human conflict
+    where: Science 341 (6151)
+    kind: meta-analysis
+    url: https://www.science.org/doi/10.1126/science.1235367
+    doi: 10.1126/science.1235367
+    free: false
+    finding: Pooling 60 studies, hotter weather and more extreme rainfall went with more conflict between groups.
+    numbers: about 14% more intergroup conflict for each standard deviation towards hotter or more extreme rain
+    covers: Many places and periods, 10,000 BCE to the present
+    caveat: Disputed; see Buhaug and others (2014).
+    updated: 2026-12-12
+  buhaug2014:
+    who: Buhaug, H. and others
+    year: 2014
+    title: "One effect to rule them all? A comment on climate and conflict"
+    where: Climatic Change 127, 391-397
+    kind: paper
+    url: https://link.springer.com/article/10.1007/s10584-014-1266-1
+    doi: 10.1007/s10584-014-1266-1
+    free: true
+    finding: Argued that pooling very different studies overstated a single climate effect on conflict; the link varies by place and kind of conflict.
+    updated: 2026-12-12
+  burke2009:
+    who: Burke, M. B. and others
+    year: 2009
+    title: Warming increases the risk of civil war in Africa
+    where: PNAS 106 (49), 20670-20674
+    kind: paper
+    url: https://www.pnas.org/doi/10.1073/pnas.0907998106
+    doi: 10.1073/pnas.0907998106
+    free: true
+    finding: Hotter years went with more civil war in Africa.
+    numbers: a 1 degree C warmer year went with about 4.5% more civil war (about half again on the base rate)
+    covers: Sub-Saharan Africa, 1981-2002
+    caveat: Disputed by Buhaug (2010), who found no robust link with other measures of war.
+    updated: 2026-12-12
+  buhaug2010:
+    who: Buhaug, H.
+    year: 2010
+    title: Climate not to blame for African civil wars
+    where: PNAS 107 (38), 16477-16482
+    kind: paper
+    url: https://www.pnas.org/doi/10.1073/pnas.1005739107
+    doi: 10.1073/pnas.1005739107
+    free: true
+    finding: With other ways of measuring civil war, warm or dry years did not explain African wars; politics and economics did.
+    covers: Sub-Saharan Africa, 1960-2002
+    updated: 2026-12-12
+  kelley2015:
+    who: Kelley, C. P. and others
+    year: 2015
+    title: Climate change in the Fertile Crescent and implications of the recent Syrian drought
+    where: PNAS 112 (11), 3241-3246
+    kind: paper
+    url: https://www.pnas.org/doi/10.1073/pnas.1421533112
+    doi: 10.1073/pnas.1421533112
+    free: true
+    finding: The 2006-2010 drought, the worst in the record, drove farm families to the cities and helped set the scene for the 2011 uprising.
+    covers: Syria, 2006-2011
+    caveat: Disputed by Selby and others (2017).
+    updated: 2026-12-12
+  selby2017:
+    who: Selby, J., Dahi, O. S., Fröhlich, C. and Hulme, M.
+    year: 2017
+    title: Climate change and the Syrian civil war revisited
+    where: Political Geography 60, 232-244
+    kind: paper
+    url: https://doi.org/10.1016/j.polgeo.2017.05.007
+    doi: 10.1016/j.polgeo.2017.05.007
+    free: false
+    finding: Found little sound evidence that the drought caused large moves to the cities or the uprising; policy and politics mattered more.
+    covers: Syria, 2006-2011
+    updated: 2026-12-12
+  nel2008:
+    who: Nel, P. and Righarts, M.
+    year: 2008
+    title: Natural disasters and the risk of violent civil conflict
+    where: International Studies Quarterly 52 (1), 159-185
+    kind: paper
+    url: https://doi.org/10.1111/j.1468-2478.2007.00495.x
+    doi: 10.1111/j.1468-2478.2007.00495.x
+    free: false
+    finding: Sudden disasters (floods, storms, quakes) raised the risk of violent civil conflict, most in poorer and more unequal countries.
+    covers: 187 countries, 1950-2000
+    updated: 2026-12-12
+  slettebak2012:
+    who: Slettebak, R. T.
+    year: 2012
+    title: "Don't blame the weather! Climate-related natural disasters and civil conflict"
+    where: Journal of Peace Research 49 (1), 163-176
+    kind: paper
+    url: https://doi.org/10.1177/0022343311425693
+    doi: 10.1177/0022343311425693
+    free: false
+    finding: Countries hit by weather disasters had, if anything, less civil conflict afterwards; people pull together.
+    covers: The world, 1950-2007
+    updated: 2026-12-12
+  miguel2004:
+    who: Miguel, E., Satyanath, S. and Sergenti, E.
+    year: 2004
+    title: "Economic shocks and civil conflict: an instrumental variables approach"
+    where: Journal of Political Economy 112 (4), 725-753
+    kind: paper
+    url: https://doi.org/10.1086/421174
+    doi: 10.1086/421174
+    free: false
+    finding: Falls in growth caused by poor rains made civil war much more likely in African countries.
+    numbers: a 5 point fall in growth raised the chance of civil war by about half
+    covers: 41 African countries, 1981-1999
+    caveat: Later work found the rain-growth-war link weaker with newer data.
+    updated: 2026-12-12
+  dube2013:
+    who: Dube, O. and Vargas, J. F.
+    year: 2013
+    title: "Commodity price shocks and civil conflict: evidence from Colombia"
+    where: Review of Economic Studies 80 (4), 1384-1421
+    kind: paper
+    url: https://doi.org/10.1093/restud/rdt009
+    doi: 10.1093/restud/rdt009
+    free: false
+    finding: Falls in coffee prices (which cut farm wages) raised violence in coffee areas; rises in oil prices (more to fight over) raised it in oil areas.
+    covers: Colombia's municipalities, 1988-2005
+    updated: 2026-12-12
+  bazzi2014:
+    who: Bazzi, S. and Blattman, C.
+    year: 2014
+    title: "Economic shocks and conflict: evidence from commodity prices"
+    where: "American Economic Journal: Macroeconomics 6 (4), 1-38"
+    kind: paper
+    url: https://doi.org/10.1257/mac.6.4.1
+    doi: 10.1257/mac.6.4.1
+    free: false
+    finding: Swings in the prices of what a country exports did not make new wars start; higher prices made fighting already going on a little shorter and less deadly.
+    covers: The world, 1957-2007
+    updated: 2026-12-12
+  bellemare2015:
+    who: Bellemare, M. F.
+    year: 2015
+    title: Rising food prices, food price volatility, and social unrest
+    where: American Journal of Agricultural Economics 97 (1), 1-21
+    kind: paper
+    url: https://doi.org/10.1093/ajae/aau038
+    doi: 10.1093/ajae/aau038
+    free: false
+    finding: Months with higher world food prices had more food riots and unrest around the world.
+    covers: The world, 1990-2011
+    caveat: Unrest is not armed fighting; the link to war is less direct.
+    updated: 2026-12-12
+  hendrix2015:
+    who: Hendrix, C. S. and Haggard, S.
+    year: 2015
+    title: Global food prices, regime type, and urban unrest in the developing world
+    where: Journal of Peace Research 52 (2), 143-157
+    kind: paper
+    url: https://doi.org/10.1177/0022343314561599
+    doi: 10.1177/0022343314561599
+    free: false
+    finding: Spikes in world food prices went with more urban protest and riots, more so in democracies and mixed regimes.
+    covers: 55 cities in Africa and Asia, 1961-2010
+    updated: 2026-12-12
+  weinberg2015:
+    who: Weinberg, J. and Bakker, R.
+    year: 2015
+    title: "Let them eat cake: food prices, domestic policy and social unrest"
+    where: Conflict Management and Peace Science 32 (3), 309-326
+    kind: paper
+    url: https://doi.org/10.1177/0738894214532411
+    doi: 10.1177/0738894214532411
+    free: false
+    finding: Rises in domestic food prices went with more unrest, and governments that shielded people from them saw less.
+    covers: Many countries, 2007-2010
+    updated: 2026-12-12
+  urdal2006:
+    who: Urdal, H.
+    year: 2006
+    title: "A clash of generations? Youth bulges and political violence"
+    where: International Studies Quarterly 50 (3), 607-629
+    kind: paper
+    url: https://doi.org/10.1111/j.1468-2478.2006.00416.x
+    doi: 10.1111/j.1468-2478.2006.00416.x
+    free: false
+    finding: Countries with many young adults had more armed conflict, terrorism and riots, more so when their economies were weak.
+    covers: The world, 1950-2000
+    updated: 2026-12-12
+  salehyan2006:
+    who: Salehyan, I. and Gleditsch, K. S.
+    year: 2006
+    title: Refugees and the spread of civil war
+    where: International Organization 60 (2), 335-366
+    kind: paper
+    url: https://doi.org/10.1017/S0020818306060103
+    doi: 10.1017/S0020818306060103
+    free: false
+    finding: Refugees arriving from neighbouring wars made civil war in the host country more likely, by bringing fighters, arms and ideas.
+    covers: The world, 1951-2001
+    updated: 2026-12-12
+  gleditsch2007:
+    who: Gleditsch, K. S.
+    year: 2007
+    title: Transnational dimensions of civil war
+    where: Journal of Peace Research 44 (3), 293-309
+    kind: paper
+    url: https://doi.org/10.1177/0022343307076637
+    doi: 10.1177/0022343307076637
+    free: false
+    finding: A civil war next door made one more likely at home; ties across the border (shared groups, trade) shaped how much.
+    covers: The world, 1950-2001
+    updated: 2026-12-12
+  cederman2013:
+    who: Cederman, L.-E., Gleditsch, K. S. and Hug, S.
+    year: 2013
+    title: Elections and ethnic civil war
+    where: Comparative Political Studies 46 (3), 387-417
+    kind: paper
+    url: https://doi.org/10.1177/0010414012453697
+    doi: 10.1177/0010414012453697
+    free: false
+    finding: Ethnic civil war was more likely just after competitive elections, above all the first ones after a change of regime.
+    covers: The world, 1960-2005
+    updated: 2026-12-12
+  roessler2011:
+    who: Roessler, P.
+    year: 2011
+    title: "The enemy within: personal rule, coups, and civil war in Africa"
+    where: World Politics 63 (2), 300-346
+    kind: paper
+    url: https://doi.org/10.1017/S0043887111000049
+    doi: 10.1017/S0043887111000049
+    free: false
+    finding: Rulers who purge rivals to guard against coups push those groups out of power, which makes civil war more likely later.
+    covers: Sub-Saharan Africa, 1960-2004
+    updated: 2026-12-12
+  powell2011:
+    who: Powell, J. M. and Thyne, C. L.
+    year: 2011
+    title: "Global instances of coups from 1950 to 2010: a new dataset"
+    where: Journal of Peace Research 48 (2), 249-259
+    kind: dataset
+    url: https://doi.org/10.1177/0022343310397436
+    doi: 10.1177/0022343310397436
+    free: false
+    finding: The list of coup attempts the app uses; a recent coup is the best sign of another.
+    covers: The world, 1950 onwards
+    updated: 2026-12-12
+  fearon2003:
+    who: Fearon, J. D. and Laitin, D. D.
+    year: 2003
+    title: Ethnicity, insurgency, and civil war
+    where: American Political Science Review 97 (1), 75-90
+    kind: paper
+    url: https://doi.org/10.1017/S0003055403000534
+    doi: 10.1017/S0003055403000534
+    free: false
+    finding: Poverty, weak states, big populations and rough land made civil wars start more often; how mixed a country's peoples were did not, once those were counted.
+    covers: The world, 1945-1999
+    updated: 2026-12-12
+  cederman2010:
+    who: Cederman, L.-E., Wimmer, A. and Min, B.
+    year: 2010
+    title: Why do ethnic groups rebel? New data and analysis
+    where: World Politics 62 (1), 87-119
+    kind: paper
+    url: https://doi.org/10.1017/S0043887109990219
+    doi: 10.1017/S0043887109990219
+    free: false
+    finding: Groups shut out of power, especially those that lost it recently, rebelled far more often (the Ethnic Power Relations data).
+    covers: The world, 1946-2005
+    updated: 2026-12-12
+  hegre2001:
+    who: Hegre, H., Ellingsen, T., Gates, S. and Gleditsch, N. P.
+    year: 2001
+    title: "Toward a democratic civil peace? Democracy, political change, and civil war, 1816-1992"
+    where: American Political Science Review 95 (1), 33-48
+    kind: paper
+    url: https://doi.org/10.1017/S0003055401000119
+    doi: 10.1017/S0003055401000119
+    free: false
+    finding: Half-way regimes (neither full democracies nor firm autocracies) had the most civil war, especially just after a change.
+    covers: The world, 1816-1992
+    updated: 2026-12-12
+  hegre2019:
+    who: Hegre, H. and others
+    year: 2019
+    title: "ViEWS: a political violence early-warning system"
+    where: Journal of Peace Research 56 (2), 155-174
+    kind: paper
+    url: https://doi.org/10.1177/0022343319823860
+    doi: 10.1177/0022343319823860
+    free: true
+    finding: Recent violence in a place is by far the strongest sign of violence next month; other factors add a little on top.
+    covers: Africa, months from 1990
+    updated: 2026-12-12
+
+  estrella1998:
+    who: Estrella, A. and Mishkin, F. S.
+    year: 1998
+    title: "Predicting U.S. recessions: financial variables as leading indicators"
+    where: Review of Economics and Statistics 80 (1), 45-61
+    kind: paper
+    url: https://doi.org/10.1162/003465398557320
+    doi: 10.1162/003465398557320
+    free: false
+    finding: Interest rates and the yield curve warn of US recessions two to six quarters ahead better than most other leading figures.
+    covers: United States, quarters 1959-1995
+    caveat: One country; how well it carries to others varies.
+    updated: 2026-12-12
+  londregan1990:
+    who: Londregan, J. B. and Poole, K. T.
+    year: 1990
+    title: "Poverty, the coup trap, and the seizure of executive power"
+    where: World Politics 42 (2), 151-183
+    kind: paper
+    url: https://doi.org/10.2307/2010462
+    doi: 10.2307/2010462
+    free: false
+    finding: A country that has had a coup is much more likely to have another, and poorer countries have more of them; growth lowers the risk a little.
+    covers: 121 countries, 1950-1982
+    updated: 2026-12-12
+  powell2012:
+    who: Powell, J.
+    year: 2012
+    title: "Determinants of the attempting and outcome of coups d'etat"
+    where: Journal of Conflict Resolution 56 (6), 1017-1040
+    kind: paper
+    url: https://doi.org/10.1177/0022002712445732
+    doi: 10.1177/0022002712445732
+    free: false
+    finding: Past coups, low income and slow growth go with more coup attempts; how the army is treated matters too.
+    covers: Countries worldwide, 1961-2000
+    updated: 2026-12-12
+  reasenberg1989:
+    who: Reasenberg, P. A. and Jones, L. M.
+    year: 1989
+    title: "Earthquake hazard after a mainshock in California"
+    where: Science 243 (4895), 1173-1176
+    kind: paper
+    url: https://doi.org/10.1126/science.243.4895.1173
+    doi: 10.1126/science.243.4895.1173
+    free: false
+    finding: After a big quake the chance of another strong one nearby is raised for weeks to months, falling off with time.
+    covers: California sequences
+    updated: 2026-12-12
+  easterly1993:
+    who: Easterly, W., Kremer, M., Pritchett, L. and Summers, L. H.
+    year: 1993
+    title: "Good policy or good luck? Country growth performance and temporary shocks"
+    where: Journal of Monetary Economics 32 (3), 459-483
+    kind: paper
+    url: https://doi.org/10.1016/0304-3932(93)90026-C
+    doi: 10.1016/0304-3932(93)90026-C
+    free: false
+    finding: A country's growth in one decade says little about the next; world shocks such as terms of trade explain much of the change.
+    covers: Countries worldwide, 1960-1988
+    updated: 2026-12-12
+
+claims:
+  pressure.drought:
+    claim: Drought adds to the risk of fighting where many people farm and some groups are shut out of power, and adds little elsewhere.
+    facts:
+      - Dry growing seasons cut harvests and farm incomes, so joining an armed group costs less.
+      - The effect is clearest for lasting fighting by groups already in conflict with the state.
+      - Experts put climate's whole share of conflict risk at roughly 3% to 20%.
+    studies:
+      - {id: vonuexkull2016, says: supports}
+      - {id: harari2018, says: supports}
+      - {id: mach2019, says: supports, note: Small share next to poverty and weak states}
+      - {id: kelley2015, says: supports, note: "Syria, 2006-2010"}
+      - {id: selby2017, says: against, note: "Syria, 2006-2010"}
+    ours: pressure.drought
+    also: [forecast.fighting.drought, forecast.fighting_start.drought]
+  pressure.heat:
+    claim: Hotter than usual months and years go with more conflict in some studies, but the link is disputed.
+    facts:
+      - Heat can hurt harvests and tempers alike.
+      - The pooled estimate is about 14% more group conflict for each step of unusual heat or rain.
+      - Other studies find no robust link once politics and economics are counted.
+    studies:
+      - {id: burke2009, says: supports}
+      - {id: hsiang2013, says: supports}
+      - {id: buhaug2010, says: against}
+      - {id: buhaug2014, says: mixed}
+    ours: pressure.heat
+    also: [forecast.fighting.heat, forecast.fighting_start.heat]
+  pressure.floods:
+    claim: Sudden disasters sometimes raise the risk of fighting in poor and unequal countries, and sometimes bring people together instead.
+    facts:
+      - Disasters strain the state and can leave groups fighting over help.
+      - Other work finds less conflict after weather disasters.
+    studies:
+      - {id: nel2008, says: supports}
+      - {id: slettebak2012, says: against}
+    ours: pressure.floods
+    also: [forecast.fighting.floods, forecast.fighting_start.floods, pressure.quakes, forecast.fighting.quakes]
+  pressure.staple_prices:
+    claim: Sharp rises in local food prices go with more unrest, and can feed into fighting where hunger is already high.
+    facts:
+      - Food takes a large share of spending in poor countries, so price jumps hit hard and fast.
+      - Studies find the clearest link with protests and riots, less with armed conflict.
+    studies:
+      - {id: bellemare2015, says: supports}
+      - {id: weinberg2015, says: supports}
+      - {id: hendrix2015, says: supports}
+    ours: pressure.staple_prices
+    also: [forecast.fighting.staple_prices, forecast.fighting_start.staple_prices]
+  pressure.food_index:
+    claim: World food price spikes go with more food riots and urban unrest across poorer countries.
+    facts:
+      - The 2007-08 and 2010-11 spikes came with protests in dozens of countries, including the Arab Spring.
+      - The link is with unrest more than with war.
+    studies:
+      - {id: bellemare2015, says: supports}
+      - {id: hendrix2015, says: supports}
+    ours: pressure.food_index
+    also: [forecast.fighting.food_index, forecast.fighting_start.food_index]
+  pressure.fuel:
+    claim: Fuel price jumps, often from cuts to subsidies, are a common spark for protests; their link to armed fighting is weak.
+    facts:
+      - Fuel feeds into food and transport prices.
+      - The studies are about unrest in general, so treat this as a weak sign for fighting.
+    studies:
+      - {id: weinberg2015, says: mixed, note: About food, but the same pass-through of prices}
+    ours: pressure.fuel
+    also: [forecast.fighting.fuel, forecast.fighting_start.fuel]
+  pressure.export_prices:
+    claim: A fall in what a country earns from its exports can raise violence where it cuts wages, but it rarely starts new wars on its own.
+    facts:
+      - Falls in labour-heavy crops (coffee) cut wages and raised violence in Colombia.
+      - Rises in oil and minerals can raise fighting over who gets them.
+      - Across countries, price swings did not make new wars start.
+    studies:
+      - {id: dube2013, says: supports}
+      - {id: bazzi2014, says: against, note: For new wars starting}
+    ours: pressure.export_prices
+    also: [forecast.fighting.export_prices, forecast.fighting_start.export_prices]
+  pressure.recession:
+    claim: Sharp falls in growth make civil war more likely in poor countries.
+    facts:
+      - When incomes fall, joining an armed group pays better and the state collects less.
+      - The best-known study used rainfall to pick out falls in growth not caused by fighting.
+    studies:
+      - {id: miguel2004, says: supports}
+      - {id: fearon2003, says: supports, note: Poverty itself, more than any one year's growth}
+    ours: pressure.recession
+    also: [forecast.fighting.recession, forecast.fighting_start.recession]
+  pressure.inflation_fx:
+    claim: Fast price rises and a falling currency strain households and the state; the evidence ties them to unrest more than to fighting.
+    facts:
+      - A currency collapse makes imported food and fuel dearer at once.
+      - Few studies test inflation and war directly, so read this as a weak sign.
+    studies:
+      - {id: weinberg2015, says: mixed}
+    ours: pressure.inflation_fx
+    also: [forecast.fighting.inflation_fx, forecast.fighting_start.inflation_fx]
+  pressure.youth_jobless:
+    claim: Many young adults without work go with more political violence.
+    facts:
+      - The link is strongest when large young generations meet weak economies.
+    studies:
+      - {id: urdal2006, says: supports}
+    ours: pressure.youth_jobless
+    also: [forecast.fighting.youth_jobless, forecast.fighting_start.youth_jobless]
+  pressure.refugees:
+    claim: Refugees arriving from a war next door make fighting in the host country more likely.
+    facts:
+      - Most refugees never fight, but camps can shelter armed groups and bring in arms.
+    studies:
+      - {id: salehyan2006, says: supports}
+    ours: pressure.refugees
+    also: [forecast.fighting.refugees, forecast.fighting_start.refugees]
+  pressure.next_door:
+    claim: Fighting next door makes fighting at home more likely.
+    facts:
+      - Fighters, arms and refugees cross borders, and shared groups take sides.
+    studies:
+      - {id: gleditsch2007, says: supports}
+      - {id: salehyan2006, says: supports}
+    ours: pressure.next_door
+    also: [forecast.fighting.next_door, forecast.fighting_start.next_door]
+  pressure.elections:
+    claim: Fighting is more likely just after competitive elections, above all the first ones after a change of regime.
+    facts:
+      - Losers may reject the result; winners may shut others out.
+    studies:
+      - {id: cederman2013, says: supports}
+    ours: pressure.elections
+    also: [forecast.fighting.elections, forecast.fighting_start.elections]
+  pressure.coups:
+    claim: Coups, and rulers' moves to guard against them, often come before wider fighting.
+    facts:
+      - A recent coup is the best sign of another.
+      - Purging rivals from power to prevent coups pushes them towards rebellion.
+    studies:
+      - {id: roessler2011, says: supports}
+      - {id: powell2011, says: supports, note: The list the app uses}
+    ours: pressure.coups
+    also: [forecast.fighting.coups, forecast.fighting_start.coups]
+  pressure.protests:
+    claim: Waves of protests and riots, and internet shutdowns, often come before fighting, but most protests never turn violent.
+    facts:
+      - Price spikes show up first in protests.
+      - Shutdowns are usually a government's answer to protest or fighting.
+    studies:
+      - {id: hendrix2015, says: supports}
+      - {id: bellemare2015, says: supports}
+    ours: pressure.protests
+    also: [forecast.fighting.protests, forecast.fighting_start.protests]
+  condition.farm_jobs:
+    claim: Weather and food shocks matter most where many people farm for a living.
+    facts:
+      - Farm families lose income straight away when rains fail.
+    studies:
+      - {id: vonuexkull2016, says: supports}
+      - {id: harari2018, says: supports}
+    ours: condition.farm_jobs
+  condition.excluded_groups:
+    claim: Groups shut out of power rebel far more often, and react more to shocks.
+    facts:
+      - Groups that lost power recently are the most likely to fight.
+    studies:
+      - {id: cederman2010, says: supports}
+      - {id: vonuexkull2016, says: supports}
+    ours: condition.excluded_groups
+  condition.income:
+    claim: Poor countries have far more civil war than rich ones.
+    facts:
+      - Low income is the most reliable sign of civil war in the studies.
+    studies:
+      - {id: fearon2003, says: supports}
+      - {id: mach2019, says: supports}
+    ours: condition.income
+  condition.youth_share:
+    claim: Young populations go with more political violence.
+    facts:
+      - The effect is larger when the economy is weak.
+    studies:
+      - {id: urdal2006, says: supports}
+    ours: condition.youth_share
+  condition.democracy:
+    claim: Half-way regimes have the most civil war; firm democracies the least.
+    facts:
+      - The risk is highest just after a change of regime.
+    studies:
+      - {id: hegre2001, says: supports}
+    ours: condition.democracy
+  condition.recent_fighting:
+    claim: Recent fighting is the strongest sign of fighting to come.
+    facts:
+      - Countries that have fought recently are far more likely to fight again.
+    studies:
+      - {id: hegre2019, says: supports}
+    ours: condition.recent_fighting
+  condition.tax_take:
+    claim: Weak states, which collect little in tax and reach little of their land, have more civil war.
+    facts:
+      - Tax take stands in for how far the state reaches.
+    studies:
+      - {id: fearon2003, says: supports}
+    ours: condition.tax_take
+  forecast.fighting.last:
+    claim: Last month's fighting is the best single guide to next month's.
+    facts:
+      - Wars rarely stop or start overnight, so the recent past carries most of the forecast.
+    studies:
+      - {id: hegre2019, says: supports}
+    also: [forecast.fighting.prev, forecast.fighting.year]
+  forecast.fighting_start.past:
+    claim: Countries that have fought before are more likely to fight again.
+    facts:
+      - The years after a war are the riskiest.
+    studies:
+      - {id: hegre2019, says: supports}
+      - {id: fearon2003, says: mixed, note: Poverty and weak states explain much of the repeat}
+  forecast.fighting_start.count:
+    claim: Pressures that come together matter more than any one alone.
+    facts:
+      - Drought, high prices and a weak economy at once leave less room to cope.
+    studies:
+      - {id: mach2019, says: supports}
+  forecast.coup.recent:
+    claim: A recent coup attempt is the strongest sign of another.
+    facts:
+      - Coups come in runs (the "coup trap"); the years just after one are the riskiest.
+    studies:
+      - {id: londregan1990, says: supports}
+      - {id: powell2012, says: supports}
+    also: [forecast.coup.past]
+  forecast.coup.income:
+    claim: Poorer countries and those with slow growth have more coup attempts.
+    facts:
+      - Income is among the most steady findings; growth adds less.
+    studies:
+      - {id: londregan1990, says: supports}
+      - {id: powell2012, says: supports}
+    also: [forecast.coup.growth]
+  forecast.quake.q3:
+    claim: A big quake raises the chance of another strong one nearby for months.
+    facts:
+      - Aftershocks fall off with time since the main shock, fast at first.
+    studies:
+      - {id: reasenberg1989, says: supports}
+    also: [forecast.quake.q12, forecast.quake.rate]
+  forecast.crisis.det:
+    claim: A country whose situation got worse lately is the likeliest to get worse again next month.
+    facts:
+      - Recent violence and recent warnings carry most of the signal a month ahead.
+    studies:
+      - {id: hegre2019, says: supports}
+    also: [forecast.crisis.det12, forecast.crisis.deaths, forecast.crisis.rise, forecast.crisis.alert, forecast.crisis.better]
+  forecast.recession.rate_chg:
+    claim: Rising interest rates and falling leading indicators warn of recessions ahead.
+    facts:
+      - Tighter money works on the economy with a lag of a year or more.
+    studies:
+      - {id: estrella1998, says: supports}
+    also: [forecast.recession.cli_gap, forecast.recession.cli_chg, forecast.recession.g_last]
+  forecast.downturn.g:
+    claim: Recent growth is only a rough guide to next year's, and world conditions matter as much.
+    facts:
+      - Growth in poorer countries swings a lot from year to year.
+    studies:
+      - {id: easterly1993, says: mixed}
+    also: [forecast.downturn.g1, forecast.downturn.usual, forecast.downturn.infl, forecast.downturn.world]

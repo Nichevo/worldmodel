@@ -98,6 +98,9 @@ export type Step =
   | { kind: "scores"; who: "crowd" | "pundits"; say: (d: ScoresData) => string }
   // A war tracker: ground held over time and equipment lost (seen against claimed).
   | { kind: "war"; war?: string; say: (d: WarData) => string }
+  // What comes before fighting (Wars tab): the league table, one country's strips, the count map, or the watch list.
+  | { kind: "pressures"; view: "check" | "country" | "map" | "watch"; entity?: string; measure?: string; where?: string; side?: "yes" | "no";
+      month?: string; pick?: string[]; say: (d: PressureStepData) => string }
   // One of the app's own views (sea ice circle, electricity map, largest cities), with a fixed sentence.
   | { kind: "view"; view: "seaice" | "electricity" | "cities" | "energyflow" | "landcompare"; entity?: string; with?: string[]; say: string }
   // Dated milestones typed into the story (drug approvals), along a line of years, with a fixed sentence.
@@ -132,6 +135,9 @@ export const STORY_GROUPS = [
   { id: "forecasts", name: "Forecasts" },
 ] as const;
 export type StoryGroup = (typeof STORY_GROUPS)[number]["id"];
+
+export type PressureStepData = { check?: import("@/lib/pressures").PressureCheck; country?: import("@/lib/pressures").PressureCountry;
+  map?: import("@/lib/pressures").PressureMap; watch?: import("@/lib/pressures").PressureWatch };
 
 export type Story = {
   id: string; title: string; blurb: string; colour: string; // a strong colour for the gallery card and headings

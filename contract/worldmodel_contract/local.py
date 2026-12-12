@@ -101,6 +101,14 @@ SETTINGS: dict[str, object] = {
     "trouble_backcast": True,        # Trouble ahead lines start years back with today's model run on past months, dotted (off: from the first real call)
     "trouble_news": True,            # list news and events around each change in a Trouble ahead forecast (off: only the model's inputs)
     "trouble_min_change": 3,         # smallest move in a chance, in percentage points, marked on Trouble ahead (deaths: a quarter)
+    "pressures_on": True,            # Wars > What comes before fighting, the country card and the checks (off: none of them, and no pressure inputs in forecasts)
+    "drought_fetch": True,           # drought indices (Copernicus ERA5 with a free key, else SPEIbase saved by hand): off leaves drought out everywhere
+    "heat_fetch": True,              # monthly temperature against usual (Copernicus ERA5, same key): off leaves heat out everywhere
+    "food_prices_fetch": True,       # WFP market prices of staples and fuel (HDX): off leaves local food and fuel prices out
+    "epr_fetch": True,               # Ethnic Power Relations (groups shut out of power): off leaves that condition out
+    "pressures_from": 1989,          # first year of drought and heat kept (each earlier year is about 40 MB)
+    "pressures_in_forecast": "better",  # better: only pressures that make the fighting forecast's back-test better; all; none (show only)
+    "research_links": True,          # "Research" links beside forecast inputs, pressures and conditions (off: none shown)
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)
     "map_hospital_beds": 200,        # the Hospitals map layer shows hospitals with at least this many beds
     "map_quake_min": 4.5,            # the Earthquakes map layer shows quakes of at least this magnitude (3 only around New Zealand)
@@ -504,7 +512,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"profile_tab": ("overview", "everything"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"profile_tab": ("overview", "everything"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -547,7 +555,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
           "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
-          "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20),
+          "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20), "pressures_from": (1989, 2020),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
           "acled_from_year": (1997, 2030), "ioda_from_year": (2020, 2030), "gfp_pages_per_refresh": (0, 145), "ai_temperature": (0, 2),

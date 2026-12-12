@@ -193,3 +193,4 @@ stories:
   - {id: ai-race, name: "The AI race", indicators: [ai_publications_per_million, ai_claude_use_per_capita_index, ai_use_enterprises]}
   - {id: ideas-inventions, name: "Ideas and inventions", indicators: [rd_spending_gdp, patents_per_million, researchers_per_million]}
   - {id: weight-drugs-health, name: "Weight, drugs and health", indicators: [obesity_adult, diabetes_adult, idf_diabetes_adults, obesity_death_rate, glp1_items_tirzepatide_eng, glp1_items_semaglutide_eng, glp1_items_older_eng, gallup_obesity_us, nhanes_obesity_us, gallup_diabetes_us, gallup_glp1_weight_us]}
+  - {id: what-comes-before-fighting, name: "What comes before fighting", indicators: []}

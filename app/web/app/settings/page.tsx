@@ -770,6 +770,35 @@ export default function SettingsPage() {
           save={(v) => save({ gfp_pages_per_refresh: v })} />
       </Sec>
 
+      <Sec id="pressures" title="What comes before fighting">
+        <p className="caption">Sixteen pressures (drought, heat, floods, quakes, food and fuel prices, export prices, recession, inflation, young people out of work,
+          refugees, fighting next door, elections, coups, protests) scored each month against each country&apos;s own usual, lined up against fighting on
+          Wars &gt; <Link href="/wars?tab=pressures">What comes before fighting</Link> and on country pages.</p>
+        <Toggle k="pressures_on" label="Pressures and fighting" hint="Work out the monthly pressures after each refresh (a minute or so), and show the map, the league table, the watch list, the country card and the fighting starts forecast. Off: those pages are hidden, and the fighting forecast uses only each country's own past fighting."
+          on={s.pressures_on} set={(v) => save({ pressures_on: v })} />
+        <Toggle k="drought_fetch" label="Drought from Copernicus (SPEI)" hint="The ERA5 drought index month by month since 1989, averaged over each country and over its farmland. Needs a free Copernicus account: CDS_API_KEY in .env or Settings > Keys (about 8 years a refresh until it is caught up, then one file a fortnight). Without a key, save SPEIbase's files in var\manual\speibase instead. Off: the drought pressure stops getting newer."
+          on={s.drought_fetch} set={(v) => save({ drought_fetch: v })} />
+        <Toggle k="heat_fetch" label="Heat from Copernicus" hint="ERA5 monthly temperature over each country against its 1991-2020 usual for that month. Same key as drought. Off: the heat pressure stops getting newer."
+          on={s.heat_fetch} set={(v) => save({ heat_fetch: v })} />
+        <Toggle k="food_prices_fetch" label="Market food and fuel prices (WFP)" hint="The World Food Programme's market prices of staple foods and fuel, about 100 countries, from HDX once a month (a few MB each). Off: staple food prices and local fuel stop getting newer; fuel falls back to world energy prices."
+          on={s.food_prices_fetch} set={(v) => save({ food_prices_fetch: v })} />
+        <Toggle k="epr_fetch" label="Groups shut out of power (ETH EPR)" hint="Ethnic Power Relations: each country's ethnic groups and whether they share power, twice a year. Off: the 'groups shut out' condition stops getting newer."
+          on={s.epr_fetch} set={(v) => save({ epr_fetch: v })} />
+        <NumberField k="pressures_from" label="Scored from" value={s.pressures_from} min={1989} max={2020} step={1}
+          note="UCDP's record of deaths starts in 1989. A later year leaves older months out of the league table and the forecasts (fewer months, but closer to today's world)."
+          save={(v) => save({ pressures_from: v })} />
+        <Field k="pressures_in_forecast" label="Pressures in the fighting forecast">
+          <select value={s.pressures_in_forecast} onChange={(e) => save({ pressures_in_forecast: e.target.value as typeof s.pressures_in_forecast })} aria-label="Pressures in the fighting forecast">
+            <option value="better">Only those that make it better on months they were not chosen on</option>
+            <option value="all">All of them (may make it worse)</option>
+            <option value="none">None: own past fighting only</option>
+          </select>
+        </Field>
+        <p className="small ink-2">The pick is checked again after each refresh; Predictions &gt; Track record &gt; Fighting says which were kept and by how much they helped.</p>
+        <Toggle k="research_links" label="Research links" hint="A 'Research' link beside forecast inputs, pressures and conditions: what studies found (each with a link and whether it agrees) and the app's own result from your data. Off: the links are hidden."
+          on={s.research_links} set={(v) => save({ research_links: v })} />
+      </Sec>
+
       <Sec id="land" title="Land, cities and trees">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           The Land page, the land cards on sector and city pages and the map&apos;s city outline, street tree and New Zealand land change layers.

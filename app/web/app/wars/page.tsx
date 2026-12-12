@@ -9,6 +9,7 @@ import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMap";
+import Pressures from "@/components/wars/Pressures";
 import { compact } from "@/lib/format";
 import { areaOption, lossesOption, osintApi, SIDE_COLOR, STATUS_LABEL, type FrontLine, type WarDetail, type WarSummary } from "@/lib/osint";
 import { mapLayersHref } from "@/lib/workspace";
@@ -228,6 +229,22 @@ function WarsPage() {
   );
 }
 
+const TABS: [string, string][] = [["trackers", "War trackers"], ["pressures", "What comes before fighting"]];
+
+function WarsTabs() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const tab = params.get("tab") === "pressures" ? "pressures" : "trackers";
+  const go = (t: string) => router.replace(t === "trackers" ? "/wars" : `/wars?tab=${t}`, { scroll: false });
+  return (
+    <div className="grid">
+      <div className="seg" role="tablist">{TABS.map(([t, label]) => (
+        <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>))}</div>
+      {tab === "pressures" ? <><h1 style={{ margin: 0 }}>What comes before fighting</h1><Pressures /></> : <WarsPage />}
+    </div>
+  );
+}
+
 export default function Page() {
-  return <Suspense fallback={<p className="muted">Loading…</p>}><WarsPage /></Suspense>;
+  return <Suspense fallback={<p className="muted">Loading…</p>}><WarsTabs /></Suspense>;
 }

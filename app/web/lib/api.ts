@@ -388,6 +388,14 @@ export type Settings = {
   trouble_backcast: boolean; // Trouble ahead lines start years back with a dotted back-cast
   trouble_news: boolean; // news and events around each change
   trouble_min_change: number; // smallest move marked, percentage points
+  pressures_on: boolean; // What comes before fighting: monthly pressures, the league table, watch list, inputs to the fighting forecasts
+  drought_fetch: boolean; // Copernicus ERA5 drought index (SPEI) by country and farmland
+  heat_fetch: boolean; // Copernicus ERA5 monthly temperature against usual
+  food_prices_fetch: boolean; // WFP market prices of staple foods and fuel (HDX)
+  epr_fetch: boolean; // ETH Ethnic Power Relations: groups shut out of power
+  pressures_from: number; // first year scored
+  pressures_in_forecast: "better" | "all" | "none"; // pressures as inputs to the fighting forecast
+  research_links: boolean; // "Research" links beside forecast inputs, pressures and conditions
   calls_teams: boolean; // team calls: one best guess per question from the voices with the best records
   calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
   event_forecasts_live: boolean; // read fires and quakes daily for the fire and aftershock forecasts
@@ -1851,6 +1859,9 @@ export type ScoreTable = {
   honest?: { picked_on: string | null; scored_on: string | null; flattering_skill: number | null; fair_skill: number | null };
   /** Chance models: the correction learned from the back-test (forecast_checks.learn). */
   calibration?: import("@/lib/calls").CalBack;
+  /** Fighting: the pressures tried as inputs, the ones kept (only if the test months went better) and the misses. */
+  pressures?: { mode: string; kept: { id: string; label: string; weight: number; research: string }[]; tried: string[];
+    miss_without: number | null; miss_with: number | null; test_months: number };
 };
 export type LiveScores = {
   saved: number; first: string | null; added: number; keeping: boolean;

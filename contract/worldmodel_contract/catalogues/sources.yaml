@@ -4281,3 +4281,83 @@
   scraper:
     run: "Refresh, each table on its own schedule, or now with .\\scrape.bat mine"
     reads: "One page per table you added, read again when due; the last good copy is kept"
+
+- id: era5_drought
+  name: Drought indices and monthly temperature from ERA5 (Copernicus Climate Data Store)
+  short_name: ERA5 drought and heat
+  publisher: Copernicus Climate Change Service (C3S), ECMWF
+  url: https://cds.climate.copernicus.eu/datasets/derived-drought-historical-monthly
+  licence: CC BY 4.0 (free Copernicus account; accept the licence on each dataset once)
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly, about a month behind; read every two weeks, a few years at a time until all years are held (about 40 MB a year)
+  attribution: "Copernicus Climate Change Service (2024): Monthly drought indices from 1940 to present derived from ERA5 reanalysis (doi:10.24381/9bea5e16); ERA5 monthly averaged data on single levels (doi:10.24381/cds.f17050d7). CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["spei_*.nc", "spei_*.zip", "temp_*.nc", "temp_*.zip"]
+    get: https://cds.climate.copernicus.eu/datasets/derived-drought-historical-monthly?tab=download
+    what: "Normally fetched with your CDS key. By hand: download SPEI (3 and 12 months, reanalysis) for a year and save it as spei_<year>.nc."
+
+- id: speibase
+  name: SPEIbase global drought index (CSIC)
+  short_name: SPEIbase
+  publisher: Consejo Superior de Investigaciones Científicas (CSIC), Spain
+  url: https://spei.csic.es/database.html
+  licence: Open Database License (ODbL) 1.0
+  licence_url: https://opendatacommons.org/licenses/odbl/1-0/
+  commercial_use: true
+  cadence: New version about once a year (2.11 runs to December 2024); load it by hand
+  attribution: "Beguería, S., Vicente-Serrano, S. M. and others, SPEIbase v2.11 (CSIC), based on CRU TS 4.09, ODbL."
+  status: active
+  default_rank: 3
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["spei03.nc", "spei12.nc", "spei*.nc"]
+    get: https://spei.csic.es/database.html
+    what: "For drought without a Copernicus account: download spei03.nc and spei12.nc (the 3 and 12 month files of the latest version) and save them here."
+
+- id: wfp_prices
+  name: WFP market prices of food and fuel (Humanitarian Data Exchange)
+  short_name: WFP market prices
+  publisher: World Food Programme (WFP), on OCHA's Humanitarian Data Exchange
+  url: https://data.humdata.org/dataset/global-wfp-food-prices
+  licence: CC BY-IGO
+  licence_url: https://creativecommons.org/licenses/by/3.0/igo/
+  commercial_use: true
+  cadence: Updated weekly; read once a month (one CSV per country, about 100 countries)
+  attribution: "World Food Programme, VAM food prices, via the Humanitarian Data Exchange (data.humdata.org), CC BY-IGO."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["wfp_food_prices_*.csv"]
+    get: https://data.humdata.org/organization/wfp
+    what: "If the download fails: open a country's 'WFP food prices for ...' dataset on HDX, download its CSV and save it here as it comes (wfp_food_prices_<code>.csv)."
+
+- id: epr
+  name: Ethnic Power Relations (EPR) core dataset
+  short_name: Ethnic Power Relations
+  publisher: International Conflict Research, ETH Zurich (GROWup)
+  url: https://icr.ethz.ch/data/epr/core/
+  licence: Free for research with citation
+  licence_url: https://icr.ethz.ch/data/epr/
+  commercial_use: false
+  cadence: A new release every few years; read twice a year
+  attribution: "Vogt, M. and others (2015), Integrating Data on Ethnicity, Geography, and Conflict: The Ethnic Power Relations Data Set Family, Journal of Conflict Resolution 59 (7)."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["EPR-*.csv"]
+    get: https://icr.ethz.ch/data/epr/core/
+    what: "If the download fails: download the latest EPR core CSV (EPR-<year>.csv) and save it here."

@@ -11,16 +11,16 @@ import IndicatorSelect from "@/components/IndicatorSelect";
 import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable, type SignalsSummary } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 
-type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "coup" | "aftershock" | "fires" | "price"
+type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "fighting_start" | "coup" | "aftershock" | "fires" | "price"
   | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "downturn" | "nzcast" | "live" | "signals";
 const FAMILIES: [Family, string][] = [
   ["disease", "Flu and RSV"], ["stat", "Yearly figures"], ["nowcast", "Nowcasts"], ["recession", "Recession odds"],
-  ["fighting", "Fighting"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
+  ["fighting", "Fighting"], ["fighting_start", "Fighting starts"], ["coup", "Coups"], ["aftershock", "Aftershocks"], ["fires", "Fires"], ["price", "Prices"],
   ["monthly", "Monthly figures"], ["policy", "Central banks"], ["market", "Market ranges"], ["storage", "Gas storage"],
   ["weekly", "Other diseases"], ["quake", "Big quakes"], ["crisis", "CrisisWatch"], ["crop", "Crop health"], ["port", "Port traffic"],
   ["downturn", "Shrinking economies"], ["nzcast", "NZ visitors and trade"], ["live", "Running record"], ["signals", "Warning signs"],
 ];
-const ODDS = ["recession", "coup", "aftershock", "policy", "quake", "crisis", "downturn"];
+const ODDS = ["recession", "fighting_start", "coup", "aftershock", "policy", "quake", "crisis", "downturn"];
 // Back-tests kept as one table per measure (a picker above the table), not one table for the family.
 const PER_MEASURE = ["disease", "price", "monthly", "policy", "market", "weekly", "crop", "nzcast"];
 const FAMILY_BASES: Record<string, string[]> = {
@@ -29,7 +29,7 @@ const FAMILY_BASES: Record<string, string[]> = {
   nzcast: ["usual"],
 };
 const EVENTS: Record<string, [string, string]> = { // column, and "mean chance before ..."
-  recession: ["Recessions", "a recession"], coup: ["Coup attempts", "an attempt"], aftershock: ["Aftershocks", "an aftershock"],
+  recession: ["Recessions", "a recession"], fighting_start: ["Started", "fighting starting"], coup: ["Coup attempts", "an attempt"], aftershock: ["Aftershocks", "an aftershock"],
   policy: ["Moves", "a move"], quake: ["Quakes", "a quake"], crisis: ["Got worse", "a worse rating"],
   downturn: ["Shrank", "a shrinking year"],
 };
@@ -46,7 +46,7 @@ const baseName = (fam: string, b: string) =>
     : fam === "port" && b === "usual" ? "Normal for the week"
     : fam === "nzcast" && b === "usual" ? "Same month last year, grown as lately" : BASES[b] ?? b;
 const UNIT: Record<string, [string, string]> = {
-  disease: ["week", "weeks"], stat: ["year", "years"], nowcast: ["", ""], recession: ["month", "months"], fighting: ["month", "months"],
+  disease: ["week", "weeks"], stat: ["year", "years"], nowcast: ["", ""], recession: ["month", "months"], fighting: ["month", "months"], fighting_start: ["month", "months"],
   coup: ["month", "months"], aftershock: ["day", "days"], fires: ["day", "days"], price: ["month", "months"],
   monthly: ["month", "months"], policy: ["month", "months"], market: ["day", "days"], storage: ["day", "days"],
   weekly: ["week", "weeks"], quake: ["month", "months"], crisis: ["month", "months"], crop: ["week", "weeks"], port: ["week", "weeks"],
@@ -260,7 +260,8 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
             : fam === "downturn" ? `The chance each country's economy shrinks the next year, made for each of the last ${t.years ?? 15} years from a model fitted only on the years whose outcome was known by then, for every country with yearly growth figures (${span}).`
             : fam === "nzcast" ? `Each of the last 36 months made again one and two months before Stats NZ published it, from international flights landing (visitors) or tonnes through NZ ports (trade), fitted only on the months known then (${span}).`
             : fam === "nowcast" ? `Each of the last 20 quarters estimated from the quarters before it (${span}). The 80% range uses the misses before each quarter only.`
-            : fam === "fighting" ? `Deaths in fighting forecast for each of the last ${t.months ?? 48} months from the months before it, in every country with fighting (${span}). Counted from UCDP and ACLED; ViEWS's own forecasts are scored only in the running record.`
+            : fam === "fighting" ? `Deaths in fighting forecast for each of the last ${t.months ?? 48} months from the months before it, in every country with fighting (${span}). Counted from UCDP and ACLED; ViEWS's own forecasts are scored only in the running record.${t.pressures ? (t.pressures.kept.length ? ` Pressures taken in as inputs: ${t.pressures.kept.map((k) => k.label.toLowerCase()).join(", ")} (typical miss ${t.pressures.miss_with?.toFixed(3)} against ${t.pressures.miss_without?.toFixed(3)} without, on the last ${t.pressures.test_months} months, which they were not chosen on).` : ` Pressures were tried as inputs (drought, prices, fighting next door and others) but none made the forecast better on months they were not chosen on, so none is used${t.pressures.mode === "better" ? "" : ` (Settings: ${t.pressures.mode})`}.`) : ""}`
+            : fam === "fighting_start" ? `The chance that fighting starts (25 or more deaths within 6 months) in a country with fewer than 10 deaths in the year before, for each of the last ${t.months ?? 48} months, from a model refitted every six months on what was known then (${span}). Inputs: how many pressures were high, fighting next door, staple food prices, drought, income, farm jobs, groups shut out of power and fighting in the last 10 years.`
             : fam === "coup" ? `The model refitted for each of the last ${t.years} years on the years before it, and its chance of a coup attempt that year in every country (${span}).`
             : fam === "aftershock" ? `Every quake of magnitude 6 or more since 2016 on the map (5.5 or more around New Zealand), its chance of an aftershock in the week from a day after it, against the usual chance of such a quake there in any week. Rows are by size of aftershock.`
             : fam === "fires" ? `Fire counts kept once a day while the app runs, each day's forecast for the week after set against what came (${span}). It learns the time of year once a year of counts is kept.`
@@ -343,7 +344,7 @@ const METHOD_NAME: Record<string, string> = { naive: "no change (the last figure
   team: "a team of the three best methods (their average)", auto: "each country's own best method" };
 
 const FAMILY_NAME: Record<string, string> = { disease: "Flu and RSV", stat: "Yearly figures", nowcast: "Nowcasts", recession: "Recession odds",
-  fighting: "Fighting", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices", monthly: "Monthly figures",
+  fighting: "Fighting", fighting_start: "Fighting starts", coup: "Coups", aftershock: "Aftershocks", fires: "Fires", price: "Prices", monthly: "Monthly figures",
   policy: "Central banks", market: "Market ranges", storage: "Gas storage", weekly: "Other diseases", quake: "Big quakes",
   crisis: "CrisisWatch", crop: "Crop health", port: "Port traffic", downturn: "Shrinking economies", nzcast: "NZ visitors and trade", team: "Team calls" };
 
