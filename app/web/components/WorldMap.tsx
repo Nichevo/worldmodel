@@ -1,5 +1,6 @@
 "use client";
 
+import { layerData as speedLayerData, layerDone as speedLayerDone, layerDropped as speedLayerDropped, layerStart as speedLayerStart } from "@/lib/speed";
 import { EST_TAG, estimateHatchImage } from "@/lib/estimates";
 import * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, SymbolLayerSpecification } from "maplibre-gl";
@@ -1275,6 +1276,8 @@ export default function WorldMap({
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData(PLACE_LOOK[id] ? withLatScale(fc) : fc);
           ovData.current[id] = fc;
           spikeSync.current(id);
+          speedLayerData(id, fc.features.length); // timed for the Speed page: the first answer after ticking
+          m.once("idle", () => speedLayerDone(id));
           // The server is still reading part of the data (camera lists): ask again shortly.
           const retry = Number((fc as { retry_in?: number }).retry_in);
           if (retry > 0) { if (timer) clearTimeout(timer); timer = setTimeout(load, retry * 1000); }
@@ -1289,6 +1292,7 @@ export default function WorldMap({
           setNotes((cur) => ({ ...cur, [id]: note }));
         }).catch((e) => {
           if (n !== asked || !live) return;
+          speedLayerDone(id, false);
           startedAt = 0;
           retryLater();
           const next = isLive ? Math.min(style.every ?? 60, 10 * 2 ** Math.max(0, fails - 1)) : style.every ?? 60;
@@ -1332,6 +1336,7 @@ export default function WorldMap({
       for (const id of Object.keys(LAYER_STYLE)) {
         const lid = `ov-${id}`;
         if (!want.has(id)) {
+          speedLayerDropped(id);
           dynamic.current[id]?.();
           delete dynamic.current[id];
           delete ovData.current[id];
@@ -1344,6 +1349,7 @@ export default function WorldMap({
           continue;
         }
         if (m.getLayer(lid)) continue;
+        speedLayerStart(id);
         if (LAYER_STYLE[id].fetch) {
           m.addSource(lid, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
           addLayer(id, lid);
@@ -1356,7 +1362,9 @@ export default function WorldMap({
           addLayer(id, lid);
           ovData.current[id] = data;
           spikeSync.current(id);
-        }).catch(() => {});
+          speedLayerData(id, data.features?.length ?? 0);
+          m.once("idle", () => speedLayerDone(id));
+        }).catch(() => speedLayerDone(id, false));
       }
     };
     if (m.getLayer("hover")) apply();

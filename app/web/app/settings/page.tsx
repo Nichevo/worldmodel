@@ -294,6 +294,27 @@ export default function SettingsPage() {
           on={s.background_process} set={(v) => save({ background_process: v })} />
       </Sec>
 
+      <Sec id="speed" title="Speed">
+        <p className="small ink-2" style={{ marginTop: 0 }}>
+          The app times every API call, page and map layer as you use it, so the <a href="/speed">Speed page</a> (Data menu) can list
+          the slowest and say why. Timings stay on this PC, in var\reports\speed, a few MB a month.
+        </p>
+        <Toggle k="speed_record" label="Time calls, pages and map layers"
+          hint="Off: nothing is timed as you use the app, and the Speed page shows only sweeps (Time everything, speed.bat and the weekly one). Takes effect within a few seconds."
+          on={s.speed_record} set={(v) => save({ speed_record: v })} />
+        <Toggle k="speed_queries" label="Count warehouse queries in each call"
+          hint="How many queries each call runs, how long they take, and how often the same one comes again: the best clue to a slow call. Off: no query counts, so the 'why slow' guesses are thinner and the GitHub speed budget can't be checked here."
+          on={s.speed_queries} set={(v) => save({ speed_queries: v })} />
+        <NumberField k="speed_slow_api_s" label="An API call is slow over" unit="seconds" value={s.speed_slow_api_s} min={0.1} max={600} step={0.5}
+          save={(v) => save({ speed_slow_api_s: v })} />
+        <NumberField k="speed_slow_page_s" label="A page is slow over" unit="seconds" value={s.speed_slow_page_s} min={0.5} max={600} step={0.5}
+          note="From opening it to the last of its data arriving." save={(v) => save({ speed_slow_page_s: v })} />
+        <NumberField k="speed_slow_layer_s" label="A map layer is slow over" unit="seconds" value={s.speed_slow_layer_s} min={0.5} max={600} step={0.5}
+          note="From ticking it to the map having drawn it." save={(v) => save({ speed_slow_layer_s: v })} />
+        <NumberField k="speed_keep_days" label="Keep timings for" unit="days" value={s.speed_keep_days} min={1} max={365} step={1}
+          note="Older days are removed; the 20 newest sweeps and 30 newest looks inside are kept." save={(v) => save({ speed_keep_days: v })} />
+      </Sec>
+
       <MapDetail s={s} save={save} />
       <MapPictures s={s} save={save} />
 

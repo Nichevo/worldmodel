@@ -508,6 +508,13 @@ SETTINGS: dict[str, object] = {
     "backup_keys": False,            # put .env (keys and passwords, in plain text) in backups; off: only the key names
     "backup_big_mb": 200,            # files bigger than this (big downloads the site can give again) are left out; 0 keeps all
     # The public API (/api/public/v1) for scripts, the Python client, Excel and AI assistants (Settings > API access)
+    # Speed (Settings > How the web app runs > Speed; the Speed page in the Data menu)
+    "speed_record": True,            # time every API call, page and map layer as you use the app; off: the Speed page shows sweeps only
+    "speed_queries": True,           # count warehouse queries in each call (how many, how long, the same one again); off: "why slow" guesses less
+    "speed_slow_api_s": 2,           # an API call slower than this is listed as slow
+    "speed_slow_page_s": 5,          # a page slower than this (opening to its last data drawn) is listed as slow
+    "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
+    "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
     "background_process": True,      # heavy background work (forecast scores, worked-out timetables, NZ land use) in a helper program beside the API
     "web_dev_mode": False,           # off: start.bat serves a built (faster) web app, built by update.bat; on: the development server
     "find_data": True,               # Find data page: search Dateno's index of open datasets (needs DATENO_API_KEY); off hides the page and its links
@@ -572,7 +579,8 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "news_every_hours": (1, 720),
           "briefing_days": (1, 90), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
-          "api_daily_limit": (10, 1_000_000)}
+          "api_daily_limit": (10, 1_000_000),
+          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 
 # Disk categories, in display order. "pictures" is media/ and has its own limit.
