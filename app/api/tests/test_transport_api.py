@@ -172,6 +172,10 @@ def test_live_planes(client, monkeypatch):
 
     monkeypatch.setattr(live.httpx, "Client", Client)
     live.PLANES.__init__()
+    # The app's background world snapshot (started with the app, first run a minute later) must not ask
+    # through this fake meanwhile: on a slow runner it woke mid-test and counted as a second request.
+    monkeypatch.setattr(live.PLANES, "world_every", lambda: 0.0)
+    monkeypatch.setattr(live.PLANES.aircraft, "due", lambda: False)
     p = client.get("/api/v1/live/planes", params={"west": 170, "south": -45, "east": 190, "north": -30, "wait": True}).json()
     assert [f["properties"]["callsign"] for f in p["features"]] == ["ANZ1"]  # the one on the ground left out
     assert len(calls) == 1 and "lamin" not in calls[0]  # two big boxes cost more than the world: one world request

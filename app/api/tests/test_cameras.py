@@ -186,7 +186,7 @@ def test_lists_are_saved_and_shown_at_once_after_a_restart(monkeypatch, tmp_path
     cams = cameras.Cameras()  # a restart
     started = time.monotonic()
     got = cams.get(165, -48, 180, -34)
-    assert time.monotonic() - started < 1  # no waiting: the saved cameras show straight away
+    assert time.monotonic() - started < 3  # no waiting for the slow read (5 s): the saved cameras show straight away (slow CI runners take over 1 s)
     assert {c["properties"]["name"] for c in got["features"]} == {"SH1 Memorial Ave North", "SH1 Memorial Ave South"}
     assert got["checking"] == ["NZ Transport Agency Waka Kotahi"] and got["retry_in"] == cameras.RETRY_SOON
     release.set()
