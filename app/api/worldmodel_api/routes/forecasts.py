@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import re
 from typing import Literal
 
@@ -595,12 +596,16 @@ TROUBLE = ("downturn", "recession", "crisis", "coup", "fighting", "quake")
 
 
 @api.get("/outlook/trouble")
-def outlook_trouble():
+def outlook_trouble(since: int = Query(30, ge=0, le=800)):
     """Trouble ahead in every country: the app's latest open calls of each kind of trouble, one row per country:
     the chance its economy shrinks next year (every country with yearly growth), a recession starting within 12
     months (countries with quarterly figures), CrisisWatch rating it Deteriorated next month, a coup attempt
-    within 12 months, deaths in fighting next month and a big quake nearby. Each with its model's grade."""
-    got, keys, _s = _calls()
+    within 12 months, deaths in fighting next month and a big quake nearby. Each with its model's grade, and
+    (since > 0) how far it moved since that many days ago, with the biggest moves and their main reason."""
+    from worldmodel_api import forecast_scores as FS
+    from worldmodel_api import trouble as T
+
+    got, keys, s = _calls()
     best: dict[tuple[str, str], dict] = {}
     for c in got["calls"]:
         if c["src"] != "model" or c["family"] not in TROUBLE or c["state"] != "open" or not c.get("entity"):
@@ -608,13 +613,57 @@ def outlook_trouble():
         k = (c["entity"], c["family"])
         if k not in best or (c.get("origin") or "", c.get("made") or "") > (best[k].get("origin") or "", best[k].get("made") or ""):
             best[k] = c
+    cells, moves, newest = {}, [], {}
+    try:
+        kept = FS.trouble_calls()
+        newest = T.latest(kept)
+        if since:
+            cells, moves = T.changes(kept, since, float(s.get("trouble_min_change", 3) or 3))
+    except Exception as exc:  # noqa: BLE001 - the table still shows without the changes
+        logging.getLogger(__name__).warning("trouble changes: %s", exc)
     by: dict[str, dict] = {}
     for (e, fam), c in best.items():
         row = by.setdefault(e, {"entity": e, "name": got["names"].get(e, e), "key": e in keys})
+        n = newest.get((e, fam))
+        if n is not None and n["origin"] == c.get("origin"):  # the same month's call, moved since by revised figures
+            c = dict(c, value=n["value"], lo=n.get("lo"), hi=n.get("hi"))
         row[fam] = {"value": c["value"], "lo": c.get("lo"), "hi": c.get("hi"), "usual": c.get("usual"), "target": c.get("target"),
-                    "id": c["id"], "kind": c.get("kind"), "unit": c.get("unit"), "grade": c["grade"]["key"], "grade_label": c["grade"]["label"], "grade_text": c["grade"]["text"]}
-    rows = sorted(by.values(), key=lambda r: (not r["key"], -((r.get("downturn") or {}).get("value") or 0)))
-    return {"rows": rows, "kinds": list(TROUBLE)}
+                    "id": c["id"], "kind": c.get("kind"), "unit": c.get("unit"), "grade": c["grade"]["key"], "grade_label": c["grade"]["label"],
+                    "grade_text": c["grade"]["text"], **({"was": cells[(e, fam)]} if (e, fam) in cells else {})}
+    rows_ = sorted(by.values(), key=lambda r: (not r["key"], -((r.get("downturn") or {}).get("value") or 0)))
+    for m in moves:
+        m["name"] = got["names"].get(m["entity"], m["entity"])
+    return {"rows": rows_, "kinds": list(TROUBLE), "since": since, "min_change": float(s.get("trouble_min_change", 3) or 3), "moves": [m for m in moves if m["entity"] in by][:8]}
+
+
+@api.get("/outlook/trouble/past")
+def outlook_trouble_past():
+    """Each country's own record of each kind of trouble, from the figures the models learn from: how often, the last
+    time, the worst, and a strip (yearly, or monthly over the last ten years) to draw."""
+    from worldmodel_api import trouble as T
+
+    got, keys, _s = _calls()
+    ents = [r["e"] for r in rows("SELECT entity_id AS e FROM entities WHERE type = 'country'")]
+    pst = T.past(rows, _wh_version(), ents)
+    out = [{"entity": e, "name": got["names"].get(e, e), "key": e in keys, **p} for e, p in pst.items() if p]
+    out.sort(key=lambda r: (not r["key"], r["name"]))
+    return {"rows": out, "kinds": list(TROUBLE)}
+
+
+@api.get("/outlook/trouble/story/{entity_id}")
+def outlook_trouble_story(entity_id: str = Path(..., pattern=r"^[A-Z0-9_-]{2,20}$")):
+    """One country's trouble, then and now: for each kind, its past, the forecast's line over time (real calls, and a
+    back-cast from today's model before them, unless switched off) and each change with why it moved and what else
+    happened in the country between the two calls."""
+    from worldmodel_api import forecast_scores as FS
+    from worldmodel_api import trouble as T
+
+    s = userdata.settings()
+    got, _keys, _s = _calls()
+    return {"entity": entity_id, "name": got["names"].get(entity_id, entity_id),
+            "kinds": T.story(rows, _wh_version(), entity_id, FS.trouble_calls(entity=entity_id),
+                             backcast_on=bool(s.get("trouble_backcast", True)), news=bool(s.get("trouble_news", True))),
+            "backcast_on": bool(s.get("trouble_backcast", True))}
 
 
 @api.get("/outlook/nz-nowcasts")

@@ -545,6 +545,12 @@ def _db() -> sqlite3.Connection:
         PRIMARY KEY (family, measure, entity, origin, target))""")
     if "why" not in {r[1] for r in con.execute("PRAGMA table_info(made)")}:
         con.execute("ALTER TABLE made ADD COLUMN why TEXT")  # the reasons at the time (kept from December 2026)
+    if "inputs" not in {r[1] for r in con.execute("PRAGMA table_info(made)")}:
+        con.execute("ALTER TABLE made ADD COLUMN inputs TEXT")  # the model's inputs as numbers, to say why a call moved (trouble.py)
+    con.execute("""CREATE TABLE IF NOT EXISTS revisions (
+        family TEXT, measure TEXT, entity TEXT, origin TEXT, target TEXT, value REAL, lo REAL, hi REAL,
+        made_at TEXT, build TEXT, why TEXT, inputs TEXT)""")  # every later call that differs from the one before (trouble.py)
+    con.execute("CREATE INDEX IF NOT EXISTS revisions_key ON revisions (family, entity, made_at)")
     con.execute("""CREATE TABLE IF NOT EXISTS held (
         family TEXT, measure TEXT, entity TEXT, origin TEXT, target TEXT, horizon INTEGER,
         value REAL, lo REAL, hi REAL, reason TEXT, held_at TEXT, build TEXT,
@@ -580,15 +586,66 @@ def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) ->
         log.info("%d forecasts held by the guard checks (first: %s)", len(held), held[0]["reason"])
     before = con.total_changes
     con.executemany("""INSERT OR IGNORE INTO made (family, measure, entity, origin, target, horizon, value, lo, hi, scale,
-                       bases, made_at, build, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       bases, made_at, build, why, inputs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     [(r["family"], r["measure"], r["e"], r["o"], r["t"], r["h"], r["f"], r.get("lo"), r.get("hi"),
                       r.get("scale", 1.0), json.dumps(r.get("base", {})), now, build,
-                      json.dumps(r["why"]) if r.get("why") else None) for r in rows])
-    con.commit()
+                      json.dumps(r["why"]) if r.get("why") else None,
+                      json.dumps(r["inputs"]) if r.get("inputs") else None) for r in rows])
     n = con.total_changes - before
+    if _setting("trouble_revisions"):
+        _revise(con, rows, now, build)
+    con.commit()
     if own:
         con.close()
     return n
+
+
+REVISED = ("downturn", "recession", "crisis", "coup", "fighting", "quake")  # the Trouble ahead kinds
+
+
+def _revise(con: sqlite3.Connection, rows: list[dict], now: str, build: str) -> int:
+    """Keep each Trouble ahead call that differs from the last one kept for its country and kind (a new month's call,
+    or the same month's call moved by revised figures or a refitted model), so the page can show how it moved."""
+    rows = [r for r in rows if r["family"] in REVISED and isinstance(r.get("f"), (int, float))]
+    if not rows:
+        return 0
+    last: dict[tuple, tuple] = {}
+    for fam, m, e, o, v in con.execute(
+            """SELECT family, measure, entity, origin, value FROM (
+                 SELECT family, measure, entity, origin, value, made_at FROM revisions
+                 UNION ALL SELECT family, measure, entity, origin, value, made_at FROM made WHERE family IN (%s))
+               ORDER BY made_at""" % ", ".join("?" * len(REVISED)), REVISED):
+        last[(fam, m, e)] = (o, v)
+    new = []
+    for r in rows:
+        o, v = last.get((r["family"], r["measure"], r["e"]), (None, None))
+        f = float(r["f"])
+        if o == r["o"] and v is not None and abs(f - v) <= max(1e-4, 1e-3 * abs(v)):
+            continue
+        new.append((r["family"], r["measure"], r["e"], r["o"], r["t"], f, r.get("lo"), r.get("hi"), now, build,
+                    json.dumps(r["why"]) if r.get("why") else None, json.dumps(r["inputs"]) if r.get("inputs") else None))
+    con.executemany("""INSERT INTO revisions (family, measure, entity, origin, target, value, lo, hi, made_at, build, why, inputs)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", new)
+    return len(new)
+
+
+def trouble_calls(con: sqlite3.Connection | None = None, entity: str | None = None) -> list[dict]:
+    """Every Trouble ahead call kept (first calls and later revisions), oldest first, for one country or all."""
+    own = con is None
+    con = con or _db()
+    try:
+        ph = ", ".join("?" * len(REVISED))
+        where, args = (" AND entity = ?", [entity]) if entity else ("", [])
+        cur = con.execute(f"""SELECT family, measure, entity, origin, target, value, lo, hi, made_at, why, inputs FROM made
+                              WHERE family IN ({ph}){where}
+                              UNION ALL SELECT family, measure, entity, origin, target, value, lo, hi, made_at, why, inputs
+                              FROM revisions WHERE family IN ({ph}){where} ORDER BY made_at""",
+                          [*REVISED, *args, *REVISED, *args])
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+    finally:
+        if own:
+            con.close()
 
 
 def held(con: sqlite3.Connection | None = None, since: str = "") -> list[dict]:
@@ -736,8 +793,17 @@ def recession_now(q: Q, version: str) -> list[dict]:
         if (c.get("yield_curve") or {}).get("odds") is not None:  # the New York Fed's yield-curve model: a second voice (team calls)
             b["nyfed"] = c["yield_curve"]["odds"] / 100
             why.append(f"New York Fed yield-curve model: {c['yield_curve']['odds']:.0f}%")
+        ins = None
+        mod = F["models"].get(c["model"])
+        if mod:
+            w, mu, sd = [float(v) for v in mod["w"]], [float(v) for v in mod["mu"]], [float(v) for v in mod["sd"]]
+            val = {d["feature"]: d for d in c.get("drivers") or []}
+            if all(k in val for k in mod["features"]):
+                ins = {"link": "logit", "b": round(w[0] - sum(a * b_ / c_ for a, b_, c_ in zip(w[1:], mu, sd)), 5),
+                       "parts": [{"k": k, "label": val[k].get("about") or k, "show": f"{_fmt(val[k].get('value'), 2)}{val[k].get('unit') or ''}",
+                                  "z": float(val[k]["value"]), "s": round(wi / si, 5)} for k, wi, si in zip(mod["features"], w[1:], sd)]}
         out.append({"family": "recession", "measure": "recession_12m", "e": c["entity"], "h": 12, "o": c["month"], "t": t,
-                    "f": c["odds"] / 100, "scale": 1.0, "base": b, "why": why})
+                    "f": c["odds"] / 100, "scale": 1.0, "base": b, "why": why, **({"inputs": ins} if ins else {})})
     return out
 
 

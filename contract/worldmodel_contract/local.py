@@ -97,6 +97,10 @@ SETTINGS: dict[str, object] = {
     "forecast_guards": True,         # check each forecast before it is kept (units slips, stale figures, chances out of 0-100%) and hold back any that fail
     "forecast_recalibrate": True,    # correct chance models from their own back-test when that made them better calibrated (else raw chances, kept within 2-98%)
     "calls_teams": True,             # team calls: one best guess per question from the app, the IMF/OECD/World Bank, ViEWS and the NY Fed, weighted by their records
+    "trouble_revisions": True,       # keep every Trouble ahead call that moves, not only the first of each month (off: changes inside a month are not kept)
+    "trouble_backcast": True,        # Trouble ahead lines start years back with today's model run on past months, dotted (off: from the first real call)
+    "trouble_news": True,            # list news and events around each change in a Trouble ahead forecast (off: only the model's inputs)
+    "trouble_min_change": 3,         # smallest move in a chance, in percentage points, marked on Trouble ahead (deaths: a quarter)
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)
     "map_hospital_beds": 200,        # the Hospitals map layer shows hospitals with at least this many beds
     "map_quake_min": 4.5,            # the Earthquakes map layer shows quakes of at least this magnitude (3 only around New Zealand)
@@ -543,7 +547,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
           "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
-          "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000),
+          "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
           "acled_from_year": (1997, 2030), "ioda_from_year": (2020, 2030), "gfp_pages_per_refresh": (0, 145), "ai_temperature": (0, 2),

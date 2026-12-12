@@ -384,6 +384,10 @@ export type Settings = {
   forecast_backtest_wide: boolean; // back-test those other yearly figures too, in the background
   forecast_guards: boolean; // check each forecast before keeping it; hold back units slips, stale figures, impossible chances
   forecast_recalibrate: boolean; // correct chance models from their own back-test when it helps
+  trouble_revisions: boolean; // keep every Trouble ahead call that moves
+  trouble_backcast: boolean; // Trouble ahead lines start years back with a dotted back-cast
+  trouble_news: boolean; // news and events around each change
+  trouble_min_change: number; // smallest move marked, percentage points
   calls_teams: boolean; // team calls: one best guess per question from the voices with the best records
   calls_hide_weak: boolean; // Coming up and the Briefing leave out calls graded no better than a simple guess
   event_forecasts_live: boolean; // read fires and quakes daily for the fire and aftershock forecasts

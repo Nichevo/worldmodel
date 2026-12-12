@@ -266,6 +266,16 @@ def policy_p(m: dict, x: list[float]) -> float:
     return 1 / (1 + math.exp(-max(-30.0, min(30.0, z))))
 
 
+def policy_inputs(m: dict, x: list[float], about: list[tuple[str, str, str]]) -> dict:
+    """A logistic call's inputs as numbers, to say later why it moved (trouble.py): log-odds = b + sum(s * z).
+    about: (key, label, the value in words) for each input, in the model's order."""
+    w, mu, sd = [float(v) for v in m["w"]], [float(v) for v in m["mu"]], [float(v) for v in m["sd"]]
+    b = w[0] - sum(wi * mi / si for wi, mi, si in zip(w[1:], mu, sd))
+    return {"link": "logit", "b": round(b, 5),
+            "parts": [{"k": k, "label": label, "show": show, "z": round(float(z), 5), "s": round(wi / si, 5)}
+                      for (k, label, show), z, wi, si in zip(about, x, w[1:], sd)]}
+
+
 def _policy_rows(r, inf, kind: str, lo: int, hi: int) -> list[tuple[str, int, list[float], int]]:
     out = []
     for e, s in r.items():
