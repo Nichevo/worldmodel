@@ -96,9 +96,38 @@ def _has(q: Q, table: str) -> bool:
 
 
 # ============================================================================= fighting
+_DEATHS: dict = {}
+_DEATHS_LOCK = threading.Lock()
+
+
 def monthly_deaths(q: Q) -> tuple[dict[str, dict[int, float]], int | None]:
     """Deaths in fighting per country and month (month key y*12+m-1), over the months the sources cover
-    in full: UCDP's (GED, then its monthly candidate list) and ACLED's violent events, the larger each month."""
+    in full: UCDP's (GED, then its monthly candidate list) and ACLED's violent events, the larger each month.
+    Kept per warehouse build when asked through the API's own reader (three scans of every conflict event,
+    asked by eight forecasts, Trouble ahead and the pressures). Read only: callers must not change it."""
+    build = _build_of(q)
+    if build is None:
+        return _monthly_deaths(q)
+    with _DEATHS_LOCK:
+        if _DEATHS.get("build") != build:
+            _DEATHS.clear()
+            _DEATHS.update(build=build, value=_monthly_deaths(q))
+        return _DEATHS["value"]
+
+
+def _build_of(q: Q) -> str | None:
+    try:
+        from worldmodel_api import core
+
+        if q is not core.rows:
+            return None
+        p = core.warehouse.current().path
+        return f"{p}|{p.stat().st_mtime_ns}"
+    except Exception:  # noqa: BLE001 - no warehouse: no keeping
+        return None
+
+
+def _monthly_deaths(q: Q) -> tuple[dict[str, dict[int, float]], int | None]:
     if not _has(q, "conflict_events"):
         return {}, None
     spans = {r["s"]: (r["lo"], r["hi"]) for r in q("""SELECT CASE WHEN source_id = 'acled' THEN 'acled' ELSE 'ucdp' END AS s,
