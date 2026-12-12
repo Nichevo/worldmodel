@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import PlaceHistory from "@/components/PlaceHistory";
-import { get, type CityDetail, type CityDistances } from "@/lib/api";
+import { get, getWithin, type CityDetail, type CityDistances } from "@/lib/api";
 import { placeForecast, type PlaceForecast } from "@/lib/weather";
 import { compact } from "@/lib/format";
 import { ROUTE_DOMESTIC, ROUTE_INTL } from "@/lib/routes";
@@ -107,7 +107,8 @@ function useCard<T>(path: string | null, params: Record<string, string | number 
   useEffect(() => {
     if (!path) return;
     let live = true;
-    get<T | null>(path, params).then((d) => live && setGot({ key, data: d }))
+    // given up after a while, so a busy server shows as an error rather than "Gathering…" for ever
+    getWithin<T | null>(path, params, 45_000).then((d) => live && setGot({ key, data: d }))
       .catch((e) => live && setGot({ key, data: null, error: String(e?.message ?? e) }));
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
