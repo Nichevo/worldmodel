@@ -1259,6 +1259,8 @@ def problems(root: Path | None = None) -> list[dict]:
                 if len(parts) >= 3:
                     shrunk_ok.setdefault(parts[1], []).append(f)
             for sid, fs in shrunk_ok.items():
+                if all("(expected:" in (f.get("detail") or "") for f in fs):
+                    continue  # shrank on purpose (codes moved to another stage): nothing to look at
                 # Went live with fewer rows: worth a look, but nothing is stopped.
                 name = names.get(sid, sid)
                 lines = [f"{f['check_id'].split(':', 2)[2]}: {f.get('detail') or ''}" for f in fs]

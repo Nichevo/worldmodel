@@ -115,7 +115,7 @@ def _targets(today: date | None = None) -> list[Target]:
     from worldmodel_data.connectors.nz import MBIE_PAGE, RBNZ_FILES, RBNZ_URL
     from worldmodel_data.connectors.nz import CORRECTIONS_INDEX
     from worldmodel_data.connectors.voters import NZ_PAGE as NZ_TURNOUT_PAGE
-    from worldmodel_data.connectors.world_bodies import MEMBERS_PAGE, VETO_PAGE, VETO_TABLE, WTO_CASES, WTO_PAGE
+    from worldmodel_data.connectors.world_bodies import MEMBERS_PAGE, MONA_API, VETO_PAGE, VETO_TABLE, WTO_CASES, WTO_PAGE
 
     today = today or date.today()
     rbnz = []
@@ -135,6 +135,8 @@ def _targets(today: date | None = None) -> list[Target]:
         Target("un_vetoes", "UN vetoes table (the frame inside the list page)",
                VETO_TABLE, "veto_table.html", r"(?i)negative\s*(<br>\s*)?vote"),
         Target("un_vetoes", "UN Security Council elected members", MEMBERS_PAGE, "elected_members.html", r"(?i)elected"),
+        Target("imf_mona", "IMF MONA arrangements (the Description data)", MONA_API, "mona_description.json",
+               r"Arrangement Number"),
         Target("wto_disputes", "WTO disputes list", WTO_PAGE, "disputes.html", r"DS\s?\d"),
         Target("wto_disputes", "WTO dispute cases data", WTO_CASES, "dispute_case_arrays_e.js", r"ds_array\[\d+\]",
                only_by_name=True, name="wto_disputes_data"),

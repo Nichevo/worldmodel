@@ -306,7 +306,12 @@ def _discover_after(p, warehouse: Path, build_id: str) -> None:
 def _echo_problems(p) -> None:
     """Say which problems are open and how often each has happened (also on the Data status page)."""
     try:
-        found = [x for x in local.problems(p.home) if x["open"]]
+        runs = local.read_refresh_log(p.home)
+        latest = (runs[-1].get("started_at") or "") if runs else ""
+        # Warnings (a source went live with fewer rows) are said once, by the run that saw them;
+        # after that they stay on To do and Data status for a while without being repeated here.
+        found = [x for x in local.problems(p.home) if x["open"]
+                 and (x.get("kind") != "warning" or x.get("last_seen") == latest)]
     except Exception:  # noqa: BLE001 - a summary must never hide the failure itself
         return
     if not found:

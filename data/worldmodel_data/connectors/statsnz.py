@@ -87,6 +87,14 @@ def is_total(label: str) -> bool:
     return code.strip().upper() in TOTAL_CODES or plain(text or code).startswith("total") or plain(text) in ("all", "all ages")
 
 
+def total_of(values, label=str) -> str | None:
+    """The total among a dimension's values: a plain total code (999, 99, T) before a
+    'Total stated' one (which leaves out the not-stated answers)."""
+    totals = [v for v in values if is_total(label(v))]
+    plain_code = [v for v in totals if str(label(v)).partition(":")[0].strip().upper() in TOTAL_CODES]
+    return (plain_code or totals or [None])[0]
+
+
 def pick_flow(flows: list[dict], m: dict) -> dict | None:
     """The table for a measure: its `table` when Stats NZ still lists it; else all `find` words
     in its name, most `prefer` words, newest id."""
@@ -225,14 +233,16 @@ def read_table(src, m: dict, labels: dict[str, dict[str, str]] | None = None) ->
                 log.warning("statsnz: %s: no '%s' in %s; skipped", m["id"], want, head[i])
                 return {}
             used.add(want)
-        if pick is None and anywhere:
+        if pick is None and anywhere and "*" not in used:
+            # "*" picks on one dimension only: Stats NZ census tables now carry a median row on
+            # several (income and age), and asking for both at once matches no row at all.
             pick = next((v for v in values if anywhere in plain(label(i, v).partition(":")[2] or v)), None)
             if pick is not None:
                 used.add("*")
         if pick is None and len(values) == 1:
             pick = next(iter(values))
         if pick is None:
-            pick = next((v for v in values if is_total(label(i, v))), None)
+            pick = total_of(values, lambda v, i=i: label(i, v))
         if pick is None:
             pick = values.most_common(1)[0][0]
             log.info("statsnz: %s: no total in %s; using %s", m["id"], head[i], pick)
@@ -309,7 +319,7 @@ def read_national(src, m: dict, labels: dict[str, dict[str, str]] | None = None)
         if pick is None and len(values) == 1:
             pick = next(iter(values))
         if pick is None:
-            pick = next((v for v in values if is_total(label(i, v))), None)
+            pick = total_of(values, lambda v, i=i: label(i, v))
         if pick is None:
             pick = values.most_common(1)[0][0]
             log.info("statsnz: %s: no total in %s; using %s", m["id"], head[i], pick)
@@ -415,7 +425,7 @@ class StatsNZ(Connector):
     needs_env = ("STATSNZ_API_KEY",)
     fetch_every_days = 30
     fetch_version = 4  # 4: national monthly measures (visitor arrivals); 2: asks for the regions and totals only (whole census tables ran to gigabytes); tables named in statsnz.yaml; 3: farm tables (version 4, PR 6)
-    stage_version = 3  # 3: national monthly measures; 2: year columns such as CEN23_YEAR_001; bare area codes named from the structure; read a row at a time
+    stage_version = 4  # 4: "*" in keep picks on one dimension only, plain totals before "Total stated"; 3: national monthly measures; 2: year columns such as CEN23_YEAR_001; bare area codes named from the structure; read a row at a time
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")

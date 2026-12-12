@@ -152,7 +152,7 @@ def test_verify_lists_the_pages_with_person_checks():
 
     ts = verify.targets(date(2026, 11, 6))
     assert {t.source for t in ts} == {"rbnz", "mbie_energy", "un_vetoes", "wto_disputes", "crisiswatch", "oryx", "gfp",
-                                      "prediction_archive", "nz_corrections", "nz_election_turnout"}
+                                      "prediction_archive", "nz_corrections", "nz_election_turnout", "imf_mona"}
     assert [t.key for t in ts if t.source == "gfp" and not t.only_by_name][:2] == ["gfp", "gfp_new-zealand"]
     assert all(t.source in CONNECTORS for t in ts)
     assert [t.save_as for t in ts if t.key == "crisiswatch"] == ["october-2026.html", "september-2026.html"]

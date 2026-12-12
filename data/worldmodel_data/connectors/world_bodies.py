@@ -60,7 +60,7 @@ from pathlib import Path
 import duckdb
 
 from worldmodel_contract import catalogue
-from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
+from worldmodel_data.connectors.base import BROWSER_HEADERS, Connector, ConnectorError, sql_str
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS, country, make_date, stage_events
 from worldmodel_data.connectors.tabular import Rows, entity_for, key, num, xlsx_rows
 
@@ -671,18 +671,21 @@ class IMFMona(Connector):
     def release_from_files(self, files: list[Path]) -> str | None:
         return None
 
-    fetch_version = 2  # 2: the MONA data address behind the 2026 pages
+    fetch_version = 3  # 3: asks with browser headers (plain programs get 404); 2: the MONA data address behind the 2026 pages
 
     def download(self, raw_dir: Path, release: str) -> str:
         dest = raw_dir / "mona_description.json"
-        self.get(MONA_API, dest, cached=False)
+        # The address is the page's own data route: it answers 404 to plain programs, so ask the
+        # way the page does (browser headers, JSON, from the MONA page).
+        self.get(MONA_API, dest, cached=False, headers={**BROWSER_HEADERS, "Accept": "application/json, */*;q=0.5",
+                                                         "Referer": MONA_PAGE}, retry_waits=(15,))
         head = dest.read_bytes()[:4]
         if head.startswith(b"PK"):  # a real workbook, should the address start sending one
             dest.rename(raw_dir / "mona_description.xlsx")
         elif not head.lstrip().startswith(b"{"):
             dest.unlink(missing_ok=True)
-            raise ConnectorError(f"imf_mona: {MONA_API} did not answer with the arrangements data; save 'Description' "
-                                 f"from {MONA_PAGE} into var\\manual\\imf_mona")
+            raise ConnectorError(f"imf_mona: {MONA_API} did not answer with the arrangements data; run "
+                                 f".\\verify.bat imf_mona, or save 'Description' from {MONA_PAGE} into var\\manual\\imf_mona")
         return MONA_API
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
@@ -707,8 +710,12 @@ class IMFMona(Connector):
 
 def mona_json_table(path: Path) -> list[list]:
     """The MONA data address's answer as a table: a heading row, then one row per record."""
+    text = path.read_text(encoding="utf-8-sig", errors="replace").strip()
+    if text.startswith("<"):  # saved by verify.bat: the browser's page around the JSON
+        a, b = text.find('{"data"'), text.rfind("}")
+        text = html.unescape(text[a:b + 1]) if a >= 0 and b > a else text
     try:
-        doc = json.loads(path.read_text(encoding="utf-8-sig"))
+        doc = json.loads(text)
     except json.JSONDecodeError as exc:
         raise ConnectorError(f"imf_mona: {path.name} is not the MONA data ({exc})") from None
     recs = doc.get("data") if isinstance(doc, dict) else doc
