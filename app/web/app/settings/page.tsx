@@ -414,6 +414,12 @@ export default function SettingsPage() {
           save={(v) => save({ sectors_trade_from: v })} />
         <Toggle k="big_mines_fetch" label="Named mines by metal" hint="A refresh reads the open mine production database (1 MB, twice a year) and Wikidata's mines (one query a month), merged with the mines typed in by hand and any GEM iron ore or coal tracker saved in var\manual. Off: not read, so map layer Big mines and Sectors > Mines show only what is already stored."
           on={s.big_mines_fetch} set={(v) => save({ big_mines_fetch: v })} />
+        <Toggle k="fields_fetch" label="Oil and gas fields" hint="A refresh reads Norway's (Sodir) and the UK's (NSTA) fields with their outlines and yearly output, MBIE's New Zealand reserves and outlook, and Wikidata's fields (one query a month), merged with the giants typed in by hand and GEM's extraction tracker if saved in var\manual. Off: not read, so map layers Big oil and gas fields and Oil and gas field outlines and Sectors > Fields show only what is already stored."
+          on={s.fields_fetch} set={(v) => save({ fields_fetch: v })} />
+        <Toggle k="plants_fetch" label="Steel and cement plants" hint="Loading reads GEM's steel and cement plant trackers saved by hand in var\manual. Off: not read, so map layers Steel plants and Cement plants and the plant lists on the steel and cement sector pages show only what is already stored."
+          on={s.plants_fetch} set={(v) => save({ plants_fetch: v })} />
+        <Toggle k="industry_sites_fetch" label="Steel, cement and oil and gas grounds" hint="A refresh reads the grounds of steel works, cement works and oil and gas sites from OpenStreetMap (Overpass, 10-degree squares, up to 20 minutes a refresh, New Zealand first). Off: not read, so the outlines drawn with Steel plants and Cement plants when zoomed in stay as they are."
+          on={s.industry_sites_fetch} set={(v) => save({ industry_sites_fetch: v })} />
       </Sec>
 
       <Sec id="internet" title="Internet speeds">

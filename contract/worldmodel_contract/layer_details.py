@@ -123,6 +123,24 @@ LAYERS: tuple[LayerDetail, ...] = (
                 note="Named mines from the open mine production database (big mines, output to 2021), GEM's iron ore and coal "
                      "trackers where saved, Wikidata and a typed-in list (New Zealand, lithium, newer big mines). Output is "
                      "counted in each metal's own unit, so there is no size total; small and Chinese state mines are thin."),
+    LayerDetail("big_fields", "oil or gas field", "oil and gas fields", "stored", "energy",
+                Size("boe_kbd", "Output", "thousand barrels of oil equivalent a day", 0, bands=(10, 50, 200, 1000)), ("kind", "Oil or gas"),
+                (("status", "Status"), ("setting", "Onshore or offshore"), ("operator", "Operator"), ("year", "Output year"),
+                 ("oil_kbd", "Oil (thousand bbl/day)"), ("gas_mcmd", "Gas (million m³/day)"), ("reserves_mboe", "Reserves left (million boe)"),
+                 ("found", "Found"), ("first", "First output"), ("found_by", "Listed by")),
+                note="Named oil and gas fields from Norway's and the UK's official field lists, MBIE's New Zealand reserves, GEM's "
+                     "extraction tracker where saved, Wikidata and a typed-in list of the giants. Output is oil plus gas counted as "
+                     "barrels of oil equivalent; most fields outside Norway, the UK and New Zealand have no yearly output."),
+    LayerDetail("steel_plants", "steel plant", "steel plants", "stored", "resources",
+                Size("capacity", "Capacity", "thousand tonnes of crude steel a year", 0, bands=(500, 2000, 5000, 10000)), ("route", "How it makes steel"),
+                (("status", "Status"), ("owners", "Owners"), ("iron", "Ironmaking (kt/yr)"), ("opened", "Opened")),
+                note="Steel plants from Global Energy Monitor's Global Iron and Steel Tracker (plants of 0.5 million tonnes a year "
+                     "and up), saved by hand."),
+    LayerDetail("cement_plants", "cement plant", "cement plants", "stored", "resources",
+                Size("capacity", "Capacity", "million tonnes of cement a year", 2, bands=(0.5, 1, 3, 6)), ("route", "Kind"),
+                (("status", "Status"), ("owners", "Owners"), ("clinker", "Clinker (Mt/yr)"), ("opened", "Opened")),
+                note="Cement plants from Global Energy Monitor's Global Cement and Concrete Tracker, saved by hand. Grinding-only "
+                     "plants make no clinker of their own."),
     LayerDetail("datacentres", "data centre", "data centres", "stored", "economy", None, ("operator", "Operator"),
                 (("website", "Website"),), country_from="place",
                 note="Only the data centres mapped in OpenStreetMap (tagged telecom or building = data_center): many are missing, "

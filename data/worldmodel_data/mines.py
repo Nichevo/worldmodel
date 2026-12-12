@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 STOP = {"mine", "mines", "mining", "the", "of", "and", "de", "del", "la", "el", "project", "open", "pit", "underground", "opencast",
         "open-cast", "complex", "operation", "operations", "coal", "gold", "copper", "iron", "ore", "lithium", "nickel", "zinc", "mina",
         "mine's", "colliery", "deposit", "ltd", "co", "company", "jsc", "llc", "plc"}
-FILL = ("owners", "operator", "opened", "closed", "status", "kind", "area_km2", "capacity", "note", "wiki", "country", "ore")
+FILL = ("owners", "operator", "opened", "closed", "status", "kind", "area_km2", "capacity", "note", "wiki", "country", "ore", "image")
 
 
 def _words(name: str) -> set[str]:

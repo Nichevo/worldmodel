@@ -71,6 +71,8 @@ from worldmodel_data.connectors.datacentres import OSMDataCentres
 from worldmodel_data.connectors.renewables import GlobalRenewablesWatch
 from worldmodel_data.connectors.extractive import WBGasFlaring, MiningPolygons
 from worldmodel_data.connectors.mines import GEMCoalMines, GEMIronMines, MineProduction, WikidataMines
+from worldmodel_data.connectors.fields import GEMOilGasFields, NSTAFields, NZPetroleumReserves, SodirFields, WikidataFields
+from worldmodel_data.connectors.plants import GEMCementPlants, GEMSteelPlants, OSMIndustrySites
 from worldmodel_data.connectors.power import Gridfinder, OSMPowerSites, WRIPowerPlants
 from worldmodel_data.connectors.refining import EIARefineries
 from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
@@ -105,7 +107,8 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     TAICInquiries, TransportCurated,
     UNESCOHeritage, UNTourism, WEFTTDI, NZTourism, HydroSHEDS, Waterways, SubmarineCables, GEMInfrastructure, NERailways, NFDHRailFreight,
     HYDELand, GHSLUrbanCentres, GHSLPopGrid, FarmGrid, GFWTreeCover, CouncilTrees, NZLCDB, NZForestry,
-    Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, EIARefineries, OSMDataCentres, GlobalRenewablesWatch, WBGasFlaring, MiningPolygons, MineProduction, GEMIronMines, GEMCoalMines, WikidataMines, OECDCLI, FREDCycle, OECDKEI, WBGEM,
+    Polymarket, Metaculus, Manifold, ViEWS, WRIPowerPlants, Gridfinder, OSMPowerSites, EIARefineries, OSMDataCentres, GlobalRenewablesWatch, WBGasFlaring, MiningPolygons, MineProduction, GEMIronMines, GEMCoalMines, WikidataMines,
+    SodirFields, NSTAFields, NZPetroleumReserves, GEMOilGasFields, WikidataFields, GEMSteelPlants, GEMCementPlants, OSMIndustrySites, OECDCLI, FREDCycle, OECDKEI, WBGEM,
     OECDEcon, BISMore, EurostatLabour, FREDUS, WBWGI, TaxFoundation, CreditRatings, TICPI, ILOQuarterly, MBIEFuel,
     USCensusPEP, USACS, BEARegional, USUnemployment, BLSLAUSCounty, FHFAHPI, MITElections, MITCountyElections,
     CountyHealthRankings, EIASEDS, USShapes, NEAdmin1, USDANASS, UNSDEnergy, EurostatPowerTrade,

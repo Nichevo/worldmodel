@@ -49,6 +49,12 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "power_lines": ("Power lines", [(4, 1), (99, 2)], 6000),
     # rank 1: a square kilometre and more (big solar and wind farms, the biggest stations), 2: 5 ha, 3: the rest
     "power_sites": ("Power plant grounds", [(6, 0), (8, 1), (10, 2), (99, 3)], 5000),
+    # field outlines (Norway, UK): rank 1 producing or being built, 2 the rest
+    "field_outlines": ("Oil and gas field outlines", [(4, 0), (6, 1), (99, 2)], 3000),
+    # mine outlines from satellite pictures: rank 1 a square kilometre and more, 2 10 ha, 3 the rest
+    "mine_outlines": ("Mine outlines", [(7, 0), (9, 1), (11, 2), (99, 3)], 5000),
+    # steel works, cement works and oil and gas platforms: rank 1 a square kilometre and more, 2 5 ha and platforms, 3 the rest
+    "industry_sites": ("Steel, cement and oil and gas grounds", [(6, 0), (8, 1), (10, 2), (99, 3)], 5000),
     "eez_lines": ("Economic zones", [(99, 1)], 6000),
     # rank 1: ridges, rises, trenches, plateaus, basins, fracture zones; 2: seamounts, guyots, banks, canyons; 3: hills, knolls...
     "undersea_features": ("Undersea mountains, ridges and trenches", [(2.5, 1), (4.5, 2), (99, 3)], 4000),
@@ -84,6 +90,9 @@ NOT_LOADED = {
     "rail_freight": "none loaded yet: a refresh reads Australia's freight trains from the National Freight Data Hub (Settings > Transport, tourism and networks: Freight trains in Australia)",
     "undersea_features": "none loaded yet: a refresh reads the GEBCO gazetteer of undersea feature names (about 2 MB; Settings > Transport, tourism and networks)",
     "power_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over about four monthly refreshes)",
+    "field_outlines": "none loaded yet: a refresh reads Norway's (Sodir) and the UK's (NSTA) field outlines (Settings > Oil and gas fields)",
+    "mine_outlines": "none loaded yet: a refresh reads the mining polygons (Maus et al.) and keeps their outlines",
+    "industry_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over a few monthly refreshes)",
 }
 for _id in ("ne_disputed", "ne_subunits", "ne_lat_lines", "ne_land_names", "ne_sea_names", "ne_peaks", "ne_lakes", "ne_ice",
             "ne_reefs", "ne_playas", "ne_roads", "ne_ferries", "ne_islands"):

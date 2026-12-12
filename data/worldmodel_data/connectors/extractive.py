@@ -15,7 +15,9 @@ mining_polygons
     outlines of mines drawn by hand from satellite pictures (open pits, waste heaps, tailings,
     processing plants), about 101,600 km² in all. Kept as the map layer mines (each mine a dot
     sized by its area, with its outline's box, so the app can watch the ground inside it) and
-    the country figure mine_area_km2. The outlines say nothing of what is mined.
+    the country figure mine_area_km2; the outlines themselves (thinned to about 20 m) are kept as
+    the geo_features layer mine_outlines, drawn close in under the Big mines dots. The outlines say
+    nothing of what is mined.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
 from worldmodel_data.connectors.layers import collection, feature
 from worldmodel_data.connectors.power import _gpkg_wkb
 from worldmodel_data.connectors.tabular import indicator
-from worldmodel_data.connectors.transport import iso3_of
+from worldmodel_data.connectors.transport import iso3_of, stage_geo
 
 log = logging.getLogger(__name__)
 
@@ -300,7 +302,61 @@ def wkb_box(b: bytes) -> tuple[float, float, float, float] | None:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def read_mines(path: Path) -> list[dict]:
+OUTLINE_STEP = 0.0002  # degrees (about 20 m): points of a mine's outline closer than this to the last kept one are dropped
+
+
+def wkb_polygons(b: bytes, step: float = OUTLINE_STEP) -> dict | None:
+    """A WKB Polygon or MultiPolygon as GeoJSON, thinned (points within `step` of the last kept
+    one dropped) and rounded to 5 decimals; rings left with under 4 points are dropped."""
+    polys: list = []
+
+    def ring(pts: tuple, dims: int) -> list | None:
+        out: list = []
+        for k in range(0, len(pts), dims):
+            x, y = round(pts[k], 5), round(pts[k + 1], 5)
+            if not out or abs(x - out[-1][0]) >= step or abs(y - out[-1][1]) >= step:
+                out.append([x, y])
+        if out and out[0] != out[-1]:
+            out.append(out[0])
+        return out if len(out) >= 4 else None
+
+    def read(i: int) -> int:
+        order = "<" if b[i] == 1 else ">"
+        (t,) = struct.unpack_from(order + "I", b, i + 1)
+        dims = 3 if (t // 1000) in (1, 2) or t & 0x80000000 or t & 0x40000000 else 4 if t // 1000 == 3 else 2
+        base = (t & 0xFFFF) % 1000
+        i += 5
+        if base == 3:
+            (rings,) = struct.unpack_from(order + "I", b, i)
+            i += 4
+            poly = []
+            for _ in range(rings):
+                (n,) = struct.unpack_from(order + "I", b, i)
+                i += 4
+                r = ring(struct.unpack_from(order + "d" * (n * dims), b, i), dims)
+                i += 8 * n * dims
+                if r:
+                    poly.append(r)
+            if poly:
+                polys.append(poly)
+            return i
+        if base == 6:
+            (n,) = struct.unpack_from(order + "I", b, i)
+            i += 4
+            for _ in range(n):
+                i = read(i)
+            return i
+        raise ValueError(f"geometry type {t}")
+    try:
+        read(0)
+    except (ValueError, struct.error):
+        return None
+    if not polys:
+        return None
+    return {"type": "Polygon", "coordinates": polys[0]} if len(polys) == 1 else {"type": "MultiPolygon", "coordinates": polys}
+
+
+def read_mines(path: Path, shapes: bool = False) -> list[dict]:
     con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
     try:
         tables = con.execute("SELECT table_name, column_name FROM gpkg_geometry_columns").fetchall()
@@ -313,13 +369,17 @@ def read_mines(path: Path) -> list[dict]:
         for i, row in enumerate(con.execute(f'SELECT "{gcol}", {", ".join(chr(34) + c + chr(34) for c in want)} FROM "{table}"')):
             if not row[0]:
                 continue
-            box = wkb_box(_gpkg_wkb(row[0]))
+            wkb = _gpkg_wkb(row[0])
+            box = wkb_box(wkb)
             if not box:
                 continue
             r = {k.upper(): v for k, v in zip(want, row[1:])}
-            out.append({"id": f"m{i}", "lon": round((box[0] + box[2]) / 2, 5), "lat": round((box[1] + box[3]) / 2, 5),
-                        "box": [round(v, 5) for v in box], "iso3": r.get("ISO3_CODE"), "country": r.get("COUNTRY_NAME"),
-                        "km2": round(float(r.get("AREA") or 0), 4)})
+            m = {"id": f"m{i}", "lon": round((box[0] + box[2]) / 2, 5), "lat": round((box[1] + box[3]) / 2, 5),
+                 "box": [round(v, 5) for v in box], "iso3": r.get("ISO3_CODE"), "country": r.get("COUNTRY_NAME"),
+                 "km2": round(float(r.get("AREA") or 0), 4)}
+            if shapes:
+                m["geom"] = wkb_polygons(wkb)
+            out.append(m)
         return out
     finally:
         con.close()
@@ -329,7 +389,7 @@ class MiningPolygons(Connector):
     source_id = "mining_polygons"
     switch = "mines_fetch"
     fetch_every_days = 365
-    stage_version = 1
+    stage_version = 2  # 2: the outlines themselves too (geo_features layer mine_outlines, drawn close in)
 
     def default_release(self, fetched_at: datetime) -> str:
         return "2.0"
@@ -346,7 +406,7 @@ class MiningPolygons(Connector):
         if not files:
             raise ConnectorError(f"mining_polygons: no .gpkg in {raw_dir} (save the GeoPackage from {MINES_PAGE} "
                                  "into var\\manual\\mining_polygons, then run load.bat mining_polygons)")
-        mines = read_mines(files[0])
+        mines = read_mines(files[0], shapes=True)
         if not mines:
             raise ConnectorError("mining_polygons: no mines read")
         codes: dict = {}
@@ -361,6 +421,13 @@ class MiningPolygons(Connector):
             "id": f"mine-{m['lon']:.4f}_{m['lat']:.4f}", "name": f"Mine, {m['country'] or m['iso3'] or 'unknown country'}", "km2": m["km2"], "ha": round(m["km2"] * 100, 1),
             "box": m["box"], "country": code_of(m) or m["iso3"]}) for m in mines]
         feats.sort(key=lambda f: -(f["properties"]["km2"] or 0))
+        # The outlines themselves, for the map close in (rank 1: a square kilometre and more, 2: 10 ha, 3: the rest).
+        outlines = [("mine_outlines", m["id"], f"Mine, {m['country'] or m['iso3'] or 'unknown country'}",
+                     1 if m["km2"] >= 1 else 2 if m["km2"] >= 0.1 else 3, {"ha": round(m["km2"] * 100, 1)}, [code_of(m) or ""], m["geom"])
+                    for m in mines if m.get("geom")]
+        self.history_queries = {"geo_features": stage_geo(con, outlines)}
+        for m in mines:
+            m.pop("geom", None)
         self.layers = [{"layer_id": "mines", "name": "Mines", "kind": "point", "feature_count": len(feats),
                         "description": "Mines outlined by hand from satellite pictures, sized by area (Maus et al. 2022, version 2).",
                         "geojson": collection(feats)}]

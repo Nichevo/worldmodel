@@ -21,7 +21,8 @@ gem_iron_mines, gem_coal_mines
 wikidata_mines
     Mines in Wikidata (items that are a mine, or a kind of mine) with a position, country and
     product (P1056), plus operator (P137), owner (P127), opening (P1619, else inception P571)
-    and closing (P576) where given, and articles in two or more Wikipedias. Once a month.
+    and closing (P576) and a picture on Wikimedia Commons (P18) where given, and articles in two or
+    more Wikipedias. Once a month.
 """
 
 from __future__ import annotations
@@ -216,7 +217,7 @@ def mine_feature(m: dict, found: str) -> dict:
              "also": ",".join(m.get("also") or []) or None, "output": m.get("output"), "year": m.get("year"),
              "ore": m.get("ore"), "owners": m.get("owners"), "operator": m.get("operator"), "opened": m.get("opened"),
              "closed": m.get("closed"), "status": m.get("status"), "kind": m.get("kind"), "area_km2": m.get("area_km2"),
-             "capacity": m.get("capacity"), "note": m.get("note"), "wiki": m.get("wiki"), "found": found}
+             "capacity": m.get("capacity"), "note": m.get("note"), "wiki": m.get("wiki"), "image": m.get("image"), "found": found}
     if m.get("series"):
         props["series"] = json.dumps(m["series"], separators=(",", ":"))
     return feature({"type": "Point", "coordinates": [m["lon"], m["lat"]]}, props)
@@ -401,7 +402,7 @@ class GEMCoalMines(_GEMMines):
 # ----------------------------------------------------------------------------- Wikidata
 ENDPOINT = "https://query.wikidata.org/sparql"
 WIKIDATA_QUERY = """
-SELECT ?m ?mLabel ?coord ?iso3 ?productLabel ?operatorLabel ?ownerLabel ?opened ?inception ?closed ?links ?article WHERE {
+SELECT ?m ?mLabel ?coord ?iso3 ?productLabel ?operatorLabel ?ownerLabel ?opened ?inception ?closed ?image ?links ?article WHERE {
   ?m wdt:P31/wdt:P279* wd:Q820477 ; wdt:P625 ?coord ; wdt:P17 ?c ; wdt:P1056 ?product ; wikibase:sitelinks ?links .
   FILTER(?links >= 2)
   ?c wdt:P298 ?iso3 .
@@ -410,9 +411,18 @@ SELECT ?m ?mLabel ?coord ?iso3 ?productLabel ?operatorLabel ?ownerLabel ?opened 
   OPTIONAL { ?m wdt:P1619 ?opened . }
   OPTIONAL { ?m wdt:P571 ?inception . }
   OPTIONAL { ?m wdt:P576 ?closed . }
+  OPTIONAL { ?m wdt:P18 ?image . }
   OPTIONAL { ?article schema:about ?m ; schema:isPartOf <https://en.wikipedia.org/> . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }"""
+
+
+def commons_file(url: str | None) -> str | None:
+    """'http://commons.wikimedia.org/wiki/Special:FilePath/Escondida%20mine.jpg' -> 'Escondida mine.jpg'."""
+    if not url:
+        return None
+    from urllib.parse import unquote
+    return unquote(str(url).rsplit("/", 1)[-1]) or None
 
 
 def read_wikidata(path: Path) -> list[dict]:
@@ -436,13 +446,14 @@ def read_wikidata(path: Path) -> list[dict]:
                 continue
             m = out[q] = {"id": q, "name": name, "lon": round(float(mm.group(1)), 5), "lat": round(float(mm.group(2)), 5),
                           "country": iso3_of(val(b, "iso3")), "metals": [], "operator": None, "owners": None,
-                          "opened": None, "closed": None, "wiki": val(b, "article"), "links": int(_f(val(b, "links")) or 0)}
+                          "opened": None, "closed": None, "wiki": val(b, "article"), "links": int(_f(val(b, "links")) or 0), "image": None}
         if metal and metal not in m["metals"]:
             m["metals"].append(metal)
         m["operator"] = m["operator"] or val(b, "operatorLabel")
         m["owners"] = m["owners"] or val(b, "ownerLabel")
         m["opened"] = m["opened"] or _year(val(b, "opened")) or _year(val(b, "inception"))
         m["closed"] = m["closed"] or _year(val(b, "closed"))
+        m["image"] = m["image"] or commons_file(val(b, "image"))
     mines = []
     for m in out.values():
         if not m["metals"]:
@@ -455,6 +466,8 @@ class WikidataMines(Connector):
     source_id = "wikidata_mines"
     switch = "big_mines_fetch"
     fetch_every_days = 28
+    fetch_version = 2  # 2: each mine's picture (P18) too
+    stage_version = 2
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")

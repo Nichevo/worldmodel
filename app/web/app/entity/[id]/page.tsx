@@ -58,6 +58,7 @@ import PeersCard from "@/components/PeersCard";
 import OnTheMapCard from "@/components/OnTheMapCard";
 import { AttentionCard, OutlookCard } from "@/components/outlook/OutlookParts";
 import { DebtCycleCard } from "@/components/cycles/BigCycles";
+import { CountryFieldsCard } from "@/components/SectorFields";
 import Flag from "@/components/Flag";
 import LatestOn from "@/components/LatestOn";
 import EntityComingUp from "@/components/calls/EntityComingUp";
@@ -185,6 +186,7 @@ export default function EntityPage() {
     { key: "energy_mix", title: "Energy mix", section: "energy", on: true, el: <EnergyMix entity={e} name={nm} indicators={byId} /> },
     { key: "energy_flow", title: "Energy flow", section: "energy", on: !!byId.get("energy_balance_pj")?.available, el: <EnergyFlowCard entity={e} name={nm} /> },
     { key: "grid_now", title: "Grid now", section: "energy", on: GRID_COUNTRIES.includes(e), el: <GridNowCard entity={e} name={nm} /> },
+    { key: "fields", title: "Oil and gas fields, steel and cement", section: "energy", on: !isGroup, el: <CountryFieldsCard entity={e} name={nm} /> },
     { key: "climate", title: "Climate", section: "climate", on: !isGroup || e === "world", el: <ClimateCard entity={e} name={nm} /> },
     { key: "weather", title: "Weather through the year", section: "climate", on: !isGroup, el: <WeatherCard entities={[e]} compact /> },
     { key: "climate_zones", title: "Climate zones", section: "climate", on: !isGroup, el: <ZonesCard entity={e} name={nm} /> },

@@ -256,6 +256,14 @@ export const HELP = {
       { label: "S&P Global Market Intelligence (public summaries)" }, { label: "IEA, The Role of Critical Minerals in Clean Energy Transitions" },
       { label: "Global Energy Monitor mine trackers" }, { label: "Wikidata" }],
   },
+  sectors_fields: {
+    title: "Oil and gas fields, how long they take and how fast they run down",
+    what: "The named oil and gas fields, biggest first, with their output (oil plus gas as barrels of oil equivalent a day), share of their country's oil and gas, reserves left, who runs them and the years they were found and first produced. Above the list: how long a field takes from discovery to the go-ahead (final investment decision) and to first output, onshore, offshore and in deep water; how fast output falls after the peak; and New Zealand's official outlook field by field. Turn on map layer Big oil and gas fields (with Site outlines ticked, the field outlines draw too) and click a field for its picture, output chart and what is near it.",
+    how: "Norway's fields, outlines, yearly output and reserves come from Sodir's FactPages; the UK's from the North Sea Transition Authority's field outlines and monthly production (PPRS, whole years only); New Zealand's reserves and outlook from MBIE's petroleum reserves table, placed by a typed-in list. Global Energy Monitor's Global Oil and Gas Extraction Tracker adds the rest of the world when its spreadsheet is saved in var\\manual; Wikidata and a typed-in list of about 40 giants fill gaps. A field two lists share is counted once (within 25 km and a similar name); the official lists win on output and status. Lead times and run-down are middle values over the fields on the map that have the years or yearly output; whole basins are left out. Shares divide by the country's oil or gas output in TWh (Energy Institute via OWID).",
+    units: "Thousand barrels of oil equivalent a day (gas: about 6.3 boe per thousand m³); million boe for reserves; years",
+    sources: [{ label: "Sodir FactPages (NLOD)" }, { label: "North Sea Transition Authority open data (OGL)" }, { label: "MBIE petroleum reserves data" },
+      { label: "Global Energy Monitor, Global Oil and Gas Extraction Tracker" }, { label: "Wikidata" }, { label: "Energy Institute Statistical Review (via OWID)" }],
+  },
   sectors_routes: {
     title: "Ways of making it",
     what: "The different ways this step is made (for copper: smelting, leaching with acid and electricity, and recycling), what each needs per tonne, and what you give up with each. Map shows the steps as lanes: click a step to read what happens in it. Cards shows one card per way. Simple shows plain words; With numbers adds rough figures. Both choices are remembered. The step it belongs to shows \"N ways to make it\" at the top of the page.",
