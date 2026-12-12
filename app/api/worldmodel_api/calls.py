@@ -67,7 +67,7 @@ TOPICS = {"economics": "Economy", "people": "People", "science": "Health and sci
 PEOPLE = {"pop_total", "life_expectancy", "tfr", "net_migration", "pop_growth", "median_age", "urban_pct"}
 WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd", "team": "Team call", "ai": "AI (local)"}
 FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly forecast", "nowcast": "App · nowcast",
-              "recession": "App · recession odds", "fighting": "App · fighting model", "fighting_start": "App · fighting starts model", "coup": "App · coup risk model",
+              "recession": "App · recession odds", "fighting": "App · fighting model", "fighting_start": "App · fighting starts model", "protest_wave": "App · protest wave model", "currency_crash": "App · currency crash model", "coup": "App · coup risk model",
               "aftershock": "App · aftershock model", "fires": "App · fire model", "price": "App · price model",
               "monthly": "App · monthly figures", "policy": "App · central bank model", "market": "App · market ranges",
               "storage": "App · storage model", "weekly": "App · weekly disease model", "quake": "App · quake chance model",
@@ -81,7 +81,7 @@ FAMILY_USUAL = {"fighting": {"last": "last month"}, "fires": {"last": "this week
                 "weekly": {"last": "last week"}, "quake": {"rate": "base rate there"}, "crisis": {"rate": "base rate"},
                 "crop": {"usual": "a usual week (50)", "last": "now"}, "port": {"usual": "normal", "last": "now"},
                 "downturn": {"rate": "base rate"}, "nzcast": {"usual": "same month last year, grown as lately"}}
-TOPIC_OF = {"fighting": "geopolitics", "fighting_start": "geopolitics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics",
+TOPIC_OF = {"fighting": "geopolitics", "fighting_start": "geopolitics", "protest_wave": "politics", "currency_crash": "economics", "coup": "politics", "aftershock": "climate", "fires": "climate", "price": "economics",
             "monthly": "economics", "policy": "economics", "market": "economics", "storage": "energy",
             "weekly": "science", "quake": "climate", "crisis": "geopolitics", "crop": "climate", "port": "economics",
             "downturn": "economics", "nzcast": "economics"}
@@ -126,6 +126,9 @@ def due_for(family: str, target: str) -> date | None:
         if family == "policy":  # the rate for the last of the three months, out early the month after
             y, m = (int(x) for x in target.split("-"))
             return date(y + m // 12, m % 12 + 1, 15)
+        if family in ("protest_wave", "currency_crash"):  # the last month, once its figures are in
+            y, m = (int(x) for x in target.split("-"))
+            return date(y + m // 12, m % 12 + 1, 25)
         if family == "fighting_start":  # the last of the six months, once its events are in
             y, m = (int(x) for x in target.split("-"))
             return date(y + m // 12, m % 12 + 1, 20)
@@ -203,6 +206,10 @@ def _question(family: str, label: str, name: str, target: str, origin: str, base
         return f"A coup attempt in {name} before {_when(target)}"
     if family == "fighting_start":
         return f"Fighting starts in {name} (25 or more deaths) by the end of {_when(target)}"
+    if family == "protest_wave":
+        return f"A protest wave in {name} (twice the usual protests) by the end of {_when(target)}"
+    if family == "currency_crash":
+        return f"{name}'s currency loses a quarter of its value against the US dollar by the end of {_when(target)}"
     if family == "aftershock":
         t, quake = _d(target), str(base.get("quake") or "")
         place = quake.split(" - ", 1)[-1] if " - " in quake else name
@@ -286,6 +293,8 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
         return f"/entity/{e}"
     if family == "fighting_start":
         return f"/wars?tab=pressures&country={e}"
+    if family in ("protest_wave", "currency_crash"):
+        return f"/stress?pick={e}"
     if family == "price":
         return f"/indicator/{m}"
     if family == "monthly":

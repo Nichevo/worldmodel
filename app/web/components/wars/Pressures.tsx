@@ -9,7 +9,7 @@ import ResearchNote from "@/components/ResearchNote";
 import WorldMap from "@/components/WorldMap";
 import { PressuresBody } from "@/components/wars/PressuresCard";
 import { openAsk } from "@/lib/ai";
-import { pressuresApi, scoreColor, times, type CheckRow, type PressureCheck, type PressureMap, type PressuresMeta, type PressureWatch } from "@/lib/pressures";
+import { pressuresApi, scoreColor, times, type CheckRow, type PressureCheck, type PressureMap, type PressuresMeta } from "@/lib/pressures";
 
 // Wars > What comes before fighting: a map of any pressure (or how many are high) in a month, with fighting; the
 // league table of what came before fighting (each pressure's fighting after its high months against the same
@@ -29,10 +29,8 @@ export default function Pressures() {
   const [where, setWhere] = useState(params.get("where") ?? "all");
   const [side, setSide] = useState("yes");
   const [check, setCheck] = useState<PressureCheck | null>(null);
-  const [watch, setWatch] = useState<PressureWatch | null>(null);
-  const [quiet, setQuiet] = useState(false);
 
-  useEffect(() => { pressuresApi.meta().then(setMeta).catch((e) => setErr(String(e.message || e))); pressuresApi.watch().then(setWatch).catch(() => setWatch(null)); }, []);
+  useEffect(() => { pressuresApi.meta().then(setMeta).catch((e) => setErr(String(e.message || e))); }, []);
   useEffect(() => {
     if (!meta) return;
     let live = true;
@@ -61,8 +59,7 @@ export default function Pressures() {
   const label = pressure === "count" ? "Pressures high at once" : meta.pressures.find((p) => p.id === pressure)?.label ?? pressure;
   const cond = meta.conditions.find((c) => c.id === where);
   const most = Math.max(2, ...(check?.rows ?? []).map((r) => r.hi));
-  const rowsW = (watch?.rows ?? []).filter((r) => !quiet || r.quiet);
-  const name = (iso: string) => map?.rows.find((r) => r.entity_id === iso)?.name ?? watch?.rows.find((r) => r.entity_id === iso)?.name ?? iso;
+  const name = (iso: string) => map?.rows.find((r) => r.entity_id === iso)?.name ?? iso;
   const empty = meta.pressures.every((p) => !p.countries);
 
   return (
@@ -135,27 +132,10 @@ export default function Pressures() {
       </div>
 
       <div className="card">
-        <div className="card-head">
-          <h3>Watch list, {watch?.month ?? meta.latest}</h3>
-          <label className="small"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} /> No fighting yet (under 10 deaths in a year)</label>
-        </div>
-        {!watch ? <p className="muted small">Loading…</p> : !rowsW.length ? <p className="muted small">No country has a pressure high in the latest month{quiet ? " without fighting" : ""}.</p> : (
-          <table className="small">
-            <thead><tr><th>Country</th><th style={{ textAlign: "right" }}>High</th><th>Pressures</th><th style={{ textAlign: "right" }}>Deaths, 3 mo</th>
-              <th style={{ textAlign: "right" }}>Forecast next month</th><th style={{ textAlign: "right" }}>Chance fighting starts</th></tr></thead>
-            <tbody>{rowsW.slice(0, 60).map((r) => (
-              <tr key={r.entity_id}>
-                <td><button className="link" onClick={() => pick(r.entity_id)}><Flag id={r.entity_id} />{r.name}</button></td>
-                <td style={{ textAlign: "right", fontWeight: 600 }}>{r.count}</td>
-                <td>{r.pressures.map((p, i) => <span key={p.id} title={`${p.label}: ${p.shown}`} style={{ whiteSpace: "nowrap" }}>{i ? " " : ""}
-                  <i className="dot" style={{ background: scoreColor(p.score) }} />{p.label.toLowerCase()}</span>)}</td>
-                <td style={{ textAlign: "right" }}>{r.deaths3.toLocaleString()}</td>
-                <td style={{ textAlign: "right" }}>{r.fighting != null ? Math.round(r.fighting).toLocaleString() : "–"}</td>
-                <td style={{ textAlign: "right" }}>{r.fighting_start != null ? `${Math.round(100 * r.fighting_start)}%` : r.quiet ? "under 2%" : "–"}</td>
-              </tr>))}</tbody>
-          </table>)}
-        <p className="caption">Countries with at least one pressure high in the newest month most pressures have figures for, most at once first. The forecasts are the
-          app&apos;s own (Outlook &gt; Trouble ahead; Predictions &gt; Track record says how they have done). <ResearchNote at="forecast.fighting_start.count" label="Research on pressures together" /></p>
+        <div className="card-head"><h3>Watch list</h3></div>
+        <p className="small" style={{ margin: 0 }}>The watch list is now a view of <Link href="/stress?view=building">Stress now &gt; Building up</Link>: countries with
+          3 or more pressures high and little fighting yet, with the forecast columns beside them. Every pressure is also a sortable column of the Stress now table
+          (All parts), and each country&apos;s pressures are on its page under Trouble here &gt; Building up.</p>
       </div>
     </div>
   );

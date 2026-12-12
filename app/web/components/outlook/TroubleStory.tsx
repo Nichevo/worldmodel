@@ -22,7 +22,7 @@ type Kind = { label: string; past: Past | null; calls: [string, string, number][
   latest: { value: number; lo: number | null; hi: number | null; origin: string; made: string; why: string[] } | null };
 export type Story = { entity: string; name: string; kinds: Record<string, Kind>; backcast_on: boolean };
 
-export const KINDS = ["downturn", "recession", "crisis", "coup", "fighting", "quake"] as const;
+export const KINDS = ["downturn", "recession", "currency_crash", "crisis", "coup", "protest_wave", "fighting", "fighting_start", "quake"] as const;
 const NONE: Record<string, string> = {
   downturn: "No yearly growth figures, so no model here.",
   recession: "No quarterly GDP, so no recession model. Economy shrinks is the yearly stand-in.",
@@ -30,6 +30,9 @@ const NONE: Record<string, string> = {
   coup: "No income figures, so no coup model.",
   fighting: "No deaths in fighting in the last year.",
   quake: "No magnitude 6+ quake in or near it since 1976, so no call is made.",
+  currency_crash: "No call: no monthly exchange rates, under 2%, or the model is not beating the base rate yet.",
+  protest_wave: "No call: no ACLED protest record, under 2%, or the model is not beating the base rate yet.",
+  fighting_start: "No call: it has had fighting in the last year (see deaths next month), or the chance is under 2%.",
 };
 
 export const fmt = (v: number | null | undefined, fam: string) =>
@@ -192,7 +195,7 @@ export default function TroubleStory({ entity, name }: { entity: string; name: s
     <div className="card">
       <div className="card-head"><h3>{title}</h3>
         <CardAsk onAsk={() => openAsk({ title, entity, parts: [{ key: "about", kind: "description", label: "What the card shows",
-          text: "For each kind of trouble (economy shrinks, recession, CrisisWatch worse, coup attempt, deaths in fighting, big quake): the country's own past, the app's forecast over time and why each forecast moved." }] })} /></div>
+          text: "For each kind of trouble (economy shrinks, recession, currency crash, CrisisWatch worse, coup attempt, protest wave, deaths in fighting, fighting starts, big quake): the country's own past, the app's forecast over time and why each forecast moved." }] })} /></div>
       <TroubleStoryBody entity={entity} name={name} />
       <p className="caption">Past records come from the same figures the models learn from. The dotted line is today&apos;s model run on past months
         (a back-cast, never scored); the solid line is what the app said at the time. <Link href="/outlook?tab=trouble">All countries on Outlook &gt; Trouble ahead</Link>.</p>

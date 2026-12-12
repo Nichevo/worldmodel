@@ -592,7 +592,38 @@ def _call(call_id: str) -> dict:
     return c
 
 
-TROUBLE = ("downturn", "recession", "crisis", "coup", "fighting", "quake")
+TROUBLE = ("downturn", "recession", "currency_crash", "crisis", "coup", "protest_wave", "fighting", "fighting_start", "quake")
+
+
+def trouble_about() -> dict:
+    """What each Trouble ahead column predicts, from what, and where its research note is."""
+    return {
+        "downturn": {"what": "The chance the economy shrinks next year (yearly GDP growth below zero).",
+                     "from": "Last year's growth, the world's growth, inflation and the country's own record (World Bank, IMF).",
+                     "research": "forecast.downturn.g"},
+        "recession": {"what": "The chance a recession (two quarters of falling GDP) starts within 12 months, for countries with quarterly figures.",
+                      "from": "Pooled logit on the yield curve, interest rate changes, leading indicators and share prices, beside the New York Fed's probit for the US.",
+                      "research": "forecast.recession.model"},
+        "currency_crash": {"what": "The chance the currency loses a quarter of its value against the US dollar at some point in the next 12 months.",
+                           "from": "Its fall over the last year, consumer prices, the inflation and currency, export price, recession and fuel pressures, and a crash in the 5 years before (monthly exchange rates). Shown only while its back-test beats the base rate.",
+                           "research": "pressure.inflation_fx"},
+        "crisis": {"what": "The chance Crisis Group's CrisisWatch rates the country Deteriorated next month.",
+                   "from": "Its CrisisWatch record and deaths in fighting (Crisis Group, UCDP, ACLED).", "research": "forecast.crisis.det"},
+        "coup": {"what": "The chance of a coup attempt (successful or not) within 12 months.",
+                 "from": "Attempts in the last 5 years and since 1950, income per person and last year's growth (Powell and Thyne).",
+                 "research": "forecast.coup.recent"},
+        "protest_wave": {"what": "The chance of a protest wave within 3 months: a month with twice the country's usual protests and riots, and 10 more.",
+                         "from": "Protests now and over 3 months against usual (ACLED), inflation and currency, food and fuel prices, recession, elections and coups. Shown only while its back-test beats the base rate.",
+                         "research": "pressure.protests"},
+        "fighting": {"what": "Deaths in fighting next month.",
+                     "from": "Last month, the month before and the year's average (UCDP, ACLED), plus any pressures that make its back-test better.",
+                     "research": "forecast.fighting.last"},
+        "fighting_start": {"what": "The chance fighting starts (25 or more deaths within 6 months) where there were fewer than 10 deaths in the year before.",
+                           "from": "Pressures high now, fighting next door, staple food prices, drought, income, farm jobs, groups shut out of power and fighting in the last 10 years.",
+                           "research": "forecast.fighting_start.past"},
+        "quake": {"what": "The chance of a magnitude 6+ quake in or near the country next month.", "from": "Its own record of big quakes (USGS).",
+                  "research": None},
+    }
 
 
 @api.get("/outlook/trouble")
@@ -613,10 +644,11 @@ def outlook_trouble(since: int = Query(30, ge=0, le=800)):
         k = (c["entity"], c["family"])
         if k not in best or (c.get("origin") or "", c.get("made") or "") > (best[k].get("origin") or "", best[k].get("made") or ""):
             best[k] = c
-    cells, moves, newest = {}, [], {}
+    cells, moves, newest, why = {}, [], {}, {}
     try:
         kept = FS.trouble_calls()
         newest = T.latest(kept)
+        why = T.reasons(newest)
         if since:
             cells, moves = T.changes(kept, since, float(s.get("trouble_min_change", 3) or 3))
     except Exception as exc:  # noqa: BLE001 - the table still shows without the changes
@@ -629,11 +661,19 @@ def outlook_trouble(since: int = Query(30, ge=0, le=800)):
             c = dict(c, value=n["value"], lo=n.get("lo"), hi=n.get("hi"))
         row[fam] = {"value": c["value"], "lo": c.get("lo"), "hi": c.get("hi"), "usual": c.get("usual"), "target": c.get("target"),
                     "id": c["id"], "kind": c.get("kind"), "unit": c.get("unit"), "grade": c["grade"]["key"], "grade_label": c["grade"]["label"],
-                    "grade_text": c["grade"]["text"], **({"was": cells[(e, fam)]} if (e, fam) in cells else {})}
+                    "grade_text": c["grade"]["text"], "reasons": why.get((e, fam), []),
+                    **({"was": cells[(e, fam)]} if (e, fam) in cells else {})}
     rows_ = sorted(by.values(), key=lambda r: (not r["key"], -((r.get("downturn") or {}).get("value") or 0)))
     for m in moves:
         m["name"] = got["names"].get(m["entity"], m["entity"])
-    return {"rows": rows_, "kinds": list(TROUBLE), "since": since, "min_change": float(s.get("trouble_min_change", 3) or 3), "moves": [m for m in moves if m["entity"] in by][:8]}
+    try:
+        from worldmodel_api import stress
+        sn = {r["entity_id"]: r["score"] for r in stress.STRESS.get(rows, _build_id())["countries"]}
+        for r in rows_:
+            r["stress"] = sn.get(r["entity"])
+    except Exception as exc:  # noqa: BLE001 - the table still shows without the stress column
+        logging.getLogger(__name__).info("trouble stress column: %s", exc)
+    return {"rows": rows_, "kinds": list(TROUBLE), "about": trouble_about(), "since": since, "min_change": float(s.get("trouble_min_change", 3) or 3), "moves": [m for m in moves if m["entity"] in by][:8]}
 
 
 @api.get("/outlook/trouble/past")

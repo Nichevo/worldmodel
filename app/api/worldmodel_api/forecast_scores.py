@@ -600,7 +600,7 @@ def save(rows: list[dict], build: str, con: sqlite3.Connection | None = None) ->
     return n
 
 
-REVISED = ("downturn", "recession", "crisis", "coup", "fighting", "quake")  # the Trouble ahead kinds
+REVISED = ("downturn", "recession", "currency_crash", "crisis", "coup", "protest_wave", "fighting", "fighting_start", "quake")  # the Trouble ahead kinds
 
 
 def _revise(con: sqlite3.Connection, rows: list[dict], now: str, build: str) -> int:
