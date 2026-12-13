@@ -2,6 +2,7 @@ import "./globals.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Metadata } from "next";
 import AIHost from "@/components/AIHost";
+import SourceHost from "@/components/analysis/SourceCard";
 import Nav from "@/components/Nav";
 import { ProblemBanner } from "@/components/Problems";
 import SampleBanner from "@/components/SampleBanner";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ProblemBanner />
         <main>{children}</main>
         <AIHost />
+        <SourceHost />
         <TourBar />
         <CommandPalette />
         <HistoryHost />

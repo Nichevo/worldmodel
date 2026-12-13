@@ -11,6 +11,7 @@ import { api, type Indicator, type Popup } from "@/lib/api";
 import { miniOption } from "@/lib/charts";
 import { seriesVar } from "@/lib/colors";
 import { formatValue } from "@/lib/format";
+import { SourceButton } from "@/components/analysis/SourceCard";
 import { logHistory } from "@/lib/history";
 
 // A country's card: its value, rank among countries and change over ten years,
@@ -101,6 +102,7 @@ export default function PopupCard({
             <b className={shown.status === "I" ? "est-num" : undefined}>{shown.status === "I" ? "≈ " : ""}{formatValue(shown.value, ind.unit, ind.decimals)}</b>
             {shown.status === "I" && <EstTag />}
             {shown.status === "P" && <span className="chip" title="The source's projection">proj.</span>}
+            <SourceButton entity={entity} indicator={ind.indicator_id} year={shown.year} />
             {variant === "popup" && shown.status !== "P" && <RecordBadge points={shown.series.entity.filter((pt) => pt[0] <= shown.year && pt[2] !== "P").map(([year, value]) => ({ year, value }))} />}
           </div>
           <div className="popup-facts small">

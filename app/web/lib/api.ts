@@ -672,6 +672,9 @@ export type Settings = {
   build_reuse: boolean; // skip a rebuild when nothing new came in; reuse unchanged build steps
   warm_after_build: boolean; // the slowest pages worked out once after each new build
   profile_tab: "overview" | "everything"; // the tab a country page opens on
+  timeline_view: "strip" | "list"; // a country's Timeline: lanes on one line of years, or a list
+  money_unit: "usd" | "nzd" | "ppp"; // money figures as stored (US$), in NZ$ or in fair-price (PPP) dollars
+  money_per_person: boolean; // money totals divided by population
   favourites: { name: string; href: string }[]; // pages you starred (Mine menu)
   colour_safe: boolean; // colours that work for red-green colour blindness
   text_size: "normal" | "large" | "larger";
@@ -781,6 +784,8 @@ export type Settings = {
   searxng_url: string;
   ai_search_results: number;
   ai_search_default: boolean; // Search the web ticked when the box opens
+  ai_research_quotes: boolean; // studies from the reading list go with each question, to quote as [R1]
+  ai_steps: boolean; // steps in the app under each answer (Do it / Undo)
   brave_daily_limit: number; // 0 = no limit
   ai_forecast_runs: number;
   ai_forecast_rounds: number;
@@ -1160,6 +1165,9 @@ export type AIAnswer = {
   web: WebSearch | null; answer: string; stats: AIStats; title: string; page: string; entity: string | null;
   indicator: string | null; group: string | null; rating: -1 | 0 | 1; tags: string[]; note: string;
   picture?: string; // "sent", or why the chart picture was not sent
+  research?: { ref: string; id: string; who: string; year: number; title: string; url: string | null; finding: string;
+    numbers?: string | null; claim: string; says: string }[]; // studies from the reading list given to the model
+  steps?: { kind: string; label: string; href: string }[]; // steps in the app the answer points to
 };
 export type AIUsage = {
   models: { model: string; questions: number; prompt_tokens: number; answer_tokens: number; tokens_per_s: number | null;

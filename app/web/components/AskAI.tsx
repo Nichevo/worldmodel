@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, askStream, type AIAnswer, type AIStatus, type WebResult, type WebSearch } from "@/lib/api";
 import { researchPart } from "@/lib/research";
@@ -294,6 +295,15 @@ function RunView({ run, web, question, title, entity, indicator }: { run: Run; w
       {!run.text && !run.thinking && !run.error && <p className="muted small">Waiting for the model…</p>}
       <AnswerText text={run.text} results={web?.results ?? []} />
       {run.error && <p className="error small">{run.error}</p>}
+      {a?.research && a.research.length > 0 && (
+        <div className="ask-research small">
+          <b>Studies from the reading list</b>
+          {a.research.map((r) => (
+            <div key={r.ref}>[{r.ref}] {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.who} ({r.year})</a> : `${r.who} (${r.year})`}: {r.finding}</div>
+          ))}
+        </div>
+      )}
+      {a?.steps && a.steps.length > 0 && <AnswerSteps steps={a.steps} />}
       {a && (
         <div className="ask-meta small muted">
           <span>{statsLine(a)}</span>
@@ -306,6 +316,25 @@ function RunView({ run, web, question, title, entity, indicator }: { run: Run; w
           }))}>{kept ? "Kept" : "Keep"}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Steps in the app the answer points to: Do it goes there, Undo comes back to where you were.
+function AnswerSteps({ steps }: { steps: { kind: string; label: string; href: string }[] }) {
+  const router = useRouter();
+  const [done, setDone] = useState<{ href: string; from: string } | null>(null);
+  return (
+    <div className="ask-steps small">
+      <b>In the app</b>
+      {steps.map((st) => (
+        <span key={st.href} className="chip">
+          {st.label}{" "}
+          {done?.href === st.href
+            ? <button className="link" onClick={() => { router.push(done.from); setDone(null); }}>Undo</button>
+            : <button className="link" onClick={() => { setDone({ href: st.href, from: window.location.pathname + window.location.search }); router.push(st.href); }}>Do it</button>}
+        </span>
+      ))}
     </div>
   );
 }

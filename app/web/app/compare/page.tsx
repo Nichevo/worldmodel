@@ -12,12 +12,22 @@ import { api, type Entity, type Indicator, type SeriesRow } from "@/lib/api";
 import { entityColors } from "@/lib/look";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import TwoPeriods from "@/components/analysis/TwoPeriods";
 
 const MAX = 8; // one categorical colour each; more would need folding or small multiples
 
 function Compare() {
   const router = useRouter();
   const params = useSearchParams();
+  const tab = params.get("tab") === "periods" ? "periods" : "places";
+  const pp = { entity: params.get("entity") || "NZL", a: params.get("a") || "1990-1999", b: params.get("b") || "2010-2019",
+    event: params.get("event") || "", peers: params.get("peers") || "oecd" };
+  const setPeriods = (n: Partial<typeof pp>) => {
+    const m = { ...pp, ...n };
+    const q = new URLSearchParams({ tab: "periods", entity: m.entity, a: m.a, b: m.b, peers: m.peers });
+    if (m.event) q.set("event", m.event);
+    router.replace(`/compare?${q}`, { scroll: false });
+  };
   const ids = useMemo(() => (params.get("ids") || "NZL,AUS").split(",").filter(Boolean).slice(0, MAX), [params]);
   const indicatorId = params.get("indicator") || "tfr";
   // One chart with a line each, or one small chart each on the same scale.
@@ -59,12 +69,30 @@ function Compare() {
     });
   }, [indicator, ids]);
 
+  const tabs = (
+    <div className="seg" role="tablist">
+      <button role="tab" aria-selected={tab === "places"} className={tab === "places" ? "on" : ""} onClick={() => router.replace("/compare")}>Places</button>
+      <button role="tab" aria-selected={tab === "periods"} className={tab === "periods" ? "on" : ""} onClick={() => setPeriods({})}>Two periods</button>
+    </div>
+  );
+  if (tab === "periods") return (
+    <div className="grid">
+      <div>
+        <h1>Compare</h1>
+        <p className="ink-2" style={{ marginTop: 0 }}>One country or group in two spans of years, or before and after one of its events.</p>
+      </div>
+      {tabs}
+      <TwoPeriods {...pp} set={setPeriods} />
+    </div>
+  );
+
   return (
     <div className="grid">
       <div>
         <h1>Compare</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>Pick up to {MAX} countries, regions or blocs and one indicator.</p>
       </div>
+      {tabs}
       <div className="controls">
         <label>
           Indicator{" "}

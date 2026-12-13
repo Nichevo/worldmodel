@@ -4,6 +4,7 @@ import FindDataLink from "@/components/FindDataLink";
 import Help from "@/components/Help";
 import type { ECharts } from "echarts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { openSource } from "@/components/analysis/SourceCard";
 import EChart from "@/components/EChart";
 import { api, type EventRow, type Indicator, type SeriesRow } from "@/lib/api";
 import { barOption, lineOption, type Named } from "@/lib/charts";
@@ -92,7 +93,22 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   }, [rows, entities, indicator, kind, inView.length, parties, forecasts, settings.forecast_ranges, preds, notes]); // eslint-disable-line react-hooks/exhaustive-deps
   const chart = useRef<ECharts | null>(null);
   const router = useRouter();
-  const onReady = useCallback((c: ECharts) => { chart.current = c; linkBands(c, (u) => router.push(u)); }, [router]);
+  const entityIds = entities.map((e) => e.id);
+  const sourceClick = useRef<((p: { componentType?: string; seriesId?: string; value?: unknown }) => void) | null>(null);
+  const onReady = useCallback((c: ECharts) => {
+    chart.current = c;
+    linkBands(c, (u) => router.push(u));
+    // A click on a point of a country's line opens where that number came from.
+    if (sourceClick.current) c.off("click", sourceClick.current);
+    sourceClick.current = (p: { componentType?: string; seriesId?: string; value?: unknown }) => {
+      if (p.componentType !== "series" || !p.seriesId || !Array.isArray(p.value)) return;
+      const id = String(p.seriesId).split(":")[0];
+      const year = Math.floor(Number(p.value[0]));
+      if (!entityIds.includes(id) || !Number.isFinite(year)) return;
+      openSource({ entity: id, indicator: indicator.indicator_id, year });
+    };
+    c.on("click", sourceClick.current as never);
+  }, [router, entityIds.join(","), indicator.indicator_id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [saveError, setSaveError] = useState<string | null>(null);
   const title = `${indicator.name}: ${entities.map((e) => e.name).join(", ")}`;
   const picture = async (): Promise<string | null> => {

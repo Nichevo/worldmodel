@@ -1003,6 +1003,26 @@ export default function SettingsPage() {
             ))}
           </div>
         </Field>
+        <Field k="timeline_view" label="Timeline shows" hint="Strip puts leaders, elections, the economy, wars, disasters and episodes in lanes on one line of years. List shows them newest first with a search box, as before.">
+          <div className="seg" role="group" aria-label="Timeline shows">
+            {([["strip", "Strip"], ["list", "List"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.timeline_view ?? "strip") === v ? "on" : ""} aria-pressed={(s.timeline_view ?? "strip") === v} onClick={() => save({ timeline_view: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
+      </Sec>
+
+      <Sec id="money" title="Money">
+        <Field k="money_unit" label="Show money figures in" hint="US$ is how the sources publish them. NZ$ multiplies every year by that year's NZ$ per US$. Fair-price (PPP) dollars divide by each country's price level, so poorer countries with cheaper prices look bigger; groups have no price level, so they drop out. Years with no exchange rate are left out. Charts, tables and the map follow this; pages worked out ahead (forecasts, Discover, rankings) stay in US$. Back to US$ puts everything as before.">
+          <div className="seg" role="group" aria-label="Show money figures in">
+            {([["usd", "US$ (as published)"], ["nzd", "NZ$"], ["ppp", "Fair-price $ (PPP)"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.money_unit ?? "usd") === v ? "on" : ""} aria-pressed={(s.money_unit ?? "usd") === v} onClick={() => save({ money_unit: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
+        <Toggle k="money_per_person" label="Money totals per person"
+          hint="GDP, trade, debt, aid and other totals divided by each place's population, so small and big countries compare. Figures already per person are unchanged. Off shows the totals."
+          on={!!s.money_per_person} set={(v) => save({ money_per_person: v })} />
       </Sec>
 
       <Sec id="city-pages" title="City pages">
@@ -1221,6 +1241,10 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
       )}
       <Toggle k="ai_search_default" label="Search the web by default" hint="Search the web starts ticked in the Ask AI box (and for questions typed in the top bar). Untick it for one question in the box."
         on={s.ai_search_default} set={(v) => save({ ai_search_default: v })} />
+      <Toggle k="ai_research_quotes" label="Quote studies from the reading list" hint="Up to three studies from the app's reading list that share words with your question go with it, and the model cites them as [R1], [R2] with links under the answer. Off sends only the page's figures and web results."
+        on={s.ai_research_quotes !== false} set={(v) => save({ ai_research_quotes: v })} />
+      <Toggle k="ai_steps" label="Offer steps in the app under each answer" hint="Countries and figures the answer names become buttons (open a country, compare them on a figure, two periods), each with Do it and Undo. Off shows the answer only."
+        on={s.ai_steps !== false} set={(v) => save({ ai_steps: v })} />
       <NumberField k="ai_search_results" label="Web results per question" value={s.ai_search_results} min={1} max={20} step={1} save={(v) => save({ ai_search_results: v })} />
     </Sec>
     <Sec id="ai-forecaster" title="AI forecaster">

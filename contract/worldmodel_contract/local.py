@@ -62,6 +62,9 @@ SETTINGS: dict[str, object] = {
     "profile_cards_hidden": "",      # country page cards switched off (debt, housing, cities...)
     "profile_saved": {},             # named country page set-ups: name -> {charts, hidden}
     "profile_tab": "overview",       # the tab a country page opens on: overview (key cards and charts) or everything (the whole page)
+    "timeline_view": "strip",        # a country's Timeline: strip (lanes on one line of years) or list (newest first)
+    "money_unit": "usd",             # money figures in usd (as stored), nzd (each year's NZ$ per US$) or ppp (fair-price dollars)
+    "money_per_person": False,       # money totals (GDP, trade, debt...) divided by population
     "favourites": [],                # pages you starred: [{"name", "href"}] in your order, at most 60 (Mine menu)
     "colour_safe": False,            # chart colours and red-to-green scales that work for red-green colour blindness
     "text_size": "normal",           # every page's text: normal, large or larger
@@ -424,6 +427,8 @@ SETTINGS: dict[str, object] = {
     "searxng_url": "http://localhost:8080",
     "ai_search_results": 5,          # web results given to the model per question
     "ai_search_default": True,       # Search the web is ticked when the Ask AI box opens
+    "ai_research_quotes": True,      # studies from the reading list (research.yaml) that fit the question go to the model to quote
+    "ai_steps": True,                # under each answer, steps in the app it points to (open a country, compare, two periods) with Do it / Undo
     "brave_daily_limit": 30,         # Brave searches a day; 0 = no limit
     "brave_monthly_limit": 0,        # Brave searches a month; 0 = no limit
     "brave_free_monthly": 1000,      # searches the monthly credit covers ($5 at $5 per 1,000)
@@ -539,7 +544,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"profile_tab": ("overview", "everything"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),

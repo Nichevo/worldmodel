@@ -73,6 +73,7 @@ import { KINDS, kindVar, useChartEvents, useProfileKinds } from "@/lib/events";
 import { useGovernments } from "@/lib/parties";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { logHistory } from "@/lib/history";
+import LeadersCard from "@/components/analysis/LeadersCard";
 import { eventsText, type AskPart } from "@/lib/ai";
 
 const CHARTS: { id: string; kind?: "line" | "bar" }[] = [
@@ -211,6 +212,7 @@ export default function EntityPage() {
     { key: "holidays", title: "Public holidays", section: "laws", on: !isGroup, el: <HolidaysCard entity={e} name={nm} /> },
     { key: "crime", title: "Crime and prisons", section: "laws", on: !isGroup, el: <CrimeCard entity={e} name={nm} indicators={byId} /> },
     { key: "timeline", title: "Timeline of events", section: "history", on: true, el: <Timeline entity={e} name={nm} isGroup={isGroup} /> },
+    { key: "leaders", title: "Leaders and outcomes", section: "history", on: !isGroup, el: <LeadersCard entity={e} name={nm} /> },
     { key: "long_view", title: "The long view", section: "history", on: !isGroup || e === "world", el: <LongViewCard entity={e} name={nm} /> },
     { key: "factbook", title: "CIA World Factbook", section: "history", on: !isGroup, el: <FactbookCard entity={e} /> },
     { key: "sources_differ", title: "Where sources disagree", section: "history", on: !isGroup, el: <SourcesDiffer entity={e} /> },
@@ -237,6 +239,7 @@ export default function EntityPage() {
       <div>
         <div className="title-row">
           <h1><Flag id={entity.entity_id} size={30} />{entity.short_name}</h1>
+          <Link className="button small no-print" href={`/brief?entity=${entity.entity_id}`} title="A one- or two-page brief to print or save as PDF">Print a brief</Link>
           <AskButton title={entity.short_name} entity={entity.entity_id} parts={() => {
             const parts: AskPart[] = [{ key: "data", kind: "data", label: "Key figures (latest of each)",
               text: ["Indicator,Value,Unit,Year,Source", ...profile.map((p) => `"${p.name}",${+p.value.toPrecision(6)},"${p.unit}",${p.period},${SOURCE_LABEL[p.source_id] ?? p.source_id}`)].join("\n") }];
