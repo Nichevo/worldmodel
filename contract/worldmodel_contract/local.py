@@ -468,6 +468,9 @@ SETTINGS: dict[str, object] = {
     "on_this_day": True,             # the Briefing's On this day card
     "map_hexagons": "auto",          # crowded dot layers as hexagon counts: "auto" (over 2,000 in view), "on" or "off"
     "map_3d_buildings": True,        # with 3D on, buildings stand up when zoomed in on a city (online base map)
+    "map_hex_layers": {},            # one layer's own hexagon choice, overriding map_hexagons: layer id -> "auto" | "on" | "off"
+    "map_hex_px": 26,                # hexagon size on screen, px across
+    "map_hex_from": 2000,            # Automatic hexagons: a layer turns to hexagons above this many dots in view
     "air_change_hours": 1.5,         # How far by air: hours added for each change of plane
     "start_board": "",               # with start_page "board": the board the app opens on
     "records_scope": "key",          # the Records board starts on your key countries ("key") or every country ("all")
@@ -568,6 +571,7 @@ LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
 BOXES = {"sat_places"}  # name -> [west, south, east, north] in degrees, at most 20
 FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most 100
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
+HEXLAYERS = {"map_hex_layers"}  # layer id -> "auto" | "on" | "off", at most 300
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
 FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
@@ -588,7 +592,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "brave_monthly_limit": (0, 10_000_000), "brave_free_monthly": (0, 10_000_000), "brave_price_per_1000": (0, 1_000),
           "storage_years": (2, 15), "discover_keep": (50, 5000), "discover_key_boost": (1, 5), "news_keep_days": (7, 36_500),
           "news_every_hours": (1, 720),
-          "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
+          "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000),
           "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365)}
@@ -703,6 +707,16 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
                 continue
             out[key] = {str(k)[:40]: _idlist(x) for k, x in list(v.items())[:300]
                         if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and _idlist(x)}
+        elif key in HEXLAYERS:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            out[key] = {str(k)[:40]: x for k, x in list(v.items())[:300]
+                        if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and x in ("auto", "on", "off")}
         elif key in BETTER:
             if isinstance(v, str):
                 try:
