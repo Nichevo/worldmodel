@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ProfileRow } from "@/lib/api";
 import { formatValue, SOURCE_SHORT } from "@/lib/format";
 import { changeTone, sparkPath } from "@/lib/look";
+import { SourceButton } from "@/components/analysis/SourceCard";
 import SureDot from "@/components/SureDot";
 
 // A headline figure: the big number, the change since the year before (green when better,
@@ -26,7 +27,8 @@ export default function HeadlineTile({ p, entity }: { p: ProfileRow; entity: str
       title={`${p.name}: open the indicator page`}>
       <div className="label">{p.name}</div>
       <div className="value">{formatValue(p.value, p.unit, p.decimals)}{" "}
-        <SureDot indicator={p.indicator_id} entity={entity} year={Number(p.period) || null} /></div>
+        <SureDot indicator={p.indicator_id} entity={entity} year={Number(p.period) || null} />
+        <SourceButton entity={entity} indicator={p.indicator_id} year={Number(String(p.period).slice(0, 4)) || null} /></div>
       <div className="row">
         {chg ? <span className={`chg ${same ? "flat" : tone}`} title={`Change since ${prev![0]}`}>{chg}</span> : <span />}
         {path && (

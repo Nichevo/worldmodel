@@ -128,6 +128,13 @@ function ChartMenu({ chart, label, close, pin }: { chart: React.RefObject<echart
       })}>Add this view to favourites</button>
       {canRecord() ? <button role="menuitem" onClick={run(() => recordChart(chart.current, label, name))}>Record it drawing itself (video)</button> : null}
       <button role="menuitem" onClick={run(pin)}>Pin to a board…</button>
+      <div className="echart-money small" title="Money figures on every page (Settings > Money); the page reloads">
+        Money in{" "}
+        {([["usd", "US$"], ["nzd", "NZ$"], ["ppp", "PPP $"]] as const).map(([v, t]) => (
+          <button key={v} role="menuitemradio" aria-checked={(s.money_unit ?? "usd") === v} className={(s.money_unit ?? "usd") === v ? "on" : ""}
+            onClick={run(async () => { await saveSettings({ money_unit: v }); window.location.reload(); })}>{t}</button>
+        ))}
+      </div>
     </div>
   );
 }

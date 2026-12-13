@@ -9,13 +9,15 @@ import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { setTour } from "@/lib/tour";
 import ResearchNote from "@/components/ResearchNote";
+import HundredPeople from "@/components/analysis/HundredPeople";
 
 // Learn: draw your guess, a quiz made from the app's own figures, and guided tours round the app.
-type Tab = "guess" | "quiz" | "tours";
-const TABS: [Tab, string][] = [["guess", "Draw your guess"], ["quiz", "Quiz"], ["tours", "Guided tours"]];
+type Tab = "guess" | "quiz" | "tours" | "hundred";
+const TABS: [Tab, string][] = [["guess", "Draw your guess"], ["quiz", "Quiz"], ["hundred", "100 people"], ["tours", "Guided tours"]];
 const INTRO: Record<Tab, string> = {
   guess: "The line stops partway. Draw where you think it went, then see the real line and how close you came. Pick one of the ready-made charts or any country and figure.",
   quiz: "Questions made fresh from the figures in the app: which of two countries is higher, which of four is highest, did a figure go up or down. Every answer shows the real figures.",
+  hundred: "The world, or any country or group, shrunk to 100 people: where they live, how old they are, and how many live in towns, have power, use the internet, can read or live in extreme poverty.",
   tours: "Short walks round the app. Each stop opens a page, points at a card and says what it shows; Back and Next sit at the bottom of the window.",
 };
 
@@ -39,6 +41,7 @@ function LearnView() {
         {tab === "guess" && <GuessTab page={page} onScored={reload} />}
         {tab === "quiz" && <QuizTab page={page} onDone={reload} />}
         {tab === "tours" && <ToursTab page={page} />}
+        {tab === "hundred" && <HundredPeople />}
       </>}
     </div>
   );

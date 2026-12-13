@@ -41,7 +41,8 @@ SYSTEM = (
     "source a figure comes from; mark projections as projections; when the context does not answer the question, "
     "say so plainly before adding what you know in general; cite web results by their number in square brackets, "
     "like [2], and only for what they actually say; keep the answer short and clear, in plain English, with short "
-    "paragraphs or a short list."
+    "paragraphs or a short list. When a numbered study from the app's reading list (like [R1]) bears on the "
+    "answer, say what it found and cite it by that number; never invent studies."
 )
 QUERY_PROMPT = ("Write one web search query (at most 12 words) that would find up-to-date facts to answer this "
                 "question. Reply with the query only, no quotes.\n\nQuestion: {q}")
@@ -308,7 +309,17 @@ def ask(req: dict, settings: dict | None = None) -> Iterator[dict]:
            "group": str(req.get("group") or "")[:20] or None, "rating": 0, "tags": [], "note": ""}
     yield {"type": "start", "id": rec["id"], "model": model}
     images = _images(req.get("images"))
-    user = {"role": "user", "content": _prompt(question, context, web)}
+    sent = list(context)
+    if s.get("ai_research_quotes", True):
+        try:
+            from worldmodel_api import ai_extras
+            found = ai_extras.research_for(question, rec["title"])
+        except Exception:  # the reading list is a nice-to-have: never stop an answer for it
+            found = []
+        if found:
+            rec["research"] = found
+            sent.append({"label": "Studies from the app's reading list", "text": ai_extras.research_text(found)})
+    user = {"role": "user", "content": _prompt(question, sent, web)}
     if images:
         if can_see(model, s, timeout=30):
             user["images"] = images
@@ -357,6 +368,13 @@ def ask(req: dict, settings: dict | None = None) -> Iterator[dict]:
         "total_s": round(time.monotonic() - started, 2),
     }
     rec["answer"] = strip_thinking(rec["answer"])
+    if s.get("ai_steps", True):
+        try:
+            from worldmodel_api import ai_extras
+            from worldmodel_api.core import rows
+            rec["steps"] = ai_extras.steps_for(rows, question, rec["answer"], rec["entity"])
+        except Exception:  # steps are offered when they can be worked out; the answer stands without them
+            rec["steps"] = []
     _save(rec)
     if rec["page"] or rec["title"]:
         try:

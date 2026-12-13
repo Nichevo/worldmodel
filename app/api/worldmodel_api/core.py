@@ -29,11 +29,104 @@ def cursor():
     """A cursor on the warehouse that also sees your ratios as indicators (see _ratio_views) and,
     unless the setting show_estimates is off, our estimates (see _estimate_view)."""
     cur = warehouse.cursor()
-    _estimate_view(cur)
+    unit, per = money_shown()
+    converting = unit != "usd" or per
+    _estimate_view(cur, "series_plain" if converting else "series")
     found = userdata.ratios()
     if found:
-        _ratio_views(cur, found)
+        _ratio_views(cur, found, "_plain" if converting else "")
+    if converting:
+        _money_view(cur, unit, per)
     return cur
+
+
+_money: dict[str, object] = {"mtime": None, "unit": "usd", "per": False}
+MONEY_UNITS = {"usd": "US$", "nzd": "NZ$", "ppp": "PPP $"}
+
+
+def money_shown() -> tuple[str, bool]:
+    """The settings money_unit (usd, nzd or ppp) and money_per_person, read again when the settings file changes."""
+    from worldmodel_contract import local
+    path = local.user_dir() / "settings.json"
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        mtime = 0
+    if (str(path), mtime) != _money["mtime"]:
+        got = local.load_settings()
+        unit = got.get("money_unit", "usd")
+        _money.update(mtime=(str(path), mtime), unit=unit if unit in MONEY_UNITS else "usd", per=bool(got.get("money_per_person", False)))
+    return str(_money["unit"]), bool(_money["per"])
+
+
+def money_indicators(cur, table: str = "indicators") -> list[tuple[str, str]]:
+    """Indicators in US dollars (current prices): (id, unit). Rates per US dollar and PPP figures are left out."""
+    return cur.execute(f"""SELECT indicator_id, unit FROM {table}
+        WHERE (unit ILIKE '%US$%' OR unit ILIKE '%US dollar%') AND unit NOT ILIKE '%per US$%'
+          AND unit NOT ILIKE '%international%' AND indicator_id NOT ILIKE '%ppp%'
+          AND lower(name) NOT LIKE '%purchasing power%'""").fetchall()
+
+
+def _money_view(cur, unit: str, per: bool) -> None:
+    """Money figures in the currency you picked (Settings > Money): series and indicators as temporary views over
+    series_plain / indicators_plain, for this cursor only. NZ$ multiplies every country's US$ figure by that year's
+    NZ$ per US$ (exchange_rate_usd for New Zealand); PPP $ divides by the country's price level ratio (PPP factor
+    over market rate); per person divides by population. Years with no rate (or no population) are left out; the
+    latest rate carries on into projected years."""
+    db = cur.execute("SELECT current_database()").fetchone()[0].replace('"', '""')
+    have = {r[0] for r in cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' AND table_catalog = 'temp'").fetchall()}
+    if "series_plain" not in have:
+        cur.execute(f'CREATE OR REPLACE TEMP VIEW series_plain AS SELECT * FROM "{db}".main.series')
+    if "indicators_plain" not in have:
+        cur.execute(f'CREATE OR REPLACE TEMP VIEW indicators_plain AS SELECT * FROM "{db}".main.indicators')
+    if "indicator_sources_plain" in have:
+        cur.execute("CREATE OR REPLACE TEMP VIEW indicator_sources AS SELECT * FROM indicator_sources_plain")
+    money = money_indicators(cur, "indicators_plain")
+    if not money:
+        cur.execute("CREATE OR REPLACE TEMP VIEW series AS SELECT * FROM series_plain")
+        cur.execute("CREATE OR REPLACE TEMP VIEW indicators AS SELECT * FROM indicators_plain")
+        return
+    ids = ", ".join("'" + i.replace("'", "''") + "'" for i, _ in money)
+    per_ids = ", ".join("'" + i.replace("'", "''") + "'" for i, u in money if per and " per " not in f" {u.lower()} " and "per_capita" not in i)
+    best = lambda ind: f"""(SELECT s.entity_id, year(s.period_start) AS y, s.value FROM series_plain s
+        JOIN "{db}".main.indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
+        WHERE s.indicator_id = '{ind}' AND s.breakdown = '' AND s.freq = 'A' AND s.value > 0
+        QUALIFY row_number() OVER (PARTITION BY s.entity_id, year(s.period_start) ORDER BY r.rank, s.status = 'P') = 1)"""  # noqa: E731
+    # One factor per entity and year (entity '*' = every entity), carried on 30 years past the last one known.
+    if unit == "nzd":
+        fx = f"SELECT '*' AS entity_id, y, value AS k FROM {best('exchange_rate_usd')} WHERE entity_id = 'NZL'"
+    elif unit == "ppp":
+        fx = f"SELECT entity_id, y, 1.0 / value AS k FROM {best('price_level_ratio')}"
+    else:
+        fx = "SELECT '*' AS entity_id, y, 1.0 AS k FROM range(1500, 2201) t(y)"
+    cur.execute(f"""CREATE OR REPLACE TEMP TABLE money_factor AS
+        WITH f AS ({fx}), last AS (SELECT entity_id, max(y) AS y FROM f GROUP BY 1)
+        SELECT entity_id, y, k FROM f
+        UNION ALL
+        SELECT f.entity_id, f.y + t.n AS y, f.k FROM f JOIN last USING (entity_id, y), range(1, 31) t(n)""")
+    if per_ids:
+        cur.execute(f"CREATE OR REPLACE TEMP TABLE money_people AS SELECT entity_id, y, value AS people FROM {best('pop_total')}")
+    nzd_wide = unit != "ppp"
+    join_k = ("JOIN money_factor f ON f.y = year(s.period_start)" + (" AND f.entity_id = '*'" if nzd_wide else " AND f.entity_id = s.entity_id"))
+    people = (f" LEFT JOIN money_people p ON p.entity_id = s.entity_id AND p.y = year(s.period_start)" if per_ids else "")
+    factor = "f.k" + (f" / CASE WHEN s.indicator_id IN ({per_ids}) THEN p.people ELSE 1 END" if per_ids else "")
+    keep = f" AND (s.indicator_id NOT IN ({per_ids}) OR p.people > 0)" if per_ids else ""
+    cur.execute(f"""CREATE OR REPLACE TEMP VIEW series AS
+        SELECT * FROM series_plain WHERE indicator_id NOT IN ({ids})
+        UNION ALL BY NAME
+        SELECT s.* REPLACE (s.value * {factor} AS value) FROM series_plain s {join_k}{people}
+        WHERE s.indicator_id IN ({ids}){keep}""")
+    label = MONEY_UNITS[unit]
+    word = {"nzd": "NZ dollars", "ppp": "PPP dollars", "usd": "US dollars"}[unit]
+    relabel = f"regexp_replace(regexp_replace(unit, 'US[$]', '{label}'), 'US dollars?', '{word}')"
+    if per_ids:
+        relabel = f"CASE WHEN indicator_id IN ({per_ids}) THEN {relabel} || ' per person' ELSE {relabel} END"
+    cur.execute(f"""CREATE OR REPLACE TEMP VIEW indicators AS
+        SELECT * REPLACE (CASE WHEN indicator_id IN ({ids}) THEN {relabel} ELSE unit END AS unit,
+                          CASE WHEN indicator_id IN ({ids}) THEN regexp_replace(regexp_replace(name, 'US[$]', '{label}'), 'US dollars?', '{word}')
+                               ELSE name END AS name,
+                          CASE WHEN indicator_id IN ({per_ids or "''"}) THEN 'none' ELSE agg_method END AS agg_method)
+        FROM indicators_plain""")
 
 
 _shown: dict[str, object] = {"mtime": None, "on": True}
@@ -76,14 +169,14 @@ def _series_from(cur) -> str:
         SELECT * FROM "{db}".main.series_filled WHERE is_aggregate AND members_estimated > 0)"""
 
 
-def _estimate_view(cur) -> None:
+def _estimate_view(cur, name: str = "series") -> None:
     """Show our estimates as part of series, unless the setting show_estimates is off."""
     src = _series_from(cur)
     if src.startswith("("):
-        cur.execute(f"CREATE OR REPLACE TEMP VIEW series AS SELECT * FROM {src} AS s")
+        cur.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS SELECT * FROM {src} AS s")
 
 
-def _ratio_views(cur, found: list[dict]) -> None:
+def _ratio_views(cur, found: list[dict], suffix: str = "") -> None:
     """Your ratios as indicators: temporary views, for this cursor only, that put each
     ratio beside the warehouse's own rows in series, indicators and indicator_sources
     (the warehouse itself is never written). A ratio's value is numerator / denominator
@@ -107,7 +200,7 @@ def _ratio_views(cur, found: list[dict]) -> None:
         JOIN {best(r["denominator"])} b
             ON b.entity_id = a.entity_id AND b.period_start = a.period_start AND b.freq = a.freq AND b.variant = a.variant
         WHERE b.value <> 0""" for r in found]
-    cur.execute(f"CREATE OR REPLACE TEMP VIEW series AS SELECT * FROM {_series_from(cur)} AS s UNION ALL BY NAME "
+    cur.execute(f"CREATE OR REPLACE TEMP VIEW series{suffix} AS SELECT * FROM {_series_from(cur)} AS s UNION ALL BY NAME "
                 + " UNION ALL ".join(parts))
     cur.execute(f"CREATE OR REPLACE TEMP TABLE ratio_indicators AS SELECT * FROM {main('indicators')} LIMIT 0")
     names = dict(cur.execute(f"SELECT indicator_id, name FROM {main('indicators')}").fetchall())
@@ -119,10 +212,10 @@ def _ratio_views(cur, found: list[dict]) -> None:
                     "-1e300 AS bound_min, 1e300 AS bound_max, true AS default_on",
                     [r["id"], r["name"], r.get("description") or f"Your ratio: {names[r['numerator']]} ÷ {names[r['denominator']]}{times}.",
                      r.get("unit") or "", int(r.get("decimals", 2))])
-    cur.execute(f"CREATE OR REPLACE TEMP VIEW indicators AS SELECT * FROM {main('indicators')} UNION ALL BY NAME "
+    cur.execute(f"CREATE OR REPLACE TEMP VIEW indicators{suffix} AS SELECT * FROM {main('indicators')} UNION ALL BY NAME "
                 "SELECT * FROM ratio_indicators")
     values = ", ".join(f"('{r['id']}', 'user', '{r['id']}', 1.0, 1, 'Worked out from your ratio')" for r in found)
-    cur.execute(f"CREATE OR REPLACE TEMP VIEW indicator_sources AS SELECT * FROM {main('indicator_sources')} UNION ALL BY NAME "
+    cur.execute(f"CREATE OR REPLACE TEMP VIEW indicator_sources{suffix} AS SELECT * FROM {main('indicator_sources')} UNION ALL BY NAME "
                 f"SELECT * FROM (VALUES {values}) v(indicator_id, source_id, series, scale, rank, notes)")
 
 
@@ -146,7 +239,7 @@ def _call_cursor():
     never holds an old build open for long (background threads take a fresh cursor every time)."""
     if not threading.current_thread().name.startswith("AnyIO worker"):
         return cursor()
-    key = (id(warehouse), id(warehouse.current().con), estimates_shown(), _ratios_stamp())
+    key = (id(warehouse), id(warehouse.current().con), estimates_shown(), money_shown(), _ratios_stamp())
     got = getattr(_reuse, "kept", None)
     if got is not None and got[0] == key:
         return got[1]

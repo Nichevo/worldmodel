@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type EventRow } from "@/lib/api";
 import { KINDS, kindLabel, kindVar, sizeText, when } from "@/lib/events";
 import { SOURCE_SHORT } from "@/lib/format";
+import TimelineStrip from "@/components/analysis/TimelineStrip";
+import { saveSettings, useSettings } from "@/lib/settings";
 
 // A country's dated events, newest first: elections, leaders, coups, conflicts,
 // sporting events, disasters, recessions and booms worked out from the data, notable
@@ -14,7 +16,11 @@ const SHOWN = 80;
 
 export default function Timeline({ entity, name, isGroup }: { entity: string; name: string; isGroup: boolean }) {
   const [rows, setRows] = useState<EventRow[] | null>(null);
-  const [off, setOff] = useState<Set<string>>(new Set(["leader"]));
+  const settings = useSettings();
+  // Strip (lanes on one line of years, the default) or the list, newest first.
+  const view = settings.timeline_view === "list" ? "list" : "strip";
+  const [off, setOff] = useState<Set<string>>(new Set(view === "list" ? ["leader"] : []));
+  useEffect(() => setOff(new Set(view === "list" ? ["leader"] : [])), [view]);
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -46,12 +52,17 @@ export default function Timeline({ entity, name, isGroup }: { entity: string; na
             <i style={{ background: kindVar(k.kind) }} />{k.label} <span className="muted">{k.n}</span>
           </button>
         ))}
-        <input type="search" placeholder="Search events" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
+        <span className="seg small" role="group" aria-label="How to show">
+          <button className={view === "strip" ? "on" : ""} aria-pressed={view === "strip"} onClick={() => saveSettings({ timeline_view: "strip" }).catch(() => undefined)}>Strip</button>
+          <button className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => saveSettings({ timeline_view: "list" }).catch(() => undefined)}>List</button>
+        </span>
+        {view === "list" && <input type="search" placeholder="Search events" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />}
         <button onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "Add a milestone"}</button>
       </div>
       {adding && <MilestoneForm entity={entity} done={() => { setAdding(false); load(); }} />}
       {rows.length === 0 && <p className="muted small">No events stored for {name} yet. A refresh loads elections, coups, conflicts, sporting events and disasters.</p>}
-      <div className="timeline">
+      {view === "strip" && rows.length > 0 && <TimelineStrip rows={rows} off={off} entity={entity} />}
+      {view === "list" && <div className="timeline">
         {list.map((r) => {
           const d = `${r.start_date.slice(0, 3)}0s`;
           const head = d !== decade ? (decade = d) : null;
@@ -77,8 +88,8 @@ export default function Timeline({ entity, name, isGroup }: { entity: string; na
             </div>
           );
         })}
-      </div>
-      {shown.length > list.length && <p><button onClick={() => setAll(true)}>Show all {shown.length}</button></p>}
+      </div>}
+      {view === "list" && shown.length > list.length && <p><button onClick={() => setAll(true)}>Show all {shown.length}</button></p>}
       <p className="caption">
         Recessions, booms, inflation spikes and debt surges are worked out from the data (rules in episode_rules.yaml).
         Which kinds show on the charts above is set in <Link href="/settings#events">Settings</Link>. See every country&apos;s
