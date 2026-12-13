@@ -270,3 +270,49 @@ def test_sites_run_again_until_whole(tmp_path, monkeypatch):
     assert cli._not_due(cls, last) is None
     (raw / "progress.json").write_text(json.dumps({"square_deg": 10, "read": 504, "squares": 504}))
     assert "fetched every 30 days" in cli._not_due(cls, last)
+
+
+PAGE = (b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" '
+        b'"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">\n<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">\n'
+        b'<head>\n<meta http-equiv="content-type" content="text/html; charset=utf-8" lang="en"/>\n'
+        b'<title>OSM3S Response</title>\n</head>\n<body>\n\n<p>The data included in this document is from '
+        b'www.openstreetmap.org. The data is made available under ODbL.</p>\n'
+        b'<p><strong style="color:#FF0000">Error</strong>: runtime error: %s </p>\n\n</body>\n</html>\n')
+
+
+def test_overpass_error_pages_read():
+    from worldmodel_data.connectors import power
+
+    late = PAGE % b"Query timed out in &quot;query&quot; at line 3 after 181 seconds."
+    assert power.overpass_remark(late) == b'runtime error: Query timed out in "query" at line 3 after 181 seconds.'
+    assert power.overpass_remark(b'{"elements": []}') is None
+    assert power.overpass_remark(b'{"elements": [], "remark": "runtime error: x"}') == b"runtime error: x"
+
+
+def test_sites_error_page_too_big_is_split_and_other_pages_pass_to_the_next_server(tmp_path, monkeypatch):
+    """Overpass sends an XHTML error page with HTTP 200 when a query fails before any output: a
+    timeout there splits the square; any other error page moves on to the next server (13 Dec 2026:
+    three such pages in a row stopped the whole run with nothing read)."""
+    from worldmodel_data.connectors import power
+
+    monkeypatch.setattr(power, "BUSY_WAITS", (0,))
+    monkeypatch.setattr(power, "BOXES_A_RUN", 1)
+    late = PAGE % b"Query timed out in &quot;query&quot; at line 3 after 181 seconds."
+    odd = PAGE % b"open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::unknown trouble."
+    asked = []
+
+    def post(url, data, timeout):
+        asked.append(url.split("/")[2])
+        if len(asked) == 1:
+            return type("R", (), {"status_code": 200, "content": late})()  # the whole square: too big
+        if "overpass-api.de" in url:
+            return type("R", (), {"status_code": 200, "content": odd})()
+        return type("R", (), {"status_code": 200, "content": b'{"elements": []}'})()
+
+    c = CONNECTORS["osm_power_sites"]()
+    c.gap = 0
+    c._client = type("C", (), {"post": staticmethod(post)})()
+    c.download(tmp_path, "2026-12-13")
+    files = sorted(p.name for p in tmp_path.glob("osm_power_*.json"))
+    assert len(files) == 4 and all(f.endswith("_5.json") for f in files)  # split into four quarters
+    assert asked[1:4] == ["overpass-api.de", "overpass-api.de", "overpass.private.coffee"]  # page: again, then the next
