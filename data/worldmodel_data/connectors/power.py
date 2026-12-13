@@ -221,6 +221,24 @@ OSM_FUEL = {
 }
 
 
+def overpass_remark(content: bytes) -> bytes | None:
+    """Overpass's own error text in an answer, or None. With [out:json] it is a "remark" at the end of
+    the JSON, but an error before any output starts (a query that ran out of time or memory, a busy
+    server) comes as an XHTML page with HTTP 200 instead: "<p><strong ...>Error</strong>: runtime
+    error: ...</p>". Both are read, so a square too big is split and a busy server is passed over
+    whichever way the error came."""
+    remark = re.search(rb'"remark"\s*:\s*"((?:[^"\\]|\\.)*)"', content[-2000:])
+    if remark:
+        return remark.group(1)
+    head = content[:400].lstrip().lower()
+    if not (head.startswith(b"<?xml") or head.startswith(b"<!doctype html") or head.startswith(b"<html")):
+        return None
+    errors = re.findall(rb"<strong[^>]*>\s*Error\s*</strong>\s*:?\s*(.*?)</p>", content, re.S | re.I)
+    text = b" ".join(errors) if errors else re.sub(rb"<[^>]+>", b" ", re.sub(rb"(?is)<head.*?</head>", b"", content))
+    text = re.sub(rb"&lt;", b"<", re.sub(rb"&gt;", b">", re.sub(rb"&quot;", b'"', re.sub(rb"&amp;", b"&", text))))
+    return b" ".join(text.split())[:1000] or b"an error page with no text"
+
+
 def area_boxes(w: float, s: float, e: float, n: float) -> list[tuple[int, int]]:
     """The squares (south-west corners) that cover a box."""
     lo = lambda v, base: int((v - base) // BOX_DEG) * BOX_DEG + base  # noqa: E731
@@ -550,12 +568,18 @@ class OSMPowerSites(Connector):
                     log.warning("%s: %s did not answer (%s)", self.source_id, url.split("/")[2], exc)
                     break  # unreachable: try the next server
                 self._took = time.monotonic() - started
-                ends = r.content[:600] + r.content[-2000:]
-                busy = r.status_code in (429, 502, 503, 504) or any(b in ends for b in BUSY_REMARKS)
+                remark = overpass_remark(r.content) or b""
+                ends = r.content[:600] + r.content[-2000:] + remark
+                # An error page (HTML, not the JSON asked for) that does not say the square is too big is
+                # this server's trouble: asked again after a wait, then the next server.
+                page = r.status_code == 200 and remark and not r.content.lstrip().startswith(b"{") \
+                    and not any(b in remark for b in TOO_BIG_REMARKS)
+                busy = r.status_code in (429, 502, 503, 504) or page or any(b in ends for b in BUSY_REMARKS)
                 if not busy:
                     self._server = OVERPASS_URLS.index(url)
                     return r
-                log.info("%s: %s is busy (%s)%s", self.source_id, url.split("/")[2], r.status_code,
+                log.info("%s: %s is busy (%s%s)%s", self.source_id, url.split("/")[2], r.status_code,
+                         f": {' '.join(remark.decode('utf-8', 'replace').split())[:160]}" if remark else "",
                          "; asking again shortly" if wait != BUSY_WAITS[-1] else "")
         self._why = "busy"
         return None
@@ -572,9 +596,8 @@ class OSMPowerSites(Connector):
         # Overpass gives each address a slot back about as long after a query as the query ran:
         # wait that long on top of the usual gap, so the next query is not turned away.
         time.sleep(self.gap + min(getattr(self, "_took", 0.0), 180.0))
-        tail = r.content[-2000:]
-        remark = re.search(rb'"remark"\s*:\s*"((?:[^"\\]|\\.)*)"', tail)
-        too_big = r.status_code == 200 and remark is not None and any(b in remark.group(1) for b in TOO_BIG_REMARKS)
+        remark = overpass_remark(r.content)
+        too_big = r.status_code == 200 and remark is not None and any(b in remark for b in TOO_BIG_REMARKS)
         if too_big and depth < 3:
             half = size / 2
             parts = [self._read_box(raw_dir, w + dw, s + ds, half, depth + 1)
@@ -583,7 +606,7 @@ class OSMPowerSites(Connector):
                 return None
             return all(parts)
         if r.status_code != 200 or remark is not None or not r.content.lstrip().startswith(b"{"):
-            text = remark.group(1) if remark else r.content[:300]
+            text = remark if remark else r.content[:300]
             self._remark = " ".join(text.decode("utf-8", "replace").split())
             log.warning("%s: Overpass answered %s for the square at %s,%s (%s); skipped this time",
                         self.source_id, r.status_code, w, s, self._remark[:160])
