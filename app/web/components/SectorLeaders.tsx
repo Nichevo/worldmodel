@@ -125,6 +125,7 @@ export default function SectorLeaders() {
         Share of world mine, smelter or refinery output as labelled; withheld US figures left out.
         {d.minerals.some((m) => m.basis === "listed") ? " * Share of the countries listed (no world total given), so a little high." : ""}
         {d.missing.length ? ` No figures yet for ${d.missing.join(", ")}: they arrive with the next USGS refresh.` : ""}
+        {" "}For foods, see <Link href="/land?tab=food">Land › Who grows the most</Link>.
       </p>
     </div>
   );

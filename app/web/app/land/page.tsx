@@ -10,6 +10,7 @@ import EChart from "@/components/EChart";
 import IndicatorSet from "@/components/IndicatorSet";
 import LandCompare from "@/components/LandCompare";
 import LandYears from "@/components/land/LandYears";
+import FoodLeaders from "@/components/land/FoodLeaders";
 import TopCrops from "@/components/land/TopCrops";
 import WorldMap from "@/components/WorldMap";
 import { compact } from "@/lib/format";
@@ -24,10 +25,11 @@ import { useSettings } from "@/lib/settings";
 // Land: what the world's land is used for since 1700, where it goes, cities and how they
 // spread, trees, New Zealand's land cover in detail, and land beside climate.
 
-type Tab = "use" | "crops" | "maps" | "compare" | "where" | "cities" | "trees" | "nz" | "climate";
-const TABS: [Tab, string][] = [["use", "Land use"], ["crops", "Top crops"], ["maps", "Land cover maps"], ["compare", "Compare countries"], ["where", "Where the land goes"], ["cities", "Cities"], ["trees", "Trees"],
+type Tab = "use" | "crops" | "food" | "maps" | "compare" | "where" | "cities" | "trees" | "nz" | "climate";
+const TABS: [Tab, string][] = [["use", "Land use"], ["crops", "Top crops"], ["food", "Who grows the most"], ["maps", "Land cover maps"], ["compare", "Compare countries"], ["where", "Where the land goes"], ["cities", "Cities"], ["trees", "Trees"],
   ["nz", "New Zealand"], ["climate", "Land and climate"]];
 const INTRO: Record<Tab, string> = {
+  food: "Which country produces the most of each food, as FAOSTAT counts it: crops, farm animal products, made foods and farm animals. Each bubble is one food, placed with its top producer. Play the years to watch the lead move; click a bubble for who led when and where New Zealand stands.",
   use: "Cropland, meadows and pastures, and forest by country or for the world: FAOSTAT from 1961, and HYDE's long run back to 1700 (dashed; modelled from population and old maps, so rough).",
   crops: "The crop grown on the most land in each country (FAOSTAT), each US state and county (USDA Census of Agriculture) and each New Zealand region (Stats NZ horticulture). Pick a crop to see where it is grown; click a place for its crops over the years.",
   compare: "Two to four countries side by side: each outline beside a bar of its land cover seen from space. Pick a kind of cover (in a bar, the table or the chips) and every map shows where it is.",
@@ -63,6 +65,7 @@ function LandView() {
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
       {tab === "use" && <UseTab entity={entity} pick={pickCountry} />}
       {tab === "crops" && <TopCrops />}
+      {tab === "food" && <FoodLeaders />}
       {tab === "compare" && <LandCompare initial={(params.get("with") ?? "").split(",").filter(Boolean).length ? (params.get("with") ?? "").split(",").filter(Boolean)
         : [entity === "world" ? "NZL" : entity, entity === "AUS" ? "NZL" : "AUS"]}
         onChange={(ids) => router.replace(`/land?tab=compare&with=${ids.join(",")}`, { scroll: false })} />}
