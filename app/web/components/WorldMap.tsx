@@ -682,6 +682,15 @@ export default function WorldMap({
       around.textContent = "Query around here (50 km)";
       box.appendChild(document.createElement("br"));
       box.appendChild(around);
+      // Watch this spot, or leave a note on it (Mine > Notes; map layer Your notes): opened by the dialogs host.
+      for (const [kind, text] of [["watch", "Watch around here (300 km)"], ["note", "Add a note here"]] as const) {
+        const btn = document.createElement("button");
+        btn.className = "link small";
+        btn.textContent = text;
+        btn.onclick = () => { askPop?.remove(); window.dispatchEvent(new CustomEvent("wm:place-dialog", { detail: { kind, lat: at.lat, lon: at.lng } })); };
+        box.appendChild(document.createElement("br"));
+        box.appendChild(btn);
+      }
       const b = m.getBounds();
       if (b.getEast() - b.getWest() < 360) {
         const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;

@@ -13,6 +13,9 @@ import { BriefComingUp, BriefMostRead } from "@/components/outlook/OutlookParts"
 import { api, type BriefCard as Card, type Briefing } from "@/lib/api";
 import { BRIEFING_SEEN, monthName } from "@/lib/briefing";
 import { useSettings } from "@/lib/settings";
+import SinceLastLooked from "@/components/whatsnew/SinceLastLooked";
+import OnThisDay from "@/components/whatsnew/OnThisDay";
+import { news as whatsNew } from "@/lib/whatsnew";
 
 // The Briefing: what is new since the last refresh, in four lanes. Happening (CrisisWatch's
 // month, news that names a watch word, events of the last days, top news), Found (Discover's
@@ -24,6 +27,19 @@ export default function BriefingPage() {
   const s = useSettings();
   const [b, setB] = useState<Briefing | null>(null);
   const [days, setDays] = useState<number | null>(null);
+  // "Since last visit": the lanes look back to your previous visit (Settings > Briefing). The visit is noted
+  // once per page load; visits within half an hour count as the same visit.
+  const [visit, setVisit] = useState<{ previous: string | null } | null>(null);
+  const [sinceVisit, setSinceVisit] = useState<boolean | null>(null);
+  useEffect(() => {
+    whatsNew.visit().then((v) => setVisit({ previous: v.previous })).catch(() => setVisit({ previous: null }));
+  }, []);
+  const visitOn = sinceVisit ?? s.briefing_since_visit !== false;
+  const visitDays = visit?.previous
+    ? Math.min(90, Math.max(1, Math.ceil((Date.now() - new Date(visit.previous).getTime()) / 86_400_000))) : 7;
+  useEffect(() => {
+    if (visit && visitOn && days == null) setDays(visitDays);
+  }, [visit, visitOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const [weekView, setWeekView] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -78,10 +94,14 @@ export default function BriefingPage() {
         <h1>Briefing</h1>
         <span className="muted small">since {b.since}</span>
         <div className="seg" role="group" aria-label="How far back">
-          {DAYS.map(([d, label]) => (
-            <button key={d} className={!weekView && (days ?? b.days) === d ? "on" : ""} aria-pressed={!weekView && (days ?? b.days) === d}
-              onClick={() => { setWeekView(false); setDays(d); }}>{label}</button>
-          ))}
+          <button className={!weekView && visitOn ? "on" : ""} aria-pressed={!weekView && visitOn}
+            title={visit?.previous ? `Your previous visit: ${new Date(visit.previous).toLocaleString()}` : "No earlier visit noted yet: the last 7 days"}
+            onClick={() => { setWeekView(false); setSinceVisit(true); setDays(visitDays); }}>Since last visit</button>
+          {DAYS.map(([d, label]) => {
+            const on = !weekView && !visitOn && (days ?? b.days) === d;
+            return <button key={d} className={on ? "on" : ""} aria-pressed={on}
+              onClick={() => { setWeekView(false); setSinceVisit(false); setDays(d); }}>{label}</button>;
+          })}
           <button className={weekView ? "on" : ""} aria-pressed={weekView} onClick={() => setWeekView(true)}
             title="The weekly digest: one Monday-to-Sunday week, kept">Week</button>
         </div>
@@ -94,6 +114,7 @@ export default function BriefingPage() {
       </div>
       <LastNightNote />
       {weekView ? <WeekDigest /> : <>
+      <SinceLastLooked ready={visit != null} days={visitOn ? undefined : (days ?? b.days)} />
       <WorthALook />
       <AppExpects />
       <TroubleMoves />
@@ -120,6 +141,8 @@ export default function BriefingPage() {
         <section className="brief-lane" aria-label="Yours">
           <h2>Yours</h2>
           <BriefComingUp />
+          <OnThisDay />
+          <p className="small"><Link href="/records">Records board</Link> · <Link href="/boards">Your boards</Link> · <Link href="/notes">Your notes</Link></p>
           {b.key_countries.length > 0 && (
             <div className="brief-keys">
               <h3 className="brief-group-head">Latest on your key countries</h3>

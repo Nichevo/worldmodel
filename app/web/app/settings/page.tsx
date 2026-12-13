@@ -1037,6 +1037,12 @@ export default function SettingsPage() {
         <Toggle k="chart_findings" label="Say the finding in chart titles"
           hint="A line such as “1.56 in 2023, the lowest since records began in 1960” above each chart, worked out from its figures. Off shows only the measure's name."
           on={s.chart_findings} set={(v) => save({ chart_findings: v })} />
+        <Toggle k="chart_lines" label="A plain-English line under charts"
+          hint="One more thing worth saying, from the chart's own figures: a run of rises or falls, who changed most in ten years, or a change much bigger than usual. Off hides the line."
+          on={s.chart_lines !== false} set={(v) => save({ chart_lines: v })} />
+        <Toggle k="chart_notes" label="Notes on charts"
+          hint="Your notes (Mine > Notes) as ✎ pins on points and dashed lines on dates. Off hides them on charts; the notes are kept and still listed."
+          on={s.chart_notes !== false} set={(v) => save({ chart_notes: v })} />
         <Toggle k="event_labels" label="Name event bands on the chart"
           hint="Recession and crisis bands carry a short name standing up their left edge (when a chart has 10 or fewer). Off leaves names to hovering."
           on={s.event_labels} set={(v) => save({ event_labels: v })} />
@@ -1239,6 +1245,7 @@ const START_PAGES: [Settings["start_page"], string, string][] = [
   ["briefing_after_refresh", "Briefing after each refresh", "Once per new warehouse, then the map."],
   ["briefing", "Briefing every time", "The map is one click away (Explore > Map)."],
   ["map", "The map", "The Briefing is still in the menu (Today > Briefing) but never opens by itself."],
+  ["board", "One of your boards", "The board ticked “Open the app on this board” on Mine > Boards (the first board if none is)."],
 ];
 const LAYER_TEXT: [string, string][] = [["w", "CrisisWatch this month"], ["e", "Events"], ["n", "Reported in the news"], ["q", "Earthquakes"],
   ["s", "Storm tracks"], ["v", "Volcanoes"], ["p", "Plate boundaries"], ["c", "Major cities"]];
@@ -1367,6 +1374,26 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       </Field>
       <NumberField k="briefing_days" label="Happening looks back" unit="days" value={s.briefing_days} min={1} max={90} step={1}
         note="The Briefing's first lane: CrisisWatch's month, news with a watch word, events and top news from this many days." save={(v) => save({ briefing_days: v })} />
+      <Toggle k="briefing_since_visit" label="Open on “Since last visit”"
+        hint="The Briefing looks back to your previous visit (visits within half an hour count as one) and starts with Since you last looked: figures out against the app's forecast, records, watch lines crossed, big moves and sources that broke. Off: it opens on the look-back above and the card covers the same days."
+        on={s.briefing_since_visit !== false} set={(v) => save({ briefing_since_visit: v })} />
+      <Toggle k="on_this_day" label="On this day"
+        hint="A short list in the Yours lane of events that started on today's date in past years. Off hides it."
+        on={s.on_this_day !== false} set={(v) => save({ on_this_day: v })} />
+      <Field k="records_scope" label="Records cover" hint={s.records_scope === "all"
+        ? "Every country and group: many more records, slower to work out the first time each day. Records need 10 years of figures, and daily figures count at most once a month."
+        : "Your key countries (Settings > Discover). Records need 10 years of figures, and daily figures count at most once a month. The Records page can still show everywhere."}>
+        <div className="seg" role="group" aria-label="Records cover">
+          {([["key", "Key countries"], ["all", "Everywhere"]] as const).map(([v, t]) => (
+            <button key={v} className={(s.records_scope ?? "key") === v ? "on" : ""} aria-pressed={(s.records_scope ?? "key") === v} onClick={() => save({ records_scope: v })}>{t}</button>
+          ))}
+        </div>
+      </Field>
+      <NumberField k="screen_seconds" label="Screen mode turns every" unit="seconds" value={s.screen_seconds ?? 20} min={5} max={600} step={5}
+        note="Today > Screen mode shows each panel this long. Esc leaves." save={(v) => save({ screen_seconds: v })} />
+      <Toggle k="github_checks" label="Say when the app's own checks fail"
+        hint="Once an hour, asks GitHub whether the latest code passed its tests, and says so in the morning note if not, so you can wait before running update.bat. Off: nothing is asked and the note leaves it out."
+        on={s.github_checks !== false} set={(v) => save({ github_checks: v })} />
       <Toggle k="digest_on" label="Keep a weekly digest" hint="Briefing > Week: each Monday-to-Sunday week is made on the first visit after it ends and kept, so it reads the same later. Off: weeks are still shown, worked out each time, and nothing is kept (past weeks then show what the app holds now, not what it held then)."
         on={s.digest_on} set={(v) => save({ digest_on: v })} />
       <Field k="map_remember" label="Remember the map" hint={{

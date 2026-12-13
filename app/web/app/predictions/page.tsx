@@ -1,5 +1,6 @@
 "use client";
 
+import { FIGURE_OPS, PLACE_CHECKS } from "@/components/whatsnew/Dialogs";
 import AiTab from "@/components/calls/AiTab";
 import YouVs from "@/components/calls/YouVs";
 import Link from "next/link";
@@ -314,14 +315,30 @@ function WatchTab() {
       <form className="card ratio-form" onSubmit={add}>
         <label>Watch<select value={w.kind} onChange={(e) => setW({ kind: e.target.value as Watch["kind"], op: "above" })}>
           <option value="indicator">An indicator crossing a line</option><option value="crowd">A crowd question moving</option>
-          <option value="forecast">An IMF forecast being revised</option></select></label>
-        {w.kind !== "crowd" && <>
+          <option value="forecast">An IMF forecast being revised</option>
+          <option value="place">A place: fighting, earthquakes, events, CrisisWatch, Stress now, warning signs</option></select></label>
+        {w.kind === "place" && <>
+          <label>Country<CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} /></label>
+          <fieldset><legend className="small">Tell me about</legend>
+            {PLACE_CHECKS.map(([k, l]) => {
+              const on = (w.checks ?? PLACE_CHECKS.map(([c]) => c)).some((c) => c === k);
+              return <label key={k} className="small"><input type="checkbox" checked={on} onChange={(e) => {
+                const cur = (w.checks ?? PLACE_CHECKS.map(([c]) => c)).filter((c): c is string => typeof c === "string");
+                setW({ ...w, checks: e.target.checked ? [...cur, k] : cur.filter((c) => c !== k) });
+              }} /> {l}</label>;
+            })}
+          </fieldset>
+          <p className="caption">For a circle round a spot (say 300 km round a port), right-click the map: Watch around here.</p>
+        </>}
+        {w.kind !== "crowd" && w.kind !== "place" && <>
           <label>Indicator<input required value={w.indicator ?? ""} onChange={(e) => setW({ ...w, indicator: e.target.value })} placeholder="inflation" /></label>
           <label>Country<CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} /></label>
         </>}
-        {w.kind === "indicator" && <label>Alert when it goes<span className="row">
-          <select value={w.op} onChange={(e) => setW({ ...w, op: e.target.value as "above" | "below" })}><option>above</option><option>below</option></select>
-          <input type="number" step="any" required value={w.threshold ?? ""} onChange={(e) => setW({ ...w, threshold: Number(e.target.value) })} style={{ width: 90 }} /></span></label>}
+        {w.kind === "indicator" && <label>Alert when it<span className="row">
+          <select value={w.op} style={{ width: 210 }} onChange={(e) => setW({ ...w, op: e.target.value as Watch["op"], threshold: null })}>
+            {FIGURE_OPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          {(w.op === "above" || w.op === "below" || w.op === "move") && <input type="number" step="any" required={w.op !== "move"} value={w.threshold ?? ""}
+            placeholder={w.op === "move" ? "5" : ""} onChange={(e) => setW({ ...w, threshold: e.target.value === "" ? null : Number(e.target.value) })} style={{ width: 90 }} />}</span></label>}
         {w.kind === "forecast" && <label>Revised by at least<input type="number" step="any" value={w.threshold ?? 0.5} onChange={(e) => setW({ ...w, threshold: Number(e.target.value) })} /></label>}
         {w.kind === "crowd" && <>
           <label>Question (site:id)<input required value={w.question_key ?? ""} onChange={(e) => setW({ ...w, question_key: e.target.value })} placeholder="metaculus:12345" /></label>
@@ -337,8 +354,12 @@ function WatchTab() {
             <tbody>{items.map((x) => (
               <tr key={x.id}><td>{x.alert && <b className="error">Alert </b>}
                 {x.kind === "crowd" ? <Link href={`/crowd/question?key=${x.question_key}`}>{x.title ?? x.question_key}</Link>
+                  : x.kind === "place" ? (x.lat != null && x.lon != null
+                    ? <Link href={`/?at=${x.lon},${x.lat},6`}>{x.title ?? x.name ?? `${x.km} km round ${x.lat.toFixed(2)}, ${x.lon.toFixed(2)}`}</Link>
+                    : <Link href={`/entity/${x.entity}`}>{x.title ?? x.name ?? x.entity}</Link>)
                   : <Link href={`/indicator/${x.indicator}?entity=${x.entity}`}>{x.indicator} in {x.entity}</Link>}
-                <span className="small muted"> {x.kind === "indicator" ? `${x.op} ${x.threshold}` : x.kind === "forecast" ? `IMF revision of ${x.threshold} or more` : ""}</span>
+                <span className="small muted"> {x.kind === "indicator" ? (FIGURE_OPS.find(([k]) => k === x.op)?.[1] ?? x.op) + (x.threshold != null ? ` ${x.threshold}` : "")
+                  : x.kind === "place" ? (x.checks ?? []).map((c) => (typeof c === "string" ? c : c.check)).join(", ") : x.kind === "forecast" ? `IMF revision of ${x.threshold} or more` : ""}</span>
                 {x.note && <div className="small muted">{x.note}</div>}</td>
                 <td className="small">{x.text}</td>
                 <td><button className="link small" onClick={() => pred.removeWatch(x.id).then(load)}>Remove</button></td></tr>))}</tbody>

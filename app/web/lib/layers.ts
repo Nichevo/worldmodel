@@ -632,6 +632,10 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-width": ["case", ["boolean", ["get", "offline"], false], 1.2, 0.6],
     }),
   },
+  your_notes: {
+    legend: "Your note (Mine > Notes)", swatch: () => "#8a6d1f", dot: true, fetch: "live", every: 600, click: "here",
+    paint: () => ({ "circle-color": "#8a6d1f", "circle-radius": 6, "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 1.5 }),
+  },
   // ---- congestion (Transport > Congestion)
   live_trains: {
     legend: "Train now (operators' live feeds), pointing the way it is going: green on time, amber 2-5 min late, red 5+ min, grey not given",
@@ -926,6 +930,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
   const path = id === "live_planes" ? `/live/planes?${q}${shipsAtQuery()}` : id === "live_ships" ? `/live/ships?${q}&zoom=${zoom.toFixed(1)}${shipsAtQuery()}${shipsTooBigQuery()}`
     : id === "live_military" ? `/live/military-planes?${q}`
     : id === "live_cameras" ? `/live/cameras?${q}`
+    : id === "your_notes" ? `/notes/places?${q}`
     : id === "live_trains" ? `/live/trains?${q}`
     : id === "weather_warnings" ? `/live/warnings?${q}`
     : id === "gps_jamming" ? `/live/gpsjam?${q}`
@@ -1132,6 +1137,8 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + `${typeof p.per_day === "number" ? `<br/>${num(p.per_day)} flights a day` : ""}`
     + `${typeof p.peak_flights === "number" ? `<br/>Busiest hour ${num(p.peak_flights)} flights${typeof p.use === "number" ? `, ${num(p.use)}% of ${p.against === "limit" ? "its limit" : "its record"}` : ""}` : ""}`
     + "<br/><span class=\"muted\">Click for its busy hours</span>";
+  if (layer === "your_notes") return `${p.title ? `<b>${esc(p.title)}</b><br/>` : ""}${esc(String(p.text ?? "").slice(0, 300))}`
+    + "<br/><span class=\"muted\">Your note · Mine &gt; Notes</span>";
   if (layer === "live_cameras") return `<b>${esc(p.name)}</b>${p.direction ? ` (${esc(p.direction)})` : ""}`
     + `<br/>${esc(CAMERA_KIND[String(p.kind)]?.label ?? "Camera")}${p.offline ? " · offline" : ""}${p.about ? `<br/>${esc(String(p.about).slice(0, 90))}` : ""}`
     + "<br/><span class=\"muted\">Click for the latest picture</span>";

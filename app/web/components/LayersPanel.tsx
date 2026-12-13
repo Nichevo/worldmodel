@@ -390,7 +390,7 @@ const LOOKS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landc
   { id: "landcover", label: "Land cover", gives: "What covers the ground at 10 m: trees, grass, crops, built-up land, water (ESA WorldCover)." },
 ];
 // Read from the internet while on (marked "live" in the list).
-const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events", "building_changes", "watched_fields"]);
+const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "your_notes", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events", "building_changes", "watched_fields"]);
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
@@ -595,6 +595,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       : { ok: true, why: "", source: "Radio Browser station list, read once a week; nothing plays until you press Play" };
     if (m.id === "weather_warnings") return s.weather_warnings === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
       : { ok: true, why: "", source: "MetService (New Zealand) and the WMO Severe Weather Information Centre, every 15 minutes while on" };
+    if (m.id === "your_notes") return { ok: true, why: "", source: "Your own notes (notes.json in your user folder)" };
     if (m.id === "storms_active") return { ok: true, why: "", source: "NOAA IBTrACS, read when turned on (at most hourly)" };
     if (["fires_now", "fires_week", "heat_now", "coral_alerts"].includes(m.id)) return s.hazards_live
       ? { ok: true, why: "", source: m.id === "heat_now" ? "Open-Meteo forecasts, every 6 hours" : m.id === "coral_alerts" ? "NOAA Coral Reef Watch, daily" : "NASA FIRMS, every 3 hours" }

@@ -19,6 +19,7 @@ export type NavLink = { href: string; label: string; hint?: string; col?: string
 export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
   { label: "Today", hint: "What is new: the Briefing, Discover, events and CrisisWatch", links: [
     { href: "/briefing", label: "Briefing", hint: "Everything new since the last refresh, in four lanes" },
+    { href: "/records", label: "Records", hint: "New highs and lows: the highest or lowest since the figures began, or in 10 years, for your key countries or everywhere" },
     { href: "/discover", label: "Discover", hint: "Interesting finds in the data, and the news" },
     { href: "/events", label: "Events", hint: "Elections, coups, disasters and other dated events" },
     { href: "/stress", label: "Stress now", hint: "Every country scored 0-10 from fighting, unrest, outages, travel advice, news and CrisisWatch, with what jumped this week" },
@@ -26,6 +27,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/wars", label: "War trackers", hint: "Equipment lost (seen and claimed), the front line day by day and aid given" },
     { href: "/live", label: "Ships and planes", hint: "Every ship seen and the planes in view, as tables: kind, flag, size, where from and where to" },
     { href: "/sanctions", label: "Sanctions now", hint: "Who sanctions whom today, by target country and list (OpenSanctions); search a name" },
+    { href: "/screen", label: "Screen mode", hint: "The whole window, turning through what is new, your boards, records and a map: for a spare screen" },
   ] },
   { label: "Explore", hint: "Maps, comparisons and topic pages", links: [
     { href: "/", label: "Map", col: "Places" },
@@ -74,6 +76,8 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/predictions?tab=log", label: "Your calls", hint: "Your log of calls, base rates and the watchlist" },
   ] },
   { label: "Mine", hint: "Your favourites, recent pages, and what you kept, looked at and asked", links: [
+    { href: "/boards", label: "Boards", hint: "Pages of your own: live charts, figures, countries and pictures pinned from anywhere" },
+    { href: "/notes", label: "Notes", hint: "Your notes on chart points, dates, countries and map spots" },
     { href: "/highlights", label: "Highlights" },
     { href: "/history", label: "History" },
     { href: "/ai", label: "AI notes" },

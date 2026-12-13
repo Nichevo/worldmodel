@@ -9,6 +9,7 @@ import StorageBanner from "@/components/StorageBanner";
 import CommandPalette from "@/components/CommandPalette";
 import TourBar from "@/components/TourBar";
 import HistoryHost from "@/components/HistoryPopup";
+import { PlaceDialogsHost } from "@/components/whatsnew/Dialogs";
 import SpeedWatch from "@/components/SpeedWatch";
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TourBar />
         <CommandPalette />
         <HistoryHost />
+        <PlaceDialogsHost />
         <SpeedWatch />
       </body>
     </html>

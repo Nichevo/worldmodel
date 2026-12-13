@@ -495,7 +495,7 @@ def base_rate(rows: Rows, preset: str | None = None, **kw) -> dict:
 
 
 # ----------------------------------------------------------------------------- watchlist
-WATCH_KINDS = ("indicator", "crowd", "forecast")
+WATCH_KINDS = ("indicator", "crowd", "forecast", "place")
 
 
 def watchlist() -> list[dict]:
@@ -512,13 +512,19 @@ def add_watch(d: dict) -> dict:
             raise ValueError("Pick an indicator and a country")
         w.update(indicator=_text(d["indicator"], 80), entity=_text(d["entity"], 40))
         if kind == "indicator":
-            if d.get("op") not in ("above", "below"):
-                raise ValueError("op is above or below")
+            from worldmodel_api.placewatch import FIGURE_OPS
+            if d.get("op") not in FIGURE_OPS:
+                raise ValueError(f"op is one of {', '.join(FIGURE_OPS)}")
             w.update(op=d["op"], threshold=_num(d.get("threshold"), "threshold"))
-            if w["threshold"] is None:
+            if w["op"] == "move":
+                w["threshold"] = abs(w["threshold"] or 5)
+            if w["threshold"] is None and w["op"] in ("above", "below"):
                 raise ValueError("Give the line to watch")
         else:
             w["threshold"] = abs(_num(d.get("threshold"), "threshold") or 0.5)
+    elif kind == "place":
+        from worldmodel_api.placewatch import clean_place
+        w.update(clean_place(d))
     else:
         if not d.get("question_key"):
             raise ValueError("Pick a crowd question")
@@ -546,14 +552,21 @@ def check_watch(rows: Rows, move_points: float = 10) -> list[dict]:
     for w in watchlist():
         r = {**w, "alert": False, "text": "", "date": None}
         if w["kind"] == "indicator":
-            got = rows("""SELECT year(period_start) AS y, value FROM series WHERE indicator_id = ? AND entity_id = ?
-                AND breakdown = '' AND variant = 'central' AND status = 'E' ORDER BY 1 DESC LIMIT 2""", [w["indicator"], w["entity"]])
-            if got:
-                now_ok = _ok(got[0]["value"], w["op"], w["threshold"])
-                before = _ok(got[1]["value"], w["op"], w["threshold"]) if len(got) > 1 else False
-                r.update(value=got[0]["value"], year=got[0]["y"], alert=now_ok and not before, date=f"{got[0]['y']}-12-31",
-                         text=f"{got[0]['value']:.4g} in {got[0]['y']}, {'now ' if now_ok and not before else ''}"
-                              f"{'above' if got[0]['value'] > w['threshold'] else 'below'} {w['threshold']:g}")
+            from worldmodel_api import placewatch
+            try:
+                pts = placewatch.latest_points(rows, w["indicator"], w["entity"], 240 if w.get("op") in ("record", "surprise") else 2)
+            except Exception:  # noqa: BLE001 - an older warehouse: no figures to check
+                pts = []
+            unit = (_safe(rows, "SELECT unit FROM indicators WHERE indicator_id = ?", [w["indicator"]]) or [{"unit": None}])[0]["unit"]
+            got = placewatch.check_figure(w, pts, unit)
+            if pts:
+                got["year"] = int(str(pts[-1]["d"])[:4])
+            r.update(got)
+        elif w["kind"] == "place":
+            from worldmodel_api import placewatch
+            got = placewatch.check_place(rows, w)
+            r.update({k: v for k, v in got.items() if k != "checks"}, results=got["checks"])  # "checks" stays what was asked
+            r["title"] = w.get("name") or (f"{w.get('entity') or ''} + {w['km']} km" if w.get("km") else w.get("entity"))
         elif w["kind"] == "crowd":
             pts = _safe(rows, """SELECT at_time, chance FROM crowd_points WHERE question_key = ?
                 AND at_time >= now() - INTERVAL 30 DAY ORDER BY at_time""", [w["question_key"]])

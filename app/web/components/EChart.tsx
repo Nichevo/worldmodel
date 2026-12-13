@@ -6,6 +6,7 @@ import { pageLabel } from "@/components/Nav";
 import { toast } from "@/lib/ai";
 import { csvText, fileName, saveText, saveUrl } from "@/lib/download";
 import { saveSettings, useSettings } from "@/lib/settings";
+import { PinDialog } from "@/components/whatsnew/Dialogs";
 
 // Thin wrapper: one ECharts instance per element, resized with its box, and
 // redrawn when the colour scheme changes (options are built from CSS variables).
@@ -45,12 +46,17 @@ export default function EChart({ option, height = 300, label, onReady, update = 
   }, [option, update]);
 
   const [menu, setMenu] = useState(false);
+  const [pin, setPin] = useState(false);
+  const bg = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fff";
   return (
     <div className="echart-box">
       <div ref={el} style={{ width: "100%", height }} role="img" aria-label={label} />
       <button type="button" className="echart-more" aria-label={`Save or share: ${label}`} title="Save as a picture or figures, copy a link"
         aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
-      {menu && <ChartMenu chart={chart} label={label} close={() => setMenu(false)} />}
+      {menu && <ChartMenu chart={chart} label={label} close={() => setMenu(false)} pin={() => setPin(true)} />}
+      {pin && <PinDialog card={{ kind: "page", title: `${pageLabel(window.location.pathname, window.location.search)}: ${label}`.slice(0, 160),
+        href: window.location.pathname + window.location.search }}
+        picture={async () => chart.current?.getDataURL({ type: "png", pixelRatio: 1, backgroundColor: bg() }) ?? null} onClose={() => setPin(false)} />}
     </div>
   );
 }
@@ -80,7 +86,7 @@ export function chartRows(chart: echarts.ECharts): { header: string[]; rows: (st
   return { header: ["series", "x", "y"], rows };
 }
 
-function ChartMenu({ chart, label, close }: { chart: React.RefObject<echarts.ECharts | null>; label: string; close: () => void }) {
+function ChartMenu({ chart, label, close, pin }: { chart: React.RefObject<echarts.ECharts | null>; label: string; close: () => void; pin: () => void }) {
   const s = useSettings();
   const name = fileName(label).slice(0, 80) || "chart";
   const run = (fn: () => void | Promise<void>) => async () => {
@@ -119,6 +125,7 @@ function ChartMenu({ chart, label, close }: { chart: React.RefObject<echarts.ECh
         await saveSettings({ favourites: [...favs, { name: n, href }] });
         toast(`In Mine > Favourites: ${n}`);
       })}>Add this view to favourites</button>
+      <button role="menuitem" onClick={run(pin)}>Pin to a board…</button>
     </div>
   );
 }

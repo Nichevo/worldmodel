@@ -2933,3 +2933,35 @@ html[data-text="larger"] body { zoom: 1.25; }
 .stress-top-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) 2fr minmax(140px, 1fr); gap: 10px; align-items: center; }
 .stress-top-row .stress-bar { height: 8px; background: var(--grid); border-radius: 3px; overflow: hidden; display: block; margin: 0; }
 .stress-top-row .stress-bar > span { display: block; height: 100%; position: static; }
+
+/* What is new for you: Since last visit, records, boards, notes, screen mode */
+.since-card { margin-bottom: 12px; }
+.since-chips button.chip.off { opacity: 0.5; }
+.since-table { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.since-list { list-style: none; margin: 4px 0; padding: 0; }
+.since-list li { padding: 3px 0; border-bottom: 1px solid var(--border); }
+.since-list li:last-child { border-bottom: 0; }
+.on-this-day { margin: 8px 0; }
+.on-this-day .year { font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 6px; }
+.record-spark { vertical-align: middle; }
+.boards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.board-card { position: relative; min-height: 120px; }
+.board-card.size-m { grid-column: span 2; }
+.board-card.size-l { grid-column: 1 / -1; }
+@media (max-width: 700px) { .board-card.size-m, .board-card.size-l { grid-column: auto; } }
+.board-card .board-tools { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 0.8rem; }
+.board-card img { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; }
+.board-figure .big { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.note-mark { color: var(--series-5); }
+.notes-list .note-text { white-space: pre-wrap; }
+.plain-line { margin: 2px 0 6px; font-size: 0.85rem; color: var(--ink-2); }
+.screen-mode { position: fixed; inset: 0; z-index: 5000; background: var(--surface); padding: 24px; overflow: auto; }
+.screen-mode .screen-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 12px; }
+.screen-mode .screen-head h1 { margin: 0; }
+.screen-mode .screen-dots { display: flex; gap: 6px; }
+.screen-mode .screen-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); display: inline-block; }
+.screen-mode .screen-dots i.on { background: var(--ink); }
+.screen-mode .screen-panel { font-size: 1.15rem; }
+.screen-mode iframe { width: 100%; height: calc(100vh - 120px); border: 0; }
+.dialog-form label { display: block; margin: 6px 0; }
+.dialog-form textarea { width: 100%; min-height: 70px; }
