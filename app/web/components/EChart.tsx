@@ -6,6 +6,7 @@ import { pageLabel } from "@/components/Nav";
 import { toast } from "@/lib/ai";
 import { csvText, fileName, saveText, saveUrl } from "@/lib/download";
 import { saveSettings, useSettings } from "@/lib/settings";
+import { canRecord, startRecording } from "@/lib/record";
 import { PinDialog } from "@/components/whatsnew/Dialogs";
 
 // Thin wrapper: one ECharts instance per element, resized with its box, and
@@ -125,7 +126,30 @@ function ChartMenu({ chart, label, close, pin }: { chart: React.RefObject<echart
         await saveSettings({ favourites: [...favs, { name: n, href }] });
         toast(`In Mine > Favourites: ${n}`);
       })}>Add this view to favourites</button>
+      {canRecord() ? <button role="menuitem" onClick={run(() => recordChart(chart.current, label, name))}>Record it drawing itself (video)</button> : null}
       <button role="menuitem" onClick={run(pin)}>Pin to a board…</button>
     </div>
   );
+}
+
+// A short video of the chart drawing itself in from left to right. The page's charts are drawn as SVG, so a copy
+// is drawn on a hidden canvas the same size, animated slowly, and recorded (lib/record).
+async function recordChart(c: echarts.ECharts | null, label: string, name: string) {
+  if (!c) return;
+  const dom = c.getDom();
+  const box = document.createElement("div");
+  box.style.cssText = `position:fixed;left:-20000px;top:0;width:${dom.clientWidth}px;height:${dom.clientHeight}px`;
+  document.body.appendChild(box);
+  const tmp = echarts.init(box, undefined, { renderer: "canvas", devicePixelRatio: 2 });
+  try {
+    const opt = c.getOption() as echarts.EChartsOption;
+    const rec = startRecording(box, { title: label }, `${name} video`);
+    tmp.setOption({ ...opt, animation: true, animationDuration: 3500, animationEasing: "linear", animationDurationUpdate: 0 });
+    await new Promise((r) => setTimeout(r, 4300));
+    await rec.stop();
+    toast("Video saved to your downloads");
+  } finally {
+    tmp.dispose();
+    box.remove();
+  }
 }

@@ -64,6 +64,8 @@ import FarmViewPanel from "@/components/FarmViewPanel";
 import { csvTable, keep, openAsk, useRegisterChart, type AskPart } from "@/lib/ai";
 import { px } from "@/lib/period";
 import MonthBar from "@/components/MonthBar";
+import { canRecord, startRecording, type Recording } from "@/lib/record";
+import { toast } from "@/lib/ai";
 import { panelStyle } from "@/lib/mapStyle";
 import { hasMonthLayer, monthLetters, setMapMonth } from "@/lib/mapMonth";
 
@@ -187,6 +189,35 @@ export default function Panel({
   // History mode (Then): a map with the World in year layer on.
   const thenMap = panel.view === "map" && isThen(panel.layers);
   const playing = usePlay(year, indicator?.first_year ?? null, indicator?.last_year ?? null, (y) => set({ year: y }));
+  // ⏺ Record: plays from the first year and saves the panel as a video when the last year is reached (or on Stop).
+  const rec = useRef<Recording | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recOk, setRecOk] = useState(false); // known only in the browser
+  useEffect(() => setRecOk(canRecord()), []);
+  const yearNow = useRef(year);
+  yearNow.current = year;
+  const stopRec = async () => {
+    const r = rec.current;
+    rec.current = null;
+    setRecording(false);
+    if (r) { await r.stop(); toast("Video saved to your downloads"); }
+  };
+  useEffect(() => {
+    if (recording && !playing.on) { const t = setTimeout(stopRec, 700); return () => clearTimeout(t); }
+  }, [playing.on, recording]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => rec.current?.cancel(), []);
+  const record = () => {
+    if (recording) { if (playing.on) playing.toggle(); else stopRec(); return; }
+    if (!body.current || !indicator || indicator.first_year === null) return;
+    try {
+      const src = [...new Set(indicator.sources.map((x) => x.source_name ?? x.source_id))].slice(0, 3).join(", ");
+      rec.current = startRecording(body.current, { title: indicator.name, sub: () => String(yearNow.current ?? ""), credit: src ? `Source: ${src}` : undefined },
+        `${indicator.name} ${indicator.first_year}-${indicator.last_year}`.replace(/[^\w\- ]+/g, "").slice(0, 80));
+      setRecording(true);
+      set({ year: indicator.first_year });
+      setTimeout(() => { if (rec.current && !playing.on) playing.toggle(); }, 600);
+    } catch (e) { toast(`Could not record: ${String((e as Error).message ?? e)}`); }
+  };
   const isProjection = indicator && year !== null && indicator.last_estimate_year !== null && year > indicator.last_estimate_year;
   const exporter = useRef<Exporter>({});
   const body = useRef<HTMLDivElement>(null);
@@ -250,6 +281,21 @@ export default function Panel({
           <label className="year">
             <button className="play" aria-label={playing.on ? "Pause" : "Play through the years"} title={playing.on ? "Pause" : "Play"}
               onClick={(e) => { e.preventDefault(); playing.toggle(); }}>{playing.on ? "❚❚" : "▶"}</button>
+            {indicator.first_year !== null && indicator.last_year !== null && indicator.last_year > indicator.first_year ? (
+              <button className="play" aria-label="Compare two years side by side" title="Compare two years: opens a copy of this panel beside it, set to an earlier year, with its own year slider"
+                onClick={(e) => {
+                  e.preventDefault();
+                  let other = year! - indicator.first_year! >= 20 ? year! - 20 : indicator.first_year!;
+                  if (other === year) other = indicator.last_year!;
+                  dispatch({ type: "duplicate", id: panel.id, patch: { year: other, links: { ...panel.links, year: false } } });
+                }}>⇆</button>
+            ) : null}
+            {recOk && panel.view !== "table" ? (
+              <button className="play" aria-label={recording ? "Stop recording and save the video" : "Record a video playing through the years"}
+                title={recording ? "Stop and save the video" : "Record a video: plays through every year and saves it (MP4 or WebM)"}
+                style={recording ? { color: "#c92a2a" } : undefined}
+                onClick={(e) => { e.preventDefault(); record(); }}>{recording ? "■" : "⏺"}</button>
+            ) : null}
             <input
               type="range"
               min={indicator.first_year!}

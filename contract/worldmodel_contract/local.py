@@ -466,6 +466,9 @@ SETTINGS: dict[str, object] = {
     "briefing_days": 7,              # the Briefing's "Happening" lane looks back this many days
     "briefing_since_visit": True,    # the Briefing opens on "Since last visit" (what is new since you last opened it)
     "on_this_day": True,             # the Briefing's On this day card
+    "map_hexagons": "auto",          # crowded dot layers as hexagon counts: "auto" (over 2,000 in view), "on" or "off"
+    "map_3d_buildings": True,        # with 3D on, buildings stand up when zoomed in on a city (online base map)
+    "air_change_hours": 1.5,         # How far by air: hours added for each change of plane
     "start_board": "",               # with start_page "board": the board the app opens on
     "records_scope": "key",          # the Records board starts on your key countries ("key") or every country ("all")
     "chart_lines": True,             # a plain-English line under each chart saying what stands out
@@ -547,7 +550,7 @@ CHOICES = {"profile_tab": ("overview", "everything"), "stress_parts": ("all", "o
                              "kor", "mar", "nep", "nld", "pak", "pol", "prt", "pse", "rus", "sau", "swe", "tur", "twn", "ukr", "usa", "vnm"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
-           "start_page": ("briefing_after_refresh", "briefing", "map", "board"), "records_scope": ("key", "all"), "map_window": ("7d", "30d", "90d", "1y"),
+           "start_page": ("briefing_after_refresh", "briefing", "map", "board"), "records_scope": ("key", "all"), "map_hexagons": ("auto", "on", "off"), "map_window": ("7d", "30d", "90d", "1y"),
            "map_remember": ("always", "visit", "off"), "sure_marks": ("disagree", "all", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
            "schedule_often": ("weekly", "daily"), "schedule_day": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
            "schedule_time": tuple(f"{h:02d}:{m}" for h in range(24) for m in ("00", "30"))}
@@ -585,7 +588,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "brave_monthly_limit": (0, 10_000_000), "brave_free_monthly": (0, 10_000_000), "brave_price_per_1000": (0, 1_000),
           "storage_years": (2, 15), "discover_keep": (50, 5000), "discover_key_boost": (1, 5), "news_keep_days": (7, 36_500),
           "news_every_hours": (1, 720),
-          "briefing_days": (1, 90), "screen_seconds": (5, 600), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
+          "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000),
           "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365)}

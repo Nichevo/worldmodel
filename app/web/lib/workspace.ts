@@ -127,7 +127,7 @@ export type Action =
   | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp" | "fa" | "ms">> }
   | { type: "load"; ws: Workspace }
   | { type: "link"; id: string; key: LinkKey; on: boolean }
-  | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv">> } // a copy, changed by patch
+  | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv" | "year" | "links">> } // a copy, changed by patch
   | { type: "close"; id: string }
   | { type: "maximise"; id: string | null }
   | { type: "split"; split: [number, number] }
@@ -380,6 +380,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "c", id: "major_cities", label: "Major cities", group: "cities" },
   { letter: "Z", id: "city_stress", label: "City stress", group: "cities", hint: "Our City stress score: traffic, cost of living, health care, crime and air, 0 (calm) to 10 (most stressful); see Cities > City stress" },
   { letter: "Ñ", id: "towns", label: "Towns and cities (15,000+)", group: "cities", hint: "Every town and city of 15,000 people or more (GeoNames), sized by people: the biggest in view first, smaller ones as you zoom in. Try Spikes for where people live inside a country" },
+  { letter: "ø", id: "people_dots", label: "People as dots", group: "cities", hint: "One dot for every 10,000 people (1,000 when zoomed in), scattered inside each square of the GHSL population grid. Shows where people live at a glance" },
   { letter: "ñ", id: "pop_grid", label: "Population grid (people per square)", group: "cities", hint: "People in each square (GHSL, 2025): 1° squares for the world, 0.25° from a region's zoom, 0.1° closer in. Best as Spikes: a mountain map of where people live, countryside included" },
   { letter: "U", id: "urban_centres", label: "City outlines", group: "cities", hint: "The built-up outline of about 11,000 cities (GHSL), darker for those that grew more since 1975; smaller ones as you zoom in" },
   { letter: "u", id: "universities", label: "Universities", group: "cities" },
