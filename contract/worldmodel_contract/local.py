@@ -511,7 +511,7 @@ SETTINGS: dict[str, object] = {
     # Speed (Settings > How the web app runs > Speed; the Speed page in the Data menu)
     "speed_record": True,            # time every API call, page and map layer as you use the app; off: the Speed page shows sweeps only
     "speed_queries": True,           # count warehouse queries in each call (how many, how long, the same one again); off: "why slow" guesses less
-    "speed_slow_api_s": 2,           # an API call slower than this is listed as slow
+    "speed_slow_api_s": 1,           # an API call slower than this is listed as slow
     "speed_slow_page_s": 5,          # a page slower than this (opening to its last data drawn) is listed as slow
     "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
     "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
@@ -814,6 +814,7 @@ SETTING_MOVES = [
     ("disk_limit_200", "disk_limit_gb", 100.0, 200.0),  # storage budget raised from 100 to 200 GB
     ("nightly_refresh_on", "schedule_on", False, True),  # the refresh runs by itself every night (update.bat makes the task)
     ("nightly_refresh_daily", "schedule_often", "weekly", "daily"),
+    ("speed_slow_api_1", "speed_slow_api_s", 2, 1),  # API calls listed as slow from 1 s (was 2 s)
 ]
 
 
@@ -1189,6 +1190,15 @@ def latest_vintage(source_id: str, root: Path | None = None) -> str | None:
     return best["vintage"] if best else None
 
 
+def save_json(path: Path, data, **dumps) -> None:
+    """Write JSON whole or not at all (a temporary file, then swapped in): a reader never meets a half-written
+    file, which the stores here would take as empty and the next save would keep."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, **dumps), encoding="utf-8")
+    tmp.replace(path)
+
+
 def accept_shrink(source_id: str, root: Path | None = None) -> dict:
     """Let the newest vintage of a source through the shrinkage check (it publishes less now)."""
     vintage = latest_vintage(source_id, root)
@@ -1196,9 +1206,7 @@ def accept_shrink(source_id: str, root: Path | None = None) -> dict:
         raise ValueError(f"no stored download of {source_id}")
     data = accepted_shrinks(root)
     data[source_id] = {"vintage": vintage, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    path = accepted_shrinks_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    save_json(accepted_shrinks_path(root), data, indent=1)
     return data[source_id]
 
 

@@ -567,9 +567,10 @@ def period(days: int, end: str | None = None) -> list[str]:
     return have[-days:]
 
 
-def merged(days: list[str]) -> dict:
-    """Routes over several days added together (kept in memory a few minutes)."""
-    key = ",".join(days)
+def merged(days: list[str], counts_only: bool = False) -> dict:
+    """Routes over several days added together (kept in memory a few minutes). counts_only adds up
+    flights per route alone (no airlines, planes or hours), much quicker for the "before" side of a table."""
+    key = ("n:" if counts_only else "") + ",".join(days)
     with _lock:
         hit = _route_cache.get(key)
         if hit and time.time() - hit[0] < 300:
@@ -581,6 +582,11 @@ def merged(days: list[str]) -> dict:
         got = _read(routes_path(d), {})
         flights += got.get("flights") or 0
         no_airport += got.get("no_airport") or 0
+        if counts_only:
+            for k, v in (got.get("pairs") or {}).items():
+                p = pairs.setdefault(k, {"n": 0})
+                p["n"] += v["n"]
+            continue
         for k, v in (got.get("pairs") or {}).items():
             p = pairs.setdefault(k, {"n": 0, "ab": 0, "airlines": Counter(), "types": Counter(), "hours": [0] * 24})
             p["n"] += v["n"]
@@ -816,7 +822,7 @@ def table(q, country: str | None = None, days: int = 7, compare: str = "4w", lim
         old = [d for d in days_saved() if d <= old_end][-days:]
     else:
         old = [d for d in days_saved() if d < span[0]][-28:]
-    now_m, old_m = merged(span), merged(old) if old else {"pairs": {}}
+    now_m, old_m = merged(span), merged(old, counts_only=True) if old else {"pairs": {}}
 
     def keyed(m: dict) -> dict[str, float]:
         out: dict[str, float] = defaultdict(float)

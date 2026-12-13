@@ -354,7 +354,7 @@ export const DEFAULT_SETTINGS: Settings = {
   predictions_on_charts: true,
   speed_record: true,
   speed_queries: true,
-  speed_slow_api_s: 2,
+  speed_slow_api_s: 1,
   speed_slow_page_s: 5,
   speed_slow_layer_s: 5,
   speed_keep_days: 30,

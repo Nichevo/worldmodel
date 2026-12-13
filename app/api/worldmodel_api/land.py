@@ -406,7 +406,7 @@ def _cover_work(year: str) -> None:
                 store = _cover_store()
                 store[cid] = res
                 _cover_file().parent.mkdir(parents=True, exist_ok=True)
-                _cover_file().write_text(json.dumps(store, indent=1), encoding="utf-8")
+                local.save_json(_cover_file(), store, indent=1)
                 _cover_job["done"] = _cover_job.get("done", 0) + 1
         except Exception as exc:  # noqa: BLE001 - shown on the page
             log.warning("city cover %s: %s", name, exc)
