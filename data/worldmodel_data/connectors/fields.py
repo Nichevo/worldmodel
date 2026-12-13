@@ -725,11 +725,18 @@ class GEMOilGasFields(Connector):
 ENDPOINT = "https://query.wikidata.org/sparql"
 # oil field, natural gas field, oil and gas field (both kinds), giant oil and gas field
 WIKIDATA_CLASSES = {"Q211748": "oil", "Q1349255": "gas", "Q4291415": "both", "Q12132769": "oil", "Q5558483": "both"}
-WIKIDATA_QUERY = """
-SELECT ?f ?fLabel ?coord ?iso3 ?k ?operatorLabel ?ownerLabel ?found ?inception ?started ?closed ?image ?links ?article WHERE {
-  VALUES ?k { %s }
-  ?f wdt:P31 ?k ; wdt:P625 ?coord ; wdt:P17 ?c ; wikibase:sitelinks ?links .
+# Two steps per kind of field. The query service stops any query at 60 s (HTTP 500): all five kinds in
+# one query hit that, and on 13 December 2026 so did plain oil fields (Q211748) alone, the OPTIONAL
+# parts and labels for thousands of fields being the slow part. So: first the list (position, country,
+# sitelinks: quick), then the rest for a few hundred fields at a time.
+WIKIDATA_LIST = """
+SELECT ?f ?coord ?iso3 ?links WHERE {
+  ?f wdt:P31 wd:%s ; wdt:P625 ?coord ; wdt:P17 ?c ; wikibase:sitelinks ?links .
   ?c wdt:P298 ?iso3 .
+}"""
+WIKIDATA_DETAIL = """
+SELECT ?f ?fLabel ?operatorLabel ?ownerLabel ?found ?inception ?started ?closed ?image ?article WHERE {
+  VALUES ?f { %s }
   OPTIONAL { ?f wdt:P137 ?operator . }
   OPTIONAL { ?f wdt:P127 ?owner . }
   OPTIONAL { ?f wdt:P575 ?found . }
@@ -739,7 +746,8 @@ SELECT ?f ?fLabel ?coord ?iso3 ?k ?operatorLabel ?ownerLabel ?found ?inception ?
   OPTIONAL { ?f wdt:P18 ?image . }
   OPTIONAL { ?article schema:about ?f ; schema:isPartOf <https://en.wikipedia.org/> . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-}"""  # %s: the classes asked for, one at a time (all five at once ran past the service's 60 s limit: HTTP 500)
+}"""
+WIKIDATA_BATCH = 200  # fields per detail query (also keeps the address short enough for a GET)
 
 
 def read_wikidata(path: Path) -> list[dict]:
@@ -788,23 +796,45 @@ class WikidataFields(Connector):
         return None
 
     def download(self, raw_dir: Path, release: str) -> str:
-        # One query per kind of field: the query service stops any query at 60 s and answers HTTP 500,
-        # which the five kinds together reached on 13 December 2026. A kind that still fails is asked
-        # once more after a pause; if it fails again the whole download fails and the stored copy is kept.
-        for q in WIKIDATA_CLASSES:
-            url = f"{ENDPOINT}?format=json&query={quote(WIKIDATA_QUERY % f'wd:{q}')}"
-            for wait in (30, None):
-                try:
-                    self.get(url, raw_dir / f"wikidata_fields_{q}.json", timeout=180)
-                    break
-                except (ConnectorError, httpx.HTTPError) as exc:
-                    if wait is None:
-                        raise ConnectorError(f"wikidata_fields: the query service did not answer for {q} ({exc}); "
-                                             "the fields already stored are kept; try again later") from exc
-                    log.info("wikidata_fields: %s not answered (%s); asking again in %ss", q, exc, wait)
-                    time.sleep(wait)
-            time.sleep(2)  # be gentle with the shared query service
+        # Each kind: the list, then the details in batches, written as one file in the usual answer
+        # layout. A query that fails is asked once more after a pause; failing again fails the whole
+        # download, and the stored copy is kept.
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="wd-fields-") as work:
+            work = Path(work)
+            for q in WIKIDATA_CLASSES:
+                listed: dict[str, dict] = {}
+                for b in self._ask_wikidata(WIKIDATA_LIST % q, work / f"list_{q}.json", q):
+                    listed.setdefault(b.get("f", {}).get("value", ""), b)
+                listed.pop("", None)
+                ids = [u.rsplit("/", 1)[-1] for u in listed]
+                rows = []
+                for i in range(0, len(ids), WIKIDATA_BATCH):
+                    part = " ".join(f"wd:{x}" for x in ids[i:i + WIKIDATA_BATCH])
+                    for b in self._ask_wikidata(WIKIDATA_DETAIL % part, work / f"detail_{q}_{i}.json", q):
+                        base = listed.get(b.get("f", {}).get("value", ""))
+                        if base:
+                            rows.append({**base, **b, "k": {"type": "uri", "value": f"http://www.wikidata.org/entity/{q}"}})
+                (raw_dir / f"wikidata_fields_{q}.json").write_text(json.dumps({"results": {"bindings": rows}}),
+                                                                    encoding="utf-8")
+                log.info("wikidata_fields: %s: %s fields", q, len(listed))
         return ENDPOINT
+
+    def _ask_wikidata(self, query: str, dest: Path, q: str) -> list[dict]:
+        for wait in (30, None):
+            try:
+                self.get(f"{ENDPOINT}?format=json&query={quote(query)}", dest, timeout=180, cached=False)
+                time.sleep(2)  # be gentle with the shared query service
+                return json.loads(dest.read_text(encoding="utf-8"))["results"]["bindings"]
+            except (ConnectorError, httpx.HTTPError, ValueError, KeyError) as exc:
+                why = re.sub(r"https://query\.wikidata\.org/sparql\?\S+", "the query", str(exc))[:200]
+                if wait is None:
+                    raise ConnectorError(f"wikidata_fields: the query service did not answer for {q} ({why}); "
+                                         "the fields already stored are kept; try again later") from exc
+                log.info("wikidata_fields: %s not answered (%s); asking again in %ss", q, why, wait)
+                time.sleep(wait)
+        return []
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         by_id: dict[str, dict] = {}
