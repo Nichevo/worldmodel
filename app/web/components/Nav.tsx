@@ -31,6 +31,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
   ] },
   { label: "Explore", hint: "Maps, comparisons and topic pages", links: [
     { href: "/", label: "Map", col: "Places" },
+    { href: "/area", label: "Draw an area", hint: "Draw a circle, box or shape and see the people, places, crops and animals inside it", col: "Places" },
     { href: "/shapes", label: "Map shapes", hint: "True size, the equal-area map, cartograms and totals told in countries", col: "Places" },
     { href: "/regions", label: "Regions inside a country", hint: "US states and counties, New Zealand's regions: a map and every figure, each with its rank", col: "Places" },
     { href: "/compare", label: "Compare", col: "Places" },
@@ -52,6 +53,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/tourism", label: "Tourism", hint: "Visitors, what they spend, World Heritage sites", col: "People and power" },
     { href: "/military", label: "Military strength", hint: "Troops, aircraft, tanks, ships and budgets side by side, with ranks (Global Firepower)", col: "People and power" },
     { href: "/relationships", label: "Relationships", col: "People and power" },
+    { href: "/flows", label: "Flows", hint: "Arcs between countries: migrants, refugees, tourists, arms, electricity, sanctions and NZ trade", col: "People and power" },
     { href: "/climate", label: "Climate", hint: "Vital signs, climate zones now and ahead, storms, El Niño, nature lost and recovering", col: "Planet" },
     { href: "/pollution", label: "Pollution", hint: "Air, water, the ocean, and pollution that crosses borders", col: "Planet" },
     { href: "/land", label: "Land", hint: "Land use since 1700, city outlines, trees, New Zealand land cover", col: "Planet" },

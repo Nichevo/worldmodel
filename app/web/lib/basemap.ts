@@ -195,6 +195,7 @@ export const ONLINE_DOWN_NOTE = "The online map detail (tiles.openfreemap.org) d
 
 // Take the detail off a map (when the setting changes).
 export function removeDetail(m: maplibregl.Map) {
+  if (m.getLayer("look3d-buildings")) m.removeLayer("look3d-buildings"); // 3D buildings sit on the online detail
   for (const l of m.getStyle()?.layers ?? []) if (l.id.startsWith(DETAIL_PREFIX)) m.removeLayer(l.id);
   for (const s of Object.keys(m.getStyle()?.sources ?? {})) if (s.startsWith("detail-")) m.removeSource(s);
   refreshFill(m, { detail: false });

@@ -161,6 +161,13 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.4,
     }),
   },
+  people_dots: {
+    legend: "One dot for 10,000 people (1,000 when zoomed in); GHSL 2025", swatch: () => cssVar("--ink"), dot: true, fetch: "window",
+    paint: () => ({
+      "circle-color": cssVar("--ink"), "circle-opacity": 0.6,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 5, 1, 9, 1.6],
+    }),
+  },
   pop_grid: {
     legend: "People in each square (GHSL 2025; 1°, 0.25° or 0.1° by zoom)", swatch: () => "#0b7285", dot: true, fetch: "window",
     paint: () => ({
@@ -953,6 +960,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "borders_then" ? `/map/borders?month=${mapMonthNow()}&zoom=3`
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
+    : id === "people_dots" ? `/map/people-dots?${q}&zoom=${zoom.toFixed(1)}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
   type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number };
   if (id === "night") return Promise.resolve(nightNow() as Got); // worked out here from the time

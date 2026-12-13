@@ -1,5 +1,6 @@
 "use client";
 
+import AirFarView from "@/components/maps/AirFar";
 import Link from "next/link";
 import WhatIfView from "@/components/WhatIfView";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,8 +29,8 @@ import { useSettings } from "@/lib/settings";
 // Transport and trade routes: sea (ports, chokepoints, lanes), air, rail and rivers, the
 // networks under it all (undersea cables, pipelines), accidents, and one country.
 
-type Tab = "sea" | "pressure" | "strikes" | "goods" | "air" | "routes" | "congestion" | "rivers" | "rail" | "networks" | "whatif" | "accidents" | "country";
-const TABS: [Tab, string][] = [["sea", "Sea"], ["pressure", "Port pressure"], ["strikes", "Strike watch"], ["goods", "Goods by port"], ["air", "Air"], ["routes", "Routes flown"], ["congestion", "Congestion"], ["rivers", "Rivers and canals"], ["rail", "Rail"], ["networks", "Cables and pipelines"], ["whatif", "What if it's cut"],
+type Tab = "sea" | "pressure" | "strikes" | "goods" | "air" | "routes" | "far" | "congestion" | "rivers" | "rail" | "networks" | "whatif" | "accidents" | "country";
+const TABS: [Tab, string][] = [["sea", "Sea"], ["pressure", "Port pressure"], ["strikes", "Strike watch"], ["goods", "Goods by port"], ["air", "Air"], ["routes", "Routes flown"], ["far", "How far by air"], ["congestion", "Congestion"], ["rivers", "Rivers and canals"], ["rail", "Rail"], ["networks", "Cables and pipelines"], ["whatif", "What if it's cut"],
   ["accidents", "Accidents"], ["country", "One country"]];
 const INTRO: Record<Exclude<Tab, "country">, string> = {
   sea: "About 80% of world trade by volume goes by sea, and much of it through a few straits and canals. When one is blocked (the Ever Given in Suez in 2021, Houthi attacks in the Red Sea from late 2023, drought at Panama in 2023) ships take weeks longer and freight costs jump everywhere.",
@@ -38,6 +39,7 @@ const INTRO: Record<Exclude<Tab, "country">, string> = {
   goods: "What goes in and out of each port: the kinds of goods and the countries they come from or go to, from national statistics. New Zealand (Stats NZ, monthly, value and tonnes, sea ports and airports), Europe's main ports (Eurostat, quarterly tonnes by type of cargo), the UK's major ports (Department for Transport, yearly), US ports (Census Bureau, monthly, by ship) and Australia's ten biggest ports (BITRE, yearly totals only).",
   air: "Air carries few goods by weight but about a third of world trade by value, and most long trips by people. Passengers and freight by country, and the busiest airports where their figures are stored.",
   routes: "Every route flown between airports, from OpenSky's list of every flight its receivers heard (asked once a day for the day before, kept two years). Lines are thicker for more flights a day; click an airport to see where its flights go, or a route for its airlines, planes and how it has changed. The table lists the busiest routes, or country pairs, against the weeks before or a year ago.",
+  far: "How long it takes to fly from one airport to everywhere else, using only the routes actually flown in the last days (OpenSky's list of every flight, the same as Routes flown). The quickest way is found change by change, with flying time plus half an hour per flight and a set time for each change of plane.",
   congestion: "How busy the airports, roads and railways are. Airports: flights by local hour against published limits, curfews and slot levels (counted daily from OpenSky), gates and stands, and delays (EUROCONTROL in Europe, the FAA now in the US). Roads: counting sites against their normal (New Zealand, England, New South Wales) and live traffic (TomTom, with a free key, not saved). Trains: where each train is now and how late (Auckland, Wellington, Sydney), with lateness by line built up from saved positions.",
   rivers: "Rivers and canals still carry much of the freight of Europe, the United States and China. The map shows rivers by size, whole river basins (click one for the countries in it and roughly how many people live there) and the waterways ships use.",
   whatif: "Pick a strait or canal, an undersea cable or a pipeline and see which countries lean on it most. For a chokepoint, each country's goods trade on routes through it (from rough two-sided routes in contract whatif.yaml and CEPII BACI trade by partner); for a cable or pipeline, how many others each country it reaches has left. Rough figures, to show who would feel a cut first.",
@@ -46,7 +48,7 @@ const INTRO: Record<Exclude<Tab, "country">, string> = {
   accidents: "Air, sea and rail accidents (from Wikidata; New Zealand's TAIC inquiries where saved) and road deaths per person. Settings > Transport sets how many deaths an accident needs to be listed.",
 };
 const MAP_LAYERS: Record<string, string[]> = {
-  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], strikes: [], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
+  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], strikes: [], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], far: [], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
   networks: ["cables", "cable_landings", "gas_pipelines", "oil_pipelines", "lng_terminals"], accidents: [],
 };
 
@@ -99,7 +101,7 @@ function TransportView() {
   const loaded = (ids: string[]) => ids.filter((i) => p.loaded[i]).length;
   const notLoaded = <p>Nothing stored for this yet. It comes with <code>.\refresh.bat</code> (switches in <Link href="/settings#transport">Settings: Transport</Link>);
     files saved by hand are listed on <Link href="/data">Data status</Link>.</p>;
-  const ids = tab === "networks" || tab === "whatif" || tab === "country" || tab === "pressure" || tab === "strikes" || tab === "goods" || tab === "congestion" || tab === "routes" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
+  const ids = tab === "networks" || tab === "whatif" || tab === "country" || tab === "pressure" || tab === "strikes" || tab === "goods" || tab === "congestion" || tab === "routes" || tab === "far" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
   const cp = p.chokepoints.find((c) => c.id === choke);
   return (
     <div className="grid sector-page">
@@ -162,6 +164,7 @@ function TransportView() {
           {tab === "congestion" ? <CongestionView part={params.get("part") ?? undefined} airport={params.get("airport") ?? undefined}
             site={params.get("site") ?? undefined} feed={params.get("feed") ?? undefined} /> : null}
           {tab === "routes" ? <RoutesTable /> : null}
+          {tab === "far" ? <AirFarView /> : null}
           {tab === "strikes" ? (settings.strike_watch ? <StrikeWatchView />
             : <div className="card"><p className="small">Strike watch is off in <Link href="/settings">Settings</Link> &gt; Transport.</p></div>) : null}
           {tab === "goods" ? <GoodsView initial={params.get("port") ?? undefined} /> : null}
@@ -175,7 +178,7 @@ function TransportView() {
           {tab === "accidents" ? (
             <div className="card"><h3>Air, sea and rail accidents ({p.min_deaths}+ deaths)</h3><AccidentList rows={p.accidents} limit={300} /></div>
           ) : null}
-          {ids.length || !["networks", "whatif", "pressure", "strikes", "goods", "congestion"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
+          {ids.length || !["networks", "whatif", "pressure", "strikes", "goods", "congestion", "far"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
         </>
       )}
     </div>
