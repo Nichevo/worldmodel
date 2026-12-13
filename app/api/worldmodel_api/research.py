@@ -8,6 +8,7 @@ the key itself first, then by its first part ("pressure", "condition"), so a new
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 
 from worldmodel_contract import research as R
@@ -59,12 +60,41 @@ def notes(q: Q, build: str, keys: list[str], with_ours: bool = True) -> dict[str
 _own_cache: dict[tuple[str, str], dict | None] = {}
 
 
+_own_busy: dict[tuple[str, str], threading.Event] = {}
+_own_lock = threading.Lock()
+_own_work = threading.Lock()  # one back-test at a time: several at once only slow each other
+OWN_WAIT = 3.0  # seconds a note waits for the app's own figure; after that it shows without it this time
+
+
 def _cached(key: str, build: str, make: Callable[[], dict | None]) -> dict | None:
-    if (key, build) not in _own_cache:
+    """The app's own figure for a note, worked out once per build on a thread of its own: the back-tests behind
+    them take minutes on the full data, and every page with a research note used to run them inside its request."""
+    ck = (key, build)
+    with _own_lock:
+        if ck in _own_cache:
+            return _own_cache[ck]
+        ev = _own_busy.get(ck)
+        if ev is None:
+            ev = _own_busy[ck] = threading.Event()
+            threading.Thread(target=_work_out, args=(ck, make, ev), daemon=True, name="research-ours").start()
+    ev.wait(OWN_WAIT)
+    with _own_lock:
+        return _own_cache.get(ck)
+
+
+def _work_out(ck: tuple[str, str], make: Callable[[], dict | None], ev: threading.Event) -> None:
+    try:
+        with _own_work:
+            got = make()
+    except Exception as exc:  # noqa: BLE001 - the note shows without it
+        log.info("research ours %s: %s", ck[0], exc)
+        got = None
+    with _own_lock:
         if len(_own_cache) > 64:
             _own_cache.clear()
-        _own_cache[(key, build)] = make()
-    return _own_cache[(key, build)]
+        _own_cache[ck] = got
+        _own_busy.pop(ck, None)
+    ev.set()
 
 
 def _pct(v: float | None) -> str:

@@ -46,6 +46,7 @@ import httpx
 from worldmodel_contract import mines as spec
 from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
 from worldmodel_data.connectors.layers import collection, feature
+from worldmodel_data.connectors.plants import gem_release, owners_text
 from worldmodel_data.connectors.power import _gpkg_wkb
 from worldmodel_data.connectors.transport import iso3_of
 
@@ -266,11 +267,12 @@ GEM_FIELDS = {
     "status": (("status",),),
     "owners": (("owners",), ("owner",)),
     "parent": (("parent",),),
-    "output": (("coal", "output"), ("production",), ("output",)),
+    "output": (("production", "mtpa"), ("production",), ("coal", "output"), ("output",)),
     "output_year": (("production", "year"), ("output", "year")),
     "capacity": (("capacity",),),
     "opened": (("opening", "year"), ("start", "year"), ("start", "date"), ("opening",), ("start",)),
-    "closed": (("closing", "year"), ("closure",)),
+    "closed": (("closing", "year"), ("closure",), ("stop", "date")),
+    "coords": (("coordinates",),),
     "lat": (("latitude",), ("lat",)),
     "lon": (("longitude",), ("lon",)),
     "kind": (("mine", "type"),),
@@ -278,12 +280,18 @@ GEM_FIELDS = {
 }
 
 
+# Headings that hold one of the words but are something else.
+GEM_NOT = {"output": ("year", "ratio", "consumer"), "status": ("detail",), "capacity": ("year",)}
+
+
 def _columns(header: list) -> dict[str, int]:
     heads = [_norm(h) for h in header]
     out = {}
     for field, options in GEM_FIELDS.items():
+        bad = GEM_NOT.get(field, ())
         for words in options:
-            hit = next((i for i, h in enumerate(heads) if h and all(w in h.split() for w in words) and i not in out.values()), None)
+            hit = next((i for i, h in enumerate(heads) if h and all(w in h.split() for w in words) and i not in out.values()
+                        and not any(x in h.split() for x in bad)), None)
             if hit is not None:
                 out[field] = hit
                 break
@@ -300,10 +308,12 @@ def _gem_rows(path: Path) -> list[list]:
     wb = load_workbook(path, read_only=True, data_only=True)
     best: list[list] = []
     for ws in wb.worksheets:
+        if any(w in ws.title.lower() for w in ("about", "metadata", "readme", "change log", "historic")):
+            continue
         rows = [list(r) for r in ws.iter_rows(values_only=True)]
-        for i, r in enumerate(rows[:15]):  # the heading row: the first with latitude and a name
+        for i, r in enumerate(rows[:15]):  # the heading row: the first with a position and a name
             c = _columns(r)
-            if "lat" in c and "lon" in c and "name" in c:
+            if (("lat" in c and "lon" in c) or "coords" in c) and "name" in c:
                 if len(rows) - i > len(best):
                     best = rows[i:]
                 break
@@ -324,18 +334,28 @@ def read_gem(path: Path, metal: str, unit_scale: float) -> list[dict]:
         h = heads[c["output"]]
         scale = 1e6 if re.search(r"\bmt|million|mtpa|mttpa\b", h) else 1e3 if re.search(r"\bkt|thousand|ttpa\b", h) else unit_scale
     get = lambda r, k: r[c[k]] if k in c and c[k] < len(r) else None  # noqa: E731
+    # One column per year ("Production 2025 (ttpa)", "Production 2024 (ttpa)"): the latest with a figure.
+    by_year = sorted(((int(m.group(1)), i) for i, h in enumerate(heads) if (m := re.match(r"production (20\d\d)\b", h))), reverse=True)
     by_id: dict[str, dict] = {}
     for r in rows[1:]:
         lat, lon = _f(get(r, "lat")), _f(get(r, "lon"))
+        if (lat is None or lon is None) and get(r, "coords"):
+            nums = re.findall(r"-?\d+(?:\.\d+)?", str(get(r, "coords")))
+            lat, lon = (float(nums[0]), float(nums[1])) if len(nums) >= 2 else (None, None)
         name = str(get(r, "name") or "").strip()
-        if lat is None or lon is None or not name or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        if lat is None or lon is None or not name or not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
             continue
         key = str(get(r, "id") or f"{name}|{lat:.3f}|{lon:.3f}")
         out = _f(get(r, "output"))
         oy = _year(get(r, "output_year"))
         if oy is None and "output" in c:
             oy = _year(heads[c["output"]])  # "production 2023 ttpa"
-        owners = " / ".join(str(x) for x in (get(r, "owners"), get(r, "parent")) if x and str(x).strip() and str(x) != "-")
+        for y, i in by_year:
+            v = _f(r[i]) if i < len(r) else None
+            if v is not None and v > 0:
+                out, oy = v, y
+                break
+        owners = owners_text(get(r, "owners"), get(r, "parent"))
         m = by_id.get(key)
         if m is None:  # a mine listed once per unit or per year: keep the first row, add up nothing
             cap = _f(get(r, "capacity"))
@@ -345,8 +365,13 @@ def read_gem(path: Path, metal: str, unit_scale: float) -> list[dict]:
                           "kind": str(get(r, "kind") or "").strip() or None,
                           "output": round(out * scale, 0) if out and out > 0 else None, "year": oy if out else None,
                           "capacity": round(cap * scale, 0) if cap and cap > 0 else None}
-        elif out and out > 0 and (oy or 0) > (m.get("year") or 0):
-            m["output"], m["year"] = round(out * scale, 0), oy
+        else:
+            if out and out > 0 and (oy or 0) > (m.get("year") or 0):
+                m["output"], m["year"] = round(out * scale, 0), oy
+            st = spec.status_of(get(r, "status"))
+            if st == "operating" and m["status"] != "operating":
+                m["status"] = st  # one row per part or extension: the mine runs if any part of it does
+                m["opened"] = _year(get(r, "opened")) or m["opened"]
     return list(by_id.values())
 
 
@@ -363,11 +388,11 @@ class _GEMMines(Connector):
         return fetched_at.strftime("%Y-%m")
 
     def release_from_files(self, files: list[Path]) -> str | None:
-        for f in files:
-            m = re.search(r"(20\d\d)[-_ ]?(0[1-9]|1[0-2])?", f.name)
-            if m:
-                return f"{m.group(1)}-{m.group(2) or '01'}"
-        return None
+        return gem_release(files)
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        raise ConnectorError(f"{self.source_id}: Global Energy Monitor hands this file out through a form: download it from "
+                             f"{self.page} and save it into var\\manual\\{self.source_id}, then run load.bat {self.source_id}")
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         files = [f for f in sorted(raw_dir.iterdir()) if f.suffix.lower() in (".xlsx", ".csv")]

@@ -1,5 +1,9 @@
 "use client";
 
+import { registerMap } from "@/lib/record";
+import { syncBuildings } from "@/lib/maplook";
+import { hexbin, type Hex } from "@/lib/hexbin";
+import { layerData as speedLayerData, layerDone as speedLayerDone, layerDropped as speedLayerDropped, layerStart as speedLayerStart } from "@/lib/speed";
 import { EST_TAG, estimateHatchImage } from "@/lib/estimates";
 import * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, SymbolLayerSpecification } from "maplibre-gl";
@@ -21,7 +25,7 @@ import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import SiteCard, { SITE_LAYERS } from "@/components/SiteCard";
 import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
-import { hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
+import { bigLayers, bigNow, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
@@ -368,6 +372,7 @@ export default function WorldMap({
   const drawJourney = useRef<(fc: GeoJSON.FeatureCollection | null) => void>(() => {});
   const ovData = useRef<Record<string, GeoJSON.FeatureCollection>>({}); // each overlay's points as last drawn (for its spikes)
   const spikeSync = useRef<(id: string) => void>(() => {});
+  const hexSync = useRef<(id: string) => void>(() => {}); // hexagons for crowded dot layers (lib/hexbin)
   const featurePick = useRef<(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }, ctrl?: boolean) => void>(() => {});
   featurePick.current = (layer, p, at, ctrl) => {
     const st = LAYER_STYLE[layer];
@@ -506,8 +511,9 @@ export default function WorldMap({
     const s = readSettings();
     syncSiteOutlines(m, layersOn.current, s.map_site_outlines !== false);
     syncLandUse(m, layersOn.current.includes(LANDUSE_LAYER), (s.map_landuse_hidden ?? "").split(",").filter(Boolean));
+    syncBuildings(m, !!(pictures && s.map_3d && s.map_3d_buildings !== false));
   };
-  useEffect(() => { sites(); }, [settings.map_site_outlines, settings.map_landuse_hidden, layers.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sites(); }, [settings.map_site_outlines, settings.map_landuse_hidden, settings.map_3d, settings.map_3d_buildings, layers.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const aiOn = useRef(true);
   aiOn.current = settings.ai_enabled !== false;
   const { base_map: baseMap, map_centre: mapCentre } = settings;
@@ -561,6 +567,7 @@ export default function WorldMap({
       attributionControl: { compact: true, customAttribution: "Borders: Natural Earth" },
       renderWorldCopies: true, // drag round the globe without running off the edge
     });
+    registerMap(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     if (pictures) globeShow.current = addGlobeButton(m, () => globeOn.current, (on) => { saveSettings({ map_globe: on }).catch(() => undefined); });
     quietMapErrors(m, () => setDetailNote((cur) => cur ?? `${ONLINE_DOWN_NOTE} some of it is missing.`));
@@ -681,6 +688,22 @@ export default function WorldMap({
       around.textContent = "Query around here (50 km)";
       box.appendChild(document.createElement("br"));
       box.appendChild(around);
+      // What the app holds inside a 50 km circle here (people, places, crops), on the Draw an area page.
+      const inside = document.createElement("a");
+      inside.className = "small";
+      inside.href = `/area?a=${encodeURIComponent(JSON.stringify({ kind: "circle", lon: +at.lng.toFixed(4), lat: +at.lat.toFixed(4), km: 50 }))}`;
+      inside.textContent = "What is inside here (50 km)";
+      box.appendChild(document.createElement("br"));
+      box.appendChild(inside);
+      // Watch this spot, or leave a note on it (Mine > Notes; map layer Your notes): opened by the dialogs host.
+      for (const [kind, text] of [["watch", "Watch around here (300 km)"], ["note", "Add a note here"]] as const) {
+        const btn = document.createElement("button");
+        btn.className = "link small";
+        btn.textContent = text;
+        btn.onclick = () => { askPop?.remove(); window.dispatchEvent(new CustomEvent("wm:place-dialog", { detail: { kind, lat: at.lat, lon: at.lng } })); };
+        box.appendChild(document.createElement("br"));
+        box.appendChild(btn);
+      }
       const b = m.getBounds();
       if (b.getEast() - b.getWest() < 360) {
         const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
@@ -1246,6 +1269,7 @@ export default function WorldMap({
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: got.features });
           ovData.current[id] = { type: "FeatureCollection", features: got.features };
           spikeSync.current(id);
+          hexSync.current(id);
           const mins = Math.max(1, Math.round((Date.now() - got.at) / 60_000));
           setNotes((cur) => ({ ...cur, [id]: `${LAYER_STYLE[id].legend}: showing ${got.features.length.toLocaleString()} last known (from ${mins} min ago, faded) while the live positions load` }));
         });
@@ -1275,6 +1299,9 @@ export default function WorldMap({
           (m.getSource(lid) as GeoJSONSource | undefined)?.setData(PLACE_LOOK[id] ? withLatScale(fc) : fc);
           ovData.current[id] = fc;
           spikeSync.current(id);
+          hexSync.current(id);
+          speedLayerData(id, fc.features.length); // timed for the Speed page: the first answer after ticking
+          m.once("idle", () => speedLayerDone(id));
           // The server is still reading part of the data (camera lists): ask again shortly.
           const retry = Number((fc as { retry_in?: number }).retry_in);
           if (retry > 0) { if (timer) clearTimeout(timer); timer = setTimeout(load, retry * 1000); }
@@ -1285,10 +1312,12 @@ export default function WorldMap({
             : style.fetch === "live" ? `${legend}: ${fc.features.length.toLocaleString()} in view${fc.thinned ? ` (${fc.thinned.toLocaleString()} more close together left out while zoomed out: zoom in to see them, or Settings > Transport)` : ""}${!fc.features.length && fc.note ? ` (${fc.note})` : coverageNote(fc)}`
             : id === "port_pressure" ? (fc.features.length ? `Ports against normal: ${asOf?.from ?? ""} to ${asOf?.as_of ?? ""}` : "Ports against normal: none stored yet (a refresh and rebuild fill it)")
             : style.timed ? `Fighting and unrest: ${fc.features.length.toLocaleString()}${fc.capped ? " biggest" : ""} in view${fc.note ? ` (${fc.note})` : ""}`
+            : bigNow.has(id) && fc.capped ? `${legend}: the ${fc.features.length.toLocaleString()} biggest of ${(fc.total ?? 0).toLocaleString()} in view (a big layer, read for the area in view): zoom in to see them all`
             : fc.loaded === false && fc.note ? `${legend}: ${fc.note}` : "";
           setNotes((cur) => ({ ...cur, [id]: note }));
         }).catch((e) => {
           if (n !== asked || !live) return;
+          speedLayerDone(id, false);
           startedAt = 0;
           retryLater();
           const next = isLive ? Math.min(style.every ?? 60, 10 * 2 ** Math.max(0, fails - 1)) : style.every ?? 60;
@@ -1332,6 +1361,7 @@ export default function WorldMap({
       for (const id of Object.keys(LAYER_STYLE)) {
         const lid = `ov-${id}`;
         if (!want.has(id)) {
+          speedLayerDropped(id);
           dynamic.current[id]?.();
           delete dynamic.current[id];
           delete ovData.current[id];
@@ -1339,24 +1369,35 @@ export default function WorldMap({
           if (m.getLayer(`${lid}-badge`)) m.removeLayer(`${lid}-badge`);
           if (m.getLayer(`${lid}-icon`)) m.removeLayer(`${lid}-icon`);
           if (m.getLayer(`${lid}-shape`)) m.removeLayer(`${lid}-shape`);
+          dropHexes(m, id); hexNote(id, null);
           if (m.getLayer(lid)) m.removeLayer(lid);
           if (m.getSource(lid)) m.removeSource(lid);
           continue;
         }
         if (m.getLayer(lid)) continue;
+        speedLayerStart(id);
         if (LAYER_STYLE[id].fetch) {
           m.addSource(lid, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
           addLayer(id, lid);
           follow(id, lid);
           continue;
         }
-        layerData(id).then((data) => {
-          if (!live || m.getLayer(lid) || !m.getStyle()) return;
+        bigLayers().then((bigs) => {
+          if (!live || m.getLayer(lid) || !m.getStyle() || !bigs.has(id)) return false;
+          m.addSource(lid, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          addLayer(id, lid);
+          follow(id, lid); // read for the area in view, biggest first (lib/layers bigLayers)
+          return true;
+        }).then((done) => done ? null : layerData(id)).then((data) => {
+          if (!data || !live || m.getLayer(lid) || !m.getStyle()) return;
           if (!m.getSource(lid)) m.addSource(lid, { type: "geojson", data: PLACE_LOOK[id] ? withLatScale(data) : data });
           addLayer(id, lid);
           ovData.current[id] = data;
           spikeSync.current(id);
-        }).catch(() => {});
+          hexSync.current(id);
+          speedLayerData(id, data.features?.length ?? 0);
+          m.once("idle", () => speedLayerDone(id));
+        }).catch(() => speedLayerDone(id, false));
       }
     };
     if (m.getLayer("hover")) apply();
@@ -1393,6 +1434,45 @@ export default function WorldMap({
     }
     if (m.getLayer(`${lid}-icon`)) m.setLayoutProperty(`${lid}-icon`, "visibility", "none");
   };
+  // Hexagons (Settings > Map: Hexagons for crowded layers): a dot layer with more than HEX_FROM points in view
+  // (or any, when set to always) is counted in hexagons instead, its dots kept unseen for hover and click.
+  const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", settings.map_hex_layers ?? {}, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26]);
+  const hexRef = useRef({ all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM, px: settings.map_hex_px ?? 26 });
+  hexRef.current = { all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM, px: settings.map_hex_px ?? 26 };
+  const hexNote = (id: string, text: string | null) => setNotes((cur) => {
+    const k = `hex:${id}`;
+    if ((cur[k] ?? null) === text) return cur;
+    if (text === null) { const { [k]: _gone, ...rest } = cur; return rest; }
+    return { ...cur, [k]: text };
+  });
+  hexSync.current = (id: string) => {
+    const m = map.current;
+    if (!m || !m.getStyle()) return;
+    const lid = `ov-${id}`;
+    const data = ovData.current[id];
+    const layer = m.getLayer(lid);
+    const { all, by, from, px } = hexRef.current;
+    const own = by[id];
+    const mode = own ?? (NO_HEX.has(id) ? "off" : all); // a layer's own choice wins; people dots stay dots unless asked
+    if (!data || !layer || layer.type !== "circle" || mode === "off" || m.getLayer(`sp-${id}`)) { dropHexes(m, id); hexNote(id, null); return; }
+    const b = m.getBounds();
+    const { hexes, max, inView } = hexbin(data.features, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], px);
+    const many = Math.max(inView, Number((data as { total?: number }).total ?? 0)); // a big layer sends only the biggest in view
+    if (mode === "auto" && many <= from) { dropHexes(m, id); hexNote(id, null); return; }
+    putHexes(m, id, hexes, max, LAYER_STYLE[id].swatch());
+    const label = MAP_LAYERS.find((l) => l.id === id)?.label ?? id;
+    const part = (data as { capped?: boolean }).capped ? ` (the ${inView.toLocaleString()} biggest of ${many.toLocaleString()})` : "";
+    hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, counted in ${hexes.length.toLocaleString()} hexagons (darker = more)${mode === "auto"
+      ? `, as there are over ${from.toLocaleString()}: zoom in for dots` : ""}. Change it in Layers`);
+  };
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const run = () => { for (const id of Object.keys(ovData.current)) hexSync.current(id); };
+    run();
+    m.on("moveend", run);
+    return () => { m.off("moveend", run); };
+  }, [hexKey]);
   const spikesKey = spikes ? `${spikes.layers.join(",")}|${spikes.country}` : "";
   const spikeLookKey = JSON.stringify(spikeLook);
   useEffect(() => {
@@ -1905,11 +1985,11 @@ export default function WorldMap({
                 {info.historic && <HistoricCard id={info.historic} year={historyYear} onOutline={(g) => drawJourney.current(g ? outlinePath(g) : null)} />}
                 {(info.lines ?? []).filter(Boolean).map((l) => <p key={l} className="small" style={{ margin: "2px 0" }}>{l}</p>)}
                 {info.profile && <FlightProfile rows={info.profile.rows} from={info.profile.from} />}
-                {info.site && <SiteCard key={`${info.layer}:${info.site.at.lat}:${info.site.at.lng}`} layer={info.layer} at={info.site.at} name={info.site.name} />}
+                {info.site && <SiteCard key={`site:${info.layer}:${info.site.at.lat}:${info.site.at.lng}`} layer={info.layer} at={info.site.at} name={info.site.name} />}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
-                {info.dot && <DotCard key={`${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
-                {info.planeNote && <PlaneNote key={info.title} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
-                {info.nextPort && <NextPortNote key={info.title} lat={info.nextPort.lat} lon={info.nextPort.lon} name={info.nextPort.name} shipId={info.nextPort.ship} />}
+                {info.dot && <DotCard key={`dot:${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
+                {info.planeNote && <PlaneNote key={`plane:${info.title}`} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
+                {info.nextPort && <NextPortNote key={`next:${info.title}`} lat={info.nextPort.lat} lon={info.nextPort.lon} name={info.nextPort.name} shipId={info.nextPort.ship} />}
                 {info.split?.length ? (
                   <table className="small"><thead><tr><th>Country</th><th>Of the basin</th><th>Of the country</th><th>People (rough)</th></tr></thead>
                     <tbody>{info.split.map((x) => (
@@ -2078,4 +2158,48 @@ function outlinePath(g: GeoJSON.Geometry): GeoJSON.FeatureCollection {
   const rings = g.type === "Polygon" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat() : [];
   return { type: "FeatureCollection", features: rings.map((r) => ({ type: "Feature", properties: { part: "path" },
     geometry: { type: "LineString", coordinates: r } })) };
+}
+
+
+// ----------------------------------------------------------------------------- hexagons for crowded dot layers
+const HEX_FROM = 2000;
+const NO_HEX = new Set(["people_dots", "pop_grid"]); // the dots are the point of these layers
+const hexHidden = new WeakMap<maplibregl.Map, Map<string, unknown>>(); // dot layers hidden under hexagons: their opacity before
+function dropHexes(m: maplibregl.Map, id: string) {
+  const hid = `hx-${id}`;
+  if (m.getLayer(`${hid}-n`)) m.removeLayer(`${hid}-n`);
+  if (m.getLayer(hid)) m.removeLayer(hid);
+  if (m.getSource(hid)) m.removeSource(hid);
+  const lid = `ov-${id}`;
+  const hidden = hexHidden.get(m);
+  if (hidden?.has(lid)) {
+    if (m.getLayer(lid)?.type === "circle") {
+      m.setPaintProperty(lid, "circle-opacity", hidden.get(lid) as never);
+      m.setPaintProperty(lid, "circle-stroke-opacity", 1);
+    }
+    hidden.delete(lid);
+  }
+}
+function putHexes(m: maplibregl.Map, id: string, hexes: Hex[], max: number, colour: string) {
+  const hid = `hx-${id}`;
+  const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: hexes };
+  const src = m.getSource(hid) as GeoJSONSource | undefined;
+  if (src) src.setData(fc);
+  else {
+    m.addSource(hid, { type: "geojson", data: fc });
+    m.addLayer({ id: hid, type: "fill", source: hid, paint: {
+      "fill-color": colour, "fill-outline-color": cssVar("--surface"),
+      "fill-opacity": ["interpolate", ["linear"], ["sqrt", ["/", ["get", "n"], ["max", 1, max]]], 0, 0.15, 1, 0.85] } }, "hover");
+    m.addLayer({ id: `${hid}-n`, type: "symbol", source: hid, layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": 10, "text-allow-overlap": false },
+      paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1.2 } }, "hover");
+  }
+  m.setPaintProperty(hid, "fill-opacity", ["interpolate", ["linear"], ["sqrt", ["/", ["get", "n"], ["max", 1, max]]], 0, 0.15, 1, 0.85]);
+  const lid = `ov-${id}`;
+  let hidden = hexHidden.get(m);
+  if (!hidden) { hidden = new Map(); hexHidden.set(m, hidden); }
+  if (!hidden.has(lid)) {
+    hidden.set(lid, m.getPaintProperty(lid, "circle-opacity") ?? 0.85);
+    m.setPaintProperty(lid, "circle-opacity", 0);
+    m.setPaintProperty(lid, "circle-stroke-opacity", 0);
+  }
 }

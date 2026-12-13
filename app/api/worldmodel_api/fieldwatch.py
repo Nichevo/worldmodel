@@ -67,7 +67,7 @@ def fields() -> list[dict]:
 
 
 def _save_fields(rows: list[dict]) -> None:
-    _fields_file().write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    local.save_json(_fields_file(), rows, indent=1)
 
 
 def box_around(lon: float, lat: float, metres: float) -> list[list[list[float]]]:
@@ -240,7 +240,7 @@ def check_field(f: dict, post: Post | None = None, today: date | None = None, pa
             r = {"clear": None, "ndvi": None, "error": str(exc)[:80]}
         rows[s["id"]] = {"day": s["day"], **r}
     data["checked"] = datetime.now(UTC).isoformat(timespec="seconds")
-    _readings_file(f["id"]).write_text(json.dumps(data), encoding="utf-8")
+    local.save_json(_readings_file(f["id"]), data)
     return data
 
 
@@ -338,7 +338,7 @@ def check_due(force_id: str | None = None, every_days: float = CHECK_DAYS) -> bo
                     log.warning("fieldwatch: %s: %s", f["name"], exc)
                     data = readings(f["id"])
                     data["error"] = str(exc)[:200]
-                    _readings_file(f["id"]).write_text(json.dumps(data), encoding="utf-8")
+                    local.save_json(_readings_file(f["id"]), data)
         finally:
             _STATE["working"] = None
             _BUSY.release()

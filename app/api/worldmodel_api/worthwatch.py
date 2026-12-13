@@ -26,7 +26,7 @@ from pathlib import Path
 from worldmodel_contract import local
 from worldmodel_contract.thennow import in_nz
 
-from worldmodel_api import darkships, fieldwatch, regionwatch
+from worldmodel_api import busy, darkships, fieldwatch, regionwatch
 
 log = logging.getLogger(__name__)
 
@@ -70,8 +70,13 @@ def _read(p: Path, default):
         return default
 
 
+_STATE_LOCK = threading.Lock()
+
+
 def _write(p: Path, data) -> None:
-    p.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    tmp = p.with_suffix(p.suffix + ".tmp")  # whole or not at all: a half-written file would lose every mark
+    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    tmp.replace(p)
 
 
 def _state_file() -> Path:
@@ -127,12 +132,13 @@ def rules(rates: list[dict] | None = None, levels: dict | None = None) -> list[d
 def set_level(watch: str, level: str) -> dict:
     if watch not in WATCHES or level not in LEVELS:
         raise ValueError(f"watch must be one of {', '.join(WATCHES)} and level one of {', '.join(LEVELS)}")
-    s = state()
-    if level == "auto":
-        s["levels"].pop(watch, None)
-    else:
-        s["levels"][watch] = level
-    _write(_state_file(), s)
+    with _STATE_LOCK:
+        s = state()
+        if level == "auto":
+            s["levels"].pop(watch, None)
+        else:
+            s["levels"][watch] = level
+        _write(_state_file(), s)
     return next(r for r in rules(levels=s["levels"]) if r["watch"] == watch)
 
 
@@ -439,32 +445,28 @@ def _crop_finds() -> list[dict]:
     return out
 
 
-_POOL: dict = {}
 POOL_KEEP = 600  # seconds: the Briefing and the Spotting menu count share one look at the watches
-# One look at a time: calls that arrive while one is being worked out wait for it and share it,
-# rather than each starting the same long scan (five at once froze the API).
-_POOL_LOCK = threading.Lock()
+# One look at a time, on a thread of its own (busy.Kept): calls that arrive meanwhile get the last look, or wait
+# a few seconds for the first one, rather than each holding a worker thread (eight at once froze the API).
+_POOL = busy.Kept("the watches' finds", stale_ok=lambda old, new: old is not None and old[0] == new[0] and old[2] == new[2])
+_gen = [0]
 
 
 def pool(today: date | None = None, now: float | None = None) -> list[dict]:
     today = today or date.today()
     now = now or time.time()
-    key = (str(local.home()), today.isoformat())
-    hit = _POOL.get(key)
-    if hit and now - hit[0] < POOL_KEEP:
-        return hit[1]
-    with _POOL_LOCK:
-        hit = _POOL.get(key)
-        if hit and time.time() - hit[0] < POOL_KEEP:
-            return hit[1]
-        out = _pool(today, now)
-        _POOL.clear()
-        _POOL[key] = (now, out)
-        return out
+    key = (str(local.home()), today.isoformat(), _gen[0], int(now // POOL_KEEP))
+    return _POOL.get(key, lambda: _pool(today, now))
 
 
 def forget() -> None:
-    """Drops the kept look at the watches (after a mark or a new round)."""
+    """Drops the kept look at the watches (after a mark or a new round): the next call works out a new one."""
+    _gen[0] += 1
+
+
+def forget_all() -> None:
+    """Also drops the last look (tests)."""
+    _gen[0] += 1
     _POOL.clear()
 
 
@@ -540,12 +542,18 @@ def worth_a_look(count: int | None = None, visit: bool = False, today: date | No
     finds = pool(today, now.timestamp())
     got = pick(finds, st, levels, count, now)
     quiet = [r["label"] for r in rl if r["lets"] == "off"]
-    if visit:
-        st["visits"] = (st.get("visits") or [])[-19:] + [now.isoformat(timespec="seconds")]
-    week_ago = (now - timedelta(days=60)).isoformat()
-    st["seen"] = {k: v for k, v in st["seen"].items() if v >= week_ago or any(f["id"] == k for f in finds)}
-    st["hidden"] = {k: v for k, v in st["hidden"].items() if v.get("until", "") > now.isoformat()}
-    _write(_state_file(), st)
+    with _STATE_LOCK:  # read again under the lock: a "not now" made meanwhile is kept
+        st2 = state()
+        before = json.dumps(st2, sort_keys=True)
+        st2["seen"].update({k: v for k, v in st["seen"].items() if k not in st2["seen"]})
+        if visit:
+            st2["visits"] = (st2.get("visits") or [])[-19:] + [now.isoformat(timespec="seconds")]
+        week_ago = (now - timedelta(days=60)).isoformat()
+        ids = {f["id"] for f in finds}
+        st2["seen"] = {k: v for k, v in st2["seen"].items() if v >= week_ago or k in ids}
+        st2["hidden"] = {k: v for k, v in st2["hidden"].items() if v.get("until", "") > now.isoformat()}
+        if json.dumps(st2, sort_keys=True) != before:  # the Spotting menu's count asks often and mostly changes nothing
+            _write(_state_file(), st2)
     notes = []
     if quiet:
         notes.append(f"Quiet because your checks found them often wrong: {', '.join(quiet)}.")
@@ -557,9 +565,10 @@ def worth_a_look(count: int | None = None, visit: bool = False, today: date | No
 
 def not_now(fid: str, size: float | None = None, now: datetime | None = None) -> dict:
     now = now or datetime.now(UTC)
-    st = state()
-    st["hidden"][fid] = {"until": (now + timedelta(days=NOT_NOW_DAYS)).isoformat(timespec="seconds"), "size": size or 0}
-    _write(_state_file(), st)
+    with _STATE_LOCK:
+        st = state()
+        st["hidden"][fid] = {"until": (now + timedelta(days=NOT_NOW_DAYS)).isoformat(timespec="seconds"), "size": size or 0}
+        _write(_state_file(), st)
     return st["hidden"][fid]
 
 

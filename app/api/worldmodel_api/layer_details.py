@@ -20,6 +20,7 @@ from worldmodel_contract import layer_details as spec
 Q = Callable[..., list[dict]]
 _cache: dict[tuple, tuple[float, object]] = {}
 _lock = threading.Lock()
+_loading: dict[tuple, threading.Lock] = {}
 LIVE_SECONDS = 900
 
 
@@ -45,16 +46,28 @@ def items(q: Q, key: str, d: spec.LayerDetail, live: Callable[[str], dict] | Non
     """Every item of a layer as {item_id, name, entity_id, lat, lon, size, category, url, props};
     one per item and country. Kept per warehouse (live layers for 15 minutes)."""
     ck = (key, d.id)
+
+    def fresh(hit) -> bool:
+        return bool(hit) and (d.kind != "live" or time.time() - hit[0] < LIVE_SECONDS)
+
     with _lock:
         hit = _cache.get(ck)
-    if hit and (d.kind != "live" or time.time() - hit[0] < LIVE_SECONDS):
+        one = _loading.setdefault(ck, threading.Lock())
+    if fresh(hit):
         return hit[1]  # type: ignore[return-value]
-    got = _load(q, d, live, country_of)
-    with _lock:
-        _cache[ck] = (time.time(), got)
-        if len(_cache) > 80:
-            _cache.pop(next(iter(_cache)))
-    return got
+    with one:  # one load per layer at a time: calls that arrive meanwhile share it (each used to load it again)
+        with _lock:
+            hit = _cache.get(ck)
+        if fresh(hit):
+            return hit[1]  # type: ignore[return-value]
+        got = _load(q, d, live, country_of)
+        with _lock:
+            _cache[ck] = (time.time(), got)
+            if len(_cache) > 80:
+                _cache.pop(next(iter(_cache)))
+            if len(_loading) > 200:
+                _loading.clear()
+        return got
 
 
 def _load(q: Q, d: spec.LayerDetail, live, country_of) -> list[dict]:

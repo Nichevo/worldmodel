@@ -597,6 +597,7 @@ function useStartPage(fresh: boolean) {
     api.settings().then(async ({ settings: s }) => {
       if (!live || s.start_page === "map") return;
       if (s.start_page === "briefing") return router.replace("/briefing");
+      if (s.start_page === "board") return router.replace(s.start_board ? `/boards?b=${s.start_board}` : "/boards");
       const m = await api.meta();
       const build = String(m.warehouse ?? "").replace(/\.duckdb$/, "");
       let seen: string | null = null;

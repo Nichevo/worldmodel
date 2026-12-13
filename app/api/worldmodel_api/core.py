@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 
 from dotenv import load_dotenv
 from fastapi import APIRouter
 
-from worldmodel_api import userdata
+from worldmodel_api import speed, userdata
 from worldmodel_api.jsonroute import JSONRoute
 from worldmodel_api.warehouse import Warehouse
 
@@ -155,11 +156,17 @@ def _call_cursor():
 
 
 def rows(sql: str, params: list | None = None) -> list[dict]:
-    """The rows of a query, as dicts. Fetched in full at once, so the cursor can serve the next query."""
+    """The rows of a query, as dicts. Fetched in full at once, so the cursor can serve the next query.
+    Counted and timed for the Speed page while a call is being timed (speed.py)."""
+    timing = speed.current()
+    t = time.perf_counter() if timing is not None else 0.0
     cur = _call_cursor()
     rel = cur.execute(sql, params or [])
     cols = [d[0] for d in rel.description]
-    return [dict(zip(cols, r)) for r in rel.fetchall()]
+    out = [dict(zip(cols, r)) for r in rel.fetchall()]
+    if timing is not None:
+        timing.note(sql, (time.perf_counter() - t) * 1000)
+    return out
 
 
 def indicator_known(indicator_id: str) -> bool:

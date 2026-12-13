@@ -4,6 +4,7 @@ at most every few seconds, and the ship store."""
 from __future__ import annotations
 
 import logging
+import threading
 import time
 
 from worldmodel_contract.geo import nm as nm_between
@@ -76,9 +77,20 @@ def forget_settings() -> None:
     _SETTINGS_CACHE[0] = 0.0
 
 
+_STORES: dict = {}
+_STORES_LOCK = threading.Lock()
+
+
 def _store():
+    """The one ship store for this data folder, shared by the collector and every reader: opening one reads
+    ships.json (tens of MB with the whole world), which every watch and map call used to do again."""
     from worldmodel_contract import local
 
     from worldmodel_api.shipstore import ShipStore
 
-    return ShipStore(local.home() / "live" / "ships")
+    folder = local.home() / "live" / "ships"
+    with _STORES_LOCK:
+        got = _STORES.get(str(folder))
+        if got is None:
+            got = _STORES[str(folder)] = ShipStore(folder)
+        return got

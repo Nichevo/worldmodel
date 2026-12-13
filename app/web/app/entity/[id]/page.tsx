@@ -62,6 +62,8 @@ import { CountryFieldsCard } from "@/components/SectorFields";
 import Flag from "@/components/Flag";
 import LatestOn from "@/components/LatestOn";
 import EntityComingUp from "@/components/calls/EntityComingUp";
+import CountryMine from "@/components/whatsnew/CountryMine";
+import FlowsCard from "@/components/maps/FlowsCard";
 import Timeline from "@/components/Timeline";
 import Pyramid from "@/components/Pyramid";
 import HeadlineTile from "@/components/HeadlineTile";
@@ -192,6 +194,7 @@ export default function EntityPage() {
     { key: "climate_zones", title: "Climate zones", section: "climate", on: !isGroup, el: <ZonesCard entity={e} name={nm} /> },
     { key: "pollution", title: "Pollution", section: "climate", on: !isGroup || e === "world", el: <PollutionCard entity={e} name={nm} /> },
     { key: "nature", title: "Nature", section: "climate", on: !isGroup, el: <NatureCard entity={e} name={nm} /> },
+    { key: "flows", title: "Flows in and out", section: "world", on: !isGroup, el: <FlowsCard entity={e} name={nm} /> },
     { key: "voting", title: "UN voting", section: "world", on: !isGroup, el: <VotingCard entity={e} name={nm} /> },
     { key: "between", title: "Between countries", section: "world", on: !isGroup || e === "eu", el: <BetweenCard entity={e} name={nm} /> },
     { key: "stress", title: "Trouble here: now, building up, ahead, past", section: "world", on: !isGroup, el: <StressCard entity={e} name={nm} /> },
@@ -256,6 +259,7 @@ export default function EntityPage() {
           )}
         </div>
         {entity.description && <p className="ink-2 small">{entity.description}</p>}
+        <CountryMine entity={entity.entity_id} name={entity.short_name} />
         {entity.groups.length > 0 && (
           <div style={{ marginTop: 8 }}>
             {entity.groups.map((g) => (

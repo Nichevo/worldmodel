@@ -29,6 +29,18 @@ export function mapLayers(): Promise<MapLayerInfo[]> {
 }
 
 const features = new Map<string, Promise<GeoJSON.FeatureCollection>>();
+// Stored dot layers over 5 MB (every hospital, every earthquake): the map asks for the area in view instead,
+// biggest first (the server's /map/big-layers says which, once per visit).
+let big: Promise<Set<string>> | null = null;
+export const bigNow = new Set<string>();
+export function bigLayers(): Promise<Set<string>> {
+  if (!big) {
+    big = get<{ layers: string[] }>("/map/big-layers").then((r) => { r.layers.forEach((l) => bigNow.add(l)); return bigNow; })
+      .catch(() => { big = null; return bigNow; });
+  }
+  return big;
+}
+
 export function layerData(id: string): Promise<GeoJSON.FeatureCollection> {
   if (!features.has(id)) {
     features.set(id, get<GeoJSON.FeatureCollection>(`/layers/${encodeURIComponent(id)}`)
@@ -159,6 +171,13 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-color": cssVar("--ink-2"), "circle-opacity": 0.7,
       "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "population"], 15000]], 120, 1.6, 1000, 3.5, 6000, 10],
       "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.4,
+    }),
+  },
+  people_dots: {
+    legend: "One dot for 10,000 people (1,000 when zoomed in); GHSL 2025", swatch: () => cssVar("--ink"), dot: true, fetch: "window",
+    paint: () => ({
+      "circle-color": cssVar("--ink"), "circle-opacity": 0.6,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 5, 1, 9, 1.6],
     }),
   },
   pop_grid: {
@@ -632,6 +651,10 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-width": ["case", ["boolean", ["get", "offline"], false], 1.2, 0.6],
     }),
   },
+  your_notes: {
+    legend: "Your note (Mine > Notes)", swatch: () => "#8a6d1f", dot: true, fetch: "live", every: 600, click: "here",
+    paint: () => ({ "circle-color": "#8a6d1f", "circle-radius": 6, "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 1.5 }),
+  },
   // ---- congestion (Transport > Congestion)
   live_trains: {
     legend: "Train now (operators' live feeds), pointing the way it is going: green on time, amber 2-5 min late, red 5+ min, grey not given",
@@ -926,6 +949,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
   const path = id === "live_planes" ? `/live/planes?${q}${shipsAtQuery()}` : id === "live_ships" ? `/live/ships?${q}&zoom=${zoom.toFixed(1)}${shipsAtQuery()}${shipsTooBigQuery()}`
     : id === "live_military" ? `/live/military-planes?${q}`
     : id === "live_cameras" ? `/live/cameras?${q}`
+    : id === "your_notes" ? `/notes/places?${q}`
     : id === "live_trains" ? `/live/trains?${q}`
     : id === "weather_warnings" ? `/live/warnings?${q}`
     : id === "gps_jamming" ? `/live/gpsjam?${q}`
@@ -948,8 +972,10 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "borders_then" ? `/map/borders?month=${mapMonthNow()}&zoom=3`
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
+    : id === "people_dots" ? `/map/people-dots?${q}&zoom=${zoom.toFixed(1)}`
+    : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
-  type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number };
+  type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number; total?: number };
   if (id === "night") return Promise.resolve(nightNow() as Got); // worked out here from the time
   const got = signal ? getAbortable<Got>(path, signal) : get<Got>(path);
   return id === "timezones" ? got.then((fc) => withOffsets(fc) as Got) : got;
@@ -1132,6 +1158,8 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + `${typeof p.per_day === "number" ? `<br/>${num(p.per_day)} flights a day` : ""}`
     + `${typeof p.peak_flights === "number" ? `<br/>Busiest hour ${num(p.peak_flights)} flights${typeof p.use === "number" ? `, ${num(p.use)}% of ${p.against === "limit" ? "its limit" : "its record"}` : ""}` : ""}`
     + "<br/><span class=\"muted\">Click for its busy hours</span>";
+  if (layer === "your_notes") return `${p.title ? `<b>${esc(p.title)}</b><br/>` : ""}${esc(String(p.text ?? "").slice(0, 300))}`
+    + "<br/><span class=\"muted\">Your note · Mine &gt; Notes</span>";
   if (layer === "live_cameras") return `<b>${esc(p.name)}</b>${p.direction ? ` (${esc(p.direction)})` : ""}`
     + `<br/>${esc(CAMERA_KIND[String(p.kind)]?.label ?? "Camera")}${p.offline ? " · offline" : ""}${p.about ? `<br/>${esc(String(p.about).slice(0, 90))}` : ""}`
     + "<br/><span class=\"muted\">Click for the latest picture</span>";

@@ -1,4 +1,5 @@
 import type { SectorExtraction } from "@/components/SectorFields";
+import { timedFetch } from "./speed";
 // Typed helpers for the local worldmodel API (proxied at /api by next.config.mjs).
 
 export type AddressCheck = {
@@ -224,6 +225,27 @@ export type GuideExplain = {
   messages?: { name: string; about?: string; sample?: string; fields?: [string, string, string, string][] }[];
 };
 
+// The Speed page (Data > Speed; worldmodel_api/speed.py).
+export type SpeedKind = "api" | "page" | "layer";
+export type SpeedRow = {
+  name: string; n: number; median_ms: number; p95_ms: number; max_ms: number; slow: number; errors: number;
+  queries: number; q_ms: number; repeat: number; repeat_sql: string; mb: number;
+  calls: number | null; slowest_call: { url: string; ms: number } | null; data_ms: number | null; features: number | null;
+  trend: [string, number][]; median_before_ms: number | null; why: string;
+};
+export type SpeedSummary = { days: number; from: string; recording: boolean; counting: boolean;
+  slow_s: Record<SpeedKind, number>; kinds: Record<SpeedKind, SpeedRow[]>; timed: Record<SpeedKind, number>; slower: number };
+export type SpeedSweepRow = { kind: SpeedKind; name: string; ms: number; status?: number; queries?: number | null; repeat?: number | null;
+  bytes?: number | null; calls?: number | null; slowest?: { url: string; ms: number } | null; data_ms?: number | null; error?: string | null };
+export type SpeedSweep = { id: string; at: string; how: string;
+  kinds: Partial<Record<SpeedKind, { count: number; total_s: number; slow: number; failed: number }>>;
+  slowest: SpeedSweepRow[]; slower: { kind: SpeedKind; name: string; ms: number; before_ms: number }[] };
+export type SpeedSweepStatus = { running: boolean; id: string | null; done: number; of: number; now: string; error: string | null };
+export type SpeedInside = { path: string; status: number; ms: number; bytes: number; queries: number | null; q_ms?: number;
+  encode_ms?: number | null; work_ms?: number | null; verdict: string; parts?: { what: string; ms: number }[];
+  top_queries?: { sql: string; n: number; ms: number }[]; functions?: { fn: string; line: number; own_ms: number; cum_ms: number; calls: number }[];
+  saved?: string };
+
 export class ApiError extends Error {}
 
 // The same request already on its way is shared rather than sent twice (the menu, the banner
@@ -239,6 +261,20 @@ export function get<T>(path: string, params: Record<string, string | number | un
   const p = fetchJson<T>(url).finally(() => inFlight.delete(url));
   inFlight.set(url, p);
   return p;
+}
+
+// The same as get, but given up after `ms` milliseconds (a card under a clicked dot says the
+// server is busy and offers to try again, rather than waiting for ever).
+export class SlowError extends ApiError {}
+
+export function getWithin<T>(path: string, params: Record<string, string | number | undefined>, ms: number): Promise<T> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetchJson<T>(`/api/v1${path}${qs.toString() ? `?${qs}` : ""}`, ctl.signal)
+    .catch((e) => { throw ctl.signal.aborted ? new SlowError(`no answer after ${Math.round(ms / 1000)} seconds`) : e; })
+    .finally(() => clearTimeout(timer));
 }
 
 // The same as get, but not shared with other callers and stopped when `signal` aborts (a map
@@ -257,10 +293,40 @@ function fromApi(res: Response): boolean {
   return (res.headers.get("content-type") ?? "").includes("json");
 }
 
+// A list the API works out on its own thread (busy.py) answers 503 {"working": true} until it is ready:
+// ask again quietly (for up to about half an hour) rather than show an error.
+const WORKING_WAIT = 5000;
+const WORKING_TRIES = 120;
+
+// What the API says it is still working out, for pages that want to show it while they wait.
+const workingWatchers = new Set<(url: string, note: string | null) => void>();
+export function onWorking(fn: (url: string, note: string | null) => void): () => void {
+  workingWatchers.add(fn);
+  return () => { workingWatchers.delete(fn); };
+}
+
+async function stillWorking(res: Response, url: string): Promise<boolean> {
+  if (res.status !== 503 || !fromApi(res)) return false;
+  try {
+    const d = await res.clone().json();
+    if (!d.working) return false;
+    workingWatchers.forEach((fn) => fn(url, typeof d.detail === "string" ? d.detail : null));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function fetchOnce(url: string, signal?: AbortSignal): Promise<Response> {
-  for (let i = 0; ; i++) {
+  for (let i = 0, w = 0; ; i++) {
     try {
-      const res = await fetch(url, { signal });
+      const res = await timedFetch(url, () => fetch(url, { signal })); // timed for the Speed page (lib/speed.ts)
+      if (w < WORKING_TRIES && !signal?.aborted && (await stillWorking(res, url))) {
+        w++;
+        i--;
+        await new Promise((r) => setTimeout(r, WORKING_WAIT));
+        continue;
+      }
       if (apiSeen || fromApi(res) || res.ok || res.status < 500 || i >= STARTING_WAITS.length) {
         if (fromApi(res)) apiSeen = true;
         return res;
@@ -627,6 +693,12 @@ export type Settings = {
   backup_big_mb: number;
   views_fetch: boolean; // ViEWS conflict forecasts
   predictions_on_charts: boolean; // your predictions as dots on charts
+  speed_record: boolean; // time every API call, page and map layer (Speed page)
+  speed_queries: boolean; // count warehouse queries in each call
+  speed_slow_api_s: number;
+  speed_slow_page_s: number;
+  speed_slow_layer_s: number;
+  speed_keep_days: number;
   background_process: boolean; // heavy background work in a helper program beside the API
   web_dev_mode: boolean; // start.bat runs the development server instead of the built app
   find_data: boolean; // the Find data page and its links (Dateno search, needs DATENO_API_KEY)
@@ -719,8 +791,22 @@ export type Settings = {
   brave_free_monthly: number;
   brave_price_per_1000: number;
   highlight_menu: boolean; // selecting text shows Ask AI / Save highlight
-  start_page: "briefing_after_refresh" | "briefing" | "map"; // what the app opens on
+  start_page: "briefing_after_refresh" | "briefing" | "map" | "board"; // what the app opens on
   briefing_days: number; // the Briefing's Happening lane looks back this far
+  briefing_since_visit: boolean; // the Briefing opens on Since last visit
+  on_this_day: boolean; // the Briefing's On this day card
+  map_hexagons: "auto" | "on" | "off"; // crowded dot layers as hexagon counts
+  map_hex_layers: Record<string, "auto" | "on" | "off">; // one layer's own choice, over map_hexagons
+  map_hex_px: number; // hexagon size on screen
+  map_hex_from: number; // Automatic: hexagons above this many dots in view
+  map_3d_buildings: boolean; // with 3D on, buildings stand up when zoomed in (online base map)
+  air_change_hours: number; // How far by air: hours added for each change of plane
+  start_board: string; // start_page "board": which board
+  records_scope: "key" | "all"; // the Records board starts on key countries or every country
+  chart_lines: boolean; // a plain-English line under each chart
+  chart_notes: boolean; // your notes as marks on charts
+  github_checks: boolean; // the morning note says when GitHub's checks failed on the newest code
+  screen_seconds: number; // screen mode: seconds per panel
   map_open_layers: string; // layer letters the opening map turns on
   map_window: "7d" | "30d" | "90d" | "1y"; // time window for timed map layers
   map_remember: "always" | "visit" | "off"; // the Map link opens the map as it was left
@@ -2307,6 +2393,13 @@ export const api = {
   sourceHealth: () => get<{ sources: SourceHealth[]; off: string[] }>("/source-health"),
   lastNight: () => get<{ run: LastNight | null }>("/refresh/last-night"),
   problemReport: (what?: string) => send<{ text: string }>("POST", "/problem-report", { what: what ?? "" }),
+  speed: (days = 7) => get<SpeedSummary>("/speed", { days }),
+  speedSweeps: () => get<{ sweeps: SpeedSweep[] }>("/speed/sweeps"),
+  speedSweepStart: () => send<SpeedSweepStatus>("POST", "/speed/sweep"),
+  speedSweepStatus: () => get<SpeedSweepStatus>("/speed/sweep/status"),
+  speedSweepStop: () => send<SpeedSweepStatus>("POST", "/speed/sweep/stop"),
+  speedSweepAdd: (id: string, rows: SpeedSweepRow[]) => send<{ id: string; rows: number }>("POST", `/speed/sweep/${id}/add`, { rows }),
+  speedInside: (path: string) => send<SpeedInside>("POST", "/speed/inside", { path }),
   selfcheckHistory: () => get<{ checks: PastCheck[]; weekly: boolean }>("/selfcheck/history"),
   selfcheckSave: (rows: SelfCheckRow[], ok: number) => send<{ counts: PastCheck["counts"] }>("POST", "/selfcheck/save", { rows, ok }),
   upkeep: () => get<Upkeep>("/upkeep"),

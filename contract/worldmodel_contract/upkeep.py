@@ -142,10 +142,14 @@ def backup(root: Path | None = None, settings: dict | None = None, to: Path | No
         age = datetime.now() - datetime.fromtimestamp(full.stat().st_mtime)
         if age.days < int(s.get("backup_full_days", 7)) and _listing(full) is not None:
             before = _listing(chains[-1][-1])
-    stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
-    target = d / f"{PREFIX}{stamp}{CHANGES if before is not None else ''}.zip"
-    if target.exists():  # two in the same minute
-        target = d / f"{PREFIX}{datetime.now().strftime('%Y-%m-%d-%H%M%S')}{CHANGES if before is not None else ''}.zip"
+    # Named by the minute; when backups were made earlier this minute, by the second (then finer), so this one
+    # always sorts after every backup already there and a new full one never picks up older change backups.
+    now, tail = datetime.now(), CHANGES if before is not None else ""
+    last = max((_order(f.name) for f in d.glob(f"{PREFIX}*.zip")), default=None)
+    for fmt in ("%Y-%m-%d-%H%M", "%Y-%m-%d-%H%M%S", "%Y-%m-%d-%H%M%S%f"):
+        target = d / f"{PREFIX}{now.strftime(fmt)}{tail}.zip"
+        if not target.exists() and (last is None or _order(target.name) > last):
+            break
     n = 0
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for arc, (p, sig) in files.items():

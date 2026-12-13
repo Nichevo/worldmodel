@@ -24,6 +24,9 @@ from worldmodel_contract import upkeep as backups_mod
 
 OK_FILE = "expiry_ok.json"
 _lock = threading.Lock()
+_items_kept: dict = {}
+_items_lock = threading.Lock()
+ITEMS_KEEP = 60  # seconds
 _cache: dict[str, tuple[float, object]] = {}  # path -> (mtime, oldest) for the big JSON files
 
 
@@ -183,8 +186,21 @@ def expiring(s: dict | None = None, today: date | None = None, everything: bool 
     s = s or local.load_settings()
     warn = int(s.get("expiry_warn_days", 7))
     oks = _oks()
+    import time
+
+    # Every page's storage banner asks: the stores' oldest days are read again at most once a minute (the ship
+    # schedules file alone is tens of MB and rewritten every few minutes).
+    key = (str(local.home()), json.dumps(s, sort_keys=True, default=str), str(today))
+    with _items_lock:
+        hit = _items_kept.get(key)
+        if hit and time.monotonic() - hit[0] < ITEMS_KEEP:
+            found = hit[1]
+        else:
+            found = _items(s, today)
+            _items_kept.clear()
+            _items_kept[key] = (time.monotonic(), found)
     items = []
-    for i in _items(s, today):
+    for i in (dict(x) for x in found):
         i["due"] = bool(warn) and i["days_left"] <= warn
         i["ok"] = oks.get(i["key"]) == i["keep"]
         if everything or (i["due"] and not i["ok"]):

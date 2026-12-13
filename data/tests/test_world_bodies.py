@@ -251,3 +251,17 @@ def test_imf_mona_from_the_2026_data_address(tmp_path):
     assert iso_date("7-Mar-07").isoformat() == "2007-03-07"
     row = con.execute(f"SELECT source_code, start_date, end_date FROM ({c.events_query}) WHERE event_key = 'imf:570'").fetchone()
     assert row is not None and row[0] == "AFG" and str(row[1]) == "2006-06-26" and str(row[2]) == "2010-11-20"
+
+
+def test_imf_mona_json_saved_by_verify_as_a_browser_page(tmp_path):
+    """verify.bat saves the data address as the browser shows it: the JSON inside a page."""
+    import html as _html
+    import json as _json
+
+    from worldmodel_data.connectors.world_bodies import mona_json_table
+
+    doc = _json.dumps({"data": [{"Arrangement Number": 570, "Country Name": "CHAD & CO", "Arrangement Type": "ECF"}]})
+    f = tmp_path / "mona_description.json"
+    f.write_text(f"<html><head></head><body><pre>{_html.escape(doc, quote=False)}</pre></body></html>", encoding="utf-8")
+    table = mona_json_table(f)
+    assert table[0] == ["Arrangement Number", "Country Name", "Arrangement Type"] and table[1][1] == "CHAD & CO"

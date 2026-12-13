@@ -15,6 +15,7 @@
 import type * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification } from "maplibre-gl";
 import type { Settings } from "@/lib/api";
+import { cssVar } from "@/lib/colors";
 
 export type Look = Pick<Settings, "map_look" | "relief_style" | "relief_shading" | "map_colours_over" | "night_year" | "map_3d" | "map_3d_exaggeration" | "map_tiles">
   & { land_cover_year?: string; sharp_outside_nz?: "esri" | "eox" };
@@ -195,4 +196,22 @@ export function addLook(m: maplibregl.Map, look: Look): string | null {
   } else if (m.getPitch() > 0) m.easeTo({ pitch: 0 });
   refreshFill(m, { picture: true, over: look.map_colours_over });
   return attributions.join(" · ");
+}
+
+// 3D buildings (Settings > Map > 3D buildings, when 3D is on): OpenStreetMap buildings from the online map detail
+// stood up at their height. The local map files have no heights, so nothing is added with them.
+const BUILDINGS_3D = "look3d-buildings";
+export function syncBuildings(m: maplibregl.Map, on: boolean) {
+  const has = !!m.getLayer(BUILDINGS_3D);
+  const src = m.getSource("detail-online") ? "detail-online" : null;
+  if (!on || !src) { if (has) m.removeLayer(BUILDINGS_3D); return; }
+  if (has) return;
+  const before = m.getLayer("line") ? "line" : undefined;
+  m.addLayer({ id: BUILDINGS_3D, type: "fill-extrusion", source: src, "source-layer": "building", minzoom: 14,
+    paint: {
+      "fill-extrusion-color": cssVar("--map-building") || "#b9b4aa",
+      "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+      "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+      "fill-extrusion-opacity": 0.85,
+    } }, before);
 }

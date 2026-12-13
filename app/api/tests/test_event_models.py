@@ -19,7 +19,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
     EM._tries.clear()
-    C._cache.clear()
+    C._kept.clear()
 
 
 def warehouse() -> duckdb.DuckDBPyConnection:

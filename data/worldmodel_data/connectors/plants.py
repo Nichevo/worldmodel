@@ -95,12 +95,20 @@ FIELDS = {
 }
 
 
+# Headings that hold one of the words but are something else (GEM's 'SOE status' is state ownership).
+NOT = {"status": ("soe", "detail", "year"), "start": ("age",), "owner": ("soe", "share"), "parent": ("soe", "share")}
+# Sheets that are not plant tables: notes, and yearly output by kind of product.
+SKIP_SHEETS = ("about", "metadata", "readme", "read me", "production", "change log")
+
+
 def _columns(header: list) -> dict[str, int]:
     heads = [_norm(h) for h in header]
     out = {}
     for field, options in FIELDS.items():
+        bad = NOT.get(field, ())
         for words in options:
-            hit = next((i for i, h in enumerate(heads) if h and all(w in h.split() for w in words) and i not in out.values()), None)
+            hit = next((i for i, h in enumerate(heads) if h and all(w in h.split() for w in words) and i not in out.values()
+                        and not any(x in h.split() for x in bad)), None)
             if hit is not None:
                 out[field] = hit
                 break
@@ -117,7 +125,8 @@ def _tables(path: Path) -> list[tuple[dict[str, int], list[list]]]:
         from openpyxl import load_workbook
 
         wb = load_workbook(path, read_only=True, data_only=True)
-        sheets = [[list(r) for r in ws.iter_rows(values_only=True)] for ws in wb.worksheets]
+        sheets = [[list(r) for r in ws.iter_rows(values_only=True)] for ws in wb.worksheets
+                  if not any(w in ws.title.lower() for w in SKIP_SHEETS)]
         wb.close()
     out = []
     for rows in sheets:
@@ -139,6 +148,33 @@ def _latlon(c: dict, r: list) -> tuple[float, float] | None:
     if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
         return None
     return lat, lon
+
+
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def gem_release(files: list[Path]) -> str | None:
+    """'2026-09' from a GEM file name: 'September 2026', 'March-2026', '2026-10' or a year alone."""
+    for f in files:
+        n = f.name.lower()
+        m = re.search(r"\b(" + "|".join(MONTHS) + r")[a-z]*[-_ ,]*(20\d\d)", n)
+        if m:
+            return f"{m.group(2)}-{MONTHS.index(m.group(1)) + 1:02d}"
+        m = re.search(r"(20\d\d)[-_ ]?(0[1-9]|1[0-2])?(?!\d)", n)
+        if m:
+            return f"{m.group(1)}-{m.group(2) or '01'}"
+    return None
+
+
+def owners_text(*cells) -> str:
+    """'Owner / Parent' without GEM's share marks ([100.0%]) and without saying one name twice."""
+    names: list[str] = []
+    for cell in cells:
+        for part in re.split(r";", str(cell or "")):
+            n = re.sub(r"\s*\[[^\]]*%\]", "", part).strip(" ,")
+            if n and n.lower() not in ("-", "unknown", "n/a") and n not in names:
+                names.append(n)
+    return " / ".join(names)
 
 
 def plant_status(text) -> str | None:
@@ -194,7 +230,7 @@ def read_plants(path: Path, kind: str) -> list[dict]:
                 at = _latlon(c, r)
                 name = re.sub(r"\s+", " ", str(g(r, "name") or "")).strip()
                 if at and name:
-                    owner = " / ".join(str(x).strip() for x in (g(r, "owner"), g(r, "parent")) if x and str(x).strip() not in ("", "-", "unknown"))
+                    owner = owners_text(g(r, "owner"), g(r, "parent"))
                     plants[pid] = {"id": pid, "name": name, "lat": round(at[0], 5), "lon": round(at[1], 5),
                                    "country": iso3_of(g(r, "country")), "owners": owner or None,
                                    "wiki": str(g(r, "wiki") or "").strip() or None}
@@ -231,11 +267,7 @@ class _GEMPlants(Connector):
         return fetched_at.strftime("%Y-%m")
 
     def release_from_files(self, files: list[Path]) -> str | None:
-        for f in files:
-            m = re.search(r"(20\d\d)[-_ ]?(0[1-9]|1[0-2])?", f.name)
-            if m:
-                return f"{m.group(1)}-{m.group(2) or '01'}"
-        return None
+        return gem_release(files)
 
     def download(self, raw_dir: Path, release: str) -> str:
         raise ConnectorError(f"{self.source_id}: Global Energy Monitor hands this file out through a form: download it from "

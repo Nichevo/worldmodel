@@ -10,6 +10,7 @@ import CallCard from "@/components/calls/CallCard";
 import AiForecastPanel from "@/components/calls/AiForecast";
 import ScoreHelp from "@/components/calls/ScoreHelp";
 import CountryChoice from "@/components/CountryChoice";
+import { onWorking } from "@/lib/api";
 import { type Call, callForAI, calls, type Coming } from "@/lib/calls";
 
 export function PlacePicker({ place, setPlace }: { place: string; setPlace: (p: string) => void }) {
@@ -35,6 +36,8 @@ export default function ComingUp() {
   const [d, setD] = useState<Coming | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [ask, setAsk] = useState<Call | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
+  useEffect(() => onWorking((url, note) => { if (url.includes("/calls/coming")) setWorking(note); }), []);
   useEffect(() => {
     let live = true;
     calls.coming({ place, topic: topic || undefined, who: who || undefined, hide_weak: showWeak === undefined ? undefined : String(!showWeak), per_lane: 200 })
@@ -58,7 +61,8 @@ export default function ComingUp() {
         {d && <AskButton title="Predictions: coming up" parts={() => [{ key: "data", kind: "data", label: "Open predictions",
           text: d.lanes.map((l) => `${l.label}:\n${l.calls.slice(0, 15).map((c) => callForAI(c, d.names).replace(/\n/g, " | ")).join("\n")}`).join("\n\n") }]} />}
       </div>
-      {!d ? <p className="muted">Loading…</p> : empty ? (
+      {d?.updating && <p className="muted small">{d.updating}</p>}
+      {!d ? <p className="muted">{working ?? "Loading…"}{working && <><br />The first list after an update or a new build can take several minutes; later ones show at once.</>}</p> : empty ? (
         <div className="card"><p>Nothing coming up{place !== "all" ? " for these places" : ""} yet. The app saves its own forecasts after each <code>refresh.bat</code>
           (Settings &gt; Forecasts: Keep and score each new forecast). <Link href="/predictions?tab=log">Add your own</Link>, or follow
           a <Link href="/crowd">crowd question</Link>.</p></div>

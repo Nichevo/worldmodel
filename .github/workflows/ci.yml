@@ -4,45 +4,106 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+# A new push to a pull request stops the run for its older commits (main's runs all finish).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  python:
+  changes:
+    # Which parts a pull request touches, so the jobs it can't affect are skipped. Pushes to main
+    # (and runs started by hand) run everything, and so does any change to this file.
     runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.f.outputs.python }}
+      web: ${{ steps.f.outputs.web }}
+      smoke: ${{ steps.f.outputs.smoke }}
+      windows: ${{ steps.f.outputs.windows }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: f
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            for k in python web smoke windows; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          git diff --name-only "$BASE...$HEAD" > changed.txt
+          echo "Changed files:"; cat changed.txt
+          any() { grep -qE "$1" changed.txt && echo true || echo false; }
+          ci='^\.github/workflows/ci\.yml$'
+          # Python tests: anything but the web app, docs and notes
+          echo "python=$(grep -vqE '^app/web/|^docs/|\.md$' changed.txt && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "web=$(any "^app/web/|$ci")" >> "$GITHUB_OUTPUT"
+          echo "smoke=$(any "^app/web/|^app/api/|^app/sample/|^contract/|$ci")" >> "$GITHUB_OUTPUT"
+          # The full Windows run comes after merging (push to main); a pull request gets it only when
+          # it changes the .bat scripts, their checker or this file.
+          echo "windows=$(any "\.bat$|^scripts/check_bat\.py$|$ci")" >> "$GITHUB_OUTPUT"
+
+  python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # two halves side by side, of about the same length
+        include:
+          - part: data
+            tests: data/tests
+          - part: contract, API and client
+            tests: contract/tests app/api/tests client/tests
+    name: python (${{ matrix.part }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
       - name: Install
         run: pip install -e contract -e "data[test]" -e "app/api[test]" -e "client[mcp,test]"
-      - name: Test contract, pipeline (on fixtures) and API (on the sample warehouse)
-        run: pytest -q -n auto contract/tests data/tests app/api/tests client/tests
+      - name: Test
+        run: pytest -q -n auto --durations=15 ${{ matrix.tests }}
 
   windows:
     # The app runs on Windows: the same tests there catch path, file-locking and encoding slips that
     # Linux never shows, and scripts/check_bat.py checks the .bat scripts (inside the data tests).
+    # It takes 25-40 minutes, so it runs after merging, not before (see the changes job).
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
       - name: Install
         run: pip install -e contract -e "data[test]" -e "app/api[test]" -e "client[mcp,test]"
       - name: Check the .bat scripts
         run: python scripts/check_bat.py
       - name: Test contract, pipeline (on fixtures) and API (on the sample warehouse)
-        run: pytest -q -n auto contract/tests data/tests app/api/tests client/tests
+        run: pytest -q -n auto --durations=25 contract/tests data/tests app/api/tests client/tests
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: app/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -56,15 +117,20 @@ jobs:
   smoke:
     # Every page and every map layer opened in a real browser against the sample warehouse,
     # in development mode so React's hydration warnings show; fails on any error the app's own
-    # code makes (scripts/smoke.mjs), and on a map layer style MapLibre would refuse (Self check).
+    # code makes (scripts/smoke.mjs, four pages at a time), and on a map layer style MapLibre
+    # would refuse (Self check).
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm

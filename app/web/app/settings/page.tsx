@@ -294,6 +294,27 @@ export default function SettingsPage() {
           on={s.background_process} set={(v) => save({ background_process: v })} />
       </Sec>
 
+      <Sec id="speed" title="Speed">
+        <p className="small ink-2" style={{ marginTop: 0 }}>
+          The app times every API call, page and map layer as you use it, so the <a href="/speed">Speed page</a> (Data menu) can list
+          the slowest and say why. Timings stay on this PC, in var\reports\speed, a few MB a month.
+        </p>
+        <Toggle k="speed_record" label="Time calls, pages and map layers"
+          hint="Off: nothing is timed as you use the app, and the Speed page shows only sweeps (Time everything, speed.bat and the weekly one). Takes effect within a few seconds."
+          on={s.speed_record} set={(v) => save({ speed_record: v })} />
+        <Toggle k="speed_queries" label="Count warehouse queries in each call"
+          hint="How many queries each call runs, how long they take, and how often the same one comes again: the best clue to a slow call. Off: no query counts, so the 'why slow' guesses are thinner and the GitHub speed budget can't be checked here."
+          on={s.speed_queries} set={(v) => save({ speed_queries: v })} />
+        <NumberField k="speed_slow_api_s" label="An API call is slow over" unit="seconds" value={s.speed_slow_api_s} min={0.1} max={600} step={0.5}
+          save={(v) => save({ speed_slow_api_s: v })} />
+        <NumberField k="speed_slow_page_s" label="A page is slow over" unit="seconds" value={s.speed_slow_page_s} min={0.5} max={600} step={0.5}
+          note="From opening it to the last of its data arriving." save={(v) => save({ speed_slow_page_s: v })} />
+        <NumberField k="speed_slow_layer_s" label="A map layer is slow over" unit="seconds" value={s.speed_slow_layer_s} min={0.5} max={600} step={0.5}
+          note="From ticking it to the map having drawn it." save={(v) => save({ speed_slow_layer_s: v })} />
+        <NumberField k="speed_keep_days" label="Keep timings for" unit="days" value={s.speed_keep_days} min={1} max={365} step={1}
+          note="Older days are removed; the 20 newest sweeps and 30 newest looks inside are kept." save={(v) => save({ speed_keep_days: v })} />
+      </Sec>
+
       <MapDetail s={s} save={save} />
       <MapPictures s={s} save={save} />
 
@@ -648,6 +669,7 @@ export default function SettingsPage() {
       <Sec id="routes" title="Routes flown and timetables">
         <Toggle k="routes_flown" label="Routes flown" hint="Once a day, ask OpenSky for its list of every flight the day before (12 requests from its flights allowance, which is separate from the planes one; the full list needs your OpenSky API client in Settings › Keys). Each flight has the airport it left and the one it landed at. Used for the map's Routes flown layer, Transport › Routes, a plane's Recent flights, and the airport busy hours below (which then ask nothing of their own). The first time, the last 14 days are filled in while the allowance lasts. Kept in var\live\flights, about 1 to 2 MB a day. Off: nothing new is fetched, and the busy hours go back to two requests per airport per day."
           on={s.routes_flown} set={(v) => save({ routes_flown: v })} />
+        <NumberField k="air_change_hours" label="How far by air: time per change of plane" unit="hours" value={s.air_change_hours} min={0} max={12} step={0.5} note="Transport › How far by air adds this to each trip for every change of plane, on top of flying time and half an hour per flight for take-off and landing." save={(v) => save({ air_change_hours: v })} />
         <Toggle k="routes_long_flights" label="… long flights too" hint="OpenSky's list of every flight only holds flights that start and end inside the two hours asked, so flights over two hours (nearly every long international flight, such as Auckland to Sydney or Los Angeles) are missing from it. With this on, each airport on the busy-hours list below is also asked for the whole day's departures and arrivals (two requests an airport a day from the same flights allowance, about 100 to 400 depending on the list), and the flights missing from the list are added. Days already saved over the last two weeks are filled in while the allowance lasts. Off: routes, airport cards and busy hours show mostly short, domestic flights."
           on={s.routes_long_flights} set={(v) => save({ routes_long_flights: v })} />
         <NumberField k="routes_keep_days" label="Keep routes flown for" unit="days" value={s.routes_keep_days} min={30} max={3650} step={30}
@@ -1016,6 +1038,12 @@ export default function SettingsPage() {
         <Toggle k="chart_findings" label="Say the finding in chart titles"
           hint="A line such as “1.56 in 2023, the lowest since records began in 1960” above each chart, worked out from its figures. Off shows only the measure's name."
           on={s.chart_findings} set={(v) => save({ chart_findings: v })} />
+        <Toggle k="chart_lines" label="A plain-English line under charts"
+          hint="One more thing worth saying, from the chart's own figures: a run of rises or falls, who changed most in ten years, or a change much bigger than usual. Off hides the line."
+          on={s.chart_lines !== false} set={(v) => save({ chart_lines: v })} />
+        <Toggle k="chart_notes" label="Notes on charts"
+          hint="Your notes (Mine > Notes) as ✎ pins on points and dashed lines on dates. Off hides them on charts; the notes are kept and still listed."
+          on={s.chart_notes !== false} set={(v) => save({ chart_notes: v })} />
         <Toggle k="event_labels" label="Name event bands on the chart"
           hint="Recession and crisis bands carry a short name standing up their left edge (when a chart has 10 or fewer). Off leaves names to hovering."
           on={s.event_labels} set={(v) => save({ event_labels: v })} />
@@ -1218,6 +1246,7 @@ const START_PAGES: [Settings["start_page"], string, string][] = [
   ["briefing_after_refresh", "Briefing after each refresh", "Once per new warehouse, then the map."],
   ["briefing", "Briefing every time", "The map is one click away (Explore > Map)."],
   ["map", "The map", "The Briefing is still in the menu (Today > Briefing) but never opens by itself."],
+  ["board", "One of your boards", "The board ticked “Open the app on this board” on Mine > Boards (the first board if none is)."],
 ];
 const LAYER_TEXT: [string, string][] = [["w", "CrisisWatch this month"], ["e", "Events"], ["n", "Reported in the news"], ["q", "Earthquakes"],
   ["s", "Storm tracks"], ["v", "Volcanoes"], ["p", "Plate boundaries"], ["c", "Major cities"]];
@@ -1346,6 +1375,26 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       </Field>
       <NumberField k="briefing_days" label="Happening looks back" unit="days" value={s.briefing_days} min={1} max={90} step={1}
         note="The Briefing's first lane: CrisisWatch's month, news with a watch word, events and top news from this many days." save={(v) => save({ briefing_days: v })} />
+      <Toggle k="briefing_since_visit" label="Open on “Since last visit”"
+        hint="The Briefing looks back to your previous visit (visits within half an hour count as one) and starts with Since you last looked: figures out against the app's forecast, records, watch lines crossed, big moves and sources that broke. Off: it opens on the look-back above and the card covers the same days."
+        on={s.briefing_since_visit !== false} set={(v) => save({ briefing_since_visit: v })} />
+      <Toggle k="on_this_day" label="On this day"
+        hint="A short list in the Yours lane of events that started on today's date in past years. Off hides it."
+        on={s.on_this_day !== false} set={(v) => save({ on_this_day: v })} />
+      <Field k="records_scope" label="Records cover" hint={s.records_scope === "all"
+        ? "Every country and group: many more records, slower to work out the first time each day. Records need 10 years of figures, and daily figures count at most once a month."
+        : "Your key countries (Settings > Discover). Records need 10 years of figures, and daily figures count at most once a month. The Records page can still show everywhere."}>
+        <div className="seg" role="group" aria-label="Records cover">
+          {([["key", "Key countries"], ["all", "Everywhere"]] as const).map(([v, t]) => (
+            <button key={v} className={(s.records_scope ?? "key") === v ? "on" : ""} aria-pressed={(s.records_scope ?? "key") === v} onClick={() => save({ records_scope: v })}>{t}</button>
+          ))}
+        </div>
+      </Field>
+      <NumberField k="screen_seconds" label="Screen mode turns every" unit="seconds" value={s.screen_seconds ?? 20} min={5} max={600} step={5}
+        note="Today > Screen mode shows each panel this long. Esc leaves." save={(v) => save({ screen_seconds: v })} />
+      <Toggle k="github_checks" label="Say when the app's own checks fail"
+        hint="Once an hour, asks GitHub whether the latest code passed its tests, and says so in the morning note if not, so you can wait before running update.bat. Off: nothing is asked and the note leaves it out."
+        on={s.github_checks !== false} set={(v) => save({ github_checks: v })} />
       <Toggle k="digest_on" label="Keep a weekly digest" hint="Briefing > Week: each Monday-to-Sunday week is made on the first visit after it ends and kept, so it reads the same later. Off: weeks are still shown, worked out each time, and nothing is kept (past weeks then show what the app holds now, not what it held then)."
         on={s.digest_on} set={(v) => save({ digest_on: v })} />
       <Field k="map_remember" label="Remember the map" hint={{
@@ -1644,6 +1693,14 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
       </Field>
       <Toggle k="map_3d" label="3D" hint="Tilts the map and raises the land (right-drag or Ctrl-drag to turn and tilt). Slower on older PCs. Off: flat maps." on={s.map_3d} set={(v) => save({ map_3d: v })} />
       <NumberField k="map_3d_exaggeration" label="Raise the land by" unit="times" value={s.map_3d_exaggeration} min={1} max={5} step={0.5} save={(v) => save({ map_3d_exaggeration: v })} />
+      <Toggle k="map_3d_buildings" label="3D buildings" hint="When 3D is on and the map is zoomed in close on a city, buildings stand up at their height (from OpenStreetMap, online base map only). Off: buildings stay flat." on={s.map_3d_buildings} set={(v) => save({ map_3d_buildings: v })} />
+      <Field k="map_hexagons" label="Hexagons for crowded dot layers" hint="When a dot layer has more dots in view than the number below, count them into hexagons, shaded by how many each holds (Automatic), always do it (On), or never (Off: every dot is drawn, which can be slow and hard to read). Zoom in and the dots come back.">
+        <select value={s.map_hexagons} onChange={(e) => save({ map_hexagons: e.target.value as Settings["map_hexagons"] })}>
+          <option value="auto">Automatic (when crowded)</option><option value="on">On</option><option value="off">Off</option>
+        </select>
+      </Field>
+      <NumberField k="map_hex_from" label="Automatic hexagons from" unit="dots in view" value={s.map_hex_from} min={100} max={100000} step={100} note="A layer turns to hexagons when it has more dots than this in view. Each layer can have its own choice (when crowded, always or never) beside it in Layers." save={(v) => save({ map_hex_from: v })} />
+      <NumberField k="map_hex_px" label="Hexagon size" unit="px across" value={s.map_hex_px} min={10} max={80} step={2} note="Bigger hexagons count more dots each and show broad patterns; smaller ones keep more detail." save={(v) => save({ map_hex_px: v })} />
       <Toggle k="plain_map_borders" label="Borders on the plain map" hint="Country outlines on the world map when no figure is picked (None, plain map). Off: just the base map and the layers; outlines come back as soon as you pick a figure." on={s.plain_map_borders} set={(v) => save({ plain_map_borders: v })} />
       <Toggle k="map_globe" label="Globe" hint="Draws the world map as a globe you can drag to spin, with every layer, colour and background still on it (the globe button under the zoom buttons switches it too). Small maps on other pages stay flat. Off: the flat map." on={s.map_globe} set={(v) => save({ map_globe: v })} />
       <Toggle k="globe_space" label="Globe space look" hint="Dark sky round the globe with a blue glow, blue land and a dark sea, like a view from space. Countries with a figure keep their colours. Off: the page's own colours." on={s.globe_space} set={(v) => save({ globe_space: v })} />

@@ -132,6 +132,23 @@ to turn it off. Settings > **Looking after the data** sets up a weekly (or night
 as a Windows scheduled task and backups of your saved files and settings, with the names of your keys but not the keys
 themselves unless you switch that on (`update.bat` makes one first, once a day at most).
 
+### Finding slow pages
+
+The app times every API call, page and map layer as you use it. Data > **Speed** lists the
+slowest, with a best guess at why (the same warehouse query run many times in one call, a
+very big answer, time spent in Python, waiting on an outside site), and **Look inside** runs
+one call again with a profiler and shows where its time went (also saved in
+`var\reports\speed`). **Time everything** on its Sweeps tab times every call, page and map
+layer one after another, and says what got slower since the sweep before. Without the web app:
+
+```bat
+.\speed.bat              :: times every API call and opens a report of the slowest
+```
+
+The GitHub tests hold every call to a speed budget (`app/api/tests/speed_budget.yaml`): a
+change that makes one call run the same query again and again fails them, even on the small
+sample data. Settings > How the web app runs > **Speed** switches the timing off.
+
 ### Sources read from web pages
 
 A few sources have no file or API, so the app reads their web pages: World Prison Brief,

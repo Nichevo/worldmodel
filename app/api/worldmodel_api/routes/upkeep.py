@@ -8,10 +8,10 @@ import re
 import threading
 from datetime import date, timedelta
 
-from fastapi import Body, HTTPException, Query
+from fastapi import Body, HTTPException, Query, Request
 
 from worldmodel_contract import catalogue, local
-from worldmodel_api import numbeo, relationships, userdata, wiki
+from worldmodel_api import busy, numbeo, relationships, userdata, wiki
 from worldmodel_api import upkeep as upkeep_jobs
 from worldmodel_api import core
 from worldmodel_api.core import api, rows
@@ -21,8 +21,15 @@ from worldmodel_api.core import api, rows
 @api.get("/storage")
 def storage():
     """Disk use of the data folder by category against the limits in Settings, with warning levels.
-    A count from the last two minutes is reused: each one walks the whole data folder."""
-    return local.storage(max_age=120)
+    Counted on a thread of its own every two minutes at most (each count walks the whole data folder, minutes
+    with hundreds of GB on Windows); meanwhile the last count is answered."""
+    import time
+
+    key = (str(local.home()), json.dumps(local.load_settings(), sort_keys=True, default=str), int(time.time() // 120))
+    return _storage_kept.get(key, lambda: local.storage(max_age=120))
+
+
+_storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[:2] == new[:2])
 
 
 @api.get("/storage/expiring")
@@ -672,3 +679,72 @@ def selfcheck_save(body: dict = Body(...)):
     rows = [r for r in body.get("rows") or [] if isinstance(r, dict)]
     d = selfcheck.save(rows, "page", ok=int(body.get("ok") or 0))
     return {"counts": d["counts"]}
+
+
+# ------------------------------------------------------------------ Speed (speed.py; Data > Speed)
+@api.get("/speed")
+def speed_summary(days: int = 7):
+    """Every API call, page and map layer timed in the last `days` days (1-30), slowest median first,
+    each with a guess at why it is slow and its median the days before."""
+    from worldmodel_api import speed
+    return speed.summary(max(1, min(30, days)))
+
+
+@api.post("/speed/report")
+async def speed_report(request: Request):
+    """Pages and map layers the web app timed: {"pages": [{path, ms, calls, bytes, slowest}], "layers": [{id, ms, data_ms, features, ok}]}.
+    Read as text too, so the browser can send what is left as it closes (sendBeacon)."""
+    from worldmodel_api import speed
+    try:
+        body = json.loads((await request.body()) or b"{}")
+    except ValueError:
+        body = {}
+    return speed.report(body if isinstance(body, dict) else {})
+
+
+@api.post("/speed/sweep")
+def speed_sweep_start():
+    """Start timing every API call that needs no inputs, one after another, in the background."""
+    from worldmodel_api import main, speed
+    return speed.start_sweep(main.app)
+
+
+@api.get("/speed/sweep/status")
+def speed_sweep_status():
+    from worldmodel_api import speed
+    return speed.status()
+
+
+@api.post("/speed/sweep/stop")
+def speed_sweep_stop():
+    from worldmodel_api import speed
+    return speed.stop_sweep()
+
+
+@api.post("/speed/sweep/{sweep_id}/add")
+def speed_sweep_add(sweep_id: str, body: dict = Body(...)):
+    """Pages and map layers timed in the browser by the same sweep: {"rows": [{kind, name, ms, ...}]}."""
+    from worldmodel_api import speed
+    try:
+        return speed.add_to_sweep(sweep_id, [r for r in body.get("rows") or [] if isinstance(r, dict)])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@api.get("/speed/sweeps")
+def speed_sweeps():
+    """Sweeps kept (20 newest), newest first, with their slowest rows and what got slower since the one before."""
+    from worldmodel_api import speed
+    return {"sweeps": speed.sweeps()}
+
+
+@api.post("/speed/inside")
+def speed_inside(body: dict = Body(...)):
+    """Run one GET again with its warehouse queries traced and a profiler on: {"path": "/api/v1/..."}.
+    Says where the time went and keeps it as var/reports/speed/inside-<time>-<call>.txt."""
+    from worldmodel_api import main, speed
+    path = str(body.get("path") or "")
+    if not path or "{" in path or not (path.startswith("/api/v1/") or path.startswith("/")) or "/speed" in path:
+        raise HTTPException(400, "Give a call's address, such as /api/v1/scorecard")
+    return speed.look_inside(main.app, path)
+

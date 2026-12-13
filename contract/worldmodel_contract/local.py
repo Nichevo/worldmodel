@@ -464,6 +464,20 @@ SETTINGS: dict[str, object] = {
     # Briefing, the map's events and the Layers panel
     "start_page": "briefing_after_refresh",  # what the Map link and the app open on: "briefing_after_refresh", "briefing" or "map"
     "briefing_days": 7,              # the Briefing's "Happening" lane looks back this many days
+    "briefing_since_visit": True,    # the Briefing opens on "Since last visit" (what is new since you last opened it)
+    "on_this_day": True,             # the Briefing's On this day card
+    "map_hexagons": "auto",          # crowded dot layers as hexagon counts: "auto" (over 2,000 in view), "on" or "off"
+    "map_3d_buildings": True,        # with 3D on, buildings stand up when zoomed in on a city (online base map)
+    "map_hex_layers": {},            # one layer's own hexagon choice, overriding map_hexagons: layer id -> "auto" | "on" | "off"
+    "map_hex_px": 26,                # hexagon size on screen, px across
+    "map_hex_from": 2000,            # Automatic hexagons: a layer turns to hexagons above this many dots in view
+    "air_change_hours": 1.5,         # How far by air: hours added for each change of plane
+    "start_board": "",               # with start_page "board": the board the app opens on
+    "records_scope": "key",          # the Records board starts on your key countries ("key") or every country ("all")
+    "chart_lines": True,             # a plain-English line under each chart saying what stands out
+    "chart_notes": True,             # your notes show as marks on charts
+    "github_checks": True,           # the morning note says when GitHub's checks failed on the newest code (asks api.github.com hourly)
+    "screen_seconds": 20,            # screen mode shows each panel this many seconds
     "map_open_layers": "wen",        # layers the opening map turns on (letters, see the Layers panel): w CrisisWatch, e events, n news watch words
     "map_remember": "always",        # the Map link opens the map as it was left: "always" (kept in this browser), "visit" (until the browser closes) or "off"
     "map_window": "30d",             # time window for timed map layers (events, earthquakes, storms, news): 7d, 30d, 90d or 1y
@@ -508,6 +522,13 @@ SETTINGS: dict[str, object] = {
     "backup_keys": False,            # put .env (keys and passwords, in plain text) in backups; off: only the key names
     "backup_big_mb": 200,            # files bigger than this (big downloads the site can give again) are left out; 0 keeps all
     # The public API (/api/public/v1) for scripts, the Python client, Excel and AI assistants (Settings > API access)
+    # Speed (Settings > How the web app runs > Speed; the Speed page in the Data menu)
+    "speed_record": True,            # time every API call, page and map layer as you use the app; off: the Speed page shows sweeps only
+    "speed_queries": True,           # count warehouse queries in each call (how many, how long, the same one again); off: "why slow" guesses less
+    "speed_slow_api_s": 1,           # an API call slower than this is listed as slow
+    "speed_slow_page_s": 5,          # a page slower than this (opening to its last data drawn) is listed as slow
+    "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
+    "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
     "background_process": True,      # heavy background work (forecast scores, worked-out timetables, NZ land use) in a helper program beside the API
     "web_dev_mode": False,           # off: start.bat serves a built (faster) web app, built by update.bat; on: the development server
     "find_data": True,               # Find data page: search Dateno's index of open datasets (needs DATENO_API_KEY); off hides the page and its links
@@ -532,7 +553,7 @@ CHOICES = {"profile_tab": ("overview", "everything"), "stress_parts": ("all", "o
                              "kor", "mar", "nep", "nld", "pak", "pol", "prt", "pse", "rus", "sau", "swe", "tur", "twn", "ukr", "usa", "vnm"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
-           "start_page": ("briefing_after_refresh", "briefing", "map"), "map_window": ("7d", "30d", "90d", "1y"),
+           "start_page": ("briefing_after_refresh", "briefing", "map", "board"), "records_scope": ("key", "all"), "map_hexagons": ("auto", "on", "off"), "map_window": ("7d", "30d", "90d", "1y"),
            "map_remember": ("always", "visit", "off"), "sure_marks": ("disagree", "all", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
            "schedule_often": ("weekly", "daily"), "schedule_day": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
            "schedule_time": tuple(f"{h:02d}:{m}" for h in range(24) for m in ("00", "30"))}
@@ -541,7 +562,7 @@ TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reli
          "world_dataverse_email", "world_dataverse_institution", "world_dataverse_position", "world_dataverse_purpose",
          "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model"}
 URLS = {"ollama_url", "searxng_url"}
-IDS = {"profile_average"}
+IDS = {"profile_average", "start_board"}
 IDLISTS = {"history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_blocs"}  # comma-separated ids, order kept
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
 MONTHS = {"map_month"}  # "YYYY-MM" or ""
@@ -550,6 +571,7 @@ LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
 BOXES = {"sat_places"}  # name -> [west, south, east, north] in degrees, at most 20
 FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most 100
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
+HEXLAYERS = {"map_hex_layers"}  # layer id -> "auto" | "on" | "off", at most 300
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
 FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
@@ -570,9 +592,10 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "brave_monthly_limit": (0, 10_000_000), "brave_free_monthly": (0, 10_000_000), "brave_price_per_1000": (0, 1_000),
           "storage_years": (2, 15), "discover_keep": (50, 5000), "discover_key_boost": (1, 5), "news_keep_days": (7, 36_500),
           "news_every_hours": (1, 720),
-          "briefing_days": (1, 90), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
+          "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
-          "api_daily_limit": (10, 1_000_000)}
+          "api_daily_limit": (10, 1_000_000),
+          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 
 # Disk categories, in display order. "pictures" is media/ and has its own limit.
@@ -684,6 +707,16 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
                 continue
             out[key] = {str(k)[:40]: _idlist(x) for k, x in list(v.items())[:300]
                         if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and _idlist(x)}
+        elif key in HEXLAYERS:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            out[key] = {str(k)[:40]: x for k, x in list(v.items())[:300]
+                        if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and x in ("auto", "on", "off")}
         elif key in BETTER:
             if isinstance(v, str):
                 try:
@@ -806,6 +839,7 @@ SETTING_MOVES = [
     ("disk_limit_200", "disk_limit_gb", 100.0, 200.0),  # storage budget raised from 100 to 200 GB
     ("nightly_refresh_on", "schedule_on", False, True),  # the refresh runs by itself every night (update.bat makes the task)
     ("nightly_refresh_daily", "schedule_often", "weekly", "daily"),
+    ("speed_slow_api_1", "speed_slow_api_s", 2, 1),  # API calls listed as slow from 1 s (was 2 s)
 ]
 
 
@@ -1022,19 +1056,39 @@ def read_refresh_log(root: Path | None = None) -> list[dict]:
     """One record per refresh or build, oldest first. Builds from before the log
     existed are filled in from their reports and the stored vintages."""
     root = root or home()
-    logged: list[dict] = []
-    try:
-        for line in refresh_log_path(root).read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                try:
-                    logged.append(json.loads(line))
-                except json.JSONDecodeError:
-                    pass
-    except FileNotFoundError:
-        pass
+    logged = [dict(r) for r in _logged_runs(refresh_log_path(root))]
     known = {r.get("build_id") for r in logged}
     backfill = [r for r in _from_reports(root) if r["build_id"] not in known]
     return sorted(logged + backfill, key=lambda r: r.get("started_at") or "")
+
+
+_LOGGED: dict[str, tuple[tuple, list[dict]]] = {}  # log path -> (its size and time, its records)
+
+
+def _logged_runs(p: Path) -> list[dict]:
+    """The log's records, read again only when the file changed (it grows to megabytes; To do, Upkeep and the
+    morning note each read it)."""
+    try:
+        st = p.stat()
+    except OSError:
+        return []
+    stamp = (st.st_size, st.st_mtime_ns)
+    hit = _LOGGED.get(str(p))
+    if hit and hit[0] == stamp:
+        return hit[1]
+    out: list[dict] = []
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+    except OSError:
+        return []
+    _LOGGED.clear()
+    _LOGGED[str(p)] = (stamp, out)
+    return out
 
 
 _REPORTS: dict[str, tuple[float, tuple, list[dict]]] = {}  # root -> (when, reports folder stamp, records)
@@ -1161,6 +1215,15 @@ def latest_vintage(source_id: str, root: Path | None = None) -> str | None:
     return best["vintage"] if best else None
 
 
+def save_json(path: Path, data, **dumps) -> None:
+    """Write JSON whole or not at all (a temporary file, then swapped in): a reader never meets a half-written
+    file, which the stores here would take as empty and the next save would keep."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, **dumps), encoding="utf-8")
+    tmp.replace(path)
+
+
 def accept_shrink(source_id: str, root: Path | None = None) -> dict:
     """Let the newest vintage of a source through the shrinkage check (it publishes less now)."""
     vintage = latest_vintage(source_id, root)
@@ -1168,9 +1231,7 @@ def accept_shrink(source_id: str, root: Path | None = None) -> dict:
         raise ValueError(f"no stored download of {source_id}")
     data = accepted_shrinks(root)
     data[source_id] = {"vintage": vintage, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    path = accepted_shrinks_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    save_json(accepted_shrinks_path(root), data, indent=1)
     return data[source_id]
 
 
@@ -1251,6 +1312,8 @@ def problems(root: Path | None = None) -> list[dict]:
                 if len(parts) >= 3:
                     shrunk_ok.setdefault(parts[1], []).append(f)
             for sid, fs in shrunk_ok.items():
+                if all("(expected:" in (f.get("detail") or "") for f in fs):
+                    continue  # shrank on purpose (codes moved to another stage): nothing to look at
                 # Went live with fewer rows: worth a look, but nothing is stopped.
                 name = names.get(sid, sid)
                 lines = [f"{f['check_id'].split(':', 2)[2]}: {f.get('detail') or ''}" for f in fs]

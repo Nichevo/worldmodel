@@ -8,6 +8,7 @@ import { LAYER_STYLE, layerSpec } from "@/lib/layers";
 import { PLACE_LOOK, placeSpecs } from "@/lib/placeIcons";
 import { landUseSpecs, LANDUSE_LAYER, MAP_SITES, portSpec, SITE_KINDS, siteSpecs } from "@/lib/siteOutlines";
 import { MAP_LAYERS } from "@/lib/workspace";
+import { PAGES } from "@/lib/pagesList";
 
 // Self check: what a review does by hand, in one click, on this PC's own data. It checks every
 // map layer's style against MapLibre's rules, asks every API call that needs no inputs, opens
@@ -16,13 +17,6 @@ import { MAP_LAYERS } from "@/lib/workspace";
 type Status = "ok" | "slow" | "fail" | "note";
 type Row = { part: string; what: string; status: Status; detail: string };
 
-// Every page without an id in its address (the smoke test in scripts/smoke.mjs opens the same).
-const PAGES = ["/", "/ai", "/alike", "/api-access", "/briefing", "/cities", "/climate", "/compare", "/console", "/crises",
-  "/crisiswatch", "/crowd", "/data", "/discover", "/disease", "/episodes", "/events", "/forecasts", "/find", "/glossary", "/highlights",
-  "/history", "/indicators", "/land", "/languages", "/laws", "/layers", "/learn", "/live", "/long", "/military", "/outlook",
-  "/pollution", "/predictions", "/prices", "/regions", "/relationships", "/religion", "/sanctions", "/sectors", "/settings",
-  "/shapes", "/sources", "/space", "/spotting", "/storage", "/stress", "/stories", "/todo", "/topics", "/tourism", "/transport", "/wars",
-  "/zones", "/entity/NZL"];
 // API calls left out: downloads, streams, tiles and anything that starts work.
 // Left out: streams and downloads, and calls that wait on an outside site (land cover changes
 // ask the Planetary Computer, which can take over 30 s and says nothing about this app).
@@ -243,7 +237,7 @@ export default function SelfCheckPage() {
         <p className="ink-2" style={{ marginTop: 0 }}>
           Checks this PC&apos;s app the way a review would: every map layer&apos;s style, every API call that needs no inputs, every page,
           the ship, plane and weather collectors, and the failing sources. Nothing is changed. Takes a minute or two.
-          Back to <Link href="/data">Data status</Link>.
+          Back to <Link href="/data">Data status</Link>. For where the time goes, see <Link href="/speed">Speed</Link>.
         </p>
       </div>
       <div className="controls">

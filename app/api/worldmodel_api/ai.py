@@ -398,8 +398,21 @@ def status(settings: dict | None = None) -> dict:
         found = models(s)
         # Asked side by side: one at a time, a busy Ollama (loading a big model) made this call
         # slower than the web server waits, and the Ask AI box then showed "No models".
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            sees = list(pool.map(lambda m: can_see(m["name"], s), found))
+        # What each model can see is kept in the user folder (by model and its install time), so the
+        # first status after the API starts does not ask Ollama about every model again (~10 s).
+        kept = userdata._read_json("ai_vision.json", {})
+        kept = kept if isinstance(kept, dict) else {}
+        keys = [f"{ollama_url(s)}|{m['name']}|{m.get('modified_at') or ''}" for m in found]
+        ask = [m for m, k in zip(found, keys) if k not in kept]
+        if ask:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                seen = dict(zip((m["name"] for m in ask), pool.map(lambda m: can_see(m["name"], s), ask)))
+            fresh = {k: seen[m["name"]] for m, k in zip(found, keys)
+                     if m["name"] in seen and (ollama_url(s), m["name"]) in _SEES}  # timed-out asks are not kept
+            if fresh:
+                userdata._write_json("ai_vision.json", {k: v for k, v in {**kept, **fresh}.items() if k in keys})
+            kept = {**kept, **{k: seen[m["name"]] for m, k in zip(found, keys) if m["name"] in seen}}
+        sees = [bool(kept.get(k)) for k in keys]
         out["models"] = [{**m, "vision": v} for m, v in zip(found, sees)]
         out["ollama"]["ok"] = True
         with _client(5) as c:

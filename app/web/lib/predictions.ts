@@ -32,8 +32,12 @@ export type BaseRate = {
   // rule
   indicator?: string; if_op?: string; if_value?: number; then_op?: string; then_value?: number; happened?: number;
 };
-export type Watch = { id: string; kind: "indicator" | "crowd" | "forecast"; note: string | null; indicator?: string; entity?: string;
-  op?: "above" | "below"; threshold?: number; question_key?: string; points?: number | null;
+export type Watch = { id: string; kind: "indicator" | "crowd" | "forecast" | "place"; note: string | null; indicator?: string; entity?: string;
+  op?: "above" | "below" | "move" | "record" | "surprise"; threshold?: number | null; question_key?: string; points?: number | null;
+  // a place: a country and/or a circle on the map, and what to check there
+  name?: string | null; lat?: number; lon?: number; km?: number;
+  checks?: (string | { check: string; alert: boolean; text: string })[];
+  results?: { check: string; alert: boolean; text: string }[]; // a place watch: what each check found
   alert: boolean; text: string; date: string | null; title?: string; chance?: number; move?: number };
 
 export type CrowdQ = {

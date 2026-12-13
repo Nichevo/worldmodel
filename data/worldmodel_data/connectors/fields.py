@@ -51,6 +51,7 @@ from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS
 from worldmodel_data.connectors.layers import collection, feature
 from worldmodel_data.connectors.mines import commons_file
+from worldmodel_data.connectors.plants import gem_release
 from worldmodel_data.connectors.transport import iso3_of, stage_geo
 
 log = logging.getLogger(__name__)
@@ -512,10 +513,42 @@ GEM_PROD = {
     "id": (("unit", "id"), ("gem", "id")),
     "what": (("production", "reserves"), ("production", "or", "reserves")),
     "fuel": (("fuel", "description"), ("fuel",)),
+    "class": (("reserves", "classification"), ("classification",)),
     "qty": (("quantity", "converted"), ("quantity",)),
     "units": (("units", "converted"), ("units",)),
     "year": (("data", "year"), ("year",)),
 }
+# Sheets that are not the field tables: notes, and the project-level tables (a project groups fields).
+_GEM_SKIP = ("about", "metadata", "readme", "read me", "project", "change log", "changelog")
+
+
+def reserves_rank(text) -> int | None:
+    """How well a GEM reserves classification says what is left to produce: higher is better;
+    None for amounts that are not reserves (oil in place, resources, contingent)."""
+    t = str(text or "").lower()
+    if any(w in t for w in ("in place", "resource", "contingent", "b2", "prospective")):
+        return None
+    if "remaining" in t:
+        return 5
+    if "2p" in t or "probable" in t:
+        return 4
+    if "1p" in t or "proved" in t or "proven" in t or "b1" in t:
+        return 3
+    if "eur" in t.split() or "recoverable" in t or "ultimate" in t:
+        return 1  # counts what was already produced too
+    return 2
+
+
+def _fuel_total(parts: dict[str, float], gas: bool) -> float:
+    """One field's amount from rows that split it by fuel description: gas streams overlap
+    (gas, associated gas, sales gas) so the biggest is taken; liquids add up (oil + condensate
+    + NGL) unless a row already gives them together (oil and condensate, liquids)."""
+    if gas:
+        return max(parts.values())
+    whole = ("and", "liquids", "hydrocarbons", "total")
+    together = [v for d, v in parts.items() if any(w in d.split() for w in whole)]
+    apart = sum(v for d, v in parts.items() if not any(w in d.split() for w in whole))
+    return max([apart, *together])
 
 
 def _columns(header: list, spec_: dict) -> dict[str, int]:
@@ -530,26 +563,32 @@ def _columns(header: list, spec_: dict) -> dict[str, int]:
     return out
 
 
-def _gem_tables(path: Path) -> tuple[list[list], list[list]]:
-    """(main rows, production rows) from a GEM workbook, each from its heading row on."""
+def _gem_tables(path: Path) -> tuple[list[list], list[tuple[str, list[list]]]]:
+    """(main rows, [(what, rows)] of production and reserves tables) from a GEM workbook, each
+    from its heading row on. `what` is the sheet's own word for its amounts (production or
+    reserves), for tables that do not say it in a column."""
     from openpyxl import load_workbook
 
     wb = load_workbook(path, read_only=True, data_only=True)
     main: list[list] = []
-    prod: list[list] = []
+    amounts: list[tuple[str, list[list]]] = []
     for ws in wb.worksheets:
+        title = ws.title.lower()
+        if any(w in title for w in _GEM_SKIP):
+            continue
         rows = [list(r) for r in ws.iter_rows(values_only=True)]
         for i, r in enumerate(rows[:15]):
             c = _columns(r, GEM_MAIN)
-            if "lat" in c and "lon" in c and "name" in c and len(rows) - i > len(main):
-                main = rows[i:]
+            if "lat" in c and "lon" in c and "name" in c:
+                if len(rows) - i > len(main):
+                    main = rows[i:]
                 break
             p = _columns(r, GEM_PROD)
-            if "id" in p and "qty" in p and "units" in p and len(rows) - i > len(prod):
-                prod = rows[i:]
+            if "id" in p and "qty" in p and "units" in p:
+                amounts.append(("reserves" if "reserve" in title else "production", rows[i:]))
                 break
     wb.close()
-    return main, prod
+    return main, amounts
 
 
 def gem_quantity(qty: float, units: str, what: str, fuel: str) -> tuple[str, float] | None:
@@ -569,7 +608,9 @@ def gem_quantity(qty: float, units: str, what: str, fuel: str) -> tuple[str, flo
     per_day = "/d" in u or "perday" in u or "day" in u
     if "boe" in u or "bbl" in u or "barrel" in u:
         kb = qty * (1000 if "million" in u or u.startswith("mm") else 1 if "thousand" in u or u.startswith("kb") else 1e-3)
-        return ("boe_kbd" if "boe" in u else "oil_kbd"), kb / (1 if per_day else 365)
+        f = fuel.lower()
+        liquid = "boe" not in u or (any(w in f for w in ("oil", "condensate", "liquid", "ngl", "lpg", "crude")) and "hydrocarbon" not in f)
+        return ("oil_kbd" if liquid else "boe_kbd"), kb / (1 if per_day else 365)
     if "m3" in u or "bcm" in u:
         mcm = qty * (1e3 if "billion" in u or "bcm" in u else 1 if "million" in u else 1e-3 if "thousand" in u else 1e-6)
         return "gas_mcmd", mcm / (1 if per_day else 365)
@@ -602,24 +643,36 @@ def read_gem(path: Path) -> list[dict]:
                     "operator": _clean(get(r, "operator")) or None, "owners": owners or None,
                     "found_year": _year(get(r, "found")), "fid": _year(get(r, "fid")), "first": _year(get(r, "first")),
                     "basin_name": _clean(get(r, "basin")) or None, "wiki": _clean(get(r, "wiki")) or None, "_y": {}}
-    if prod:
-        p = _columns(prod[0], GEM_PROD)
+    for what, rows in prod:
+        p = _columns(rows[0], GEM_PROD)
         pg = lambda r, k: r[p[k]] if k in p and p[k] < len(r) else None
-        for r in prod[1:]:
+        for r in rows[1:]:
             f = out.get(str(pg(r, "id") or ""))
             qty = _f(pg(r, "qty"))
             if f is None or qty is None or qty < 0:
                 continue
-            got = gem_quantity(qty, str(pg(r, "units") or ""), str(pg(r, "what") or ""), str(pg(r, "fuel") or ""))
+            fuel = _norm(pg(r, "fuel"))
+            got = gem_quantity(qty, str(pg(r, "units") or ""), str(pg(r, "what") or what), fuel)
             if not got:
                 continue
             key, v = got
-            y = _year(pg(r, "year")) or 0
-            slot = f["_y"].setdefault(key, (0, 0.0))
-            if y > slot[0]:
-                f["_y"][key] = (y, v)
-            elif y == slot[0]:
-                f["_y"][key] = (y, slot[1] + v)  # oil and condensate (or NGL) given as separate rows
+            rank = 0
+            if key == "reserves_mboe":
+                rank = reserves_rank(pg(r, "class"))
+                if rank is None:
+                    continue
+            gas = key == "gas_mcmd" or ("gas" in fuel.split() and "condensate" not in fuel.split())
+            stream = f["_y"].setdefault((key, "gas" if gas else "liquid"), {})
+            parts = stream.setdefault((_year(pg(r, "year")) or 0, rank), {})
+            parts[fuel] = max(parts.get(fuel, 0.0), v)  # the same fuel twice in a year: one figure, not two
+    for f in out.values():
+        best: dict[str, tuple[int, float]] = {}
+        for (key, stream), by in f["_y"].items():
+            (y, _rank), parts = max(by.items(), key=lambda kv: kv[0])
+            v = _fuel_total(parts, stream == "gas")
+            y0, v0 = best.get(key, (0, 0.0))
+            best[key] = (max(y, y0), v + v0)  # reserves: liquids and gas both in boe, added
+        f["_y"] = best
     fields = []
     for f in out.values():
         got = f.pop("_y")
@@ -648,11 +701,7 @@ class GEMOilGasFields(Connector):
         return fetched_at.strftime("%Y-%m")
 
     def release_from_files(self, files: list[Path]) -> str | None:
-        for f in files:
-            m = re.search(r"(20\d\d)[-_ ]?(0[1-9]|1[0-2])?", f.name)
-            if m:
-                return f"{m.group(1)}-{m.group(2) or '01'}"
-        return None
+        return gem_release(files)
 
     def download(self, raw_dir: Path, release: str) -> str:
         raise ConnectorError(f"{self.source_id}: Global Energy Monitor hands this file out through a form: download it from "

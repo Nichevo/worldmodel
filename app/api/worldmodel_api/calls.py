@@ -44,15 +44,19 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import pickle
 import re
 import threading
+import time
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from worldmodel_contract import crowd as crowd_terms
 from worldmodel_contract import local
 
+from worldmodel_api import busy
 from worldmodel_api import econ_forecasts as EF
 from worldmodel_api import forecast_scores as FS
 from worldmodel_api import more_forecasts as MF
@@ -237,6 +241,7 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
         by[(r["family"], r["measure"])].append(r)
     out = []
     for (family, m), rs in by.items():
+        busy.step(f"the app's forecasts: {family} {m}")
         try:
             actual = FS.actuals(q, version, family, m, rs)
         except Exception:  # noqa: BLE001 - a measure gone from the warehouse leaves its calls waiting
@@ -686,6 +691,29 @@ def notes() -> dict[str, dict]:
         return {}
 
 
+def apply_notes(got: dict) -> None:
+    """Your notes and miss tags put on a kept list, read again when call_notes.json changed: a note shows at once,
+    without working out the whole list again. In place."""
+    from worldmodel_api import forecast_checks as FC
+
+    p = local.user_dir() / "call_notes.json"
+    try:
+        stamp = p.stat().st_mtime_ns
+    except OSError:
+        stamp = 0
+    with _lock:
+        if got.get("_notes_at") == stamp:
+            return
+        nts = notes()
+        for c in got.get("calls") or []:
+            n = nts.get(c["id"]) or {}
+            c["note"] = n.get("note")
+            if c.get("result") == "wrong":
+                c["cause"] = n.get("cause") or FC.cause_of(c)
+                c["cause_by"] = "you" if n.get("cause") else "app"
+        got["_notes_at"] = stamp
+
+
 def set_note(call_id: str, text: str, cause: str | None = None) -> dict:
     """Your lesson note on a call, and (optionally) your tag for what caused a miss (forecast_checks.CAUSES).
     An empty note and no cause removes it; cause "" clears only the tag."""
@@ -718,11 +746,19 @@ def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follo
     from worldmodel_api import teams as T
 
     today = today or date.today()
-    calls = model_calls(q, version, names) + log_calls(names) + crowd_calls(q, keys, follow, today) + \
-        expert_calls(q, keys, names, today, experts_everywhere)
+    calls = model_calls(q, version, names)
+    busy.step("your log")
+    calls += log_calls(names)
+    busy.step("crowd questions")
+    calls += crowd_calls(q, keys, follow, today)
+    busy.step("experts' forecasts")
+    calls += expert_calls(q, keys, names, today, experts_everywhere)
+    busy.step("matching answers")
     link_answers(calls)
     if teams_on:
+        busy.step("team calls")
         calls += [settle(c) for c in T.team_calls(calls)]
+    busy.step("grades")
     g = grades(calls, done)
     nts = notes()
     t = today.isoformat()
@@ -736,6 +772,7 @@ def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follo
             c["cause"] = n.get("cause") or FC.cause_of(c)
             c["cause_by"] = "you" if n.get("cause") else "app"
         c["news"] = news(c) if c["state"] == "open" else None
+    busy.step("patterns")
     return {"calls": calls, "grades": g, "patterns": patterns(calls, names), "calibration": calibration(calls, g)}
 
 
@@ -1079,45 +1116,54 @@ def then_and_now(q: Q, version: str, c: dict) -> dict:
 
 
 def cached(key: tuple, fn: Callable[[], dict], keep: tuple | None = None) -> dict:
-    """One result per key (the build, the files' times and the day): the list is worked out once, not per request.
-    Worked out by one request at a time (the others wait for it, not work it out again). When only the softer parts
-    of the key moved (a score finished, the log was written) and `keep` (build, day, settings) still matches, the
-    last list is answered at once and the new one is worked out in the background."""
-    with _lock:
-        if _cache.get("key") == key:
-            return _cache["value"]
-        stale = keep is not None and "value" in _cache and _cache.get("keep") == keep
-        if stale:
-            if not _cache.get("busy"):
-                _cache["busy"] = True
-                threading.Thread(target=_rework, args=(key, fn, keep), daemon=True, name="calls-rework").start()
-            return _cache["value"]
-    with _work:
-        with _lock:
-            if _cache.get("key") == key:
-                return _cache["value"]
-        v = fn()
-        with _lock:
-            _cache.update(key=key, value=v, keep=keep)
-        return v
+    """One result per key (the build, the files' times and the day): the list is worked out once, not per request,
+    on a thread of its own (busy.Kept). While a new one is made, the last list is answered (updating() says so),
+    also the one kept on disk from before a restart; only with no list at all does a request wait a few seconds and
+    then get busy.StillWorking. The full list takes minutes on a full warehouse, so the page shows the last one
+    rather than nothing."""
+    home = str(local.home())
+    if not _kept.has_value:
+        _load_kept(home)
+    return _kept.get((home, key, keep), fn, wait=8)
 
 
-def _rework(key: tuple, fn: Callable[[], dict], keep: tuple | None) -> None:
+def updating() -> str | None:
+    """When the list answered is older than the one being made: what is happening, for the page."""
+    if not _kept.working():
+        return None
+    so_far = f" ({busy._mins(time.monotonic() - _kept.started)} so far)" if _kept.started else ""
+    return f"Showing the last list while a new one is worked out{so_far}."
+
+
+def _soft_change(old, new) -> bool:
+    return old is not None and old[0] == new[0]  # the same data folder
+
+
+def _disk() -> Path:
+    return local.home() / "forecasts" / "calls_list.pickle"
+
+
+def _keep_on_disk(key, value) -> None:
+    p = _disk()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    with tmp.open("wb") as fh:
+        pickle.dump({"version": DISK_VERSION, "key": key, "value": value}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    tmp.replace(p)
+
+
+def _load_kept(home: str) -> None:
     try:
-        with _work:
-            v = fn()
-        with _lock:
-            _cache.update(key=key, value=v, keep=keep)
-    except Exception:  # the old list stays; the next request tries again
-        import logging
-        logging.getLogger(__name__).exception("calls: working out the list again failed")
-    finally:
-        with _lock:
-            _cache["busy"] = False
+        with _disk().open("rb") as fh:
+            d = pickle.load(fh)  # the app's own file, written above
+        if d.get("version") == DISK_VERSION and d["key"][0] == home:
+            _kept.seed(d["key"], d["value"])
+    except Exception:  # noqa: BLE001 - none yet, or from another version: worked out afresh
+        pass
 
 
-_work = threading.Lock()
-_cache: dict = {}
+DISK_VERSION = 1  # raise when the list's shape changes
+_kept = busy.Kept("the list of forecasts", stale_ok=_soft_change, on_done=_keep_on_disk)
 
 
 def stamp() -> tuple:

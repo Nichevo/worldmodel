@@ -1,0 +1,11 @@
+# The speed budget the GitHub tests hold every API call to (test_speed.py::test_query_budget).
+# Every call that needs no inputs is asked once on the sample warehouse. A call fails the test when it
+# runs more warehouse queries than `queries`, or the same query (same text, any values) more than
+# `repeat` times: counts that grow with the data, which is how Predictions > Coming up came to read the
+# port table 286 times (146 s on the full data) while the small sample stayed quick.
+# Seconds are not tested: GitHub's machines and the sample are too unlike the real PC for them to mean much.
+queries: 200
+repeat: 25
+
+# Calls allowed more, each with its own limit and why. Fixing one: take it off this list.
+exceptions: {}

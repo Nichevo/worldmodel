@@ -4,6 +4,7 @@
 // a layer style removed by mistake, a page that throws once its data arrives.
 //
 //   node scripts/smoke.mjs [http://localhost:3030]       (the API and web app must be running)
+//   SMOKE_PARALLEL=1 node scripts/smoke.mjs              (one page at a time, as before)
 //
 // Network failures of outside services (map tiles, live feeds) are not counted: only errors
 // the app's own code makes.
@@ -58,7 +59,13 @@ const BAD = (text) => !IGNORE.some((re) => re.test(text));
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
 const failures = [];
-for (const { url, what, wait } of [...mapUrls, ...pageUrls, ...tabUrls]) {
+const times = [];
+const layerTimes = [];
+// Several pages at once (SMOKE_PARALLEL, default 4): each page mostly waits (for data, and in
+// development mode for the page to be compiled), so a few side by side take a quarter of the time.
+const PARALLEL = Math.max(1, +(process.env.SMOKE_PARALLEL || 4));
+const queue = [...mapUrls, ...pageUrls, ...tabUrls];
+async function visit({ url, what, wait }) {
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(`page error: ${e.message}`));
@@ -67,14 +74,27 @@ for (const { url, what, wait } of [...mapUrls, ...pageUrls, ...tabUrls]) {
     const r = await page.goto(BASE + url, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (!r || r.status() >= 500) errs.push(`HTTP ${r ? r.status() : "no answer"}`);
     await page.waitForTimeout(wait ?? WAIT);
+    // How long it took, as the app's own timing (lib/speed.ts) saw it: printed as the slowest list below.
+    const t = await page.evaluate(() => {
+      const w = window.__wmSpeed;
+      const v = w?.visit;
+      if (!w) return null;
+      const layers = Object.values(w.layers ?? {});
+      return { page: v && w.calls ? w.lastEnd - v.started : null, pending: w.pending, layers };
+    }).catch(() => null);
+    if (t?.page != null) times.push({ what, ms: t.page, pending: t.pending });
+    for (const l of t?.layers ?? []) layerTimes.push({ what: `map layer ${l.id}`, ms: l.ms });
   } catch (e) {
     errs.push(`could not open: ${e.message.split("\n")[0]}`);
   }
-  console.log(`${errs.length ? "FAIL" : "ok  "} ${what}`);
-  for (const e of errs) console.log(`       ${e}`);
+  // one block per page, so the lines of pages opened side by side don't mix
+  console.log([`${errs.length ? "FAIL" : "ok  "} ${what}`, ...errs.map((e) => `       ${e}`)].join("\n"));
   if (errs.length) failures.push(what);
   await page.close();
 }
+await Promise.all(Array.from({ length: PARALLEL }, async () => {
+  for (let next; (next = queue.shift()); ) await visit(next);
+}));
 // The Self check page: map layer styles against MapLibre's rules, every API call, every page.
 // Collectors and sources are left out here (a test machine has no live data or downloads).
 {
@@ -107,5 +127,10 @@ for (const { url, what, wait } of [...mapUrls, ...pageUrls, ...tabUrls]) {
   await page.close();
 }
 await browser.close();
+// The slowest pages and map layers (a warning only: GitHub's machines and the sample data are not the real PC).
+const slowest = (list) => list.sort((a, b) => b.ms - a.ms).slice(0, 10)
+  .map((t) => `  ${(t.ms / 1000).toFixed(1).padStart(6)} s  ${t.what}${t.pending ? " (still asking when the wait ended)" : ""}`).join("\n");
+if (times.length) console.log(`\nSlowest pages (opening to the last data arriving):\n${slowest(times)}`);
+if (layerTimes.length) console.log(`\nSlowest map layers (ticked to drawn):\n${slowest(layerTimes)}`);
 console.log(failures.length ? `\n${failures.length} failed.` : "\nAll pages and map layers opened without errors.");
 process.exit(failures.length ? 1 : 0);

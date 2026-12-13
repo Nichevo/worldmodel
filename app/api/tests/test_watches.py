@@ -228,11 +228,12 @@ def test_events_asks_both_sources_side_by_side(tmp_path, monkeypatch):
 
     def slow(url, params):
         seen.append(url)
-        time.sleep(0.4)
+        time.sleep(1.0)
         return R(503)
     t0 = time.time()
     got = disasters.events(3, slow)
-    assert time.time() - t0 < 0.75 and len(seen) == 2
+    # side by side about 1 s, one after the other 2 s: room for a slow test machine in between
+    assert time.time() - t0 < 1.8 and len(seen) == 2
     assert len(got["notes"]) == 2 and got["rows"] == []
 
 
@@ -242,9 +243,9 @@ def test_events_layer_does_not_wait_long_on_a_slow_source(tmp_path, monkeypatch)
         monkeypatch.setattr(k, "failed", {})
 
     def slow(url, params):
-        time.sleep(1.5)
+        time.sleep(4.0)
         return R(503)
     t0 = time.time()
     got = disasters.events(3, slow, wait=0.3)
-    assert time.time() - t0 < 1.0
+    assert time.time() - t0 < 2.5  # waits about 0.3 s, not the source's 4 s (slack for slow test machines)
     assert got["rows"] == [] and all("slow to answer" in n for n in got["notes"])

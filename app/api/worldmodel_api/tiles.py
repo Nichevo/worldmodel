@@ -333,8 +333,7 @@ def areas() -> list[dict]:
 
 
 def _write_areas(rows: list[dict]) -> None:
-    _areas_file().parent.mkdir(parents=True, exist_ok=True)
-    _areas_file().write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    local.save_json(_areas_file(), rows, indent=1)
 
 
 def status() -> dict:

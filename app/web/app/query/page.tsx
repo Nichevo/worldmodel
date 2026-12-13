@@ -1,5 +1,6 @@
 "use client";
 
+import InsideCard from "@/components/maps/InsideCard";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -562,6 +563,7 @@ function QueryPage() {
             <>
               <p className="small ink-3">Draw a circle, box or shape to limit the query to that area. Dots are the results{firstNum ? ", sized by the first figure" : ""}.</p>
               <AreaMap area={spec.area} onArea={(a) => setSpec((s) => ({ ...s, area: a }))} rows={result.rows} valueKey={firstNum} height={460} />
+              <InsideCard area={spec.area ?? null} />
             </>
           )}
           {result.missing.count > 0 && (
@@ -574,7 +576,8 @@ function QueryPage() {
         </div>
       )}
       {!result && tab === "map" && (
-        <div className="card"><AreaMap area={spec.area} onArea={(a) => setSpec((s) => ({ ...s, area: a }))} rows={[]} height={420} /></div>
+        <><div className="card"><AreaMap area={spec.area} onArea={(a) => setSpec((s) => ({ ...s, area: a }))} rows={[]} height={420} /></div>
+          <InsideCard area={spec.area ?? null} /></>
       )}
       {!result && !help && !busy && (
         <p className="ink-3">Type a question above, or <button className="link" onClick={() => setHelp(true)}>see some examples</button>.</p>

@@ -9,7 +9,7 @@ from fastapi import Body, HTTPException
 
 from worldmodel_contract import families, local, sector_measures
 from worldmodel_contract import quality as qual
-from worldmodel_api import core, userdata
+from worldmodel_api import busy, core, userdata
 from worldmodel_api.core import _build_id, api, cursor, rows, split
 
 
@@ -21,15 +21,28 @@ _q_lock = threading.Lock()
 
 
 def _indicator_rows() -> list[dict]:
-    """Every indicator with its years, country count and sources; cached per build."""
-    with _ind_lock:
-        return _indicator_rows_now()
-
-
-def _indicator_rows_now() -> list[dict]:
+    """Every indicator with its years, country count and sources; cached per build. Worked out on a thread of its
+    own (busy.Kept); after a new build the last build's list is answered until the new one is ready."""
     build = core.warehouse.current().meta.get("build_id")
     mine = userdata.ratios()
     key = (build, json.dumps(mine, sort_keys=True))
+    if build is None:
+        with _ind_lock:
+            return _indicator_rows_now(key, mine)
+    return _ind_kept.get(key, lambda: _indicator_rows_now(key, mine))
+
+
+_ind_kept = busy.Kept("the list of indicators", stale_ok=lambda old, new: old is not None and old[1] == new[1])
+
+
+def forget() -> None:
+    """Work the list out again next time (tests that swap the warehouse under the same build id)."""
+    _ind_cache["key"] = None
+    _ind_kept.clear()
+
+
+def _indicator_rows_now(key: tuple, mine: list[dict]) -> list[dict]:
+    build = key[0]
     if _ind_cache["key"] != key or build is None:
         found = rows("""
             SELECT i.*, min(year(s.period_start)) AS first_year, max(year(s.period_start)) AS last_year,
@@ -52,9 +65,12 @@ def _indicator_rows_now() -> list[dict]:
             WHERE c >= (SELECT max(c) FROM n m WHERE m.indicator_id = n.indicator_id) / 2 GROUP BY 1""")}
         srcs = rows("SELECT r.*, s.short_name AS source_name, s.licence FROM indicator_sources r "
                     "LEFT JOIN sources s USING (source_id) ORDER BY r.indicator_id, r.rank")
+        by_ind: dict[str, list[dict]] = {}
+        for r in srcs:
+            by_ind.setdefault(r["indicator_id"], []).append(r)
         for f in found:
             f["synonyms"] = split((f["synonyms"] or "").replace("|", ","))
-            f["sources"] = [s for s in srcs if s["indicator_id"] == f["indicator_id"]]
+            f["sources"] = by_ind.get(f["indicator_id"], [])
             f["available"] = f["first_year"] is not None
             f["default_on"] = bool(f.get("default_on", True))
             f["main_year"] = main_year.get(f["indicator_id"], f["last_estimate_year"])

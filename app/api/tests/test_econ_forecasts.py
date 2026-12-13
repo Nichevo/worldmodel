@@ -20,7 +20,7 @@ TODAY = date(2026, 12, 1)
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
-    C._cache.clear()
+    C._kept.clear()
 
 
 def warehouse() -> duckdb.DuckDBPyConnection:

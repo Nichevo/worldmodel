@@ -23,6 +23,7 @@ import bz2
 import csv
 import io
 import json
+import os
 import logging
 import re
 import threading
@@ -118,6 +119,38 @@ def pick_airports(features: list[dict], cfg: dict, world: bool = True) -> list[d
     return sorted(out.values(), key=lambda a: (a["why"] != "home", a["rank"] if a["rank"] is not None else 999, a["icao"]))
 
 
+def _zones_of(q, points: dict[str, tuple[float, float]]) -> dict[str, str]:
+    """The time zone at many points at once, from the time zone outlines (geo_features 'timezones'):
+    one query for the outlines that box any of them, each outline read once."""
+    if not points:
+        return {}
+    lons = [p[0] for p in points.values()]
+    lats = [p[1] for p in points.values()]
+    try:
+        from shapely.geometry import Point, shape
+        from shapely.prepared import prep
+        got = q("""SELECT props, geojson, west, east, south, north FROM geo_features WHERE layer_id = 'timezones'
+                   AND west <= ? AND east >= ? AND south <= ? AND north >= ?""", [max(lons), min(lons), max(lats), min(lats)])
+    except Exception:  # noqa: BLE001 - no outlines loaded
+        return {}
+    out: dict[str, str] = {}
+    left = dict(points)
+    for r in got:
+        inside = {k: (x, y) for k, (x, y) in left.items() if r["west"] <= x <= r["east"] and r["south"] <= y <= r["north"]}
+        if not inside:
+            continue
+        try:
+            shp = prep(shape(json.loads(r["geojson"])))
+            tz = (json.loads(r["props"] or "{}")).get("tz")
+        except Exception:  # noqa: BLE001
+            continue
+        for k, (x, y) in inside.items():
+            if tz and shp.contains(Point(x, y)):
+                out[k] = tz
+                left.pop(k, None)
+    return out
+
+
 def _zone_of(q, lon: float, lat: float) -> str | None:
     """The time zone at a point, from the time zone outlines (geo_features 'timezones')."""
     try:
@@ -148,10 +181,12 @@ def airports(q, settings: dict | None = None) -> list[dict]:
     zones_file = root() / "zones.json"
     zones = _read(zones_file, {})
     fallback = cfg.get("country_time_zones") or {}
+    missing = {a["icao"]: (a["lon"], a["lat"]) for a in got if a["icao"] not in zones}
+    found = _zones_of(q, missing)
     changed = False
     for a in got:
-        if a["icao"] not in zones:
-            zones[a["icao"]] = _zone_of(q, a["lon"], a["lat"]) or fallback.get(a["country"]) or ""
+        if a["icao"] in missing:
+            zones[a["icao"]] = found.get(a["icao"]) or fallback.get(a["country"]) or ""
             changed = changed or bool(zones[a["icao"]])
         a["tz"] = zones.get(a["icao"]) or fallback.get(a["country"]) or _lon_zone(a["lon"])
     if changed:
@@ -629,9 +664,34 @@ def _summary(a: dict, lim: dict, gates: dict) -> dict:
             "days": pr["days"]}
 
 
+_rows_kept: dict = {}
+_rows_lock = threading.Lock()
+
+
+def _stamp() -> tuple:
+    """When the counts, gates and limits files last changed (one folder listing, no reading)."""
+    out = []
+    for folder in (root(), local.home() / "manual" / "airport_limits"):
+        try:
+            with os.scandir(folder) as it:
+                out += sorted((e.name, e.stat().st_mtime_ns) for e in it if e.is_file())
+        except OSError:
+            pass
+    return tuple(out)
+
+
 def airport_list(q, settings: dict | None = None) -> dict:
-    lim, gates = limits(), _read(root() / "gates.json", {})
-    rows = [_summary(a, lim, gates) for a in airports(q, settings)]
+    """Every counted airport's summary. Each airport's counts file is read again only after it changed: reading
+    and adding up hundreds of them on every call took over a minute on the full list."""
+    got = airports(q, settings)
+    key = (id(got), _stamp())
+    with _rows_lock:
+        if _rows_kept.get("key") == key:
+            rows = _rows_kept["rows"]
+        else:
+            lim, gates = limits(), _read(root() / "gates.json", {})
+            rows = [_summary(a, lim, gates) for a in got]
+            _rows_kept.update(key=key, rows=rows)
     return {"airports": rows, "status": COLLECTOR.status(), "has_counts": any(r["days"] for r in rows)}
 
 

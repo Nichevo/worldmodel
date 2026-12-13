@@ -105,8 +105,10 @@ def tiles_for(box: tuple[float, float, float, float], z: int) -> list[tuple[int,
 
 def zoom_for(box, most: int, lo: int = MIN_ZOOM, hi: int = MAX_ZOOM) -> int | None:
     """The closest zoom (at most hi) at which the box takes no more than `most` pieces; None when even lo is too many."""
+    w, s, e, n = box
     for z in range(hi, lo - 1, -1):
-        if len(tiles_for(box, z)) <= most:
+        # counted, not listed: a wide view at zoom 14 would be millions of pieces
+        if tiles.count((w, max(s, -85.0), e, min(n, 85.0)), z, z) <= most:
             return z
     return None
 

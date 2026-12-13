@@ -19,6 +19,7 @@ export type NavLink = { href: string; label: string; hint?: string; col?: string
 export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
   { label: "Today", hint: "What is new: the Briefing, Discover, events and CrisisWatch", links: [
     { href: "/briefing", label: "Briefing", hint: "Everything new since the last refresh, in four lanes" },
+    { href: "/records", label: "Records", hint: "New highs and lows: the highest or lowest since the figures began, or in 10 years, for your key countries or everywhere" },
     { href: "/discover", label: "Discover", hint: "Interesting finds in the data, and the news" },
     { href: "/events", label: "Events", hint: "Elections, coups, disasters and other dated events" },
     { href: "/stress", label: "Stress now", hint: "Every country scored 0-10 from fighting, unrest, outages, travel advice, news and CrisisWatch, with what jumped this week" },
@@ -26,9 +27,11 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/wars", label: "War trackers", hint: "Equipment lost (seen and claimed), the front line day by day and aid given" },
     { href: "/live", label: "Ships and planes", hint: "Every ship seen and the planes in view, as tables: kind, flag, size, where from and where to" },
     { href: "/sanctions", label: "Sanctions now", hint: "Who sanctions whom today, by target country and list (OpenSanctions); search a name" },
+    { href: "/screen", label: "Screen mode", hint: "The whole window, turning through what is new, your boards, records and a map: for a spare screen" },
   ] },
   { label: "Explore", hint: "Maps, comparisons and topic pages", links: [
     { href: "/", label: "Map", col: "Places" },
+    { href: "/area", label: "Draw an area", hint: "Draw a circle, box or shape and see the people, places, crops and animals inside it", col: "Places" },
     { href: "/shapes", label: "Map shapes", hint: "True size, the equal-area map, cartograms and totals told in countries", col: "Places" },
     { href: "/regions", label: "Regions inside a country", hint: "US states and counties, New Zealand's regions: a map and every figure, each with its rank", col: "Places" },
     { href: "/compare", label: "Compare", col: "Places" },
@@ -50,6 +53,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/tourism", label: "Tourism", hint: "Visitors, what they spend, World Heritage sites", col: "People and power" },
     { href: "/military", label: "Military strength", hint: "Troops, aircraft, tanks, ships and budgets side by side, with ranks (Global Firepower)", col: "People and power" },
     { href: "/relationships", label: "Relationships", col: "People and power" },
+    { href: "/flows", label: "Flows", hint: "Arcs between countries: migrants, refugees, tourists, arms, electricity, sanctions and NZ trade", col: "People and power" },
     { href: "/climate", label: "Climate", hint: "Vital signs, climate zones now and ahead, storms, El Niño, nature lost and recovering", col: "Planet" },
     { href: "/pollution", label: "Pollution", hint: "Air, water, the ocean, and pollution that crosses borders", col: "Planet" },
     { href: "/land", label: "Land", hint: "Land use since 1700, city outlines, trees, New Zealand land cover", col: "Planet" },
@@ -74,6 +78,8 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/predictions?tab=log", label: "Your calls", hint: "Your log of calls, base rates and the watchlist" },
   ] },
   { label: "Mine", hint: "Your favourites, recent pages, and what you kept, looked at and asked", links: [
+    { href: "/boards", label: "Boards", hint: "Pages of your own: live charts, figures, countries and pictures pinned from anywhere" },
+    { href: "/notes", label: "Notes", hint: "Your notes on chart points, dates, countries and map spots" },
     { href: "/highlights", label: "Highlights" },
     { href: "/history", label: "History" },
     { href: "/ai", label: "AI notes" },
@@ -91,6 +97,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/console", label: "Data console", hint: "Ask the warehouse questions in SQL, read-only (switched on in Settings)" },
     { href: "/api-access", label: "API", hint: "Use the app's data from scripts, Python, Excel or an AI assistant" },
     { href: "/selfcheck", label: "Self check", hint: "Check every page, map layer, API call and collector in one go" },
+    { href: "/speed", label: "Speed", hint: "The slowest pages, API calls and map layers on this PC, why, and where the time goes" },
     { href: "/settings", label: "Settings" },
   ] },
 ];

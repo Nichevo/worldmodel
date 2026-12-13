@@ -220,6 +220,28 @@ def test_census_tables_as_the_data_explorer_gives_them(tmp_path):
     assert read_table(f, {"id": "b", "keep": {}}) == {}  # bare codes and no names: no regions found
 
 
+def test_census_median_income_with_median_age_rows_too(tmp_path):
+    """Stats NZ's CEN23_INC_004 now has a median row on the income AND age dimensions, and both
+    a 'Total stated' and a plain total for ethnicity: the median income, plain totals elsewhere."""
+    from worldmodel_data.connectors.statsnz import read_table
+
+    head = ("DATAFLOW,CEN23_YEAR_001: Census year,CEN23_GEO_002: Area,CEN23_TOI_002: Total personal income,"
+            "CEN23_ETH_002: Ethnicity,CEN23_AGE_008: Age,CEN23_GEN_002: Gender,OBS_VALUE,OBS_STATUS: Observation Status")
+    regions = ["01: Northland Region", "02: Auckland Region", "03: Waikato Region", "04: Bay of Plenty Region",
+               "05: Gisborne Region", "06: Hawke's Bay Region", "07: Taranaki Region", "08: Manawatū-Whanganui Region"]
+    lines = [head]
+    for n, r in enumerate(regions):
+        for eth, add in [("777: Total stated - ethnicity", 1), ("999: Total - ethnicity", 0)]:
+            lines += [f"X,2023: 2023,{r},Median: Median ($) - total personal income,{eth},99: Total - age,99,{40000 + n + add},",
+                      f"X,2023: 2023,{r},999: Total - total personal income,{eth},Median: Median - age,99,{50 + n},",
+                      f"X,2023: 2023,{r},999: Total - total personal income,{eth},99: Total - age,99,{150000 + n},"]
+    f = tmp_path / "CEN23_INC_004.csv"
+    f.write_text("\n".join(lines), encoding="utf-8")
+    for keep in ({"personal income": "median"}, {"*": "median"}):
+        got = read_table(f, {"id": "nzreg_median_income", "keep": keep})
+        assert len(got) == 8 and got[("NZ-NTL", 2023)] == 40000, keep
+
+
 def test_jodi_refined_fuels_by_year(con):
     assert value(con, "NZL", "fuel_diesel_use", "2024-01-01", freq="A") == 3_000_000  # 12 x 250 kt
     assert value(con, "NZL", "fuel_diesel_imports", "2024-01-01", freq="A") == 2_880_000
