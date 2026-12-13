@@ -73,7 +73,7 @@ def test_refresh_falls_back_to_the_folder_when_the_download_is_blocked(home, mon
     monkeypatch.setattr(cls, "download", blocked)
     monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": cls})
     out = CliRunner().invoke(cli.app, ["refresh"])  # nothing saved yet: fails, and says where to save it
-    assert out.exit_code == 1
+    assert out.exit_code == 3  # the source failed; the build still went through
     assert "load.bat powell_thyne" in built[0]["sources"][0]["error"]
     shutil.copy(FIX / "powell_thyne" / "powell_thyne_coups_final.txt", manual.folder(paths(), "powell_thyne"))
     out = CliRunner().invoke(cli.app, ["refresh"])
@@ -180,7 +180,7 @@ def test_a_site_that_keeps_refusing_is_switched_and_switched_back(home, monkeypa
 
     monkeypatch.setattr(cls, "download", download)
     monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": cls})
-    assert CliRunner().invoke(cli.app, ["refresh"]).exit_code == 1  # refused once: keeps trying
+    assert CliRunner().invoke(cli.app, ["refresh"]).exit_code == 3  # refused once: keeps trying
     out = CliRunner().invoke(cli.app, ["refresh"])  # refused twice in a row: switched to your file
     assert "switched to your file" in out.output
     state = fm.read_state(paths().home)["sources"]["powell_thyne"]

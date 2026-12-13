@@ -43,6 +43,8 @@ export function JobPanel({ job, onDone }: { job: Job | null; onDone?: () => void
   const p = job.progress;
   const pct = p && p.total ? Math.round((100 * p.done) / p.total) : null;
   const ok = !job.running && job.exit_code === 0;
+  // A refresh ends with code 3 when its build went live but some sources could not be fetched.
+  const partial = !job.running && job.kind === "refresh" && job.exit_code === 3;
   return (
     <div className="card job-panel">
       <div className="card-head">
@@ -60,10 +62,12 @@ export function JobPanel({ job, onDone }: { job: Job | null; onDone?: () => void
           </p>
         </>
       ) : (
-        <p className={`small ${ok ? "" : "error"}`} style={{ margin: "4px 0" }}>
-          {ok ? "Finished" : `Stopped with problems (code ${job.exit_code})`}
+        <p className={`small ${ok || partial ? "" : "error"}`} style={{ margin: "4px 0" }}>
+          {ok ? "Finished" : partial ? "Finished, and the new build is live" : `Stopped with problems (code ${job.exit_code})`}
           {job.finished_at ? ` at ${new Date(job.finished_at).toLocaleTimeString()}` : ""}.
-          {ok ? " Reload a page to see new data." : " The last lines below say why; the app keeps its last good data."}
+          {ok ? " Reload a page to see new data."
+            : partial ? " Some sources could not be fetched and kept their older data; the last lines below name them."
+            : " The last lines below say why; the app keeps its last good data."}
         </p>
       )}
       {(open || (!job.running && !ok)) && job.lines.length > 0 && (

@@ -59,6 +59,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import duckdb
+import httpx
 
 from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
 
@@ -70,6 +71,8 @@ API = "https://api.worldbank.org/v2"
 API_FIRST_YEAR = 1960  # WDI's first year
 API_FILE = "WDI_API.zip"
 API_PAUSE = 0.3  # seconds between API requests
+API_TIMEOUT = 240  # seconds to wait for one API answer (the usual two minutes ran out on some long series)
+API_WAITS = (30, 90)  # after a request still unanswered (the shared one more try included), wait and ask again
 DATA_FILE = re.compile(r"^WDI(CSV|Data)\.csv$", re.I)
 SERIES_FILE = re.compile(r"^WDISeries\.csv$", re.I)
 COUNTRY_FILE = re.compile(r"^WDICountry\.csv$", re.I)
@@ -273,6 +276,10 @@ class WDIIncomplete(ConnectorError):
     """The Indicators API answered a series with fewer years than asked for."""
 
 
+class WDINoAnswer(ConnectorError):
+    """The Indicators API stopped answering part way: the whole download fails rather than store a partial one."""
+
+
 def indicator_id(code: str) -> str:
     return "wdi_" + re.sub(r"[^a-z0-9]+", "_", code.lower()).strip("_")
 
@@ -296,7 +303,7 @@ class WorldBankWDI(Connector):
             if not zipfile.is_zipfile(raw_dir / FILE):
                 raise ConnectorError(f"GET {URL} did not return a zip file")
             return URL
-        except ConnectorError as exc:
+        except (ConnectorError, httpx.HTTPError) as exc:  # refused, cut short or never answered
             (raw_dir / FILE).unlink(missing_ok=True)
             log.warning("world_bank_wdi: the bulk file could not be downloaded (%s); fetching the main series "
                         "from the World Bank's Indicators API instead", exc)
@@ -317,7 +324,7 @@ class WorldBankWDI(Connector):
                 time.sleep(API_PAUSE)
                 try:
                     rows = self._api_series(code, work)
-                except WDIIncomplete:
+                except (WDIIncomplete, WDINoAnswer):
                     raise
                 except ConnectorError as exc:  # an old code the World Bank has dropped, say
                     failed.append(code)
@@ -382,13 +389,29 @@ class WorldBankWDI(Connector):
                             "kept. This has been a passing fault at the World Bank: try again later with "
                             ".\\refresh.bat --only world_bank_wdi")
 
+    def _get_patiently(self, url: str, dest: Path) -> None:
+        """One API request, asked again after a pause when it gets no answer in time. A refresh walks
+        several hundred series over 15-20 minutes; one unanswered request used to throw the whole
+        download away ("The read operation timed out", 10 times from October to December 2026)."""
+        for wait in (*API_WAITS, None):
+            try:
+                self.get(url, dest, timeout=API_TIMEOUT)
+                return
+            except httpx.TransportError as exc:
+                if wait is None:
+                    raise WDINoAnswer(f"world_bank_wdi: the World Bank's Indicators API stopped answering "
+                                         f"({exc or type(exc).__name__}); the data already stored is kept. Try again "
+                                         "later with .\\refresh.bat --only world_bank_wdi") from exc
+                log.info("world_bank_wdi: no answer in time (%s); asking again in %ss", exc or type(exc).__name__, wait)
+                time.sleep(wait)
+
     def _api_pages(self, path: str, work: Path, name: str, **params) -> list[dict]:
         """Every row of one Indicators API listing, following its pages."""
         out, page = [], 1
         while True:
             query = "&".join(f"{k}={v}" for k, v in {**params, "format": "json", "per_page": 20000, "page": page}.items())
             dest = work / f"{re.sub(r'[^A-Za-z0-9.]+', '_', name)}_{page}.json"
-            self.get(f"{API}/{path}?{query}", dest)
+            self._get_patiently(f"{API}/{path}?{query}", dest)
             try:
                 body = json.loads(dest.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, UnicodeDecodeError) as exc:

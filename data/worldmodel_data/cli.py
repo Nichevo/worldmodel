@@ -537,7 +537,9 @@ def refresh(allow_shrink: bool = typer.Option(False),
     if failed:
         _echo_problems(p)
         typer.echo(f"Some sources failed to fetch and kept their previous data: {', '.join(failed)}", err=True)
-        raise typer.Exit(1)
+        # Code 3: the build itself went through (a failed build stops above with code 1), so the app now
+        # shows the new build; only these sources are older than they could be. refresh.bat says so.
+        raise typer.Exit(3)
 
 
 def _nightly_backup(p) -> None:

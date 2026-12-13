@@ -37,6 +37,7 @@ import csv
 import json
 import logging
 import re
+import time
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
@@ -689,7 +690,7 @@ SELECT ?f ?fLabel ?coord ?iso3 ?k ?operatorLabel ?ownerLabel ?found ?inception ?
   OPTIONAL { ?f wdt:P18 ?image . }
   OPTIONAL { ?article schema:about ?f ; schema:isPartOf <https://en.wikipedia.org/> . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-}""" % " ".join(f"wd:{q}" for q in WIKIDATA_CLASSES)
+}"""  # %s: the classes asked for, one at a time (all five at once ran past the service's 60 s limit: HTTP 500)
 
 
 def read_wikidata(path: Path) -> list[dict]:
@@ -738,15 +739,30 @@ class WikidataFields(Connector):
         return None
 
     def download(self, raw_dir: Path, release: str) -> str:
-        try:
-            self.get(f"{ENDPOINT}?format=json&query={quote(WIKIDATA_QUERY)}", raw_dir / "wikidata_fields.json", timeout=180)
-        except httpx.HTTPError as exc:
-            raise ConnectorError(f"wikidata_fields: the query service did not answer ({exc}); try again later") from exc
+        # One query per kind of field: the query service stops any query at 60 s and answers HTTP 500,
+        # which the five kinds together reached on 13 December 2026. A kind that still fails is asked
+        # once more after a pause; if it fails again the whole download fails and the stored copy is kept.
+        for q in WIKIDATA_CLASSES:
+            url = f"{ENDPOINT}?format=json&query={quote(WIKIDATA_QUERY % f'wd:{q}')}"
+            for wait in (30, None):
+                try:
+                    self.get(url, raw_dir / f"wikidata_fields_{q}.json", timeout=180)
+                    break
+                except (ConnectorError, httpx.HTTPError) as exc:
+                    if wait is None:
+                        raise ConnectorError(f"wikidata_fields: the query service did not answer for {q} ({exc}); "
+                                             "the fields already stored are kept; try again later") from exc
+                    log.info("wikidata_fields: %s not answered (%s); asking again in %ss", q, exc, wait)
+                    time.sleep(wait)
+            time.sleep(2)  # be gentle with the shared query service
         return ENDPOINT
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
-        files = sorted(raw_dir.glob("*.json"))
-        fields = read_wikidata(files[0]) if files else []
+        by_id: dict[str, dict] = {}
+        for path in sorted(raw_dir.glob("*.json")):  # one file per kind (one file for all kinds before Dec 2026)
+            for f in read_wikidata(path):
+                by_id.setdefault(f["id"], f)
+        fields = list(by_id.values())
         if not fields:
             raise ConnectorError(f"wikidata_fields: no fields read from {raw_dir}")
         self.layers = [_layer("wikidata", [field_feature(f, "wikidata") for f in fields],
