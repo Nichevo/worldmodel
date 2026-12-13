@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 
 # Waits, in seconds, before each new try after HTTP 429 (too many requests) or 503.
 RETRY_WAITS = (15, 45, 90)
+TIMEOUT_WAIT = 20  # seconds before the one more try after a site did not answer in time (connect or first byte)
 USER_AGENT = "worldmodel-data/0.1 (personal research tool; https://github.com/Nichevo/worldmodel)"
 # For the few sites whose firewall stalls or refuses anything that does not look like a
 # browser (a page or two read rarely, never in bulk): a browser's headers, still naming us.
@@ -502,7 +503,7 @@ class Connector(ABC):
         headers = {**(cache.conditional_headers(url) if cache else {}), **extra}
         log.info("GET %s%s", url if cached else re.sub(r"(api_key|key)=[^&]+", r"\1=...", url),
                  " (if changed)" if cache and len(headers) > len(extra) else "")
-        fixed_chain = False
+        fixed_chain = timed_out = False
         attempt = 0
         while True:
             try:
@@ -524,8 +525,17 @@ class Connector(ABC):
                 if cache:
                     cache.note(url, dest.name, first.get("etag"), first.get("last-modified"))
                 return
-            except httpx.ConnectError as exc:
-                if fixed_chain or "certificate verify failed" not in str(exc).lower():
+            except (httpx.TimeoutException, httpx.ConnectError) as exc:
+                # A site that did not answer in time (or a Windows "connected party did not properly
+                # respond", WinError 10060) is often a passing fault: wait and try once more.
+                if not timed_out and _no_answer(exc):
+                    timed_out = True
+                    log.info("%s did not answer in time (%s); trying once more in %ss", httpx.URL(url).host,
+                             exc or type(exc).__name__, TIMEOUT_WAIT)
+                    time.sleep(TIMEOUT_WAIT)
+                    continue
+                if not isinstance(exc, httpx.ConnectError) or fixed_chain \
+                        or "certificate verify failed" not in str(exc).lower():
                     raise
                 fixed_chain = True
                 self._client = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=120, follow_redirects=True,
@@ -579,6 +589,14 @@ class Connector(ABC):
                 self.downloaded_bytes += len(chunk)
         if cache:
             cache.note(url, dest.name, r.headers.get("etag"), r.headers.get("last-modified"))
+
+
+def _no_answer(exc: Exception) -> bool:
+    """A request that got no answer in time, as opposed to one refused or with a bad certificate."""
+    if isinstance(exc, httpx.TimeoutException):
+        return True
+    text = str(exc).lower()
+    return "10060" in text or "timed out" in text
 
 
 def _retry_after(header: str | None, default: int) -> int:

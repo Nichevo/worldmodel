@@ -104,3 +104,43 @@ def test_missing_intermediate_certificate_is_fetched(tmp_path, monkeypatch):
     monkeypatch.setattr(base.httpx, "Client", client_after_fix)
     c.get("https://www.uky.edu/~clthyn2/coup_data/powell_thyne_ccode_year.txt", tmp_path / "coups.txt")
     assert asked == ["www.uky.edu"] and (tmp_path / "coups.txt").read_bytes() == b"ok"
+
+
+def test_one_more_try_after_no_answer(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("The read operation timed out", request=request)
+        return httpx.Response(200, content=b"ok")
+
+    c = Dummy(httpx.Client(transport=httpx.MockTransport(handler)))
+    c.get("https://example.org/f", tmp_path / "f")
+    assert (tmp_path / "f").read_bytes() == b"ok" and len(calls) == 2
+
+
+def test_no_answer_twice_is_raised(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        raise httpx.ConnectError("[WinError 10060] A connection attempt failed", request=request)
+
+    c = Dummy(httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(httpx.ConnectError):
+        c.get("https://example.org/f", tmp_path / "f")
+    assert len(calls) == 2
+
+
+def test_refused_connection_is_not_tried_again(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        raise httpx.ConnectError("[Errno 111] Connection refused", request=request)
+
+    c = Dummy(httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(httpx.ConnectError):
+        c.get("https://example.org/f", tmp_path / "f")
+    assert len(calls) == 1

@@ -235,6 +235,36 @@ def test_mine_outline_polygons():
     assert first[0] == [0.0, 0.0] and first[0] == first[-1]
 
 
+def test_wikidata_asks_one_kind_at_a_time(tmp_path, monkeypatch):
+    """All five kinds in one query ran past the query service's 60 s limit (HTTP 500)."""
+    import httpx
+    from urllib.parse import parse_qs, urlsplit
+
+    monkeypatch.setattr(fc.time, "sleep", lambda s: None)
+    monkeypatch.setattr("worldmodel_data.connectors.base.time.sleep", lambda s: None)
+    asked, failed_once = [], set()
+
+    def handler(request):
+        q = parse_qs(urlsplit(str(request.url)).query)["query"][0]
+        kinds = [k for k in fc.WIKIDATA_CLASSES if f"wd:{k}" in q]
+        assert len(kinds) == 1
+        k = kinds[0]
+        asked.append(k)
+        if k == "Q1349255" and k not in failed_once:  # one kind times out once, then answers
+            failed_once.add(k)
+            return httpx.Response(500)
+        row = {"f": {"value": f"http://www.wikidata.org/entity/X{k}"}, "fLabel": {"value": f"Field {k}"},
+               "coord": {"value": "Point(1 2)"}, "iso3": {"value": "NOR"}, "k": {"value": f"http://www.wikidata.org/entity/{k}"}}
+        return httpx.Response(200, json={"results": {"bindings": [row]}})
+
+    c = fc.WikidataFields(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    c.download(tmp_path, "2026-12")
+    assert sorted(set(asked)) == sorted(fc.WIKIDATA_CLASSES) and len(asked) == len(fc.WIKIDATA_CLASSES) + 1
+    con = duckdb.connect()
+    c.stage(con, tmp_path, "2026-12", "2026-12")
+    assert c.layers[0]["feature_count"] == len(fc.WIKIDATA_CLASSES)
+
+
 def test_read_gem_as_published(tmp_path):
     """The tracker as GEM hands it out: production and reserves on sheets of their own (the sheet
     name says which), project-level sheets beside the field ones, fuels split over several rows."""

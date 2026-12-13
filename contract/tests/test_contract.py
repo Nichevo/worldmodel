@@ -201,6 +201,9 @@ def test_a_build_that_went_live_smaller_shows_a_warning_not_a_failure(tmp_path):
     assert p["kind"] == "warning" and p["open"] and p["source_id"] == "wherenext" and "fewer rows" in p["title"]
     old = (datetime.now(timezone.utc) - timedelta(days=local.WARNING_DAYS + 1)).isoformat()
     log.write_text(log.read_text().replace(when, old))
+    # The rewrite keeps the file's size, and Windows can give it the same modified time, so the
+    # log cache (keyed on both; the real log only ever grows) would hand back the first reading.
+    local._LOGGED.clear()
     assert not local.problems(tmp_path)[0]["open"]
 
 

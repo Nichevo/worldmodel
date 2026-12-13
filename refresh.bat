@@ -12,11 +12,20 @@ if defined WM_NO_PAUSE set "WM_REFRESH_HOLD="
 call "%~dp0scripts\find-conda.bat" || goto :nosetup
 call "%CONDA_BAT%" activate worldmodel || goto :nosetup
 worldmodel-data refresh %*
+rem 3: built and live, but some sources could not be fetched (they kept their older data)
+if errorlevel 3 if not errorlevel 4 goto :partial
 if errorlevel 1 goto :failed
 echo.
 echo Refresh done. Reload the app to see the new data; details are on the Data status page.
 call :hold
 exit /b 0
+
+:partial
+echo.
+echo Refresh done and built: the app shows the new data. The sources listed above could not be fetched
+echo this time and kept their older data; Data status lists them. Reload the app to see the rest.
+call :hold
+exit /b 3
 
 :failed
 echo.
