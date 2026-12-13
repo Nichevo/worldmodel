@@ -241,11 +241,17 @@ def clock_place(f: dict) -> tuple[str | None, list[str]]:
     return "Expansion" if g is not None and g > 0.5 else "Slowdown", reasons
 
 
-def clock_figures(q: Q, entity: str, this_year: int) -> dict:
-    a = annual(q, [entity], ["gdp_growth", "inflation", "private_credit_gdp"], this_year - 8, this_year)
-    gq = sub_annual(q, [entity], "gdp_growth_q", this_year - 3, this_year).get(entity, [])
-    rate = sub_annual(q, [entity], "bis_policy_rate_m", this_year - 3, this_year).get(entity, [])
-    cli = sub_annual(q, [entity], "oecd_cli", this_year - 2, this_year).get(entity, [])
+def _clock_reads(q: Q, entities: list[str], this_year: int) -> tuple:
+    """The figures the clock reads, for every country at once (four queries, not four per country)."""
+    return (annual(q, entities, ["gdp_growth", "inflation", "private_credit_gdp"], this_year - 8, this_year),
+            sub_annual(q, entities, "gdp_growth_q", this_year - 3, this_year),
+            sub_annual(q, entities, "bis_policy_rate_m", this_year - 3, this_year),
+            sub_annual(q, entities, "oecd_cli", this_year - 2, this_year))
+
+
+def clock_figures(q: Q, entity: str, this_year: int, reads: tuple | None = None) -> dict:
+    a, gqs, rates, clis = reads if reads is not None else _clock_reads(q, [entity], this_year)
+    gq, rate, cli = gqs.get(entity, []), rates.get(entity, []), clis.get(entity, [])
     f: dict = {}
     g = a.get((entity, "gdp_growth"), {})
     if len(gq) >= 4:
@@ -276,8 +282,9 @@ def clock(q: Q, entities: list[str], this_year: int | None = None) -> dict:
     this_year = this_year or date.today().year
     names = _names()
     out = []
+    reads = _clock_reads(q, list(entities), this_year) if entities else ({}, {}, {}, {})
     for ent in entities:
-        f = clock_figures(q, ent, this_year)
+        f = clock_figures(q, ent, this_year, reads)
         phase, reasons = clock_place(f)
         out.append({"entity": ent, "name": names.get(ent, ent), "phase": phase,
                     "angle": None if phase is None else PHASES.index(phase) * 60, "reasons": reasons,

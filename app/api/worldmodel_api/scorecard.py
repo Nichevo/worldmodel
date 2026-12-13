@@ -68,12 +68,18 @@ def build(q: Rows, card: dict, ids: list[str], names: dict[str, str]) -> dict:
     wins = {e: 0 for e in ids}
     counted = {e: 0 for e in ids}
     groups, missing = [], []
+    # every measure's candidates read in one query, and the world ranks in one more (one query per measure before)
+    all_pool = sorted({i for g in card.get("groups") or [] for m in g.get("measures") or [] for i in candidates(m.get("use") or [], known)})
+    got_all = latest(q, all_pool, ids)
+    world_pool = sorted({i for g in card.get("groups") or [] for m in g.get("measures") or [] if m.get("world_rank")
+                         for i in candidates(m.get("use") or [], known)})
+    world_all = latest(q, world_pool, None) if world_pool else {}
     for g in card.get("groups") or []:
         rows_out = []
         for m in g.get("measures") or []:
             better = "lower" if m.get("better") == "lower" else "higher"
             pool = candidates(m.get("use") or [], known)
-            got = latest(q, pool, ids)
+            got = {i: got_all.get(i) or [] for i in pool}
             ind = next((i for i in pool if len(got.get(i) or []) >= need), None)
             if ind is None:
                 missing.append({"id": m["id"], "label": m["label"], "get": m.get("get"), "source": m.get("source"),
@@ -88,7 +94,7 @@ def build(q: Rows, card: dict, ids: list[str], names: dict[str, str]) -> dict:
             rk = ranks(value, better)
             world = None
             if m.get("world_rank"):
-                every = [v for v in latest(q, [ind], None).get(ind, []) if v["y"] >= newest - apart]
+                every = [v for v in world_all.get(ind, []) if v["y"] >= newest - apart]
                 if every:
                     allv = {v["e"]: v["v"] for v in every}
                     wr = ranks(allv, better)

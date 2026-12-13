@@ -388,9 +388,7 @@ def linz_refresh(get=None, today: date | None = None, pause: float = 1.0) -> dic
         rows.append({"day": today.isoformat(), "total": total, "changed_12m": changed})
         counts[d] = rows[-60:]
     data["checked"] = datetime.now(UTC).isoformat(timespec="seconds")
-    f = _linz_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(data), encoding="utf-8")
+    local.save_json(_linz_file(), data)
     return data
 
 

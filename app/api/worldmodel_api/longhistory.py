@@ -691,11 +691,21 @@ def cycle(q: Q, entities: list[str], this_year: int) -> list[dict]:
     h = catalogue.history()["cycle"]
     names = {e.entity_id: e.short_name or e.name for e in catalogue.entities().values()}
     out = []
+    # every country and figure in one query, from each figure's first-ranked source only (one query per country
+    # and figure before, mixing sources, so a year could be counted twice in the five-year average)
+    by: dict[tuple[str, str], list[dict]] = {}
+    if entities:
+        for r in q("""WITH first AS (SELECT indicator_id, arg_min(source_id, rank) AS src FROM indicator_sources GROUP BY 1)
+                      SELECT s.entity_id AS e, s.indicator_id AS i, year(s.period_start) AS y, s.value
+                      FROM series s JOIN first f ON f.indicator_id = s.indicator_id AND f.src = s.source_id
+                      WHERE s.entity_id IN (SELECT unnest(?)) AND s.indicator_id IN (SELECT unnest(?)) AND s.breakdown = ''
+                        AND s.variant = 'central' AND s.freq = 'A' AND s.status = 'E' AND s.value IS NOT NULL
+                      ORDER BY s.period_start""", [list(entities), list(CYCLE_INDICATORS.values())]):
+            by.setdefault((r["e"], r["i"]), []).append(r)
     for ent in entities:
         figs: dict[str, dict] = {}
         for key, ind in CYCLE_INDICATORS.items():
-            found = q("""SELECT year(period_start) AS y, value FROM series WHERE entity_id = ? AND indicator_id = ?
-                         AND variant = 'central' AND freq = 'A' AND status = 'E' ORDER BY period_start""", [ent, ind])
+            found = by.get((ent, ind))
             if found:
                 figs[key] = {"latest": found[-1]["value"], "year": found[-1]["y"],
                              "avg5": sum(r["value"] for r in found[-5:]) / len(found[-5:]),

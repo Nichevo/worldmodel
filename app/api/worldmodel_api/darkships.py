@@ -430,7 +430,7 @@ def set_mark(kind: str, item: str, mark: str | None, about: dict | None = None) 
         all_.pop(k, None)
     else:
         all_[k] = {"kind": kind, "mark": mark, "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M"), **(about or {})}
-    _marks_file().write_text(json.dumps(all_, indent=1), encoding="utf-8")
+    local.save_json(_marks_file(), all_, indent=1)
     return all_.get(k) or {}
 
 

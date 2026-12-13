@@ -838,6 +838,7 @@ def _html_report(d: dict, before: dict | None) -> str:
     import html
 
     prev = {(r.get("kind"), r.get("name")): r for r in (before or {}).get("rows", [])}
+    slow_ms = slow_s("api") * 1000
     rows = sorted(d["rows"], key=lambda r: -r.get("ms", 0))
     body = []
     for r in rows:
@@ -850,16 +851,16 @@ def _html_report(d: dict, before: dict | None) -> str:
             elif ratio < 0.67 and b["ms"] - r["ms"] > 300:
                 change = f'<span class="good">{1 / ratio:.1f}× quicker</span>'
         status = r.get("status")
-        cls = "bad" if (status or 0) >= 500 or status == 0 else ("slow" if r["ms"] > 2000 else "")
+        cls = "bad" if (status or 0) >= 500 or status == 0 else ("slow" if r["ms"] > slow_ms else "")
         body.append(f'<tr class="{cls}"><td>{html.escape(r["name"])}</td><td class="n">{r["ms"] / 1000:.2f} s</td>'
                     f'<td class="n">{status}</td><td class="n">{r.get("queries") if r.get("queries") is not None else ""}</td>'
                     f'<td class="n">{r.get("repeat") or ""}</td><td class="n">{(r.get("bytes") or 0) / 1e6:.2f}</td><td>{change}</td></tr>')
     total = sum(r.get("ms", 0) for r in rows) / 1000
-    slow = sum(1 for r in rows if r.get("ms", 0) > 2000)
+    slow = sum(1 for r in rows if r.get("ms", 0) > slow_ms)
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>Speed sweep {d['id']}</title>
 <style>body{{font:15px/1.5 system-ui,sans-serif;margin:24px;color:#1c2226}}table{{border-collapse:collapse}}td,th{{padding:4px 10px;border-bottom:1px solid #ddd;text-align:left}}
 .n{{text-align:right;font-variant-numeric:tabular-nums}}.bad{{color:#b3261e}}.slow td:nth-child(2){{color:#b7791f;font-weight:600}}.good{{color:#2e7d4f}}</style></head><body>
-<h1>Speed sweep {d['at']}</h1><p>{len(rows)} API calls in {total:.0f} s; {slow} over 2 s. Slowest first. Repeat: the most times one call ran the same warehouse query.
+<h1>Speed sweep {d['at']}</h1><p>{len(rows)} API calls in {total:.0f} s; {slow} over {slow_ms / 1000:g} s. Slowest first. Repeat: the most times one call ran the same warehouse query.
 The app's Speed page (Data menu) shows this sweep too, with pages and map layers when they are timed there.</p>
 <table><tr><th>Call</th><th class="n">Time</th><th class="n">HTTP</th><th class="n">Queries</th><th class="n">Repeat</th><th class="n">MB</th><th>Against the sweep before</th></tr>
 {''.join(body)}</table></body></html>"""
