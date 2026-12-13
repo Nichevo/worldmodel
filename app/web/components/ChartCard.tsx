@@ -17,7 +17,9 @@ import { useSettings } from "@/lib/settings";
 import { chartParts, keep, openAsk, seriesTable, sourcesLine, toast, useRegisterChart } from "@/lib/ai";
 import PredictDialog from "@/components/PredictDialog";
 import MoreMenu from "@/components/MoreMenu";
-import { finding } from "@/lib/finding";
+import { finding, standsOut } from "@/lib/finding";
+import { NoteDialog, PinDialog, WatchFigureDialog } from "@/components/whatsnew/Dialogs";
+import { allNotes, noteSeries, notesFor, onNotesChange, type Note } from "@/lib/whatsnew";
 import { chartPredictions, forgetChartPredictions, type Prediction, predictionSeries } from "@/lib/predictions";
 import { px } from "@/lib/period";
 
@@ -47,6 +49,17 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
     return () => { live = false; };
   }, [indicator.indicator_id, ids, kind, settings.predictions_on_charts, predTick]);
 
+  // Your notes on this chart's points and dates (Settings > Look of charts: Notes on charts).
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [dialog, setDialog] = useState<"watch" | "pin" | "note" | null>(null);
+  useEffect(() => {
+    if (settings.chart_notes === false || kind !== "line") { setNotes([]); return; }
+    let live = true;
+    const load = () => allNotes().then((all) => live && setNotes(notesFor(all, indicator.indicator_id, ids.split(","))));
+    load();
+    const off = onNotesChange(load);
+    return () => { live = false; off(); };
+  }, [indicator.indicator_id, ids, kind, settings.chart_notes]);
   useEffect(() => {
     setRows(null);
     api.series(indicator.indicator_id, ids.split(","), start, end).then(setRows).catch((e) => setError(String(e.message || e)));
@@ -71,10 +84,12 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
     if (parties.length && entities.length === 1) o = withParties(o, parties, years);
     if (forecasts) o = withForecast(o, forecasts, entities, settings.forecast_ranges, rows?.[0]?.source_id);
     if (preds.length) o = { ...o, series: [...(o.series as object[]), ...predictionSeries(preds, new Map(entities.map((e) => [e.id, e.name])))] } as typeof o;
+    const ns = noteSeries(notes, rows ?? [], px);
+    if (ns) o = { ...o, series: [...(o.series as object[]), ns] } as typeof o;
     if (!inView.length) return o;
     const shownNames = new Map(entities.map((e) => [e.id, e.name]));
     return withEventTooltip({ ...o, series: [...(o.series as object[]), eventMarks(inView, shownNames)] } as typeof o, inView, shownNames);
-  }, [rows, entities, indicator, kind, inView.length, parties, forecasts, settings.forecast_ranges, preds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, entities, indicator, kind, inView.length, parties, forecasts, settings.forecast_ranges, preds, notes]); // eslint-disable-line react-hooks/exhaustive-deps
   const chart = useRef<ECharts | null>(null);
   const router = useRouter();
   const onReady = useCallback((c: ECharts) => { chart.current = c; linkBands(c, (u) => router.push(u)); }, [router]);
@@ -130,6 +145,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   if (hideEmpty && ((rows && rows.length === 0 && !error) || error)) return null;
   // The headline says what the chart shows (Settings > Look of charts); the measure's name sits above it.
   const headline = settings.chart_findings && rows?.length ? finding(rows, entities, indicator.unit, indicator.decimals) : null;
+  const plain = settings.chart_lines !== false && rows?.length ? standsOut(rows, entities, indicator.unit, indicator.decimals) : null;
   return (
     <div className="card">
       <div className="card-head">
@@ -141,6 +157,9 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
               { label: forecastOn ? "Hide forecast" : "Forecast", on: forecastOn, hidden: kind !== "line", onClick: () => setForecastOn(!forecastOn),
                 title: "Extend each line with a statistical forecast and its ranges (Settings: Forecasts)" },
               { label: "Make a call…", onClick: () => setPredicting(true), title: "Your own forecast for this figure, kept in the Predictions log and checked when the figure arrives, against the app's, the experts' and the AI's (Track record > Forecasters)" },
+              { label: "Watch this figure…", onClick: () => setDialog("watch"), title: "Tell me (on the Briefing) when it crosses a line, moves, sets a record or surprises the app's forecast" },
+              { label: "Pin to a board…", onClick: () => setDialog("pin"), title: "Put this chart, live, on one of your boards (Mine > Boards)" },
+              { label: "Add a note…", hidden: kind !== "line", onClick: () => setDialog("note"), title: "A note of your own on a point or a date; it shows on the chart and in Mine > Notes" },
               { label: "Keep on Highlights", onClick: keepChart, title: "Keep this chart on the Highlights page" },
               { label: "Save picture", onClick: savePicture, title: "Save this chart as a picture, with its sources" },
               { label: "Copy API link", onClick: copyApiLink, title: "Copy the address of these figures in the public API (CSV), for Excel, PowerShell or a script" },
@@ -149,10 +168,15 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
         )}
       </div>
       {headline && <p className="finding">{headline}</p>}
+      {plain && <p className="plain-line">{plain}</p>}
       {saveError && <p className="error small">{saveError}</p>}
       {error && <p className="error">{error}</p>}
       {rows && rows.length === 0 && <p className="muted">No data for this indicator yet. <FindDataLink topic={indicator.name} country={entities.length === 1 ? entities[0].id : null} /></p>}
       {rows && rows.length > 0 && <EChart option={option} height={height} label={`${indicator.name} chart`} onReady={onReady} />}
+      {dialog === "watch" && <WatchFigureDialog indicator={indicator.indicator_id} name={indicator.name} entities={entities} unit={indicator.unit} onClose={() => setDialog(null)} />}
+      {dialog === "pin" && <PinDialog card={{ kind: "chart", indicator: indicator.indicator_id, entities: entities.map((e) => e.id), title }} onClose={() => setDialog(null)} />}
+      {dialog === "note" && <NoteDialog indicator={indicator.indicator_id} entities={entities}
+        periods={[...new Set((rows ?? []).filter((r) => r.status !== "P").map((r) => r.period))].sort((a, b) => px(a) - px(b))} onClose={() => setDialog(null)} />}
       {predicting && <PredictDialog title={`Make a call: ${indicator.name}`} onClose={() => setPredicting(false)}
         onSaved={() => { forgetChartPredictions(); setPredTick((t) => t + 1); }}
         initial={{ kind: "number", indicator: indicator.indicator_id, entity: entities[0]?.id, unit: indicator.unit,
@@ -167,6 +191,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
           {forecastOn && forecasts ? ` ${forecastCaption(forecasts, entities, settings.forecast_ranges)}` : ""}
           {forecastOn && !forecasts ? " Working out the forecast…" : ""}
           {preds.length ? " Diamonds are predictions in your log." : ""}
+          {notes.length ? " ✎ marks your notes; hover one to read it." : ""}
           {hasEstimates && showEst ? (kind === "bar" ? " Hatched bars are our estimates" : " Dotted stretches with hollow dots are our estimates")
             + " where the source has no figure; hover one for how it was made." : ""}
           {hasEstimates && (

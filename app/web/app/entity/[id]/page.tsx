@@ -62,6 +62,7 @@ import { CountryFieldsCard } from "@/components/SectorFields";
 import Flag from "@/components/Flag";
 import LatestOn from "@/components/LatestOn";
 import EntityComingUp from "@/components/calls/EntityComingUp";
+import CountryMine from "@/components/whatsnew/CountryMine";
 import Timeline from "@/components/Timeline";
 import Pyramid from "@/components/Pyramid";
 import HeadlineTile from "@/components/HeadlineTile";
@@ -256,6 +257,7 @@ export default function EntityPage() {
           )}
         </div>
         {entity.description && <p className="ink-2 small">{entity.description}</p>}
+        <CountryMine entity={entity.entity_id} name={entity.short_name} />
         {entity.groups.length > 0 && (
           <div style={{ marginTop: 8 }}>
             {entity.groups.map((g) => (

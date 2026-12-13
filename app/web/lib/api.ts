@@ -791,8 +791,16 @@ export type Settings = {
   brave_free_monthly: number;
   brave_price_per_1000: number;
   highlight_menu: boolean; // selecting text shows Ask AI / Save highlight
-  start_page: "briefing_after_refresh" | "briefing" | "map"; // what the app opens on
+  start_page: "briefing_after_refresh" | "briefing" | "map" | "board"; // what the app opens on
   briefing_days: number; // the Briefing's Happening lane looks back this far
+  briefing_since_visit: boolean; // the Briefing opens on Since last visit
+  on_this_day: boolean; // the Briefing's On this day card
+  start_board: string; // start_page "board": which board
+  records_scope: "key" | "all"; // the Records board starts on key countries or every country
+  chart_lines: boolean; // a plain-English line under each chart
+  chart_notes: boolean; // your notes as marks on charts
+  github_checks: boolean; // the morning note says when GitHub's checks failed on the newest code
+  screen_seconds: number; // screen mode: seconds per panel
   map_open_layers: string; // layer letters the opening map turns on
   map_window: "7d" | "30d" | "90d" | "1y"; // time window for timed map layers
   map_remember: "always" | "visit" | "off"; // the Map link opens the map as it was left

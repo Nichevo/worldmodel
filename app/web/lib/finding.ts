@@ -51,3 +51,67 @@ function one(est: SeriesRow[], name: string, fmt: (v: number) => string): string
   if (Math.abs(d) < Math.abs(back.value) * 0.005) return `${head}, about the same as in ${back.period}`;
   return `${head}, ${d > 0 ? "up" : "down"} from ${fmt(back.value)} in ${back.period}`;
 }
+
+// The plain-English line under a chart (Settings > Look of charts): one more thing worth saying beyond the headline.
+// A run of rises or falls ("Rose 6 years in a row"), else, with several lines, who changed most over ten years, else
+// how fast the last change was against the usual change.
+export function standsOut(rows: SeriesRow[], entities: Named[], unit: string, decimals: number): string | null {
+  const est = rows.filter((r) => r.status === "E");
+  if (!est.length) return null;
+  const fmt = (v: number) => formatValue(v, unit, decimals);
+  const byE = new Map<string, SeriesRow[]>();
+  for (const r of est) byE.set(r.entity_id, [...(byE.get(r.entity_id) ?? []), r]);
+  for (const v of byE.values()) v.sort((a, b) => px(a.period) - px(b.period));
+  const runOf = (pts: SeriesRow[]) => {
+    let n = 0, dir = 0;
+    for (let i = pts.length - 1; i > 0; i--) {
+      const d = Math.sign(pts[i].value - pts[i - 1].value);
+      if (!d || (dir && d !== dir)) break;
+      dir = d; n++;
+    }
+    return { n, dir };
+  };
+  // The longest current run among the lines, if 4 or more steps.
+  let best: { name: string; n: number; dir: number; pts: SeriesRow[] } | null = null;
+  for (const e of entities) {
+    const pts = byE.get(e.id) ?? [];
+    const r = runOf(pts);
+    if (r.n >= 4 && (!best || r.n > best.n)) best = { name: e.name, ...r, pts };
+  }
+  if (best) {
+    const step = best.pts.length > 1 ? periodStep(best.pts) : "periods";
+    return `${entities.length > 1 ? `${best.name} has` : "It has"} ${best.dir > 0 ? "risen" : "fallen"} ${best.n} ${step} in a row.`;
+  }
+  if (entities.length > 1) {
+    const ch = entities.map((e) => {
+      const pts = byE.get(e.id) ?? [];
+      const last = pts.at(-1);
+      if (!last) return null;
+      const back = pts.filter((p) => px(p.period) <= px(last.period) - 10).at(-1);
+      return back ? { e, d: last.value - back.value, from: back.period } : null;
+    }).filter((x): x is { e: Named; d: number; from: string } => !!x);
+    if (ch.length >= 2) {
+      ch.sort((a, b) => b.d - a.d);
+      const up = ch[0], down = ch[ch.length - 1];
+      if (up.d === down.d) return null;
+      const top = up.d > 0 ? `${up.e.name} rose the most (+${fmt(up.d)})` : `${up.e.name} fell the least (${fmt(up.d)})`;
+      const bottom = down.d < 0 ? `${down.e.name} fell the most (${fmt(down.d)})` : `${down.e.name} rose the least (+${fmt(down.d)})`;
+      return `Over ten years ${top}; ${bottom}.`;
+    }
+    return null;
+  }
+  const pts = byE.get(entities[0]?.id ?? "") ?? [];
+  if (pts.length < 8) return null;
+  const steps = pts.slice(1).map((p, i) => Math.abs(p.value - pts[i].value)).filter((x) => Number.isFinite(x));
+  const last = steps.at(-1)!;
+  const usual = [...steps.slice(0, -1)].sort((a, b) => a - b)[Math.floor((steps.length - 1) / 2)];
+  if (!usual) return null;
+  if (last > 2.5 * usual) return `The last change (${fmt(pts.at(-1)!.value - pts.at(-2)!.value)}) was ${Math.round(last / usual)} times the usual size.`;
+  if (last < 0.25 * usual) return "The last change was much smaller than usual.";
+  return null;
+}
+
+function periodStep(pts: SeriesRow[]): string {
+  const p = String(pts.at(-1)!.period);
+  return /-Q\d$/.test(p) ? "quarters" : /^\d{4}-\d{2}-\d{2}$/.test(p) ? "days" : /^\d{4}-\d{2}$/.test(p) ? "months" : "years";
+}
