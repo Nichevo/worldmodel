@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import HTTPException, Query, Request
 from fastapi.responses import Response
 
-from worldmodel_api import climate, core, forecast_skill, grid, hazards, ports, userdata, weather
+from worldmodel_api import climate, core, forecast_skill, grid, hazards, layerwin, ports, userdata, weather
 from worldmodel_api import layer_details as layer_info
 from worldmodel_api.core import _has_cities, api, rows
 from worldmodel_api.routes.cities import _city_score
@@ -218,6 +218,22 @@ def weather_point(lat: float, lon: float):
     if not s.get("weather_maps", True):
         return {"lat": lat, "lon": lon, "error": "Weather is switched off in Settings > Climate."}
     return weather.point(s, lat, lon)
+
+
+@api.get("/map/big-layers")
+def map_big_layers():
+    """The stored dot layers big enough (over 5 MB) that the map asks for the area in view instead of all of them."""
+    return {"build": core._build_id(), "big_mb": layerwin.BIG_MB, "cap": layerwin.CAP, "layers": layerwin.big(rows)}
+
+
+@api.get("/layers/{layer_id}/window")
+def layer_window(layer_id: str, west: float = -180, south: float = -90, east: float = 180, north: float = 90,
+                 zoom: float = 2, cap: int = Query(layerwin.CAP, ge=100, le=100_000)):
+    """One big stored dot layer's dots in a map window, biggest first, at most cap (with how many in view)."""
+    d = layerwin.load(rows, core._build_id(), layer_id)
+    if d is None:
+        raise HTTPException(404, f"no map layer {layer_id}; a refresh loads the map layers")
+    return Response(layerwin.window(d, west, south, east, north, cap), media_type="application/geo+json")
 
 
 @api.get("/layers/{layer_id}")

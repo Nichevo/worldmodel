@@ -23,8 +23,8 @@ function unproject(x: number, y: number, z: number): [number, number] {
 export type Hex = GeoJSON.Feature<GeoJSON.Polygon, { n: number; label: string }>;
 
 /** Count points in pointy-top hexagons of radius SIZE_PX / 2 at zoom z. Points far outside the box are skipped. */
-export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, number, number, number]): { hexes: Hex[]; max: number; inView: number } {
-  const r = SIZE_PX / 2;
+export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, number, number, number], sizePx = SIZE_PX): { hexes: Hex[]; max: number; inView: number } {
+  const r = sizePx / 2;
   const w = Math.sqrt(3) * r, h = 1.5 * r;
   const bins = new Map<string, { i: number; j: number; n: number }>();
   let inView = 0;

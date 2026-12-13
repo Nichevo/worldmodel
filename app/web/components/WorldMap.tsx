@@ -25,7 +25,7 @@ import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import SiteCard, { SITE_LAYERS } from "@/components/SiteCard";
 import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
-import { hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
+import { bigLayers, bigNow, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
@@ -1312,6 +1312,7 @@ export default function WorldMap({
             : style.fetch === "live" ? `${legend}: ${fc.features.length.toLocaleString()} in view${fc.thinned ? ` (${fc.thinned.toLocaleString()} more close together left out while zoomed out: zoom in to see them, or Settings > Transport)` : ""}${!fc.features.length && fc.note ? ` (${fc.note})` : coverageNote(fc)}`
             : id === "port_pressure" ? (fc.features.length ? `Ports against normal: ${asOf?.from ?? ""} to ${asOf?.as_of ?? ""}` : "Ports against normal: none stored yet (a refresh and rebuild fill it)")
             : style.timed ? `Fighting and unrest: ${fc.features.length.toLocaleString()}${fc.capped ? " biggest" : ""} in view${fc.note ? ` (${fc.note})` : ""}`
+            : bigNow.has(id) && fc.capped ? `${legend}: the ${fc.features.length.toLocaleString()} biggest of ${(fc.total ?? 0).toLocaleString()} in view (a big layer, read for the area in view): zoom in to see them all`
             : fc.loaded === false && fc.note ? `${legend}: ${fc.note}` : "";
           setNotes((cur) => ({ ...cur, [id]: note }));
         }).catch((e) => {
@@ -1368,7 +1369,7 @@ export default function WorldMap({
           if (m.getLayer(`${lid}-badge`)) m.removeLayer(`${lid}-badge`);
           if (m.getLayer(`${lid}-icon`)) m.removeLayer(`${lid}-icon`);
           if (m.getLayer(`${lid}-shape`)) m.removeLayer(`${lid}-shape`);
-          dropHexes(m, id);
+          dropHexes(m, id); hexNote(id, null);
           if (m.getLayer(lid)) m.removeLayer(lid);
           if (m.getSource(lid)) m.removeSource(lid);
           continue;
@@ -1381,8 +1382,14 @@ export default function WorldMap({
           follow(id, lid);
           continue;
         }
-        layerData(id).then((data) => {
-          if (!live || m.getLayer(lid) || !m.getStyle()) return;
+        bigLayers().then((bigs) => {
+          if (!live || m.getLayer(lid) || !m.getStyle() || !bigs.has(id)) return false;
+          m.addSource(lid, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          addLayer(id, lid);
+          follow(id, lid); // read for the area in view, biggest first (lib/layers bigLayers)
+          return true;
+        }).then((done) => done ? null : layerData(id)).then((data) => {
+          if (!data || !live || m.getLayer(lid) || !m.getStyle()) return;
           if (!m.getSource(lid)) m.addSource(lid, { type: "geojson", data: PLACE_LOOK[id] ? withLatScale(data) : data });
           addLayer(id, lid);
           ovData.current[id] = data;
@@ -1429,21 +1436,34 @@ export default function WorldMap({
   };
   // Hexagons (Settings > Map: Hexagons for crowded layers): a dot layer with more than HEX_FROM points in view
   // (or any, when set to always) is counted in hexagons instead, its dots kept unseen for hover and click.
-  const hexMode = settings.map_hexagons ?? "auto";
-  const hexModeRef = useRef(hexMode);
-  hexModeRef.current = hexMode;
+  const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", settings.map_hex_layers ?? {}, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26]);
+  const hexRef = useRef({ all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM, px: settings.map_hex_px ?? 26 });
+  hexRef.current = { all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM, px: settings.map_hex_px ?? 26 };
+  const hexNote = (id: string, text: string | null) => setNotes((cur) => {
+    const k = `hex:${id}`;
+    if ((cur[k] ?? null) === text) return cur;
+    if (text === null) { const { [k]: _gone, ...rest } = cur; return rest; }
+    return { ...cur, [k]: text };
+  });
   hexSync.current = (id: string) => {
     const m = map.current;
     if (!m || !m.getStyle()) return;
     const lid = `ov-${id}`;
     const data = ovData.current[id];
     const layer = m.getLayer(lid);
-    const mode = hexModeRef.current;
-    if (!data || !layer || layer.type !== "circle" || mode === "off" || NO_HEX.has(id) || m.getLayer(`sp-${id}`)) { dropHexes(m, id); return; }
+    const { all, by, from, px } = hexRef.current;
+    const own = by[id];
+    const mode = own ?? (NO_HEX.has(id) ? "off" : all); // a layer's own choice wins; people dots stay dots unless asked
+    if (!data || !layer || layer.type !== "circle" || mode === "off" || m.getLayer(`sp-${id}`)) { dropHexes(m, id); hexNote(id, null); return; }
     const b = m.getBounds();
-    const { hexes, max, inView } = hexbin(data.features, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
-    if (mode === "auto" && inView <= HEX_FROM) { dropHexes(m, id); return; }
+    const { hexes, max, inView } = hexbin(data.features, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], px);
+    const many = Math.max(inView, Number((data as { total?: number }).total ?? 0)); // a big layer sends only the biggest in view
+    if (mode === "auto" && many <= from) { dropHexes(m, id); hexNote(id, null); return; }
     putHexes(m, id, hexes, max, LAYER_STYLE[id].swatch());
+    const label = MAP_LAYERS.find((l) => l.id === id)?.label ?? id;
+    const part = (data as { capped?: boolean }).capped ? ` (the ${inView.toLocaleString()} biggest of ${many.toLocaleString()})` : "";
+    hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, counted in ${hexes.length.toLocaleString()} hexagons (darker = more)${mode === "auto"
+      ? `, as there are over ${from.toLocaleString()}: zoom in for dots` : ""}. Change it in Layers`);
   };
   useEffect(() => {
     const m = map.current;
@@ -1452,7 +1472,7 @@ export default function WorldMap({
     run();
     m.on("moveend", run);
     return () => { m.off("moveend", run); };
-  }, [hexMode]);
+  }, [hexKey]);
   const spikesKey = spikes ? `${spikes.layers.join(",")}|${spikes.country}` : "";
   const spikeLookKey = JSON.stringify(spikeLook);
   useEffect(() => {

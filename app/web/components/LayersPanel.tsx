@@ -19,7 +19,7 @@ import { zoneTiles } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
 import { countryCentres } from "@/lib/geo";
 import { DETAIL_LAYERS, detailsHref, layerApi, type LayerItem } from "@/lib/layerDetails";
-import { CAMERA_KIND, CAMERA_SOURCE, cameraFilter, LAYER_STYLE, layerData, mapLayers, type MapLayerInfo } from "@/lib/layers";
+import { CAMERA_KIND, CAMERA_SOURCE, cameraFilter, LAYER_STYLE, layerData, mapLayers, type MapLayerInfo, bigNow } from "@/lib/layers";
 import { LAND_COVER, tileUrl } from "@/lib/maplook";
 import { depthLineTiles } from "@/lib/depthLines";
 import { GEBCO_ATTRIBUTION, SEA_FLOOR_LEGEND, SEA_FLOOR_STYLES, seaFloorTiles } from "@/lib/seafloor";
@@ -675,7 +675,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {m.timed && <span className="lp-tag" title="Follows the time window">timed</span>}
           {m.age && <span className="lp-tag" title="How old its satellite pictures are">{m.age}</span>}
           {LIVE.has(m.id) && <span className="lp-tag" title="Read from the internet while it is on">live</span>}
-          {LAYER_STYLE[m.id]?.fetch === "window" && !["night", "arctic_routes", "sea_ice", "borders_then"].includes(m.id) && <span className="lp-tag" title="Big: read for the area in view as you move">big</span>}
+          {(LAYER_STYLE[m.id]?.fetch === "window" || bigNow.has(m.id)) && !["night", "arctic_routes", "sea_ice", "borders_then"].includes(m.id) && <span className="lp-tag" title="Big: read for the area in view as you move">big</span>}
           {!st.ok && <small className="muted">{st.why}</small>}
           {checked && counts[m.id] ? <small className="muted">{counts[m.id]}</small> : null}
         </label>
@@ -686,6 +686,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
               {SEA_FLOOR_STYLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
           )}
+          {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexPick id={m.id} label={m.label} />}
           {checked && SPIKES[m.id] && <SpikeSwitch on={panel.sp.includes(m.letter)} label={m.label} onChange={(v) => setSp(flipSpike(panel.sp, m.letter, v))} />}
           {DETAIL_LAYERS.has(m.id) && <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link>}
         </span>
@@ -1275,5 +1276,27 @@ function ThenLayers({ letters }: { letters: string }) {
       <p className="caption">The year, steps, Play and events either side are on the bar under the map. Grey land had no state recorded that year;
         empires&apos; cards are on <Link href="/long?tab=empires">Long history</Link>.</p>
     </div>
+  );
+}
+
+// One layer's hexagons: follow Settings > Map (the default), or always / never for this layer.
+const HEX_NAMES = { auto: "when crowded", on: "always", off: "never" } as const;
+function HexPick({ id, label }: { id: string; label: string }) {
+  const s = useSettings();
+  const all = s.map_hexagons ?? "auto";
+  const own = s.map_hex_layers?.[id];
+  const set = (v: string) => {
+    const by = { ...(s.map_hex_layers ?? {}) };
+    if (v === "") delete by[id]; else by[id] = v as "auto" | "on" | "off";
+    saveSettings({ map_hex_layers: by }).catch(() => undefined);
+  };
+  return (
+    <select className="small lp-hex" style={{ maxWidth: 110 }} value={own ?? ""} onChange={(e) => set(e.target.value)} aria-label={`${label}: hexagons`}
+      title={`Count ${label} into hexagons, shaded by how many each holds, instead of drawing every dot. "When crowded" means over ${(s.map_hex_from ?? 2000).toLocaleString()} in view (Settings > Map)`}>
+      <option value="" title={`As set in Settings > Map: ${HEX_NAMES[all]}`}>⬡ usual</option>
+      <option value="auto">⬡ when crowded</option>
+      <option value="on">⬡ always</option>
+      <option value="off">⬡ never</option>
+    </select>
   );
 }

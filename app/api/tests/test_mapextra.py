@@ -85,3 +85,25 @@ def test_endpoints_answer(client):
     assert dots.status_code == 200 and dots.json()["type"] == "FeatureCollection"
     sizes = client.get("/api/v1/map/layer-sizes").json()
     assert sizes["tile_from_mb"] == 5.0 and isinstance(sizes["layers"], list)
+    assert client.get("/api/v1/map/big-layers").json()["layers"] == []  # nothing in the sample is that big
+    pts = core.rows("SELECT layer_id FROM layers WHERE kind = 'point'")
+    win = client.get(f"/api/v1/layers/{pts[0]['layer_id']}/window", params={"west": -180, "east": 180, "south": -90, "north": 90}).json()
+    assert win["type"] == "FeatureCollection" and win["total"] == len(win["features"])
+    assert client.get("/api/v1/layers/nope/window").status_code == 404
+
+
+# ----------------------------------------------------------------------------- big layers by window
+def test_layer_window_biggest_first_and_across_180():
+    import json
+
+    from worldmodel_api import layerwin
+
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": {"mag": m}}
+             for lon, lat, m in [(179.5, -40, 5.0), (-179.5, -40, 7.0), (10, 45, 6.0), (175, -41, 4.5), (0, 0, None)]]
+    fake = lambda sql, params=None: [{"geojson": json.dumps({"type": "FeatureCollection", "features": feats})}]  # noqa: E731
+    d = layerwin.load(fake, "test-build", "earthquakes")
+    got = json.loads(layerwin.window(d, 170, -50, 190, -30))
+    assert [f["properties"]["mag"] for f in got["features"]] == [7.0, 5.0, 4.5]  # biggest first, both sides of 180°
+    assert got["total"] == 3 and not got["capped"]
+    two = json.loads(layerwin.window(d, -180, -90, 180, 90, cap=2))
+    assert len(two["features"]) == 2 and two["total"] == 5 and two["thinned"] == 3 and two["capped"]

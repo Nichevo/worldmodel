@@ -29,6 +29,18 @@ export function mapLayers(): Promise<MapLayerInfo[]> {
 }
 
 const features = new Map<string, Promise<GeoJSON.FeatureCollection>>();
+// Stored dot layers over 5 MB (every hospital, every earthquake): the map asks for the area in view instead,
+// biggest first (the server's /map/big-layers says which, once per visit).
+let big: Promise<Set<string>> | null = null;
+export const bigNow = new Set<string>();
+export function bigLayers(): Promise<Set<string>> {
+  if (!big) {
+    big = get<{ layers: string[] }>("/map/big-layers").then((r) => { r.layers.forEach((l) => bigNow.add(l)); return bigNow; })
+      .catch(() => { big = null; return bigNow; });
+  }
+  return big;
+}
+
 export function layerData(id: string): Promise<GeoJSON.FeatureCollection> {
   if (!features.has(id)) {
     features.set(id, get<GeoJSON.FeatureCollection>(`/layers/${encodeURIComponent(id)}`)
@@ -961,8 +973,9 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
     : id === "people_dots" ? `/map/people-dots?${q}&zoom=${zoom.toFixed(1)}`
+    : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
-  type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number };
+  type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number; total?: number };
   if (id === "night") return Promise.resolve(nightNow() as Got); // worked out here from the time
   const got = signal ? getAbortable<Got>(path, signal) : get<Got>(path);
   return id === "timezones" ? got.then((fc) => withOffsets(fc) as Got) : got;
