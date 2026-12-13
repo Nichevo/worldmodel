@@ -73,6 +73,7 @@ import duckdb
 
 from worldmodel_contract import catalogue
 from worldmodel_contract import sectors as sec
+from worldmodel_contract import food as food_c
 from worldmodel_contract.crops import FAO_GROUP_CODES, fao_crop
 from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
 from worldmodel_data.connectors.tabular import Rows, entity_for, indicator, is_country, key, num, xlsx_rows, xlsx_sheet_names
@@ -629,7 +630,7 @@ class FAOSTAT(Connector):
     source_id = "faostat"
     # 3: production in tonnes only (eggs also come as counts); 4: forestry in cubic metres again (3 dropped it);
     # 5: land use, live animals, dairy cows, area harvested and nitrogen per hectare (version 4, PR 6)
-    stage_version = 11  # 11: chickens and buffalo; 10: rapeseed and sunflower seed; 9: beer, tobacco leaf and potatoes; 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
+    stage_version = 12  # 12: tonnes of every food and every kind of live animal (food_prod_t, food_animals_head, breakdown item=<CPC>) for Land > Who grows the most; 11: chickens and buffalo; 10: rapeseed and sunflower seed; 9: beer, tobacco leaf and potatoes; 8: every crop's area harvested (crop_area_ha, breakdown crop=) for Land > Top crops; 6: land cover shares by year from ESA's satellite maps (lc_*_pct); 7: land areas allow world and region
     # totals (the world has about 13 billion hectares of land; the old upper bound of 2 billion fitted one country only)
     fetch_version = 3  # 2: the land use file; 3: the land cover file
     fetch_every_days = 90
@@ -668,6 +669,7 @@ class FAOSTAT(Connector):
                 raise ConnectorError(f"faostat: no bulk CSV in {raw_dir}")
             con.execute("CREATE TABLE fao (m49 VARCHAR, stage VARCHAR, element VARCHAR, y INTEGER, unit VARCHAR, v DOUBLE)")
             con.execute("CREATE TABLE fao_crop (m49 VARCHAR, item VARCHAR, y INTEGER, v DOUBLE)")
+            con.execute("CREATE TABLE fao_food (m49 VARCHAR, cpc VARCHAR, element VARCHAR, y INTEGER, unit VARCHAR, v DOUBLE)")
             for f in csvs:
                 cols = [d[0] for d in con.execute(f"DESCRIBE SELECT * FROM read_csv({sql_str(f.as_posix())}, header = true, all_varchar = true, encoding = 'latin-1')").fetchall()]
                 m49 = next((c for c in cols if key(c) in ("areacodem49", "m49code")), None)
@@ -686,6 +688,13 @@ class FAOSTAT(Connector):
                         FROM read_csv({sql_str(f.as_posix())}, header = true, all_varchar = true, encoding = 'latin-1')
                         WHERE lower(trim("Element")) = 'area harvested' AND lower(trim("Unit")) = 'ha'
                           AND TRY_CAST("Item Code" AS INTEGER) < {FAO_GROUP_CODES} AND TRY_CAST("Value" AS DOUBLE) > 0""")
+                if "Item Code" in cols and "Item Code (CPC)" in cols:  # every food and live animal, for Who grows the most
+                    con.execute(f"""INSERT INTO fao_food
+                        SELECT replace("{m49}", '''', ''), trim(replace("Item Code (CPC)", '''', '')), lower(trim("Element")),
+                               TRY_CAST("Year" AS INTEGER), lower(trim("Unit")), TRY_CAST("Value" AS DOUBLE)
+                        FROM read_csv({sql_str(f.as_posix())}, header = true, all_varchar = true, encoding = 'latin-1')
+                        WHERE lower(trim("Element")) IN ('production', 'stocks') AND TRY_CAST("Item Code" AS INTEGER) < {FAO_GROUP_CODES}
+                          AND coalesce(trim(replace("Item Code (CPC)", '''', '')), '') <> '' AND TRY_CAST("Value" AS DOUBLE) > 0""")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         rows, found = Rows(), set()
@@ -732,6 +741,19 @@ class FAOSTAT(Connector):
             ent = entity_for("m49", m)
             if is_country(ent):
                 crop_area[(ent, y, fao_crop(item))] += v
+        food: dict[tuple[str, str, int, str], float] = defaultdict(float)
+        for m, cpc, element, y, unit, v in con.execute("SELECT * FROM fao_food WHERE y IS NOT NULL").fetchall():
+            ent = entity_for("m49", m)
+            if not is_country(ent):
+                continue
+            if element == "stocks" and cpc.startswith("021"):
+                mult = 1000.0 if unit.startswith("1000") else 1.0  # "1000 An" for birds and rabbits
+                food[(ent, food_c.ANIMALS_INDICATOR, y, cpc)] += v * mult
+            elif element == "production" and unit in ("t", "tonnes"):  # eggs also come as counts ("1000 no")
+                food[(ent, food_c.PROD_INDICATOR, y, cpc)] += v
+        for (ent, ind, y, cpc), v in food.items():
+            rows.add("iso3", ent, ind, y, v, breakdown=f"item={cpc}")
+            found.add(ind)
         for (ent, y, c), v in crop_area.items():
             rows.add("iso3", ent, "crop_area_ha", y, v, breakdown=f"crop={c}")
         if crop_area:
@@ -790,6 +812,16 @@ def fao_land_indicators(source_id: str, found: set[str]) -> list[dict]:
                                  "land and inland water, from ESA's yearly satellite land cover maps (CCI, 300 m) as FAOSTAT sums "
                                  "them by country, 1992 on.", "%", "land", source_id, f"lc_{c}_pct", decimals=1, bounds=(0, 100),
                                  notes="FAOSTAT land cover (ESA Climate Change Initiative land cover).", default_on=c in ("trees", "crops", "built")))
+    if food_c.PROD_INDICATOR in found:
+        out.append(indicator(food_c.PROD_INDICATOR, "Food production by item (FAOSTAT)", "Tonnes of every crop, farm animal product "
+                             "and made food FAOSTAT counts (breakdown item=<FAO CPC code>; names in Land > Who grows the most). "
+                             "Seed cotton and cotton lint, milk and milk powder are each counted.", "t", "land", source_id,
+                             food_c.PROD_INDICATOR, decimals=0, bounds=(0, 2e9), breakdowns=["item"], notes=note, default_on=False))
+    if food_c.ANIMALS_INDICATOR in found:
+        out.append(indicator(food_c.ANIMALS_INDICATOR, "Live animals by kind (FAOSTAT)", "Live farm animals counted in the year, every "
+                             "kind FAOSTAT counts, from cattle and chickens to camels and beehives (breakdown item=<FAO CPC code>).",
+                             "head", "land", source_id, food_c.ANIMALS_INDICATOR, decimals=0, bounds=(0, 2e10), breakdowns=["item"],
+                             notes=note, default_on=False))
     if "crop_area_ha" in found:
         out.append(indicator("crop_area_ha", "Area harvested by crop (FAOSTAT)", "Hectares harvested of each crop in the "
                              "year (breakdown crop=<id>), every primary crop FAOSTAT counts; land cropped twice in a year "

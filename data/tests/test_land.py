@@ -489,3 +489,14 @@ def test_farm_grid_reads_bare_names_from_the_zip_name(tmp_path):
     assert tot["wheat"] == pytest.approx(100 * 576)
     assert tot["wheat@2000"] == pytest.approx(40 * 576)  # the physical area zip, not the harvested one
     assert not any(k.endswith("@2005") for k in tot)  # half-degree grid: left out
+
+
+def test_faostat_every_food_and_animal(built):
+    _, con = built
+    assert val(con, "NZL", "food_prod_t", 2024, "item=01352") == 667_792
+    assert val(con, "CHN", "food_prod_t", 2024, "item=01352") == 2_153_480
+    assert val(con, "NZL", "food_prod_t", 2023, "item=22211") == 1_400_000
+    assert val(con, "NZL", "food_animals_head", 2024, "item=02122") == 23_583_001
+    assert val(con, "NZL", "food_animals_head", 2024, "item=02151") == 24_574_000  # "1000 An"
+    assert not val(con, "NZL", "food_prod_t", 2024, "item=0231")  # eggs as counts are left out
+    assert not con.execute("SELECT count(*) FROM series WHERE indicator_id = 'food_prod_t' AND entity_id = 'world'").fetchone()[0]

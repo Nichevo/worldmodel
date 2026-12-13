@@ -13,7 +13,7 @@ from fastapi import Body, HTTPException, Query, Response
 from worldmodel_contract import catalogue
 from worldmodel_contract.cities import CITY_INDICATORS
 from worldmodel_contract.queries import series_sql, stream_query
-from worldmodel_api import cityscore, core, crops, farm, land, landuse, numbeo, userdata, wiki
+from worldmodel_api import cityscore, core, crops, farm, food, land, landuse, numbeo, userdata, wiki
 from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 from worldmodel_api.routes.data import _respond
@@ -64,6 +64,28 @@ def crops_where(crop: str, level: str = "world", year: int | None = None):
 def crops_place(entity: str):
     """One country's, state's, county's or region's crops by land over the years held."""
     return crops.entity_crops(rows, entity)
+
+
+@api.get("/food/leaders")
+def food_leaders(kind: str = "crop", year: int | None = None, per: Literal["total", "person"] = "total"):
+    """Who grows the most of each food: every crop, farm animal product, made food or kind of live animal
+    (kind crop, animal, made, live or all) with its top ten countries, world total and New Zealand's place."""
+    try:
+        return _lh(("food", "leaders", kind, year, per), lambda: food.leaders(rows, kind, year, per))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@api.get("/food/podium")
+def food_podium():
+    """Every food or farm animal where New Zealand is in the world's top five."""
+    return _lh(("food", "podium"), lambda: food.podium(rows))
+
+
+@api.get("/food/item/{cpc}")
+def food_item(cpc: str, live: bool = False):
+    """One food or kind of animal over the years: the top producer each year and New Zealand's place."""
+    return _lh(("food", "item", cpc, live), lambda: food.item(rows, cpc, live))
 
 
 @api.get("/landuse/view")
