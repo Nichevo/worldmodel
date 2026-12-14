@@ -330,6 +330,8 @@ export const DEFAULT_SETTINGS: Settings = {
   refresh_alongside: true,
   build_reuse: true,
   warm_after_build: true,
+  prebuilt_keep: true,
+  prebuilt_stale: true,
   profile_tab: "overview",
   timeline_view: "strip",
   money_unit: "usd",

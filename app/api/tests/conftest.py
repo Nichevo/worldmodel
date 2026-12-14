@@ -125,3 +125,12 @@ def _no_attention_sweep():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(attention.SWEEP, "start", lambda *a, **k: None)
         yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_prebuilt():
+    """Kept answers per build (prebuilt.py) are off: tests swap warehouses and data under the same build id, and a
+    kept answer would carry over (test_prebuilt.py switches it on in a folder of its own)."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("WORLDMODEL_PREBUILT", "0")
+        yield

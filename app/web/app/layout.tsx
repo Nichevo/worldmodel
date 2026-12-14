@@ -7,6 +7,7 @@ import Nav from "@/components/Nav";
 import { ProblemBanner } from "@/components/Problems";
 import SampleBanner from "@/components/SampleBanner";
 import StorageBanner from "@/components/StorageBanner";
+import PastCopyBanner from "@/components/PastCopyBanner";
 import CommandPalette from "@/components/CommandPalette";
 import TourBar from "@/components/TourBar";
 import HistoryHost from "@/components/HistoryPopup";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Nav />
         <SampleBanner />
         <StorageBanner />
+        <PastCopyBanner />
         <ProblemBanner />
         <main>{children}</main>
         <AIHost />

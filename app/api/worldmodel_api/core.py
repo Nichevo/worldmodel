@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+from datetime import date
 
 from dotenv import load_dotenv
 from fastapi import APIRouter
@@ -313,5 +314,13 @@ def _lh(key: tuple, make):
         if k not in _lh_cache:
             if len(_lh_cache) > 64:
                 _lh_cache.clear()
-            _lh_cache[k] = make()
+            if key and key[0] in LH_NOT_KEPT:
+                _lh_cache[k] = make()
+            else:  # also kept on disk for this build, so a restart reads it back (prebuilt.py)
+                from worldmodel_api import prebuilt
+
+                _lh_cache[k] = prebuilt.kept(f"lh:{key!r}:{date.today().year}", k[0], make)
         return _lh_cache[k]
+
+
+LH_NOT_KEPT = {"here"}  # any box on the map: too many to keep on disk

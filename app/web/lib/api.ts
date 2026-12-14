@@ -317,6 +317,19 @@ async function stillWorking(res: Response, url: string): Promise<boolean> {
   }
 }
 
+// A page the API keeps per build (prebuilt.py) answers with the build before's copy, and the header X-Past-Copy
+// (when that copy was made), while its new copy is worked out. PastCopyBanner shows a note for these.
+const pastCopyWatchers = new Set<(url: string, madeAt: string) => void>();
+export function onPastCopy(fn: (url: string, madeAt: string) => void): () => void {
+  pastCopyWatchers.add(fn);
+  return () => { pastCopyWatchers.delete(fn); };
+}
+
+function notePastCopy(res: Response, url: string): void {
+  const made = res.headers.get("x-past-copy");
+  if (made) pastCopyWatchers.forEach((fn) => fn(url, made));
+}
+
 async function fetchOnce(url: string, signal?: AbortSignal): Promise<Response> {
   for (let i = 0, w = 0; ; i++) {
     try {
@@ -329,6 +342,7 @@ async function fetchOnce(url: string, signal?: AbortSignal): Promise<Response> {
       }
       if (apiSeen || fromApi(res) || res.ok || res.status < 500 || i >= STARTING_WAITS.length) {
         if (fromApi(res)) apiSeen = true;
+        notePastCopy(res, url);
         return res;
       }
     } catch (e) {
@@ -671,6 +685,8 @@ export type Settings = {
   refresh_alongside: boolean; // slow sites fetched in lanes of their own during a refresh
   build_reuse: boolean; // skip a rebuild when nothing new came in; reuse unchanged build steps
   warm_after_build: boolean; // the slowest pages worked out once after each new build
+  prebuilt_keep: boolean; // slow answers that only change with a build kept on disk, read back after a restart
+  prebuilt_stale: boolean; // while a new build's copy is made, show the last one marked as the past copy
   profile_tab: "overview" | "everything"; // the tab a country page opens on
   timeline_view: "strip" | "list"; // a country's Timeline: lanes on one line of years, or a list
   money_unit: "usd" | "nzd" | "ppp"; // money figures as stored (US$), in NZ$ or in fair-price (PPP) dollars
