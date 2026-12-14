@@ -17,8 +17,12 @@ function readMode(): RememberMode {
   } catch { return "off"; }
 }
 
+// The Speed page's sweeps open the map in a hidden frame (?speedsweep=1): what they show is not kept,
+// so the map still opens as it was left. Read once, before the map rewrites its address.
+const SWEEP_FRAME = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("speedsweep");
+
 function store(): Storage | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || SWEEP_FRAME) return null;
   try {
     const m = readMode();
     return m === "always" ? window.localStorage : m === "visit" ? window.sessionStorage : null;

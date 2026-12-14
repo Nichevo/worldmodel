@@ -730,7 +730,7 @@ def speed_sweep_add(sweep_id: str, body: dict = Body(...)):
     """Pages and map layers timed in the browser by the same sweep: {"rows": [{kind, name, ms, ...}]}."""
     from worldmodel_api import speed
     try:
-        return speed.add_to_sweep(sweep_id, [r for r in body.get("rows") or [] if isinstance(r, dict)])
+        return speed.add_to_sweep(sweep_id, [r for r in body.get("rows") or [] if isinstance(r, dict)], str(body.get("how") or ""))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 

@@ -19,7 +19,12 @@ const KIND_NAME: Record<SpeedKind, string> = { api: "API call", page: "Page", la
 
 const secs = (ms: number | null | undefined) => (ms == null ? "" : ms >= 10_000 ? `${(ms / 1000).toFixed(0)} s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
 const layerName = (id: string) => MAP_LAYERS.find((m) => m.id === id)?.label ?? LAYER_STYLE[id]?.legend ?? id;
-const shown = (kind: SpeedKind, name: string) => (kind === "layer" ? layerName(name) : name.replace(/^\/api\/v1/, ""));
+// A layer sweep's rows are "<layer id> · <view> · <step>" (or "set:<name> · <view>"); a plain row is the layer id.
+const shownLayer = (name: string) => {
+  const [id, ...rest] = name.split(" · ");
+  return [id.startsWith("set:") ? `Set: ${id.slice(4)}` : layerName(id), ...rest].join(" · ");
+};
+const shown = (kind: SpeedKind, name: string) => (kind === "layer" ? shownLayer(name) : name.replace(/^\/api\/v1/, ""));
 
 function Trend({ points, slow }: { points: [string, number][]; slow: number }) {
   if (points.length < 2) return null;
@@ -176,6 +181,186 @@ async function timeInFrame(frame: HTMLIFrameElement, url: string, layer: string 
   }
 }
 
+// ------------------------------------------------------------------ Time map layers (speed.bat --layers)
+// Opens the map once per view in the hidden frame, opens its Layers panel, then ticks every layer on
+// (first time on this page), off, and on again, one layer at a time, reading lib/speed.ts's timings
+// from the frame and the bytes its API calls fetched. Then a few sets of layers ticked together.
+const LAYER_VIEWS: { key: string; at: string; label: string }[] = [
+  { key: "world", at: "170,-5,1.6", label: "World" },
+  { key: "region", at: "160,-35,3.6", label: "Region (NZ and Australia)" },
+  { key: "small", at: "174.76,-36.86,10", label: "Small area (Auckland)" },
+];
+const LAYER_SETS: [string, string[]][] = [
+  ["hazards", ["earthquakes", "fires_now", "heat_now", "coral_alerts", "storms_active", "disaster_events", "air_now"]],
+  ["big dots", ["hospitals", "power_plants", "mines", "universities", "airports", "ports_all", "companies"]],
+  ["transport", ["transit_lines", "transit_stations", "routes_flown", "live_ships", "railways", "shipping_lanes"]],
+];
+const LAYER_CAP_MS = 45_000;
+type FrameWin = Window & { __wmSpeed?: SpeedWindow };
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function layerTargets(filter: string) {
+  const f = filter.trim().toLowerCase();
+  return MAP_LAYERS.filter((m) => !m.made && LAYER_STYLE[m.id])
+    .filter((m) => !f || m.id.includes(f) || m.label.toLowerCase().includes(f))
+    .map((m) => ({ id: m.id, letter: m.letter }));
+}
+
+/** Bytes the frame's API calls fetched since t0 (the frame's own clock). */
+function apiBytes(w: FrameWin, t0: number): number {
+  let n = 0;
+  for (const e of w.performance.getEntriesByType("resource") as PerformanceResourceTiming[]) {
+    if (e.startTime >= t0 && e.name.includes("/api/")) n += e.transferSize || e.encodedBodySize || 0;
+  }
+  return n;
+}
+
+async function openMap(frame: HTMLIFrameElement, at: string, stopped: () => boolean): Promise<FrameWin | null> {
+  const loaded = new Promise<void>((res) => { frame.onload = () => res(); });
+  frame.src = `/?l=1&p=map.none.........&at=${at}&speedsweep=1`;
+  await Promise.race([loaded, pause(90_000)]);
+  // The map's own panel: open its Layers panel and every group in it.
+  for (let i = 0; i < 120 && !stopped(); i++) {
+    await pause(500);
+    const w = frame.contentWindow as FrameWin | null;
+    const doc = frame.contentDocument;
+    if (!w || !doc || !w.__wmSpeed) continue;
+    const btn = doc.querySelector<HTMLButtonElement>("button.layers-btn");
+    if (!btn) continue;
+    if (btn.getAttribute("aria-pressed") !== "true") { btn.click(); continue; }
+    const heads = doc.querySelectorAll<HTMLButtonElement>('button.lp-group-head[aria-expanded="false"]');
+    if (heads.length) { heads.forEach((h) => h.click()); continue; }
+    // Anything the opening map turned on goes off first.
+    doc.querySelectorAll<HTMLInputElement>('input[id^="lp-p0-"]:checked').forEach((c) => c.click());
+    await pause(2000); // the map settles after opening
+    try { w.performance.setResourceTimingBufferSize(20000); } catch { /* old browser */ }
+    return w;
+  }
+  return null;
+}
+
+const box = (frame: HTMLIFrameElement, letter: string) =>
+  frame.contentDocument?.getElementById(`lp-p0-${letter}`) as HTMLInputElement | null;
+
+/** Ticks layers and waits for the map to draw each; null for one not drawn in time. */
+async function tickOn(frame: HTMLIFrameElement, w: FrameWin, layers: { id: string; letter: string }[], stopped: () => boolean) {
+  const sp = w.__wmSpeed!;
+  for (const l of layers) delete sp.layers[l.id];
+  const t0 = w.performance.now();
+  const start = Date.now();
+  const ticked = layers.filter((l) => { const c = box(frame, l.letter); if (!c || c.disabled || c.checked) return false; c.click(); return true; });
+  while (!stopped() && Date.now() - start < LAYER_CAP_MS && ticked.some((l) => !sp.layers[l.id])) await pause(100);
+  await pause(300); // the last answers' timings land
+  return { got: Object.fromEntries(ticked.map((l) => [l.id, sp.layers[l.id] ?? null])), ticked, bytes: apiBytes(w, t0), wall: Date.now() - start };
+}
+
+/** Unticks layers: time from the click to the map having painted twice. */
+async function tickOff(frame: HTMLIFrameElement, w: FrameWin, layers: { letter: string }[]): Promise<number> {
+  const t = w.performance.now();
+  for (const l of layers) { const c = box(frame, l.letter); if (c?.checked) c.click(); }
+  await new Promise<void>((res) => { let n = 0; const go = () => (++n >= 2 ? res() : w.requestAnimationFrame(go)); w.requestAnimationFrame(go); setTimeout(res, 5000); });
+  return w.performance.now() - t;
+}
+
+async function timeLayers(frame: HTMLIFrameElement, views: string[], filter: string, sets: boolean,
+                          say: (s: string) => void, add: (rows: SpeedSweepRow[]) => Promise<void>, stopped: () => boolean) {
+  const layers = layerTargets(filter);
+  for (const v of LAYER_VIEWS.filter((x) => views.includes(x.key))) {
+    if (stopped()) break;
+    say(`${v.label}: opening the map`);
+    const w = await openMap(frame, v.at, stopped);
+    if (!w) { await add([{ kind: "layer", name: `map · ${v.key} · open`, ms: 0, status: 0, error: "the map or its Layers panel did not open" }]); continue; }
+    const rows: SpeedSweepRow[] = [];
+    for (const [i, l] of layers.entries()) {
+      if (stopped()) break;
+      say(`${v.label}: layer ${i + 1} of ${layers.length}, ${layerName(l.id)}`);
+      const c = box(frame, l.letter);
+      if (!c || c.disabled) { rows.push({ kind: "layer", name: `${l.id} · ${v.key} · first`, ms: 0, status: 0, error: c ? "not ready (no data yet)" : "not in the Layers panel" }); continue; }
+      const one = (step: string, r: Awaited<ReturnType<typeof tickOn>>): SpeedSweepRow => {
+        const got = r.got[l.id];
+        return got ? { kind: "layer", name: `${l.id} · ${v.key} · ${step}`, ms: got.ms, data_ms: got.data_ms, features: got.features, bytes: r.bytes, status: got.ok ? 200 : 500, error: got.ok ? null : "the layer failed" }
+          : { kind: "layer", name: `${l.id} · ${v.key} · ${step}`, ms: r.wall, bytes: r.bytes, status: 0, error: stopped() ? "stopped" : `not drawn in ${LAYER_CAP_MS / 1000} s` };
+      };
+      rows.push(one("first", await tickOn(frame, w, [l], stopped)));
+      rows.push({ kind: "layer", name: `${l.id} · ${v.key} · off`, ms: Math.round(await tickOff(frame, w, [l])), status: 200 });
+      if (stopped()) break;
+      await pause(300);
+      rows.push(one("again", await tickOn(frame, w, [l], stopped)));
+      await tickOff(frame, w, [l]);
+      if (rows.length >= 30) await add(rows.splice(0));
+    }
+    if (sets && !filter.trim()) {
+      for (const [name, ids] of LAYER_SETS) {
+        if (stopped()) break;
+        const group = ids.map((id) => layers.find((l) => l.id === id)).filter((l): l is { id: string; letter: string } => !!l);
+        if (!group.length) continue;
+        say(`${v.label}: ${group.length} layers at once (${name})`);
+        const r = await tickOn(frame, w, group, stopped);
+        const missing = r.ticked.filter((l) => !r.got[l.id]).map((l) => layerName(l.id));
+        rows.push({ kind: "layer", name: `set:${name} · ${v.key}`, ms: missing.length ? r.wall : Math.max(0, ...Object.values(r.got).map((g) => g?.ms ?? 0)),
+          bytes: r.bytes, calls: r.ticked.length, status: missing.length ? 0 : 200, error: missing.length ? `not drawn in time: ${missing.join(", ")}` : null });
+        await tickOff(frame, w, group);
+        await pause(500);
+      }
+    }
+    await add(rows);
+  }
+  frame.src = "about:blank";
+}
+
+function LayerSweep({ frame, busy, now, setBusy, done }: { frame: React.RefObject<HTMLIFrameElement | null>; busy: boolean;
+                     now: string | null; setBusy: (s: string | null) => void; done: () => void }) {
+  const params = useSearchParams();
+  const [views, setViews] = useState<string[]>(LAYER_VIEWS.map((v) => v.key));
+  const [filter, setFilter] = useState("");
+  const [sets, setSets] = useState(true);
+  const stop = useRef(false);
+  const autorun = useRef(false);
+  const n = layerTargets(filter).length;
+  const run = useCallback(async () => {
+    if (!frame.current) return;
+    stop.current = false;
+    const d = new Date();
+    const p2 = (x: number) => String(x).padStart(2, "0");
+    const id = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const how = `Time map layers (${views.join(", ")}${filter.trim() ? `; "${filter.trim()}"` : ""})`;
+    try {
+      await timeLayers(frame.current, views, filter, sets, setBusy,
+        async (rows) => { if (rows.length) await api.speedSweepAdd(id, rows, how).then(done).catch(() => {}); }, () => stop.current);
+    } finally {
+      setBusy(null);
+      done();
+    }
+  }, [frame, views, filter, sets, setBusy, done]);
+  useEffect(() => { // speed.bat --layers opens /speed?tab=sweeps&run=layers
+    if (params.get("run") === "layers" && !autorun.current && frame.current) { autorun.current = true; run(); }
+  }, [params, run, frame]);
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2 style={{ margin: 0 }}>Time map layers</h2>
+        {busy ? <button onClick={() => { stop.current = true; }}>Stop</button> : <button onClick={run} disabled={!views.length || !n}>Time map layers</button>}
+      </div>
+      <p className="small ink-2" style={{ marginTop: 4 }}>
+        Opens the map in this tab (out of sight), then ticks each layer on, off and on again, one at a time, at each view picked,
+        then a few sets of layers together ({LAYER_SETS.map(([k]) => k).join(", ")}). Each row is the time from ticking to the map
+        having drawn it, and the data it fetched. &quot;First&quot; is the first time on the page, &quot;again&quot; the second.
+        About 10 minutes a view on the full data; keep this window in front, as a hidden window draws slowly. Results are kept
+        below with the sweeps, compared with the run before. <code>.\speed.bat --layers</code> opens this page and starts it.
+      </p>
+      <div className="controls">
+        {LAYER_VIEWS.map((v) => (
+          <label key={v.key} className="small"><input type="checkbox" checked={views.includes(v.key)} disabled={busy}
+            onChange={(e) => setViews((cur) => (e.target.checked ? [...cur, v.key] : cur.filter((x) => x !== v.key)))} /> {v.label}</label>))}
+        <label className="small"><input type="checkbox" checked={sets} disabled={busy || !!filter.trim()} onChange={(e) => setSets(e.target.checked)} /> Sets of layers</label>
+        <input id="speed-layer-filter" placeholder="Only layers with…" value={filter} disabled={busy} onChange={(e) => setFilter(e.target.value)} />
+        <span className="small muted">{n} layers</span>
+      </div>
+      {now && <p className="small" role="status">{now}</p>}
+    </div>
+  );
+}
+
 function Sweeps({ summary }: { summary: SpeedSummary | null }) {
   const [list, setList] = useState<SpeedSweep[] | null>(null);
   const [st, setSt] = useState<SpeedSweepStatus | null>(null);
@@ -222,6 +407,7 @@ function Sweeps({ summary }: { summary: SpeedSummary | null }) {
 
   return (
     <div className="grid">
+      <LayerSweep frame={frame} busy={busy} now={browser} setBusy={setBrowser} done={load} />
       <div className="card">
         <div className="card-head">
           <h2 style={{ margin: 0 }}>Time everything</h2>

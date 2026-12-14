@@ -567,6 +567,7 @@ def summary(days: int = 7) -> dict:
 # ------------------------------------------------------------------ sweeps
 SKIP_SWEEP = re.compile(r"stream|events$|export|download|tiles|backup|cover-change|selfcheck|problem-report|/speed|\.md$|\.csv$|"
                         r"/live/|/watch|/find/search")  # find/search: asks Dateno online and needs words to search
+LAYER_SWEEP_URL = "http://localhost:3030/speed?tab=sweeps&run=layers"  # speed.bat --layers
 _sweep: dict = {"running": False, "id": None, "done": 0, "of": 0, "now": "", "error": None}
 _sweep_lock = threading.Lock()
 
@@ -671,15 +672,16 @@ def status() -> dict:
     return {k: _sweep.get(k) for k in ("running", "id", "done", "of", "now", "error")}
 
 
-def add_to_sweep(sid: str, rows: list[dict]) -> dict:
-    """Pages and map layers a sweep timed in the browser, added to the sweep they belong to."""
+def add_to_sweep(sid: str, rows: list[dict], how: str = "") -> dict:
+    """Pages and map layers a sweep timed in the browser, added to the sweep they belong to (or a sweep
+    of their own, such as Time map layers, named by how)."""
     if not re.fullmatch(r"\d{8}-\d{6}", sid or ""):
         raise ValueError("not a sweep")
     p = _sweep_file(sid)
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        d = {"id": sid, "at": datetime.now().isoformat(timespec="seconds"), "how": "pages and layers", "rows": []}
+        d = {"id": sid, "at": datetime.now().isoformat(timespec="seconds"), "how": how[:60] or "pages and layers", "rows": []}
     keep = []
     for r in rows[:2000]:
         if not isinstance(r, dict) or r.get("kind") not in ("page", "layer"):
@@ -687,7 +689,8 @@ def add_to_sweep(sid: str, rows: list[dict]) -> dict:
         keep.append({"kind": r["kind"], "name": str(r.get("name", ""))[:200], "ms": float(r.get("ms") or 0),
                      "status": int(r.get("status") or 200), "calls": r.get("calls"), "bytes": r.get("bytes"),
                      "slowest": r.get("slowest") if isinstance(r.get("slowest"), dict) else None,
-                     "data_ms": r.get("data_ms"), "error": str(r.get("error") or "")[:200] or None})
+                     "data_ms": r.get("data_ms"), "features": r.get("features"),
+                     "error": str(r.get("error") or "")[:200] or None})
     names = {(r["kind"], r["name"]) for r in keep}
     d["rows"] = [r for r in d.get("rows", []) if (r.get("kind"), r.get("name")) not in names] + keep
     _save_sweep(d)
@@ -874,7 +877,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--url", default="", help="a running API to time (default: the app on this PC if it runs, else the warehouse in this program)")
     ap.add_argument("--only", default="", help="only calls whose path contains this text")
     ap.add_argument("--no-open", action="store_true", help="do not open the report")
+    ap.add_argument("--layers", action="store_true",
+                    help="time every map layer on and off instead: opens the Speed page, which does it in the browser")
     a = ap.parse_args(argv)
+    if a.layers:
+        import webbrowser
+
+        url = LAYER_SWEEP_URL
+        print("Opening the Speed page to time every map layer on and off (world, region and a small area).")
+        print("Keep that browser window in front until it is done (about 20 to 40 minutes); the results stay on")
+        print("the Speed page under Sweeps, compared with the run before.")
+        print(url)
+        if not a.no_open:
+            webbrowser.open(url)
+        return 0
     if not a.url:  # the app already running: time that (its answers kept from earlier count, as when you use it)
         import httpx
         try:

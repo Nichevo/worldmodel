@@ -134,3 +134,17 @@ def _no_prebuilt():
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("WORLDMODEL_PREBUILT", "0")
         yield
+
+
+@pytest.fixture(autouse=True)
+def _live_layers_fresh():
+    """Live map layers keep their last answer (livekeep.KEEPER); each test starts with none kept."""
+    from worldmodel_api import livekeep
+
+    def clear():
+        with livekeep.KEEPER.lock:
+            livekeep.KEEPER.mem.clear()
+            livekeep.KEEPER.failed.clear()
+    clear()
+    yield
+    clear()

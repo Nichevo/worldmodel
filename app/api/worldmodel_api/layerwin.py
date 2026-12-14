@@ -19,7 +19,11 @@ import numpy as np
 from worldmodel_contract.layer_details import BY_ID
 
 Rows = Callable[..., list[dict]]
-BIG_MB = float(os.environ.get("WORLDMODEL_BIG_LAYER_MB") or 5.0)  # the environment setting is for trying it on small data
+# Over 1 MB: the speed test of 14 Dec 2026 found transit lines (4 MB), active faults, transit stations, big mines and
+# fields sent whole even to a map showing one city. (Was 5 MB.) The environment setting is for trying it on small data.
+BIG_MB = float(os.environ.get("WORLDMODEL_BIG_LAYER_MB") or 1.0)
+WHOLE = {"storm_tracks"}  # filtered by year on the map itself, so always sent whole
+WORLD_CAP = 4_000  # dots sent zoomed out to the whole world (zoom 3 or less) when the map draws them as dots
 CAP = 20_000
 KEEP = 6  # layers kept read at once
 
@@ -30,20 +34,34 @@ _kept: OrderedDict[tuple[str, str], dict] = OrderedDict()
 def big(q: Rows) -> list[str]:
     """The stored point layers big enough to be sent by window."""
     got = q("SELECT layer_id, length(geojson) AS bytes, kind FROM layers WHERE length(geojson) > ?", [int(BIG_MB * 1e6)])
-    return sorted(r["layer_id"] for r in got if (r.get("kind") or "point") == "point")
+    return sorted(r["layer_id"] for r in got if (r.get("kind") or "point") in ("point", "line") and r["layer_id"] not in WHOLE)
 
 
-def _point(f: dict) -> tuple[float, float] | None:
+def _bbox(f: dict) -> tuple[float, float, float, float] | None:
+    """A feature's west, south, east, north (a dot's are its own spot); lines and areas crossing 180° keep
+    longitudes past 180 so the box stays small."""
     g = f.get("geometry") or {}
-    c = g.get("coordinates")
+    xs: list[float] = []
+    ys: list[float] = []
+
+    def walk(c) -> None:
+        if isinstance(c, (list, tuple)) and len(c) >= 2 and isinstance(c[0], (int, float)) and isinstance(c[1], (int, float)):
+            xs.append(float(c[0]))
+            ys.append(float(c[1]))
+        elif isinstance(c, (list, tuple)):
+            for x in c:
+                walk(x)
     try:
-        if g.get("type") == "Point":
-            return float(c[0]), float(c[1])
-        if g.get("type") == "MultiPoint" and c:
-            return float(c[0][0]), float(c[0][1])
-    except (TypeError, ValueError, IndexError):
+        if g.get("type") == "GeometryCollection":
+            for part in g.get("geometries") or []:
+                walk(part.get("coordinates"))
+        else:
+            walk(g.get("coordinates"))
+    except (TypeError, ValueError, RecursionError):
         return None
-    return None
+    if not xs:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
 
 
 def _num(v) -> float:
@@ -96,22 +114,25 @@ def _read(q: Rows, layer_id: str) -> dict | None:
         return None
     feats = json.loads(got[0]["geojson"] or "{}").get("features") or []
     size = BY_ID[layer_id].size.prop if layer_id in BY_ID and BY_ID[layer_id].size else None
-    pts, sizes, dates, text = [], [], [], []
+    boxes, sizes, dates, text = [], [], [], []
     dumps = json.JSONEncoder(separators=(",", ":"), ensure_ascii=False).encode
     for f in feats:
-        p = _point(f)
-        if p is None:
+        b = _bbox(f)
+        if b is None:
             continue
         props = f.get("properties") or {}
-        pts.append(p)
-        sizes.append(_num(props.get(size)) if size else 0.0)
+        boxes.append(b)
+        # biggest first: by the layer's size figure; lines and areas without one by how much map they cover
+        sizes.append(_num(props.get(size)) if size else (b[2] - b[0]) * (b[3] - b[1]))
         dates.append(str(props.get("date") or ""))
         text.append(dumps(f))
-    order = np.argsort(-np.asarray(sizes, dtype=float), kind="stable") if pts else np.zeros(0, dtype=int)
-    arr = np.asarray(pts, dtype=float).reshape(-1, 2)[order]
+    order = np.argsort(-np.asarray(sizes, dtype=float), kind="stable") if boxes else np.zeros(0, dtype=int)
+    arr = np.asarray(boxes, dtype=float).reshape(-1, 4)[order]
     date = np.asarray(dates, dtype=str)[order] if dates else np.zeros(0, dtype=str)
-    return {"lon": arr[:, 0].copy(), "lat": arr[:, 1].copy(), "date": date, "dated": bool(any(dates)),
-            "text": [text[i] for i in order], "total": len(text), "size": size}
+    sz = np.asarray(sizes, dtype=float)[order] if sizes else np.zeros(0, dtype=float)
+    return {"lon": arr[:, 0].copy(), "lat": arr[:, 1].copy(), "east": arr[:, 2].copy(), "north": arr[:, 3].copy(),
+            "date": date, "dated": bool(any(dates)), "text": [text[i] for i in order], "total": len(text), "size": size,
+            "sz": sz, "newest": max(dates) if dates else ""}
 
 
 def window(d: dict, west: float, south: float, east: float, north: float, cap: int = CAP,
@@ -120,13 +141,14 @@ def window(d: dict, west: float, south: float, east: float, north: float, cap: i
 
     start/end (dates, for a dated layer such as earthquakes): only dots dated in that time window, so the
     cap does not fill up with the biggest of all time and leave out the week the map is showing."""
-    lon, lat = d["lon"], d["lat"]
+    lon, lat = d["lon"], d["lat"]  # each feature's west and south (a dot's own spot)
+    lon2, lat2 = d.get("east", lon), d.get("north", lat)
     span = east - west
     if span >= 360 or span <= 0:
         inlon = np.ones(len(lon), dtype=bool)
-    else:
-        inlon = np.mod(lon - west, 360.0) <= span
-    mask = inlon & (lat >= south) & (lat <= north)
+    else:  # the feature's west edge inside the window, or the window's west edge inside the feature
+        inlon = (np.mod(lon - west, 360.0) <= span) | (np.mod(west - lon, 360.0) <= (lon2 - lon))
+    mask = inlon & (lat2 >= south) & (lat <= north)
     if d.get("dated") and (start or end):
         date = d["date"]
         if start:
@@ -139,3 +161,17 @@ def window(d: dict, west: float, south: float, east: float, north: float, cap: i
     body = ",".join(d["text"][i] for i in keep)
     extra = {"total": total, "thinned": total - int(keep.size), "capped": total > keep.size, "by": d["size"]}
     return '{"type":"FeatureCollection","features":[' + body + "]," + json.dumps(extra, separators=(",", ":"))[1:]
+
+
+def count(d: dict, start: str | None = None, end: str | None = None, min_size: float = 0.0) -> dict:
+    """How many dots fall in a time window (dated layers), in all and of at least min_size (earthquakes: magnitude).
+    The Layers panel's "n in window" used to download every earthquake (30 MB) to count them itself."""
+    mask = np.ones(len(d["lon"]), dtype=bool)
+    if d.get("dated") and (start or end):
+        if start:
+            mask &= d["date"] >= start
+        if end:
+            mask &= d["date"] <= end + "~"
+    every = int(mask.sum())
+    n = int((mask & (d["sz"] >= min_size)).sum()) if min_size > 0 else every
+    return {"n": n, "all": every, "newest": d.get("newest") or "", "by": d.get("size"), "min": min_size}

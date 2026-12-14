@@ -22,7 +22,8 @@ SHIP_KEEP = 20 * 60    # seconds a ship's last position is shown
 SHIP_IDLE = 5 * 60     # the socket closes after this long without a request
 MAX_SHIPS = 4000
 COVER_EVERY = 300.0    # seconds between checks of how many ships are heard near each chokepoint
-QUIET_EVERY = 60.0     # seconds between workings-out of where the quiet (faded) ships are
+QUIET_FIRST_WAIT = 0.5  # seconds a map answer waits for the first working-out
+QUIET_EVERY = 300.0    # seconds between workings-out of where the quiet (faded) ships are (each takes seconds of CPU)
 TABLE_KEEP = 30.0      # seconds the ships table's rows (every ship known, with its ports) are kept
 RETRY_AFTER = 30.0     # seconds before trying aisstream again after the listener stopped with an error
 RETRY_MOST = 10 * 60   # ... doubling after each failure in a row, up to this
@@ -485,8 +486,21 @@ class Ships:
             if start:
                 self._quiet_busy = True
         if got is None or got[1] != days:
-            got = self._quiet_work(days, now)
-        elif start:
+            # The first working-out (tens of thousands of saved ships) runs behind too: the map answer used to
+            # wait 3-6 s for it. The faded ships show at the next ask (the map asks again while "updating").
+            with self.lock:
+                first = not self._quiet_busy
+                if first:
+                    self._quiet_busy = True
+            if first:
+                t = threading.Thread(target=self._quiet_work, args=(days, now), daemon=True, name="quiet-ships")
+                t.start()
+                t.join(QUIET_FIRST_WAIT)  # a few saved ships are ready at once; tens of thousands come at the next ask
+            with self.lock:
+                got = self._quiet
+            if got is None or got[1] != days:
+                return []
+        if start:
             threading.Thread(target=self._quiet_work, args=(days, now), daemon=True, name="quiet-ships").start()
         out = []
         for mmsi, last_seen, f in got[2]:

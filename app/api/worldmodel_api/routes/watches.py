@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+import time
+
 from fastapi import Body, HTTPException, Query
 from fastapi.responses import Response
 
@@ -34,9 +37,27 @@ def watch_went_dark(west: float, south: float, east: float, north: float, days: 
         return {"type": "FeatureCollection", "features": [], "note": "Dark ship watches are switched off (Settings > Satellite)."}
     from worldmodel_api import live
 
-    return darkships.went_dark(live._store(), west, south, east, north, days=days,
-                               hours=float(s.get("watch_dark_hours", 12) or 12), port_km=float(s.get("watch_dark_port_km", 20) or 20),
-                               port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
+    hours, port_km = float(s.get("watch_dark_hours", 12) or 12), float(s.get("watch_dark_port_km", 20) or 20)
+    # Kept a few minutes per view: each answer scans every saved ship's reports (about 2 s), and the map asks
+    # again on every turn back to a view, on page changes and when the layer is ticked again.
+    key = (round(west, 1), round(south, 1), round(east, 1), round(north, 1), days, hours, port_km)
+    now = time.time()
+    with _dark_lock:
+        hit = _dark.get(key)
+        if hit and now - hit[0] < DARK_KEEP:
+            return hit[1]
+    got = darkships.went_dark(live._store(), west, south, east, north, days=days, hours=hours, port_km=port_km,
+                              port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km))
+    with _dark_lock:
+        _dark[key] = (now, got)
+        for k in [k for k, v in _dark.items() if now - v[0] >= DARK_KEEP]:
+            del _dark[k]
+    return got
+
+
+DARK_KEEP = 300.0
+_dark: dict[tuple, tuple[float, dict]] = {}
+_dark_lock = threading.Lock()
 
 
 MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet", "lights", "crop", "mine")
@@ -73,7 +94,12 @@ def watch_events(months: int = Query(6, ge=1, le=24)):
 @api.get("/watch/events/layer")
 def watch_events_layer():
     """The same events as map points (last 3 months)."""
-    return disasters.events_layer(bool(_s().get("watch_disasters", True)))
+    if not _s().get("watch_disasters", True):
+        return disasters.events_layer(False)
+    from worldmodel_api import livekeep
+
+    # the last copy at once, a new one read behind every 15 minutes (the first tick waited 8 s for GDACS and EMS)
+    return livekeep.KEEPER.get("disaster_events", lambda: disasters.events_layer(True, wait=60), 900)
 
 
 @api.get("/watch/ems/{code}")

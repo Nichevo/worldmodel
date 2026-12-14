@@ -598,6 +598,25 @@ def merged(days: list[str], counts_only: bool = False) -> dict:
         hit = _route_cache.get(key)
         if hit:
             return hit[1]
+        one = _merging.setdefault(key, threading.Lock())
+    # One adding-up at a time per period: the routes map and its airport list asked at once and each added up
+    # the same 7 days (about 15 s each, side by side) the first time after a start.
+    with one:
+        with _lock:
+            hit = _route_cache.get(key)
+            if hit:
+                return hit[1]
+        try:
+            return _merge(days, counts_only, key)
+        finally:
+            with _lock:
+                _merging.pop(key, None)
+
+
+_merging: dict[str, threading.Lock] = {}
+
+
+def _merge(days: list[str], counts_only: bool, key: str) -> dict:
     pairs: dict[str, dict] = {}
     ports: dict[str, Counter] = defaultdict(Counter)
     flights = no_airport = 0
