@@ -149,7 +149,12 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         if (!g) continue;
         const [id, fc] = g;
         const n = fc.features.filter((f) => inWindow(id, f.properties ?? {}, start, end, quakeMin)).length;
-        out[id] = `${n} in window`;
+        // Earthquakes: say the smallest magnitude shown, and how many smaller ones it hides, so "0" is never a puzzle.
+        const all = id === "earthquakes" ? fc.features.filter((f) => inWindow(id, f.properties ?? {}, start, end, 0)).length : n;
+        const newest = id === "earthquakes" ? fc.features.reduce((m, f) => { const d = String(f.properties?.date ?? ""); return d > m ? d : m; }, "") : "";
+        out[id] = id === "earthquakes"
+          ? `${n} of magnitude ${quakeMin}+ in window${all > n ? `; ${all} smaller hidden (pick a smaller magnitude below)` : ""}${newest && newest < end ? `; newest stored ${newest}` : ""}`
+          : `${n} in window`;
       }
       setCounts(out);
     });
