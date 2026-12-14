@@ -30,8 +30,23 @@ export type LayerItem = {
   item_id: string; name: string; countries: string[]; country_names: string[]; lat: number; lon: number; size: number | null;
   category: string | null; url: string | null; placed: boolean | null; fields: Record<string, unknown>; group: string | null;
 };
+export type SizeOf = { prop: string; label: string; unit: string; decimals: number; total: "sum" | "mean" | "max" };
 export type LayerOverview = { id: string; many: string; kind: string; count: number | null; countries: number | null;
-  size: string | null; category: string | null; available: boolean };
+  size: string | null; size_of?: SizeOf | null; category: string | null; available: boolean };
+
+// Each layer's figure (people, MW, magnitude...), read once per visit: what the map's hexagons add up.
+let sizesOnce: Promise<Record<string, SizeOf>> | null = null;
+export function layerSizes(): Promise<Record<string, SizeOf>> {
+  sizesOnce ??= layerApi.list().then((rows) => Object.fromEntries(rows.filter((r) => r.size_of).map((r) => [r.id, r.size_of!])))
+    .catch(() => { sizesOnce = null; return {}; });
+  return sizesOnce;
+}
+// Hexagons count the dots, not their figure, by default for these: the figure is missing for many of them.
+export const HEX_COUNT_FIRST = new Set(["hospitals", "universities", "companies", "ports", "heritage_sites", "visited_sites"]);
+export function hexNumber(id: string, size: SizeOf | undefined, own: Record<string, "count" | "size"> | undefined): "count" | "size" {
+  if (!size) return "count";
+  return own?.[id] ?? (HEX_COUNT_FIRST.has(id) ? "count" : "size");
+}
 export type CountryLayer = { layer_id: string; many: string; one: string; count: number; rank: number; of: number;
   size: { label: string; unit: string; value: number | null } | null };
 

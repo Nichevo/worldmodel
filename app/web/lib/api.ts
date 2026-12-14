@@ -818,6 +818,7 @@ export type Settings = {
   on_this_day: boolean; // the Briefing's On this day card
   map_hexagons: "auto" | "on" | "off"; // crowded dot layers as hexagon counts
   map_hex_layers: Record<string, "auto" | "on" | "off">; // one layer's own choice, over map_hexagons
+  map_hex_number: Record<string, "count" | "size">; // what a layer's hexagons show: how many dots, or its figure added up
   map_hex_px: number; // hexagon size on screen
   map_hex_from: number; // Automatic: hexagons above this many dots in view
   map_3d_buildings: boolean; // with 3D on, buildings stand up when zoomed in (online base map)

@@ -95,6 +95,9 @@ def test_lines_count_for_every_country_they_touch(client):
 def test_sample_layers_and_the_country_card(client):
     over = {r["id"]: r for r in client.get("/api/v1/layer-details").json()}
     assert over["airports"]["count"] > 1000 and over["hospitals"]["count"] == 4
+    # what the map's hexagons can add up: the figure's property and how it adds up
+    assert over["major_cities"]["size_of"] == {"prop": "population", "label": "People", "unit": "people", "decimals": 0, "total": "sum"}
+    assert over["earthquakes"]["size_of"]["total"] == "max" and over["airports"]["size_of"] is None
     card = {r["layer_id"]: r for r in client.get("/api/v1/layer-details/country/NZL").json()}
     assert card["hospitals"]["count"] == 3 and card["hospitals"]["rank"] == 1
     assert card["hospitals"]["size"]["value"] == 1750

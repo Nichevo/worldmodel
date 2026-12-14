@@ -20,14 +20,31 @@ function unproject(x: number, y: number, z: number): [number, number] {
   return [lon, (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))];
 }
 
-export type Hex = GeoJSON.Feature<GeoJSON.Polygon, { n: number; label: string }>;
+export type Hex = GeoJSON.Feature<GeoJSON.Polygon, { n: number; count: number; label: string }>;
+
+// What a hexagon shows: how many dots (the default), or their figure added up, the biggest or the average
+// (a city's people, a plant's MW, a quake's magnitude). n is what it is shaded by; label what it says.
+export type HexValue = { prop: string; how: "sum" | "max" | "mean"; decimals?: number };
+
+// 1234 -> "1.2k", 3400000 -> "3.4M"; small figures with their decimals (magnitude 6.1).
+export function shortNumber(v: number, decimals = 0): string {
+  const a = Math.abs(v);
+  const cut = (x: number) => String(Math.round(x * 10) / 10);
+  if (a >= 1e12) return `${cut(v / 1e12)}T`;
+  if (a >= 1e9) return `${cut(v / 1e9)}B`;
+  if (a >= 1e6) return `${cut(v / 1e6)}M`;
+  if (a >= 1e4) return `${Math.round(v / 1e3)}k`;
+  if (a >= 1e3) return `${cut(v / 1e3)}k`;
+  return v.toFixed(a < 100 ? Math.min(decimals, 2) : 0);
+}
 
 /** Count points in pointy-top hexagons of radius SIZE_PX / 2 at zoom z. Points far outside the box are skipped. */
-export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, number, number, number], sizePx = SIZE_PX): { hexes: Hex[]; max: number; inView: number } {
+export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, number, number, number], sizePx = SIZE_PX,
+  value?: HexValue): { hexes: Hex[]; max: number; inView: number; withValue: number } {
   const r = sizePx / 2;
   const w = Math.sqrt(3) * r, h = 1.5 * r;
-  const bins = new Map<string, { i: number; j: number; n: number }>();
-  let inView = 0;
+  const bins = new Map<string, { i: number; j: number; n: number; s: number; mx: number; c: number }>();
+  let inView = 0, withValue = 0;
   for (const f of features) {
     const g = f.geometry;
     if (!g || g.type !== "Point") continue;
@@ -56,13 +73,21 @@ export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, nu
     }
     i = bi; j = bj;
     const k = `${i},${j}`;
-    const b = bins.get(k);
-    if (b) b.n++;
-    else bins.set(k, { i, j, n: 1 });
+    let b = bins.get(k);
+    if (!b) { b = { i, j, n: 0, s: 0, mx: -Infinity, c: 0 }; bins.set(k, b); }
+    b.n++;
+    if (value) {
+      const raw = (f.properties ?? {})[value.prop];
+      const v = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+      if (Number.isFinite(v)) { b.s += v; b.mx = Math.max(b.mx, v); b.c++; withValue++; }
+    }
   }
   let max = 0;
   const hexes: Hex[] = [];
-  for (const { i, j, n } of bins.values()) {
+  for (const { i, j, n: count, s, mx, c } of bins.values()) {
+    // by figure: hexagons whose dots have no figure are left out (rather than drawn as 0)
+    const n = !value ? count : !c ? NaN : value.how === "max" ? mx : value.how === "mean" ? s / c : s;
+    if (!Number.isFinite(n)) continue;
     max = Math.max(max, n);
     const cx = i * w + (j & 1 ? w / 2 : 0), cy = j * h;
     const ring: [number, number][] = [];
@@ -70,7 +95,8 @@ export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, nu
       const t = (Math.PI / 3) * (a % 6) + Math.PI / 6;
       ring.push(unproject(cx + r * Math.cos(t), cy + r * Math.sin(t), z));
     }
-    hexes.push({ type: "Feature", properties: { n, label: n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n) }, geometry: { type: "Polygon", coordinates: [ring] } });
+    const label = value ? shortNumber(n, value.decimals ?? 0) : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n);
+    hexes.push({ type: "Feature", properties: { n, count, label }, geometry: { type: "Polygon", coordinates: [ring] } });
   }
-  return { hexes, max, inView };
+  return { hexes, max, inView, withValue };
 }
