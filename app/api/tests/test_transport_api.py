@@ -87,6 +87,22 @@ def test_geo_by_window_and_zoom(client):
     assert client.get("/api/v1/geo/nonsense").status_code == 404
 
 
+def test_simplified_lines_kept_between_moves(client, monkeypatch):
+    """A second move at the same zoom step reuses the simplified lines instead of simplifying them again."""
+    from worldmodel_api import transport
+
+    transport._SHAPES.clear()
+    calls = []
+    real = transport.simplified
+    monkeypatch.setattr(transport, "simplified", lambda g, t: calls.append(t) or real(g, t))
+    box = {"west": 170, "south": -45, "east": 180, "north": -30}
+    one = client.get("/api/v1/geo/rivers", params={**box, "zoom": 3.1}).json()
+    first = len(calls)
+    assert first >= 1
+    two = client.get("/api/v1/geo/rivers", params={**box, "west": 171, "zoom": 3.3}).json()
+    assert len(calls) == first and one["features"] == two["features"]
+
+
 def test_time_zones_whole_and_simplified(client):
     far = client.get("/api/v1/geo/timezones", params={"west": 100, "south": -60, "east": 200, "north": 10, "zoom": 2.4}).json()
     nz = far["features"][0]

@@ -9,6 +9,7 @@ term.<glossary id>. A claim is stored once under its main key and may list more 
 from __future__ import annotations
 
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -20,8 +21,17 @@ SAYS = ("supports", "mixed", "against")
 KEY = re.compile(r"^[a-z_]+(\.[A-Za-z0-9_\-/]+)+$")
 
 
-@lru_cache(maxsize=1)
+_read_lock = threading.Lock()
+
+
 def _data() -> dict:
+    """The catalogue, read once: several first asks at once wait for one read instead of each parsing it."""
+    with _read_lock:
+        return _read()
+
+
+@lru_cache(maxsize=1)
+def _read() -> dict:
     return yaml.safe_load(FILE.read_text(encoding="utf-8")) or {}
 
 
