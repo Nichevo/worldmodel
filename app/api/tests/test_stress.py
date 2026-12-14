@@ -129,7 +129,7 @@ def test_endpoints_on_the_sample_warehouse(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
     monkeypatch.setattr(stress, "_saved_path", lambda: tmp_path / "daily.json")
     core.warehouse = Warehouse(str(SAMPLE))
-    stress.STRESS.cache = stress.STRESS.past_cache = None
+    stress.STRESS.clear()
     c = TestClient(main.app)
     w = c.get("/api/v1/stress", params={"ahead": "true"}).json()
     assert w["parts"] and w["groups"] and all("ahead" in r for r in w["countries"])
@@ -143,3 +143,45 @@ def test_endpoints_on_the_sample_warehouse(tmp_path, monkeypatch):
     t = c.get("/api/v1/outlook/trouble").json()
     assert "fighting_start" in t["kinds"] and "protest_wave" in t["about"]
     assert (tmp_path / "daily.json").exists()
+
+
+def test_stress_worked_out_once_and_old_answer_kept_while_new_build_made(monkeypatch):
+    """Many visits at once after a new build start one piece of work, and the last build's answer is given meanwhile."""
+    import threading
+    import time as _t
+
+    from worldmodel_api import busy
+
+    s = stress.Stress()
+    monkeypatch.setattr(stress, "_settings", lambda: {})
+    made: list[str] = []
+    gate = threading.Event()
+
+    def slow(rows, st, _b=[0]):
+        made.append("x")
+        gate.wait(5)
+        return {"n": len(made)}
+
+    monkeypatch.setattr(s, "_make", slow)
+    out: list = []
+
+    def visit():
+        try:
+            out.append(s.kept.get(("b1", "all", True, 0), lambda: s._make(None, {}), wait=0.2))
+        except busy.StillWorking:
+            out.append("working")
+
+    ts = [threading.Thread(target=visit) for _ in range(5)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert out == ["working"] * 5 and len(made) == 1  # one piece of work, visits told to ask again
+    gate.set()
+    for _ in range(50):
+        if not s.kept.working():
+            break
+        _t.sleep(0.05)
+    assert s.kept.get(("b1", "all", True, 0), lambda: s._make(None, {})) == {"n": 1}
+    gate.clear()
+    # a new build: the old answer at once while the new one is made
+    assert s.kept.get(("b2", "all", True, 0), lambda: s._make(None, {}), wait=0.2) == {"n": 1}
+    gate.set()
