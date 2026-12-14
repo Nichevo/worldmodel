@@ -324,8 +324,8 @@ export function BriefComingUp() {
 export function BriefMostRead() {
   const [d, setD] = useState<import("@/lib/outlook").AttentionTop | null>(null);
   useEffect(() => { outlookApi.attentionTop().then(setD).catch(() => setD(null)); }, []);
-  const jumps = d?.key.filter((k) => (k.ratio ?? 0) >= 1.5) ?? [];
-  if (!d || (!d.countries.length && !jumps.length)) return null;
+  const jumps = d?.key?.filter((k) => (k.ratio ?? 0) >= 1.5) ?? [];
+  if (!d || (!d.countries?.length && !jumps.length)) return null;
   return (
     <div className="brief-keys">
       <h3 className="brief-group-head">Most read on Wikipedia{d.day ? `, ${d.day}` : ""}</h3>

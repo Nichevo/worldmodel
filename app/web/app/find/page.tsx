@@ -172,7 +172,7 @@ function FindPage() {
           <ul className="small">
             {status.wishes.map((w) => (
               <li key={w.id}>{w.url ? <a href={w.url} target="_blank" rel="noreferrer">{w.title}</a> : w.title}
-                {w.publisher ? ` · ${w.publisher}` : ""}{w.countries.length ? ` · ${w.countries.join(", ")}` : ""}{w.formats.length ? ` · ${w.formats.join(" ")}` : ""}
+                {w.publisher ? ` · ${w.publisher}` : ""}{w.countries?.length ? ` · ${w.countries.join(", ")}` : ""}{w.formats.length ? ` · ${w.formats.join(" ")}` : ""}
                 {" "}<button className="link small" onClick={() => api.findUnwish(w.id).then((r) => setStatus({ ...status, wishes: r.items }))}>Remove</button></li>
             ))}
           </ul>
@@ -245,7 +245,7 @@ function Result({ d, wished, wish, maxMb, onSaved }: { d: FoundDataset; wished: 
       {like && (like.length === 0 ? <p className="small muted">Nothing similar found.</p> : (
         <ul className="small">{like.filter((x) => x.id !== d.id).slice(0, 8).map((x) => (
           <li key={x.id}>{x.url ? <a href={x.url} target="_blank" rel="noreferrer">{x.title}</a> : x.title}{x.publisher ? ` · ${x.publisher}` : ""}
-            {x.countries.length ? ` · ${x.countries.map((c) => c.name).join(", ")}` : ""}</li>))}</ul>
+            {x.countries?.length ? ` · ${x.countries.map((c) => c.name).join(", ")}` : ""}</li>))}</ul>
       ))}
     </div>
   );

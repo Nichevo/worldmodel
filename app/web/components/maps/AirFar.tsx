@@ -166,7 +166,7 @@ export default function AirFarView() {
           <TimeMap data={d} />
         </div>
       ) : null}
-      {d && d.countries.length ? (
+      {d && d.countries?.length ? (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Quickest to each country</h3>
           <input placeholder="Filter countries" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ marginBottom: 6 }} />

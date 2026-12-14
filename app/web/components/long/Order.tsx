@@ -132,7 +132,7 @@ export function Factors({ o }: { o: LongOverview }) {
       {!lines.length ? <p className="muted">{d && !d.years.length ? "No long-run figures loaded yet (run .\\refresh.bat)." : pick === "competitiveness" ? f?.how : "Working it out…"}</p>
         : <EChart option={option} height={340} label="Each country's share of the group on the chosen factor" onReady={onReady} />}
       {zoom.tools}
-      <p className="caption">{d?.note} Each factor is a country&apos;s share of the total among {d?.countries.length ?? 10} countries
+      <p className="caption">{d?.note} Each factor is a country&apos;s share of the total among {d?.countries?.length ?? 10} countries
         (the Netherlands, Britain, the US, China, Spain, France, Germany, Japan, Russia and India), so the lines add up to 100%.
         {pick === "index" ? " The index averages the factors a country has figures for that year (at least three)."
           : ` How: ${f?.how ?? ""}`} Between known years values are drawn straight. </p>
