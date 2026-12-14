@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from datetime import timedelta
 from typing import Callable
 
@@ -163,17 +164,42 @@ def simplified(geom: dict, tol: float) -> dict:
         return geom
 
 
-_ZONES: dict[tuple, dict] = {}
+# Simplified shapes kept, by layer, feature and zoom step. Before, every map move simplified every line in
+# view again (shapely, one feature at a time), a dozen moves at once, and that took the whole API's CPU.
+_SHAPES: OrderedDict[tuple, dict] = OrderedDict()
+_SHAPES_MAX = 60_000
+_shapes_lock = threading.Lock()
+# At most two windows of simplified lines are worked out at once; the rest wait their turn rather than
+# fight the others (and every other request) for Python's one interpreter lock.
+_simplifying = threading.BoundedSemaphore(2)
+
+
+def _kept_shape(layer: str, fid: str, text: str, tol: float) -> dict:
+    """A feature simplified for a zoom step, kept (most recently used kept, up to _SHAPES_MAX)."""
+    if not tol:
+        return json.loads(text)
+    key = (layer, fid, tol, len(text))
+    with _shapes_lock:
+        got = _SHAPES.get(key)
+        if got is not None:
+            _SHAPES.move_to_end(key)
+            return got
+    got = simplified(json.loads(text), tol)
+    with _shapes_lock:
+        _SHAPES[key] = got
+        while len(_SHAPES) > _SHAPES_MAX:
+            _SHAPES.popitem(last=False)
+    return got
 
 
 def _zone_shape(fid: str, text: str, tol: float) -> dict:
-    """A time zone simplified for a zoom step, kept (about 300 zones and six steps)."""
-    key = (fid, tol, len(text), hash(text))
-    if key not in _ZONES:
-        if len(_ZONES) > 4000:
-            _ZONES.clear()
-        _ZONES[key] = simplified(json.loads(text), tol)
-    return _ZONES[key]
+    """A time zone simplified for a zoom step, kept."""
+    return _kept_shape("timezones", fid, text, tol)
+
+
+def _step_tol(zoom: float) -> float:
+    """About a pixel at the whole zoom step below (so a step's shapes can be kept and reused)."""
+    return 360 / (512 * 2 ** int(zoom))
 
 
 def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, zoom: float = 2,
@@ -201,9 +227,15 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
                 WHERE layer_id = ? AND ({where}) AND north >= ? AND south <= ? AND coalesce(rank, 1) <= ?{extra}
                 ORDER BY {order} LIMIT {int(limit)}""", params)
     # Lines simplified to about a pixel when zoomed out (stored at about 1 km)
-    tol = 360 / (512 * 2 ** zoom) if layer in SIMPLIFY and zoom < 5.5 else 0
-    if layer == "timezones" and tol:  # whole zones every time the map moves: by whole zoom steps, kept
-        tol = 360 / (512 * 2 ** int(zoom))
+    # (by whole zoom steps, so the simplified shapes are kept and reused as the map moves)
+    tol = _step_tol(zoom) if layer in SIMPLIFY and zoom < 5.5 else 0
+    if tol:
+        with _simplifying:
+            return _geo_feats(q, layer, got, tol)
+    return _geo_feats(q, layer, got, tol)
+
+
+def _geo_feats(q: Q, layer: str, got: list[dict], tol: float) -> dict:
     feats = []
     for r in got:
         props = json.loads(r["props"] or "{}")
@@ -215,7 +247,7 @@ def geo(q: Q, layer: str, west: float, south: float, east: float, north: float, 
             props = {k: props.get(k) for k in ("tz", "sea")}
         elif layer == "urban_centres":
             props = {k: props.get(k) for k in ("people", "growth", "now", "first", "lat", "lon")}
-        geom = _zone_shape(r["feature_id"], r["geojson"], tol) if layer == "timezones" else simplified(json.loads(r["geojson"]), tol)
+        geom = _kept_shape(layer, r["feature_id"], r["geojson"], tol)
         label = props.pop("label", None) if layer.startswith("ne_") else None
         base = {"id": r["feature_id"], "name": r["name"], "rank": r["rank"], "layer": layer, "countries": r["countries"] or "", **props}
         feats.append({"type": "Feature", "geometry": geom, "properties": base})
