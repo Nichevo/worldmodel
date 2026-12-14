@@ -60,7 +60,7 @@ _dark: dict[tuple, tuple[float, dict]] = {}
 _dark_lock = threading.Lock()
 
 
-MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet", "lights", "crop", "mine")
+MARK_KINDS = ("radar", "dark", "slick", "event", "built", "gone", "bare", "field", "region", "official", "heat", "meet", "lights", "crop", "mine", "zone")
 
 
 @api.get("/watch/marks")

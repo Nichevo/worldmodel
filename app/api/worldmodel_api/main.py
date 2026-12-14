@@ -152,6 +152,12 @@ async def lifespan(_app: FastAPI):
         minewatch.start(local.load_settings, rows)
     except Exception:  # noqa: BLE001 - the Satellite page says what is wrong
         pass
+    try:  # my zones: each zone checked from satellite pictures on its own timetable (Settings > Satellite)
+        from worldmodel_api import zonewatch
+
+        zonewatch.start(local.load_settings, rows)
+    except Exception:  # noqa: BLE001 - the My zones tab says what is wrong
+        pass
     try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Satellite)
         from worldmodel_api import regionwatch
 

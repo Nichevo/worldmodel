@@ -8,6 +8,7 @@ rem the scheduled run (--nightly) or when WM_NO_PAUSE is set.
 cd /d "%~dp0"
 set "WM_REFRESH_HOLD=1"
 for %%a in (%*) do if /i "%%~a"=="--nightly" set "WM_REFRESH_HOLD="
+for %%a in (%*) do if /i "%%~a"=="--due" set "WM_REFRESH_HOLD="
 if defined WM_NO_PAUSE set "WM_REFRESH_HOLD="
 call "%~dp0scripts\find-conda.bat" || goto :nosetup
 call "%CONDA_BAT%" activate worldmodel || goto :nosetup

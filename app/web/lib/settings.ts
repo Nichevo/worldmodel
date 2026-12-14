@@ -228,6 +228,11 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_mines: true,
   worth_a_look_count: 5,
   sat_places: {},
+  zones_on: true,
+  zones_full_km: 50,
+  zones_radar: true,
+  timetables_on: true,
+  timetables_hidden: true,
   watch_forest_alerts: true,
   renewables_fetch: true,
   flaring_fetch: true,
@@ -539,4 +544,12 @@ export async function saveSettings(patch: Partial<Settings>): Promise<Settings> 
   // Quick clicks send several saves: only the last answer is shown, so an earlier one can't undo a later click.
   if (n === saves) set({ ...DEFAULT_SETTINGS, ...r.settings });
   return r.settings;
+}
+
+// Load the settings again from the API (after the API changed one itself, such as sat_places when a zone is added).
+export async function refreshSettings(): Promise<Settings> {
+  const r = await api.settings();
+  viewOnly = !!r.view_only;
+  set({ ...DEFAULT_SETTINGS, ...r.settings });
+  return current;
 }

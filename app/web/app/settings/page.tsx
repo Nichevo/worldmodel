@@ -5,6 +5,7 @@ import { KINDS, kindVar } from "@/lib/events";
 import { Fragment, useEffect, useState } from "react";
 import { api, TYPE_TEXT, type AIStatus, type Expiring, type MeasureType, type Settings, type Storage, type Upkeep } from "@/lib/api";
 import { useJob } from "@/components/Upkeep";
+import Timetables from "@/components/TimetablesCard";
 import { DEFAULT_SETTINGS, saveSettings, useSettings, useViewOnly } from "@/lib/settings";
 import { visionModels, type VisionModels } from "@/lib/spotting";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
@@ -1364,6 +1365,12 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         note="Each field reads about 200 pictures the first time (a few minutes), then only new ones." save={(v) => save({ watch_fields_max: v })} />
       <NumberField k="watch_fields_days" label="Read fields again every" unit="days" value={s.watch_fields_days} min={1} max={60} step={1}
         note="Sentinel-2 passes every 2 to 5 days; reading more often finds nothing new." save={(v) => save({ watch_fields_days: v })} />
+      <Toggle k="zones_on" label="My zones" hint="Zones you draw (Satellite > My zones) are checked on their own timetables from the clearest new Sentinel-2 picture (Planetary Computer, no key), while the app runs and from the hourly refresh task; each check keeps its pictures and a report in var\\zones. Off: zones are only checked when you press Check now."
+        on={s.zones_on} set={(v) => save({ zones_on: v })} />
+      <NumberField k="zones_full_km" label="Full detail for zones up to" unit="km across" value={s.zones_full_km} min={5} max={300} step={5}
+        note="Zones up to this wide keep 10 m pictures (a 50 km zone is about 1 MB a check). Wider zones keep coarser pictures so each check stays small." save={(v) => save({ zones_full_km: v })} />
+      <Toggle k="zones_radar" label="Radar when cloudy" hint="After three cloudy checks in a row, a zone also keeps a Sentinel-1 radar picture, which sees through cloud. Off: cloudy checks keep nothing new."
+        on={s.zones_radar} set={(v) => save({ zones_radar: v })} />
       <NumberField k="worth_a_look_count" label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}
         note="The best few new finds from every watch, at most two from one watch. 0 switches the card off. How loud each watch is follows your checks (Satellite > Farming regions and checks)." save={(v) => save({ worth_a_look_count: v })} />
       <Toggle k="watch_regions" label="Region signals" hint="12 sample fields in each of 8 NZ farming regions and 4 overseas, read once a week from Sentinel-2 (Planetary Computer), rolled into one greener or browner than usual line per region and checked against rain and soil moisture (Open-Meteo, no key). The first reading takes several hours in the background. Off: nothing is read and the Regions tab is empty."
@@ -1539,6 +1546,7 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
         hint="On: Windows wakes a sleeping PC for the scheduled refresh (it does not turn on a PC that is shut down). Off: a night the PC is asleep, the refresh runs when it next wakes."
         on={s.schedule_wake} set={(v) => schedule({ wake: v })} />
       {note && <p className="small muted">{note}</p>}
+      <Timetables s={s} save={save} remake={() => schedule({})} />
       <Toggle k="refresh_note" label="Note on last night's refresh"
         hint="The Briefing opens with what the scheduled refresh brought in, what failed and when the new build went live, until you close it. Off: see Data status instead."
         on={s.refresh_note} set={(v) => save({ refresh_note: v })} />
