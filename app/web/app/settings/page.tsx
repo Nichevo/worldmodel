@@ -1514,8 +1514,14 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
         hint="A refresh that brought in nothing new leaves the warehouse as it is instead of building it again, and a build reuses the slow steps whose inputs are the same as last time (the hospital merge, each map layer's dots by country, port pressure). Off: every refresh rebuilds everything from scratch, which takes longer but nothing else changes. Run worldmodel-data build --force to rebuild once."
         on={s.build_reuse} set={(v) => save({ build_reuse: v })} />
       <Toggle k="warm_after_build" label="Warm slow pages after a build"
-        hint="A minute after a new build appears, the app works out the answers behind its slowest pages (Briefing, Discover, Scorecard, Coming up, Port watch, City stress, Connections, Sectors, the economy grid) so they open at once. Off: each is worked out the first time you open it after a build, which can take several seconds."
+        hint="A minute after a new build appears (and once a day), the app works out the answers behind its slowest pages (Briefing, Discover, Scorecard, Coming up, Port watch, City stress, Connections, Sectors, the economy grid, and with the next setting on, Stress now's Past view, Trouble ahead's Past view, Pressures, Climate, Long history, map layer Details and more) so they open at once. Off: each is worked out the first time you open it after a build, which can take several seconds to minutes."
         on={s.warm_after_build} set={(v) => save({ warm_after_build: v })} />
+      <Toggle k="prebuilt_keep" label="Keep slow answers on disk"
+        hint="Answers that only change with a new build (Stress now's Past view, Trouble ahead's Past view, the pressures, Sectors, Climate, Cities, Long history, map layer Details and more) are saved in var\prebuilt for this build and the one before (a few tens of MB), so after a restart they open in a moment. Off: they are kept in memory only, so after each restart or refresh the first visit to each works it out again, which can take seconds to minutes."
+        on={s.prebuilt_keep} set={(v) => save({ prebuilt_keep: v })} />
+      <Toggle k="prebuilt_stale" label="Show the last copy while a new one is made"
+        hint="Just after a refresh, a kept page whose new copy is not ready yet opens at once with the copy from the build before, under a note saying it is the past copy and when it was made; the new copy is made in the background and Reload shows it. Off: the page waits for the new copy, which can take seconds to minutes."
+        on={s.prebuilt_stale} set={(v) => save({ prebuilt_stale: v })} />
       <h3>Scheduled refresh</h3>
       <Toggle k="schedule_on" label="Refresh by itself"
         hint={u?.schedule.available === false ? "Only on Windows: a Windows scheduled task runs refresh.bat." :

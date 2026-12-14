@@ -84,7 +84,8 @@ def panels(q: Q, version: str) -> dict:
                 log.info("trouble panel %s: %s", name, exc)
                 out[name] = None
         return out
-    return _kept(("panels", version), work)
+    from worldmodel_api import prebuilt
+    return _kept(("panels", version), lambda: prebuilt.kept("trouble_panels", prebuilt.build_now(), work))
 
 
 def _fx(q: Q) -> dict[str, dict[int, float]]:

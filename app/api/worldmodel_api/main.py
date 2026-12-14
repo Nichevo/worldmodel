@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from worldmodel_contract import local
-from worldmodel_api import __version__, busy, core, speed, spotting, tiles, wiki
+from worldmodel_api import __version__, busy, core, prebuilt, speed, spotting, tiles, wiki
 from worldmodel_api import public as public_api
 from worldmodel_api.core import api, rows, split  # noqa: F401 - also used as main.rows by tools and tests
 from worldmodel_api.routes import AREAS
@@ -236,6 +236,9 @@ class _ViewOnly:
 
 
 app.add_middleware(_ViewOnly)
+
+# Slow pages that only change with a build answered from their kept copy (prebuilt.py).
+app.add_middleware(prebuilt.Middleware)
 
 # Every call timed for the Speed page (speed.py), outermost but for CORS, so its time includes the others.
 app.add_middleware(speed.Stopwatch)

@@ -603,7 +603,10 @@ class Stress:
             if self.past_cache and self.past_cache[0] == key:
                 return self.past_cache[1]
         names = {e.entity_id: e.short_name or e.name for e in catalogue.entities().values() if e.type == "country"}
-        got = past(rows, _panel(rows), names=names, original=st.get("stress_parts", "all") == "original")
+        from worldmodel_api import prebuilt  # kept on disk for the build, so a restart reads it back
+
+        got = prebuilt.kept(f"stress_past:{key.split(':', 1)[1]}:{date.today():%Y-%m}", build,
+                            lambda: past(rows, _panel(rows), names=names, original=st.get("stress_parts", "all") == "original"))
         with self.lock:
             self.past_cache = (key, got)
         return got

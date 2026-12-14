@@ -146,7 +146,8 @@ def panel(q: Q, build: str = "") -> dict:
     with _lock:
         if build and build in _cache:
             return _cache[build]
-    got = _make(q)
+    from worldmodel_api import prebuilt
+    got = prebuilt.kept("pressures_panel", build, lambda: _make(q))  # read back from disk after a restart
     with _lock:
         if build:
             _cache.clear()
