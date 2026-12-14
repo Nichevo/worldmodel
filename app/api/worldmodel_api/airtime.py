@@ -31,8 +31,22 @@ def leg_hours(a: dict, b: dict) -> float:
     return km(a["lat"], a["lon"], b["lat"], b["lon"]) / CRUISE_KMH + LEG_EXTRA_H
 
 
+_last_graph: tuple | None = None
+
+
 def graph(pairs: dict, aps: dict, min_flights: int = MIN_FLIGHTS) -> dict[str, list[tuple[str, float]]]:
-    """{airport: [(next airport, hours)]} from routes flown (both ways)."""
+    """{airport: [(next airport, hours)]} from routes flown (both ways). The last one is kept while the same
+    routes (flightlists.merged keeps them until a day's file changes) and airports are asked for again."""
+    global _last_graph
+    hit = _last_graph
+    if hit is not None and hit[0] is pairs and hit[1] is aps and hit[2] == min_flights:
+        return hit[3]
+    g = _graph(pairs, aps, min_flights)
+    _last_graph = (pairs, aps, min_flights, g)
+    return g
+
+
+def _graph(pairs: dict, aps: dict, min_flights: int) -> dict[str, list[tuple[str, float]]]:
     g: dict[str, list[tuple[str, float]]] = {}
     for k, v in pairs.items():
         if (v.get("n") or 0) < min_flights or "|" not in k:

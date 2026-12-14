@@ -385,3 +385,26 @@ def test_airport_day_lists_each_flight(monkeypatch):
     assert [(f["kind"], f["callsign"], f["other"], f["intl"]) for f in got["flights"]] == [
         ("departure", "ANZ103", "YSSY", True), ("arrival", "ANZ401", "NZWN", False)]
     assert got["flights"][0]["time"] == ts(d, 8) and got["flights"][1]["time"] == ts(d, 9)  # landing time
+
+
+def test_long_flag_and_routes_kept_until_a_day_changes(tmp_path, monkeypatch):
+    """has_long and merged read each day's routes file once per version of it (megabytes a day), not at every ask."""
+    import json as _json
+
+    from worldmodel_api import flightlists as F
+
+    monkeypatch.setattr(F, "root", lambda: tmp_path)
+    (tmp_path / "routes").mkdir(exist_ok=True)
+    p = tmp_path / "routes" / "2026-12-01.json"
+    p.write_text(_json.dumps({"pairs": {"NZAA|NZWN": {"n": 3}}, "airports": {}, "flights": 3, "long": False}))
+    reads = []
+    real = F._read
+    monkeypatch.setattr(F, "_read", lambda path, d: reads.append(path) or real(path, d))
+    assert F.has_long("2026-12-01") is False and F.has_long("2026-12-01") is False and len(reads) == 1
+    a = F.merged(["2026-12-01"], counts_only=True)
+    assert F.merged(["2026-12-01"], counts_only=True) is a and len(reads) == 2
+    p.write_text(_json.dumps({"pairs": {"NZAA|NZWN": {"n": 4}}, "airports": {}, "flights": 4, "long": True}))
+    import os as _os
+    _os.utime(p, ns=(p.stat().st_mtime_ns + 10**9, p.stat().st_mtime_ns + 10**9))
+    assert F.has_long("2026-12-01") is True and F.merged(["2026-12-01"], counts_only=True)["pairs"]["NZAA|NZWN"]["n"] == 4
+    assert F.great_circle((174.8, -36.8), (-118.4, 33.9)) == F.great_circle((174.8, -36.8), (-118.4, 33.9))

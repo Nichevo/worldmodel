@@ -65,7 +65,14 @@ def _client(timeout: float = 30) -> httpx.Client:
 # ----------------------------------------------------------------------------- Ollama
 def ollama_url(settings: dict | None = None) -> str:
     s = settings or userdata.settings()
-    return (s.get("ollama_url") or os.environ.get("OLLAMA_BASE_URL") or "http://localhost:11434").rstrip("/").removesuffix("/v1")
+    return direct((s.get("ollama_url") or os.environ.get("OLLAMA_BASE_URL") or "http://localhost:11434").rstrip("/").removesuffix("/v1"))
+
+
+def direct(url: str) -> str:
+    """"localhost" as 127.0.0.1. On Windows, Python tries localhost's IPv6 address first and a refused
+    connection there takes about 2 seconds before it falls back to IPv4, where Ollama and SearXNG listen,
+    so every ask to them (AI status: two, the picture models: one) lost 2 seconds."""
+    return re.sub(r"^(https?://)localhost(?=[:/]|$)", r"\g<1>127.0.0.1", url, flags=re.IGNORECASE)
 
 
 def models(settings: dict | None = None) -> list[dict]:
@@ -171,7 +178,7 @@ def web_search(query: str, settings: dict) -> list[dict]:
         return [{"title": _plain(i.get("title")), "url": i.get("url"), "snippet": _plain(i.get("description"))}
                 for i in items[:n] if i.get("url")]
     with _client(20) as c:
-        r = c.get(f"{settings['searxng_url']}/search", params={"q": query, "format": "json"})
+        r = c.get(f"{direct(settings['searxng_url'])}/search", params={"q": query, "format": "json"})
         if r.status_code == 403:
             raise SearchLimit("SearXNG refused JSON answers: add 'json' under search: formats: in its settings.yml.")
         r.raise_for_status()

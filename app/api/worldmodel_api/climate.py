@@ -229,6 +229,18 @@ def storms(q: Q) -> dict:
             "total": len(feats)}
 
 
+FAIL_WAIT = 300  # seconds before a source that just failed is asked again
+
+
+def _live_failed(why: str) -> dict:
+    """GDACS's last answer (marked as such) when it fails, else the error."""
+    last = _live["data"]
+    msg = f"GDACS did not answer ({why}); the map shows stored data only."
+    if last is not None:
+        return {**last, "error": msg.replace("stored data only", f"what it listed at {last.get('fetched')}")}
+    return {"error": msg, "rows": []}
+
+
 def live(enabled: bool) -> dict:
     """What GDACS lists as happening now (cyclones, floods, droughts, fires, quakes), kept 15 minutes."""
     if not enabled:
@@ -236,13 +248,18 @@ def live(enabled: bool) -> dict:
     with _lock:
         if _live["data"] is not None and time.time() - _live["at"] < 900:
             return _live["data"]
+        failed = _live.get("failed")
+        if failed and time.time() - failed[0] < FAIL_WAIT:  # GDACS failed a moment ago: not asked again at every visit
+            return _live_failed(failed[1])
     import httpx
     try:
         r = httpx.get(LIVE_URL, timeout=httpx.Timeout(20, connect=5), follow_redirects=True)
         r.raise_for_status()
         feats = r.json().get("features", [])
     except Exception as exc:  # noqa: BLE001 - the page says why
-        return {"error": f"GDACS did not answer ({type(exc).__name__}); the map shows stored data only.", "rows": []}
+        with _lock:
+            _live["failed"] = (time.time(), type(exc).__name__)
+        return _live_failed(type(exc).__name__)
     rows = []
     for f in feats:
         p, g = f.get("properties") or {}, f.get("geometry") or {}
@@ -266,9 +283,14 @@ def active_storms(enabled: bool, fetch: Callable[[], str] | None = None) -> dict
     with _lock:
         if _active["data"] is not None and time.time() - _active["at"] < 3600:
             return _active["data"]
+        failed = _active.get("failed")
+        if failed and fetch is None and time.time() - failed[0] < FAIL_WAIT:
+            return {**empty, "note": f"NOAA did not answer ({failed[1]}); try again later."}
     try:
         text = fetch() if fetch else _get_text(ACTIVE_URL)
     except Exception as exc:  # noqa: BLE001 - the map says why
+        with _lock:
+            _active["failed"] = (time.time(), type(exc).__name__)
         return {**empty, "note": f"NOAA did not answer ({type(exc).__name__}); try again later."}
     out = {"type": "FeatureCollection", "features": active_features(text, time.time()), "fetched": time.strftime("%Y-%m-%d %H:%M")}
     with _lock:

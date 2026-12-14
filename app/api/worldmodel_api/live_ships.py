@@ -669,15 +669,21 @@ class Ships:
             rows = [r for r in rows if r["group"] == group]
         if flag_code:
             rows = [r for r in rows if r["flag_code"] == flag_code.upper()]
-        if schedule_fn is not None:  # cargo ships: on time, slipping, late (schedules.py), kept with the rows
-            for r in rows:
+        def with_schedule(some: list[dict]) -> list[dict]:
+            """Cargo ships' on-time state (schedules.py), kept with the rows. Slow (a schedule look-up per
+            ship), so only for the rows shown, unless the on-time filter needs every row's."""
+            if schedule_fn is None:
+                return some
+            for r in some:
                 if r["group"] == "cargo" and r["id"] not in scheduled:
                     st = schedule_fn(r["id"]) or {}
                     scheduled[r["id"]] = {"on_time": st.get("state"), "late_h": st.get("late_h"), "eta_moved_h": st.get("moved_h"),
                                           "estimate_at": (st.get("estimate") or {}).get("at")}
-            rows = [{**r, **scheduled[r["id"]]} if r["id"] in scheduled else r for r in rows]
+            return [{**r, **scheduled[r["id"]]} if r["id"] in scheduled else r for r in some]
+
         if ontime:
-            rows = [r for r in rows if r.get("on_time") == ontime or (ontime == "any" and r.get("on_time") not in (None, "none"))]
+            rows = [r for r in with_schedule(rows)
+                    if r.get("on_time") == ontime or (ontime == "any" and r.get("on_time") not in (None, "none"))]
         groups: dict[str, int] = {}
         for r in rows:
             groups[r["group"]] = groups.get(r["group"], 0) + 1
@@ -686,8 +692,9 @@ class Ships:
         if key not in ("last_seen", "first_seen", "name", "length_m", "speed_kn", "flag", "type", "destination"):
             key = "last_seen"
         num = key in ("last_seen", "first_seen", "length_m", "speed_kn")
-        rows.sort(key=lambda r: (r.get(key) is None, (-(r.get(key) or 0)) if num and desc else str(r.get(key) or "").lower() if not num else (r.get(key) or 0)))
-        return {"rows": [dict(r) for r in rows[offset:offset + limit]], "total": len(rows), "groups": groups, "collecting": self.collecting(),
+        rows = sorted(rows, key=lambda r: (r.get(key) is None, (-(r.get(key) or 0)) if num and desc else str(r.get(key) or "").lower() if not num else (r.get(key) or 0)))
+        page = rows[offset:offset + limit] if ontime else with_schedule(rows[offset:offset + limit])
+        return {"rows": [dict(r) for r in page], "total": len(rows), "groups": groups, "collecting": self.collecting(),
                 "countries": {"from": sorted(from_counts.items(), key=lambda kv: (-kv[1], kv[0])),
                               "to": sorted(to_counts.items(), key=lambda kv: (-kv[1], kv[0]))}}
 
