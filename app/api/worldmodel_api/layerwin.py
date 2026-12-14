@@ -54,39 +54,72 @@ def _num(v) -> float:
     return x if np.isfinite(x) else 0.0
 
 
+_building: dict[tuple[str, str], threading.Lock] = {}
+
+
 def load(q: Rows, build: str, layer_id: str) -> dict | None:
-    """{lon, lat, text, total} for one layer, biggest first; read once per build."""
+    """{lon, lat, date, text, total} for one layer, biggest first; read once per build.
+
+    Only one request reads a layer: reading every earthquake (30 MB) takes seconds, and before, each map
+    move asked again while the first read was still going, so a dozen copies fought for the CPU and the
+    whole API slowed to a crawl. The others wait for that one read and use its answer.
+    """
     key = (build, layer_id)
     with _lock:
         if key in _kept:
             _kept.move_to_end(key)
             return _kept[key]
+        one = _building.setdefault(key, threading.Lock())
+    with one:
+        with _lock:
+            if key in _kept:
+                _kept.move_to_end(key)
+                return _kept[key]
+        try:
+            d = _read(q, layer_id)
+        finally:
+            with _lock:
+                _building.pop(key, None)
+        if d is None:
+            return None
+        with _lock:
+            _kept[key] = d
+            _kept.move_to_end(key)
+            while len(_kept) > KEEP:
+                _kept.popitem(last=False)
+        return d
+
+
+def _read(q: Rows, layer_id: str) -> dict | None:
     got = q("SELECT geojson FROM layers WHERE layer_id = ?", [layer_id])
     if not got:
         return None
     feats = json.loads(got[0]["geojson"] or "{}").get("features") or []
     size = BY_ID[layer_id].size.prop if layer_id in BY_ID and BY_ID[layer_id].size else None
-    pts, sizes, text = [], [], []
+    pts, sizes, dates, text = [], [], [], []
+    dumps = json.JSONEncoder(separators=(",", ":"), ensure_ascii=False).encode
     for f in feats:
         p = _point(f)
         if p is None:
             continue
+        props = f.get("properties") or {}
         pts.append(p)
-        sizes.append(_num((f.get("properties") or {}).get(size)) if size else 0.0)
-        text.append(json.dumps(f, separators=(",", ":"), ensure_ascii=False))
+        sizes.append(_num(props.get(size)) if size else 0.0)
+        dates.append(str(props.get("date") or ""))
+        text.append(dumps(f))
     order = np.argsort(-np.asarray(sizes, dtype=float), kind="stable") if pts else np.zeros(0, dtype=int)
     arr = np.asarray(pts, dtype=float).reshape(-1, 2)[order]
-    d = {"lon": arr[:, 0].copy(), "lat": arr[:, 1].copy(), "text": [text[i] for i in order], "total": len(text), "size": size}
-    with _lock:
-        _kept[key] = d
-        _kept.move_to_end(key)
-        while len(_kept) > KEEP:
-            _kept.popitem(last=False)
-    return d
+    date = np.asarray(dates, dtype=str)[order] if dates else np.zeros(0, dtype=str)
+    return {"lon": arr[:, 0].copy(), "lat": arr[:, 1].copy(), "date": date, "dated": bool(any(dates)),
+            "text": [text[i] for i in order], "total": len(text), "size": size}
 
 
-def window(d: dict, west: float, south: float, east: float, north: float, cap: int = CAP) -> str:
-    """The layer's dots in the window as GeoJSON text: biggest first, at most cap, with how many were left out."""
+def window(d: dict, west: float, south: float, east: float, north: float, cap: int = CAP,
+           start: str | None = None, end: str | None = None) -> str:
+    """The layer's dots in the window as GeoJSON text: biggest first, at most cap, with how many were left out.
+
+    start/end (dates, for a dated layer such as earthquakes): only dots dated in that time window, so the
+    cap does not fill up with the biggest of all time and leave out the week the map is showing."""
     lon, lat = d["lon"], d["lat"]
     span = east - west
     if span >= 360 or span <= 0:
@@ -94,6 +127,12 @@ def window(d: dict, west: float, south: float, east: float, north: float, cap: i
     else:
         inlon = np.mod(lon - west, 360.0) <= span
     mask = inlon & (lat >= south) & (lat <= north)
+    if d.get("dated") and (start or end):
+        date = d["date"]
+        if start:
+            mask &= date >= start
+        if end:
+            mask &= date <= end + "~"  # the whole end day, as the map's own filter
     idx = np.flatnonzero(mask)
     total = int(idx.size)
     keep = idx[:cap]

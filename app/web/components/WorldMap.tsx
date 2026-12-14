@@ -25,7 +25,7 @@ import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import SiteCard, { SITE_LAYERS } from "@/components/SiteCard";
 import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
-import { bigLayers, bigNow, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
+import { bigLayers, bigNow, DATED_BIG, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
@@ -1329,7 +1329,7 @@ export default function WorldMap({
       };
       const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 450); };
       if (!style.once) m.on("moveend", soon);
-      if (style.timed || id === "live_ships" || id === "live_planes" || id === "routes_flown" || id === "routes_airports") window.addEventListener("wm-layer-window", soon);
+      if (style.timed || DATED_BIG.has(id) || id === "live_ships" || id === "live_planes" || id === "routes_flown" || id === "routes_airports") window.addEventListener("wm-layer-window", soon);
       const byMonth = id === "sea_ice" || id === "borders_then"; // follow the map's month (lib/mapMonth)
       if (byMonth) window.addEventListener("wm-map-month", soon);
       // Live layers ask again every so often, but not while the page is in a hidden tab (OpenSky

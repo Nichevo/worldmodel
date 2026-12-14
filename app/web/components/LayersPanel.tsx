@@ -88,7 +88,8 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     return () => { live = false; };
   }, [on("0"), st.spot_min_sure]); // eslint-disable-line react-hooks/exhaustive-deps
   const [start, end] = windowDates(win, year);
-  useEffect(() => { if (on("3") || on("*")) setFightingWindow(start, end); }, [start, end, on("3"), on("*")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The fighting layer and the earthquakes (read for the area in view when big) are told the time window.
+  useEffect(() => { if (on("3") || on("*") || on("q")) setFightingWindow(start, end); }, [start, end, on("3"), on("*"), on("q")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cw, setCw] = useState<CrisisWatchMonth | null>(null);
   const [stressW, setStressW] = useState<StressWorld | null>(null);
   useEffect(() => {
@@ -665,6 +666,9 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
     const st = status(m);
     const checked = panel.layers.includes(m.letter);
     const tip = [m.hint ?? have?.get(m.id)?.description ?? "", st.ok ? st.source : st.why].filter(Boolean).join("\n");
+    // A ticked layer's own choices (hexagons, spikes, sea floor look) sit on a line of their own under its name,
+    // so they never squeeze the name and its "n in window" count.
+    const tools = checked && (m.id === "sea_floor" || (LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill) || !!SPIKES[m.id]);
     return (
       <div key={m.letter} className={`lp-row${st.ok ? "" : " off"}`} title={tip}>
         <input type="checkbox" checked={checked} disabled={!st.ok && !checked} onChange={(e) => toggle(m.letter, e.target.checked)}
@@ -680,6 +684,9 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {checked && counts[m.id] ? <small className="muted">{counts[m.id]}</small> : null}
         </label>
         <span className="lp-row-end">
+          {DETAIL_LAYERS.has(m.id) && <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link>}
+        </span>
+        {tools && <span className="lp-row-tools">
           {checked && m.id === "sea_floor" && (
             <select className="small" value={s.sea_floor_style ?? "colour"} aria-label="Sea floor look" title="Colours by depth, or grey shading that shows the shapes most plainly"
               onChange={(e) => saveSettings({ sea_floor_style: e.target.value as "colour" | "grey" }).catch(() => undefined)}>
@@ -688,8 +695,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           )}
           {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexPick id={m.id} label={m.label} />}
           {checked && SPIKES[m.id] && <SpikeSwitch on={panel.sp.includes(m.letter)} label={m.label} onChange={(v) => setSp(flipSpike(panel.sp, m.letter, v))} />}
-          {DETAIL_LAYERS.has(m.id) && <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link>}
-        </span>
+        </span>}
       </div>
     );
   };
@@ -1291,7 +1297,7 @@ function HexPick({ id, label }: { id: string; label: string }) {
     saveSettings({ map_hex_layers: by }).catch(() => undefined);
   };
   return (
-    <select className="small lp-hex" style={{ maxWidth: 110 }} value={own ?? ""} onChange={(e) => set(e.target.value)} aria-label={`${label}: hexagons`}
+    <select className="small lp-hex" value={own ?? ""} onChange={(e) => set(e.target.value)} aria-label={`${label}: hexagons`}
       title={`Count ${label} into hexagons, shaded by how many each holds, instead of drawing every dot. "When crowded" means over ${(s.map_hex_from ?? 2000).toLocaleString()} in view (Settings > Map)`}>
       <option value="" title={`As set in Settings > Map: ${HEX_NAMES[all]}`}>⬡ usual</option>
       <option value="auto">⬡ when crowded</option>
