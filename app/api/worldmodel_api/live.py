@@ -117,6 +117,7 @@ class Planes:
         self._tables: dict = {}
         self._tables_lock = threading.Lock()
         self._table_build = threading.Lock()
+        self._stale: dict[float, tuple] = {}  # hours -> the last table built (given while a new one builds)
 
     @property
     def store(self):
@@ -431,15 +432,28 @@ class Planes:
             hit = self._tables.get(key)
         if hit and time.monotonic() - hit[0] < TABLE_KEEP:
             return hit[1]
-        with self._table_build:  # one build at a time: the table, its counts and filters ask together
+        if not self._table_build.acquire(blocking=False):
+            # Being built by another ask: the last table for these hours meanwhile, when there is one,
+            # instead of holding a request thread (each map move asks; they used to queue here).
+            with self._tables_lock:
+                older = max((v for k, v in self._tables.items() if k[0] == hours), key=lambda v: v[0], default=None)
+                if older is None:
+                    older = self._stale.get(hours)
+            if older is not None:
+                return older[1]
+            self._table_build.acquire()
+        try:  # one build at a time: the table, its counts and filters ask together
             with self._tables_lock:
                 hit = self._tables.get(key)
             if hit and time.monotonic() - hit[0] < TABLE_KEEP:
                 return hit[1]
             out = self._table(hours)
+        finally:
+            self._table_build.release()
         with self._tables_lock:
             self._tables = {k: v for k, v in self._tables.items() if time.monotonic() - v[0] < TABLE_KEEP}
             self._tables[key] = (time.monotonic(), out)
+            self._stale[hours] = self._tables[key]
         return out
 
     def _table(self, hours: float) -> dict:

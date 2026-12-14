@@ -23,6 +23,7 @@ SHIP_IDLE = 5 * 60     # the socket closes after this long without a request
 MAX_SHIPS = 4000
 COVER_EVERY = 300.0    # seconds between checks of how many ships are heard near each chokepoint
 QUIET_EVERY = 60.0     # seconds between workings-out of where the quiet (faded) ships are
+TABLE_KEEP = 30.0      # seconds the ships table's rows (every ship known, with its ports) are kept
 RETRY_AFTER = 30.0     # seconds before trying aisstream again after the listener stopped with an error
 RETRY_MOST = 10 * 60   # ... doubling after each failure in a row, up to this
 WORLD_RETRY = 15 * 60  # a whole-world snapshot cut short is tried again this much later
@@ -107,6 +108,12 @@ class Ships:
         self._quiet_busy = False
         self.chokepoints_fn = None   # () -> chokepoints with ships a day (journeys.chokepoints), set by the API at start
         self._cover: tuple[float, list] | None = None
+        # The ships table's rows for every ship known (table): built at most once a TABLE_KEEP, one
+        # build at a time, outside self.lock. Built under the lock for every ask, with 130,000 ships
+        # kept and the map's table asking at each move, it held the lock for minutes: the map's ships,
+        # the aisstream reports and Open Waters all waited behind it, and the request threads ran out.
+        self._rows: tuple | None = None      # (monotonic when built, ports key, rows, {mmsi: schedule state})
+        self._rows_build = threading.Lock()
 
     @property
     def ow(self):
@@ -561,10 +568,10 @@ class Ships:
                         best, best_d = pt, d
         return {k: best.get(k) for k in ("name", "country", "locode")} if best else None
 
-    def _row(self, mmsi: int, d: dict) -> dict:
+    def _row(self, mmsi: int, d: dict, ships: dict | None = None) -> dict:
         from worldmodel_api.shipflags import flag
 
-        live = self.ships.get(mmsi) or {}
+        live = (self.ships if ships is None else ships).get(mmsi) or {}
         f = flag(mmsi)
         kind = d.get("kind") or live.get("kind")
         last = max(d.get("last_seen") or 0, live.get("seen") or 0) or None
@@ -581,28 +588,51 @@ class Ships:
                 "from_typed": _typed_from(d.get("destination")),
                 "heard_via": "Open Waters AIS" if live.get("via") == "openwaters" else "aisstream.io" if live else None}
 
+    def _all_rows(self, ports: dict | None) -> tuple[list[dict], dict]:
+        """A row for every ship known, with the ports its destination and last call name, and the
+        schedule states worked out so far for them (filled in by table as asked). Kept TABLE_KEEP
+        seconds; while one is being built, other asks get the last one (when there is one)."""
+        pkey = id(ports) if ports is not None else None
+        got = self._rows
+        if got and got[1] == pkey and time.monotonic() - got[0] < TABLE_KEEP:
+            return got[2], got[3]
+        if got and got[1] == pkey and not self._rows_build.acquire(blocking=False):
+            return got[2], got[3]  # being built by another ask: the last rows meanwhile
+        if not (got and got[1] == pkey):
+            self._rows_build.acquire()
+        try:
+            got = self._rows
+            if got and got[1] == pkey and time.monotonic() - got[0] < TABLE_KEEP:
+                return got[2], got[3]
+            with self.lock:  # only a copy of what is known is taken under the lock
+                details = dict(self.store.details)
+                ships = dict(self.ships)
+            rows = [self._row(m, details.get(m, {}), ships) for m in details.keys() | ships.keys()]
+            if ports is not None:
+                from worldmodel_api.journeys import going_to, match_port
+
+                for r in rows:
+                    pt = going_to(r, ports)["port"]  # not the port it has just left
+                    r["to_port"] = {k: pt.get(k) for k in ("name", "country", "locode")} if pt else None
+                    pf = match_port(r.get("from_typed"), ports) if r.get("from_typed") and not r.get("last_port") else None
+                    r["from_port"] = {k: pf.get(k) for k in ("name", "country", "locode")} if pf else None
+            self._rows = (time.monotonic(), pkey, rows, {})
+            return rows, self._rows[3]
+        finally:
+            self._rows_build.release()
+
     def table(self, q: str = "", group: str = "", flag_code: str = "", sort: str = "last_seen", limit: int = 200,
               offset: int = 0, hours: float = 0, to: str = "", ports: dict | None = None, came: str = "",
               schedule_fn=None, ontime: str = "", from_country: str = "", to_country: str = "", box: str = "") -> dict:
         """Every ship seen (saved details while collecting, else those in memory), filtered and sorted.
         With a port index each row gets the port its destination names; `to` keeps ships whose
         destination, port or port country contains it."""
-        with self.lock:
-            ids = set(self.store.details) | set(self.ships)
-            rows = [self._row(m, self.store.details.get(m, {})) for m in ids]
+        rows, scheduled = self._all_rows(ports)
         if box:  # only ships inside the map view ("west,south,east,north")
             from worldmodel_api.livestats import in_box, parse_box
 
             b = parse_box(box)
             rows = [r for r in rows if in_box(r.get("lon"), r.get("lat"), b)]
-        if ports is not None:
-            from worldmodel_api.journeys import going_to, match_port
-
-            for r in rows:
-                pt = going_to(r, ports)["port"]  # not the port it has just left
-                r["to_port"] = {k: pt.get(k) for k in ("name", "country", "locode")} if pt else None
-                pf = match_port(r.get("from_typed"), ports) if r.get("from_typed") and not r.get("last_port") else None
-                r["from_port"] = {k: pf.get(k) for k in ("name", "country", "locode")} if pf else None
         # the countries ships came from and are going to, for the filters' lists (counted before those filters)
         def came_country(r):
             return (r.get("last_port") or {}).get("country") or (r.get("from_port") or {}).get("country")
@@ -632,14 +662,6 @@ class Ships:
         if hours:
             cut = time.time() - hours * 3600
             rows = [r for r in rows if (r["last_seen"] or 0) >= cut]
-        if schedule_fn is not None:  # cargo ships: on time, slipping, late (schedules.py)
-            for r in rows:
-                if r["group"] == "cargo":
-                    st = schedule_fn(r["id"]) or {}
-                    r["on_time"], r["late_h"] = st.get("state"), st.get("late_h")
-                    r["eta_moved_h"], r["estimate_at"] = st.get("moved_h"), (st.get("estimate") or {}).get("at")
-        if ontime:
-            rows = [r for r in rows if r.get("on_time") == ontime or (ontime == "any" and r.get("on_time") not in (None, "none"))]
         if q:
             ql = q.lower()
             rows = [r for r in rows if any(ql in str(r.get(k) or "").lower() for k in ("name", "id", "imo", "callsign", "destination", "flag"))]
@@ -647,6 +669,15 @@ class Ships:
             rows = [r for r in rows if r["group"] == group]
         if flag_code:
             rows = [r for r in rows if r["flag_code"] == flag_code.upper()]
+        if schedule_fn is not None:  # cargo ships: on time, slipping, late (schedules.py), kept with the rows
+            for r in rows:
+                if r["group"] == "cargo" and r["id"] not in scheduled:
+                    st = schedule_fn(r["id"]) or {}
+                    scheduled[r["id"]] = {"on_time": st.get("state"), "late_h": st.get("late_h"), "eta_moved_h": st.get("moved_h"),
+                                          "estimate_at": (st.get("estimate") or {}).get("at")}
+            rows = [{**r, **scheduled[r["id"]]} if r["id"] in scheduled else r for r in rows]
+        if ontime:
+            rows = [r for r in rows if r.get("on_time") == ontime or (ontime == "any" and r.get("on_time") not in (None, "none"))]
         groups: dict[str, int] = {}
         for r in rows:
             groups[r["group"]] = groups.get(r["group"], 0) + 1
@@ -656,7 +687,7 @@ class Ships:
             key = "last_seen"
         num = key in ("last_seen", "first_seen", "length_m", "speed_kn")
         rows.sort(key=lambda r: (r.get(key) is None, (-(r.get(key) or 0)) if num and desc else str(r.get(key) or "").lower() if not num else (r.get(key) or 0)))
-        return {"rows": rows[offset:offset + limit], "total": len(rows), "groups": groups, "collecting": self.collecting(),
+        return {"rows": [dict(r) for r in rows[offset:offset + limit]], "total": len(rows), "groups": groups, "collecting": self.collecting(),
                 "countries": {"from": sorted(from_counts.items(), key=lambda kv: (-kv[1], kv[0])),
                               "to": sorted(to_counts.items(), key=lambda kv: (-kv[1], kv[0]))}}
 
@@ -925,8 +956,7 @@ class Ships:
         key = tuple(tuple(round(v, 1) for v in b) for b in bx)
         if time.time() - self.ow_view_at.get(key, 0) < openwaters.VIEW_KEEP:
             return
-        with self.lock:
-            self.ow_view = bx
+        self.ow_view = bx  # one name set: no lock needed (waiting for self.lock here held up the map's answers)
         self.ensure_ow()
 
     def ow_every(self) -> float:

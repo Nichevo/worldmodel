@@ -368,3 +368,19 @@ def test_port_history_by_day_fills_empty_days(tmp_path):
         s.record_bookings("singapore", [{"name": f"SHIP {i}", "imo": 9000010 + i, "arrival": NOW + d * 86400, "departs": None, "state": "in_port"}], now=NOW + d * 86400)
     days = s.port_history("SGSIN", 30, {}, now=NOW + 4 * 86400)["by_day"]
     assert [x["calls"] for x in days] == [1, 0, 0, 1, 0]
+
+
+def test_booking_for_uses_the_ship_index(tmp_path):
+    """booking_for finds a ship's bookings through an index of the bookings by ship, rebuilt when a
+    new booking key comes in (it used to go through every port's list for each ship)."""
+    from worldmodel_api.schedules import Schedules
+
+    sc = Schedules(tmp_path)
+    now = time.time()
+    sc.bookings["NZAKL|9300001"] = [{"port": "Auckland", "locode": "NZAKL", "name": "A", "imo": 9300001,
+                                     "first": [now, now + 86400], "versions": [], "arrival": now + 86400, "departs": None}]
+    assert sc.booking_for(9300001, "A", now)["locode"] == "NZAKL"
+    assert sc.booking_for(9300002, "B", now) is None
+    sc.bookings["NZTRG|BETA"] = [{"port": "Tauranga", "locode": "NZTRG", "name": "BETA", "imo": None,
+                                  "first": [now, now + 3600], "versions": [], "arrival": now + 3600, "departs": None}]
+    assert sc.booking_for(None, "Beta", now)["locode"] == "NZTRG"
