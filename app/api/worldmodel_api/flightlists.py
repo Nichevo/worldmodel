@@ -25,6 +25,7 @@ airport per day. Settings > Transport: "Routes flown" (routes_flown) and "Keep r
 
 from __future__ import annotations
 
+import functools
 import gzip
 import json
 import logging
@@ -181,9 +182,29 @@ def has_day(d: str) -> bool:
     return routes_path(d).exists() and day_path(d).exists()
 
 
+_long_seen: dict[str, tuple[int, bool]] = {}
+
+
+def _stamp(path: Path) -> int:
+    try:
+        st = path.stat()
+        return st.st_mtime_ns ^ (st.st_size << 1)
+    except OSError:
+        return 0
+
+
 def has_long(d: str) -> bool:
-    """The day's long flights (from each listed airport's departures and arrivals) are in it."""
-    return bool(_read(routes_path(d), {}).get("long"))
+    """The day's long flights (from each listed airport's departures and arrivals) are in it. Kept per
+    file version: the routes, status and tables pages ask for every day shown, and reading a day's
+    routes (megabytes) just for this flag made them take seconds."""
+    path = routes_path(d)
+    stamp = _stamp(path)
+    hit = _long_seen.get(str(path))
+    if hit and hit[0] == stamp:
+        return hit[1]
+    got = bool(_read(path, {}).get("long"))
+    _long_seen[str(path)] = (stamp, got)
+    return got
 
 
 def day_ready(d: str, settings: dict | None = None) -> bool:
@@ -570,10 +591,12 @@ def period(days: int, end: str | None = None) -> list[str]:
 def merged(days: list[str], counts_only: bool = False) -> dict:
     """Routes over several days added together (kept in memory a few minutes). counts_only adds up
     flights per route alone (no airlines, planes or hours), much quicker for the "before" side of a table."""
-    key = ("n:" if counts_only else "") + ",".join(days)
+    # Kept until one of the days' files changes (a new day or long flights added), not a few minutes:
+    # adding up 4 weeks of routes reads ~70 MB of JSON.
+    key = ("n:" if counts_only else "") + str(root()) + ",".join(f"{d}@{_stamp(routes_path(d))}" for d in days)
     with _lock:
         hit = _route_cache.get(key)
-        if hit and time.time() - hit[0] < 300:
+        if hit:
             return hit[1]
     pairs: dict[str, dict] = {}
     ports: dict[str, Counter] = defaultdict(Counter)
@@ -606,6 +629,13 @@ def merged(days: list[str], counts_only: bool = False) -> dict:
 
 def great_circle(a: tuple[float, float], b: tuple[float, float], n: int = 32) -> list[list[float]]:
     """Points along the shortest way between two [lon, lat], longitudes kept continuous (no jump at 180°)."""
+    return [list(p) for p in _great_circle(float(a[0]), float(a[1]), float(b[0]), float(b[1]), n)]
+
+
+@functools.lru_cache(maxsize=20000)
+def _great_circle(lon_a: float, lat_a: float, lon_b: float, lat_b: float, n: int) -> tuple[tuple[float, float], ...]:
+    """great_circle's points, kept (the routes map draws the same few thousand routes at every ask)."""
+    a, b = (lon_a, lat_a), (lon_b, lat_b)
     lon1, lat1, lon2, lat2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     p1 = (math.cos(lat1) * math.cos(lon1), math.cos(lat1) * math.sin(lon1), math.sin(lat1))
     p2 = (math.cos(lat2) * math.cos(lon2), math.cos(lat2) * math.sin(lon2), math.sin(lat2))
@@ -625,7 +655,7 @@ def great_circle(a: tuple[float, float], b: tuple[float, float], n: int = 32) ->
             while lon - out[-1][0] < -180:
                 lon += 360
         out.append([round(lon, 3), round(lat, 3)])
-    return out
+    return tuple((p[0], p[1]) for p in out)
 
 
 def _name(ap: dict | None, code: str) -> str:
@@ -851,13 +881,16 @@ def table(q, country: str | None = None, days: int = 7, compare: str = "4w", lim
             continue
         if want and want not in (ca, cb):
             continue
-        v = now_m["pairs"].get(k) if by == "route" else None
-        top = Counter(v["airlines"]).most_common(1)[0][0] if v and v["airlines"] else None
         rows.append({"a": a, "b": b, "a_name": a if by == "country" else _name(aps.get(a), a), "b_name": b if by == "country" else _name(aps.get(b), b),
                      "per_day": round(per, 1), "before": round(old_k.get(k, 0), 1) if old else None,
-                     "change_pct": _pct(per, old_k.get(k, 0)) if old else None, "top_airline": top, "intl": intl})
+                     "change_pct": _pct(per, old_k.get(k, 0)) if old else None, "top_airline": None, "intl": intl})
     rows.sort(key=lambda r: -r["per_day"])
-    return {"rows": rows[:limit], "days": len(span), "from": span[0], "to": span[-1], "compare": compare,
+    rows = rows[:limit]
+    for r in rows:  # the top airline only for the rows shown (thousands of routes otherwise)
+        v = now_m["pairs"].get(pair_key(r["a"], r["b"])) if by == "route" else None
+        al = v["airlines"] if v else None
+        r["top_airline"] = max(al.items(), key=lambda kv: kv[1])[0] if al else None
+    return {"rows": rows, "days": len(span), "from": span[0], "to": span[-1], "compare": compare,
             "compare_days": len(old), "by": by, "scope": scope, "long": sum(1 for d in span if has_long(d))}
 
 

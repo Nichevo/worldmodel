@@ -21,12 +21,16 @@ from worldmodel_api.core import api, rows
 @api.get("/storage")
 def storage():
     """Disk use of the data folder by category against the limits in Settings, with warning levels.
-    Counted on a thread of its own every two minutes at most (each count walks the whole data folder, minutes
-    with hundreds of GB on Windows); meanwhile the last count is answered."""
+    Counted on a thread of its own every 15 minutes at most (each count walks the whole data folder, a minute
+    or two with hundreds of GB on Windows, and pages that stay open ask every few minutes, so at two minutes
+    the walk never stopped and slowed everything else reading the disk); meanwhile the last count is answered."""
     import time
 
-    key = (str(local.home()), json.dumps(local.load_settings(), sort_keys=True, default=str), int(time.time() // 120))
-    return _storage_kept.get(key, lambda: local.storage(max_age=120))
+    key = (str(local.home()), json.dumps(local.load_settings(), sort_keys=True, default=str), int(time.time() // STORAGE_EVERY))
+    return _storage_kept.get(key, lambda: local.storage(max_age=STORAGE_EVERY))
+
+
+STORAGE_EVERY = 900  # seconds between counts of the data folder
 
 
 _storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[:2] == new[:2])

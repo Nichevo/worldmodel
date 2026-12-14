@@ -482,10 +482,12 @@ def _pool(today: date, now: float) -> list[dict]:
     for switch, fn in parts:
         if not s.get(switch, True):
             continue
+        busy.step(switch)  # a part that takes over 10 s is logged, so a slow look says which watch
         try:
             out += fn()
         except Exception as exc:  # noqa: BLE001 - one watch failing leaves the rest
             log.warning("worthwatch: %s: %s", switch, exc)
+    busy.step("done")
     return out
 
 

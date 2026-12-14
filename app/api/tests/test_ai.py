@@ -140,3 +140,12 @@ def test_chart_picture_goes_only_to_models_that_see(client):
             assert user["images"] == ["iVBORw0KGgo="] and events[-1]["answer"]["picture"] == "sent"
         else:
             assert "cannot see pictures" in events[-1]["answer"]["picture"]
+
+
+def test_localhost_asked_as_127_0_0_1():
+    """On Windows a connection to localhost tries IPv6 first and loses about 2 s when Ollama listens on IPv4 only."""
+    from worldmodel_api import ai
+
+    assert ai.ollama_url({"ollama_url": "http://localhost:11434/"}) == "http://127.0.0.1:11434"
+    assert ai.direct("http://LOCALHOST/x") == "http://127.0.0.1/x" and ai.direct("http://localhostish:1") == "http://localhostish:1"
+    assert ai.direct("http://192.168.1.5:11434") == "http://192.168.1.5:11434"

@@ -89,6 +89,31 @@ def test_table_rows_kept_and_built_outside_the_lock(tmp_path, monkeypatch):
     assert all(r["name"] != "CHANGED" for r in ships.table()["rows"])
 
 
+def test_table_schedules_only_the_rows_shown(tmp_path, monkeypatch):
+    """Cargo ships' on-time states (a schedule look-up each, 60 s for 24,000 cargo ships) are worked out only for
+    the page shown, unless the on-time filter needs every row's."""
+    monkeypatch.setenv("AISSTREAM_API_KEY", "k")
+    ships = _ships(tmp_path)
+    for i in range(5):
+        m = 512000010 + i
+        ships.take({"MessageType": "ShipStaticData", "MetaData": {"MMSI": m, "ShipName": f"S{i}"},
+                    "Message": {"ShipStaticData": {"Name": f"S{i}", "Type": 71}}})
+        ships.take(_pos(m, -36.8, 174.8 + i / 10))
+    asked = []
+
+    def fn(m):
+        asked.append(m)
+        return {"state": "late" if m % 2 else "on_time", "late_h": 3}
+
+    t = ships.table(limit=2, schedule_fn=fn)
+    assert t["total"] == 5 and len(t["rows"]) == 2 and sorted(asked) == sorted(r["id"] for r in t["rows"])
+    assert all(r["on_time"] in ("late", "on_time") for r in t["rows"])
+    late = ships.table(limit=10, schedule_fn=fn, ontime="late")
+    assert len(asked) == 5 and {r["id"] for r in late["rows"]} == {512000011, 512000013}
+    ships.table(limit=10, schedule_fn=fn)  # kept with the rows: not asked again
+    assert len(asked) == 5
+
+
 def test_not_collecting_saves_nothing(tmp_path, monkeypatch):
     monkeypatch.setenv("AISSTREAM_API_KEY", "k")
     ships = _ships(tmp_path, ships_collect=False)

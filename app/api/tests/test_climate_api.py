@@ -199,3 +199,25 @@ def test_standing_and_record_lines():
     low = climate.standing([[2000, 5.0], [2001, 4.0], [2002, 3.0]], high=False)
     assert low["rank"] == 1 and climate._record_line(low, "Ice", "highest", "lowest", False, "ice")["text"].startswith("Ice: lowest on record")
     assert climate._ordinal(2) == "2nd" and climate._ordinal(13) == "13th" and climate._ordinal(21) == "21st"
+
+
+def test_gdacs_failure_not_asked_again_at_every_visit(monkeypatch):
+    """A GDACS failure (5 s each) is remembered for a few minutes; the last list is shown with a note when there is one."""
+    import httpx
+
+    calls = []
+
+    def boom(*a, **k):
+        calls.append(1)
+        raise httpx.ConnectTimeout("x")
+
+    monkeypatch.setattr(httpx, "get", boom)
+    climate._live.clear()
+    climate._live.update(at=0.0, data=None)
+    assert "GDACS did not answer" in climate.live(True)["error"]
+    assert "GDACS did not answer" in climate.live(True)["error"] and len(calls) == 1
+    climate._live.update(data={"rows": [{"id": "EQ1"}], "fetched": "2026-12-14 10:00"}, at=0.0)
+    got = climate.live(True)
+    assert got["rows"] == [{"id": "EQ1"}] and "2026-12-14 10:00" in got["error"] and len(calls) == 1
+    climate._live.clear()
+    climate._live.update(at=0.0, data=None)

@@ -109,7 +109,22 @@ def word_tone(text: str, base: str = "neutral") -> str:
     return "neutral"
 
 
+_items_kept: tuple | None = None  # (file stamp, items with their tone)
+
+
 def items() -> list[dict]:
+    """The news kept, each with its tone. Read and toned once per version of items.json (the briefing,
+    Stress now, signals and the country pages all ask; toning ~6,000 headlines each time took a second)."""
+    global _items_kept
+    path = root() / "items.json"
+    try:
+        st = path.stat()
+        stamp = (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    hit = _items_kept
+    if stamp is not None and hit is not None and hit[0] == stamp:
+        return [dict(i) for i in hit[1]]
     got = _read("items.json", [])
     if not isinstance(got, list):
         return []
@@ -117,6 +132,9 @@ def items() -> list[dict]:
         if i.get("source") in ("wikipedia", "feeds"):
             base = "bad" if (i.get("topic") or "").lower() in BAD_TOPICS else "neutral"
             i["tone"] = word_tone(f"{i.get('headline', '')} {i.get('detail', '') if i.get('source') == 'feeds' else ''}", base)
+    if stamp is not None:
+        _items_kept = (stamp, got)
+        return [dict(i) for i in got]
     return got
 
 
