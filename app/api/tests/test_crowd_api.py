@@ -42,3 +42,12 @@ def test_no_chance_counts_per_site(rows):
 
 def test_country_card_shows_only_questions_with_a_chance(rows):
     assert [q["question_key"] for q in crowd.country(rows, "NZL")["questions"]] == ["polymarket:4"]
+
+
+def test_same_question_elsewhere_comes_as_whole_rows(rows):
+    """The question page lists these with CrowdRow, which reads countries (a list), kind and site_name."""
+    rec = {"question_key": "metaculus:9", "site": "metaculus", "title": "Market", "countries": ["NZL"]}
+    got = crowd.similar(rows, rec)
+    assert [g["question_key"] for g in got] == ["polymarket:4"]
+    assert got[0]["countries"] == ["NZL"] and got[0]["kind"] == "binary" and got[0]["site_name"]
+    assert "match" in got[0] and "change" in got[0]

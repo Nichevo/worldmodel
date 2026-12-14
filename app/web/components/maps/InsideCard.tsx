@@ -26,7 +26,7 @@ export default function InsideCard({ area, actions }: { area: Area | null; actio
       {d && <>
         <table className="summary-table small"><tbody>
           <tr><td>People</td><td className="num"><b>{d.people == null ? "–" : `about ${big(d.people)}`}</b></td></tr>
-          {d.countries.length > 1 && <tr><td>In</td><td className="num">{d.countries.slice(0, 5).map((c) => `${c.name} ${big(c.people)}`).join(", ")}</td></tr>}
+          {(d.countries?.length ?? 0) > 1 && <tr><td>In</td><td className="num">{d.countries.slice(0, 5).map((c) => `${c.name} ${big(c.people)}`).join(", ")}</td></tr>}
           {d.places.map((p) => (
             <tr key={p.layer_id}><td>{p.count === 1 ? p.one : p.many}</td>
               <td className="num"><b>{p.count.toLocaleString()}</b>{p.size ? ` · ${big(p.size)} ${p.size_unit ?? ""}` : ""}

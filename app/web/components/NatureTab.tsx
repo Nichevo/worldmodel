@@ -105,7 +105,7 @@ export default function NatureTab({ country, onCountry }: { country: string; onC
           <div className="grid two">
             <div className="card"><h3>Species coming back</h3>
               <ul className="nature-list small">{d.comebacks.map((c) => <li key={c.name}><a href={c.url} target="_blank" rel="noreferrer"><b>{c.name}</b></a>
-                {c.countries.length ? <span className="muted"> ({c.countries.join(", ")})</span> : null}: from {c.from} to {c.to}. <span className="muted">{c.how}</span></li>)}</ul></div>
+                {c.countries?.length ? <span className="muted"> ({c.countries.join(", ")})</span> : null}: from {c.from} to {c.to}. <span className="muted">{c.how}</span></li>)}</ul></div>
             <div className="card"><h3>Restoration</h3>
               <ul className="nature-list small">{d.restoration.map((r) => <li key={r.name}><a href={r.url} target="_blank" rel="noreferrer"><b>{r.name}</b></a>
                 <span className="muted"> ({r.countries.join(", ")}, from {r.start})</span>: {r.what}</li>)}</ul></div>

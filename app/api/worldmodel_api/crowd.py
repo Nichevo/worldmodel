@@ -145,8 +145,12 @@ def _words(t: str) -> set[str]:
 def similar(rows: Rows, rec: dict, n: int = 5) -> list[dict]:
     if not rec.get("countries"):
         return []
-    got = _safe(rows, """SELECT question_key, site, title, chance, status, url FROM crowd_questions
-        WHERE question_key <> ? AND site <> ? AND list_has_any(string_split(countries, ','), ?) AND status = 'open'
+    # Whole rows (as questions() gives them): the page shows them with CrowdRow, which reads countries, kind and the rest.
+    got = _safe(rows, f"""SELECT q.question_key, q.site, q.title, q.url, q.kind, q.category, q.countries, q.indicator_id,
+            q.created, q.closes, q.resolved_at, q.status, q.resolution, coalesce(q.chance, {LAST}) AS chance, q.volume,
+            q.forecasters, q.comments, q.options, {CHANGE.format(days=7)} AS before
+        FROM crowd_questions q
+        WHERE q.question_key <> ? AND q.site <> ? AND list_has_any(string_split(q.countries, ','), ?) AND q.status = 'open'
         LIMIT 400""", [rec["question_key"], rec["site"], rec["countries"]])
     mine = _words(rec["title"])
     scored = []
@@ -154,7 +158,7 @@ def similar(rows: Rows, rec: dict, n: int = 5) -> list[dict]:
         w = _words(g["title"])
         j = len(mine & w) / len(mine | w) if mine | w else 0
         if j >= 0.3:
-            scored.append({**g, "site_name": crowd.SITES.get(g["site"], g["site"]), "match": j})
+            scored.append({**_row(g), "match": j})
     return sorted(scored, key=lambda g: -g["match"])[:n]
 
 

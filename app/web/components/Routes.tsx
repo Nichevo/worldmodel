@@ -158,7 +158,7 @@ export function AirportRoutesCard({ code, onRoute }: { code: string; onRoute?: (
             {d.destinations.length > 10 && <button type="button" className="link small" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${d.destinations.length}`}</button>}
           </>
         )}
-      {d.countries.length > 1 && <><br /><b>By country</b>
+      {(d.countries?.length ?? 0) > 1 && <><br /><b>By country</b>
         <Bars colour={colour} rows={d.countries.slice(0, 8).map((c) => ({ key: c.country, label: c.country, value: c.share, text: `${Math.round(c.share * 100)}%` }))} /></>}
       {d.long != null && d.long < d.days && <p className="caption" style={{ margin: "4px 0 0" }}>Long flights (over two hours, most international ones) are in {d.long} of these {d.days} days so far; the rest are being filled in.</p>}
     </div>

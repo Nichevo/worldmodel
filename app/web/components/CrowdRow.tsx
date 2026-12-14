@@ -16,7 +16,7 @@ export default function CrowdRow({ q, names }: { q: CrowdQ; names?: Record<strin
         {opts && <span className="small muted"> {opts.map((o) => `${o.name} ${pct(o.chance)}`).join(", ")}</span>}
         <div className="meta">{q.site_name}
           {q.category ? ` · ${CATEGORY_TEXT[q.category] ?? q.category}` : ""}
-          {q.countries.length ? <> · {q.countries.map((c) => <span key={c}><Flag id={c} /> {names?.[c] ?? c} </span>)}</> : null}
+          {q.countries?.length ? <> · {q.countries.map((c) => <span key={c}><Flag id={c} /> {names?.[c] ?? c} </span>)}</> : null}
           {q.closes ? ` · closes ${q.closes.slice(0, 10)}` : ""}
           {q.forecasters ? ` · ${q.forecasters.toLocaleString()} forecasters` : ""}
           {q.volume ? ` · $${Math.round(q.volume).toLocaleString()} traded` : ""}
