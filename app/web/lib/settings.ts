@@ -463,6 +463,7 @@ export const DEFAULT_SETTINGS: Settings = {
   on_this_day: true,
   map_hexagons: "auto",
   map_hex_layers: {},
+  map_hex_number: {},
   map_hex_from: 2000,
   map_hex_px: 26,
   map_3d_buildings: true,

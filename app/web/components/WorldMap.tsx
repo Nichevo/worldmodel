@@ -16,7 +16,7 @@ import { compact, formatValue } from "@/lib/format";
 import type { CameraBus } from "@/lib/camera";
 import { arc, countryCentres, countryShapes, countryShapesFine } from "@/lib/geo";
 import { get, type Settings } from "@/lib/api";
-import { DETAIL_LAYERS, detailsHref, layerName } from "@/lib/layerDetails";
+import { DETAIL_LAYERS, detailsHref, hexNumber, layerName, layerSizes, type SizeOf } from "@/lib/layerDetails";
 import CameraView, { type CameraProps } from "@/components/CameraView";
 import RadioPlayer, { type RadioStation } from "@/components/RadioPlayer";
 import Expandable from "@/components/Expandable";
@@ -1436,9 +1436,14 @@ export default function WorldMap({
   };
   // Hexagons (Settings > Map: Hexagons for crowded layers): a dot layer with more than HEX_FROM points in view
   // (or any, when set to always) is counted in hexagons instead, its dots kept unseen for hover and click.
-  const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", settings.map_hex_layers ?? {}, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26]);
-  const hexRef = useRef({ all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM, px: settings.map_hex_px ?? 26 });
-  hexRef.current = { all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM, px: settings.map_hex_px ?? 26 };
+  const [hexSizes, setHexSizes] = useState<Record<string, SizeOf>>({});
+  useEffect(() => { layerSizes().then(setHexSizes).catch(() => undefined); }, []);
+  const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", settings.map_hex_layers ?? {}, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26,
+    settings.map_hex_number ?? {}, Object.keys(hexSizes).length]);
+  const hexNow = () => ({ all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM,
+    px: settings.map_hex_px ?? 26, num: settings.map_hex_number ?? {}, sizes: hexSizes });
+  const hexRef = useRef(hexNow());
+  hexRef.current = hexNow();
   const hexNote = (id: string, text: string | null) => setNotes((cur) => {
     const k = `hex:${id}`;
     if ((cur[k] ?? null) === text) return cur;
@@ -1451,18 +1456,28 @@ export default function WorldMap({
     const lid = `ov-${id}`;
     const data = ovData.current[id];
     const layer = m.getLayer(lid);
-    const { all, by, from, px } = hexRef.current;
+    const { all, by, from, px, num, sizes } = hexRef.current;
     const own = by[id];
     const mode = own ?? (NO_HEX.has(id) ? "off" : all); // a layer's own choice wins; people dots stay dots unless asked
     if (!data || !layer || layer.type !== "circle" || mode === "off" || m.getLayer(`sp-${id}`)) { dropHexes(m, id); hexNote(id, null); return; }
     const b = m.getBounds();
-    const { hexes, max, inView } = hexbin(data.features, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], px);
+    // The number in each hexagon: how many dots, or (the default where the layer has one) its figure added up,
+    // the biggest or the average as the layer's Details page adds it up: people in major cities, MW of plants...
+    const size = sizes[id];
+    const byFigure = hexNumber(id, size, num) === "size" && size;
+    const { hexes, max, inView, withValue } = hexbin(data.features, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], px,
+      byFigure ? { prop: size.prop, how: size.total, decimals: size.decimals } : undefined);
     const many = Math.max(inView, Number((data as { total?: number }).total ?? 0)); // a big layer sends only the biggest in view
     if (mode === "auto" && many <= from) { dropHexes(m, id); hexNote(id, null); return; }
-    putHexes(m, id, hexes, max, LAYER_STYLE[id].swatch());
+    const min = byFigure && size.total !== "sum" ? hexes.reduce((lo, h) => Math.min(lo, h.properties.n), Infinity) : 0;
+    putHexes(m, id, hexes, max, LAYER_STYLE[id].swatch(), Number.isFinite(min) ? min : 0);
     const label = MAP_LAYERS.find((l) => l.id === id)?.label ?? id;
     const part = (data as { capped?: boolean }).capped ? ` (the ${inView.toLocaleString()} biggest of ${many.toLocaleString()})` : "";
-    hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, counted in ${hexes.length.toLocaleString()} hexagons (darker = more)${mode === "auto"
+    const what = byFigure
+      ? `${size.total === "sum" ? "each hexagon shows the total" : size.total === "max" ? "each hexagon shows the biggest" : "each hexagon shows the average"} ${size.label.toLowerCase()}${size.unit ? ` (${size.unit})` : ""}`
+        + (withValue < inView ? `, from the ${withValue.toLocaleString()} with a figure` : "")
+      : "each hexagon shows how many";
+    hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, in ${hexes.length.toLocaleString()} hexagons; ${what} (darker = more)${mode === "auto"
       ? `, as there are over ${from.toLocaleString()}: zoom in for dots` : ""}. Change it in Layers`);
   };
   useEffect(() => {
@@ -2180,7 +2195,14 @@ function dropHexes(m: maplibregl.Map, id: string) {
     hidden.delete(lid);
   }
 }
-function putHexes(m: maplibregl.Map, id: string, hexes: Hex[], max: number, colour: string) {
+// Darker = more: by how much of the biggest (a count or a total), or where it sits from the smallest to the biggest
+// (the biggest or average magnitude, height...).
+function hexShade(min: number, max: number): ExpressionSpecification {
+  const span = Math.max(max - min, 1e-9);
+  return ["interpolate", ["linear"], ["sqrt", ["max", 0, ["/", ["-", ["get", "n"], min], min !== 0 ? span : Math.max(max, 1e-9)]]], 0, 0.15, 1, 0.85] as ExpressionSpecification;
+}
+
+function putHexes(m: maplibregl.Map, id: string, hexes: Hex[], max: number, colour: string, min = 0) {
   const hid = `hx-${id}`;
   const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: hexes };
   const src = m.getSource(hid) as GeoJSONSource | undefined;
@@ -2189,11 +2211,11 @@ function putHexes(m: maplibregl.Map, id: string, hexes: Hex[], max: number, colo
     m.addSource(hid, { type: "geojson", data: fc });
     m.addLayer({ id: hid, type: "fill", source: hid, paint: {
       "fill-color": colour, "fill-outline-color": cssVar("--surface"),
-      "fill-opacity": ["interpolate", ["linear"], ["sqrt", ["/", ["get", "n"], ["max", 1, max]]], 0, 0.15, 1, 0.85] } }, "hover");
+      "fill-opacity": hexShade(min, max) } }, "hover");
     m.addLayer({ id: `${hid}-n`, type: "symbol", source: hid, layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": 10, "text-allow-overlap": false },
       paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1.2 } }, "hover");
   }
-  m.setPaintProperty(hid, "fill-opacity", ["interpolate", ["linear"], ["sqrt", ["/", ["get", "n"], ["max", 1, max]]], 0, 0.15, 1, 0.85]);
+  m.setPaintProperty(hid, "fill-opacity", hexShade(min, max));
   const lid = `ov-${id}`;
   let hidden = hexHidden.get(m);
   if (!hidden) { hidden = new Map(); hexHidden.set(m, hidden); }

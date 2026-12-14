@@ -14,3 +14,9 @@ def test_favourites_and_look_settings_are_checked():
     assert got["favourites"] == [{"name": "NZ money", "href": "/entity/NZL?tab=money"}]
     assert got["text_size"] == "normal" and got["profile_tab"] == "everything" and got["colour_safe"] is True
     assert local.SETTINGS["lan_view_only"] is False
+
+
+def test_hex_number_choices_cleaned():
+    from worldmodel_contract import local
+    got = local.clean_settings({"map_hex_number": {"major_cities": "size", "earthquakes": "count", "x y": "size", "bad": "nope"}})
+    assert got["map_hex_number"] == {"major_cities": "size", "earthquakes": "count"}

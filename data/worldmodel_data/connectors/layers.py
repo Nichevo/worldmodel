@@ -190,7 +190,7 @@ def in_nz_box(lon: float, lat: float) -> bool:
 
 class USGSEarthquakes(_Layer):
     source_id = "usgs_earthquakes"
-    fetch_every_days = 7
+    fetch_every_days = 1  # the map's usual window is the last 7 days: weekly left out up to a week of quakes
     keeps_files = True  # the yearly files of years already over are carried from the last vintage
     fetch_version = 2   # yearly files of smaller quakes, and GeoNet's around New Zealand
     stage_version = 2

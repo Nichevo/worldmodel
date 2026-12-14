@@ -18,7 +18,7 @@ import SpikePick, { flipSpike, SpikeSwitch } from "@/components/SpikePick";
 import { zoneTiles } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
 import { countryCentres } from "@/lib/geo";
-import { DETAIL_LAYERS, detailsHref, layerApi, type LayerItem } from "@/lib/layerDetails";
+import { DETAIL_LAYERS, detailsHref, hexNumber, layerApi, layerSizes, type LayerItem, type SizeOf } from "@/lib/layerDetails";
 import { CAMERA_KIND, CAMERA_SOURCE, cameraFilter, LAYER_STYLE, layerData, mapLayers, type MapLayerInfo, bigNow } from "@/lib/layers";
 import { LAND_COVER, tileUrl } from "@/lib/maplook";
 import { depthLineTiles } from "@/lib/depthLines";
@@ -149,7 +149,12 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         if (!g) continue;
         const [id, fc] = g;
         const n = fc.features.filter((f) => inWindow(id, f.properties ?? {}, start, end, quakeMin)).length;
-        out[id] = `${n} in window`;
+        // Earthquakes: say the smallest magnitude shown, and how many smaller ones it hides, so "0" is never a puzzle.
+        const all = id === "earthquakes" ? fc.features.filter((f) => inWindow(id, f.properties ?? {}, start, end, 0)).length : n;
+        const newest = id === "earthquakes" ? fc.features.reduce((m, f) => { const d = String(f.properties?.date ?? ""); return d > m ? d : m; }, "") : "";
+        out[id] = id === "earthquakes"
+          ? `${n} of magnitude ${quakeMin}+ in window${all > n ? `; ${all} smaller hidden (pick a smaller magnitude below)` : ""}${newest && newest < end ? `; newest stored ${newest}` : ""}`
+          : `${n} in window`;
       }
       setCounts(out);
     });
@@ -694,6 +699,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             </select>
           )}
           {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexPick id={m.id} label={m.label} />}
+          {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexNumberPick id={m.id} label={m.label} />}
           {checked && SPIKES[m.id] && <SpikeSwitch on={panel.sp.includes(m.letter)} label={m.label} onChange={(v) => setSp(flipSpike(panel.sp, m.letter, v))} />}
         </span>}
       </div>
@@ -1282,6 +1288,27 @@ function ThenLayers({ letters }: { letters: string }) {
       <p className="caption">The year, steps, Play and events either side are on the bar under the map. Grey land had no state recorded that year;
         empires&apos; cards are on <Link href="/long?tab=empires">Long history</Link>.</p>
     </div>
+  );
+}
+
+// What one layer's hexagons show: how many dots, or the layer's figure added up (people in the major cities,
+// MW of the power plants), the biggest (magnitude) or the average, as its Details page adds it up.
+// Only for layers that have a figure; the default is the figure, except where many dots have none.
+const HEX_HOW = { sum: "total", max: "biggest", mean: "average" } as const;
+function HexNumberPick({ id, label }: { id: string; label: string }) {
+  const s = useSettings();
+  const [sizes, setSizes] = useState<Record<string, SizeOf>>({});
+  useEffect(() => { layerSizes().then(setSizes).catch(() => undefined); }, []);
+  const size = sizes[id];
+  if (!size || (s.map_hex_layers?.[id] ?? s.map_hexagons ?? "auto") === "off") return null;
+  const now = hexNumber(id, size, s.map_hex_number);
+  const set = (v: "count" | "size") => saveSettings({ map_hex_number: { ...(s.map_hex_number ?? {}), [id]: v } }).catch(() => undefined);
+  return (
+    <select className="small lp-hex" value={now} onChange={(e) => set(e.target.value as "count" | "size")} aria-label={`${label}: number in each hexagon`}
+      title="The number in each hexagon, and how dark it is: how many dots, or their figure">
+      <option value="size">{`# ${HEX_HOW[size.total]} ${size.label.toLowerCase()}`}</option>
+      <option value="count"># how many</option>
+    </select>
   );
 }
 

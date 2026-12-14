@@ -474,6 +474,7 @@ SETTINGS: dict[str, object] = {
     "map_hexagons": "auto",          # crowded dot layers as hexagon counts: "auto" (over 2,000 in view), "on" or "off"
     "map_3d_buildings": True,        # with 3D on, buildings stand up when zoomed in on a city (online base map)
     "map_hex_layers": {},            # one layer's own hexagon choice, overriding map_hexagons: layer id -> "auto" | "on" | "off"
+    "map_hex_number": {},            # what a layer's hexagons show: layer id -> "count" (how many dots) or "size" (its figure: people, MW...)
     "map_hex_px": 26,                # hexagon size on screen, px across
     "map_hex_from": 2000,            # Automatic hexagons: a layer turns to hexagons above this many dots in view
     "air_change_hours": 1.5,         # How far by air: hours added for each change of plane
@@ -579,6 +580,7 @@ BOXES = {"sat_places"}  # name -> [west, south, east, north] in degrees, at most
 FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most 100
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 HEXLAYERS = {"map_hex_layers"}  # layer id -> "auto" | "on" | "off", at most 300
+HEXNUMBERS = {"map_hex_number"}  # layer id -> "count" | "size", at most 300
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
 FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
@@ -724,6 +726,16 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
                 continue
             out[key] = {str(k)[:40]: x for k, x in list(v.items())[:300]
                         if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and x in ("auto", "on", "off")}
+        elif key in HEXNUMBERS:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            out[key] = {str(k)[:40]: x for k, x in list(v.items())[:300]
+                        if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and x in ("count", "size")}
         elif key in BETTER:
             if isinstance(v, str):
                 try:

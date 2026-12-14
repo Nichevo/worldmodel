@@ -419,7 +419,7 @@
   licence: Public domain (U.S. government work)
   licence_url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
   commercial_use: true
-  cadence: Continuous; fetched weekly
+  cadence: Continuous; fetched daily
   attribution: "U.S. Geological Survey, Earthquake Hazards Program, ANSS Comprehensive Earthquake Catalog (ComCat). Around New Zealand, quakes below magnitude 6 from GeoNet (GNS Science / Toka Tū Ake EQC, CC BY 4.0)."
   status: active
   default_rank: 5

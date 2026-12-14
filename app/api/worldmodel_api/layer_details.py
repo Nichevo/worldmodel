@@ -432,6 +432,9 @@ def overview(q: Q) -> list[dict]:
             n = geo[d.id]["n"]
         out.append({"id": d.id, "many": d.many, "kind": d.kind, "count": n, "countries": c,
                     "size": d.size.label if d.size else None, "category": d.category[1] if d.category else None,
+                    # what the map's hexagons can add up instead of counting dots
+                    "size_of": {"prop": d.size.prop, "label": d.size.label, "unit": d.size.unit, "decimals": d.size.decimals,
+                                "total": d.size.total} if d.size else None,
                     "available": d.kind in ("live", "events") or n is not None})
     return out
 
