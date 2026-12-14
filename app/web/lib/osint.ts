@@ -92,6 +92,11 @@ export function setFightingWindow(start: string, end: string) {
   if (typeof window !== "undefined") window.dispatchEvent(new Event("wm-layer-window"));
 }
 export const setLayerWindow = setFightingWindow;
+// Big dated layers read for the area in view (earthquakes): the time window goes to the server, so its
+// "biggest first" cap is filled from the window's dates and not from the biggest of all time.
+export function datedWindowQuery(): string {
+  return layerWin ? `&start=${encodeURIComponent(layerWin[0].slice(0, 10))}&end=${encodeURIComponent(layerWin[1].slice(0, 10))}` : "";
+}
 // The 'Ports against normal' layer: the weeks to the window's end (1 to 26 of them; the last
 // four stored when no window is set).
 export function portWeeksQuery(): string {

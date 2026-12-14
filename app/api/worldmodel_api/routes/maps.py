@@ -228,12 +228,14 @@ def map_big_layers():
 
 @api.get("/layers/{layer_id}/window")
 def layer_window(layer_id: str, west: float = -180, south: float = -90, east: float = 180, north: float = 90,
-                 zoom: float = 2, cap: int = Query(layerwin.CAP, ge=100, le=100_000)):
+                 zoom: float = 2, cap: int = Query(layerwin.CAP, ge=100, le=100_000),
+                 start: str | None = Query(None, max_length=32, description="Dated layers: only items on or after this date"),
+                 end: str | None = Query(None, max_length=32, description="Dated layers: only items on or before this date")):
     """One big stored dot layer's dots in a map window, biggest first, at most cap (with how many in view)."""
     d = layerwin.load(rows, core._build_id(), layer_id)
     if d is None:
         raise HTTPException(404, f"no map layer {layer_id}; a refresh loads the map layers")
-    return Response(layerwin.window(d, west, south, east, north, cap), media_type="application/geo+json")
+    return Response(layerwin.window(d, west, south, east, north, cap, start, end), media_type="application/geo+json")
 
 
 @api.get("/layers/{layer_id}")

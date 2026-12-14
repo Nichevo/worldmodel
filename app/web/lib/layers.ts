@@ -14,7 +14,7 @@ import { ROUTE_DOMESTIC, ROUTE_INTL, routesQuery } from "@/lib/routes";
 import { cssVar } from "@/lib/colors";
 import { mapMonthNow } from "@/lib/mapMonth";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
-import { EVENT_KIND, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
+import { EVENT_KIND, datedWindowQuery, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
 import { nightNow, withOffsets, zoneText } from "@/lib/timezones";
 
 export type MapLayerInfo = {
@@ -33,6 +33,8 @@ const features = new Map<string, Promise<GeoJSON.FeatureCollection>>();
 // biggest first (the server's /map/big-layers says which, once per visit).
 let big: Promise<Set<string>> | null = null;
 export const bigNow = new Set<string>();
+// Big layers whose dots carry a date and follow the Layers panel's time window.
+export const DATED_BIG = new Set(["earthquakes"]);
 export function bigLayers(): Promise<Set<string>> {
   if (!big) {
     big = get<{ layers: string[] }>("/map/big-layers").then((r) => { r.layers.forEach((l) => bigNow.add(l)); return bigNow; })
@@ -973,7 +975,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
     : id === "people_dots" ? `/map/people-dots?${q}&zoom=${zoom.toFixed(1)}`
-    : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}`
+    : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}${DATED_BIG.has(id) ? datedWindowQuery() : ""}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
   type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number; total?: number };
   if (id === "night") return Promise.resolve(nightNow() as Got); // worked out here from the time

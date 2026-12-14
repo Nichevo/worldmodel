@@ -107,3 +107,35 @@ def test_layer_window_biggest_first_and_across_180():
     assert got["total"] == 3 and not got["capped"]
     two = json.loads(layerwin.window(d, -180, -90, 180, 90, cap=2))
     assert len(two["features"]) == 2 and two["total"] == 5 and two["thinned"] == 3 and two["capped"]
+
+
+def test_layer_window_time_window_and_one_read():
+    """Dated layers keep the time window's dots (not just the biggest of all time), and many asks at
+    once while a layer is first read share one read instead of each reading it again."""
+    import json
+    import threading
+    import time
+
+    from worldmodel_api import layerwin
+
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [120, 30]}, "properties": {"mag": m, "date": d}}
+             for m, d in [(8.0, "1950-01-01"), (7.0, "2020-05-05"), (4.6, "2026-12-08"), (4.5, "2026-12-14")]]
+    reads = []
+
+    def fake(sql, params=None):
+        reads.append(1)
+        time.sleep(0.2)
+        return [{"geojson": json.dumps({"type": "FeatureCollection", "features": feats})}]
+
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(layerwin.load(fake, "one-read-build", "earthquakes"))) for _ in range(8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(reads) == 1 and len(got) == 8 and all(g is got[0] for g in got)
+    d = got[0]
+    week = json.loads(layerwin.window(d, 100, 0, 140, 50, start="2026-12-07", end="2026-12-14"))
+    assert [f["properties"]["mag"] for f in week["features"]] == [4.6, 4.5] and week["total"] == 2
+    capped = json.loads(layerwin.window(d, 100, 0, 140, 50, cap=1))
+    assert [f["properties"]["mag"] for f in capped["features"]] == [8.0]  # no window: biggest of all
