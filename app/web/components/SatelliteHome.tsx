@@ -9,7 +9,8 @@ import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import WorldMap, { type MapMark } from "@/components/WorldMap";
-import { saveSettings, useSettings } from "@/lib/settings";
+import { refreshSettings, useSettings } from "@/lib/settings";
+import { addZone, removeZone, zoneList } from "@/lib/zones";
 import { CONF_LABEL, confClass, notNow, PLANT_STATE, satHome, type SatCommodity, type SatDoor, type SatFind, type SatHome, setWatchMark, type MarkKind } from "@/lib/watches";
 
 const DOORS: { id: SatDoor; label: string; hint: string }[] = [
@@ -77,11 +78,13 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
     if (!m || !n) return;
     const b = m.getBounds();
     const box = [Math.max(-180, b.getWest()), Math.max(-90, b.getSouth()), Math.min(180, b.getEast()), Math.min(90, b.getNorth())].map((v) => Math.round(v * 1e4) / 1e4);
-    saveSettings({ sat_places: { ...places, [n]: box } }).then(() => { setNaming(null); choose("near", `place:${n}`); }).catch((e) => setErr(errText(e)));
+    // a watched place is a zone (Satellite > My zones), checked weekly; the zone list keeps sat_places in step
+    addZone({ name: n, bbox: box, kind: "box", group: "Places I watch" }, false).then(() => refreshSettings())
+      .then(() => { setNaming(null); choose("near", `place:${n}`); }).catch((e) => setErr(errText(e)));
   };
   const dropPlace = (n: string) => {
-    const { [n]: _gone, ...rest } = places;
-    saveSettings({ sat_places: rest }).then(() => choose("near", "all")).catch((e) => setErr(errText(e)));
+    zoneList().then((l) => { const z = l.zones.find((x) => x.name.slice(0, 40) === n); return z ? removeZone(z.id) : undefined; })
+      .then(() => refreshSettings()).then(() => choose("near", "all")).catch((e) => setErr(errText(e)));
   };
   const boxes = Object.entries(places).map(([name, b]) => ({ name, west: b[0], south: b[1], east: b[2], north: b[3] }));
 

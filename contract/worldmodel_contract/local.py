@@ -360,6 +360,9 @@ SETTINGS: dict[str, object] = {
     "watch_mines": True,                 # mine activity: bare ground year by year at the biggest mines, New Zealand's and those in your places (Esri 10 m land cover, a few mines every half hour)
     "worth_a_look_count": 5,             # finds on the Briefing's Worth a look card (0 switches it off)
     "sat_places": {},                    # Satellite page, "Near places I watch": your own places, name -> [west, south, east, north]
+    "zones_on": True,                    # My zones: zones you draw are checked from satellite pictures on their own timetables
+    "zones_full_km": 50,                 # zones up to this wide get pictures at 10 m; wider ones coarser
+    "zones_radar": True,                 # a radar picture (through cloud) after three cloudy checks running
     "watch_forest_alerts": True,         # forest loss alerts and yearly tree cover loss map layers (Global Forest Watch tiles)
     "renewables_fetch": True,            # refresh reads Global Renewables Watch: every solar farm and wind turbine seen from space (about 450 MB)
     "flaring_fetch": True,               # refresh reads the World Bank gas flaring tracker: every flare seen from space and gas flared by country (two Excel files)
@@ -519,6 +522,8 @@ SETTINGS: dict[str, object] = {
     "schedule_day": "sun",
     "schedule_time": "03:00",
     "schedule_wake": False,          # Windows wakes a sleeping PC for the scheduled refresh; off: a missed night runs when the PC is next on
+    "timetables_on": True,           # the task wakes every hour and fetches only what each timetable says is due (Settings > Timetables)
+    "timetables_hidden": True,       # the hourly run opens no window (conhost --headless, Windows 10 1809 or later)
     "refresh_note": True,            # the Briefing shows a note on the last scheduled refresh until closed
     "selfcheck_weekly": True,        # the app checks itself once a week after a new build and keeps the results (Self check > Past checks)
     "backup_on_update": True,        # update.bat backs up your saved files, settings and keys first (once a day at most)
@@ -591,7 +596,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
-          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
+          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "zones_full_km": (5, 300), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
           "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20), "pressures_from": (1989, 2020),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),

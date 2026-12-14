@@ -338,7 +338,9 @@ LANES = 4  # slow sites fetched beside the main list at once (each site still on
 @app.command()
 def refresh(allow_shrink: bool = typer.Option(False),
             only: Optional[str] = typer.Option(None, "--only", help="Comma-separated sources: fetch just these (even if not due), then build."),
-            nightly: bool = typer.Option(False, "--nightly", help="As the scheduled task runs it: noted for the Briefing's morning note, then a backup.")):
+            nightly: bool = typer.Option(False, "--nightly", help="As the scheduled task runs it: noted for the Briefing's morning note, then a backup."),
+            due: bool = typer.Option(False, "--due", help="As the hourly task runs it: only the timetables whose time has come "
+                                                          "(Settings > Looking after the data > Timetables), then zones and fields that are due.")):
     """Fetch every active source, then build. Logs what each source brought in."""
     p = paths()
     store = VintageStore(p)
@@ -346,11 +348,30 @@ def refresh(allow_shrink: bool = typer.Option(False),
     bad = [x for x in picked or [] if x not in CONNECTORS]
     if bad:
         raise typer.BadParameter(f"unknown source {', '.join(bad)}")
+    plan = None
+    if due and not picked:
+        if _refresh_running(p):
+            typer.echo("Another refresh is running; the timetables wait for the next hour.")
+            return
+        plan = _due_plan(p, store)
+        typer.echo(plan["words"])
+        if not plan["sources"]:
+            _due_extras(p, plan)
+            return
+        picked = plan["sources"]
+        nightly = nightly and "everything" in plan["groups"]
     record = {"kind": "refresh", "started_at": now_utc().isoformat(), "sources": []}
-    if picked:
+    if picked and plan is None:
         record["only"] = picked
-    if nightly:
+    if plan is not None:
+        record["timetables"] = plan["groups"]
+    if nightly or (plan is not None and "everything" in plan["groups"]):
         record["scheduled"] = True  # the Briefing's note on last night's refresh reads this run
+    if plan is None:
+        try:
+            _source_groups(p, store)
+        except Exception:  # noqa: BLE001 - only the Timetables table reads it
+            pass
     manual.prepare(p, CONNECTORS)
     _file_inbox(p)
     full = local.storage(p.home, freeable=False)["limits"][0]["level"] == "full"
@@ -416,7 +437,9 @@ def refresh(allow_shrink: bool = typer.Option(False),
     # Sites that are slow only because the refresh waits politely between requests, each a site no other
     # source asks, are fetched one after another in a second lane while the rest go on (setting refresh_alongside).
     lane = cf.ThreadPoolExecutor(max_workers=LANES, thread_name_prefix="alongside") \
-        if settings.get("refresh_alongside", True) and not picked else None
+        if settings.get("refresh_alongside", True) and (not picked or plan is not None) else None
+    forced = set(plan["forced"]) if plan is not None else set()
+    by_hand = bool(picked) and plan is None  # --only: fetched even if not due
     waiting: list = []
     site_locks: dict[str, threading.Lock] = {}
 
@@ -429,7 +452,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
         size = sum(f.get("bytes", 0) for f in last.files) if last else 0
         entry = {"source_id": source_id}
         record["sources"].append(entry)
-        if source_id in off and not picked:
+        if source_id in off and not by_hand:
             entry.update(status="skipped", vintage=last.vintage if last else None, note="switched off on Data status", settled=True)
             continue
         if full and size > LARGE_DOWNLOAD:
@@ -504,7 +527,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
                          seconds=round(time.monotonic() - t0, 1), vintage_rows=manifest.row_count)
             typer.echo(f"{source_id}: {'new vintage' if is_new else 'unchanged'} {manifest.vintage} (manual downloads folder)")
             continue
-        wait = _not_due(cls, last) if not (picked and not cls.manual) else None
+        wait = _not_due(cls, last) if not ((by_hand or source_id in forced) and not cls.manual) else None
         if wait:
             entry.update(status="skipped", vintage=last.vintage if last else None, note=wait)
             if last:  # when its stored data was fetched: a failure before that is fixed (see local.problems)
@@ -532,11 +555,19 @@ def refresh(allow_shrink: bool = typer.Option(False),
     typer.echo(f"Sources: {tally['new']} brought something new, {tally['unchanged']} unchanged, "
                f"{tally['skipped']} not due or left alone, {tally['error']} failed.")
     _check_addresses(p, {e["source_id"] for e in record["sources"] if e.get("status") in ("new", "unchanged")})
-    progress.start("(building the warehouse)")
-    try:
-        _build_and_log(allow_shrink, record, force=False)
-    finally:
-        progress.finish()
+    if plan is not None and not tally["new"]:
+        progress.finish()  # nothing new: the live build stays as it is (an hourly run should not rebuild)
+        _log(p, {**record, "status": "ok", "build_skipped": True, "note": "timetables: nothing new, not rebuilt",
+                 "finished_at": now_utc().isoformat()})
+    else:
+        progress.start("(building the warehouse)")
+        try:
+            _build_and_log(allow_shrink, record, force=False)
+        finally:
+            progress.finish()
+    if plan is not None:
+        plan["result"] = f"{tally['new']} new, {tally['unchanged']} unchanged, {tally['error']} failed"
+        _due_extras(p, plan)
     if nightly:
         _nightly_backup(p)
     if failed:
@@ -545,6 +576,128 @@ def refresh(allow_shrink: bool = typer.Option(False),
         # Code 3: the build itself went through (a failed build stops above with code 1), so the app now
         # shows the new build; only these sources are older than they could be. refresh.bat says so.
         raise typer.Exit(3)
+
+
+def _refresh_running(p) -> bool:
+    """Whether another refresh (refresh.bat, the app's Refresh button) is part way through."""
+    try:
+        d = json.loads((p.home / "warehouse" / "refresh_progress.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if d.get("finished_at") or not d.get("pid") or d.get("pid") == os.getpid():
+        return False
+    try:
+        started = datetime.fromisoformat(d["started_at"])
+    except (KeyError, ValueError):
+        return False
+    if (now_utc() - started).total_seconds() > 8 * 3600:
+        return False
+    pid = int(d["pid"])
+    if sys.platform == "win32":
+        import subprocess
+
+        try:
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _due_plan(p, store) -> dict:
+    """Which timetables are due now and the sources in them (Settings > Looking after the data > Timetables)."""
+    from worldmodel_contract import timetables as tt
+
+    settings = local.load_settings(p.home)
+    d = tt.load(p.home)
+    now = tt.local_now()
+    schedule = {"on": settings.get("schedule_on", True), "often": settings.get("schedule_often", "daily"),
+                "day": settings.get("schedule_day", "sun"), "time": settings.get("schedule_time", "03:00")}
+    groups = tt.due_groups(d, now, schedule)
+    seen = _source_groups(p, store, d)
+    release = {k for k, g in seen.items() if g == "releases"}
+    rel_due, rel_names = tt.release_sources(now.date(), catalogue.release_calendar(), release)
+    sources, forced = [], []
+    for k, g in seen.items():
+        if g == "releases":
+            if k in rel_due:
+                sources.append(k)
+                forced.append(k)
+            elif "everything" in groups:
+                sources.append(k)
+        elif g in groups:
+            sources.append(k)
+    ran = [g for g in groups if g in ("live", "everything", "big") or (g == "releases" and rel_due)]
+    words = ("Timetables due: " + ", ".join(tt.GROUPS[g]["label"] for g in ran) + f" ({len(sources)} sources)") if ran else \
+        "No source timetable is due this hour."
+    if rel_names:
+        words += "; releases: " + "; ".join(rel_names[:4])
+    return {"groups": ran, "extras": [g for g in groups if g in ("zones", "fields")], "sources": sources, "forced": forced,
+            "words": words, "now": now.isoformat(timespec="seconds"), "result": "nothing to fetch"}
+
+
+def _source_groups(p, store, d: dict | None = None) -> dict[str, str]:
+    """Each source's timetable (its own, or the one you moved it to), also kept for the Timetables table."""
+    from worldmodel_contract import timetables as tt
+
+    d = d if d is not None else tt.load(p.home)
+    known = {k for k, c in CONNECTORS.items() if (c.fetch_every_days or 99) > 1}
+    release = tt.all_release_sources(known)
+    out = {}
+    for k, cls in CONNECTORS.items():
+        last = store.latest(k)
+        size = sum(f.get("bytes", 0) for f in last.files) if last else 0
+        out[k] = tt.group_of(d, k, cls.fetch_every_days, size, release)
+    try:
+        fresh = tt.load(p.home)
+        if fresh.get("seen") != out:
+            fresh["seen"] = out
+            tt.save(fresh, p.home)
+    except OSError:
+        pass
+    return out
+
+
+def _due_extras(p, plan: dict) -> None:
+    """After the sources: zones and fields that are due (when the app's code is installed here), then the runs noted."""
+    from worldmodel_contract import timetables as tt
+
+    settings = local.load_settings(p.home)
+    notes = {g: plan.get("result", "") for g in plan["groups"]}
+    if "zones" in plan["extras"] and settings.get("zones_on", True):
+        try:
+            from worldmodel_api import zonewatch
+
+            n = zonewatch.run_due(settings=settings, say=typer.echo)
+            if n:
+                notes["zones"] = f"{n} zone{'s' if n != 1 else ''} checked"
+        except ImportError:
+            pass
+        except Exception as exc:  # noqa: BLE001 - zones never stop the refresh
+            notes["zones"] = f"failed: {exc}"
+            typer.echo(f"zones: FAILED {exc}", err=True)
+    if "fields" in plan["extras"] and settings.get("watch_fields", True):
+        try:
+            from worldmodel_api import fieldwatch
+
+            todo = [f for f in fieldwatch.fields() if fieldwatch.due(f, every_days=float(settings.get("watch_fields_days", 5) or 5))]
+            for f in todo:
+                try:
+                    fieldwatch.check_field(f)
+                except Exception as exc:  # noqa: BLE001 - the next field goes on
+                    typer.echo(f"field {f['name']}: FAILED {exc}", err=True)
+            notes["fields"] = f"{len(todo)} field{'s' if len(todo) != 1 else ''} read"
+        except ImportError:
+            pass
+    d = tt.load(p.home)
+    now = datetime.fromisoformat(plan["now"])
+    for g, words in notes.items():
+        tt.note_run(d, g, now, words)
+    tt.save(d, p.home)
 
 
 def _nightly_backup(p) -> None:

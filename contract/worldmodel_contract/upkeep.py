@@ -222,13 +222,23 @@ def backed_up_today(settings: dict | None = None, root: Path | None = None) -> b
 
 # ----------------------------------------------------------------------------- the scheduled refresh
 def task_xml(bat: Path, how_often: str = "daily", day: str = "sun", at: str = "03:00", wake: bool = False,
-             start_day: str | None = None) -> str:
+             start_day: str | None = None, hourly: bool = False, hidden: bool = True) -> str:
     """The Windows task: runs `refresh.bat --nightly` while you are signed in; a run missed while the PC
-    was off or asleep starts when it is next on (StartWhenAvailable); wake: Windows wakes a sleeping PC for it."""
+    was off or asleep starts when it is next on (StartWhenAvailable); wake: Windows wakes a sleeping PC for it.
+    hourly (timetables on): it wakes every hour and runs `refresh.bat --due --nightly`, which fetches only the
+    timetables whose time has come; hidden: through conhost --headless, so no window opens each hour."""
     from xml.sax.saxutils import escape
 
     start = f"{start_day or datetime.now().strftime('%Y-%m-%d')}T{at}:00"
-    if how_often == "daily":
+    command, args = str(bat), "--nightly"
+    if hourly:
+        start = f"{start_day or datetime.now().strftime('%Y-%m-%d')}T00:05:00"
+        when = ("<Repetition><Interval>PT1H</Interval><Duration>P1D</Duration><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>"
+                "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>")
+        args = "--due --nightly"
+        if hidden:
+            command, args = "conhost.exe", f'--headless "{bat}" --due --nightly'
+    elif how_often == "daily":
         when = "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>"
     else:
         names = {"mon": "Monday", "tue": "Tuesday", "wed": "Wednesday", "thu": "Thursday", "fri": "Friday",
@@ -249,13 +259,14 @@ def task_xml(bat: Path, how_often: str = "daily", day: str = "sun", at: str = "0
     <ExecutionTimeLimit>PT6H</ExecutionTimeLimit>
     <Enabled>true</Enabled>
   </Settings>
-  <Actions Context="Author"><Exec><Command>{escape(str(bat))}</Command><Arguments>--nightly</Arguments>
+  <Actions Context="Author"><Exec><Command>{escape(command)}</Command><Arguments>{escape(args)}</Arguments>
     <WorkingDirectory>{escape(str(bat.parent))}</WorkingDirectory></Exec></Actions>
 </Task>
 """
 
 
-def schedule(on: bool, how_often: str = "daily", day: str = "sun", at: str = "03:00", wake: bool = False) -> dict:
+def schedule(on: bool, how_often: str = "daily", day: str = "sun", at: str = "03:00", wake: bool = False,
+             hourly: bool = False, hidden: bool = True) -> dict:
     """Make (or remove) the Windows scheduled task that runs refresh.bat. Returns {ok, message}."""
     if sys.platform != "win32":
         return {"ok": False, "message": "A scheduled refresh can only be set up on Windows; on this computer use cron or similar."}
@@ -269,7 +280,7 @@ def schedule(on: bool, how_often: str = "daily", day: str = "sun", at: str = "03
         fd, name = tempfile.mkstemp(suffix=".xml")
         os.close(fd)
         xml = Path(name)
-        xml.write_text(task_xml(bat, how_often, day, at, wake), encoding="utf-16")
+        xml.write_text(task_xml(bat, how_often, day, at, wake, hourly=hourly, hidden=hidden), encoding="utf-16")
         args = ["schtasks", "/Create", "/F", "/TN", TASK, "/XML", str(xml)]
     else:
         args = ["schtasks", "/Delete", "/F", "/TN", TASK]
@@ -284,6 +295,10 @@ def schedule(on: bool, how_often: str = "daily", day: str = "sun", at: str = "03
     if p.returncode != 0 and not (not on and "cannot find" in out.lower()):
         return {"ok": False, "message": f"Windows did not take the task: {out}"}
     when = "every night" if how_often == "daily" else f"every {day.title()}"
+    if hourly:
+        return {"ok": True, "message": f"The task wakes every hour and fetches only what the timetables say is due; the main refresh "
+                                       f"still runs {when} at {at}." + (" Windows wakes the PC for it." if wake else "")} if on else \
+            {"ok": True, "message": "The scheduled refresh is off."}
     woke = " Windows wakes the PC for it." if wake else " If the PC is off or asleep then, it runs when the PC is next on."
     return {"ok": True, "message": f"refresh.bat runs {when} at {at} while you are signed in to Windows.{woke}" if on
             else "The scheduled refresh is off."}
@@ -292,7 +307,8 @@ def schedule(on: bool, how_often: str = "daily", day: str = "sun", at: str = "03
 def schedule_from(settings: dict) -> dict:
     """The task as the settings have it (update.bat makes it again with the current layout)."""
     return schedule(bool(settings.get("schedule_on")), settings.get("schedule_often", "daily"), settings.get("schedule_day", "sun"),
-                    settings.get("schedule_time", "03:00"), bool(settings.get("schedule_wake")))
+                    settings.get("schedule_time", "03:00"), bool(settings.get("schedule_wake")),
+                    hourly=bool(settings.get("timetables_on", True)), hidden=bool(settings.get("timetables_hidden", True)))
 
 
 def schedule_state() -> dict:
