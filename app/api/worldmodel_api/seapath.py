@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from functools import lru_cache
 
 log = logging.getLogger(__name__)
@@ -58,6 +59,8 @@ def sea_path(lon1: float, lat1: float, lon2: float, lat2: float, exact: bool = T
 _known: dict[tuple, dict | None] = {}
 _todo: queue.Queue = queue.Queue(maxsize=5000)
 _worker: threading.Thread | None = None
+KNOWN_MOST = 20000  # ways kept
+PAUSE_S = 0.005    # between two ways worked out
 
 
 def _work() -> None:
@@ -65,8 +68,9 @@ def _work() -> None:
         k = _todo.get()
         if k not in _known:
             _known[k] = sea_path(*k, exact=False)
-            if len(_known) > 20000:
-                _known.clear()
+            while len(_known) > KNOWN_MOST:  # the oldest go (clearing all of them made every way be worked out again)
+                _known.pop(next(iter(_known)))
+            time.sleep(PAUSE_S)  # leaves the map's own answers room (the way finding is pure Python and holds the GIL)
 
 
 def sea_path_soon(lon1: float, lat1: float, lon2: float, lat2: float) -> dict | None:

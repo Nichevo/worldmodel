@@ -33,11 +33,17 @@ const features = new Map<string, Promise<GeoJSON.FeatureCollection>>();
 // biggest first (the server's /map/big-layers says which, once per visit).
 let big: Promise<Set<string>> | null = null;
 export const bigNow = new Set<string>();
+// Dots sent for a big layer zoomed out to the whole world, when it is drawn as dots (hexagons need the usual 20,000)
+export const bigCaps = { world: 4000 };
 // Big layers whose dots carry a date and follow the Layers panel's time window.
 export const DATED_BIG = new Set(["earthquakes"]);
 export function bigLayers(): Promise<Set<string>> {
   if (!big) {
-    big = get<{ layers: string[] }>("/map/big-layers").then((r) => { r.layers.forEach((l) => bigNow.add(l)); return bigNow; })
+    big = get<{ layers: string[]; world_cap?: number }>("/map/big-layers").then((r) => {
+      r.layers.forEach((l) => bigNow.add(l));
+      if (r.world_cap) bigCaps.world = r.world_cap;
+      return bigNow;
+    })
       .catch(() => { big = null; return bigNow; });
   }
   return big;
@@ -945,7 +951,28 @@ const lastKnown = (p: Record<string, unknown>) => {
 };
 
 // Features of a "window" or "live" layer for the area in view.
-export function windowData(id: string, b: { west: number; south: number; east: number; north: number }, zoom: number, signal?: AbortSignal) {
+// Asks that don't depend on the view (routes flown and its airports both read /routes/map) are shared while
+// one is on its way: the speed test of 14 Dec 2026 saw the same 4 MB answer asked for twice at once.
+const sharing = new Map<string, Promise<unknown>>();
+function sharedGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  let p = sharing.get(path) as Promise<T> | undefined;
+  if (!p) {
+    p = get<T>(path);
+    sharing.set(path, p);
+    const done = () => { if (sharing.get(path) === p) sharing.delete(path); };
+    p.then(done, done);
+  }
+  if (!signal) return p;
+  const mine = p;
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) { reject(new DOMException("Aborted", "AbortError")); return; }
+    signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    mine.then(resolve, reject);
+  });
+}
+
+// cap: at most this many of a big layer's dots (biggest first); the server's own cap when left out.
+export function windowData(id: string, b: { west: number; south: number; east: number; north: number }, zoom: number, signal?: AbortSignal, cap?: number) {
   const r = (v: number) => Math.round(v * 100) / 100;
   const q = `west=${r(b.west)}&south=${r(b.south)}&east=${r(b.east)}&north=${r(b.north)}`;
   const path = id === "live_planes" ? `/live/planes?${q}${shipsAtQuery()}` : id === "live_ships" ? `/live/ships?${q}&zoom=${zoom.toFixed(1)}${shipsAtQuery()}${shipsTooBigQuery()}`
@@ -975,11 +1002,12 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
     : id === "people_dots" ? `/map/people-dots?${q}&zoom=${zoom.toFixed(1)}`
-    : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}${DATED_BIG.has(id) ? datedWindowQuery() : ""}`
+    : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}${DATED_BIG.has(id) ? datedWindowQuery() : ""}${cap ? `&cap=${cap}` : ""}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
   type Got = GeoJSON.FeatureCollection & { error?: string; note?: string; count?: number; capped?: boolean; loaded?: boolean; thinned?: number; total?: number };
   if (id === "night") return Promise.resolve(nightNow() as Got); // worked out here from the time
-  const got = signal ? getAbortable<Got>(path, signal) : get<Got>(path);
+  const viewFree = !path.includes("west=");
+  const got = viewFree ? sharedGet<Got>(path, signal) : signal ? getAbortable<Got>(path, signal) : get<Got>(path);
   return id === "timezones" ? got.then((fc) => withOffsets(fc) as Got) : got;
 }
 

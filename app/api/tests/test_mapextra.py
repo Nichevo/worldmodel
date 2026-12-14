@@ -85,7 +85,10 @@ def test_endpoints_answer(client):
     assert dots.status_code == 200 and dots.json()["type"] == "FeatureCollection"
     sizes = client.get("/api/v1/map/layer-sizes").json()
     assert sizes["tile_from_mb"] == 5.0 and isinstance(sizes["layers"], list)
-    assert client.get("/api/v1/map/big-layers").json()["layers"] == []  # nothing in the sample is that big
+    assert client.get("/api/v1/map/big-layers").json()["layers"] == ["active_faults"]  # lines over 1 MB go by window too
+    nz = client.get("/api/v1/layers/active_faults/window", params={"west": 165, "east": 180, "south": -48, "north": -34}).json()
+    world = client.get("/api/v1/layers/active_faults/window").json()
+    assert 0 < nz["total"] < world["total"] and all(f["geometry"]["type"] != "Point" for f in nz["features"][:5])
     pts = core.rows("SELECT layer_id FROM layers WHERE kind = 'point'")
     win = client.get(f"/api/v1/layers/{pts[0]['layer_id']}/window", params={"west": -180, "east": 180, "south": -90, "north": 90}).json()
     assert win["type"] == "FeatureCollection" and win["total"] == len(win["features"])
@@ -139,3 +142,18 @@ def test_layer_window_time_window_and_one_read():
     assert [f["properties"]["mag"] for f in week["features"]] == [4.6, 4.5] and week["total"] == 2
     capped = json.loads(layerwin.window(d, 100, 0, 140, 50, cap=1))
     assert [f["properties"]["mag"] for f in capped["features"]] == [8.0]  # no window: biggest of all
+
+
+def test_layer_count_in_time_window_by_size():
+    """The Layers panel's count comes from the server (it used to download every earthquake to count them)."""
+    import json
+
+    from worldmodel_api import layerwin
+
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [120, 30]}, "properties": {"mag": m, "date": d}}
+             for m, d in [(8.0, "1950-01-01"), (4.6, "2026-12-08"), (3.2, "2026-12-10"), (4.5, "2026-12-14T03:00")]]
+    fake = lambda sql, params=None: [{"geojson": json.dumps({"type": "FeatureCollection", "features": feats})}]  # noqa: E731
+    d = layerwin.load(fake, "count-build", "earthquakes")
+    got = layerwin.count(d, "2026-12-07", "2026-12-14", 4.5)
+    assert got["n"] == 2 and got["all"] == 3 and got["newest"] == "2026-12-14T03:00"
+    assert layerwin.count(d)["n"] == 4

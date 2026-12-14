@@ -236,7 +236,7 @@ export type SpeedRow = {
 export type SpeedSummary = { days: number; from: string; recording: boolean; counting: boolean;
   slow_s: Record<SpeedKind, number>; kinds: Record<SpeedKind, SpeedRow[]>; timed: Record<SpeedKind, number>; slower: number };
 export type SpeedSweepRow = { kind: SpeedKind; name: string; ms: number; status?: number; queries?: number | null; repeat?: number | null;
-  bytes?: number | null; calls?: number | null; slowest?: { url: string; ms: number } | null; data_ms?: number | null; error?: string | null };
+  bytes?: number | null; calls?: number | null; slowest?: { url: string; ms: number } | null; data_ms?: number | null; features?: number | null; error?: string | null };
 export type SpeedSweep = { id: string; at: string; how: string;
   kinds: Partial<Record<SpeedKind, { count: number; total_s: number; slow: number; failed: number }>>;
   slowest: SpeedSweepRow[]; slower: { kind: SpeedKind; name: string; ms: number; before_ms: number }[] };
@@ -2423,7 +2423,7 @@ export const api = {
   speedSweepStart: () => send<SpeedSweepStatus>("POST", "/speed/sweep"),
   speedSweepStatus: () => get<SpeedSweepStatus>("/speed/sweep/status"),
   speedSweepStop: () => send<SpeedSweepStatus>("POST", "/speed/sweep/stop"),
-  speedSweepAdd: (id: string, rows: SpeedSweepRow[]) => send<{ id: string; rows: number }>("POST", `/speed/sweep/${id}/add`, { rows }),
+  speedSweepAdd: (id: string, rows: SpeedSweepRow[], how?: string) => send<{ id: string; rows: number }>("POST", `/speed/sweep/${id}/add`, { rows, how }),
   speedInside: (path: string) => send<SpeedInside>("POST", "/speed/inside", { path }),
   selfcheckHistory: () => get<{ checks: PastCheck[]; weekly: boolean }>("/selfcheck/history"),
   selfcheckSave: (rows: SelfCheckRow[], ok: number) => send<{ counts: PastCheck["counts"] }>("POST", "/selfcheck/save", { rows, ok }),

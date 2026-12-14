@@ -19,7 +19,7 @@ import { zoneTiles } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
 import { countryCentres } from "@/lib/geo";
 import { DETAIL_LAYERS, detailsHref, hexNumber, layerApi, layerSizes, type LayerItem, type SizeOf } from "@/lib/layerDetails";
-import { CAMERA_KIND, CAMERA_SOURCE, cameraFilter, LAYER_STYLE, layerData, mapLayers, type MapLayerInfo, bigNow } from "@/lib/layers";
+import { CAMERA_KIND, CAMERA_SOURCE, cameraFilter, LAYER_STYLE, layerData, mapLayers, type MapLayerInfo, bigLayers, bigNow } from "@/lib/layers";
 import { LAND_COVER, tileUrl } from "@/lib/maplook";
 import { depthLineTiles } from "@/lib/depthLines";
 import { GEBCO_ATTRIBUTION, SEA_FLOOR_LEGEND, SEA_FLOOR_STYLES, seaFloorTiles } from "@/lib/seafloor";
@@ -142,12 +142,26 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   useEffect(() => {
     let live = true;
     const want = MAP_LAYERS.filter((m) => m.timed && !m.made && !LAYER_STYLE[m.id]?.fetch && on(m.letter));
-    Promise.all(want.map((m) => layerData(m.id).then((fc) => [m.id, fc] as const).catch(() => null))).then((got) => {
+    type Counted = { n: number; all: number; newest: string };
+    // Big layers (earthquakes) are counted by the server: counting here downloaded every quake, 30 MB, on each visit.
+    const count = (id: string): Promise<[string, Counted | GeoJSON.FeatureCollection]> => bigLayers().then((bigs) => bigs.has(id)
+      ? get<Counted>(`/layers/${encodeURIComponent(id)}/count`, { start, end, min: id === "earthquakes" ? quakeMin : 0 })
+        .then((c): [string, Counted | GeoJSON.FeatureCollection] => [id, c])
+      : layerData(id).then((fc): [string, Counted | GeoJSON.FeatureCollection] => [id, fc]));
+    Promise.all(want.map((m) => count(m.id).catch(() => null))).then((got) => {
       if (!live) return;
       const out: LayerCounts = {};
       for (const g of got) {
         if (!g) continue;
-        const [id, fc] = g;
+        const [id, fcOrCount] = g;
+        if (!("features" in fcOrCount)) {
+          const { n, all, newest } = fcOrCount;
+          out[id] = id === "earthquakes"
+            ? `${n} of magnitude ${quakeMin}+ in window${all > n ? `; ${all} smaller hidden (pick a smaller magnitude below)` : ""}${newest && newest < end ? `; newest stored ${newest.slice(0, 10)}` : ""}`
+            : `${n} in window`;
+          continue;
+        }
+        const fc = fcOrCount as GeoJSON.FeatureCollection;
         const n = fc.features.filter((f) => inWindow(id, f.properties ?? {}, start, end, quakeMin)).length;
         // Earthquakes: say the smallest magnitude shown, and how many smaller ones it hides, so "0" is never a puzzle.
         const all = id === "earthquakes" ? fc.features.filter((f) => inWindow(id, f.properties ?? {}, start, end, 0)).length : n;

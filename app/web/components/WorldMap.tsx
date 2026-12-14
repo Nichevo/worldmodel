@@ -25,7 +25,7 @@ import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import SiteCard, { SITE_LAYERS } from "@/components/SiteCard";
 import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
-import { bigLayers, bigNow, DATED_BIG, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
+import { bigCaps, bigLayers, bigNow, DATED_BIG, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
@@ -1285,7 +1285,12 @@ export default function WorldMap({
         let late = false;
         const giveUp = isLive ? setTimeout(() => { late = true; c.abort(); }, WAIT_S * 1000) : undefined;
         if (isLive) setLiveState((cur) => ({ ...cur, [id]: { ...cur[id], loading: true, since: Date.now(), every: style.every ?? 60 } }));
-        windowData(id, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, m.getZoom(), c.signal).then((fc) => {
+        // A big dot layer zoomed out to the world and drawn as dots needs only its biggest few thousand (the 20,000
+        // the server sends otherwise are for hexagons, which count them)
+        const hx = hexRef.current;
+        const asDots = (hx.by[id] ?? (NO_HEX.has(id) ? "off" : hx.all)) === "off";
+        const cap = bigNow.has(id) && m.getZoom() <= 3 && asDots ? bigCaps.world : undefined;
+        windowData(id, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, m.getZoom(), c.signal, cap).then((fc) => {
           if (!live || n !== asked) return;
           startedAt = 0; lastOk = Date.now(); fails = 0;
           if (style.timed && fc.loaded === false && id === "conflict_events") fc.note = "none loaded yet: a refresh fetches UCDP and ACLED";
@@ -1383,12 +1388,15 @@ export default function WorldMap({
           continue;
         }
         bigLayers().then((bigs) => {
-          if (!live || m.getLayer(lid) || !m.getStyle() || !bigs.has(id)) return false;
+          // Ticked again (or another layer ticked) before the big-layer list came: a newer run of this effect
+          // handles it. This used to fall through to reading the whole layer: 41 MB of hospitals.
+          if (!live || m.getLayer(lid) || !m.getStyle()) return "skip" as const;
+          if (!bigs.has(id)) return "whole" as const;
           m.addSource(lid, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
           addLayer(id, lid);
           follow(id, lid); // read for the area in view, biggest first (lib/layers bigLayers)
-          return true;
-        }).then((done) => done ? null : layerData(id)).then((data) => {
+          return "window" as const;
+        }).then((how) => how === "whole" ? layerData(id) : null).then((data) => {
           if (!data || !live || m.getLayer(lid) || !m.getStyle()) return;
           if (!m.getSource(lid)) m.addSource(lid, { type: "geojson", data: PLACE_LOOK[id] ? withLatScale(data) : data });
           addLayer(id, lid);

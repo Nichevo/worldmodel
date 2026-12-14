@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import HTTPException, Query, Request
 from fastapi.responses import Response
 
-from worldmodel_api import climate, core, forecast_skill, grid, hazards, layerwin, ports, userdata, weather
+from worldmodel_api import climate, core, forecast_skill, grid, hazards, layerwin, livekeep, ports, userdata, weather
 from worldmodel_api import layer_details as layer_info
 from worldmodel_api.core import _has_cities, api, rows
 from worldmodel_api.routes.cities import _city_score
@@ -223,11 +223,12 @@ def weather_point(lat: float, lon: float):
 @api.get("/map/big-layers")
 def map_big_layers():
     """The stored dot layers big enough (over 5 MB) that the map asks for the area in view instead of all of them."""
-    return {"build": core._build_id(), "big_mb": layerwin.BIG_MB, "cap": layerwin.CAP, "layers": layerwin.big(rows)}
+    return {"build": core._build_id(), "big_mb": layerwin.BIG_MB, "cap": layerwin.CAP, "world_cap": layerwin.WORLD_CAP,
+            "layers": layerwin.big(rows)}
 
 
 @api.get("/layers/{layer_id}/window")
-def layer_window(layer_id: str, west: float = -180, south: float = -90, east: float = 180, north: float = 90,
+def layer_window(layer_id: str, request: Request, west: float = -180, south: float = -90, east: float = 180, north: float = 90,
                  zoom: float = 2, cap: int = Query(layerwin.CAP, ge=100, le=100_000),
                  start: str | None = Query(None, max_length=32, description="Dated layers: only items on or after this date"),
                  end: str | None = Query(None, max_length=32, description="Dated layers: only items on or before this date")):
@@ -235,7 +236,24 @@ def layer_window(layer_id: str, west: float = -180, south: float = -90, east: fl
     d = layerwin.load(rows, core._build_id(), layer_id)
     if d is None:
         raise HTTPException(404, f"no map layer {layer_id}; a refresh loads the map layers")
-    return Response(layerwin.window(d, west, south, east, north, cap, start, end), media_type="application/geo+json")
+    body = layerwin.window(d, west, south, east, north, cap, start, end)
+    if len(body) > 200_000 and "gzip" in (request.headers.get("accept-encoding") or ""):
+        # the whole world's 20,000 biggest hospitals are about 5 MB; gzipped a fifth of that (quicker over the LAN)
+        import gzip
+        return Response(gzip.compress(body.encode("utf-8"), compresslevel=1), media_type="application/geo+json",
+                        headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return Response(body, media_type="application/geo+json")
+
+
+@api.get("/layers/{layer_id}/count")
+def layer_count(layer_id: str, start: str | None = Query(None, max_length=32), end: str | None = Query(None, max_length=32),
+                min: float = Query(0.0, ge=0, le=100)):
+    """How many of a big stored dot layer's dots are dated in a time window, in all and of at least `min` in size
+    (earthquakes: magnitude), and the newest date stored: the Layers panel's count, without sending the layer."""
+    d = layerwin.load(rows, core._build_id(), layer_id)
+    if d is None:
+        raise HTTPException(404, f"no map layer {layer_id}; a refresh loads the map layers")
+    return layerwin.count(d, start, end, min)
 
 
 @api.get("/layers/{layer_id}")
@@ -243,7 +261,9 @@ def layer(layer_id: str, request: Request):
     """One overlay's features, as GeoJSON. storms_active is read live from NOAA (kept an hour)."""
     if layer_id == "air_now":
         s = userdata.settings()
-        data = hazards.air(_hazard_cities(), bool(s.get("weather_maps", True) and s.get("weather_air", True)))
+        on = bool(s.get("weather_maps", True) and s.get("weather_air", True))
+        data = (livekeep.KEEPER.get("air_now", lambda: hazards.air(_hazard_cities(), True), hazards.KEEP["air"]) if on
+                else hazards.air([], False))
         return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json",
                         headers={"Cache-Control": "max-age=900"})
     if layer_id == "forecast_skill":
@@ -251,8 +271,11 @@ def layer(layer_id: str, request: Request):
                         headers={"Cache-Control": "max-age=900"})
     if layer_id in ("fires_now", "fires_week", "heat_now", "coral_alerts"):
         on = bool(userdata.settings().get("hazards_live", True))
-        data = (hazards.fires("7d" if layer_id == "fires_week" else "24h", on) if layer_id.startswith("fires")
-                else hazards.heat(_hazard_cities(), on) if layer_id == "heat_now" else hazards.coral(on))
+        make = ((lambda: hazards.fires("7d" if layer_id == "fires_week" else "24h", True)) if layer_id.startswith("fires")
+                else (lambda: hazards.heat(_hazard_cities(), True)) if layer_id == "heat_now" else (lambda: hazards.coral(True)))
+        keep = hazards.KEEP["fires" if layer_id.startswith("fires") else "heat" if layer_id == "heat_now" else "coral"]
+        # the last copy at once, a new one fetched behind (livekeep): NOAA's coral took 31 s on every tick
+        data = livekeep.KEEPER.get(layer_id, make, keep) if on else hazards.fires("24h", False)
         return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json",
                         headers={"Cache-Control": "max-age=900"})
     if layer_id == "city_stress":
@@ -270,7 +293,8 @@ def layer(layer_id: str, request: Request):
         data = grid.power_links(rows)
         return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
     if layer_id == "storms_active":
-        data = climate.active_storms(bool(userdata.settings().get("climate_live_map", True)))
+        on = bool(userdata.settings().get("climate_live_map", True))
+        data = livekeep.KEEPER.get("storms_active", lambda: climate.active_storms(True), 3600) if on else climate.active_storms(False)
         return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json",
                         headers={"Cache-Control": "max-age=900"})
     found = rows("SELECT geojson FROM layers WHERE layer_id = ?", [layer_id])

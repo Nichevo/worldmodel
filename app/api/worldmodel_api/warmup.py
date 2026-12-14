@@ -45,6 +45,33 @@ PREBUILD = [
     "/api/v1/long/thenandnow", "/api/v1/long/factors", "/api/v1/long/cycle", "/api/v1/long/arcs", "/api/v1/long/stages",
     "/api/v1/layer-details",
 ]
+# Map layers whose first tick after a start was slow (speed test of 14 Dec 2026): outside websites read (heatwaves 7 s,
+# coral 31 s; livekeep then keeps a copy), routes flown's 7-day adding-up (18 s), the land names list, and each big
+# dot layer read once (hospitals 40 MB). Asked after the pages above; {start}/{end} is the map's default week.
+MAP_PATHS = [
+    "/api/v1/layers/heat_now", "/api/v1/layers/air_now", "/api/v1/layers/fires_now", "/api/v1/layers/fires_week",
+    "/api/v1/layers/storms_active", "/api/v1/layers/coral_alerts", "/api/v1/watch/events/layer",
+    "/api/v1/routes/airports?days=7", "/api/v1/routes/map?days=7&min_per_day=0.5&scope=all",
+    "/api/v1/map-events?start={start}&end={end}", "/api/v1/geo/ne_land_names?zoom=1.6",
+]
+
+
+def map_paths() -> list[str]:
+    """MAP_PATHS for today, plus a world view of each big dot layer (which reads it into memory once)."""
+    from datetime import timedelta
+
+    today = date.today()
+    out = [p.format(start=(today - timedelta(days=7)).isoformat(), end=today.isoformat()) for p in MAP_PATHS]
+    try:
+        from worldmodel_api import layerwin
+        from worldmodel_api.core import rows
+
+        out += [f"/api/v1/layers/{b}/window?zoom=1.6" for b in layerwin.big(rows)]
+    except Exception as exc:  # noqa: BLE001 - read on the first tick instead
+        log.debug("big layers: %s", exc)
+    return out
+
+
 DELAY = 60  # seconds after a new build appears (lets the app settle first)
 STATE: dict[str, object] = {"build": None, "at": None, "took": {}}
 
@@ -69,7 +96,7 @@ def warm_once(app, paths=None) -> dict[str, float]:
     from worldmodel_api import prebuilt
 
     if paths is None:
-        paths = PATHS + (prebuild_paths() if prebuilt.on() else [])
+        paths = PATHS + (prebuild_paths() if prebuilt.on() else []) + map_paths()
     took: dict[str, float] = {}
     client = TestClient(app, raise_server_exceptions=False)  # no lifespan: the collectors are not started again
     for p in paths:

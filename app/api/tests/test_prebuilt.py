@@ -55,6 +55,7 @@ def test_settings_and_code_give_their_own_copies(client, home):
     prebuilt.wait_idle(30)
     (home / "user" / "settings.json").write_text(json.dumps({"stress_parts": "original"}), encoding="utf-8")
     assert client.get("/api/v1/climate").headers.get("x-prebuilt") is None
+    prebuilt.wait_idle(30)  # that answer is saved on a thread of its own: let it land before marking the copies older
     # a copy made by other code is never read back
     for p in (home / "prebuilt").rglob("*.pickle"):
         d = pickle.loads(p.read_bytes())

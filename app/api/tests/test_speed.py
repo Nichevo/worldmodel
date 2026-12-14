@@ -123,6 +123,19 @@ def test_sweep_is_kept_and_compared(client, home, monkeypatch):
     assert client.post("/api/v1/speed/sweep/../../x/add", json={"rows": []}).status_code in (400, 404)
 
 
+def test_layer_sweep_rows_make_their_own_sweep(client, home, monkeypatch):
+    rows = [{"kind": "layer", "name": "hospitals · world · first", "ms": 1200, "bytes": 5000, "features": 40},
+            {"kind": "layer", "name": "hospitals · world · off", "ms": 12}]
+    r = client.post("/api/v1/speed/sweep/20261203-000000/add", json={"rows": rows, "how": "Time map layers (world)"})
+    assert r.status_code == 200 and r.json()["rows"] == 2
+    got = client.get("/api/v1/speed/sweeps").json()["sweeps"][0]
+    assert got["how"] == "Time map layers (world)" and got["kinds"]["layer"]["count"] == 2
+    assert got["slowest"][0]["features"] == 40 and got["slowest"][0]["bytes"] == 5000
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    assert speed.main(["--layers"]) == 0 and opened == [speed.LAYER_SWEEP_URL]
+
+
 def test_old_days_are_pruned(home):
     f = home / "reports" / "speed"
     f.mkdir(parents=True)

@@ -113,6 +113,7 @@ _steps: "OrderedDict[tuple, dict]" = OrderedDict()
 _tiles: "OrderedDict[tuple, bytes]" = OrderedDict()
 _points: dict[tuple, tuple[float, dict]] = {}
 _clouds: "OrderedDict[tuple, tuple[float, bytes]]" = OrderedDict()
+_cloud_raw: "OrderedDict[str, tuple[float, bytes]]" = OrderedDict()  # each satellite's GIBS picture, by its address
 
 
 def folder(model: str = "gfs") -> Path:
@@ -774,13 +775,38 @@ def clouds_tile(z: int, x: int, y: int, get: Callable[[str], bytes] | None = Non
         hit = _clouds.get(key)
         if hit and time.time() - hit[0] < CLOUD_KEEP:
             return hit[1]
-    get = get or (lambda url: _get(url, timeout=30).content)
-    best = np.zeros((TILE, TILE, 4), dtype=np.uint8)
-    for layer in GEO_LAYERS:
+    fetch = get or (lambda url: _get(url, timeout=30).content)
+
+    def raw_of(layer: str) -> bytes | None:
+        """One satellite's picture, kept (zoomed in past 6, the same parent picture serves 4, 16 ... tiles)."""
+        url = GIBS_GEO.format(layer=layer, z=zz, x=x // k, y=y // k)
+        with _lock:
+            hit = _cloud_raw.get(url)
+            if hit and time.time() - hit[0] < CLOUD_KEEP:
+                return hit[1]
         try:
-            raw = get(GIBS_GEO.format(layer=layer, z=zz, x=x // k, y=y // k))
-            im = Image.open(io.BytesIO(raw)).convert("RGBA")
+            raw = fetch(url)
         except Exception:  # noqa: BLE001 - a satellite missing leaves its part empty
+            return None
+        with _lock:
+            _cloud_raw[url] = (time.time(), raw)
+            while len(_cloud_raw) > 600:
+                _cloud_raw.popitem(last=False)
+        return raw
+
+    if get is None:  # the three satellites side by side (one after another took about 2 s a tile)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(len(GEO_LAYERS)) as pool:
+            raws = list(pool.map(raw_of, GEO_LAYERS))
+    else:
+        raws = [raw_of(layer) for layer in GEO_LAYERS]
+    best = np.zeros((TILE, TILE, 4), dtype=np.uint8)
+    for raw in raws:
+        if raw is None:
+            continue
+        try:
+            im = Image.open(io.BytesIO(raw)).convert("RGBA")
+        except Exception:  # noqa: BLE001 - a broken picture leaves its part empty
             continue
         if k > 1:  # past zoom 6: cut the part of the parent tile and enlarge it
             s = TILE // k

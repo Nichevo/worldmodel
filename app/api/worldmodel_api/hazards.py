@@ -34,6 +34,8 @@ ERDDAP = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/NOAA_DHW.csv"
 CELL = 0.25           # fires are gathered into cells this many degrees across
 HOT = 35.0            # a city counts as in a heatwave at this daily high (°C) ...
 HOT_DAYS = 2          # ... on this many of the next five days
+CORAL_AT_ONCE = 4     # coral regions asked side by side
+CORAL_TIMEOUT = 30    # seconds for one region
 KEEP = {"fires": 3 * 3600, "heat": 6 * 3600, "coral": 24 * 3600, "air": 3 * 3600}
 OPEN_METEO_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
 LEVELS = ["No stress", "Watch", "Warning", "Alert level 1", "Alert level 2"]
@@ -295,23 +297,45 @@ def coral(enabled: bool = True, fetch: Callable[[str], str] | None = None) -> di
         return _empty("Live hazard layers are off (Settings > Climate).")
 
     def make() -> dict:
-        feats, failed, day = [], 0, ""
-        for name, iso, w, s, e, n in REEFS:
+        def one(region: tuple) -> tuple[int | None, str] | None:
+            _name, _iso, w, s, e, n = region
             q = f"CRW_BAA_7D_MAX[(last)][({n}):5:({s})][({w}):5:({e})]"
+            if stop.is_set():
+                return None
             try:
-                level, d = reef_level(fetch(q) if fetch else _get(f"{ERDDAP}?{q}", timeout=60))
+                got = reef_level(fetch(q) if fetch else _get(f"{ERDDAP}?{q}", timeout=CORAL_TIMEOUT))
             except Exception:  # noqa: BLE001 - one region missing is not the end
-                failed += 1
-                if failed >= 3 and not feats:
-                    return _empty("NOAA Coral Reef Watch did not answer; try again later.")
+                with tally:
+                    misses[0] += 1
+                    if misses[0] >= 3 and not hits[0]:
+                        stop.set()  # NOAA is down: don't wait on the other 40 regions one by one
+                return None
+            with tally:
+                hits[0] += 1
+            if not fetch:
+                time.sleep(0.3)  # polite to NOAA between regions
+            return got
+
+        stop, tally, misses, hits = threading.Event(), threading.Lock(), [0], [0]
+        if fetch:
+            levels = [one(r) for r in REEFS]
+        else:
+            # Four regions at a time (was one by one: about 30 s, waited for on every tick while NOAA was failing)
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(CORAL_AT_ONCE) as pool:
+                levels = list(pool.map(one, REEFS))
+        feats, day = [], ""
+        for (name, iso, w, s, e, n), got in zip(REEFS, levels):
+            if got is None:
                 continue
+            level, d = got
             day = day or d
             if level is None:
                 continue
             feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]},
                           "properties": {"name": name, "country": iso or None, "level": level, "label": LEVELS[level]}})
-            if not fetch:
-                time.sleep(0.3)  # polite to NOAA between regions
+        if not feats and misses[0] >= 3 and not hits[0]:
+            return _empty("NOAA Coral Reef Watch did not answer; try again later.")
         feats.sort(key=lambda f: -f["properties"]["level"])
         return {"type": "FeatureCollection", "features": feats, "date": day, "fetched": time.strftime("%Y-%m-%d %H:%M")}
     return _cached("coral:all", make)

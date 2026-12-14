@@ -588,12 +588,12 @@ def slicks(west: float, south: float, east: float, north: float, days: int = 60,
 LAYER_WAIT = 15.0
 
 
-def events_layer(on: bool = True, months: int = 3) -> dict:
+def events_layer(on: bool = True, months: int = 3, wait: float | None = None) -> dict:
     """The Events list as map points: GDACS events and EMS activations."""
     empty = {"type": "FeatureCollection", "features": []}
     if not on:
         return {**empty, "note": "Disasters and events are switched off (Settings > Satellite)."}
-    got = events(months, wait=LAYER_WAIT)
+    got = events(months, wait=LAYER_WAIT if wait is None else wait)
     feats = []
     for r in got["rows"]:
         if r.get("lon") is None:
