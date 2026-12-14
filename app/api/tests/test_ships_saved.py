@@ -2,7 +2,7 @@
 
 import time
 
-from worldmodel_api import journeys, live
+from worldmodel_api import journeys, live, live_ships
 from worldmodel_api.shipflags import flag
 from worldmodel_api.shipstore import ShipStore
 
@@ -57,6 +57,36 @@ def test_collector_saves_details_and_tables(tmp_path, monkeypatch):
     assert again.store.details[512000001]["callsign"] == "ZMA1"
     saved = again.get(170, -45, 180, -30, at=time.time())
     assert [f["properties"]["id"] for f in saved["features"]] == [512000001]
+
+
+def test_table_rows_kept_and_built_outside_the_lock(tmp_path, monkeypatch):
+    """The ships table copies what is known under the lock and builds its rows after (the map's
+    ships waited minutes behind it with 130,000 ships), keeps them TABLE_KEEP seconds, and gives the
+    last rows while another ask builds new ones."""
+    monkeypatch.setenv("AISSTREAM_API_KEY", "k")
+    ships = _ships(tmp_path)
+    ships.take(_pos(512000001, -36.8, 174.8))
+    held = []
+    real_row = ships._row
+
+    def row(*a, **k):
+        held.append(ships.lock.locked())
+        return real_row(*a, **k)
+
+    monkeypatch.setattr(ships, "_row", row)
+    assert ships.table()["total"] == 1 and held == [False]
+    ships.take(_pos(636000002, -33.9, 151.2))
+    assert ships.table()["total"] == 1 and len(held) == 1  # kept: not built again
+    ships._rows_build.acquire()  # another ask building: the last rows meanwhile, at once
+    try:
+        monkeypatch.setattr(live_ships, "TABLE_KEEP", 0.0)
+        assert ships.table()["total"] == 1
+    finally:
+        ships._rows_build.release()
+    assert ships.table()["total"] == 2  # built again once it is free
+    page = ships.table()["rows"]
+    page[0]["name"] = "CHANGED"  # the answer is a copy: the kept rows stay as they were
+    assert all(r["name"] != "CHANGED" for r in ships.table()["rows"])
 
 
 def test_not_collecting_saves_nothing(tmp_path, monkeypatch):

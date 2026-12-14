@@ -880,13 +880,27 @@ class Schedules:
                 return True
         return bool(b.get("departs") and b["departs"] + 2 * DAY < now)
 
+    def _by_ident(self) -> dict[str, list[str]]:
+        """Booking keys by the ship part of the key (IMO or name), worked out again only when the
+        bookings change: booking_for went through every port's list for each ship, and the ships
+        table asks it for thousands of cargo ships at a time."""
+        stamp = (id(self.bookings), len(self.bookings))
+        got = getattr(self, "_ident_ix", None)
+        if got is None or got[0] != stamp:
+            ix: dict[str, list[str]] = {}
+            for k in list(self.bookings):
+                ix.setdefault(k.split("|", 1)[1], []).append(k)
+            got = (stamp, ix)
+            self._ident_ix = got
+        return got[1]
+
     def booking_for(self, imo: int | None, name: str | None, now: float, mmsi: int | None = None) -> dict | None:
         """The ship's nearest booking in a port list: the next one, else the latest within 3 days."""
         best = None
-        for key, calls in self.bookings.items():
-            if key.split("|", 1)[1] not in (str(imo or ""), _key(name)):
-                continue
-            for b in calls:
+        ix = self._by_ident()
+        keys = set(ix.get(str(imo or ""), ())) | set(ix.get(_key(name), ()))
+        for key in keys:
+            for b in self.bookings.get(key, ()):
                 arr = b.get("arrived_at") or b.get("arrival") or 0
                 if self._call_over(b, mmsi, now):  # the ship is on its next voyage
                     continue
