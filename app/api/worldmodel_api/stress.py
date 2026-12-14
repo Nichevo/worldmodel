@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Callable
 
 from worldmodel_contract import catalogue, local, osint
+from worldmodel_api import busy
 
 log = logging.getLogger(__name__)
 Rows = Callable[..., list[dict]]
@@ -574,26 +575,38 @@ def _panel(rows: Rows):
 class Stress:
     def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.cache: tuple[float, str, dict] | None = None
+        # Worked out once on a thread of its own (busy.py): after a new build the first answer can take minutes while
+        # the warm-up runs, and each request used to start its own copy of the work until one outlasted the web app's
+        # wait. Now the others wait for that one; while a newer build's or hour's answer is made the last one is
+        # answered, and with none yet the API says 503 "still working" and the page asks again by itself.
+        self.kept = busy.Kept("the stress scores",
+                              stale_ok=lambda old, new: old is not None and old[1:3] == new[1:3])
         self.past_cache: tuple[str, dict] | None = None
+
+    def clear(self) -> None:
+        self.kept.clear()
+        with self.lock:
+            self.past_cache = None
 
     def get(self, rows: Rows, build: str = "") -> dict:
         st = _settings()
-        key = f"{build}:{st.get('stress_parts', 'all')}:{st.get('pressures_on', True)}"
-        with self.lock:
-            if self.cache and time.time() - self.cache[0] < 3600 and self.cache[1] == key:
-                return self.cache[2]
+        key = (build, st.get("stress_parts", "all"), st.get("pressures_on", True), int(time.time() // 3600))
+        return self.kept.get(key, lambda: self._make(rows, st))
+
+    def _make(self, rows: Rows, st: dict) -> dict:
         from worldmodel_api import advisories, news
 
+        busy.step("names and attention")
         names = {e.entity_id: e.short_name or e.name for e in catalogue.entities().values() if e.type == "country"}
         original = st.get("stress_parts", "all") == "original"
         att, att_day = ({}, None) if original or st.get("attention_on", True) is False else attention_ratios()
         saved = load_saved()
+        busy.step("pressures")
+        pn = _panel(rows)
+        busy.step("scores")
         got = compute(rows, news.items(), advisories.ADVISORIES.world(on=False), advisories.ADVISORIES.changes(), names=names,
-                      pn=_panel(rows), attention=att, attention_day=att_day, original=original, saved=saved)
+                      pn=pn, attention=att, attention_day=att_day, original=original, saved=saved)
         save_day(got["day"], {r["entity_id"]: r["score"] for r in got["countries"]})
-        with self.lock:
-            self.cache = (time.time(), key, got)
         return got
 
     def past(self, rows: Rows, build: str = "") -> dict:

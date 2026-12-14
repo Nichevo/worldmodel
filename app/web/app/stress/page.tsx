@@ -44,7 +44,8 @@ function StressPage() {
   const st = useSettings();
   const [view, setView] = useState<View>((params.get("view") as View) || "now");
   const [d, setD] = useState<StressWorld | null>(null);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   const [only, setOnly] = useState(false);
   const [sortK, setSortK] = useState("score");
   const [dir, setDir] = useState(-1);
@@ -57,7 +58,10 @@ function StressPage() {
   const [ahead, setAhead] = useState(false);
   const [open, setOpen] = useState<string | null>(pick);
   const groups = useGroupsList();
-  useEffect(() => { stressWorld(ahead).then(setD).catch(() => setErr(true)); }, [ahead]);
+  useEffect(() => {
+    setErr(null);
+    stressWorld(ahead).then(setD).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+  }, [ahead, tries]);
   useEffect(() => { if (pick && d) document.getElementById(`stress-${pick}`)?.scrollIntoView({ block: "center" }); }, [pick, d]);
 
   const inRegion = (id: string) => { if (!region.trim()) return true; const g = groups.get(region.trim()); return g ? g.has(id) : true; };
@@ -122,7 +126,8 @@ function StressPage() {
         {([["now", "Now"], ["building", "Building up"], ["past", "Past"]] as [View, string][]).map(([v, l]) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{l}</button>))}
       </div>
-      {err && <p>Could not read the scores: is the app&apos;s server running?</p>}
+      {err && !d && <p>Could not read the scores ({err}). Just after a new build they can take a few minutes to work out;
+        if start.bat is not running, start it. <button className="link" onClick={() => setTries((n) => n + 1)}>Try again</button></p>}
       {!d && !err && <p className="muted">Working it out…</p>}
       {d && view !== "past" && <HowMade w={d} />}
       {d && view === "building" && <p className="small" style={{ maxWidth: "80ch" }}>
