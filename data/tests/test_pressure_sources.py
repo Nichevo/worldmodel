@@ -107,6 +107,78 @@ def test_cds_retrieve_waits_for_the_job(tmp_path):
         PR.cds_retrieve(httpx.Client(transport=httpx.MockTransport(refuse)), "x", {}, "tok", tmp_path / "a.nc", sleep=lambda s: None)
 
 
+
+def test_era5_sends_requests_moves_on_and_collects_later(tmp_path, monkeypatch):
+    """A refresh puts its requests in the CDS queue, watches for cds_wait_minutes, and leaves what is still
+    queued in cds_jobs.json; the next refresh collects it instead of sending it again."""
+    monkeypatch.setenv("CDS_API_KEY", "tok")
+    monkeypatch.setattr(PR, "_settings", lambda: {"cds_wait_minutes": 0})
+    monkeypatch.setattr(PR, "plan_years", lambda have, kinds, first, today, most=8: [("spei", 2020, True), ("temp", 2020, True)])
+    state = {"status": "accepted", "posts": 0}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST":
+            state["posts"] += 1
+            return httpx.Response(201, json={"jobID": f"j{state['posts']}", "status": "accepted"})
+        if "/jobs/" in req.url.path and req.url.path.endswith("/results"):
+            return httpx.Response(200, json={"asset": {"value": {"href": "https://files.example/out.nc"}}})
+        if "/jobs/" in req.url.path:
+            return httpx.Response(200, json={"jobID": req.url.path.rsplit("/", 1)[1], "status": state["status"]})
+        return httpx.Response(200, content=b"\x89HDF data")
+
+    root = tmp_path / "raw" / "era5_drought"
+    notes: list[str] = []
+    conn = PR.ERA5Drought(httpx.Client(transport=httpx.MockTransport(handler)))
+    conn.sleep = lambda s: pytest.fail("no waiting with cds_wait_minutes 0")
+    conn.note = notes.append
+    first = root / "2026-12" / "20261215T000000Z"
+    first.mkdir(parents=True)
+    (first / PR.COUNTRIES_FILE).write_text("{}")
+    with pytest.raises(PR.ConnectorError, match="not ready yet"):
+        conn.download(first, "2026-12")
+    jobs = json.loads((root / PR.JOBS_FILE).read_text())
+    assert set(jobs) == {"spei_2020.nc", "temp_2020.nc"} and state["posts"] == 2
+    assert notes[-1] == "0 of 2 Copernicus requests collected, 2 still in the CDS queue"
+    assert PR.ERA5Drought.more_due(first)  # due again at the next refresh, though fetched just now
+
+    state["status"] = "successful"
+    second = root / "2026-12" / "20261215T060000Z"
+    second.mkdir(parents=True)
+    (second / PR.COUNTRIES_FILE).write_text("{}")
+    said = conn.download(second, "2026-12")
+    assert state["posts"] == 2  # collected, not sent again
+    assert (second / "spei_2020.nc").exists() and (second / "temp_2020.nc").exists()
+    assert "spei_2020.nc" in said and json.loads((root / PR.JOBS_FILE).read_text()) == {}
+
+
+def test_era5_watches_the_queue_then_moves_on(tmp_path, monkeypatch):
+    monkeypatch.setenv("CDS_API_KEY", "tok")
+    monkeypatch.setattr(PR, "_settings", lambda: {"cds_wait_minutes": 1})
+    monkeypatch.setattr(PR, "plan_years", lambda have, kinds, first, today, most=8: [("spei", 2020, True)])
+    clock = {"t": 0.0}
+    monkeypatch.setattr(PR.time, "monotonic", lambda: clock["t"])
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST":
+            return httpx.Response(201, json={"jobID": "j1", "status": "accepted"})
+        return httpx.Response(200, json={"jobID": "j1", "status": "running"})
+
+    raw = tmp_path / "raw" / "era5_drought" / "r" / "v"
+    raw.mkdir(parents=True)
+    (raw / PR.COUNTRIES_FILE).write_text("{}")
+    (raw.parent / "old").mkdir()
+    (raw.parent / "old" / "spei_2019.nc").write_text("x")  # something already held: no error, just nothing new
+    conn = PR.ERA5Drought(httpx.Client(transport=httpx.MockTransport(handler)))
+    slept: list[float] = []
+
+    def sleep(s):
+        slept.append(s)
+        clock["t"] += s
+    conn.sleep = sleep
+    said = conn.download(raw, "r")
+    assert "1 waiting in the CDS queue" in said
+    assert sum(slept) <= 61 and len(slept) > 1
+
 WFP = """date,admin1,admin2,market,latitude,longitude,category,commodity,unit,priceflag,pricetype,currency,price,usdprice
 #date,#adm1+name,#adm2+name,#loc+market+name,#geo+lat,#geo+lon,#item+type,#item+name,#item+unit,#item+price+flag,#item+price+type,#currency,#value,#value+usd
 2023-01-15,A,B,M1,0,0,cereals and tubers,Maize (white),KG,actual,Retail,XOF,100,0.2

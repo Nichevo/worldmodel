@@ -10,7 +10,7 @@ import time
 from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
-from typing import ClassVar
+from typing import Callable, ClassVar
 
 import duckdb
 import httpx
@@ -175,6 +175,9 @@ class Connector(ABC):
         self._cache: HttpCache | None = None
         self.downloaded_bytes = 0  # over the network, this run; for the refresh log
         self.fetched_urls: list[str] = []  # addresses that answered, for the weekly address check
+        # How a long wait is going, in a few words ("3 of 8 requests collected"): refresh shows it on Data
+        # status while the source is fetched alongside the others. Set by refresh; does nothing otherwise.
+        self.note: Callable[[str], None] = lambda text: None
         # Set by stage() for sources that describe themselves; saved beside the vintage.
         self.listed_indicators: list[dict] = []   # indicators.json: catalogue-shaped, see catalogue.source_indicators
         self.listed_memberships: list[dict] = []  # memberships.json: rows shaped like memberships.csv

@@ -79,28 +79,62 @@ def storage_lines(paths: Paths) -> list[str]:
     return lines
 
 
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
 class Progress:
     """How far a refresh has got, for the Data status page: written to
-    warehouse/refresh_progress.json as each source starts, and marked finished at the end."""
+    warehouse/refresh_progress.json as each source starts, and marked finished at the end.
+    Sources fetched alongside the others (slow sites, each in a lane of its own) are listed under
+    "lanes" while they run, with when they started and a few words on how their wait is going."""
 
     def __init__(self, paths: Paths, sources: list[str]):
         import os
+        import threading
 
+        self._lock = threading.Lock()  # the lanes write from their own threads
         self.path = paths.home / "warehouse" / "refresh_progress.json"
-        self.data = {"pid": os.getpid(), "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                     "total": len(sources), "done": 0, "current": None, "sources": sources, "finished_at": None}
+        self.data = {"pid": os.getpid(), "started_at": _now(), "total": len(sources), "done": 0, "current": None,
+                     "note": None, "lanes": {}, "sources": sources, "finished_at": None}
         self._write()
 
     def start(self, what: str) -> None:
-        if self.data["current"] is not None and not str(self.data["current"]).startswith("("):
-            self.data["done"] += 1
-        self.data["current"] = what
-        self._write()
+        with self._lock:
+            if self.data["current"] is not None and not str(self.data["current"]).startswith("("):
+                self.data["done"] += 1
+            self.data.update(current=what, note=None)
+            self._write()
+
+    def lane_start(self, source_id: str) -> None:
+        with self._lock:
+            self.data["lanes"][source_id] = {"since": _now(), "note": None}
+            self._write()
+
+    def lane_end(self, source_id: str) -> None:
+        with self._lock:
+            self.data["lanes"].pop(source_id, None)
+            self._write()
+
+    def note(self, source_id: str, text: str) -> None:
+        """A few words on how a slow source's wait is going (its lane's, or the current source's)."""
+        with self._lock:
+            if source_id in self.data["lanes"]:
+                self.data["lanes"][source_id]["note"] = text
+            elif self.data["current"] == source_id:
+                self.data["note"] = text
+            else:
+                return
+            self._write()
+
+    def lanes(self) -> dict[str, dict]:
+        with self._lock:
+            return {k: dict(v) for k, v in self.data["lanes"].items()}
 
     def finish(self) -> None:
-        self.data.update(current=None, finished_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                         done=self.data["total"])
-        self._write()
+        with self._lock:
+            self.data.update(current=None, note=None, lanes={}, finished_at=_now(), done=self.data["total"])
+            self._write()
 
     def _write(self) -> None:
         try:

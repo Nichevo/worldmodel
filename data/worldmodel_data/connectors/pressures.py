@@ -6,9 +6,11 @@ era5_drought
     0.25 degree grid (dataset derived-drought-historical-monthly, CC BY 4.0), and ERA5's monthly mean
     temperature at 2 m (reanalysis-era5-single-levels-monthly-means, asked for on a 0.5 degree grid). Needs
     CDS_API_KEY in .env (or Settings > Keys): the personal access token on your CDS profile page, after
-    accepting the CC BY licence on each dataset's Download tab once. A request is queued on the CDS and
-    collected when ready, a year at a time; a refresh asks for at most YEARS_PER_RUN years, newest first,
-    and the rest follow on later refreshes (years already held are kept, not asked for again). Each month
+    accepting the CC BY licence on each dataset's Download tab once. Requests (a year of one dataset each,
+    at most YEARS_PER_RUN at once, newest first) are put in the CDS queue, which can take hours; a refresh
+    watches the queue for cds_wait_minutes, collects what is ready and moves on, noting the rest in
+    raw\\era5_drought\\cds_jobs.json for a later refresh to collect (years already held are kept, not asked for
+    again). Each month
     is averaged over every country's land (cos-latitude weights) and over its farmland (weighted by the
     crop land of MapSPAM 2020, when the farm_grid source has been fetched), and the share of its farmland
     in drought (SPEI-3 below -1) is counted. Heat is the country's mean temperature against its own mean
@@ -36,6 +38,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
 import re
 import statistics
@@ -88,19 +91,25 @@ def _home_of(raw_dir: Path) -> Path | None:
 CDS = "https://cds.climate.copernicus.eu/api"
 DROUGHT_SET = "derived-drought-historical-monthly"
 TEMP_SET = "reanalysis-era5-single-levels-monthly-means"
-YEARS_PER_RUN = 8            # requests made by one refresh (each a year of one dataset), newest years first
-JOB_WAIT = 45 * 60           # a request still queued after this long is left for the next refresh
+YEARS_PER_RUN = 8            # requests kept in the CDS queue at once (each a year of one dataset), newest years first
+JOB_WAIT = 45 * 60           # cds_retrieve (one request, waited for): a request still queued after this long is left
+QUEUE_WAIT = 10              # minutes a refresh watches the queue (setting cds_wait_minutes) before moving on
+JOBS_FILE = "cds_jobs.json"  # beside the source's vintages: requests sent and not yet collected, for the next refresh
+DONE = ("successful", "failed", "rejected", "dismissed")
 
 
 class CDSError(ConnectorError):
     pass
 
 
-def cds_retrieve(client: httpx.Client, dataset: str, inputs: dict, token: str, dest: Path,
-                 sleep=time.sleep, wait: float = JOB_WAIT) -> Path:
-    """Ask the CDS for `inputs` of `dataset`, wait for the job and save its file at dest (a .zip if the CDS sends one)."""
-    h = {"PRIVATE-TOKEN": token, "User-Agent": client.headers.get("User-Agent", "worldmodel")}
-    r = client.post(f"{CDS}/retrieve/v1/processes/{dataset}/execution", json={"inputs": inputs}, headers=h, timeout=120)
+def _cds_headers(client: httpx.Client, token: str) -> dict:
+    return {"PRIVATE-TOKEN": token, "User-Agent": client.headers.get("User-Agent", "worldmodel")}
+
+
+def cds_submit(client: httpx.Client, dataset: str, inputs: dict, token: str) -> dict:
+    """Put a request for `inputs` of `dataset` in the CDS queue; the job as the CDS describes it (jobID, status)."""
+    r = client.post(f"{CDS}/retrieve/v1/processes/{dataset}/execution", json={"inputs": inputs},
+                    headers=_cds_headers(client, token), timeout=120)
     if r.status_code in (401, 403):
         text = r.text[:400]
         if "licen" in text.lower():
@@ -110,23 +119,27 @@ def cds_retrieve(client: httpx.Client, dataset: str, inputs: dict, token: str, d
     if r.status_code >= 400:
         raise CDSError(f"CDS: {dataset} request refused (HTTP {r.status_code}): {r.text[:300]}")
     job = r.json()
-    jid = job.get("jobID") or job.get("id")
-    if not jid:
+    if not (job.get("jobID") or job.get("id")):
         raise CDSError(f"CDS: no job id in the answer for {dataset}")
-    waited, step = 0.0, 5.0
-    while job.get("status") not in ("successful", "failed", "rejected", "dismissed"):
-        if waited > wait:
-            raise CDSError(f"CDS: {dataset} job {jid} still {job.get('status')} after {int(wait // 60)} minutes; the next refresh tries again")
-        sleep(step)
-        waited += step
-        step = min(step * 1.5, 60)
-        g = client.get(f"{CDS}/retrieve/v1/jobs/{jid}", headers=h, timeout=60)
-        g.raise_for_status()
-        job = g.json()
+    return {**job, "jobID": job.get("jobID") or job.get("id")}
+
+
+def cds_status(client: httpx.Client, jid: str, token: str) -> dict:
+    """The job's state now; status "gone" when the CDS no longer knows it (results expire after some days)."""
+    g = client.get(f"{CDS}/retrieve/v1/jobs/{jid}", headers=_cds_headers(client, token), timeout=60)
+    if g.status_code == 404:
+        return {"jobID": jid, "status": "gone"}
+    g.raise_for_status()
+    return g.json()
+
+
+def cds_collect(client: httpx.Client, dataset: str, job: dict, token: str, dest: Path) -> Path:
+    """Save a finished job's file at dest (a .zip if the CDS sends one)."""
+    jid = job.get("jobID") or job.get("id")
     if job.get("status") != "successful":
         detail = job.get("detail") or job.get("message") or job.get("title") or ""
         raise CDSError(f"CDS: {dataset} job {jid} {job.get('status')}: {str(detail)[:300]}")
-    res = client.get(f"{CDS}/retrieve/v1/jobs/{jid}/results", headers=h, timeout=60)
+    res = client.get(f"{CDS}/retrieve/v1/jobs/{jid}/results", headers=_cds_headers(client, token), timeout=60)
     res.raise_for_status()
     asset = (res.json().get("asset") or {}).get("value") or {}
     href = asset.get("href")
@@ -144,6 +157,59 @@ def cds_retrieve(client: httpx.Client, dataset: str, inputs: dict, token: str, d
     out = dest.with_suffix(".zip") if first.startswith(b"PK") else dest
     tmp.replace(out)
     return out
+
+
+def cds_retrieve(client: httpx.Client, dataset: str, inputs: dict, token: str, dest: Path,
+                 sleep=time.sleep, wait: float = JOB_WAIT) -> Path:
+    """Ask the CDS for `inputs` of `dataset`, wait for the job and save its file at dest (a .zip if the CDS sends one)."""
+    job = cds_submit(client, dataset, inputs, token)
+    jid = job["jobID"]
+    waited, step = 0.0, 5.0
+    while job.get("status") not in DONE:
+        if waited > wait:
+            raise CDSError(f"CDS: {dataset} job {jid} still {job.get('status')} after {int(wait // 60)} minutes; the next refresh tries again")
+        sleep(step)
+        waited += step
+        step = min(step * 1.5, 60)
+        job = cds_status(client, jid, token)
+        if job.get("status") == "gone":
+            raise CDSError(f"CDS: {dataset} job {jid} is no longer known to the CDS")
+    return cds_collect(client, dataset, job, token, dest)
+
+
+class CDSQueue:
+    """Requests sent to the CDS and not yet collected, kept in a small file so a refresh can send them, move
+    on, and collect them on a later run instead of waiting for the CDS queue (which can take hours)."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        try:
+            self.jobs: dict[str, dict] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except (OSError, ValueError):
+            self.jobs = {}
+
+    def save(self) -> None:
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.jobs, indent=1), encoding="utf-8")
+            tmp.replace(self.path)
+        except OSError as exc:
+            log.warning("era5_drought: could not save the CDS requests to collect later (%s)", exc)
+
+    def queued(self) -> list[str]:
+        return [n for n, j in self.jobs.items() if j.get("status") not in DONE]
+
+
+def _jobs_path(raw_dir: Path) -> Path:
+    """cds_jobs.json in the source's own raw folder (raw/era5_drought), beside its releases and vintages."""
+    root = Path(raw_dir).parent.parent
+    return (root if root.name == ERA5Drought.source_id else Path(raw_dir).parent) / JOBS_FILE
+
+
+def _minutes(seconds: float) -> str:
+    m = int(seconds // 60)
+    return "under a minute" if m < 1 else f"{m} minute{'s' if m != 1 else ''}"
 
 
 def drought_inputs(year: int, months: list[int], consolidated: bool) -> dict:
@@ -464,9 +530,10 @@ class ERA5Drought(Connector):
     needs_env = ("CDS_API_KEY",)
     keeps_files = True          # years already fetched are carried into each new vintage
     alongside = "copernicus"    # requests wait in the CDS queue: their own lane beside the other sources
-    fetch_every_days = 14
+    fetch_every_days = 14       # and at every refresh while requests wait in the CDS queue (more_due)
     fetch_version = 1
     stage_version = 1
+    sleep = staticmethod(time.sleep)
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -476,6 +543,8 @@ class ERA5Drought(Connector):
 
     @classmethod
     def more_due(cls, raw_dir: Path) -> bool:
+        if CDSQueue(_jobs_path(raw_dir)).jobs:
+            return True  # requests sent to the CDS wait to be collected
         s = _settings()
         kinds = [k for k, on in (("spei", s.get("drought_fetch", True)), ("temp", s.get("heat_fetch", True))) if on]
         first = min(_from_year(), 1991) if "temp" in kinds else _from_year()
@@ -483,6 +552,9 @@ class ERA5Drought(Connector):
         return any(whole for _k, _y, whole in want)
 
     def download(self, raw_dir: Path, release: str) -> str:
+        """Send this refresh's requests to the CDS queue (and keep those sent earlier), watch the queue for a
+        few minutes (setting cds_wait_minutes) collecting whatever is ready, then move on: a request still
+        queued is noted in cds_jobs.json and collected by a later refresh, never waited on for hours."""
         s = _settings()
         kinds = [k for k, on in (("spei", s.get("drought_fetch", True)), ("temp", s.get("heat_fetch", True))) if on]
         if not kinds:
@@ -492,7 +564,8 @@ class ERA5Drought(Connector):
         have = _held(last) if last else set()
         first = min(_from_year(), 1991) if "temp" in kinds else _from_year()
         today = date.today()
-        got, failed = [], []
+        queue = CDSQueue(_jobs_path(raw_dir))
+        wanted: dict[str, tuple[str, dict]] = {}
         for kind, year, whole in plan_years(have, kinds, first, today):
             months = list(range(1, 13)) if whole or year < today.year else list(range(1, today.month))
             if kind == "spei" and year == today.year:
@@ -501,22 +574,79 @@ class ERA5Drought(Connector):
                 continue
             name = f"{kind}_{year}{'' if whole else '_now'}.nc"
             inputs = drought_inputs(year, months, whole) if kind == "spei" else temp_inputs(year, months)
+            wanted[name] = (DROUGHT_SET if kind == "spei" else TEMP_SET, inputs)
+        # a request sent earlier for what is no longer wanted (held now, or the year so far has grown) is dropped
+        for name in [n for n, j in queue.jobs.items() if wanted.get(n) != (j.get("dataset"), j.get("inputs"))]:
+            log.info("era5_drought: no longer needs CDS request %s (%s)", queue.jobs[name].get("jobID"), name)
+            queue.jobs.pop(name)
+        got, failed = [], []
+        for name, (dataset, inputs) in wanted.items():
+            if name in queue.jobs:
+                continue
             try:
-                cds_retrieve(self.client, DROUGHT_SET if kind == "spei" else TEMP_SET, inputs, token, raw_dir / name)
-                got.append(name)
+                job = cds_submit(self.client, dataset, inputs, token)
             except CDSError as exc:
                 if "licen" in str(exc).lower() or "refused the key" in str(exc):
+                    queue.save()
                     raise
                 failed.append(f"{name}: {exc}")
                 log.warning("era5_drought: %s", exc)
+                continue
             except httpx.HTTPError as exc:
                 failed.append(f"{name}: {exc}")
-                log.warning("era5_drought: %s not fetched (%s)", name, exc)
+                log.warning("era5_drought: %s not asked for (%s)", name, exc)
+                continue
+            queue.jobs[name] = {"dataset": dataset, "inputs": inputs, "jobID": job["jobID"], "status": job.get("status"),
+                                "sent_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+            queue.save()
+        sent = len(queue.jobs)
+        wait = max(0.0, float(s.get("cds_wait_minutes", QUEUE_WAIT) or 0)) * 60
+        t0, step = time.monotonic(), 5.0
+        while True:
+            for name in list(queue.jobs):
+                j = queue.jobs[name]
+                try:
+                    job = cds_status(self.client, j["jobID"], token)
+                except httpx.HTTPError as exc:
+                    log.warning("era5_drought: could not ask the CDS about %s (%s); asked again next time", name, exc)
+                    continue
+                j["status"] = job.get("status")
+                if j["status"] == "gone":
+                    log.info("era5_drought: the CDS no longer knows request %s (%s); it is sent again next time", j["jobID"], name)
+                    queue.jobs.pop(name)
+                elif j["status"] in DONE:
+                    try:
+                        cds_collect(self.client, j["dataset"], job, token, raw_dir / name)
+                        got.append(name)
+                    except (CDSError, httpx.HTTPError) as exc:
+                        failed.append(f"{name}: {exc}")
+                        log.warning("era5_drought: %s", exc)
+                    queue.jobs.pop(name)
+                queue.save()
+            left = queue.queued()
+            spent = time.monotonic() - t0
+            state = (f"{len(got)} of {sent} Copernicus requests collected"
+                     + (f", {len(left)} still in the CDS queue" if left else ""))
+            self.note(state + (f" (watching {_minutes(spent)} of {_minutes(wait)})" if left and spent < wait else ""))
+            if not left or spent >= wait:
+                break
+            log.info("era5_drought: %s; watching the queue for up to %s more", state, _minutes(wait - spent))
+            self.sleep(min(step, max(1.0, wait - spent)))
+            step = min(step * 1.5, 60)
+        if left:
+            oldest = min((queue.jobs[n].get("sent_at") or "" for n in left), default="")
+            log.warning("era5_drought: %d request%s still in the Copernicus queue (oldest sent %s); the next refresh "
+                        "collects %s", len(left), "" if len(left) == 1 else "s", oldest[:16].replace("T", " ") or "now",
+                        "it" if len(left) == 1 else "them")
         if not (raw_dir / COUNTRIES_FILE).exists() and not (last and (last / COUNTRIES_FILE).exists()):
             self.get(COUNTRIES_URL, raw_dir / COUNTRIES_FILE)
         if not got and not have:
+            if left:
+                raise ConnectorError(f"era5_drought: {len(left)} requests sent to the Copernicus queue and not ready yet; "
+                                     "the next refresh collects them (nothing to show until then)")
             raise ConnectorError("era5_drought: nothing fetched from the CDS: " + "; ".join(failed[:3]))
-        return f"Copernicus CDS ({', '.join(got) or 'nothing new'})"
+        waiting = f"; {len(left)} waiting in the CDS queue" if left else ""
+        return f"Copernicus CDS ({', '.join(got) or 'nothing new'}{waiting})"
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         countries = raw_dir / COUNTRIES_FILE

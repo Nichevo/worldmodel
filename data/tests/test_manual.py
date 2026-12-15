@@ -492,6 +492,33 @@ def test_slow_sites_are_fetched_alongside_the_others(home, monkeypatch):
     assert second["source_id"] == "emdat" and second["status"] == "new"
 
 
+
+def test_slow_sites_show_how_their_wait_is_going(home, monkeypatch):
+    """While a slow site runs in its lane, refresh_progress.json lists it with its note, and the console says
+    every so often which slow sites are still going; the lane is cleared once it ends."""
+    import json
+    import time
+
+    base = CONNECTORS["powell_thyne"]
+    seen = {}
+
+    def download(self, raw_dir, release):
+        self.note("2 of 8 requests collected")
+        time.sleep(0.4)
+        seen.update(json.loads((paths().home / "warehouse" / "refresh_progress.json").read_text()))
+        shutil.copy(FIX / "powell_thyne" / "powell_thyne_coups_final.txt", raw_dir)
+        return "fixture"
+
+    monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": type("Slow", (base,), {"alongside": "cds", "download": download})})
+    monkeypatch.setattr(cli, "LANE_SAY_EVERY", 0.1)
+    out = CliRunner().invoke(cli.app, ["refresh"])
+    assert out.exit_code == 0, out.output
+    assert seen["lanes"]["powell_thyne"]["note"] == "2 of 8 requests collected"
+    assert "Still fetching alongside: powell_thyne (0 min: 2 of 8 requests collected)" in out.output
+    done = json.loads((paths().home / "warehouse" / "refresh_progress.json").read_text())
+    assert done["lanes"] == {} and done["finished_at"]
+
+
 def test_alongside_can_be_switched_off(home, monkeypatch):
     import threading
 

@@ -107,6 +107,7 @@ SETTINGS: dict[str, object] = {
     "pressures_on": True,            # Wars > What comes before fighting, the country card and the checks (off: none of them, and no pressure inputs in forecasts)
     "stress_parts": "all",           # Stress now: all (20 parts in five groups, with the pressures) or original (the first six: fighting, protests, outages, travel advice, news, CrisisWatch)
     "drought_fetch": True,           # drought indices (Copernicus ERA5 with a free key, else SPEIbase saved by hand): off leaves drought out everywhere
+    "cds_wait_minutes": 10,          # minutes a refresh watches the Copernicus queue before moving on; requests still queued are collected by a later refresh
     "heat_fetch": True,              # monthly temperature against usual (Copernicus ERA5, same key): off leaves heat out everywhere
     "food_prices_fetch": True,       # WFP market prices of staples and fuel (HDX): off leaves local food and fuel prices out
     "epr_fetch": True,               # Ethnic Power Relations (groups shut out of power): off leaves that condition out
@@ -619,7 +620,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "news_every_hours": (1, 720),
           "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
-          "api_daily_limit": (10, 1_000_000),
+          "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120),
           "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 

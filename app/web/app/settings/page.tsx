@@ -809,6 +809,9 @@ export default function SettingsPage() {
           on={s.drought_fetch} set={(v) => save({ drought_fetch: v })} />
         <Toggle k="heat_fetch" label="Heat from Copernicus" hint="ERA5 monthly temperature over each country against its 1991-2020 usual for that month. Same key as drought. Off: the heat pressure stops getting newer."
           on={s.heat_fetch} set={(v) => save({ heat_fetch: v })} />
+        <NumberField k="cds_wait_minutes" label="Minutes to watch the Copernicus queue" unit="minutes" value={s.cds_wait_minutes} min={0} max={120} step={5}
+          note="Copernicus answers requests from a queue that can take hours. A refresh sends its requests, collects what is ready within these minutes (alongside the other sources), then moves on; the rest are collected by a later refresh. Longer: new drought and heat months can arrive one refresh sooner, but the refresh can take that much longer to finish."
+          save={(v) => save({ cds_wait_minutes: v })} />
         <Toggle k="food_prices_fetch" label="Market food and fuel prices (WFP)" hint="The World Food Programme's market prices of staple foods and fuel, about 100 countries, from HDX once a month (a few MB each). Off: staple food prices and local fuel stop getting newer; fuel falls back to world energy prices."
           on={s.food_prices_fetch} set={(v) => save({ food_prices_fetch: v })} />
         <Toggle k="epr_fetch" label="Groups shut out of power (ETH EPR)" hint="Ethnic Power Relations: each country's ethnic groups and whether they share power, twice a year. Off: the 'groups shut out' condition stops getting newer."
