@@ -13,7 +13,7 @@ type Key = keyof Settings;
 // What runs while the app is open: collectors, watches and background reading.
 const BACKGROUND: Key[] = ["ships_collect", "planes_collect", "planes_world", "trains_collect", "openwaters_history", "ship_schedules",
   "ship_services", "emergency_checks", "weather_skill", "warning_signals_save", "event_forecasts_live", "landuse_nz_ready",
-  "watch_fields", "watch_regions", "watch_plant_heat", "watch_meetings", "watch_night_lights", "watch_mines", "watch_crop_health",
+  "watch_fields", "watch_regions", "watch_regions_world", "watch_plant_heat", "watch_meetings", "watch_night_lights", "watch_mines", "watch_crop_health",
   "watch_dark_ships", "watch_slicks", "watch_buildings", "watch_consents", "watch_disasters"] as Key[];
 
 // Every on/off setting that fetches, collects or watches something.

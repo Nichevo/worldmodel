@@ -221,6 +221,7 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_fields_max: 50,
   watch_fields_days: 5,
   watch_regions: true,
+  watch_regions_world: true,
   watch_consents: true,
   watch_plant_heat: true,
   watch_meetings: true,

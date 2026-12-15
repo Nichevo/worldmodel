@@ -146,10 +146,10 @@ export type RegionWeather = { to: string; rain_mm: number; normal_mm: number | n
 export type RegionSignal = { id: string; name: string; country: string; box: number[]; fields: number; fields_read: number; line: RegionPoint[];
   note: string | null; verdict: "browner" | "greener" | "usual" | "off_season" | null; label: string | null; confidence: Confidence | null;
   diff: number | null; below: number; above: number; pictures: number; weather: RegionWeather | null;
-  check: "agrees" | "differs" | "unclear" | null; check_words: string | null };
+  check: "agrees" | "differs" | "unclear" | null; check_words: string | null; group?: string; grows?: string; irrigated?: boolean };
 export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;
   latest: { day: string; ndvi: number; usual: number | null } | null; clear: number };
-export const regionList = () => get<{ regions: RegionSignal[]; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
+export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
 export const regionDetail = (id: string) => get<RegionSignal & { samples: RegionSample[]; attribution: string }>(`/watch/regions/${encodeURIComponent(id)}`);
 export const dropSample = (rid: string, fid: string) => send<{ ok: boolean }>("DELETE", `/watch/regions/${encodeURIComponent(rid)}/samples/${encodeURIComponent(fid)}`);
 export const runRegions = () => send<{ started: boolean; working: string | null }>("POST", "/watch/regions/run");
