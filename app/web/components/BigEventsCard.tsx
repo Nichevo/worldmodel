@@ -60,7 +60,7 @@ export default function BigEventsCard() {
       )}
       {maxar.length > 0 && (
         <p className="small" style={{ margin: "6px 0 0" }}>
-          <b>New from Maxar</b> (very sharp disaster pictures, free):{" "}
+          <b>New from Maxar/Vantor</b> (very sharp disaster pictures, free):{" "}
           {maxar.slice(0, 4).map((m, i) => (
             <span key={m.id}>{i ? "; " : ""}{m.centre ? <Link href={`/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14`}>{m.title}</Link> : m.title}
               {m.last ? <span className="muted"> ({m.first && m.first !== m.last ? `${m.first} to ` : ""}{m.last})</span> : null}</span>))}

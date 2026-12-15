@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Source } from "@/lib/thennow";
 
 const ROWS: { kind: Source["kind"]; label: string }[] = [
-  { kind: "event", label: "Round the event" }, { kind: "maxar", label: "Maxar" }, { kind: "linz", label: "LINZ aerial" },
+  { kind: "event", label: "Round the event" }, { kind: "maxar", label: "Maxar/Vantor/ICEYE" }, { kind: "linz", label: "LINZ aerial" },
   { kind: "aerial", label: "National aerial" }, { kind: "wayback", label: "Esri" },
   { kind: "eox", label: "Sentinel-2 yearly" }, { kind: "s2", label: "Sentinel-2 newest" },
 ];

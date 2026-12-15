@@ -365,8 +365,7 @@ def resolve(src: str, lon: float, lat: float, linz: list[dict] | None = None) ->
         return "naip", rest, f"NAIP aerial photo{' of ' + '-'.join(day.groups()) if day else ''} (USDA)", None
     if kind == "maxar" and maxar_src_ok(rest):
         from worldmodel_api import maxar
-        pic = maxar._picture(rest)
-        return "maxar", rest, f"Maxar {pic['sat'] if pic else ''} picture of {pic['when'][:10] if pic else '?'} (Maxar Open Data)", None
+        return "maxar", rest, maxar.describe(rest), None
     if kind in ("esri", "wayback"):
         year = int(rest[:4]) if kind == "wayback" and re.match(r"\d{4}", rest) else date.today().year
         cands = [r for r in (linz or []) if r.get("year_to")]

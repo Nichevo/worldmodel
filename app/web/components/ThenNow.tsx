@@ -303,7 +303,7 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     <select value={pick?.[i] ?? ""} onChange={(e) => { userPicked.current = true; const v = e.target.value; setPick((p) => (i === 0 ? [v, p?.[1] ?? ""] : [p?.[0] ?? "", v])); }}
       aria-label={i === 0 ? "Before" : "After"} style={{ maxWidth: 300 }}>
       {!!extra?.length && <optgroup label="Round the event">{list.filter((x) => x.kind === "event").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
-      {list.some((x) => x.kind === "maxar") && <optgroup label="Maxar Open Data, 30-50 cm (released for disasters)">{list.filter((x) => x.kind === "maxar").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
+      {list.some((x) => x.kind === "maxar") && <optgroup label="Maxar/Vantor Open Data 30-50 cm (released for disasters) and ICEYE radar">{list.filter((x) => x.kind === "maxar").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {linzCount > 0 && <optgroup label="LINZ aerial photos (New Zealand)">{list.filter((x) => x.kind === "linz").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {list.some((x) => x.kind === "aerial") && <optgroup label="National aerial photos">{list.filter((x) => x.kind === "aerial").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {list.some((x) => x.kind === "s2") && <optgroup label="Newest Sentinel-2 pictures, 10 m">{list.filter((x) => x.kind === "s2").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
@@ -414,7 +414,8 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
         Full screen fills the screen with them (Esc to come back). Drag the map to move both pictures; drag the white handle to wipe between them. LINZ&apos;s photos go back to the 1930s in places
         (black and white before the 1980s) and down to 5-7.5 cm in cities. Elsewhere the national aerial photos of the Netherlands, France, Switzerland,
         Austria, Spain and the USA (NAIP every two or three years) are listed where they cover the place, and Maxar&apos;s very sharp pictures
-        released for big disasters (Maxar Open Data, checked daily for new releases) wherever Maxar has some. Esri&apos;s pictures are shown straight from Esri for looking only: What changed? and
+        released for big disasters (Maxar Open Data, now called Vantor, checked daily for new releases) wherever they have some, and ICEYE&apos;s open
+        radar pictures (grey; radar sees through cloud and at night). Esri&apos;s pictures are shown straight from Esri for looking only: What changed? and
         Save both pictures use the nearest LINZ survey (New Zealand) or Sentinel-2 year instead, and say so. Dates are the year of the survey or version;
         an Esri version can hold a picture taken earlier. The land change layer is Esri&apos;s 10 m land cover change between the two years (2017 to 2025 only).</p>}
     </div>

@@ -829,6 +829,7 @@ def _maxar_new(z: dict, st: dict) -> list[dict]:
     seen = set(st.get("maxar") or [])
     st["maxar"] = sorted(seen | {r["id"] for r in rows})
     return [{"id": r["id"], "when": r["when"], "sat": r["sat"], "event": r["event_title"], "new": r["new"],
+             "who": r.get("who") or "Maxar", "radar": bool(r.get("radar")),
              "lon": round((r["box"][0] + r["box"][2]) / 2, 5), "lat": round((r["box"][1] + r["box"][3]) / 2, 5)}
             for r in rows if r["id"] not in seen]
 
@@ -1082,7 +1083,8 @@ def report_html(z: dict, c: dict) -> str:
                    f"<span class='m'>{p['lat']:.4f}, {p['lon']:.4f}</span></li>" for p in c.get("patches") or [])
     finds = "".join(f"<li>{e(str(x.get('text')))}{' · ' + e(str(x['when'])[:10]) if x.get('when') else ''}</li>" for x in c.get("finds") or [])
     linz = "".join(f"<li>New aerial photos: {e(x['title'])}</li>" for x in c.get("linz_new") or [])
-    linz += "".join(f"<li>Maxar sharp picture {e(x['when'])} ({e(x['sat'])}, {e(x['event'] or '')})</li>" for x in c.get("maxar_new") or [])
+    linz += "".join(f"<li>{e(x.get('who') or 'Maxar')} {'radar' if x.get('radar') else 'sharp'} picture {e(x['when'])} ({e(x['sat'])}, {e(x['event'] or '')})</li>"
+                    for x in c.get("maxar_new") or [])
     ai = c.get("ai") or {}
     ai_html = (f"<h2>Local AI note</h2><p>{e(ai['words'])}</p><p class='m'>From {e(ai.get('model', ''))} on your computer, reading the two pictures. It can be wrong.</p>"
                if ai.get("words") else (f"<p class='m'>Local AI note: {e(ai['error'])}</p>" if ai.get("error") else ""))
@@ -1227,8 +1229,10 @@ def finds() -> list[dict]:
                         "when": (c.get("picture") or {}).get("day"), "when_kind": "picture"})
         for m in c.get("maxar_new") or []:  # Maxar's sharp pictures: few and worth a look whatever the setting
             out.append({"id": f"zone:{z['id']}:{last['day']}:maxar:{m['id']}", "watch": "zone", "group": "Zones",
-                        "title": f"Zone \"{z['name']}\": Maxar sharp picture of {m['when']} ({m['event']})", "confidence": "high",
-                        "why": f"Maxar Open Data released a {m['sat']} picture (about 30-50 cm) that covers part of the zone.",
+                        "title": f"Zone \"{z['name']}\": {m.get('who') or 'Maxar'} {'radar' if m.get('radar') else 'sharp'} picture of {m['when']} ({m['event']})",
+                        "confidence": "high",
+                        "why": (f"ICEYE released an open radar picture ({m['sat']}) that covers part of the zone." if m.get("radar") else
+                                f"{m.get('who') or 'Maxar'} Open Data released a {m['sat']} picture (about 30-50 cm) that covers part of the zone."),
                         "lon": m["lon"], "lat": m["lat"], "size": None,
                         "open": f"/spotting?tab=thennow&lon={m['lon']}&lat={m['lat']}&z=15&pick={m['id']}", "open_label": "Then and now",
                         "mark_kind": "zone", "mark_id": f"{z['id']}:{last['day']}:maxar", "when": m["when"], "when_kind": "picture"})

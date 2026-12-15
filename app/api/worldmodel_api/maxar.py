@@ -1,5 +1,9 @@
-"""Maxar Open Data: very sharp satellite pictures (30-50 cm) Maxar releases for big disasters, before and after.
+"""Free sharp satellite pictures released for big events: Maxar Open Data (2017-2023), the same programme under
+Maxar's new name Vantor (2024 on), and ICEYE's open radar pictures (see through cloud and at night).
 
+    stores    maxar   the old Maxar store: events cut into squares about 5 km across
+              vantor  Vantor's store: each picture one whole satellite strip, one cloud-optimised GeoTIFF
+              iceye   ICEYE's radar pictures, kept as one made-up event (ICEYE_EVENT), each picture its quick-look file
     index     Maxar's STAC catalogue on Amazon S3 lists the events (about 55 since 2017); each event lists its
               pictures ("acquisitions", one satellite pass each) and each picture is cut into squares about 5 km
               across, each a cloud-optimised GeoTIFF. The app reads the catalogue once a day (setting maxar_on),
@@ -10,7 +14,7 @@
     tile      a 256-pixel map tile cut from Maxar's files (only the parts needed are read over the internet,
               with rasterio), kept in <data folder>/basemap/maxar_tiles so a place opens quickly the next time.
 
-Maxar's licence (CC BY-NC 4.0) allows this personal, non-commercial use, AI included.
+Maxar's and Vantor's licence (CC BY-NC 4.0) allows this personal, non-commercial use, AI included; ICEYE's is CC BY 4.0.
 """
 
 from __future__ import annotations
@@ -29,14 +33,23 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from worldmodel_contract import local
-from worldmodel_contract.aerials import (MAXAR_ACQ, MAXAR_ATTRIBUTION, MAXAR_CATALOG, MAXAR_EVENT, MAXAR_MAXZOOM, MAXAR_MINZOOM,
-                                         MAXAR_MOST_FILES, MAXAR_ROOT, maxar_sat, maxar_src_ok)
+from worldmodel_contract.aerials import (ICEYE_ACQ, ICEYE_ATTRIBUTION, ICEYE_EVENT, ICEYE_LIST, ICEYE_QUICKLOOK_PIXELS, ICEYE_ROOT,
+                                         MAXAR_ACQ, MAXAR_ATTRIBUTION, MAXAR_CATALOG, MAXAR_EVENT, MAXAR_MAXZOOM, MAXAR_MINZOOM,
+                                         MAXAR_MOST_FILES, MAXAR_ROOT, PICTURE_ROOTS, VANTOR_ATTRIBUTION, VANTOR_CATALOG, VANTOR_ROOT,
+                                         maxar_sat, maxar_src_ok, vantor_sat)
 
 log = logging.getLogger(__name__)
 Get = Callable[[str], object]
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 CHECK_HOURS = 24
 NEW_DAYS = 30            # an event counts as new for this many days after it was first seen
+ICEYE_COARSEST = 15      # metres per pixel; coarser ICEYE quick-looks are left out
+RECHECK_DAYS = 60        # a Vantor event this recent is read again each day, as more pictures are added to it
+STORES = {  # store: (name shown, attribution)
+    "maxar": ("Maxar", MAXAR_ATTRIBUTION),
+    "vantor": ("Vantor", VANTOR_ATTRIBUTION),
+    "iceye": ("ICEYE radar", ICEYE_ATTRIBUTION),
+}
 
 _lock = threading.Lock()
 _state: dict = {"index": None, "state": "idle", "error": None, "tried": 0.0}
@@ -136,36 +149,136 @@ def _safe(fn, *a):
         return None
 
 
+def read_vantor_event(event: str, get: Get, workers: int = 6, old: dict | None = None, today: date | None = None) -> dict:
+    """One Vantor event: each item is one picture (a whole satellite strip, one file)."""
+    body = _json(f"{VANTOR_ROOT}{event}/collection.json", get)
+    items = [h for h in _children(body, "item") if h.startswith(VANTOR_ROOT + event + "/")]
+    seen = {p["id"]: p.get("first_seen") for p in (old or {}).get("pictures") or []}
+
+    def one(href: str) -> dict | None:
+        it = _json(href, get)
+        acq = it.get("id") or ""
+        vis = ((it.get("assets") or {}).get("visual") or {}).get("href") or ""
+        box = it.get("bbox") or []
+        if not re.match(MAXAR_ACQ, acq) or not vis.startswith(VANTOR_ROOT) or len(box) != 4:
+            return None
+        pr = it.get("properties") or {}
+        when = str(pr.get("datetime") or "")[:19]
+        box = [round(v, 6) for v in box]
+        p = {"id": acq, "when": when, "sat": vantor_sat(pr.get("vehicle_name") or ""), "box": box, "squares": [[vis, box]],
+             "phase": pr.get("phase"), "metres": pr.get("pan_gsd")}
+        if old is not None:
+            p["first_seen"] = seen[acq] if acq in seen else (today.isoformat() if today else None)
+        return p
+
+    with ThreadPoolExecutor(workers) as pool:
+        acqs = [a for a in pool.map(lambda h: _safe(one, h), items) if a]
+    acqs.sort(key=lambda a: a["when"])
+    desc = re.sub(r"\s+", " ", body.get("description") or "").strip()
+    return {"id": event, "store": "vantor", "title": (body.get("title") or event).replace("-", " "), "about": desc[:400],
+            "box": _union([a["box"] for a in acqs]), "first": acqs[0]["when"][:10] if acqs else None,
+            "last": acqs[-1]["when"][:10] if acqs else None, "pictures": acqs}
+
+
+def _iceye_metres(box: list[float]) -> float:
+    """About how many metres one pixel of a picture's 4096-pixel quick-look covers."""
+    mid = math.cos(math.radians((box[1] + box[3]) / 2))
+    across = max((box[2] - box[0]) * 111320 * mid, (box[3] - box[1]) * 111320)
+    return across / ICEYE_QUICKLOOK_PIXELS
+
+
+def iceye_maxzoom(box: list[float]) -> int:
+    m = max(0.3, _iceye_metres(box))
+    return max(MAXAR_MINZOOM + 1, min(18, round(math.log2(156543 / m))))
+
+
+def read_iceye(get: Get, old: dict | None = None, today: date | None = None) -> dict:
+    """Every ICEYE open radar picture from ICEYE's one list of outlines, as one made-up event."""
+    body = _json(ICEYE_LIST, get)
+    seen = {p["id"]: p.get("first_seen") for p in (old or {}).get("pictures") or []}
+    pics = []
+    for f in body.get("features") or []:
+        pr = f.get("properties") or {}
+        acq = pr.get("id") or ""
+        thumb = pr.get("thumbnail") or ""
+        ring = ((f.get("geometry") or {}).get("coordinates") or [[]])[0]
+        if not re.match(ICEYE_ACQ, acq) or not thumb.startswith(ICEYE_ROOT) or not thumb.endswith("_THM.png") or len(ring) < 3:
+            continue
+        box = [round(min(c[0] for c in ring), 6), round(min(c[1] for c in ring), 6), round(max(c[0] for c in ring), 6), round(max(c[1] for c in ring), 6)]
+        if _iceye_metres(box) > ICEYE_COARSEST:  # wide scan pictures: no sharper than Sentinel's own, left out
+            continue
+        plat = str(pr.get("platform") or "").replace("ICEYE-", "")
+        pics.append({"id": acq, "when": str(pr.get("datetime") or "")[:19], "sat": f"ICEYE {plat}".strip(), "box": box,
+                     "squares": [[thumb[: -len("_THM.png")] + "_QLK.tif", box]], "metres": round(_iceye_metres(box), 1),
+                     "maxzoom": iceye_maxzoom(box), "page": pr.get("href"),
+                     "first_seen": seen[acq] if acq in seen else (today.isoformat() if (old and today) else None)})
+    pics.sort(key=lambda p: p["when"])
+    return {"id": ICEYE_EVENT, "store": "iceye", "title": "ICEYE radar pictures", "about": "ICEYE's open radar pictures of selected places",
+            "box": _union([p["box"] for p in pics]), "first": pics[0]["when"][:10] if pics else None,
+            "last": pics[-1]["when"][:10] if pics else None, "pictures": pics, "first_seen": None}
+
+
+def _slugs(cat: dict, root: str) -> list[str]:
+    out = []
+    for h in _children(cat):
+        h = h.removeprefix(root)
+        slug = h.strip("./").split("/")[0]
+        if re.match(MAXAR_EVENT, slug) and slug != ICEYE_EVENT:
+            out.append(slug)
+    return out
+
+
 def refresh(get: Get | None = None, today: date | None = None, saved: dict | None = None) -> dict:
-    """Read Maxar's catalogue and any event not yet in the index. Returns the new index."""
+    """Read Maxar's, Vantor's and ICEYE's lists and any event not yet in the index. Returns the new index.
+    One store that cannot be read leaves its events as they were; all three failing is an error."""
     get = get or _get
     today = today or datetime.now(UTC).date()
     old = saved if saved is not None else (_read(_index_file()) or {})
     events = dict(old.get("events") or {})
     first_time = not events
-    cat = _json(MAXAR_CATALOG, get)
-    slugs = []
-    for h in _children(cat):
-        slug = h.strip("./").split("/")[0]
-        if re.match(MAXAR_EVENT, slug):
-            slugs.append(slug)
-    new = []
-    for slug in slugs:
-        if slug in events and events[slug].get("pictures") is not None:
-            continue
+    new, listed, failed, errors = [], set(), set(), []
+    for store, catalog, root in (("maxar", MAXAR_CATALOG, MAXAR_ROOT), ("vantor", VANTOR_CATALOG, VANTOR_ROOT)):
         try:
-            ev = read_event(slug, get)
-        except Exception as exc:  # noqa: BLE001 - tried again tomorrow
-            log.info("maxar: could not read %s: %s", slug, exc)
+            slugs = _slugs(_json(catalog, get), root)
+        except Exception as exc:  # noqa: BLE001 - this store is tried again tomorrow
+            errors.append(f"{STORES[store][0]}: {exc}")
+            failed.add(store)
             continue
-        ev["first_seen"] = None if first_time else today.isoformat()
-        events[slug] = ev
-        if not first_time:
-            new.append(slug)
-    for slug in list(events):  # an event Maxar has taken down
-        if slug not in slugs:
-            events[slug]["gone"] = True
+        listed.update(slugs)
+        for slug in slugs:
+            had = events.get(slug)
+            if had and had.get("pictures") is not None:
+                recent = had.get("last") and (today - date.fromisoformat(had["last"])).days <= RECHECK_DAYS
+                if store == "maxar" or not recent:
+                    continue
+            try:
+                ev = read_event(slug, get) if store == "maxar" else read_vantor_event(slug, get, old=had if had else ({} if not first_time else None), today=today)
+            except Exception as exc:  # noqa: BLE001 - tried again tomorrow
+                log.info("maxar: could not read %s: %s", slug, exc)
+                continue
+            ev.setdefault("store", store)
+            ev["first_seen"] = had.get("first_seen") if had else (None if first_time else today.isoformat())
+            events[slug] = ev
+            if not had and not first_time:
+                new.append(slug)
+    try:
+        had = events.get(ICEYE_EVENT)
+        events[ICEYE_EVENT] = read_iceye(get, old=had, today=today)
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"ICEYE: {exc}")
+        failed.add("iceye")
+    if len(failed) == 3:
+        raise RuntimeError("; ".join(errors))
+    for slug, ev in events.items():  # an event taken down (only judged when its store's list was read)
+        store = ev.get("store") or "maxar"
+        if store in ("maxar", "vantor") and store not in failed:
+            if slug in listed:
+                ev.pop("gone", None)
+            else:
+                ev["gone"] = True
     idx = {"checked": datetime.now(UTC).isoformat(timespec="seconds"), "events": events, "new": new or old.get("new") or []}
+    if errors:
+        idx["errors"] = errors
     return idx
 
 
@@ -193,7 +306,7 @@ def _work() -> None:
     except Exception as exc:  # noqa: BLE001 - shown on the page
         log.warning("maxar: could not read Maxar's catalogue: %s", exc)
         with _lock:
-            _state.update(state="error", error=f"Maxar's catalogue could not be read ({exc})")
+            _state.update(state="error", error=f"The lists of Maxar, Vantor and ICEYE pictures could not be read ({exc})")
 
 
 def index(on: bool | None = None, wait: float = 0) -> dict:
@@ -240,12 +353,30 @@ def _hits(b: list[float], w: float, s: float, e: float, n: float) -> bool:
     return not (b[2] < w or b[0] > e or b[3] < s or b[1] > n)
 
 
+def store_of(ev: dict) -> str:
+    return ev.get("store") or "maxar"
+
+
+def metres(ev: dict, p: dict) -> float:
+    """About how sharp a picture is (metres per pixel)."""
+    if p.get("metres"):
+        return float(p["metres"])
+    return 0.3 if re.search(r"WorldView-3|Legion", p.get("sat") or "") else 0.5
+
+
+def maxzoom(ev: dict, p: dict) -> int:
+    return int(p.get("maxzoom") or MAXAR_MAXZOOM)
+
+
 def _row(ev: dict, p: dict, today: date) -> dict:
-    seen = ev.get("first_seen")
+    seen = p.get("first_seen") or ev.get("first_seen")
+    store = store_of(ev)
+    who, attribution = STORES[store]
     return {"id": f"maxar:{ev['id']}/{p['id']}", "src": f"{ev['id']}/{p['id']}", "event": ev["id"], "event_title": ev.get("title"),
             "when": p["when"][:10], "time": p["when"], "sat": p["sat"], "box": p["box"], "squares": len(p["squares"]),
             "new": bool(seen and (today - date.fromisoformat(seen)).days <= NEW_DAYS), "first_seen": seen,
-            "attribution": MAXAR_ATTRIBUTION, "maxzoom": MAXAR_MAXZOOM}
+            "store": store, "who": who, "radar": store == "iceye", "metres": metres(ev, p),
+            "attribution": attribution, "maxzoom": maxzoom(ev, p)}
 
 
 def in_box(w: float, s: float, e: float, n: float, idx: dict | None = None, today: date | None = None) -> list[dict]:
@@ -280,9 +411,12 @@ def for_event(lon: float, lat: float, day: str, idx: dict | None = None, before_
         if not (d0 - timedelta(days=before_days) <= d <= d0 + timedelta(days=after_days)):
             continue
         side = "before" if d < d0 else "after"
+        sharp = f"about {round(r['metres'] * 100)} cm" if r["metres"] < 1 else f"about {round(r['metres'])} m"
+        about = "radar" if r["radar"] else r["event_title"]
         out.append({"id": r["id"], "kind": "maxar", "side": side, "when": r["when"],
-                    "label": f"{r['when']} · Maxar {r['sat']}, about 30-50 cm ({r['event_title']})",
-                    "maxzoom": MAXAR_MAXZOOM, "ai": True, "attribution": MAXAR_ATTRIBUTION, "event": r["event"], "new": r["new"]})
+                    "label": f"{r['when']} · {r['who'] if r['radar'] else r['who'] + ' ' + r['sat']}, {sharp} ({about})",
+                    "maxzoom": r["maxzoom"], "ai": not r["radar"], "attribution": r["attribution"], "event": r["event"], "new": r["new"],
+                    "store": r["store"], "radar": r["radar"], "metres": r["metres"]})
     return out
 
 
@@ -292,15 +426,17 @@ def events_list(idx: dict | None = None, today: date | None = None) -> list[dict
     today = today or datetime.now(UTC).date()
     out = []
     for ev in (idx.get("events") or {}).values():
-        if ev.get("gone"):
+        if ev.get("gone") or store_of(ev) == "iceye":  # ICEYE's pictures are not events
             continue
         seen = ev.get("first_seen")
         box = ev.get("box")
+        bucket = "vantor-opendata" if store_of(ev) == "vantor" else "maxar-opendata"
         out.append({"id": ev["id"], "title": ev.get("title") or ev["id"], "about": ev.get("about") or "", "first": ev.get("first"),
                     "last": ev.get("last"), "box": box, "pictures": len(ev.get("pictures") or []), "first_seen": seen,
                     "new": bool(seen and (today - date.fromisoformat(seen)).days <= NEW_DAYS),
                     "centre": [round((box[0] + box[2]) / 2, 4), round((box[1] + box[3]) / 2, 4)] if box else None,
-                    "page": f"https://radiantearth.github.io/stac-browser/#/external/maxar-opendata.s3.amazonaws.com/events/{ev['id']}/collection.json"})
+                    "store": store_of(ev), "who": STORES[store_of(ev)][0],
+                    "page": f"https://radiantearth.github.io/stac-browser/#/external/{bucket}.s3.amazonaws.com/events/{ev['id']}/collection.json"})
     out.sort(key=lambda r: (r["first_seen"] or "", r["last"] or ""), reverse=True)
     return out
 
@@ -325,7 +461,29 @@ def _picture(src: str, idx: dict | None = None) -> dict | None:
     return next((p for p in (ev or {}).get("pictures") or [] if p["id"] == acq), None)
 
 
+def describe(src: str, idx: dict | None = None) -> str:
+    """'Vantor WorldView-3 picture of 2026-10-28 (Vantor Open Data Program, ...)' for labels."""
+    ev_id = src.partition("/")[0]
+    idx = index() if idx is None else idx
+    ev = (idx.get("events") or {}).get(ev_id) or {}
+    pic = _picture(src, idx)
+    who, attribution = STORES[store_of(ev)]
+    sat = "" if store_of(ev) == "iceye" else f" {pic['sat']}" if pic else ""
+    return f"{who}{sat} picture of {pic['when'][:10] if pic else '?'} ({attribution})"
+
+
+def _file_url(sq: str) -> str | None:
+    """A square's file address: whole for Vantor and ICEYE, under the Maxar store for Maxar. Only the three stores."""
+    url = sq if sq.startswith("https://") else MAXAR_ROOT + sq
+    return url if url.startswith(PICTURE_ROOTS) and ".." not in url else None
+
+
 _env_ready = False
+
+
+def _apply(t, x: float, y: float) -> tuple[float, float]:
+    """An affine transform applied to one point (the same on every version of the affine package)."""
+    return t.a * x + t.b * y + t.c, t.d * x + t.e * y + t.f
 
 
 def _gdal_env() -> dict:
@@ -349,9 +507,12 @@ def render(paths: list[str], z: int, x: int, y: int, size: int = 256):
     there, how many files could not be read). Each file is read at the coarsest detail still enough for the tile."""
     import numpy as np
     import rasterio
+    from rasterio.control import GroundControlPoint
     from rasterio.transform import from_bounds as tfb
+    from rasterio.transform import from_gcps
     from rasterio.warp import Resampling, reproject, transform_bounds
-    from rasterio.windows import Window, from_bounds
+    from rasterio.windows import Window
+    from rasterio.windows import transform as wtransform
 
     b = _merc(z, x, y)
     rgb = np.zeros((3, size, size), np.uint8)
@@ -360,23 +521,45 @@ def render(paths: list[str], z: int, x: int, y: int, size: int = 256):
         for path in paths:
             try:
                 with rasterio.open(path) as src:
-                    sb = transform_bounds("EPSG:3857", src.crs, *b, densify_pts=5)
-                    w = from_bounds(*sb, transform=src.transform)
+                    gcps, gcrs = src.gcps
+                    if gcps:  # placed by ground control points (ICEYE): an even grid is only near enough to find the part to read
+                        tr, crs = from_gcps(gcps), gcrs
+                        slack = max(abs(_apply(tr, g.col, g.row)[0] - g.x) + abs(_apply(tr, g.col, g.row)[1] - g.y) for g in gcps)
+                    else:
+                        tr, crs, slack = src.transform, src.crs, 0.0
+                    sb = transform_bounds("EPSG:3857", crs, *b, densify_pts=5)
+                    sb = (sb[0] - slack, sb[1] - slack, sb[2] + slack, sb[3] + slack)
+                    inv = ~tr
+                    cr = [_apply(inv, cx, cy) for cx in (sb[0], sb[2]) for cy in (sb[1], sb[3])]
+                    c0, c1 = min(c for c, _ in cr), max(c for c, _ in cr)
+                    r0, r1 = min(r for _, r in cr), max(r for _, r in cr)
+                    w = Window(c0, r0, c1 - c0, r1 - r0)
                     try:
                         w = w.intersection(Window(0, 0, src.width, src.height))
                     except Exception:  # noqa: BLE001 - this file does not reach the tile
                         continue
+                    w = w.round_offsets().round_lengths()
                     if w.width < 1 or w.height < 1:
                         continue
-                    f = max(1.0, (sb[2] - sb[0]) / size / abs(src.transform.a))
+                    px = math.sqrt(abs(tr.a * tr.e - tr.b * tr.d))
+                    f = max(1.0, (sb[2] - sb[0]) / size / px)
                     ow, oh = max(1, int(round(w.width / f))), max(1, int(round(w.height / f)))
-                    a = src.read(indexes=[1, 2, 3], window=w, out_shape=(3, oh, ow), resampling=Resampling.bilinear)
+                    bands = [1, 2, 3] if src.count >= 3 else [1, 1, 1]   # one band (radar): grey
+                    a = src.read(indexes=bands, window=w, out_shape=(3, oh, ow), resampling=Resampling.bilinear)
+                    if a.dtype != np.uint8:
+                        a = np.clip(a, 0, 255).astype(np.uint8)
                     if not a.any():
                         continue
-                    wt = src.window_transform(w) @ rasterio.Affine.scale(w.width / ow, w.height / oh)
                     part = np.zeros((3, size, size), np.uint8)
-                    reproject(a, part, src_transform=wt, src_crs=src.crs, dst_transform=tfb(*b, size, size), dst_crs="EPSG:3857",
-                              resampling=Resampling.bilinear, src_nodata=0, dst_nodata=0)
+                    sx, sy = w.width / ow, w.height / oh
+                    if gcps:
+                        moved = [GroundControlPoint(row=(g.row - w.row_off) / sy, col=(g.col - w.col_off) / sx, x=g.x, y=g.y) for g in gcps]
+                        reproject(a, part, gcps=moved, src_crs=crs, dst_transform=tfb(*b, size, size), dst_crs="EPSG:3857",
+                                  resampling=Resampling.bilinear, src_nodata=0, dst_nodata=0)
+                    else:
+                        wt = wtransform(w, tr) @ rasterio.Affine.scale(sx, sy)
+                        reproject(a, part, src_transform=wt, src_crs=crs, dst_transform=tfb(*b, size, size), dst_crs="EPSG:3857",
+                                  resampling=Resampling.bilinear, src_nodata=0, dst_nodata=0)
                     fill = part.any(axis=0) & ~rgb.any(axis=0)
                     rgb[:, fill] = part[:, fill]
                     got = got or bool(fill.any())
@@ -397,6 +580,8 @@ def tile(src: str, z: int, x: int, y: int, idx: dict | None = None, read=None) -
     """One PNG map tile of a Maxar picture ('<event>/<picture id>'), from the kept copy or cut from Maxar's files."""
     if not maxar_src_ok(src) or not (MAXAR_MINZOOM <= z <= MAXAR_MAXZOOM):
         return None
+    if z > int((_picture(src, idx) or {}).get("maxzoom") or MAXAR_MAXZOOM):
+        return None
     p = _tile_path(src, z, x, y)
     if p.is_file():
         data = p.read_bytes()
@@ -405,7 +590,7 @@ def tile(src: str, z: int, x: int, y: int, idx: dict | None = None, read=None) -
     if not pic:
         return None
     w, s, e, n = _lonlat(z, x, y)
-    files = [MAXAR_ROOT + sq[0] for sq in pic["squares"] if _hits(sq[1], w, s, e, n)][:MAXAR_MOST_FILES]
+    files = [u for u in (_file_url(sq[0]) for sq in pic["squares"] if _hits(sq[1], w, s, e, n)) if u][:MAXAR_MOST_FILES]
     if not files:
         return None
     arr, failed = (read or render)(["/vsicurl/" + f for f in files], z, x, y)

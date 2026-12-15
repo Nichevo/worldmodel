@@ -259,3 +259,105 @@ def test_maxar_map_layer(home):
     by = {f["properties"]["id"]: f for f in feats}
     assert set(by) == {"Quake-X-2025", "Flood-Y-2026"} and by["Flood-Y-2026"]["properties"]["new"] and not by["Quake-X-2025"]["properties"]["new"]
     assert by["Quake-X-2025"]["geometry"]["coordinates"][0][0] == [10.0, 10.0] and by["Quake-X-2025"]["properties"]["lon"] == 10.1
+
+
+# ----------------------------------------------------------------------------- Vantor (Maxar's new name) and ICEYE radar
+VR, IR = ca.VANTOR_ROOT, ca.ICEYE_ROOT
+
+
+def fake_all(vantor_items=1, iceye=True):
+    """Maxar's old store with one event, Vantor's with one 2026 event, and ICEYE's list of radar pictures."""
+    maxar_get = fake_maxar()
+    ev = "Tibet-Earthquake-Oct-2026"
+    items = [f"B04000110103401{i}" for i in range(vantor_items)]
+    pages = {VR + "catalog.json": {"links": [{"rel": "child", "href": f"{VR}{ev}/collection.json"}]},
+             f"{VR}{ev}/collection.json": {"id": ev, "title": ev, "description": "A 7.0 quake.",
+                                           "links": [{"rel": "item", "href": f"{VR}{ev}/{i}.json"} for i in items]}}
+    for n, i in enumerate(items):
+        pages[f"{VR}{ev}/{i}.json"] = {"id": i, "bbox": [92.0, 31.3, 92.2, 31.5],
+                                       "properties": {"datetime": f"2026-10-2{n + 1}T04:41:54Z", "vehicle_name": "WV03", "pan_gsd": 0.31, "phase": "post"},
+                                       "assets": {"visual": {"href": f"{VR}{ev}/{i}.tif"}}}
+    if iceye:
+        feats = []
+        for name, box in (("ICEYE_AAAAAA_20260107T093022Z_8314010_X50_SLED", 0.04), ("ICEYE_BBBBBB_20251107T143434Z_6945372_X55_SC", 4.0)):
+            w, s = 174.7, -36.9
+            feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[w, s], [w + box, s], [w + box, s + box], [w, s + box], [w, s]]]},
+                          "properties": {"id": name, "datetime": "2026-01-07T09:30:22Z", "platform": "ICEYE-X50", "href": f"{IR}stac-items/x/{name}.json",
+                                         "thumbnail": f"{IR}data/dwell/{name}/{name}_THM.png"}})
+        pages[ca.ICEYE_LIST] = {"features": feats}
+
+    def get(url):
+        if url in pages:
+            return Resp(body=pages[url])
+        return maxar_get(url)
+    return get
+
+
+def test_vantor_and_iceye_index(home):
+    idx = maxar.refresh(fake_all(), today=date(2026, 12, 1), saved={})
+    ev = idx["events"]["Tibet-Earthquake-Oct-2026"]
+    assert ev["store"] == "vantor" and ev["pictures"][0]["sat"] == "WorldView-3" and ev["pictures"][0]["metres"] == 0.31
+    assert ev["pictures"][0]["squares"] == [[f"{VR}Tibet-Earthquake-Oct-2026/B040001101034010.tif", [92.0, 31.3, 92.2, 31.5]]]
+    assert idx["events"]["Quake-X-2025"]["store"] == "maxar"
+    ic = idx["events"][ca.ICEYE_EVENT]
+    assert [p["id"] for p in ic["pictures"]] == ["ICEYE_AAAAAA_20260107T093022Z_8314010_X50_SLED"]  # the wide scan picture is left out
+    p = ic["pictures"][0]
+    assert p["squares"][0][0].endswith("_QLK.tif") and 0.5 < p["metres"] < 1.5 and 16 <= p["maxzoom"] <= 18
+    # events list: Maxar and Vantor, not ICEYE; Vantor's page points at Vantor's store
+    rows = {r["id"]: r for r in maxar.events_list(idx, today=date(2026, 12, 2))}
+    assert set(rows) == {"Quake-X-2025", "Tibet-Earthquake-Oct-2026"} and "vantor-opendata" in rows["Tibet-Earthquake-Oct-2026"]["page"]
+    # the next day Vantor adds a picture to the recent event: read again, the new picture marked new, the event keeps its date
+    idx2 = maxar.refresh(fake_all(vantor_items=2), today=date(2026, 12, 2), saved=idx)
+    pics = idx2["events"]["Tibet-Earthquake-Oct-2026"]["pictures"]
+    assert len(pics) == 2 and pics[1]["first_seen"] == "2026-12-02" and idx2["new"] == []
+    # Then and now rows say who and how sharp; radar is marked and not offered to the local AI
+    vrow = maxar.at(92.1, 31.4, idx=idx2)[0]
+    assert vrow["who"] == "Vantor" and vrow["attribution"].startswith("Vantor") and not vrow["radar"]
+    irow = maxar.at(174.72, -36.88, idx=idx2)[0]
+    assert irow["radar"] and irow["store"] == "iceye" and irow["maxzoom"] == p["maxzoom"]
+    ep = maxar.for_event(174.72, -36.88, "2026-01-01", idx=idx2)[0]
+    assert ep["radar"] and not ep["ai"] and "ICEYE radar" in ep["label"]
+    assert maxar.describe(f"{ca.ICEYE_EVENT}/{p['id']}", idx2).startswith("ICEYE radar picture of 2026-01-07")
+
+
+def test_one_store_down_keeps_the_others(home):
+    def only_maxar(url):
+        return Resp(503) if url.startswith((VR, IR)) else fake_maxar()(url)
+    idx = maxar.refresh(only_maxar, today=date(2026, 12, 1), saved={})
+    assert "Quake-X-2025" in idx["events"] and len(idx["errors"]) == 2
+    with pytest.raises(RuntimeError):
+        maxar.refresh(lambda url: Resp(503), today=date(2026, 12, 1), saved={})
+    # Vantor's list unreadable for a day does not mark its events as gone
+    idx = maxar.refresh(fake_all(), today=date(2026, 12, 1), saved={})
+    idx2 = maxar.refresh(lambda url: Resp(503) if url.startswith(VR) else fake_all()(url), today=date(2026, 12, 2), saved=idx)
+    assert not idx2["events"]["Tibet-Earthquake-Oct-2026"].get("gone")
+
+
+def test_src_ok_and_file_urls():
+    assert ca.maxar_src_ok(f"{ca.ICEYE_EVENT}/ICEYE_AAAAAA_20260107T093022Z_8314010_X50_SLED")
+    assert not ca.maxar_src_ok(f"{ca.ICEYE_EVENT}/../../etc") and not ca.maxar_src_ok("Ev-1/ICEYE_AAAAAA_2026")
+    assert maxar._file_url("Ev/a.tif") == ca.MAXAR_ROOT + "Ev/a.tif"
+    assert maxar._file_url(VR + "Ev/B04.tif") == VR + "Ev/B04.tif"
+    assert maxar._file_url("https://example.com/x.tif") is None and maxar._file_url(VR + "../x.tif") is None
+
+
+def test_render_radar_placed_by_control_points(home, tmp_path):
+    """A one-band 8-bit picture placed only by ground control points (like ICEYE's quick-looks) comes out grey, in place."""
+    import rasterio
+    from rasterio.control import GroundControlPoint
+
+    lon, lat = 174.70, -36.74
+    d = 0.004
+    a = np.zeros((1, 400, 400), np.uint8)
+    a[0, 50:350, 50:350] = 120
+    gcps = [GroundControlPoint(row=r, col=c, x=lon - d + 2 * d * c / 400, y=lat + d - 2 * d * r / 400) for r in (0, 200, 400) for c in (0, 200, 400)]
+    f = tmp_path / "radar.tif"
+    with rasterio.open(f, "w", driver="GTiff", width=400, height=400, count=1, dtype="uint8") as dst:
+        dst.write(a)
+        dst.gcps = (gcps, "EPSG:4326")
+    x, y = tile_of(lon, lat, 17)
+    arr, failed = maxar.render([str(f)], 17, x, y)
+    assert failed == 0 and arr is not None
+    inside = arr[arr[..., 3] == 255]
+    assert len(inside) > 1000 and abs(int(inside[:, 0].mean()) - 120) < 5 and (inside[:, 0] == inside[:, 2]).all()
+    assert maxar.render([str(f)], 17, x + 40, y)[0] is None

@@ -26,6 +26,7 @@ Everything shown is labelled with whose finding it is and the date of the pictur
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 import threading
@@ -38,6 +39,8 @@ from typing import Callable
 
 from worldmodel_contract import local
 
+log = logging.getLogger(__name__)
+
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 EMS_LIST = "https://mapping.emergency.copernicus.eu/activations/api/activations/"
 EMS_DETAIL = "https://rapidmapping.emergency.copernicus.eu/backend/dashboard-api/public-activations/"
@@ -48,6 +51,7 @@ EMS_ATTRIBUTION = "Copernicus Emergency Management Service (© European Union)"
 GDACS_SEARCH = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
 HDX_SEARCH = "https://data.humdata.org/api/3/action/package_search"
 MAXAR_CATALOG = "https://maxar-opendata.s3.amazonaws.com/events/catalog.json"
+VANTOR_CATALOG = "https://vantor-opendata.s3.amazonaws.com/events/catalog.json"   # Maxar's programme under its new name
 CERULEAN = "https://api.cerulean.skytruth.org/collections/public.slick_plus/items"
 PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 PC_TILE = "https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x?collection={collection}&item={item}&{render}"
@@ -350,16 +354,24 @@ def unosat(country: str | None = None, get: Get | None = None) -> dict:
 def maxar_events(get: Get | None = None) -> dict:
     """The events Maxar has released sharp pictures for (names and links)."""
     def make() -> dict:
-        body = _json(MAXAR_CATALOG, None, get)
         rows = []
-        for ln in body.get("links") or []:
-            if ln.get("rel") != "child":
+        for catalog, bucket in ((VANTOR_CATALOG, "vantor-opendata"), (MAXAR_CATALOG, "maxar-opendata")):
+            try:
+                body = _json(catalog, None, get)
+            except Exception as exc:  # noqa: BLE001 - the other store still lists its events
+                log.info("disasters: %s could not be read: %s", bucket, exc)
                 continue
-            slug = ln.get("href", "").strip("./").split("/")[0]
-            if slug:
-                rows.append({"id": slug, "title": ln.get("title") or slug.replace("-", " "),
-                             "page": f"https://radiantearth.github.io/stac-browser/#/external/maxar-opendata.s3.amazonaws.com/events/{slug}/collection.json"})
-        return {"rows": rows, "attribution": "Maxar Open Data Program (CC BY-NC 4.0)"}
+            for ln in body.get("links") or []:
+                if ln.get("rel") != "child":
+                    continue
+                href = ln.get("href", "")
+                slug = (href.split("/events/", 1)[1] if "/events/" in href else href).strip("./").split("/")[0]
+                if slug:
+                    rows.append({"id": slug, "title": ln.get("title") or slug.replace("-", " "),
+                                 "page": f"https://radiantearth.github.io/stac-browser/#/external/{bucket}.s3.amazonaws.com/events/{slug}/collection.json"})
+        if not rows:
+            raise RuntimeError("neither Vantor's nor Maxar's list could be read")
+        return {"rows": rows, "attribution": "Vantor (formerly Maxar) Open Data Program (CC BY-NC 4.0)"}
     return _MAXAR.get("all", make)
 
 
@@ -458,9 +470,11 @@ def tile_url(src: str, z: int, x: int, y: int) -> tuple[str, int]:
     kind, _, rest = src.partition(":")
     if kind == "maxar":
         from worldmodel_contract.aerials import MAXAR_MAXZOOM, maxar_src_ok
+
+        from worldmodel_api import maxar
         if not maxar_src_ok(rest):
             raise ValueError("bad picture id")
-        return "", MAXAR_MAXZOOM
+        return "", int((maxar._picture(rest) or {}).get("maxzoom") or MAXAR_MAXZOOM)
     if kind in ("s2", "s1"):
         if not ITEM_RE.match(rest):
             raise ValueError("bad picture id")

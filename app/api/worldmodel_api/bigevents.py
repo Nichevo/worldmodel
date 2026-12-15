@@ -953,8 +953,8 @@ def _pick_pair(pics: list[dict]) -> tuple[dict | None, dict | None]:
 
 def maxar_pair(pics: list[dict]) -> tuple[dict | None, dict | None]:
     """Maxar's last picture before and first after, where Maxar has released both for the place."""
-    mb = [p for p in pics if p["side"] == "before" and p["kind"] == "maxar"]
-    ma = [p for p in pics if p["side"] == "after" and p["kind"] == "maxar"]
+    mb = [p for p in pics if p["side"] == "before" and p["kind"] == "maxar" and not p.get("radar")]  # ICEYE radar is not paired with photos
+    ma = [p for p in pics if p["side"] == "after" and p["kind"] == "maxar" and not p.get("radar")]
     return (mb[-1], ma[0]) if mb and ma else (None, None)
 
 
@@ -1205,9 +1205,12 @@ def changes(prev: dict, snap: dict) -> list[str]:
         out.append(f"New picture after: {a['label'] if a else ''}".strip())
     pm = {p["id"] for p in prev.get("pictures") or [] if p.get("kind") == "maxar"}
     nm = [p for p in snap.get("pictures") or [] if p.get("kind") == "maxar" and p["id"] not in pm]
-    if nm:
-        out.append(f"Maxar released {len(nm)} sharp picture{'s' if len(nm) > 1 else ''} of the place "
-                   f"({', '.join(sorted({p['when'] for p in nm}))}).")
+    for radar, words in ((False, "sharp picture"), (True, "radar picture")):
+        got = [p for p in nm if bool(p.get("radar")) == radar]
+        if got:
+            who = "ICEYE" if radar else "Vantor" if all(p.get("store") == "vantor" for p in got) else "Maxar"
+            out.append(f"{who} released {len(got)} {words}{'s' if len(got) > 1 else ''} of the place "
+                       f"({', '.join(sorted({p['when'] for p in got}))}).")
     pe = {e["code"] for e in prev.get("ems") or []}
     for e in snap.get("ems") or []:
         if e["code"] not in pe:
