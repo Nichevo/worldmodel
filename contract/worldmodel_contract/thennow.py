@@ -78,7 +78,7 @@ EOX_ATTRIBUTION = "Sentinel-2 cloudless by EOX (Copernicus Sentinel data; 2016 C
 
 def ai_ok(source: str) -> bool:
     """Whether a picture source may be sent to the local AI (Esri's may not)."""
-    return source.split(":", 1)[0] in ("linz", "eox", "sat", "s2")
+    return source.split(":", 1)[0] in ("linz", "eox", "sat", "s2", "air", "naip", "maxar")
 
 
 # ----------------------------------------------------------------------------- Landsat timelapse

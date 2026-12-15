@@ -21,7 +21,10 @@ Each check (timetable: every new picture, daily, weekly, fortnightly or monthly)
             new water, water gone. High when last year's picture of the same weeks agrees it is new
             (so not just the season) and the zone was clear; Low when cloud was about.
   finds     what the other watches, quakes and fighting records found inside the zone since then.
-  LINZ      a new LINZ aerial survey covering the zone (New Zealand).
+  LINZ      a new LINZ aerial survey covering the zone (New Zealand), or a new year of another country's
+            national aerial photos (Netherlands, France, Switzerland, Spain...).
+  Maxar     Maxar Open Data pictures (30-50 cm, released for big disasters) over the zone: all of them at the
+            first check, then each new release.
   radar     when three checks running were cloudy, a Sentinel-1 radar picture (sees through cloud).
   AI note   optional: a local vision model's words on the before and after pictures.
 
@@ -68,8 +71,8 @@ CLOUDY_RUN = 3            # cloudy checks in a row before a radar picture is add
 EVERY = {"picture": 0, "daily": 1, "weekly": 7, "fortnightly": 14, "monthly": 30}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 KINDS = ("box", "shape", "circle", "outline", "file")
-CHECKS = ("pictures", "shares", "patches", "finds", "linz", "radar", "ai")
-DEFAULT_CHECKS = {"pictures": True, "shares": True, "patches": True, "finds": True, "linz": True, "radar": True, "ai": False}
+CHECKS = ("pictures", "shares", "patches", "finds", "linz", "maxar", "radar", "ai")
+DEFAULT_CHECKS = {"pictures": True, "shares": True, "patches": True, "finds": True, "linz": True, "maxar": True, "radar": True, "ai": False}
 ALERTS = ("high", "all", "none")
 CHANGE = {1: ("green_to_bare", "green to bare", "#c2410c"), 2: ("bare_to_green", "bare to green", "#15803d"),
           3: ("water_new", "new water", "#1d4ed8"), 4: ("water_gone", "water gone", "#a16207")}
@@ -793,6 +796,43 @@ def _linz_new(z: dict, st: dict) -> list[dict]:
              "layer": r.get("layer")} for k, r in now.items() if k not in seen]
 
 
+def _aerials_new(z: dict, st: dict) -> list[dict]:
+    """New years of national aerial photos (outside New Zealand) covering the zone's middle since the last check."""
+    try:
+        from worldmodel_api import aerials
+
+        if not local.load_settings().get("aerials_on", True):
+            return []
+        c = z["centre"]
+        now = {r["id"]: r for r in aerials.available(c[0], c[1]) if not r.get("now")}
+    except Exception:  # noqa: BLE001
+        return []
+    seen = st.get("aerials")
+    st["aerials"] = sorted(now)
+    if seen is None:
+        return []
+    return [{"title": f"{r['country']} aerial photos {r['label']} ({r['who']})", "years": str(r["year"]), "layer": r["id"]}
+            for k, r in now.items() if k not in set(seen)]
+
+
+def _maxar_new(z: dict, st: dict) -> list[dict]:
+    """Maxar Open Data pictures over the zone not reported before (at the first check, all of them)."""
+    try:
+        from worldmodel_api import maxar
+
+        if not local.load_settings().get("maxar_on", True):
+            return []
+        b = z["bbox"]
+        rows = maxar.in_box(b[0], b[1], b[2], b[3])
+    except Exception:  # noqa: BLE001
+        return []
+    seen = set(st.get("maxar") or [])
+    st["maxar"] = sorted(seen | {r["id"] for r in rows})
+    return [{"id": r["id"], "when": r["when"], "sat": r["sat"], "event": r["event_title"], "new": r["new"],
+             "lon": round((r["box"][0] + r["box"][2]) / 2, 5), "lat": round((r["box"][1] + r["box"][3]) / 2, 5)}
+            for r in rows if r["id"] not in seen]
+
+
 def _ai_note(z: dict, before_path: Path, after_path: Path, settings: dict) -> dict:
     from PIL import Image, ImageDraw
 
@@ -951,9 +991,13 @@ def check_zone(z: dict, get: Get | None = None, post: Post | None = None, now: d
     if on["finds"]:
         out["finds"] = _finds_inside(z, st.get("checked"), rows)
     if on["linz"]:
-        new = _linz_new(z, st)
+        new = _linz_new(z, st) + _aerials_new(z, st)
         if new:
             out["linz_new"] = new
+    if on.get("maxar", True):
+        mx = _maxar_new(z, st)
+        if mx:
+            out["maxar_new"] = mx
     if on["ai"] and "before" in out["files"] and "after" in out["files"]:
         out["ai"] = _ai_note(z, day_dir / "before.jpg", day_dir / "after.jpg", s)
 
@@ -1037,7 +1081,8 @@ def report_html(z: dict, c: dict) -> str:
     pats = "".join(f"<li><b>{e(p['letter'])} · {p['ha']:g} ha, {e(p['label'])}</b> ({e(p['confidence'])}): {e(p['why'])}. "
                    f"<span class='m'>{p['lat']:.4f}, {p['lon']:.4f}</span></li>" for p in c.get("patches") or [])
     finds = "".join(f"<li>{e(str(x.get('text')))}{' · ' + e(str(x['when'])[:10]) if x.get('when') else ''}</li>" for x in c.get("finds") or [])
-    linz = "".join(f"<li>New LINZ aerial photos: {e(x['title'])}</li>" for x in c.get("linz_new") or [])
+    linz = "".join(f"<li>New aerial photos: {e(x['title'])}</li>" for x in c.get("linz_new") or [])
+    linz += "".join(f"<li>Maxar sharp picture {e(x['when'])} ({e(x['sat'])}, {e(x['event'] or '')})</li>" for x in c.get("maxar_new") or [])
     ai = c.get("ai") or {}
     ai_html = (f"<h2>Local AI note</h2><p>{e(ai['words'])}</p><p class='m'>From {e(ai.get('model', ''))} on your computer, reading the two pictures. It can be wrong.</p>"
                if ai.get("words") else (f"<p class='m'>Local AI note: {e(ai['error'])}</p>" if ai.get("error") else ""))
@@ -1180,6 +1225,13 @@ def finds() -> list[dict]:
                         "open": f"/spotting?tab=zones&zone={z['id']}&check={last['day']}", "open_label": "Zone report",
                         "mark_kind": "zone", "mark_id": f"{z['id']}:{last['day']}:{p['letter']}",
                         "when": (c.get("picture") or {}).get("day"), "when_kind": "picture"})
+        for m in c.get("maxar_new") or []:  # Maxar's sharp pictures: few and worth a look whatever the setting
+            out.append({"id": f"zone:{z['id']}:{last['day']}:maxar:{m['id']}", "watch": "zone", "group": "Zones",
+                        "title": f"Zone \"{z['name']}\": Maxar sharp picture of {m['when']} ({m['event']})", "confidence": "high",
+                        "why": f"Maxar Open Data released a {m['sat']} picture (about 30-50 cm) that covers part of the zone.",
+                        "lon": m["lon"], "lat": m["lat"], "size": None,
+                        "open": f"/spotting?tab=thennow&lon={m['lon']}&lat={m['lat']}&z=15&pick={m['id']}", "open_label": "Then and now",
+                        "mark_kind": "zone", "mark_id": f"{z['id']}:{last['day']}:maxar", "when": m["when"], "when_kind": "picture"})
     return out
 
 

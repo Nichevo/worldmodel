@@ -3036,5 +3036,6 @@ tr.on td { background: var(--surface-2, #8881); }
 .ev-strip > i { width: 7px; height: 16px; border-radius: 1px; display: inline-block; opacity: 0.55; }
 .ev-strip > i.clear { background: #2f9e44; }
 .ev-strip > i.radar { background: #1c7ed6; }
+.ev-strip > i.sharp { background: #5f3dc4; }
 .ev-strip > i.after { opacity: 1; outline: 1px solid var(--ink, #222); }
 .ev-strip > span { margin-left: 8px; }

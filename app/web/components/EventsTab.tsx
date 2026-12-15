@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import ThenNow, { type Overlay } from "@/components/ThenNow";
 import { useSettings } from "@/lib/settings";
 import {
-  askEventChange, type Ems, emsActivation, eventList, eventPair, eventPictures, type EventPicture, type EventRow, type Inside, insideEvent, maxarList, pictureSources,
+  askEventChange, type Ems, emsActivation, eventList, eventPair, eventPictures, type EventPicture, type EventRow, type Inside, insideEvent, maxarList, type MaxarEvent, pictureSources,
   type Unosat, unosatList,
 } from "@/lib/watches";
 import { distanceKm } from "@/lib/distance";
@@ -34,7 +34,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   const [layersOn, setLayersOn] = useState<Record<string, boolean>>({});
   const [unosat, setUnosat] = useState<Unosat[] | null>(null);
   const [inside, setInside] = useState<Inside | null>(null);
-  const [maxar, setMaxar] = useState<{ id: string; title: string; page: string }[]>([]);
+  const [maxar, setMaxar] = useState<MaxarEvent[]>([]);
   const [form, setForm] = useState({ lon: start?.lon?.toFixed(4) ?? "", lat: start?.lat?.toFixed(4) ?? "", day: start?.day ?? "" });
 
   useEffect(() => {
@@ -90,9 +90,14 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   const pair = useMemo(() => eventPair(pics?.pictures ?? []), [pics]);
   const about = sel ? `${sel.label} (${sel.source === "ems" ? "Copernicus EMS activation" : `GDACS ${sel.alert ?? ""} alert`}), ${day(sel.when)}${sel.country ? `, ${sel.country}` : ""}. ${sel.about ?? ""}`
     : place ? `A place at ${place.lat.toFixed(3)}, ${place.lon.toFixed(3)} round ${place.day}.` : "";
+  // Maxar's releases over the event's place (within about 50 km of its box), else by name
   const maxarHits = sel ? maxar.filter((m) => {
+    if (m.box && sel.lon != null && sel.lat != null) {
+      const pad = 0.5;
+      if (sel.lon >= m.box[0] - pad && sel.lon <= m.box[2] + pad && sel.lat >= m.box[1] - pad && sel.lat <= m.box[3] + pad) return true;
+    }
     const words = `${sel.country ?? ""} ${(sel.countries ?? []).join(" ")} ${sel.name}`.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3);
-    return words.some((w) => m.title.toLowerCase().includes(w) || m.id.includes(w));
+    return words.some((w) => m.title.toLowerCase().includes(w) || m.id.toLowerCase().includes(w));
   }) : [];
   const go = () => {
     const lon = +form.lon, lat = +form.lat;
@@ -195,8 +200,11 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
               </>}
               {!!maxarHits.length && <>
                 <h4>Maxar sharp pictures that may be this event</h4>
-                <ul className="small">{maxarHits.map((m) => <li key={m.id}><a href={m.page} target="_blank" rel="noreferrer">{m.title}</a></li>)}</ul>
-                <p className="caption">Maxar Open Data Program (CC BY-NC 4.0): very sharp pictures released for big disasters, matched here by name only.</p>
+                <ul className="small">{maxarHits.map((m) => <li key={m.id}><a href={m.page} target="_blank" rel="noreferrer">{m.title}</a>
+                  {m.first ? <span className="muted"> {m.first}{m.last && m.last !== m.first ? ` to ${m.last}` : ""}, {m.pictures} pictures</span> : null}
+                  {m.centre ? <> · <Link href={`/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14`}>Then and now</Link></> : null}</li>)}</ul>
+                <p className="caption">Maxar Open Data Program (CC BY-NC 4.0): very sharp pictures released for big disasters, matched by place (or name).
+                  Those covering the picked place are also in the Before and After lists above.</p>
               </>}
             </div>) : null}
         </div>

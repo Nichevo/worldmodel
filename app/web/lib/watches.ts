@@ -38,14 +38,18 @@ export type EmsArea = { name: string; number: number; bbox: number[] | null; pro
 export type Ems = { code: string; name: string; about: string; category: string; sub: string; event_time: string; when: string; gdacs: string | null;
   countries: string[]; lon: number | null; lat: number | null; bbox: number[] | null; stats: Record<string, number | string>; areas: EmsArea[];
   report: string | null; download_all: string | null; page: string; attribution: string };
-export type EventPicture = { id: string; kind: "sentinel-2" | "sentinel-1" | "truecolour" | "night"; side: "before" | "after"; when: string;
-  label: string; maxzoom: number; ai: boolean; attribution: string };
+export type EventPicture = { id: string; kind: "sentinel-2" | "sentinel-1" | "truecolour" | "night" | "maxar"; side: "before" | "after"; when: string;
+  label: string; maxzoom: number; ai: boolean; attribution: string; event?: string; new?: boolean };
+export type MaxarEvent = { id: string; title: string; page: string; about?: string; first?: string | null; last?: string | null; box?: number[] | null;
+  centre?: number[] | null; pictures?: number; first_seen?: string | null; new?: boolean };
+export type MaxarStatus = { state: string; error?: string | null; checked?: string | null; events?: number };
 export type Unosat = { id: string; title: string; when: string; countries: string[]; damage: boolean; page: string; files: { name: string; format: string; url: string }[] };
 
 export const eventList = (months = 6) => get<{ rows: EventRow[]; notes: string[]; attribution: string }>("/watch/events", { months });
 export const emsActivation = (code: string) => get<Ems>(`/watch/ems/${encodeURIComponent(code)}`);
 export const unosatList = (iso3?: string) => get<{ rows: Unosat[]; error?: string; attribution?: string }>("/watch/unosat", iso3 ? { country: iso3 } : {});
-export const maxarList = () => get<{ rows: { id: string; title: string; page: string }[]; error?: string }>("/watch/maxar");
+export const maxarList = () => get<{ rows: MaxarEvent[]; status?: MaxarStatus; error?: string | null }>("/watch/maxar");
+export const maxarCheckNow = () => send<MaxarStatus>("POST", "/watch/maxar/check", {});
 export const eventPictures = (lon: number, lat: number, day: string) =>
   get<{ lon: number; lat: number; day: string; pictures: EventPicture[]; notes: string[] }>("/watch/pictures", { lon: lon.toFixed(3), lat: lat.toFixed(3), day });
 
@@ -54,7 +58,8 @@ const origin = () => (typeof location !== "undefined" ? location.origin : "");
 // The pictures as sources for the Then and now slider.
 export function pictureSources(pics: EventPicture[]): Source[] {
   return pics.map((p) => ({ id: `event:${p.id}`, kind: "event" as const, label: `${p.side === "before" ? "Before" : "After"} · ${p.label}`, year: +p.when.slice(0, 4),
-    ai: p.ai, tiles: `${origin()}/api/v1/watch/pic/{z}/{x}/{y}?src=${encodeURIComponent(p.id)}`, maxzoom: p.maxzoom, attribution: p.attribution, date: p.when }));
+    ai: p.ai, tiles: `${origin()}/api/v1/watch/pic/{z}/{x}/{y}?src=${encodeURIComponent(p.id)}`, maxzoom: p.maxzoom, attribution: p.attribution, date: p.when,
+    ...(p.kind === "maxar" ? { minzoom: 11, metres: 0.5 } : p.kind.startsWith("sentinel") ? { metres: 10 } : {}) }));
 }
 
 // The first pair: the clearest Sentinel-2 before and after (else radar, else NASA's daily picture).

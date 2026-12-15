@@ -364,6 +364,8 @@ SETTINGS: dict[str, object] = {
     "zones_on": True,                    # My zones: zones you draw are checked from satellite pictures on their own timetables
     "zones_full_km": 50,                 # zones up to this wide get pictures at 10 m; wider ones coarser
     "zones_radar": True,                 # a radar picture (through cloud) after three cloudy checks running
+    "aerials_on": True,                  # Then and now: national aerial photos (NL, FR, CH, AT, ES, US) and NAIP
+    "maxar_on": True,                    # Maxar Open Data: read daily for new releases, shown in Then and now, events and zones
     "bigevents_on": True,                # Big events: new quakes, cyclones, floods, fires and eruptions are gathered into an event screen and checked again (hourly for a day, 6-hourly to a week, daily to 30 days)
     "bigevents_quake_min": 6.0,          # a quake anywhere this big or bigger opens an event on its own
     "bigevents_quake_near_min": 5.0,     # ... or this big within bigevents_near_km of New Zealand or Australia

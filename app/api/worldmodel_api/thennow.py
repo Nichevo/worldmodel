@@ -44,6 +44,7 @@ from worldmodel_contract.thennow import (EOX_YEARS, LANDSAT_FIRST, LINZ_KEY_ENV,
                                          TIMELAPSE_MAX_TILES, WAYBACK_CONFIG, WAYBACK_TILEMAP, WAYBACK_ZOOM, ai_ok,
                                          in_nz, landsat_platforms, layer_ok, linz_layer, summer_months)
 from worldmodel_api import tiles
+from worldmodel_contract.aerials import NAIP_ITEM, maxar_src_ok
 
 log = logging.getLogger(__name__)
 Get = Callable[[str], httpx.Response]
@@ -317,11 +318,22 @@ def latest_s2(lon: float, lat: float, days: int = 120, most: int = 8, post=None,
 def dates(lon: float, lat: float) -> dict:
     """Every picture of a place the Then and now tab can show: LINZ surveys (New Zealand), EOX years and
     Esri's current picture. Esri's older versions come from wayback_changes (slower, asked separately)."""
+    from worldmodel_api import aerials, maxar
+
     nz = in_nz(lon, lat)
     rows, shapes, st = surveys() if nz else (None, None, {"state": "not needed"})
+    s = local.load_settings()
+    mx_on = bool(s.get("maxar_on", True))
+    try:
+        mx = maxar.at(lon, lat, idx=maxar.index(mx_on)) if mx_on else []
+    except Exception as exc:  # noqa: BLE001 - the rest still shows
+        log.info("then and now: Maxar: %s", exc)
+        mx = []
     return {"lon": round(lon, 5), "lat": round(lat, 5), "nz": nz, "linz": surveys_at(lon, lat, rows, shapes) if rows else [],
             "linz_list": st, "linz_key": bool(os.environ.get(LINZ_KEY_ENV, "").strip()),
-            "eox": sorted(EOX_YEARS, reverse=True), "places": {k: list(v) for k, v in NZ_PLACES.items()}}
+            "eox": sorted(EOX_YEARS, reverse=True), "places": {k: list(v) for k, v in NZ_PLACES.items()},
+            "aerials": aerials.available(lon, lat, bool(s.get("aerials_on", True))), "maxar": mx,
+            "maxar_list": maxar.status() if mx_on else {"state": "off"}}
 
 
 # ----------------------------------------------------------------------------- the pair for AI
@@ -341,6 +353,20 @@ def resolve(src: str, lon: float, lat: float, linz: list[dict] | None = None) ->
     if kind == "s2" and re.match(S2_ITEM, rest):
         day = re.search(r"_(\d{4})(\d{2})(\d{2})T", rest)
         return "s2scene", rest, f"Sentinel-2 picture of {day.group(1)}-{day.group(2)}-{day.group(3)} (10 m)" if day else "Sentinel-2 picture (10 m)", None
+    if kind == "air":
+        from worldmodel_api import aerials
+        aid, _, layer = rest.partition(":")
+        got = aerials.find_layer(aid, layer)
+        if not got:
+            raise ValueError(f"unknown aerial photo layer {rest!r}")
+        return "airphoto", rest, f"{got[0].country} aerial photos {got[1].label} ({got[0].who})", None
+    if kind == "naip" and re.match(NAIP_ITEM, rest):
+        day = re.search(r"_(\d{4})(\d{2})(\d{2})$", rest)
+        return "naip", rest, f"NAIP aerial photo{' of ' + '-'.join(day.groups()) if day else ''} (USDA)", None
+    if kind == "maxar" and maxar_src_ok(rest):
+        from worldmodel_api import maxar
+        pic = maxar._picture(rest)
+        return "maxar", rest, f"Maxar {pic['sat'] if pic else ''} picture of {pic['when'][:10] if pic else '?'} (Maxar Open Data)", None
     if kind in ("esri", "wayback"):
         year = int(rest[:4]) if kind == "wayback" and re.match(r"\d{4}", rest) else date.today().year
         cands = [r for r in (linz or []) if r.get("year_to")]
@@ -367,6 +393,12 @@ def pair(lon: float, lat: float, zoom: int, a: str, b: str, fetch=None, size: in
         if not ai_ok(f"{'linz' if set_id == 'aerial' else 'eox' if set_id == 'satyears' else 'sat'}:{t}"):
             raise ValueError("that picture may not be sent to AI")
         z = min(zoom, tiles.SETS[set_id]["maxzoom"])
+        if set_id == "airphoto":
+            from worldmodel_api import aerials
+            got_layer = aerials.find_layer(*t.split(":", 1))
+            z = min(z, aerials.maxzoom(*got_layer)) if got_layer else z
+        elif set_id == "maxar":
+            z = max(z, 12)
         got = spotting.picture(lon, lat, z, size, set_id=set_id, t=t, fetch=fetch)
         if not got:
             hint = " (is LINZ_BASEMAPS_API_KEY set under Data status > Keys you can add?)" if set_id == "aerial" else ""

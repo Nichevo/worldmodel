@@ -7,15 +7,23 @@ import { aerialTiles, ESRI_NOW } from "@/lib/maplook";
 
 export type Survey = { layer: string; title: string; year_from: number | null; year_to: number | null; gsd: number | null;
   kind: "urban" | "rural" | "historical" | "satellite" | "other"; region: string };
+// A national aerial photo layer covering the place (Netherlands, France, Switzerland, Austria, Spain, USA).
+export type AerialRow = { id: string; country: string; who: string; label: string; year: number; now: boolean; metres: number | null; maxzoom: number;
+  attribution: string; licence: string; note: string; page: string };
+// A Maxar Open Data picture covering the place (released for a big disaster).
+export type MaxarPic = { id: string; src: string; event: string; event_title: string; when: string; time: string; sat: string; box: number[];
+  squares: number; new: boolean; first_seen: string | null; attribution: string; maxzoom: number };
+export type NaipPic = { id: string; item: string; day: string; year: number; metres: number | null };
 export type Dates = { lon: number; lat: number; nz: boolean; linz: Survey[]; linz_list: { state: string; error: string | null; built?: string | null };
-  linz_key: boolean; eox: string[]; places: Record<string, number[]> };
+  linz_key: boolean; eox: string[]; places: Record<string, number[]>; aerials?: AerialRow[]; maxar?: MaxarPic[];
+  maxar_list?: { state: string; error?: string | null; checked?: string | null; events?: number } };
 export type WaybackVersion = { release: number; date: string };
 export type LatestS2 = { id: string; day: string; cloud: number };
 export type EsriTaken = { taken: string | null; source: string | null; metres: number | null; version: string | null; error: string | null };
 
 // One picture the slider can show.
-export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback" | "event" | "s2"; label: string; year: number; ai: boolean;
-  tiles: string; maxzoom: number; attribution: string; release?: number; date?: string; metres?: number | null };
+export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback" | "event" | "s2" | "aerial" | "maxar"; label: string; year: number; ai: boolean;
+  tiles: string; maxzoom: number; attribution: string; release?: number; date?: string; metres?: number | null; minzoom?: number };
 
 const origin = () => (typeof location !== "undefined" ? location.origin : "");
 const WAYBACK = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/{release}/{z}/{y}/{x}";
@@ -28,15 +36,35 @@ export const esriTaken = (lon: number, lat: number, zoom: number, release?: numb
   get<EsriTaken>("/thennow/esri-taken", { lon: lon.toFixed(5), lat: lat.toFixed(5), zoom: Math.round(zoom), release });
 export const esriTakenMany = (lon: number, lat: number, zoom: number, releases: number[]) =>
   get<{ taken: Record<string, EsriTaken>; error: string | null }>("/thennow/esri-taken-many", { lon: lon.toFixed(5), lat: lat.toFixed(5), zoom: Math.round(zoom), releases: releases.join(",") });
+export const naipPictures = (lon: number, lat: number) =>
+  get<{ pictures: NaipPic[]; error: string | null }>("/thennow/naip", { lon: lon.toFixed(4), lat: lat.toFixed(4) });
 export const waybackVersions = (lon: number, lat: number) =>
   get<{ versions: WaybackVersion[]; error: string | null }>("/thennow/wayback", { lon: lon.toFixed(5), lat: lat.toFixed(5) });
 
 const years = (s: Survey) => (s.year_from && s.year_to && s.year_to !== s.year_from ? `${s.year_from}-${s.year_to}` : `${s.year_to ?? s.year_from ?? "?"}`);
 const detail = (m: number | null) => (m == null ? "" : m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`);
 
+// Maxar's satellites: WorldView-3 and Legion take about 30 cm, the others about 50 cm.
+export const maxarMetres = (sat: string) => (/WorldView-3|Legion/.test(sat) ? 0.3 : 0.5);
+
 export function sources(d: Dates | null, wayback: WaybackVersion[], latest: LatestS2[] = [], esri: EsriTaken | null = null,
-  taken: Record<string, EsriTaken> = {}): Source[] {
+  taken: Record<string, EsriTaken> = {}, naip: NaipPic[] = []): Source[] {
   const out: Source[] = [];
+  for (const m of d?.maxar ?? []) {
+    out.push({ id: m.id, kind: "maxar", label: `${m.when} · Maxar ${m.sat}, ${Math.round(maxarMetres(m.sat) * 100)} cm (${m.event_title})${m.new ? " · new" : ""}`,
+      year: +m.when.slice(0, 4), date: m.when, ai: true, metres: maxarMetres(m.sat), minzoom: 11, maxzoom: 20,
+      tiles: `${origin()}/api/v1/tiles/maxar/{z}/{x}/{y}?t=${encodeURIComponent(m.src)}`, attribution: `Maxar Open Data Program (CC BY-NC 4.0), ${m.event_title}` });
+  }
+  for (const a of d?.aerials ?? []) {
+    out.push({ id: a.id, kind: "aerial", label: `${a.now ? "Now" : a.label.split(",")[0]} · ${a.country} aerial ${a.now ? a.label.replace(/^now,?\s*/, "") : detail(a.metres)} (${a.who})`,
+      year: a.year, ai: true, metres: a.metres, maxzoom: a.maxzoom, attribution: a.attribution,
+      tiles: `${origin()}/api/v1/tiles/airphoto/{z}/{x}/{y}?t=${encodeURIComponent(a.id.slice(4))}` });
+  }
+  for (const n of naip) {
+    out.push({ id: n.id, kind: "aerial", label: `${n.day} · NAIP aerial ${detail(n.metres ?? 0.6)} (USDA)`, year: n.year, date: n.day, ai: true, metres: n.metres ?? 0.6,
+      maxzoom: 18, attribution: "NAIP aerial photos: USDA (public domain), via Microsoft Planetary Computer",
+      tiles: `${origin()}/api/v1/tiles/naip/{z}/{x}/{y}?t=${encodeURIComponent(n.item)}` });
+  }
   for (const p of latest) {
     out.push({ id: `s2:${p.id}`, kind: "s2", label: `${p.day} · Sentinel-2 10 m (${p.cloud < 1 ? "clear" : `${Math.round(p.cloud)}% of the scene cloudy`})`, year: +p.day.slice(0, 4), ai: true,
       tiles: `${origin()}/api/v1/tiles/s2scene/{z}/{x}/{y}?t=${p.id}`, maxzoom: 15, date: p.day, metres: 10, attribution: `Sentinel-2 ${p.day} (Copernicus Sentinel data, Microsoft Planetary Computer)` });
@@ -69,6 +97,14 @@ export function defaultPair(list: Source[], d: Dates | null): [string, string] {
     const modern = sharp.filter((s) => (s.year_to ?? 0) >= 1990);
     const before = (modern.length >= 2 ? modern : sharp).at(-1)!;
     return [`linz:${before.layer}`, `linz:${sharp[0].layer}`];
+  }
+  // elsewhere a country's own aerial photos: its oldest dated year (2000 on, else the oldest) against its newest
+  const air = list.filter((s) => s.kind === "aerial").sort((a, b) => a.year - b.year);
+  if (air.length >= 2) {
+    const newest = air.at(-1)!;
+    const old = air.filter((s) => s.year < newest.year);
+    const before = old.find((s) => s.year >= 2000) ?? old[0];
+    if (before) return [before.id, newest.id];
   }
   return [list.find((s) => s.id === "eox:2016") ? "eox:2016" : list.at(-1)?.id ?? "eox:2016", "esri:now"];
 }

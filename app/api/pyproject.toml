@@ -18,6 +18,7 @@ dependencies = [
     "eccodes>=2.38",
     "sgp4>=2.23",  # satellites: positions from CelesTrak's orbit elements
     "h5py>=3.10",  # night lights: reads NASA Black Marble tiles (HDF5)
+    "rasterio>=1.4",  # Maxar Open Data: cuts map tiles from Maxar's cloud-optimised GeoTIFFs (the wheels carry GDAL, Windows too)
     "searoute>=1.4",  # ships: the way by sea to the next port (shipping lanes, straits, canals)  # weather: reads NOAA GFS GRIB2 files (the wheels carry the library, Windows too)
 ]
 

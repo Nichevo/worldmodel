@@ -951,6 +951,13 @@ def _pick_pair(pics: list[dict]) -> tuple[dict | None, dict | None]:
     return before, after
 
 
+def maxar_pair(pics: list[dict]) -> tuple[dict | None, dict | None]:
+    """Maxar's last picture before and first after, where Maxar has released both for the place."""
+    mb = [p for p in pics if p["side"] == "before" and p["kind"] == "maxar"]
+    ma = [p for p in pics if p["side"] == "after" and p["kind"] == "maxar"]
+    return (mb[-1], ma[0]) if mb and ma else (None, None)
+
+
 def _save_pics(ev: dict, before: dict, after: dict, stamp: str) -> list[dict]:
     """Small JPEG copies of a new picture pair (only when the after picture is new)."""
     from worldmodel_api import disasters, spotting
@@ -959,6 +966,8 @@ def _save_pics(ev: dict, before: dict, after: dict, stamp: str) -> list[dict]:
     d.mkdir(parents=True, exist_ok=True)
     out = []
     zoom = 12 if ev["kind"] in ("EQ", "WF", "VO", "OT") else 10
+    if before["id"].startswith("maxar:") and after["id"].startswith("maxar:"):
+        zoom = 15  # Maxar's pictures are sharp but cover only a few km
     for side, p in (("before", before), ("after", after)):
         name = f"{stamp}-{side}.jpg"
         try:
@@ -1129,6 +1138,10 @@ def check(eid: str, rows: Rows | None = None, get: Get | None = None, now: datet
             last_after = next((p["id"] for p in reversed(saved) if p["side"] == "after"), None)
             if with_pictures and before and after and after["id"] != last_after:
                 saved += _save_pics(ev, before, after, now.strftime("%Y%m%dT%H%M"))
+            mb, ma = maxar_pair(snap.get("pictures") or [])
+            snap["maxar_pair"] = [mb["id"], ma["id"]] if mb and ma else None
+            if with_pictures and mb and ma and not any(p["id"] == ma["id"] for p in saved):
+                saved += _save_pics(ev, mb, ma, now.strftime("%Y%m%dT%H%M") + "m")
             snap["saved_pics"] = saved
             if rows is not None:
                 if prev.get("inside") and prev.get("inside_area") == bool(off.get("shaking")):
@@ -1190,6 +1203,11 @@ def changes(prev: dict, snap: dict) -> list[str]:
     if len(snap.get("saved_pics") or []) > len(prev.get("saved_pics") or []):
         a = next((p for p in reversed(snap["saved_pics"]) if p["side"] == "after"), None)
         out.append(f"New picture after: {a['label'] if a else ''}".strip())
+    pm = {p["id"] for p in prev.get("pictures") or [] if p.get("kind") == "maxar"}
+    nm = [p for p in snap.get("pictures") or [] if p.get("kind") == "maxar" and p["id"] not in pm]
+    if nm:
+        out.append(f"Maxar released {len(nm)} sharp picture{'s' if len(nm) > 1 else ''} of the place "
+                   f"({', '.join(sorted({p['when'] for p in nm}))}).")
     pe = {e["code"] for e in prev.get("ems") or []}
     for e in snap.get("ems") or []:
         if e["code"] not in pe:

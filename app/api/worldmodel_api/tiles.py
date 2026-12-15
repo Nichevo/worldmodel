@@ -89,6 +89,14 @@ SETS: dict[str, dict] = {
     # One Sentinel-2 scene in true colour (t = the scene's id): the newest pictures of a place (Then and now).
     "s2scene": {"url": "s2", "ext": "png", "maxzoom": 15, "kb": 80, "label": "Sentinel-2 scene (Planetary Computer)",
                 "attribution": S2_ATTRIBUTION},
+    # National aerial photos (t = "<country>:<layer>", e.g. nl:2023_ortho25), NAIP (t = the picture's id) and
+    # Maxar Open Data (t = "<event>/<picture id>"): Then and now's sharper pictures (worldmodel_contract.aerials).
+    "airphoto": {"url": "air", "ext": "jpg", "maxzoom": 20, "kb": 30, "label": "National aerial photos",
+                 "attribution": "National mapping agencies (see Then and now)"},
+    "naip": {"url": "naip", "ext": "png", "maxzoom": 18, "kb": 90, "label": "NAIP aerial photos (USA)",
+             "attribution": "NAIP aerial photos: USDA (public domain), via Microsoft Planetary Computer"},
+    "maxar": {"url": "maxar", "ext": "png", "maxzoom": 20, "kb": 90, "label": "Maxar Open Data",
+              "attribution": "Maxar Open Data Program (CC BY-NC 4.0)"},
 }
 # ESA CCI on Microsoft Planetary Computer: one item per year and 45-degree square (S90W180 ... N45E135).
 PC_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
@@ -191,6 +199,8 @@ def _time(set_id: str, t: str | None) -> tuple[str, str]:
         return (t if t and layer_ok(t) else "aerial"), ""
     if st["url"] == "s2":
         return (t if t and re.match(S2_ITEM, t) else "-"), ""
+    if st["url"] in ("air", "naip", "maxar"):
+        return (re.sub(r"[^A-Za-z0-9_.\-]", "__", t) if t and re.fullmatch(r"[A-Za-z0-9_.:/\-]{3,160}", t) and ".." not in t else "-"), ""
     if "times" not in st:
         return "-", ""
     key = t if t in st["times"] else next(iter(st["times"]))
@@ -269,6 +279,18 @@ def fetch_upstream(set_id: str, z: int, x: int, y: int, t: str | None = None) ->
             return 404, b"", "text/plain"
         r = _http().get(PC_S2_TILE.format(z=z, x=x, y=y, item=t))
         return r.status_code, r.content, r.headers.get("content-type", "")
+    if st["url"] in ("air", "naip"):
+        from worldmodel_api import aerials
+        aid, _, layer = (t or "").partition(":")
+        url = aerials.upstream(aid, layer, z, x, y) if st["url"] == "air" else aerials.naip_upstream(t or "", z, x, y)
+        if not url:
+            return 404, b"", "text/plain"
+        r = _http().get(url)
+        return r.status_code, r.content, r.headers.get("content-type", "")
+    if st["url"] == "maxar":
+        from worldmodel_api import maxar
+        got = maxar.tile(t or "", z, x, y)
+        return (200, got[0], got[1]) if got else (404, b"", "text/plain")
     if st["url"] == "esri":
         key = t if t in st["times"] else next(iter(st["times"]))
         t0 = int(datetime(int(key), 1, 1, tzinfo=timezone.utc).timestamp() * 1000)

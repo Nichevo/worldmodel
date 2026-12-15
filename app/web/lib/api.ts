@@ -587,6 +587,8 @@ export type Settings = {
   zones_on: boolean; // My zones: drawn zones are checked from satellite pictures on their own timetables
   zones_full_km: number; // zones up to this wide get 10 m pictures
   zones_radar: boolean; // radar picture after three cloudy checks
+  aerials_on: boolean; // national aerial photos + NAIP in Then and now
+  maxar_on: boolean; // Maxar Open Data: daily check for new releases, pictures in Then and now, Big events, zones
   bigevents_on: boolean; // Big events: big quakes and disasters open as events and are checked on a timetable
   bigevents_quake_min: number; // quakes this big anywhere open as events
   bigevents_quake_near_min: number; // smaller quakes open when near New Zealand or Australia

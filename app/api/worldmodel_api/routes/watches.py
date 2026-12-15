@@ -124,11 +124,33 @@ def watch_unosat(country: str | None = Query(None, pattern=r"^[A-Za-z]{3}$")):
 
 @api.get("/watch/maxar")
 def watch_maxar():
-    """The events Maxar has released sharp pictures for."""
+    """The events Maxar has released sharp pictures for, with where and when (from the app's index of Maxar's
+    catalogue, read once a day), newest first; while the first read runs, just the names."""
+    from worldmodel_api import maxar
+    from worldmodel_contract import local
+
+    on = bool(local.load_settings().get("maxar_on", True))
     try:
-        return disasters.maxar_events()
+        rows = maxar.events_list(maxar.index(on))
+        st = maxar.status() if on else {"state": "off"}
+        if rows:
+            return {"rows": rows, "status": st, "attribution": "Maxar Open Data Program (CC BY-NC 4.0)", "error": st.get("error")}
+        return {**disasters.maxar_events(), "status": st}
     except Exception as exc:  # noqa: BLE001
         return {"rows": [], "error": f"Maxar's list could not be read ({exc})"}
+
+
+@api.post("/watch/maxar/check")
+def watch_maxar_check():
+    """Read Maxar's catalogue now (waits up to a minute) instead of at the daily time."""
+    from worldmodel_api import maxar
+
+    with maxar._lock:
+        maxar._state["tried"] = 0.0
+        idx = maxar._state.get("index") or {}
+        idx.pop("checked", None)
+    maxar.index(True, wait=60)
+    return maxar.status()
 
 
 @api.get("/watch/pictures")
