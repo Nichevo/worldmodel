@@ -29,6 +29,7 @@ pics/*.jpg and report.html. Nothing is deleted by the app.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import logging
@@ -166,7 +167,8 @@ def settings_of(s: dict | None = None) -> dict:
             "near_min": float(s.get("bigevents_quake_near_min", 5.0)), "near_km": float(s.get("bigevents_near_km", 1500)),
             "pager": str(s.get("bigevents_pager", "yellow")), "gdacs": str(s.get("bigevents_gdacs", "orange")),
             "geonet_min": float(s.get("bigevents_geonet_min", 5.0)), "backfill_days": int(s.get("bigevents_backfill_days", 14)),
-            "keep_days": int(s.get("bigevents_keep_days", CLOSE_DAYS)), "pictures": bool(s.get("bigevents_pictures", True))}
+            "keep_days": int(s.get("bigevents_keep_days", CLOSE_DAYS)), "pictures": bool(s.get("bigevents_pictures", True)),
+            "news_search": bool(s.get("bigevents_news_search", True))}
 
 
 # ============================================================================= where: countries
@@ -618,6 +620,124 @@ def place_words(ev: dict) -> list[str]:
     return list(dict.fromkeys(words))[:6]
 
 
+GDELT_DOC = "https://api.gdeltproject.org/api/v2/doc/doc"
+GNEWS_RSS = "https://news.google.com/rss/search"
+SEARCH_WORDS = {"EQ": ["earthquake", "quake"], "TS": ["tsunami"], "TC": ["cyclone", "typhoon", "hurricane"],
+                "FL": ["flood", "flooding", "landslide"], "WF": ["wildfire", "bushfire", "fire"], "VO": ["eruption", "volcano"],
+                "DR": ["drought"], "OT": []}
+SEARCH_EVERY = timedelta(hours=6)  # the event's own news search, at most this often
+SEARCH_DAYS = 14                   # and only while the event is this young
+NEAR_DAYS = 3                      # general news naming only the country must be this close to the event
+GDELT_GAP = 5.5                    # seconds between GDELT requests, as GDELT asks
+_last_gdelt = [0.0]
+
+
+def _country_words(ev: dict) -> set[str]:
+    """The words of the country in the event's name ("..., China" -> china), to tell them from the place's own words."""
+    name = str(ev.get("place") or ev.get("name") or "")
+    tail = name.rsplit(",", 1)[1] if "," in name else ""
+    return {w.lower() for w in re.findall(r"[A-Za-z'-]{3,}", tail)}
+
+
+def _search_terms(ev: dict) -> tuple[list[str], list[str]]:
+    """(kind words, place words) for the event's own news search: the place's own names first, else the country."""
+    kinds = SEARCH_WORDS.get(ev.get("kind") or "OT") or []
+    words = place_words(ev)
+    cw = _country_words(ev)
+    own = [w for w in words if w.lower() not in cw]
+    return kinds, (own or words)[:3]
+
+
+def _gdelt_search(ev: dict, get: Get, now: datetime) -> list[dict]:
+    """GDELT's article list: news in 65 languages, searched in English through GDELT's translations."""
+    kinds, places = _search_terms(ev)
+    if not kinds or not places:
+        return []
+    t = _ts(ev.get("time")) or now
+    quoted = [f'"{p}"' if " " in p else p for p in places]
+    k = kinds[0] if len(kinds) == 1 else "(" + " OR ".join(kinds) + ")"
+    q = f"{k} " + (quoted[0] if len(quoted) == 1 else "(" + " OR ".join(quoted) + ")")
+    wait = GDELT_GAP - (time.time() - _last_gdelt[0])
+    if wait > 0:
+        time.sleep(wait)
+    _last_gdelt[0] = time.time()
+    body = _json(get, GDELT_DOC, {"query": q, "mode": "artlist", "format": "json", "maxrecords": 75, "sort": "datedesc",
+                                  "startdatetime": (t - timedelta(hours=2)).strftime("%Y%m%d%H%M%S"),
+                                  "enddatetime": min(now, t + timedelta(days=SEARCH_DAYS + 1)).strftime("%Y%m%d%H%M%S")})
+    out = []
+    for a in (body or {}).get("articles") or []:
+        url, title = a.get("url"), (a.get("title") or "").strip()
+        if not url or not title:
+            continue
+        seen = str(a.get("seendate") or "")
+        when = f"{seen[0:4]}-{seen[4:6]}-{seen[6:8]}T{seen[9:11]}:{seen[11:13]}:00Z" if len(seen) >= 13 else None
+        lang = a.get("language") or None
+        out.append({"key": "search:" + hashlib.sha1(url.encode()).hexdigest()[:16], "source": "gdelt_search",
+                    "outlet": a.get("domain"), "date": (when or _iso(now))[:10], "time": when, "headline": title, "url": url,
+                    "image": a.get("socialimage") or None, "topic": None, "lang": None if lang in (None, "English") else lang,
+                    "from_country": a.get("sourcecountry") or None})
+    return out
+
+
+def _gnews_search(ev: dict, get: Get, now: datetime) -> list[dict]:
+    """Google News search (RSS, no key): regional English-language outlets the app's own feeds do not carry."""
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+
+    kinds, places = _search_terms(ev)
+    if not kinds or not places:
+        return []
+    q = f"({' OR '.join(kinds)}) ({' OR '.join(chr(34) + p + chr(34) for p in places)})"
+    t = _ts(ev.get("time")) or now
+    q += f" after:{(t - timedelta(days=1)).date().isoformat()}"
+    r = get(GNEWS_RSS, {"q": q, "hl": "en", "gl": "NZ", "ceid": "NZ:en"})
+    if getattr(r, "status_code", 0) != 200:
+        raise RuntimeError(f"news.google.com answered {getattr(r, 'status_code', '?')}")
+    root = ET.fromstring(r.content if hasattr(r, "content") else r.text)
+    out = []
+    for it in root.iter("item"):
+        title, url = (it.findtext("title") or "").strip(), (it.findtext("link") or "").strip()
+        if not title or not url:
+            continue
+        src = it.find("source")
+        outlet = (src.text or "").strip() if src is not None and src.text else None
+        if outlet and title.endswith(" - " + outlet):
+            title = title[: -len(outlet) - 3]
+        try:
+            when = _iso(parsedate_to_datetime(it.findtext("pubDate") or ""))
+        except Exception:  # noqa: BLE001
+            when = None
+        if when and when < _iso(t - timedelta(days=1)):
+            continue
+        out.append({"key": "search:" + hashlib.sha1(url.encode()).hexdigest()[:16], "source": "google_news", "outlet": outlet,
+                    "date": (when or _iso(now))[:10], "time": when, "headline": title, "url": url, "image": None, "topic": None})
+    return out[:60]
+
+
+def search_news(ev: dict, get: Get | None = None, now: datetime | None = None, force: bool = False) -> list[str]:
+    """The event's own news search (GDELT and Google News), kept on the event; notes back for anything that failed.
+    Runs at most every 6 hours while the event is under two weeks old (or when forced by Check now)."""
+    get = get or _http_get
+    now = now or _now()
+    t = _ts(ev.get("time")) or _ts(ev.get("opened")) or now
+    last = _ts(ev.get("news_searched"))
+    if ev.get("lon") is None or (now - t) > timedelta(days=SEARCH_DAYS + 1) and last:
+        return []
+    if last and not force and now - last < SEARCH_EVERY:
+        return []
+    found = {i["key"]: i for i in ev.get("found_news") or []}
+    notes = []
+    for name, fn in (("GDELT", _gdelt_search), ("Google News", _gnews_search)):
+        try:
+            for i in fn(ev, get, now):
+                found.setdefault(i["key"], i)
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"{name} news search failed ({str(exc).splitlines()[0][:120]}).")
+    ev["found_news"] = sorted(found.values(), key=lambda i: i.get("time") or i.get("date") or "", reverse=True)[:150]
+    ev["news_searched"] = _iso(now)
+    return notes
+
+
 def match_news(ev: dict, items: list[dict] | None = None, most: int = 40) -> list[dict]:
     """News about the event: event words of its kind, its country or place named, from a day before to 30 after."""
     items = items if items is not None else _news_items()
@@ -627,6 +747,9 @@ def match_news(ev: dict, items: list[dict] | None = None, most: int = 40) -> lis
     places = [w.lower() for w in place_words(ev)]
     ctry = ev.get("country")
     keys = set(ev.get("news_keys") or [])
+    near_start, near_end = (t - timedelta(days=1)).date().isoformat(), (t + timedelta(days=NEAR_DAYS)).date().isoformat()
+    cw = _country_words(ev)
+    own = [p for p in places if p not in cw]
     out = []
     for i in items:
         if i.get("source") == "gdelt" and i.get("topic") == "News spike":
@@ -638,10 +761,19 @@ def match_news(ev: dict, items: list[dict] | None = None, most: int = 40) -> lis
         hit = i.get("key") in keys
         if not hit and any(WORD_RE[k].search(text) for k in kinds if k in WORD_RE):
             low = text.lower()
-            hit = (ctry and ctry in (i.get("entities") or [])) or any(p in low for p in places)
+            # the place's own name anywhere in the window; only the country named: within a few days of the event
+            hit = any(p in low for p in own) or (near_start <= day <= near_end and (
+                bool(ctry and ctry in (i.get("entities") or [])) or any(p in low for p in places)))
         if hit:
             out.append({k: i.get(k) for k in ("key", "source", "outlet", "date", "time", "headline", "url", "image", "topic")}
                        | {"opened_it": i.get("key") in keys})
+    urls = {r.get("url") for r in out if r.get("url")}
+    for i in ev.get("found_news") or []:  # the event's own search: about it by the search words
+        if i.get("url") in urls:
+            continue
+        urls.add(i.get("url"))
+        out.append({k: i.get(k) for k in ("key", "source", "outlet", "date", "time", "headline", "url", "image", "topic", "lang")}
+                   | {"opened_it": False})
     out.sort(key=lambda r: (r.get("time") or r.get("date") or ""), reverse=True)
     return out[:most]
 
@@ -976,6 +1108,8 @@ def check(eid: str, rows: Rows | None = None, get: Get | None = None, now: datet
             except Exception as exc:  # noqa: BLE001
                 snap["notes"].append(f"GDACS could not be read ({exc}).")
         snap["official"] = off
+        if cfg.get("news_search", True):
+            snap["notes"] += search_news(ev, get, now)
         snap["news"] = match_news(ev)
         if ev.get("lon") is not None:
             snap["ems"] = _ems_near(ev)

@@ -134,7 +134,7 @@ function EventScreen() {
             </div>
             <div className="card event-news">
               <h3 style={{ marginTop: 0 }}>News about it ({now.news.length})</h3>
-              {!now.news.length && <p className="small muted">No news matched yet. The app&apos;s news is fetched with the Briefing (feeds, Wikipedia, ReliefWeb).</p>}
+              {!now.news.length && <p className="small muted">No news matched yet. Each check searches GDELT (65 languages) and Google News for this place, and matches the Briefing&apos;s news (feeds, Wikipedia, ReliefWeb). Small events often have none.</p>}
               <ul className="small" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                 {now.news.slice(0, 30).map((n) => {
                   const nw = whenText(n.time ?? n.date);
@@ -143,7 +143,8 @@ function EventScreen() {
                     <li key={n.key} style={{ padding: "5px 0", borderBottom: "1px solid var(--line)" }}>
                       {fresh && <b style={{ color: "var(--accent)", fontSize: "0.75rem" }}>NEW </b>}
                       {n.url ? <a href={n.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>{n.headline}</a> : <b>{n.headline}</b>}
-                      <div className="muted">{n.outlet ?? n.source} · {n.time ? nw.ago || nw.local : n.date}{n.opened_it ? " · the item that opened this event" : ""}</div>
+                      <div className="muted">{n.outlet ?? n.source} · {n.time ? nw.ago || nw.local : n.date}{n.lang ? ` · in ${n.lang}` : ""}
+                        {n.source === "gdelt_search" ? " · found by GDELT" : n.source === "google_news" ? " · found by Google News" : ""}{n.opened_it ? " · the item that opened this event" : ""}</div>
                     </li>);
                 })}
               </ul>

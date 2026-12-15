@@ -1402,6 +1402,8 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         note="Only used once. Events older than a week are checked once and closed." save={(v) => save({ bigevents_backfill_days: v })} />
       <Toggle k="bigevents_pictures" label="Satellite pictures for events" hint="Each check looks for new clear Sentinel-2 or radar pictures before and after, and keeps a small copy of each new pair (a few MB an event). Off: the event screen still shows pictures live, but none are kept."
         on={s.bigevents_pictures} set={(v) => save({ bigevents_pictures: v })} />
+      <Toggle k="bigevents_news_search" label="Search the news for each event" hint="Each event looks for its own news by its place and kind: GDELT (news in 65 languages, searched through its translations) and Google News (regional English outlets), every 6 hours for its first two weeks. The app's own news feeds only carry big world stories, so smaller events are often missed without it. Off: only the Briefing's news is matched."
+        on={s.bigevents_news_search} set={(v) => save({ bigevents_news_search: v })} />
       <Toggle k="bigevents_notify" label="Browser notice for a new event" hint="While the app is open, the browser shows a notice when a new event opens (it asks for permission once). Off: new events show only on the Briefing card and the list."
         on={s.bigevents_notify} set={(v) => save({ bigevents_notify: v })} />
       <NumberField k="worth_a_look_count" label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}

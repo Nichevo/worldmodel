@@ -27,7 +27,7 @@ export type Official = {
   ground_failure?: boolean; finite_fault?: boolean;
 };
 export type NewsHit = { key: string; source: string; outlet: string | null; date: string; time?: string | null; headline: string; url?: string | null;
-  image?: string | null; topic?: string | null; opened_it?: boolean };
+  image?: string | null; topic?: string | null; opened_it?: boolean; lang?: string | null };
 export type SavedPic = { file: string; side: "before" | "after"; id: string; when: string; label: string; km: number };
 export type Waiting = { what: string; done: boolean; when?: string | null; due?: string | null; note?: string };
 export type Past = { count: number; deaths: number; first: number | null; worst: { year: number | null; title: string; deaths: number | null; size: number | null; km: number }[] };

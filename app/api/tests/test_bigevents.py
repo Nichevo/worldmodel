@@ -49,6 +49,18 @@ def fake_get(url: str, params=None, headers=None):
         return R({"features": []})
     if "gdacs" in url:
         return R({"features": []})
+    if url == bigevents.GDELT_DOC:
+        return R({"articles": [
+            {"url": "https://example.mx/sismo", "title": "Sismo de magnitud 7.3 sacude Chiapas", "seendate": "20260717T153000Z",
+             "domain": "example.mx", "language": "Spanish", "sourcecountry": "Mexico"},
+            {"url": "https://example.org/a", "title": "Strong earthquake shakes southern Mexico and Guatemala",
+             "seendate": "20260717T160000Z", "domain": "bbc.co.uk", "language": "English"}]})
+    if url == bigevents.GNEWS_RSS:
+        r = R(None)
+        r.content = (b'<?xml version="1.0"?><rss><channel><item><title>Quake damages homes in Tapachula - Local Paper</title>'
+                     b'<link>https://news.google.com/rss/articles/x1</link><pubDate>Fri, 17 Jul 2026 18:00:00 GMT</pubDate>'
+                     b'<source url="https://local.example">Local Paper</source></item></channel></rss>')
+        return r
     return R(None, 404)
 
 
@@ -58,6 +70,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(bigevents, "country_of", lambda lon, lat: "MEX" if lon is not None and lon < -80 else None)
     monkeypatch.setattr(bigevents, "_news_items", lambda: NEWS)
     monkeypatch.setattr(bigevents, "_ems_near", lambda ev: [])
+    monkeypatch.setattr(bigevents, "GDELT_GAP", 0)
     from worldmodel_api import disasters
 
     monkeypatch.setattr(disasters, "gdacs_recent", lambda *a, **k: {"rows": []})
@@ -122,6 +135,11 @@ def test_open_merge_and_check(home):
     assert off["aftershocks"][0]["mag"] == 5.1
     keys = [n["key"] for n in got["now"]["news"]]
     assert "news:a" in keys and "news:b" in keys and "news:c" not in keys and "news:d" not in keys
+    # the event's own search: GDELT in other languages, Google News for regional outlets; the BBC item only once
+    found = {n["headline"]: n for n in got["now"]["news"]}
+    assert found["Sismo de magnitud 7.3 sacude Chiapas"]["lang"] == "Spanish"
+    assert found["Quake damages homes in Tapachula"]["outlet"] == "Local Paper"
+    assert sum(1 for n in got["now"]["news"] if n["url"] == "https://example.org/a") == 1
     assert got["now"]["changes"] == ["First check."]
     assert any("strong or worse" in s for s in got["now"]["so_what"])
     assert got["checks"] == 1 and got["next_check"] == bigevents._iso(NOW + timedelta(hours=1))
