@@ -75,7 +75,7 @@ export default function PictureStrip({ list, pick, onPick }: { list: Source[]; p
               const cx = x(o.t), cy = TOP + i * ROW + ROW / 2;
               return (
                 <g key={o.s.id} style={{ cursor: "pointer" }} onClick={() => onPick(side, o.s.id)}>
-                  <title>{o.s.label}{isA ? " (Before)" : isB ? " (After)" : ""}</title>
+                  <title>{`${o.s.label}${isA ? " (Before)" : isB ? " (After)" : ""}`}</title>
                   <circle cx={cx} cy={cy} r={10} fill="transparent" />
                   <circle cx={cx} cy={cy} r={isA || isB ? 7 : 5} fill={o.s.kind === "esri" ? "#fff" : r.colour} stroke={isA || isB ? "#000" : r.colour} strokeWidth={isA || isB ? 2.5 : 1.5} />
                   {(isA || isB) && <text x={cx} y={cy - 9} fontSize={10} textAnchor="middle" fontWeight={700}>{isA ? "B" : "A"}</text>}
