@@ -318,7 +318,7 @@ def _dark_finds(now: float) -> list[dict]:
         try:
             got = darkships.went_dark(store, *box, days=WEEK, hours=float(s.get("watch_dark_hours", 12) or 12),
                                       port_km=float(s.get("watch_dark_port_km", 20) or 20),
-                                      port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km), now=now)
+                                      port_near=lambda lon, lat, km: live.SHIPS.port_near(lon, lat, within_km=km), now=now, strict=True)
         except Exception as exc:  # noqa: BLE001
             log.warning("worthwatch: went dark: %s", exc)
             continue
@@ -329,7 +329,9 @@ def _dark_finds(now: float) -> list[dict]:
                         "title": f"{p.get('name') or 'A ship'} went silent at sea for {p['silent_hours']:.0f} hours", "confidence": p["confidence"],
                         "why": p["reasons"], "check": None, "check_words": None, "lon": lon, "lat": lat, "size": p["silent_hours"],
                         "place": 2, "open": f"/?at={lon},{lat},8&show=went_dark", "open_label": "Where it went quiet",
-                        "sea": True, "when": p.get("last_heard"), "when_kind": "reports"})
+                        "sea": True, "when": p.get("last_heard"), "when_kind": "reports",
+                        "ship": {"mmsi": p["mmsi"], "name": p.get("name"), "hours": p["silent_hours"], "again_lon": p.get("again_lon"),
+                                 "again_lat": p.get("again_lat"), "jump_km": p.get("jump_km"), "others": p.get("others_near")}})
     return out
 
 

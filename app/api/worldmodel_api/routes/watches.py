@@ -415,12 +415,54 @@ def watch_official():
 
 # ----------------------------------------------------------------------------- the Satellite home page
 @api.get("/watch/home")
-def watch_home(door: str = Query("near", pattern=r"^(near|news|commodity)$"), pick: str | None = Query(None, max_length=60)):
-    """What changed, by the way in: near places you watch, in the news, or for a commodity."""
+def watch_home(door: str = Query("near", pattern=r"^(near|news|commodity)$"), pick: str | None = Query(None, max_length=60),
+               kind: str = Query("all", pattern=r"^[a-z]{1,12}$"), more: bool = False, sure: bool = True):
+    """What changed, by where (near places you watch, in the news, for a commodity) and by kind of change."""
     from worldmodel_api import sathome
     from worldmodel_api.core import rows
 
-    return sathome.home(rows, door=door, pick=pick)
+    return sathome.home(rows, door=door, pick=pick, kind=kind, more=more, sure=sure)
+
+
+@api.post("/watch/evidence")
+def watch_evidence(body: dict = Body(...)):
+    """What one card shows you to judge it by (pictures before and after, or a ship's track) and its one question.
+    The body is the card's find as the home page gave it (only watch, place, time, size, ship and members are read)."""
+    from worldmodel_api import evidence
+
+    try:
+        f = {"id": str(body["id"])[:400], "watch": str(body["watch"]), "lon": _f(body.get("lon")), "lat": _f(body.get("lat")),
+             "when": str(body.get("when") or "")[:25] or None, "size": _f(body.get("size"))}
+        sh = body.get("ship")
+        if isinstance(sh, dict):
+            f["ship"] = {"mmsi": int(sh["mmsi"]), "hours": _f(sh.get("hours")) or 0, "again_lon": _f(sh.get("again_lon")), "again_lat": _f(sh.get("again_lat"))}
+        ms = body.get("members")
+        if isinstance(ms, list) and ms:
+            f["members"] = [{"lon": float(m["lon"]), "lat": float(m["lat"])} for m in ms[:60]]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"bad find: {exc}")
+    return evidence.for_find(f)
+
+
+def _f(v) -> float | None:
+    return None if v is None or v == "" else float(v)
+
+
+@api.get("/watch/pic.jpg")
+def watch_pic_jpg(lon: float = Query(..., ge=-180, le=180), lat: float = Query(..., ge=-85, le=85), zoom: int = Query(12, ge=2, le=17),
+                  src: str = Query(..., max_length=120), size: int = Query(320, ge=128, le=640)):
+    """One picture for a card (eox:YEAR, s2:ITEM or sat), centred on a point."""
+    from worldmodel_api import evidence
+
+    try:
+        got = evidence.picture(lon, lat, zoom, src, size)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception as exc:  # noqa: BLE001 - the card says the picture could not be had
+        raise HTTPException(503, f"The picture could not be had ({type(exc).__name__}).")
+    if not got:
+        raise HTTPException(404, "No picture of this place in that set.")
+    return Response(got, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
 # ----------------------------------------------------------------------------- what is inside a disaster

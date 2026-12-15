@@ -55,6 +55,32 @@ ONE = {"ports": ("port", "ports"), "refineries": ("refinery", "refineries"), "ln
        "power_plants": ("power plant", "power plants"), "airports": ("airport", "airports"), "military_bases": ("military base", "military bases"),
        "datacentres": ("data centre", "data centres"), "major_cities": ("big city", "big cities")}
 MOST = 40
+FIRST = 10  # cards shown before "Show more"
+PER_KIND = 3  # ... and at most this many of one kind among them
+# The kind of change each watch finds, as the chips name them (each find has exactly one, so the counts add up).
+KINDS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "land": ("Land and buildings", ("built", "gone", "bare", "official", "mine")),
+    "farm": ("Farms and crops", ("field", "region", "crop")),
+    "ship": ("Ships at sea", ("dark", "meet", "radar")),
+    "disaster": ("Disasters and spills", ("event", "slick")),
+    "plant": ("Plants and lights", ("heat", "lights")),
+    "project": ("Projects being built", ("project",)),
+    "zone": ("My zones", ("zone",)),
+}
+KIND_OF = {w: k for k, (_label, ws) in KINDS.items() for w in ws}
+# Where each watch's finds come from, said on every card: a picture, or not.
+SOURCE: dict[str, tuple[str, str]] = {
+    "built": ("sat", "Yearly land map from satellite pictures (Esri 10 m)"), "gone": ("sat", "Yearly land map from satellite pictures (Esri 10 m)"),
+    "bare": ("sat", "Yearly land map from satellite pictures (Esri 10 m)"), "mine": ("sat", "Yearly land map from satellite pictures (Esri 10 m)"),
+    "official": ("sat", "Yearly land map from satellite pictures, against homes consented"),
+    "field": ("sat", "Satellite pictures (Sentinel-2)"), "region": ("sat", "Satellite pictures (Sentinel-2), 12 sample fields"),
+    "crop": ("sat", "Satellite index (NOAA vegetation health)"), "zone": ("sat", "Satellite pictures of your zone"),
+    "project": ("sat", "Satellite pictures of the project"), "heat": ("sat", "Heat seen by satellite (NASA FIRMS)"),
+    "lights": ("sat", "Night-light satellite pictures (NASA Black Marble)"), "radar": ("sat", "Radar satellite picture (Sentinel-1, via Global Fishing Watch)"),
+    "slick": ("sat", "Radar satellite picture (Sentinel-1, via Cerulean)"), "event": ("report", "Disaster alert (GDACS or Copernicus)"),
+    "dark": ("ais", "Ship tracking (AIS position reports), not a picture"), "meet": ("ais", "Ship tracking (AIS, via Global Fishing Watch), not a picture"),
+}
+GROUP_KM = 30.0  # silent ships closer than this to one another share a card
 
 
 def _sector_name(sid: str) -> str:
@@ -356,7 +382,77 @@ def setup(s: dict, counts: dict[str, int]) -> list[dict]:
 
 
 # ----------------------------------------------------------------------------- the page
-def home(q: Rows, door: str = "near", pick: str | None = None, today: date | None = None, now: datetime | None = None) -> dict:
+def group_ships(finds: list[dict], q: Rows | None = None) -> list[dict]:
+    """Silent ships close together become one card: "5 ships went quiet near Auckland", with each one
+    listed. Lone ones stay as they are. Keeps the order of the first of each group."""
+    dark = [f for f in finds if f["watch"] == "dark" and f.get("lon") is not None]
+    if len(dark) < 2:
+        return finds
+    groups: list[list[dict]] = []
+    for f in dark:
+        home_g = next((g for g in groups if any(_km(f, m) <= GROUP_KM for m in g)), None)
+        if home_g is None:
+            groups.append([f])
+        else:
+            home_g.append(f)
+    first = {}
+    for g in groups:
+        if len(g) < 2:
+            continue
+        lon = sum(m["lon"] for m in g) / len(g)
+        lat = sum(m["lat"] for m in g) / len(g)
+        place = None
+        if q is not None:
+            try:
+                place = next((r for r in near(q, lon, lat, 80) if r["layer_id"] in ("ports", "major_cities")), None)
+            except Exception:  # noqa: BLE001
+                place = None
+        where = f"near {place['name']}" if place else "at sea"
+        best = max(g, key=lambda m: (worthwatch.RANK.get(m.get("confidence"), 0), m.get("size") or 0))
+        hours = sorted(m["size"] or 0 for m in g)
+        grp = {**best, "id": "group:" + "|".join(sorted(m["id"] for m in g))[:300], "title": f"{len(g)} ships went quiet {where}",
+               "why": (f"each moving at sea, then silent for {hours[0]:.0f} to {hours[-1]:.0f} hours while other ships nearby were still "
+                       "heard; ships close together often go quiet for the same dull reason (a gap in reception), so look at them together"),
+               "lon": round(lon, 4), "lat": round(lat, 4), "size": hours[-1], "ship": None,
+               "members": [{"id": m["id"], "mark_kind": m.get("mark_kind") or "dark", "mark_id": m.get("mark_id") or m["id"],
+                            "title": m["title"], "confidence": m.get("confidence"), "lon": m["lon"], "lat": m["lat"], "open": m.get("open"),
+                            "jump_km": (m.get("ship") or {}).get("jump_km"), "when": m.get("when")} for m in g],
+               "open": f"/?at={lon:.4f},{lat:.4f},8&show=went_dark", "open_label": "Where they went quiet"}
+        for m in g:
+            first[m["id"]] = grp
+    out, done = [], set()
+    for f in finds:
+        g = first.get(f["id"])
+        if g is None:
+            out.append(f)
+        elif g["id"] not in done:
+            done.add(g["id"])
+            out.append(g)
+    return out
+
+
+def _km(a: dict, b: dict) -> float:
+    return math.hypot((a["lat"] - b["lat"]) * 111.32, (a["lon"] - b["lon"]) * 111.32 * math.cos(math.radians(a["lat"])))
+
+
+def first_few(finds: list[dict], most: int = FIRST, per_kind: int = PER_KIND) -> list[dict]:
+    """The cards shown first: the surest of each kind in turn (so one kind cannot fill the list), at most
+    per_kind of one kind, then the rest in their order."""
+    by: dict[str, list[dict]] = {}
+    for f in finds:
+        by.setdefault(f.get("kind_of") or "", []).append(f)
+    order = sorted(by, key=lambda k: finds.index(by[k][0]))
+    chosen: list[dict] = []
+    for r in range(per_kind):
+        for k in order:
+            if len(chosen) < most and r < len(by[k]):
+                chosen.append(by[k][r])
+    ids = {id(f) for f in chosen}
+    return chosen + [f for f in finds if id(f) not in ids]
+
+
+def home(q: Rows, door: str = "near", pick: str | None = None, today: date | None = None, now: datetime | None = None,
+         kind: str = "all", more: bool = False, sure: bool = True) -> dict:
     door = door if door in DOORS else "near"
     now = now or datetime.now(UTC)
     s = local.load_settings()
@@ -375,7 +471,9 @@ def home(q: Rows, door: str = "near", pick: str | None = None, today: date | Non
             continue
         if not worthwatch.lets_through(levels.get(f["watch"], "medium"), f.get("confidence")):
             held_back += 1
-            continue
+            if sure:
+                continue
+            f = {**f, "less_sure": True}
         finds.append(dict(f))
     finds.sort(key=worthwatch.sort_key)
     for f in finds[:400]:
@@ -388,9 +486,13 @@ def home(q: Rows, door: str = "near", pick: str | None = None, today: date | Non
         f["so_what"] = so_what(f, items)
         f["age"] = age(f, now)
         f.update(tags(f, places))
-    finds = finds[:400]
+    finds = group_ships(finds[:400], q)
+    for f in finds:
+        f["kind_of"] = KIND_OF.get(f["watch"], "land")
+        f["source"] = SOURCE.get(f["watch"], ("sat", "Satellite pictures"))[1]
+        f["source_kind"] = SOURCE.get(f["watch"], ("sat", ""))[0]
     count_doors = {d: sum(1 for f in finds if d in f["doors"]) for d in DOORS}
-    count_picks: dict[str, int] = {}
+    count_picks: dict[str, int] = {"all": count_doors[door]}
     for f in finds:
         if door in f["doors"]:
             for p in f["picks"]:
@@ -400,18 +502,28 @@ def home(q: Rows, door: str = "near", pick: str | None = None, today: date | Non
     if door == "commodity" and pick not in ids:
         pick = next((c["id"] for c in chips if c["count"]), chips[0]["id"] if chips else None)
     pick = pick if pick in ids else "all"
-    shown = [f for f in finds if door in f["doors"] and (pick == "all" or pick in f["picks"])]
+    here = [f for f in finds if door in f["doors"] and (pick == "all" or pick in f["picks"])]
+    kinds = [{"id": k, "label": label, "count": sum(1 for f in here if f["kind_of"] == k)} for k, (label, _w) in KINDS.items()]
+    kinds = [{"id": "all", "label": "All", "count": len(here)}] + [k for k in kinds if k["count"]]
+    kind = kind if kind in {k["id"] for k in kinds} else "all"
+    shown = [f for f in here if kind == "all" or f["kind_of"] == kind]
+    if kind == "all" and not more:
+        shown = first_few(shown)
+    limit = MOST if more else FIRST
+    hidden_kinds: dict[str, int] = {}
+    for f in shown[limit:]:
+        hidden_kinds[f["kind_of"]] = hidden_kinds.get(f["kind_of"], 0) + 1
     try:
         n_fields = len(fieldwatch.fields())
     except Exception:  # noqa: BLE001
         n_fields = 0
     notes = []
-    if held_back:
-        notes.append(f"{held_back} lower-confidence finds held back by the quiet rules your checks set.")
     if door == "commodity":
         notes.append("A find counts for a commodity when it is in a farming region that grows it, or near a refinery, LNG terminal "
                      "or power plant that uses it. Mines are not on the map yet, so metals have few finds.")
-    return {"door": door, "pick": pick, "doors": count_doors, "chips": chips, "finds": shown[:MOST], "more": max(0, len(shown) - MOST),
+    return {"door": door, "pick": pick, "kind": kind, "kinds": kinds, "doors": count_doors, "chips": chips, "finds": shown[:limit],
+            "more": max(0, len(shown) - limit), "more_kinds": [{"id": k, "label": KINDS[k][0], "count": n} for k, n in hidden_kinds.items()],
+            "held_back": held_back, "sure": sure,
             "setup": setup(s, {"fields": n_fields}), "notes": notes, "places": places,
             "commodity": _commodity(q, pick, today) if door == "commodity" and pick and pick.startswith("commodity:") else None}
 
@@ -420,12 +532,12 @@ def _chips(door: str, places: dict, counts: dict[str, int]) -> list[dict]:
     def c(i: str, label: str) -> dict:
         return {"id": i, "label": label, "count": counts.get(i, 0)}
     if door == "near":
-        out = [c("all", "Everything near"), c("nz", "New Zealand"), c("fields", "My fields")]
+        out = [c("all", "Everything near me"), c("nz", "New Zealand"), c("fields", "My fields")]
         out += [c(f"region:{r['id']}", r["name"]) for r in regionwatch.REGIONS if counts.get(f"region:{r['id']}")]
         out += [c(f"place:{n}", n) for n in places]
         return out
     if door == "news":
-        return [c("all", "Everything"), c("events", "Disasters and events"), c("spills", "Oil slicks"), c("ships", "Ships"),
+        return [c("all", "Everything in the news"), c("events", "Disasters and events"), c("spills", "Oil slicks"), c("ships", "Ships"),
                 c("plants", "Plants running or not")]
     return [c(f"commodity:{s}", _sector_name(s)) for s in COMMODITIES]
 

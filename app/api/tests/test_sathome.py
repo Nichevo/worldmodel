@@ -83,7 +83,12 @@ def test_home_doors(home, monkeypatch):
     ids = [f["id"] for f in near["finds"]]
     assert "region:canterbury:browner:2026-12" in ids and "slick:s1" not in ids
     assert "land:b1" not in ids  # low confidence: held back by the quiet rules
-    assert near["notes"] and near["doors"] == {"near": 1, "news": 2, "commodity": 3}
+    assert near["held_back"] == 1 and near["doors"] == {"near": 1, "news": 2, "commodity": 3}
+    assert near["chips"][0] == {"id": "all", "label": "Everything near me", "count": 1}  # was always 0
+    assert near["kinds"] == [{"id": "all", "label": "All", "count": 1}, {"id": "farm", "label": "Farms and crops", "count": 1}]
+    assert near["finds"][0]["source_kind"] == "sat" and "Sentinel-2" in near["finds"][0]["source"]
+    loose = sathome.home(fake_q, "near", now=NOW, sure=False)
+    assert any(f["id"] == "land:b1" and f["less_sure"] for f in loose["finds"])
     news = sathome.home(fake_q, "news", "spills", now=NOW)
     assert [f["id"] for f in news["finds"]] == ["slick:s1"]
     assert news["finds"][0]["age"] == "Picture 5 days old"
@@ -105,3 +110,47 @@ def test_home_own_places(home, monkeypatch):
     got = sathome.home(fake_q, "near", "place:Niger delta", now=NOW)
     assert {f["id"] for f in got["finds"]} == {"slick:s1", "event:gdacs:1"}
     assert any(c["id"] == "place:Niger delta" and c["count"] == 2 for c in got["chips"])
+
+
+def _dark(i, lon, lat, hours=20, conf="high"):
+    return {"id": f"dark:gap:{i}:1", "watch": "dark", "group": "Ships", "title": f"S{i} went silent at sea for {hours} hours", "confidence": conf,
+            "why": "w", "check": None, "lon": lon, "lat": lat, "size": hours, "place": 2, "open": "/", "open_label": "x", "sea": True,
+            "when": "2026-12-07T01:00", "when_kind": "reports", "mark_kind": "dark", "mark_id": f"gap:{i}:1",
+            "ship": {"mmsi": i, "hours": hours, "again_lon": None, "again_lat": None, "jump_km": None, "others": 5}}
+
+
+def test_ships_grouped_and_first_few(home, monkeypatch):
+    many = [_dark(i, 175.0 + i * 0.05, -36.8) for i in range(8)] + [_dark(99, 172.0, -34.0, 50)] + finds()[:1]
+    monkeypatch.setattr(worthwatch, "pool", lambda today=None, now=None: many)
+    got = sathome.home(fake_q, "near", now=NOW)
+    titles = [f["title"] for f in got["finds"]]
+    assert "8 ships went quiet at sea" in titles and "S99 went silent at sea for 50 hours" in titles
+    grp = next(f for f in got["finds"] if f.get("members"))
+    assert len(grp["members"]) == 8 and grp["source_kind"] == "ais"
+    assert {k["id"]: k["count"] for k in got["kinds"]} == {"all": 3, "ship": 2, "farm": 1}
+    # at most three of a kind come first
+    lots = [_dark(i, 170.0 + i, -40.0) for i in range(6)] + finds()[:1]
+    monkeypatch.setattr(worthwatch, "pool", lambda today=None, now=None: lots)
+    worthwatch.forget()
+    got = sathome.home(fake_q, "near", now=NOW)
+    kinds = [f["kind_of"] for f in got["finds"]]
+    assert kinds[:4].count("ship") == 3 and "farm" in kinds[:4] and got["more"] == 0
+    ships = sathome.home(fake_q, "near", now=NOW, kind="ship")
+    assert len(ships["finds"]) == 6
+
+
+def test_evidence_questions_and_track():
+    from worldmodel_api import evidence
+
+    assert "new houses" in evidence.question("built")["text"]
+    assert [a["value"] for a in evidence.question("dark")["answers"]] == ["yes", "no"]
+
+    class Store:
+        def track(self, mmsi, a, b):
+            return [(a + 60, 175.0, -36.8, 10), (a + 3600, 175.1, -36.85, 10)]
+
+    got = evidence.for_find(_dark(7, 175.1, -36.85) | {"id": "t1", "ship": {"mmsi": 7, "hours": 20, "again_lon": 176.0, "again_lat": -37.0}}, store=Store())
+    ev = got["evidence"]
+    assert ev["kind"] == "track" and len(ev["track"]) == 2 and ev["again"] == [176.0, -37.0] and 4 <= ev["zoom"] <= 12
+    land = evidence.pictures({"watch": "built", "lon": 172.0, "lat": -43.0, "when": "2023", "size": 10}, post=lambda u, j: None)
+    assert land["before"]["src"] == "eox:2022" and land["after"]["src"] == "eox:2023"

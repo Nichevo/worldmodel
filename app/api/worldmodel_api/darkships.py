@@ -352,8 +352,23 @@ def heard_near(grid: dict, lon: float, lat: float, t0: float, t1: float) -> int:
     return max(0, best)
 
 
+# Strict rules for the Satellite page's list (the map layer shows every silence): kinds of ship that go
+# quiet all the time for dull reasons are left out, a ship that is heard again close to where it stopped
+# just sat still, and a ship near a port is at most medium (coastal reception comes and goes).
+QUIET_KINDS = {"passenger", "tug", "leisure", "fast", "official"}
+STILL_KM = 5.0
+COAST_PORT_KM = 50.0
+OPEN_HOURS = 24  # a ship not heard again yet counts only after this long
+
+
 def went_dark(store, west: float, south: float, east: float, north: float, days: int = 7, hours: float = 12, port_km: float = 20,
-              port_near=None, now: float | None = None) -> dict:
+              port_near=None, now: float | None = None, strict: bool = False) -> dict:
+    """Ships that went silent at sea. With `strict` (the Satellite page): one silence per ship (its
+    longest), none from ferries, tugs, pleasure boats, fast craft or official ships, none heard again
+    within STILL_KM of where they stopped, none still silent for under OPEN_HOURS, and at most medium
+    within COAST_PORT_KM of a port."""
+    from worldmodel_api.live_ships import ship_group
+
     now = now or time.time()
     start = now - max(1, min(30, days)) * 86400
     found = gaps(store, west, south, east, north, start, now, hours)
@@ -371,6 +386,14 @@ def went_dark(store, west: float, south: float, east: float, north: float, days:
                     continue
             except Exception:  # noqa: BLE001 - no port list: keep it
                 pass
+        if strict:
+            g["kind"] = g.get("kind") or getattr(store, "kinds", {}).get(g["mmsi"])
+            if ship_group(g.get("kind")) in QUIET_KINDS:
+                continue
+            if g["next_ts"] and km(g["lat"], g["lon"], g["next_lat"], g["next_lon"]) < STILL_KM:
+                continue
+            if not g["next_ts"] and now - g["ts"] < OPEN_HOURS * 3600:
+                continue  # not heard for under a day: most likely just sailed out of range
         silent_h = ((g["next_ts"] or now) - g["ts"]) / 3600
         others = heard_near(grid, g["lon"], g["lat"], g["ts"] + 3600, min(now, g["ts"] + min(silent_h, 6) * 3600))
         reasons = [f"moving at {g['speed_kn']:.0f} knots more than {port_km:g} km from any port, then nothing for {silent_h:.0f} hours"]
@@ -393,6 +416,17 @@ def went_dark(store, west: float, south: float, east: float, north: float, days:
         else:
             reasons.append("not heard again yet")
         conf = "high" if score >= 3 else "medium" if score >= 2 else "low"
+        if strict and conf == "high":
+            coastal = False
+            if port_near is not None:
+                try:
+                    coastal = bool(port_near(g["lon"], g["lat"], COAST_PORT_KM))
+                except Exception:  # noqa: BLE001
+                    coastal = False
+            if coastal or ship_group(g.get("kind")) == "unknown":
+                conf = "medium"
+                reasons.append(f"within {COAST_PORT_KM:g} km of a port, where reception comes and goes" if coastal
+                               else "its kind of ship is not known (often a small boat)")
         feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(g["lon"], 4), round(g["lat"], 4)]},
                       "properties": {"id": f"gap:{g['mmsi']}:{int(g['ts'])}", "mmsi": g["mmsi"], "name": g["name"], "kind": g["kind"],
                                      "last_heard": datetime.fromtimestamp(g["ts"], UTC).strftime("%Y-%m-%dT%H:%M"),
@@ -401,6 +435,13 @@ def went_dark(store, west: float, south: float, east: float, north: float, days:
                                      "silent_hours": round(silent_h, 1), "others_near": others, "confidence": conf,
                                      "reasons": " · ".join(reasons),
                                      "colour": {"high": "#c92a2a", "medium": "#e8590c", "low": "#adb5bd"}[conf]}})
+    if strict:  # one silence per ship: its longest
+        best: dict = {}
+        for f in feats:
+            p = f["properties"]
+            if p["mmsi"] not in best or p["silent_hours"] > best[p["mmsi"]]["properties"]["silent_hours"]:
+                best[p["mmsi"]] = f
+        feats = list(best.values())
     return {"type": "FeatureCollection", "features": feats, "count": len(feats),
             "note": f"{len(feats):,} silences of {hours:g} hours or more at sea in the last {days} days, from the ships this app saved."
                     " Grey ones most likely just left receiver range."}
