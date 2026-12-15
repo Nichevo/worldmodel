@@ -25,7 +25,10 @@ BIG_MB = float(os.environ.get("WORLDMODEL_BIG_LAYER_MB") or 1.0)
 WHOLE = {"storm_tracks"}  # filtered by year on the map itself, so always sent whole
 WORLD_CAP = 4_000  # dots sent zoomed out to the whole world (zoom 3 or less) when the map draws them as dots
 CAP = 20_000
-KEEP = 6  # layers kept read at once
+# Layers kept read at once. Must hold every big layer: the warm-up after a build reads each one (11 on 15 Dec 2026),
+# and with 6 kept it pushed out earthquakes, so the map's quake count and window read the 30 MB layer again while
+# the API was busiest after a start, and the web app's proxy gave up on calls after 2 minutes ("socket hang up").
+KEEP = 24
 
 _lock = threading.Lock()
 _kept: OrderedDict[tuple[str, str], dict] = OrderedDict()
@@ -93,18 +96,17 @@ def load(q: Rows, build: str, layer_id: str) -> dict | None:
             if key in _kept:
                 _kept.move_to_end(key)
                 return _kept[key]
+        d = None
         try:
             d = _read(q, layer_id)
         finally:
-            with _lock:
+            with _lock:  # kept before the lock is dropped, so a call arriving now finds it instead of reading again
+                if d is not None:
+                    _kept[key] = d
+                    _kept.move_to_end(key)
+                    while len(_kept) > KEEP:
+                        _kept.popitem(last=False)
                 _building.pop(key, None)
-        if d is None:
-            return None
-        with _lock:
-            _kept[key] = d
-            _kept.move_to_end(key)
-            while len(_kept) > KEEP:
-                _kept.popitem(last=False)
         return d
 
 

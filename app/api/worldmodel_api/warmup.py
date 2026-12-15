@@ -3,7 +3,8 @@
 Many answers are worked out once per build and kept (see core._lh, the Briefing's finds, port
 watch). A thread watches for a new live build and asks for those answers itself, in the app's own
 process, one at a time, a minute after the build appears. Settings > Looking after the data:
-"Warm slow pages after a build" (warm_after_build) switches it off.
+"Warm slow pages after a build" (warm_after_build) switches it off. Each page is asked in a quiet moment, when
+no call from the web app has been worked on for a few seconds (Visitors), so the warm-up never slows your pages.
 """
 
 from __future__ import annotations
@@ -73,6 +74,70 @@ def map_paths() -> list[str]:
 
 
 DELAY = 60  # seconds after a new build appears (lets the app settle first)
+QUIET = 3.0  # seconds with no call of yours being worked on before the warm-up asks its next page
+LONGEST_WAIT = 180.0  # it waits for a quiet moment at most this long per page, then goes on anyway
+
+# Calls from the web app being worked on now. The warm-up after a start used to ask its pages while the map and
+# the first page were loading too, and on 15 Dec 2026 quick calls (an earthquake count, a country's economy links)
+# waited over 2 minutes for a share of the CPU, so the web app's proxy gave up on them ("socket hang up").
+_busy = 0
+_last = 0.0
+_busy_lock = threading.Lock()
+
+
+class Visitors:
+    """ASGI middleware: counts the API calls being worked on for people (not the warm-up's own, which come
+    from the in-process TestClient, nor the Speed sweep's). A call counts until its answer starts, so a
+    stream that stays open does not."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope.get("path", "").startswith("/api/") \
+                or (scope.get("client") or ("",))[0] == "testclient" \
+                or dict(scope.get("headers") or []).get(b"x-speed-sweep") == b"1":
+            await self.inner(scope, receive, send)
+            return
+        global _busy
+        with _busy_lock:
+            _busy += 1
+        done = False
+
+        def finish() -> None:
+            nonlocal done
+            global _busy, _last
+            if not done:
+                done = True
+                with _busy_lock:
+                    _busy -= 1
+                    _last = time.monotonic()
+
+        async def wrapped(msg):
+            if msg["type"] == "http.response.start":
+                finish()
+            await send(msg)
+
+        try:
+            await self.inner(scope, receive, wrapped)
+        finally:
+            finish()
+
+
+def busy() -> int:
+    """How many of your calls are being worked on now."""
+    return _busy
+
+
+def wait_quiet(quiet: float = QUIET, longest: float = LONGEST_WAIT) -> float:
+    """Waits until no call of yours has been worked on for `quiet` seconds (at most `longest`); seconds waited."""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < longest:
+        with _busy_lock:
+            if _busy == 0 and time.monotonic() - _last >= quiet:
+                break
+        time.sleep(0.5)
+    return time.monotonic() - t0
 STATE: dict[str, object] = {"build": None, "at": None, "took": {}}
 
 
@@ -103,6 +168,7 @@ def warm_once(app, paths=None) -> dict[str, float]:
         t = time.monotonic()
         try:
             prebuilt.wait_idle(600)  # one thing at a time: a page a visit started first
+            wait_quiet()  # and not while you are waiting for a page: yours come first
             # not counted as your own use on the Speed page
             r = client.get(p, headers={"x-speed-sweep": "1", "x-prebuild": "1"})
             if r.status_code < 400:
