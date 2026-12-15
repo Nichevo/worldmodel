@@ -829,7 +829,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-outline-color": ["match", ["get", "state"], "changed", "#e8590c", "same", "#2b8a3e", "cloudy", "#1c7ed6", "#868e96"] as unknown as ExpressionSpecification }),
   },
   projects_building: {
-    legend: "Projects being built, by stage: grey listed, amber ground broken, orange spreading, red structures up, purple settling, green lights on; hollow finished", swatch: () => "#e8590c",
+    legend: "Projects being built, by stage: grey listed, amber ground broken, orange spreading, red structures up, purple settling, green lights on; hollow finished", swatch: () => "#e8590c", dot: true,
     fetch: "live", every: 3600, click: "here",
     paint: () => ({
       "circle-color": ["match", ["get", "stage"], "ground", "#f59f00", "spreading", "#e8590c", "structures", "#c2255c", "settling", "#7048e8", "working", "#2b8a3e", "#adb5bd"] as unknown as ExpressionSpecification,
