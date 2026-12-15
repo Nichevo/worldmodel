@@ -38,7 +38,14 @@ REGION_SECTORS: dict[str, tuple[str, ...]] = {
     "northland": ("dairy", "beef"), "waikato": ("dairy",), "taranaki": ("dairy",), "manawatu": ("dairy", "sheep"),
     "hawkes_bay": ("fruit", "sheep"), "canterbury": ("dairy", "wheat", "sheep"), "otago": ("sheep", "dairy"),
     "southland": ("dairy", "sheep"), "murray_darling": ("wheat", "cotton"), "us_corn_belt": ("maize", "soybeans"),
-    "ukraine": ("wheat", "maize"), "punjab": ("wheat", "rice"),
+    "ukraine": ("wheat", "maize", "veg_oils"), "punjab": ("wheat", "rice"),
+    "wa_wheatbelt": ("wheat", "barley_feed"), "darling_downs": ("wheat", "cotton", "beef"),
+    "us_wheat_plains": ("wheat",), "central_valley": ("fruit", "vegetables", "dairy"), "canada_prairies": ("wheat", "veg_oils"),
+    "mato_grosso": ("soybeans", "maize", "cotton"), "parana": ("soybeans", "maize", "wheat"), "pampas": ("soybeans", "maize", "wheat", "beef"),
+    "paris_basin": ("wheat", "barley_feed"), "east_anglia": ("wheat", "barley_feed", "sugar"), "south_russia": ("wheat", "veg_oils"),
+    "north_kazakhstan": ("wheat",), "punjab_pk": ("wheat", "rice", "cotton"), "uttar_pradesh": ("wheat", "rice", "sugar"),
+    "north_china_plain": ("wheat", "maize"), "northeast_china": ("maize", "soybeans", "rice"), "central_thailand": ("rice", "sugar"),
+    "mekong_delta": ("rice",), "nile_delta": ("wheat", "rice", "cotton"), "sa_maize_triangle": ("maize", "veg_oils"),
 }
 FUEL_SECTORS = {"coal": "coal", "gas": "gas", "oil": "oil", "petcoke": "oil", "nuclear": "uranium"}
 # Places from the map looked for round a find, and how far: land finds, sea finds, events.

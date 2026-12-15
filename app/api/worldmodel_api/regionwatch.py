@@ -1,6 +1,10 @@
 """Regional field signals: a dozen sample fields per farming region rolled into one line, checked
 against rain and soil moisture, plus built-up land against homes consented in NZ growth areas.
 
+The regions: New Zealand's eight main farming regions and the world's big grain, oilseed, rice and
+pasture regions (about thirty in all; the twelve "core" ones are always read, the rest while the
+setting watch_regions_world is on).
+
 Sample fields are picked once per region from the yearly 10 m land cover maps (Esri, Impact
 Observatory and Microsoft): squares that were crops or grassland in every year since 2017, with no
 built-up land or water close by. Their greenness comes from Sentinel-2 through Planetary Computer,
@@ -60,21 +64,56 @@ ATTRIBUTION = ("Greenness: Copernicus Sentinel-2 via Planetary Computer; sample 
 Post = Callable[[str, dict, "dict | None"], object]
 Get = Callable[[str, "dict | None"], object]
 
-# id, name, country, box [west, south, east, north], weather point (lon, lat)
+# id, name, country, box [west, south, east, north], weather point (lon, lat), group (heading on the tab),
+# grows (what most of the land is used for, in plain words). "core": the first twelve, always read; the rest
+# are the world's other big farming regions, read while the setting watch_regions_world is on.
+# Boxes sit over the most farmed part of each region so the sample picker finds fields quickly.
 REGIONS: list[dict] = [
-    {"id": "northland", "name": "Northland", "country": "NZL", "box": [173.3, -36.3, 174.4, -35.1], "point": [173.9, -35.7]},
-    {"id": "waikato", "name": "Waikato", "country": "NZL", "box": [175.0, -38.3, 175.9, -37.3], "point": [175.45, -37.85]},
-    {"id": "taranaki", "name": "Taranaki", "country": "NZL", "box": [173.9, -39.7, 174.7, -39.1], "point": [174.25, -39.45]},
-    {"id": "manawatu", "name": "Manawatū-Whanganui", "country": "NZL", "box": [175.2, -40.5, 176.0, -39.8], "point": [175.6, -40.25]},
-    {"id": "hawkes_bay", "name": "Hawke's Bay", "country": "NZL", "box": [176.4, -40.0, 177.1, -39.3], "point": [176.8, -39.65]},
-    {"id": "canterbury", "name": "Canterbury", "country": "NZL", "box": [171.4, -44.2, 172.6, -43.2], "point": [172.0, -43.7]},
-    {"id": "otago", "name": "Otago", "country": "NZL", "box": [169.8, -46.3, 170.9, -45.0], "point": [170.3, -45.8]},
-    {"id": "southland", "name": "Southland", "country": "NZL", "box": [167.9, -46.5, 169.3, -45.9], "point": [168.5, -46.2]},
-    {"id": "murray_darling", "name": "Murray-Darling", "country": "AUS", "box": [144.0, -36.5, 148.5, -33.0], "point": [146.0, -34.8]},
-    {"id": "us_corn_belt", "name": "US Corn Belt", "country": "USA", "box": [-95.5, 40.5, -88.0, 43.0], "point": [-92.0, 41.8]},
-    {"id": "ukraine", "name": "Ukraine grain belt", "country": "UKR", "box": [30.0, 47.0, 36.0, 50.0], "point": [33.0, 48.5]},
-    {"id": "punjab", "name": "Punjab (India)", "country": "IND", "box": [74.0, 29.8, 76.5, 31.8], "point": [75.3, 30.8]},
+    {"id": "northland", "name": "Northland", "country": "NZL", "box": [173.3, -36.3, 174.4, -35.1], "point": [173.9, -35.7], "group": "New Zealand", "grows": "Dairy and beef pasture", "core": True},
+    {"id": "waikato", "name": "Waikato", "country": "NZL", "box": [175.0, -38.3, 175.9, -37.3], "point": [175.45, -37.85], "group": "New Zealand", "grows": "Dairy pasture", "core": True},
+    {"id": "taranaki", "name": "Taranaki", "country": "NZL", "box": [173.9, -39.7, 174.7, -39.1], "point": [174.25, -39.45], "group": "New Zealand", "grows": "Dairy pasture", "core": True},
+    {"id": "manawatu", "name": "Manawatū-Whanganui", "country": "NZL", "box": [175.2, -40.5, 176.0, -39.8], "point": [175.6, -40.25], "group": "New Zealand", "grows": "Dairy, sheep and beef pasture", "core": True},
+    {"id": "hawkes_bay", "name": "Hawke's Bay", "country": "NZL", "box": [176.4, -40.0, 177.1, -39.3], "point": [176.8, -39.65], "group": "New Zealand", "grows": "Orchards, vines, sheep and beef", "core": True},
+    {"id": "canterbury", "name": "Canterbury", "country": "NZL", "box": [171.4, -44.2, 172.6, -43.2], "point": [172.0, -43.7], "group": "New Zealand", "grows": "Dairy, grain and sheep (much of it irrigated)", "core": True},
+    {"id": "otago", "name": "Otago", "country": "NZL", "box": [169.8, -46.3, 170.9, -45.0], "point": [170.3, -45.8], "group": "New Zealand", "grows": "Sheep and dairy pasture", "core": True},
+    {"id": "southland", "name": "Southland", "country": "NZL", "box": [167.9, -46.5, 169.3, -45.9], "point": [168.5, -46.2], "group": "New Zealand", "grows": "Dairy and sheep pasture", "core": True},
+    {"id": "murray_darling", "name": "Murray-Darling", "country": "AUS", "box": [144.0, -36.5, 148.5, -33.0], "point": [146.0, -34.8], "group": "Australia", "grows": "Wheat, rice, cotton and sheep", "core": True},
+    {"id": "wa_wheatbelt", "name": "WA Wheatbelt", "country": "AUS", "box": [116.3, -33.0, 118.8, -30.5], "point": [117.5, -31.7], "group": "Australia", "grows": "Wheat, barley and canola (rain-fed)"},
+    {"id": "darling_downs", "name": "Darling Downs", "country": "AUS", "box": [150.6, -28.4, 152.0, -26.9], "point": [151.3, -27.6], "group": "Australia", "grows": "Sorghum, wheat, cotton and cattle"},
+    {"id": "us_corn_belt", "name": "US Corn Belt", "country": "USA", "box": [-95.5, 40.5, -88.0, 43.0], "point": [-92.0, 41.8], "group": "Americas", "grows": "Maize and soybeans", "core": True},
+    {"id": "us_wheat_plains", "name": "US wheat plains (Kansas)", "country": "USA", "box": [-100.5, 37.5, -96.8, 39.8], "point": [-98.6, 38.6], "group": "Americas", "grows": "Winter wheat and sorghum"},
+    {"id": "central_valley", "name": "California Central Valley", "country": "USA", "box": [-120.9, 35.9, -119.3, 37.5], "point": [-120.0, 36.7], "group": "Americas", "grows": "Nuts, fruit, vegetables and dairy (irrigated)"},
+    {"id": "canada_prairies", "name": "Canadian Prairies", "country": "CAN", "box": [-108.0, 50.0, -103.0, 52.5], "point": [-105.5, 51.2], "group": "Americas", "grows": "Wheat, canola and lentils"},
+    {"id": "mato_grosso", "name": "Mato Grosso", "country": "BRA", "box": [-57.0, -14.0, -54.5, -12.0], "point": [-55.7, -13.0], "group": "Americas", "grows": "Soybeans, then maize and cotton"},
+    {"id": "parana", "name": "Paraná (southern Brazil)", "country": "BRA", "box": [-53.5, -25.3, -50.5, -23.2], "point": [-52.0, -24.3], "group": "Americas", "grows": "Soybeans, maize and wheat"},
+    {"id": "pampas", "name": "Argentine Pampas", "country": "ARG", "box": [-62.5, -35.5, -59.0, -32.5], "point": [-60.8, -34.0], "group": "Americas", "grows": "Soybeans, maize, wheat and cattle"},
+    {"id": "paris_basin", "name": "Paris Basin (France)", "country": "FRA", "box": [0.8, 47.8, 3.0, 49.3], "point": [1.9, 48.5], "group": "Europe and the Black Sea", "grows": "Wheat, barley and rapeseed"},
+    {"id": "east_anglia", "name": "East Anglia (England)", "country": "GBR", "box": [0.0, 52.0, 1.6, 53.0], "point": [0.8, 52.5], "group": "Europe and the Black Sea", "grows": "Wheat, barley, sugar beet and potatoes"},
+    {"id": "ukraine", "name": "Ukraine grain belt", "country": "UKR", "box": [30.0, 47.0, 36.0, 50.0], "point": [33.0, 48.5], "group": "Europe and the Black Sea", "grows": "Wheat, maize and sunflower", "core": True},
+    {"id": "south_russia", "name": "Southern Russia (Krasnodar, Rostov)", "country": "RUS", "box": [38.5, 45.0, 42.0, 47.5], "point": [40.2, 46.2], "group": "Europe and the Black Sea", "grows": "Wheat, sunflower and maize"},
+    {"id": "north_kazakhstan", "name": "Northern Kazakhstan", "country": "KAZ", "box": [62.0, 51.5, 68.0, 54.0], "point": [65.0, 52.8], "group": "Europe and the Black Sea", "grows": "Spring wheat"},
+    {"id": "punjab", "name": "Punjab (India)", "country": "IND", "box": [74.0, 29.8, 76.5, 31.8], "point": [75.3, 30.8], "group": "Asia", "grows": "Wheat, then rice (irrigated)", "core": True},
+    {"id": "punjab_pk", "name": "Punjab (Pakistan)", "country": "PAK", "box": [72.0, 30.0, 74.0, 32.0], "point": [73.0, 31.0], "group": "Asia", "grows": "Wheat, rice, cotton and sugarcane (irrigated)"},
+    {"id": "uttar_pradesh", "name": "Ganges plain (Uttar Pradesh)", "country": "IND", "box": [79.5, 26.0, 82.5, 28.0], "point": [81.0, 27.0], "group": "Asia", "grows": "Wheat, rice and sugarcane"},
+    {"id": "north_china_plain", "name": "North China Plain", "country": "CHN", "box": [114.5, 34.8, 117.5, 37.5], "point": [116.0, 36.1], "group": "Asia", "grows": "Winter wheat, then maize"},
+    {"id": "northeast_china", "name": "Northeast China (Songnen plain)", "country": "CHN", "box": [124.0, 45.5, 127.5, 47.5], "point": [125.8, 46.5], "group": "Asia", "grows": "Maize, soybeans and rice"},
+    {"id": "central_thailand", "name": "Central Thailand", "country": "THA", "box": [99.8, 14.0, 100.8, 15.8], "point": [100.3, 14.9], "group": "Asia", "grows": "Rice and sugarcane"},
+    {"id": "mekong_delta", "name": "Mekong Delta", "country": "VNM", "box": [105.0, 9.5, 106.4, 10.7], "point": [105.7, 10.1], "group": "Asia", "grows": "Rice (two or three crops a year)"},
+    {"id": "nile_delta", "name": "Nile Delta", "country": "EGY", "box": [30.4, 30.4, 31.8, 31.2], "point": [31.1, 30.8], "group": "Africa", "grows": "Wheat, rice, clover and cotton (irrigated)"},
+    {"id": "sa_maize_triangle", "name": "South African maize triangle", "country": "ZAF", "box": [26.5, -28.0, 29.5, -26.2], "point": [28.0, -27.1], "group": "Africa", "grows": "Maize and sunflower"},
 ]
+GROUPS = ("New Zealand", "Australia", "Americas", "Europe and the Black Sea", "Asia", "Africa")
+# Regions where most fields are watered: browning there says less about rain.
+IRRIGATED = {"canterbury", "central_valley", "punjab", "punjab_pk", "nile_delta", "mekong_delta", "murray_darling"}
+
+
+def active(settings: dict | None = None) -> list[dict]:
+    """The regions read now: all of them, or only the first twelve when watch_regions_world is off."""
+    if settings is not None and settings.get("watch_regions_world", True) is False:
+        return [r for r in REGIONS if r.get("core")]
+    return REGIONS
+
+
 REGION_IDS = {r["id"] for r in REGIONS}
 
 # NZ districts with most new building in one area: district (as Stats NZ names it), area, box
@@ -452,19 +491,22 @@ def judge_against_rain(sig: dict, w: dict | None) -> dict:
         verdict = "agrees" if p > 120 else "differs" if p <= 80 else "unclear"
         why = {"agrees": "Agrees: ", "differs": "Differs: greener although ", "unclear": "Unclear: "}[verdict]
     else:
-        verdict = "differs" if p < 50 else "agrees"
-        why = "Differs: fields look usual although " if verdict == "differs" else "Agrees: "
+        watered = sig.get("id") in IRRIGATED
+        verdict = "differs" if p < 50 and not watered else "agrees"
+        why = ("Differs: fields look usual although " if verdict == "differs" else
+               "Agrees (most fields here are watered, so they can stay green in a dry spell): " if watered and p < 50 else "Agrees: ")
     return {"check": verdict, "check_words": f"{why}{rain}{soil}."}
 
 
-def overview(today: date | None = None) -> dict:
+def overview(today: date | None = None, settings: dict | None = None) -> dict:
     """Every region's signal with its rain check, as the Regions tab shows them."""
     rows = []
-    for r in REGIONS:
+    for r in active(settings):
         sig = signal(r["id"], today)
         w = weather_check(r["id"])
-        rows.append({**sig, "weather": w, **judge_against_rain(sig, w)})
-    return {"regions": rows, "working": _STATE.get("working"), "attribution": ATTRIBUTION}
+        rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED,
+                     "weather": w, **judge_against_rain(sig, w)})
+    return {"regions": rows, "groups": list(GROUPS), "working": _STATE.get("working"), "attribution": ATTRIBUTION}
 
 
 def detail(rid: str) -> dict:
@@ -476,7 +518,9 @@ def detail(rid: str) -> dict:
         fl = fieldwatch.flags(list(fieldwatch.readings(f["id"]).get("rows", {}).values()))
         fields.append({k: f[k] for k in ("id", "name", "lon", "lat", "kind", "picked")} | {"geometry": f["geometry"],
                       "latest": fl["line"][-1] if fl["line"] else None, "clear": fl["clear"]})
-    return {**sig, "weather": w, **judge_against_rain(sig, w), "samples": fields, "attribution": ATTRIBUTION}
+    r = region(rid)
+    return {**sig, "group": r["group"], "grows": r["grows"], "irrigated": rid in IRRIGATED, "weather": w, **judge_against_rain(sig, w),
+            "samples": fields, "attribution": ATTRIBUTION}
 
 
 # ----------------------------------------------------------------------------- homes consented (Stats NZ)
@@ -648,7 +692,8 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
     """One pass: pick missing samples, read due sample fields, refresh weather, consents and growth areas."""
     if not settings.get("watch_regions", True):
         return
-    for r in REGIONS:
+    regions = active(settings)
+    for r in regions:
         d = samples().get(r["id"]) or {}
         if len(d.get("fields", [])) < SAMPLES and d.get("tried", 0) < len(candidates(r["box"])):
             _STATE["working"] = f"picking sample fields in {r['name']}"
@@ -656,7 +701,10 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
                 pick_samples(r["id"])
             except Exception as exc:  # noqa: BLE001
                 log.warning("regionwatch: picking %s: %s", r["id"], exc)
+    ids = {r["id"] for r in regions}
     for rid, f in due_samples():
+        if rid not in ids:
+            continue
         _STATE["working"] = f"reading {f['name']}"
         try:
             fieldwatch.check_field(f, pause=pause, this_bin=THIS_BIN, past_bin=PAST_BIN)
@@ -666,7 +714,7 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
             data["error"] = str(exc)[:200]
             data["checked"] = datetime.now(UTC).isoformat(timespec="seconds")  # tried again next round, not straight away
             fieldwatch._readings_file(f["id"]).write_text(json.dumps(data), encoding="utf-8")
-    for r in REGIONS:
+    for r in regions:
         _STATE["working"] = f"rain and soil moisture for {r['name']}"
         try:
             weather_refresh(r["id"])

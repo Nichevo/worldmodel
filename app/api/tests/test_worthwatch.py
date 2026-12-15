@@ -312,3 +312,19 @@ def test_pool_worked_out_once_when_asked_together(home, monkeypatch):
     worthwatch.forget()
     assert len(calls) == 1
     assert got == [[{"id": "x"}]] * 5
+
+
+def test_world_regions_and_watered_check():
+    ids = [r["id"] for r in regionwatch.REGIONS]
+    assert len(ids) == len(set(ids)) >= 30
+    for r in regionwatch.REGIONS:
+        w, s, e, n = r["box"]
+        assert w < r["point"][0] < e and s < r["point"][1] < n, r["id"]
+        assert r["group"] in regionwatch.GROUPS and r["grows"]
+    core = regionwatch.active({"watch_regions_world": False})
+    assert len(core) == 12 and {r["id"] for r in core} >= {"canterbury", "us_corn_belt", "ukraine", "punjab"}
+    assert len(regionwatch.active({})) == len(regionwatch.REGIONS)
+    dry = {"rain_pct": 30, "rain_mm": 30, "normal_mm": 100}
+    assert regionwatch.judge_against_rain({"id": "waikato", "verdict": "usual"}, dry)["check"] == "differs"
+    watered = regionwatch.judge_against_rain({"id": "central_valley", "verdict": "usual"}, dry)
+    assert watered["check"] == "agrees" and "watered" in watered["check_words"]

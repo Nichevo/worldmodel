@@ -374,7 +374,7 @@ def watch_regions():
     """Every farming region's greenness against usual, with the rain and soil moisture check."""
     if not _s().get("watch_regions", True):
         return {"regions": [], "note": "Region signals are switched off (Settings > Satellite)."}
-    return regionwatch.overview()
+    return regionwatch.overview(settings=_s())
 
 
 @api.get("/watch/regions/{rid}")
