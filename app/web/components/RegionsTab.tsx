@@ -173,14 +173,25 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   const others = regions.filter((r) => !groups.includes(r.group ?? (r.country === "NZL" ? "New Zealand" : "Elsewhere")));
   const judged = regions.filter((r) => r.verdict === "browner" || r.verdict === "greener" || r.verdict === "usual");
   const names = (v: string) => regions.filter((r) => r.verdict === v).map((r) => r.name);
+  // What a region with no chart yet is waiting for, in plain words.
+  const waiting = (r: RegionSignal): string => {
+    const now = list?.working ?? "";
+    if (r.note && !r.fields) return r.note;
+    if (!r.fields) return now.includes(r.name) ? "Picking 12 sample fields here now…"
+      : "Waiting for its first round: the app picks 12 sample fields here by itself (rounds run 10 minutes after the app starts, then every 6 hours, or press Run a round now). Nothing for you to do.";
+    return now.includes(r.name) ? `${r.fields} sample fields picked; reading their satellite pictures now…`
+      : `${r.fields} sample fields picked; their satellite pictures are read on the next rounds. The chart appears once a few clear pictures are in.`;
+  };
   const tile = (r: RegionSignal) => (
     <div key={r.id} role="button" tabIndex={0} className={`region-tile${open === r.id ? " on" : ""}`} style={{ textAlign: "left", cursor: "pointer" }}
       onClick={() => setOpen(open === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(open === r.id ? null : r.id); } }}>
       <h4>{r.name}</h4>
       {r.grows && <p className="small muted" style={{ margin: "0 0 2px" }}>{r.grows}{r.irrigated ? " · watered" : ""}</p>}
-      {r.line.some((p) => p.ndvi != null) ? <RegionChart r={r} /> : <p className="small muted" style={{ height: 100 }}>{r.fields ? `${r.fields} sample fields picked; reading pictures…` : "Sample fields not picked yet."}</p>}
-      <p className="small" style={{ margin: "4px 0 0", color: VERDICT_COLOUR[r.verdict ?? ""] }}>
-        {r.confidence && <span className={`chip-conf ${confClass(r.confidence)}`}>{CONF_LABEL[r.confidence]}</span>} <b>{r.label}</b></p>
+      {r.line.some((p) => p.ndvi != null) ? <>
+        <RegionChart r={r} />
+        <p className="small" style={{ margin: "4px 0 0", color: VERDICT_COLOUR[r.verdict ?? ""] }}>
+          {r.confidence && <span className={`chip-conf ${confClass(r.confidence)}`}>{CONF_LABEL[r.confidence]}</span>} <b>{r.label}</b></p>
+      </> : <p className="small muted" style={{ minHeight: 100 }}>{waiting(r)}</p>}
       {r.check_words ? <p className={`small ${CHECK_CLASS[r.check ?? ""] ?? ""}`} style={{ margin: "2px 0 0" }}>{r.check_words}</p>
         : r.weather?.rain_pct != null && <p className="small muted" style={{ margin: "2px 0 0" }}>Rain in the last 60 days {r.weather.rain_pct}% of normal.</p>}
     </div>);
