@@ -37,6 +37,9 @@ import ResearchNote from "@/components/ResearchNote";
 type Tab = "coming" | "disagree" | "back" | "record" | "ai" | "health" | "log" | "base" | "watchlist";
 const TABS: [Tab, string][] = [["coming", "Coming up"], ["disagree", "Where they disagree"], ["back", "Look back"], ["record", "Track record"],
   ["ai", "AI forecaster"], ["health", "Forecast health"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
+// Coming up, Look back and Track record are on the Forecasts strip at the top, so the row under the title
+// shows only the rest instead of repeating them.
+const IN_HUB: Tab[] = ["coming", "back", "record"];
 const INTRO: Record<Tab, string> = {
   coming: "Every prediction still open: the app's own forecasts, your log and crowd sites' chances on your key countries, sorted into when they are due. Each card shows the call against the usual, and a grade earned from its record.",
   disagree: "Questions several voices answer (the app, the IMF, OECD and World Bank, ViEWS, the New York Fed), where they sit furthest apart, each with the team's one best guess.",
@@ -53,8 +56,11 @@ function PredictionsView() {
   const router = useRouter();
   const params = useSearchParams();
   const asked = params.get("tab");
-  const [tab, setTab] = useState<Tab>(asked === "scorecard" ? "record" : TABS.some((t) => t[0] === asked) ? (asked as Tab) : "coming");
-  const go = (t: Tab) => { setTab(t); router.replace(`/predictions?tab=${t}`, { scroll: false }); };
+  // The tab comes from the address only, so the Forecasts strip above, the menu and links elsewhere all
+  // switch it (a copy kept in state stayed on the first tab when the address changed).
+  const tab: Tab = asked === "scorecard" ? "record" : TABS.some((t) => t[0] === asked) ? (asked as Tab) : "coming";
+  const go = (t: Tab) => router.push(`/predictions?tab=${t}`, { scroll: false });
+  const more = TABS.filter(([t]) => !IN_HUB.includes(t));
   useEffect(() => { logHistory({ kind: "page", title: "Predictions", url: "/predictions", detail: "page" }); }, []);
   return (
     <div className="grid sector-page">
@@ -67,7 +73,7 @@ function PredictionsView() {
               `${p.question} | ${p.who} | ${callText(p)} | due ${p.due} | ${p.state}${p.outcome ? ` | outcome ${outcomeText(p)}` : ""}`).join("\n") }];
         }} />
         <span className="spacer" /><Link href="/crowd" className="small">Crowd forecasts</Link></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
+      <div className="seg small" role="tablist" aria-label="More on predictions">{more.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
       {tab === "coming" && <ComingUp />}
       {tab === "disagree" && <Disagree />}
