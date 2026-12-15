@@ -96,15 +96,10 @@ export default function LookBack() {
         <div className="seg" role="group" aria-label="How far back">
           {PERIODS.map(([n, label]) => <button key={n} className={days === n ? "on" : ""} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}
         </div>
-        <select value={outcome} onChange={(e) => setOutcome(e.target.value)} aria-label="Outcome">
-          <option value="settled">Right and wrong</option><option value="wrong">Wrong only</option><option value="right">Right only</option>
-          <option value="waiting">Still waiting for figures</option><option value="">All, waiting too</option></select>
         <PlacePicker place={place} setPlace={setPlace} />
         <select value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Topic"><option value="">Every topic</option>
           {Object.entries(d?.topics ?? {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Whose">{WHO_OPTIONS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-          <option value="surprise">Biggest surprise first</option><option value="newest">Newest first</option><option value="noted">With a lesson first</option></select>
       </div>
       {!d ? <p className="muted">Loading…</p> : (
         <>
@@ -125,11 +120,21 @@ export default function LookBack() {
               <p className="caption">Found in every scored call so far (at least 8 per model or forecaster), not just this list.</p>
             </div>
           )}
+          <div className="card" style={{ overflowX: "auto" }}>
+            <div className="chips-row small">
+              <b>Every call</b>
+              <select value={outcome} onChange={(e) => setOutcome(e.target.value)} aria-label="Show which calls">
+                <option value="settled">Right and wrong</option><option value="wrong">Wrong only</option><option value="right">Right only</option>
+                <option value="waiting">Still waiting for figures</option><option value="">All, waiting too</option></select>
+              <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort the calls">
+                <option value="surprise">Biggest surprise first</option><option value="newest">Newest first</option><option value="noted">With a lesson first</option></select>
+              {cause && <button className="on" aria-pressed onClick={() => setCause("")} title="Show every cause again">{CAUSES[cause] ?? cause} only ×</button>}
+            </div>
           {!d.calls.length ? (
-            <div className="card"><p>Nothing came due {days < 36500 ? "in this time" : "yet"}. Calls are saved when they are made and
-              checked here once their figures are out. <Link href="/predictions?tab=coming">See what is coming up</Link>.</p></div>
+            <p>Nothing came due {days < 36500 ? "in this time" : "yet"}. Calls are saved when they are made and
+              checked here once their figures are out. <Link href="/predictions?tab=coming">See what is coming up</Link>.</p>
           ) : (
-            <div className="card" style={{ overflowX: "auto" }}>
+            <>
               <table className="summary-table call-back">
                 <thead><tr><th>Due</th><th>What we thought</th><th>What happened</th><th>Result</th><th>Why we thought it</th><th>Lesson</th></tr></thead>
                 <tbody>{d.calls.map((c) => (
@@ -137,8 +142,9 @@ export default function LookBack() {
                 ))}</tbody>
               </table>
               {d.shown > d.calls.length && <p className="muted small">The first {d.calls.length} of {d.shown.toLocaleString()}; narrow by place, topic or outcome.</p>}
-            </div>
+            </>
           )}
+          </div>
           <p className="caption">A chance call is right when the side given 50% or more happened; a number is right when it landed inside the
             likely range (8 times in 10 is the aim). Surprise: how far off it was for how sure it was, so a confident miss tops the list.
             Figures are as they stand today, so revisions since a call was made count against it.</p>
