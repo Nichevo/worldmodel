@@ -68,6 +68,8 @@ SETTINGS: dict[str, object] = {
     "favourites": [],                # pages you starred: [{"name", "href"}] in your order, at most 60 (Mine menu)
     "colour_safe": False,            # chart colours and red-to-green scales that work for red-green colour blindness
     "text_size": "normal",           # every page's text: normal, large or larger
+    "page_width": "wide",            # how wide pages may spread: narrow (1,280 px as before), wide (up to 1,800 px) or whole (the whole window)
+    "page_widths": {},               # page key (such as cities, or entity-item for every country page) -> narrow | wide | whole, from the width button
     "lan_view_only": False,          # other devices on your network can look but not change anything (this PC is unchanged)
     "profile_average": "",           # a group (oecd, g20, world...) whose average joins a country page's rate charts
     "show_estimates": True,          # our estimates where a source has no value (marked: dotted line, hollow dot, hatching, ≈ est.); off shows sourced values only
@@ -567,7 +569,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -603,6 +605,7 @@ HEXLAYERS = {"map_hex_layers"}  # layer id -> "auto" | "on" | "off", at most 300
 HEXNUMBERS = {"map_hex_number"}  # layer id -> "count" | "size", at most 300
 BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", at most 5,000
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
+WIDTHS = {"page_widths"}  # page key -> "narrow" | "wide" | "whole", at most 300
 FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
 RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "inferred_asks_day": (0, 2000), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "port_weather_ports": (0, 400), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
@@ -746,6 +749,16 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
                 continue
             out[key] = {str(k)[:40]: x for k, x in list(v.items())[:300]
                         if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(k)) and x in ("auto", "on", "off")}
+        elif key in WIDTHS:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            out[key] = {str(k): x for k, x in list(v.items())[:300]
+                        if re.fullmatch(r"[a-z0-9-]{1,40}", str(k)) and x in ("narrow", "wide", "whole")}
         elif key in HEXNUMBERS:
             if isinstance(v, str):
                 try:

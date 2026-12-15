@@ -1,5 +1,6 @@
 "use client";
 
+import { WIDTHS } from "@/lib/pagewidth";
 import Link from "next/link";
 import { KINDS, kindVar } from "@/lib/events";
 import { Fragment, useEffect, useState } from "react";
@@ -1049,6 +1050,19 @@ export default function SettingsPage() {
               <button key={v} className={(s.text_size ?? "normal") === v ? "on" : ""} aria-pressed={(s.text_size ?? "normal") === v} onClick={() => save({ text_size: v })}>{t}</button>
             ))}
           </div>
+        </Field>
+        <Field k="page_width" label="Page width" hint="How far pages spread on a wide screen. Narrow keeps the 1,280 px column of before; Wide goes up to 1,800 px; Whole window uses the full width. Windows under about 1,300 px look the same whichever you pick. Reading pages (Glossary, Guide, Notes, Research, Learn, story and episode text) stay narrow unless you pick a width for them. The ↔ button in the top bar (or the W key) keeps a different width for one page.">
+          <div className="seg" role="group" aria-label="Page width">
+            {WIDTHS.map((w) => (
+              <button key={w.id} title={w.hint} className={(s.page_width ?? "wide") === w.id ? "on" : ""} aria-pressed={(s.page_width ?? "wide") === w.id} onClick={() => save({ page_width: w.id })}>{w.label}</button>
+            ))}
+          </div>
+          {Object.keys(s.page_widths ?? {}).length > 0 && (
+            <div className="small ink-2" style={{ marginTop: 4 }}>
+              Kept for single pages: {Object.entries(s.page_widths ?? {}).map(([k, v]) => `${k.replace(/-item$/, " pages")} ${WIDTHS.find((w) => w.id === v)?.label ?? v}`).join(", ")}.{" "}
+              <button className="link-btn" onClick={() => save({ page_widths: {} })}>Clear them</button>
+            </div>
+          )}
         </Field>
         <Toggle k="show_estimates" label="Show our estimates"
           hint="Where a source has no figure, the app fills a year between two sourced years, takes a second source's change, or fills a group's missing members, always marked: dotted lines with hollow dots, hatched bars and map areas, and “≈ … est.” in numbers, with how it was made on hover. Off shows sourced figures only everywhere (charts, maps, tables, cards, downloads and Ask AI), and group figures go back to the members that reported. Each chart also has its own switch."

@@ -714,6 +714,8 @@ export type Settings = {
   favourites: { name: string; href: string }[]; // pages you starred (Mine menu)
   colour_safe: boolean; // colours that work for red-green colour blindness
   text_size: "normal" | "large" | "larger";
+  page_width: "narrow" | "wide" | "whole"; // how wide pages may spread (Settings > Look and feel)
+  page_widths: Record<string, "narrow" | "wide" | "whole">; // page key -> width, from the width button in the top bar
   lan_view_only: boolean; // other devices on the network can only look
   schedule_on: boolean;
   schedule_often: "weekly" | "daily";

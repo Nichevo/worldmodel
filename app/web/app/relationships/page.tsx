@@ -135,7 +135,9 @@ function RelationshipsPage() {
                 <label><input type="checkbox" checked={showSame} onChange={(e) => setShowSame(e.target.checked)} /> Show nearly-the-same figures</label>
               </div>
               {indicator && <p className="small">Pairs with <b>{indicator}</b> only. <Link href="/relationships">Show all</Link></p>}
-              {pick && <PairDetail x={pick.x} y={pick.y} close={() => open(null)} />}
+              {/* On a wide page the chosen pair sits beside the list instead of above it (globals.css .rel-split). */}
+              <div className={`rel-split${pick ? " has-pick" : ""}`}>
+              {pick && <div className="rel-detail"><PairDetail x={pick.x} y={pick.y} close={() => open(null)} /></div>}
               <div className="card">
                 <h3>{list.total.toLocaleString()} pair{list.total === 1 ? "" : "s"}{group ? ` where the link also shows among ${scan.groups[group]} countries` : ""}{" "}
                   <ResearchNote at="page.relationships.scan" label="Research: links found by scanning" /></h3>
@@ -163,6 +165,7 @@ function RelationshipsPage() {
                 {list.total > list.rows.length && <button className="link small" onClick={() => setLimit(limit + PAGE)}>Show {Math.min(PAGE, list.total - list.rows.length)} more</button>}
                 <p className="caption">Click a pair for its charts. ◆ marks pairs the forecast model already links; ★ pairs you kept as what-if drivers.
                   {group ? " With a country group chosen, the correlation and countries are for that group alone (not corrected for the number of pairs)." : ""}</p>
+              </div>
               </div>
             </>
           ) : <EventsView scan={scan} />}

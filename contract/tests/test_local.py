@@ -20,3 +20,11 @@ def test_hex_number_choices_cleaned():
     from worldmodel_contract import local
     got = local.clean_settings({"map_hex_number": {"major_cities": "size", "earthquakes": "count", "x y": "size", "bad": "nope"}})
     assert got["map_hex_number"] == {"major_cities": "size", "earthquakes": "count"}
+
+
+def test_page_width_settings_cleaned():
+    from worldmodel_contract import local
+    got = local.clean_settings({"page_width": "huge", "page_widths": {"cities": "whole", "entity-item": "narrow", "Bad Key": "wide", "sectors": "giant"}})
+    assert got["page_width"] == "wide"
+    assert got["page_widths"] == {"cities": "whole", "entity-item": "narrow"}
+    assert local.clean_settings({"page_width": "narrow"})["page_width"] == "narrow"
