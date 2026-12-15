@@ -150,7 +150,12 @@ export type RegionSignal = { id: string; name: string; country: string; box: num
 export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;
   latest: { day: string; ndvi: number; usual: number | null } | null; clear: number };
 export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
-export const regionDetail = (id: string) => get<RegionSignal & { samples: RegionSample[]; attribution: string }>(`/watch/regions/${encodeURIComponent(id)}`);
+export type RegionSwap = { name: string; lon: number; lat: number; was?: string; now: string | null; day: string };
+export type RegionMonth = { month: string; rain_mm: number | null; usual_mm: number | null; soil: number | null; soil_low: number | null; soil_mid: number | null; soil_high: number | null };
+export type RegionClimate = { rows: { year: number; temp_diff: number; rain_mm: number | null }[]; base: number[]; base_temp: number; per_decade: number | null;
+  last10_diff: number | null; rain_change_pct: number | null };
+export const regionDetail = (id: string) => get<RegionSignal & { samples: RegionSample[]; swaps?: RegionSwap[]; rain_months?: RegionMonth[]; climate?: RegionClimate | null;
+  sectors?: { id: string; name: string; href: string; prices: string[] }[]; attribution: string }>(`/watch/regions/${encodeURIComponent(id)}`);
 export const dropSample = (rid: string, fid: string) => send<{ ok: boolean }>("DELETE", `/watch/regions/${encodeURIComponent(rid)}/samples/${encodeURIComponent(fid)}`);
 export const runRegions = () => send<{ started: boolean; working: string | null }>("POST", "/watch/regions/run");
 export type OfficialRow = { district: string; area: string; box: number[]; check: "agrees" | "differs" | null; built_from?: number; built_to?: number;

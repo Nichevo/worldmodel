@@ -9,10 +9,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
-import WorldMap from "@/components/WorldMap";
+import WorldMap, { type MapMark } from "@/components/WorldMap";
+import { ATTRIBUTION, ESRI_ATTRIBUTION, ESRI_NOW, tileUrl } from "@/lib/maplook";
 import { useFarmChoices } from "@/components/FarmPick";
 import { farmCaption, farmLegend, farmTiles, type FarmOptions } from "@/lib/farm";
 import { useSettings } from "@/lib/settings";
+import { api, type PriceSeries } from "@/lib/api";
 import {
   CONF_LABEL, confClass, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, regionDetail, regionList, type RegionSignal, runRegions,
   setWatchRule, watchRules, type WatchRule,
@@ -22,7 +24,11 @@ type Detail = Awaited<ReturnType<typeof regionDetail>>;
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const VERDICT_COLOUR: Record<string, string> = { browner: "#c2410c", greener: "#2b8a3e", usual: "#52514e", off_season: "#868e96" };
 const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "check-differs", unclear: "check-unclear" };
-const GROUPS = ["New Zealand", "Australia", "Americas", "Europe and the Black Sea", "Asia", "Africa"];
+// What the region map shows under the sample fields (as on Satellite > What changed?, and remembered with it).
+const UNDER: { id: string; label: string }[] = [{ id: "plain", label: "Plain map" }, { id: "photo", label: "Satellite photo" }, { id: "s2", label: "Satellite 10 m" }];
+const UNDER_KEY = "worldmodel-sat-under";
+const SAMPLE_LINE = "#ffd43b";
+const GROUPS = ["New Zealand", "Australia", "North America", "Latin America", "Europe and the Black Sea", "Asia", "Africa"];
 
 function Swatch({ colour, band }: { colour: string; band?: boolean }) {
   return <span aria-hidden style={{ display: "inline-block", width: 18, height: band ? 10 : 3, background: colour, opacity: band ? 0.7 : 1,
@@ -71,6 +77,88 @@ function RegionsMap({ regions, open, onOpen }: { regions: RegionSignal[]; open: 
     </div>);
 }
 
+// Beside a region's greenness: rain month by month, how much the region has warmed since 1950,
+// and the prices of what it grows, so a browner or greener season can be read against them.
+function Alongside({ d }: { d: Detail }) {
+  const [prices, setPrices] = useState<PriceSeries | null>(null);
+  const ids = (d.sectors ?? []).flatMap((x) => x.prices.slice(0, 1)).slice(0, 4);
+  const idKey = ids.join(",");
+  useEffect(() => {
+    let live = true;
+    setPrices(null);
+    if (idKey) api.sectorPriceSeries(idKey.split(",")).then((p) => live && setPrices(p)).catch(() => undefined);
+    return () => { live = false; };
+  }, [idKey]);
+  const months = d.rain_months ?? [];
+  const rainOpt = useMemo(() => (): echarts.EChartsOption => ({
+    grid: { left: 40, right: 8, top: 22, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 10 }, data: ["Rain this month", "Usual (1991-2020)"] },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${Math.round(v)} mm` : "–") },
+    xAxis: { type: "category", data: months.map((m) => m.month.slice(2).replace("-", "/")), axisLabel: { fontSize: 10 } },
+    yAxis: { type: "value", axisLabel: { fontSize: 10 }, name: "mm", nameTextStyle: { fontSize: 10 } },
+    series: [
+      { name: "Rain this month", type: "bar", color: "#1c7ed6", data: months.map((m) => ({ value: m.rain_mm, itemStyle: { color: m.rain_mm != null && m.usual_mm != null && m.rain_mm < m.usual_mm * 0.6 ? "#c2410c" : "#1c7ed6" } })) },
+      { name: "Usual (1991-2020)", type: "line", symbol: "none", color: "#52514e", lineStyle: { type: "dashed", color: "#52514e" }, data: months.map((m) => m.usual_mm) },
+    ],
+  }), [months]);
+  const soilOpt = useMemo(() => (): echarts.EChartsOption => ({
+    grid: { left: 40, right: 8, top: 22, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 10 }, data: ["Range since 2015", "This month"] },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? v.toFixed(2) : "–") },
+    xAxis: { type: "category", data: months.map((m) => m.month.slice(2).replace("-", "/")), axisLabel: { fontSize: 10 } },
+    yAxis: { type: "value", axisLabel: { fontSize: 10 }, scale: true },
+    series: [
+      { name: "Driest", type: "line", stack: "s", symbol: "none", lineStyle: { opacity: 0 }, tooltip: { show: false }, data: months.map((m) => m.soil_low) },
+      { name: "Range since 2015", type: "line", stack: "s", symbol: "none", color: "#ced4da", lineStyle: { opacity: 0 }, areaStyle: { color: "#ced4da", opacity: 0.7 },
+        data: months.map((m) => (m.soil_low != null && m.soil_high != null ? m.soil_high - m.soil_low : null)) },
+      { name: "This month", type: "line", symbolSize: 4, color: "#1c7ed6", lineStyle: { color: "#1c7ed6" }, itemStyle: { color: "#1c7ed6" }, data: months.map((m) => m.soil) },
+    ],
+  }), [months]);
+  const c = d.climate;
+  const warmOpt = useMemo(() => (): echarts.EChartsOption => ({
+    grid: { left: 40, right: 8, top: 10, bottom: 22 },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(2)} °C` : "–") },
+    xAxis: { type: "category", data: (c?.rows ?? []).map((r) => String(r.year)), axisLabel: { fontSize: 10 } },
+    yAxis: { type: "value", axisLabel: { fontSize: 10, formatter: "{value} °C" } },
+    series: [{ name: `Against ${c?.base[0]}-${c?.base[1]}`, type: "bar", barCategoryGap: "10%",
+      data: (c?.rows ?? []).map((r) => ({ value: r.temp_diff, itemStyle: { color: r.temp_diff >= 0 ? "#c92a2a" : "#1971c2" } })) }],
+  }), [c]);
+  const priceOpt = (p: PriceSeries["series"][number]) => (): echarts.EChartsOption => {
+    const pts = p.points.filter(([t]) => t >= `${new Date().getFullYear() - 10}`);
+    return {
+      grid: { left: 44, right: 8, top: 10, bottom: 22 },
+      tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${p.unit}` : "–") },
+      xAxis: { type: "time", axisLabel: { fontSize: 10 } }, yAxis: { type: "value", scale: true, axisLabel: { fontSize: 10 } },
+      series: [{ name: p.name, type: "line", symbol: "none", lineStyle: { width: 1.5, color: "#5f3dc4" }, data: pts }],
+    };
+  };
+  if (!months.length && !c && !(d.sectors ?? []).length) return null;
+  return (
+    <div className="card">
+      <h3>Alongside {d.name}: weather, climate and prices</h3>
+      <p className="small muted">To read the greenness against: was it dry, is this region warming, and what is happening to the price of what it grows. All for one point in the region
+        (weather) or the world (prices).</p>
+      <div className="region-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+        {months.length > 0 && <div><h4>Rain by month</h4><EChart option={rainOpt} height={180} label={`Rain by month, ${d.name}`} />
+          <p className="caption">Bars: rain in each of the last 12 months (orange when under 60% of usual). Dashed line: that month&apos;s 1991-2020 average.</p></div>}
+        {months.some((m) => m.soil != null) && <div><h4>Topsoil moisture by month</h4><EChart option={soilOpt} height={180} label={`Topsoil moisture by month, ${d.name}`} />
+          <p className="caption">Water in the top 7 cm of soil (m³ per m³). Grey band: driest to wettest for that month since 2015.</p></div>}
+        {c && <div><h4>Warming since {c.rows[0]?.year}</h4><EChart option={warmOpt} height={180} label={`Yearly temperature against ${c.base[0]}-${c.base[1]}, ${d.name}`} />
+          <p className="caption">Each year&apos;s mean temperature against the {c.base[0]}-{c.base[1]} average ({c.base_temp} °C).
+            {c.last10_diff != null ? ` The last ten years ran ${c.last10_diff > 0 ? "+" : ""}${c.last10_diff} °C.` : ""}
+            {c.per_decade != null ? ` Since 1980: ${c.per_decade > 0 ? "+" : ""}${c.per_decade} °C a decade.` : ""}
+            {c.rain_change_pct != null ? ` Yearly rain in the last ten years: ${c.rain_change_pct > 0 ? "+" : ""}${c.rain_change_pct}% against ${c.base[0]}-${c.base[1]}.` : ""}</p></div>}
+        {!c && <div><h4>Warming since 1950</h4><p className="small muted">Read on the next round (once per region, then once a year).</p></div>}
+        {(prices?.series ?? []).map((p) => {
+          const sct = (d.sectors ?? []).find((x) => x.prices.includes(p.id));
+          return <div key={p.id}><h4>{p.name} price <span className="muted small">{p.unit}</span></h4><EChart option={priceOpt(p)} height={180} label={`${p.name} price`} />
+            <p className="caption">World price, monthly, last ten years (World Bank Pink Sheet).{sct ? <> <Link href={sct.href}>{sct.name}: production, trade and prices</Link></> : null}</p></div>;
+        })}
+        {(d.sectors ?? []).filter((x) => !x.prices.length).length > 0 && <div><h4>Also grown here</h4><p className="small">{(d.sectors ?? []).filter((x) => !x.prices.length)
+          .map((x, i) => <span key={x.id}>{i ? ", " : ""}<Link href={x.href}>{x.name}</Link></span>)} (no world price kept; the links open production and trade).</p></div>}
+      </div>
+      <p className="caption">Weather and climate: Open-Meteo historical weather (ERA5, Copernicus Climate Change Service). Prices: World Bank Commodity Price Data (Pink Sheet), where kept.</p>
+    </div>);
+}
+
 // The plain-words key at the top of the tab: what is measured, how to read a chart, what the words mean, and the limits.
 const KEY_SHUT = "wm.regions.key.shut"; // the key stays folded once folded
 function WhatThisShows({ count }: { count: number }) {
@@ -82,10 +170,11 @@ function WhatThisShows({ count }: { count: number }) {
       <summary><b>What this shows and how to read it</b></summary>
       <p><b>The question:</b> is the farmland in each region greener or browner than it normally is at this time of year? It is an early, rough
         sign of how pasture and crops are doing: weeks before harvest or milk figures come out, and in places with no up-to-date official figures.</p>
-      <p><b>How it is worked out:</b> in each of the {count || "farming"} regions below, the app picked 12 fixed squares of farmland (200 m across,
-        crops or grassland in every yearly land map since 2017, away from houses and water). Every clear Sentinel-2 satellite picture of those
+      <p><b>How it is worked out:</b> in each of the {count || "farming"} regions below, the app picks up to 20 fixed squares of farmland (200 m across,
+        mostly crops or grassland in every yearly land map since 2017, away from houses and water; the number is in Settings &gt; Satellite). Each square&apos;s land
+        is looked at again every month, and one that has been built on, planted in trees or flooded is swapped for a new one. Every clear Sentinel-2 satellite picture of those
         squares gives a greenness score from 0 (bare soil) to about 0.9 (thick, growing crops or grass). The same squares in the three years before
-        give what is usual for each date. Twelve squares are a sample, not a census of the whole region.</p>
+        give what is usual for each date. The squares are a sample, not a census of the whole region. Under a region you will also find rain by month, how much it has warmed since 1950, and the prices of what it grows.</p>
       <p><b>Reading a chart</b> (the last 12 months along the bottom, greenness up the side):</p>
       <ul className="small" style={{ marginTop: 0 }}>
         <li><Swatch colour="#ced4da" band /> Grey band: the usual range for that date (the middle half of the three years before).</li>
@@ -97,7 +186,7 @@ function WhatThisShows({ count }: { count: number }) {
       <p><b>The words under each chart:</b></p>
       <ul className="small" style={{ marginTop: 0 }}>
         <li><b>Browner / Greener than usual</b>: at least half the squares are well off (0.15 or more) their own usual over the last 45 days.
-          The chip says how sure: <i>high</i> needs 8 or more squares and 12 or more clear pictures, <i>medium</i> 6 or more squares, else <i>low</i>.</li>
+          The chip says how sure: <i>high</i> needs two thirds of the squares and 12 or more clear pictures, <i>medium</i> half of them, else <i>low</i>.</li>
         <li><b>Usual for the date / a little below or above</b>: not enough squares are far enough off to call it.</li>
         <li><b>Off season</b>: fields are normally bare now (between harvest and the next crop, or winter), so nothing is judged.</li>
         <li><b>Not enough clear pictures yet</b>: clouds, or the region is still being read for the first time.</li>
@@ -160,12 +249,33 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
     const id = view === "checks" ? "watch-rules" : view === "official" ? "official-check" : null;
     if (id && list) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 300);
   }, [view, list]);
-  const areas = useMemo(() => ({ key: (detail?.samples ?? []).map((f) => f.id).join(","), data: { type: "FeatureCollection" as const,
-    features: (detail?.samples ?? []).map((f) => ({ type: "Feature" as const, geometry: f.geometry, properties: { key: f.id, color: "#2b8a3e", opacity: 0.6, sort: 1,
-      label: `<b>${f.name}</b><br/>${f.kind === "crops" ? "Crops" : "Grassland"} in every yearly map${f.latest ? `<br/>Greenness ${f.latest.ndvi.toFixed(2)} on ${f.latest.day}` : ""}` } })) } }), [detail]);
-  useEffect(() => {
-    if (detail && map.current) { const [w, so, e, n] = detail.box; map.current.fitBounds([[w, so], [e, n]], { padding: 30, duration: 0 }); }
+  const [under, setUnder] = useState<string>(() => { try { return localStorage.getItem(UNDER_KEY) || "photo"; } catch { return "photo"; } });
+  const pickUnder = (u: string) => { setUnder(u); try { localStorage.setItem(UNDER_KEY, u); } catch { /* not kept */ } };
+  const raster = useMemo(() => under === "photo" ? { tiles: ESRI_NOW, attribution: ESRI_ATTRIBUTION, maxzoom: 19, over: true, opacity: 1 }
+    : under === "s2" ? { tiles: tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year }), attribution: ATTRIBUTION.satellite, maxzoom: 15, over: true, opacity: 1 }
+      : null, [under, s.map_tiles, s.night_year]);
+  const num = (name: string) => name.match(/(\d+)$/)?.[1] ?? "";
+  // Each sample field: its 200 m square outlined (seen close in), a numbered dot (seen from afar), and the region's box.
+  const areas = useMemo(() => {
+    const box = detail?.box;
+    const boxF = box ? [{ type: "Feature" as const, geometry: { type: "Polygon" as const, coordinates: [[[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]], [box[0], box[1]]]] },
+      properties: { key: "box", color: "#ffffff", opacity: 0, line: "#ffffff", lw: 1.5, lo: 0.8, sort: 0, label: `<b>${detail?.name}</b><br/>Where the sample fields are picked from` } }] : [];
+    return { key: `${detail?.id}|${(detail?.samples ?? []).map((f) => f.id).join(",")}`, data: { type: "FeatureCollection" as const,
+      features: [...boxF, ...(detail?.samples ?? []).map((f) => ({ type: "Feature" as const, geometry: f.geometry, properties: { key: f.id, color: SAMPLE_LINE, opacity: 0.12,
+        line: SAMPLE_LINE, lw: 2.5, lo: 1, sort: 1,
+        label: `<b>${f.name}</b><br/>${f.kind === "crops" ? "Crops" : "Grassland"} in every yearly map${f.latest ? `<br/>Greenness ${f.latest.ndvi.toFixed(2)} on ${f.latest.day}` : ""}` } }))] } };
   }, [detail]);
+  const marks = useMemo<MapMark[]>(() => (detail?.samples ?? []).map((f) => ({ key: f.id, lng: f.lon, lat: f.lat, color: "#2b8a3e", r: 7, text: num(f.name),
+    label: `<b>${f.name}</b> (click to zoom in)` })), [detail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitRegion = (m: import("maplibre-gl").Map, d: Detail) => {
+    const pts = d.samples;
+    if (pts.length >= 2) {
+      const lons = pts.map((f) => f.lon), lats = pts.map((f) => f.lat);
+      m.fitBounds([[Math.min(...lons) - 0.05, Math.min(...lats) - 0.05], [Math.max(...lons) + 0.05, Math.max(...lats) + 0.05]], { padding: 40, duration: 0, maxZoom: 14 });
+    } else if (pts.length === 1) m.jumpTo({ center: [pts[0].lon, pts[0].lat], zoom: 15 });
+    else { const [w, so, e, n] = d.box; m.fitBounds([[w, so], [e, n]], { padding: 30, duration: 0 }); }
+  };
+  useEffect(() => { if (detail && map.current) fitRegion(map.current, detail); }, [detail]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = () => { setBusy("Starting…"); runRegions().then((d) => { setBusy(d.started ? null : "A round is already running."); load(); }).catch((e) => setBusy(errText(e))); };
   const regions = list?.regions ?? [];
   const groups = list?.groups ?? GROUPS;
@@ -229,13 +339,23 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
           {detail.weather && <p className="small">Rain in the last 60 days to {detail.weather.to}: {detail.weather.rain_mm} mm against {detail.weather.normal_mm ?? "–"} mm usual
             ({detail.weather.rain_pct ?? "–"}%){detail.weather.soil_words ? `; ${detail.weather.soil_words}` : ""}.</p>}
           {detail.note && <p className="small muted">{detail.note}</p>}
-          <div className="map-box" style={{ height: 320 }}><WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} areas={areas}
-            onMap={(m) => { map.current = m; if (!m) return; m.once("load", () => { const [w, so, e, n] = detail.box; m.fitBounds([[w, so], [e, n]], { padding: 30, duration: 0 }); }); }} /></div>
+          <div className="chips-row small" style={{ marginBottom: 4 }}>
+            <div className="seg small" role="radiogroup" aria-label="Under the sample fields">
+              {UNDER.map((u) => <button key={u.id} role="radio" aria-checked={under === u.id} className={under === u.id ? "on" : ""} onClick={() => pickUnder(u.id)}>{u.label}</button>)}
+            </div>
+            <span className="muted">Numbered dots: the sample fields. Click one, or a name in the table, to zoom in on its 200 m square (outlined in yellow).</span>
+          </div>
+          <div className="map-box" style={{ height: 420 }}><WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} areas={areas} marks={marks} hideScale ownView
+            raster={raster} zoomTo={under === "photo" ? 18 : under === "s2" ? 14 : 0}
+            onMark={(key) => { const f = detail.samples.find((x) => x.id === key); if (f) map.current?.flyTo({ center: [f.lon, f.lat], zoom: under === "s2" ? 14 : 16 }); }}
+            onMap={(m) => { map.current = m; if (m) fitRegion(m, detail); }} /></div>
+          {detail.swaps && detail.swaps.length > 0 && <p className="small muted">Swapped because the land changed: {detail.swaps.slice(0, 5).map((w) =>
+            `${w.name} (${w.now === "built" ? "built on" : w.now === "trees" ? "now trees" : w.now === "water" ? "now water" : w.now ? `now ${w.now}` : "no longer farmland"}, ${w.day})`).join("; ")}.</p>}
           <div className="scroll"><table className="summary-table small">
             <thead><tr><th>Sample field</th><th>Land</th><th>Picked</th><th className="num" title="0 bare soil, about 0.9 thick growing crops or grass">Greenness</th><th className="num" title="The same square at the same date in the three years before">Usual then</th><th className="num">Clear pictures</th><th></th></tr></thead>
             <tbody>{detail.samples.map((f) => (
               <tr key={f.id}>
-                <td><button className="link" onClick={() => map.current?.flyTo({ center: [f.lon, f.lat], zoom: 14 })}>{f.name}</button></td>
+                <td><button className="link" onClick={() => map.current?.flyTo({ center: [f.lon, f.lat], zoom: under === "s2" ? 14 : 16 })}>{f.name}</button></td>
                 <td>{f.kind === "crops" ? "Crops" : "Grassland"}</td><td>{f.picked}</td>
                 <td className="num">{f.latest ? f.latest.ndvi.toFixed(2) : "–"}</td>
                 <td className="num">{f.latest?.usual != null ? f.latest.usual.toFixed(2) : "–"}</td>
@@ -247,8 +367,12 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
                 </td>
               </tr>))}</tbody>
           </table></div>
-          <p className="caption">Picked from land that was crops or grassland in every yearly 10 m land cover map since 2017, with nothing built-up or wet within about 150 m. {detail.attribution}.</p>
+          <p className="caption">Picked from land that was at least 80% crops or grassland in every yearly 10 m land cover map since 2017, never built on, with little
+            built-up land or water within about 150 m. Each field&apos;s land is looked at again every month against the newest yearly map; a field that has been built on,
+            planted in trees or flooded is swapped for a new one, and its old readings are dropped. {detail.attribution}.</p>
         </div>)}
+
+      {detail && <Alongside d={detail} />}
 
       <div className="card" id="official-check">
         <h3>Built-up land against homes consented</h3>
