@@ -132,10 +132,6 @@ function EventScreen() {
               <p className="caption">{off.shaking ? "USGS ShakeMap lines of equal shaking (colours by level); " : ""}{off.aftershocks?.length ? `${off.aftershocks.length} ${off.aftershocks.length === 1 ? "aftershock" : "aftershocks"} of magnitude 4+ as circles; ` : ""}the star is the {ev.kind === "EQ" ? "epicentre" : "event's point"}.</p>
               {off.shaking && <ShakeKey />}
             </div>
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>Satellite: newest after against clearest before</h3>
-              <Pictures ev={ev} snap={now} />
-            </div>
             <div className="card event-news">
               <h3 style={{ marginTop: 0 }}>News about it ({now.news.length})</h3>
               {!now.news.length && <p className="small muted">No news matched yet. The app&apos;s news is fetched with the Briefing (feeds, Wikipedia, ReliefWeb).</p>}
@@ -153,6 +149,11 @@ function EventScreen() {
               </ul>
             </div>
           </div>
+
+          <section className="event-sat" aria-label="Satellite pictures">
+            <h3>Satellite: newest after against clearest before</h3>
+            <Pictures ev={ev} snap={now} />
+          </section>
 
           <div className="event-cards">
             {!!off.pager?.exposure?.length && (
@@ -278,10 +279,10 @@ function Pictures({ ev, snap }: { ev: BigEvent; snap: Snapshot }) {
     row[p.side] = p;
   }
   const strip = (snap.pictures ?? []).filter((p) => p.kind === "sentinel-2" || p.kind === "sentinel-1");
-  if (ev.lon == null || ev.lat == null) return <p className="small muted">No place yet.</p>;
+  if (ev.lon == null || ev.lat == null) return <div className="card"><p className="small muted" style={{ margin: 0 }}>No place yet.</p></div>;
   return (
     <>
-      {!snap.pictures?.length && <p className="small muted">No pictures listed yet (or pictures are off in Settings &gt; Big events).</p>}
+      {!snap.pictures?.length && <div className="card"><p className="small muted" style={{ margin: 0 }}>No pictures listed yet (or pictures are off in Settings &gt; Big events).</p></div>}
       {!!snap.pictures?.length && (
         <ThenNow key={`${ev.id}-${snap.at}`} start={{ lon: ev.lon, lat: ev.lat, zoom: ev.kind === "EQ" || ev.kind === "WF" ? 12 : 10 }} places={false}
           extra={extra} pair={pair} onTimelapse={() => {}}
