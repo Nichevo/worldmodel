@@ -133,6 +133,7 @@ def zones_geojson():
             "id": z["id"], "name": z["name"], "group": z.get("group") or "", "colour": z.get("colour"), "km2": z["km2"],
             "summary": last.get("summary") or ("Not checked yet" if not z.get("checked") else ""), "day": last.get("day"),
             "confidence": last.get("confidence") or "", "cloudy": bool(last.get("cloudy")),
+            "state": "new" if not last.get("day") else "cloudy" if last.get("cloudy") else "changed" if last.get("confidence") else "same",
             "picture": f"/api/v1/watch/zones/{z['id']}/checks/{last['day']}/after.jpg" if last.get("day") and not last.get("cloudy") else None}})
     return {"type": "FeatureCollection", "features": feats}
 

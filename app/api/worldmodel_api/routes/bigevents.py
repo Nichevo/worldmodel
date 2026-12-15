@@ -39,6 +39,28 @@ def bigevents_new():
     return bigevents.new_count()
 
 
+@api.get("/bigevents/layer")
+def bigevents_layer(days: int = Query(90, ge=1, le=3650)):
+    """The events being followed and those of the last `days` days as map points (the map layer "Big events")."""
+    from datetime import UTC, datetime, timedelta
+
+    since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+    feats = []
+    for r in bigevents.index():
+        if r.get("lon") is None or r.get("lat") is None:
+            continue
+        live = r.get("status") in ("open", "waiting")
+        if not live and (r.get("time") or r.get("opened") or "") < since:
+            continue
+        size = r.get("size") or {}
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [float(r["lon"]), float(r["lat"])]}, "properties": {
+            "id": r.get("id"), "name": r.get("name") or r.get("kind_name") or "Event", "kind": r.get("kind") or "OT",
+            "kind_name": r.get("kind_name") or "Event", "time": r.get("time"), "status": r.get("status"), "live": live,
+            "mag": size.get("mag"), "alert": r.get("alert"), "deaths_likely": r.get("deaths_likely"), "new": int(r.get("new") or 0),
+            "news": r.get("news") or 0, "pictures": r.get("pictures") or 0, "country": r.get("country")}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
 @api.post("/bigevents/look")
 def bigevents_look():
     """Look at USGS, GeoNet and GDACS for new events now (then each new one is checked)."""

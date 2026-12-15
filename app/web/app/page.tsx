@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import Panel, { effectiveYear, type Activate, type At, type PanelPopup, type Value } from "@/components/Panel";
 import PopupCard from "@/components/PopupCard";
 import Search from "@/components/Search";
+import StarterLayouts from "@/components/StarterLayouts";
 import { makeScale, type Scale } from "@/components/WorldMap";
 import { api, type Indicator, type SavedLayout } from "@/lib/api";
 import { CameraBus } from "@/lib/camera";
@@ -18,10 +19,11 @@ import { rememberCameras, rememberQuery, rememberedCameras, rememberedQuery, set
 import { DENSITIES, leaveFocus, nextDensity, setDensity, useDensity, type Density } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { hasMonthLayer, setMapMonth } from "@/lib/mapMonth";
+import { setMapYear } from "@/lib/longYear";
 import { colIndicators } from "@/lib/tablecols";
 import { isSector } from "@/lib/sectorMap";
 import {
-  LAYOUTS, MAP_LAYERS, MAP_VIEWS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, STARTERS, fromQuery, reducer, selectionOf, toQuery,
+  LAYOUTS, MAP_LAYERS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, fromQuery, reducer, selectionOf, toQuery,
   type Action, type Group, type Layout, type Panel as PanelState, type Pin, type Workspace,
 } from "@/lib/workspace";
 
@@ -256,14 +258,19 @@ function ExploreWorkspace() {
   const loadQuery = (query: string) => {
     const q = new URLSearchParams(query);
     const next = fromQuery(q);
-    const [lng, lat, zoom] = (q.get("at") ?? "").split(",").map(Number);
-    if (next.panels[0] && Number.isFinite(lng) && Number.isFinite(lat)) {
+    // at=lng,lat,zoom for the first map, or one per map separated by ";" (an empty one: as linked or as it opens).
+    (q.get("at") ?? "").split(";").slice(0, next.panels.length).forEach((part, i) => {
+      const [lng, lat, zoom] = part.split(",").map(Number);
+      const p = next.panels[i];
+      if (!p || !part || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
       const c = { center: [lng, lat] as [number, number], zoom: Number.isFinite(zoom) ? zoom : 2 };
-      cameraBus.own.set(next.panels[0].id, c);
-      cameraBus.last.set(next.panels[0].group, c);
-    }
+      cameraBus.own.set(p.id, c);
+      if (i === 0 || !cameraBus.last.has(p.group)) cameraBus.last.set(p.group, c);
+    });
     const mo = q.get("mo");
     if (mo !== null && (mo === "" || /^\d{4}-\d{2}$/.test(mo))) setMapMonth(mo);
+    const hy = Number(q.get("hy"));
+    if (q.get("hy") && Number.isInteger(hy) && hy >= -3400 && hy <= 2024) setMapYear(hy);
     const bl = q.get("bl");
     if (bl && /^[a-z0-9,_.-]{1,200}$/.test(bl)) saveSettings({ map_blocs: bl }).catch(() => undefined);
     fresh.current = false;
@@ -273,15 +280,20 @@ function ExploreWorkspace() {
   // What a saved layout keeps beside the panels: where the first map looks, and the month and alliances
   // when a layer that uses them is on.
   const viewExtras = () => {
-    const p0 = ws.panels[0];
-    const c = p0 ? cameraBus.own.get(p0.id) : undefined;
+    // Where each map looks (the first map's alone when the others follow it).
     const out = new URLSearchParams();
-    if (c) out.set("at", `${c.center[0].toFixed(2)},${c.center[1].toFixed(2)},${c.zoom.toFixed(2)}`);
+    const at = ws.panels.map((p, i) => {
+      const c = cameraBus.own.get(p.id);
+      const follows = i > 0 && p.links.camera && ws.panels[0].links.camera && p.group === ws.panels[0].group;
+      return c && !follows ? `${c.center[0].toFixed(2)},${c.center[1].toFixed(2)},${c.zoom.toFixed(2)}` : "";
+    });
+    while (at.length > 1 && !at[at.length - 1]) at.pop();
+    if (at.some(Boolean)) out.set("at", at.join(";"));
     if (ws.panels.some((p) => hasMonthLayer(p.layers))) {
       out.set("mo", settings.map_month ?? "");
       out.set("bl", settings.map_blocs ?? "nato");
     }
-    return out.toString().replace(/%2C/g, ",");
+    return out.toString().replace(/%2C/g, ",").replace(/%3B/g, ";");
   };
   const bar = (
     <>
@@ -565,17 +577,11 @@ function LayoutsMenu({ ws, onLoad, onStartAgain, picker, extras }: { ws: Workspa
             <button className="x" aria-label={`Delete ${l.name}`} onClick={() => remove(l.name)}>×</button>
           </div>
         ))}
-        <div className="menu-head">Map views</div>
-        {MAP_VIEWS.map((l) => (
-          <button className="link" key={l.name} onClick={() => load(l.query)} title={l.hint}>{l.name}</button>
-        ))}
-        <p className="caption">Saving keeps where the map looks, and its month and alliances when those layers are on.</p>
+        <p className="caption">Saving keeps where each map looks, its background and hexagons, and the month and alliances when those layers are on.</p>
         <div className="menu-head">Starters</div>
         <button className="link" onClick={() => { onStartAgain(); if (box.current) box.current.open = false; }}
           title="The map as it first opens: the opening layers from Settings, the whole world in view">Start again (fresh map)</button>
-        {STARTERS.map((l) => (
-          <button className="link" key={l.name} onClick={() => load(l.query)}>{l.name}</button>
-        ))}
+        <StarterLayouts onLoad={load} />
       </div>
     </details>
   );

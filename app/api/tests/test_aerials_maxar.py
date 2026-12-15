@@ -242,3 +242,20 @@ def test_event_pictures_and_zone_report(home, monkeypatch):
     # Then and now lists them with the rest
     d = thennow.dates(10.15, 10.05)
     assert [m["id"] for m in d["maxar"]] == [p["id"] for p in pics] and d["aerials"] == []
+
+
+def test_maxar_map_layer(home):
+    """The map layer "New Maxar pictures": a box per event, new ones marked, read from the kept index only."""
+    from datetime import UTC, datetime
+
+    from fastapi.testclient import TestClient
+
+    from worldmodel_api.main import app
+
+    idx = maxar.refresh(fake_maxar(("Quake-X-2025", "Flood-Y-2026")), today=date.today(), saved=maxar.refresh(fake_maxar(), today=date.today(), saved={}))
+    idx["checked"] = datetime.now(UTC).isoformat()  # fresh: no background read
+    maxar._state["index"] = idx
+    feats = TestClient(app).get("/api/v1/watch/maxar-layer").json()["features"]
+    by = {f["properties"]["id"]: f for f in feats}
+    assert set(by) == {"Quake-X-2025", "Flood-Y-2026"} and by["Flood-Y-2026"]["properties"]["new"] and not by["Quake-X-2025"]["properties"]["new"]
+    assert by["Quake-X-2025"]["geometry"]["coordinates"][0][0] == [10.0, 10.0] and by["Quake-X-2025"]["properties"]["lon"] == 10.1

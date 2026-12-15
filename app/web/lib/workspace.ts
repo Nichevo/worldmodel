@@ -17,6 +17,11 @@ export type Layout = "1" | "2h" | "2v" | "3" | "3h" | "4" | "5" | "6";
 export type Group = "A" | "B";
 // The indicator id for "None" on a map: no colours, only the layers.
 export const NO_INDICATOR = "none";
+// The pictures a map can have under its colours (Layers > Look > Background; Settings > Maps sets the usual one).
+export const MAP_BACKGROUNDS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landcover"; label: string }[] = [
+  { id: "plain", label: "Plain" }, { id: "relief", label: "Relief" }, { id: "satellite", label: "Satellite" },
+  { id: "sharp", label: "Sharp aerial" }, { id: "night", label: "Night lights" }, { id: "landcover", label: "Land cover" },
+];
 
 export type LinkKey = "camera" | "hover" | "select" | "year" | "indicator" | "scale" | "range";
 export type Links = Record<LinkKey, boolean>;
@@ -42,6 +47,8 @@ export type Panel = {
   fa: string; // the map's Crops and animals layer: "<mode>:<item>+<item>:<shade>" (see lib/farm), "" = coffee, cattle and maize
   cg: string; // the map's cartogram layer: "indicator,shape,colour,under,fixed" (see lib/cartogram), "" = population, circles, by continent
   ms: string; // the map's style (lib/mapStyle): "" as Settings > Maps opens maps, "light", "deep" (Deep Water) or "signal"
+  bg: string; // the picture under this map's colours (MAP_BACKGROUNDS): "" as Settings > Maps, else plain, relief, satellite, sharp, night or landcover
+  hx: string; // layers this map always counts in hexagons, by letter, whatever Settings > Map says ("" = as Settings)
 };
 
 // A popup pinned open: on a map it sits at lng/lat and moves with the map; elsewhere in its panel's corner.
@@ -106,8 +113,8 @@ const layoutFor = (n: number, current: Layout): Layout =>
 let nextId = 0;
 const newId = () => `p${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
-const panel = (id: string, p: Partial<Panel> = {}): Panel => ({
-  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", fa: "", ms: "", ...p,
+export const panel = (id: string, p: Partial<Panel> = {}): Panel => ({
+  id, view: "map", indicator: "tfr", year: null, links: { ...DEFAULT_LINKS }, group: "A", offset: 0, selection: [], cols: [], pyr: "", xy: "", range: "", layers: "", rk: "", lv: "", kf: "", cg: "", sp: "", fa: "", ms: "", bg: "", hx: "", ...p,
 });
 
 export const DEFAULT: Workspace = {
@@ -124,7 +131,7 @@ export const DEFAULT: Workspace = {
 
 export type Action =
   | { type: "layout"; layout: Layout }
-  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp" | "fa" | "ms">> }
+  | { type: "panel"; id: string; patch: Partial<Pick<Panel, "view" | "indicator" | "year" | "group" | "offset" | "cols" | "pyr" | "xy" | "range" | "layers" | "rk" | "lv" | "kf" | "cg" | "sp" | "fa" | "ms" | "bg" | "hx">> }
   | { type: "load"; ws: Workspace }
   | { type: "link"; id: string; key: LinkKey; on: boolean }
   | { type: "duplicate"; id: string; patch?: Partial<Pick<Panel, "view" | "indicator" | "lv" | "year" | "links">> } // a copy, changed by patch
@@ -277,7 +284,7 @@ export const selectionOf = (ws: Workspace, p: Panel) => (p.links.select ? ws.sel
 // the group and order are the Layers panel's.
 export type LayerGroup = "sized" | "now" | "weather" | "conflict" | "quakes" | "cities" | "ports" | "airrail" | "energy" | "nature" | "water" | "sights" | "borders" | "names" | "spotted";
 export type LayerDef = { letter: string; id: string; label: string; group: LayerGroup; timed?: boolean; made?: boolean; age?: string; hint?: string }; // age: how old its pictures are
-export const MAP_LAYERS: readonly LayerDef[] = [
+const LAYER_LIST = [
   { letter: "/", id: "cartogram", label: "Cartogram (countries sized by a figure)", group: "sized", made: true, hint: "A circle or square for each country, its area in proportion to a figure you pick (people by default), placed near the country and nudged apart so none overlap; follows the map's year. Colour by continent, by the map's own colours, or one colour" },
   { letter: "Á", id: "advisories", label: "Travel advisories", group: "conflict", made: true, hint: "Countries outlined by their travel advice level: amber increased caution, orange reconsider travel, red do not travel; the popup says where only parts of a country are worse (New Zealand's SafeTravel by default; Australia, the UK, the US or the strictest of the four in Settings > World). Click a country for all four side by side" },
   { letter: "Å", id: "stress_now", label: "Stress now", group: "conflict", made: true, hint: "Countries outlined by our stress now score (or one group or part of it, picked on the Stress now page): red 7 or more, orange 4 to 7, yellow 2 to 4. Up to 20 parts in five groups: violence, unrest and politics, food and money, weather and nature, people and attention. The popup shows the group split, the top parts and when three or more parts jumped this week. Every country on the Stress now page" },
@@ -288,6 +295,7 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "Ã", id: "gps_jamming", label: "GPS interference (planes, today)", group: "conflict", hint: "Hexagons coloured by the share of planes reporting poor GPS accuracy today (UTC): red over 10%, amber 2-10%, green under 2%. Usually jamming or spoofing nearby, as around the Baltic, the Black Sea and the eastern Mediterranean. Counted every half hour from adsb.lol over the usual areas, New Zealand and the area in view; only where planes fly" },
   { letter: "4", id: "front_line", label: "Front line (Ukraine)", group: "conflict", hint: "Land held by Russia in Ukraine on the latest day (DeepStateMap); War trackers has every day with a slider" },
   { letter: "q", id: "earthquakes", label: "Earthquakes", group: "quakes", timed: true, hint: "USGS: magnitude 6 or more since 1900, 4.5 or more since 2016; GeoNet around New Zealand: 3 or more since 2016. Pick the smallest magnitude shown below the list" },
+  { letter: "ù", id: "big_events", label: "Big events", group: "quakes", hint: "The events the app is following (Events > Big events: big quakes first, also cyclones, floods, fires and eruptions) and those of the last 90 days: red while still being checked, grey once closed, bigger for stronger quakes, a dark ring when there is news you have not looked at. Click one for its event screen" },
   { letter: "s", id: "storm_tracks", label: "Storm tracks (history)", group: "quakes", timed: true, hint: "Every tropical storm in the time window, from the monthly NOAA file" },
   { letter: "z", id: "storms_active", label: "Storms active now", group: "now", hint: "Tropical storms going on now (NOAA IBTrACS, read when turned on, at most hourly)" },
   { letter: "i", id: "fires_now", label: "Wildfires now (24 hours)", group: "spotted", age: "hours old", hint: "Every fire seen from space in the last 24 hours (NASA FIRMS, VIIRS), gathered into small squares; read when turned on, every 3 hours" },
@@ -424,7 +432,12 @@ export const MAP_LAYERS: readonly LayerDef[] = [
   { letter: "Ô", id: "renewables", label: "Solar farms and wind turbines (from space)", group: "spotted", age: "to mid 2024", hint: "Every commercial solar farm and onshore wind turbine Global Renewables Watch's models found in satellite pictures, late 2017 to mid 2024, with when each first showed (a refresh loads about 450 MB)" },
   { letter: "Ø", id: "gas_flares", label: "Gas flares (from space)", group: "spotted", age: "yearly, a year behind", hint: "Every gas flare the VIIRS satellites see burning at oil and gas sites, sized by gas burnt off in the latest year, red where it grew (World Bank Global Gas Flaring Tracker, 2012 on). Click one to see whether it is burning now" },
   { letter: "Ù", id: "mines", label: "Mines (from space)", group: "spotted", age: "about 2019", hint: "About 45,000 mines outlined by hand from satellite pictures (open pits, waste heaps, tailings), sized by area (Maus et al. 2022). Click one to see whether it is growing" },
-];
+  { letter: "ú", id: "my_zones", label: "My zones", group: "spotted", age: "your timetable", hint: "The zones you watch on Satellite > Things I watch > My zones, outlined and coloured by their last check: orange something changed, green no change, blue too cloudy, grey not checked yet. Click one for its latest report and pictures" },
+  { letter: "û", id: "maxar_pictures", label: "New Maxar pictures", group: "spotted", age: "released for disasters", hint: "Boxes where Maxar Open Data has released very sharp (30-50 cm) pictures, mostly after disasters: bright red the ones first seen in the last 30 days, faint the older ones. Click a box to look at them in Then and now. Read from the app's daily copy of Maxar's list (Settings > Satellite)" },
+] as const satisfies readonly LayerDef[];
+export const MAP_LAYERS: readonly LayerDef[] = LAYER_LIST;
+// Every layer id, checked by the type checker wherever a layer is named in code (the starter layouts).
+export type LayerId = (typeof LAYER_LIST)[number]["id"];
 export const LAYER_GROUPS: { id: LayerGroup; label: string }[] = [
   { id: "sized", label: "Countries sized by a figure" },
   { id: "now", label: "Happening now" }, { id: "weather", label: "Weather now and forecasts" }, { id: "conflict", label: "Conflict and security" },
@@ -467,7 +480,7 @@ export function windowDates(win: string, year: number | null, today = new Date()
 
 // URL form, kept readable:
 //   ?l=4&p=map.tfr.1970~chart.tfr~table.gdp_growth.2023.chsyk.B.-20&s=NZL,AUS&s2=FRA
-// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp[.fa[.ms]]]]]]]]]]]]]]]], trailing defaults dropped,
+// Each panel is view.indicator[.year[.links[.group[.offset[.cols[.pyr[.xy[.range[.layers[.rk[.lv[.kf[.cg[.sp[.fa[.ms[.bg[.hx]]]]]]]]]]]]]]]]]], trailing defaults dropped,
 // with extra table columns joined by ",";
 // sN holds panel N's own selection while its selection is unlinked;
 // pin=NZL:0:174.8:-41.3:tfr,AUS:1 holds pinned popups (country:panel number[:lng:lat][:indicator]);
@@ -477,7 +490,7 @@ const DEFAULT_LETTERS = LINKS.filter((l) => DEFAULT_LINKS[l.key]).map((l) => l.l
 function panelToken(p: Panel): string {
   const letters = LINKS.filter((l) => p.links[l.key]).map((l) => l.letter).join("") || "-";
   const parts = [p.view, p.indicator, p.year ?? "", letters === DEFAULT_LETTERS ? "" : letters, p.group === "A" ? "" : p.group,
-    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp, p.fa, p.ms];
+    p.offset ? String(p.offset) : "", p.cols.join(","), p.pyr, p.xy, p.range, p.layers, p.rk, p.lv, p.kf, p.cg, p.sp, p.fa, p.ms, p.bg, p.hx];
   while (parts.length > 2 && parts[parts.length - 1] === "") parts.pop();
   return parts.join(".");
 }
@@ -510,7 +523,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
     .filter(Boolean)
     .slice(0, MAX_PANELS)
     .map((s, i) => {
-      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp, fa, ms] = s.split(".");
+      const [view, indicator, year, letters, group, offset, cols, pyr, xy, range, layers, rk, lv, kf, cg, sp, fa, ms, bg, hx] = s.split(".");
       const l = letters === undefined || letters === "" ? DEFAULT_LETTERS : letters;
       return panel(`p${i}`, {
         view: VIEWS.includes(view as View) ? (view as View) : "map",
@@ -533,6 +546,8 @@ export function fromQuery(q: URLSearchParams): Workspace {
         cg: cg && CARTO_RE.test(cg) ? cg : "",
         fa: fa && FARM_RE.test(fa) ? fa : "",
         ms: ms === "light" || ms === "deep" || ms === "signal" ? ms : "",
+        bg: MAP_BACKGROUNDS.some((b) => b.id === bg) ? bg : "",
+        hx: hx ? [...new Set(hx)].filter((c) => MAP_LAYERS.some((m) => m.letter === c)).join("") : "",
         sp: sp ? spikeLettersOk(sp, (c) => MAP_LAYERS.some((m) => m.letter === c && !!SPIKES[m.id])) : "",
       });
     });
@@ -695,131 +710,7 @@ export function rankTable(values: Map<string, (number | null)[]>, pool: string[]
   return { ranks, counted };
 }
 
-// Starting points offered in the Layouts menu, built from the same parts as the URL.
-function starter(layout: Layout, panels: Partial<Panel>[], selection: string[] = []): string {
-  return toQuery({ ...DEFAULT, layout, panels: panels.map((p, i) => panel(`p${i}`, p)), selection });
-}
-
-// Map views to start from (the Layouts menu): a layout plus where the map looks (at=lng,lat,zoom), the map's
-// month (mo=YYYY-MM) and the groups the Alliances and blocs layer shows (bl=nato,warsaw-pact). A saved
-// layout carries the same three, so it is a saved view too.
-const view = (p: Partial<Panel>, extra: string) => `${starter("1", [{ view: "map", indicator: NO_INDICATOR, ...p }])}&${extra}`;
-export const MAP_VIEWS: { name: string; query: string; hint: string }[] = [
-  { name: "High North", hint: "The Arctic in Deep Water: this year's sea ice, the Arctic sea routes, shipping lanes and chokepoints",
-    query: view({ layers: "ßÞCL", ms: "deep" }, "at=100,74,1.9") },
-  { name: "Pacific", hint: "The Pacific with its shipping lanes, chokepoints, undersea cables and economic zones, in Deep Water",
-    query: view({ layers: "LCK1", ms: "deep" }, "at=185,-12,2") },
-  { name: "Cold War 1985", hint: "NATO filled and the Warsaw Pact outlined on the borders of July 1985, in Signal",
-    query: view({ layers: "ÜÝ", ms: "signal" }, "at=40,50,1.7&mo=1985-07&bl=nato,warsaw-pact") },
-  { name: "Chokepoints", hint: "The world's straits and canals with the shipping lanes and Arctic routes, in Deep Water",
-    query: view({ layers: "CLÞ", ms: "deep" }, "at=60,22,1.8") },
-];
-
-export const STARTERS: { name: string; query: string }[] = [
-  { name: "Fertility across time",
-    query: starter("4", [1970, 1995, 2023, 2050].map((year) => ({ view: "map" as View, indicator: "tfr", year }))) },
-  { name: "Ageing: two pyramids",
-    query: starter("2h", [
-      { view: "pyramid", year: 2023, links: { ...DEFAULT_LINKS, year: true } },
-      { view: "pyramid", year: 2023, pyr: "1975", links: { ...DEFAULT_LINKS, year: true } },
-    ], ["JPN", "NER"]) },
-  { name: "Country focus",
-    query: starter("3", [
-      { view: "map", indicator: "tfr" },
-      { view: "chart", indicator: "tfr" },
-      { view: "table", indicator: "tfr", cols: [CHANGE_COL, "life_expectancy", "gdp_growth"] },
-    ], ["NZL", "AUS"]) },
-  { name: "Wealth and health (bubbles)",
-    query: starter("1", [{ view: "scatter", indicator: "gdp_ppp_per_capita", xy: "life_expectancy,pop_total,xm,continent" }], ["CHN", "IND", "USA"]) },
-  { name: "Fertility and growth",
-    query: starter("2h", [{ view: "map", indicator: "tfr" }, { view: "map", indicator: "gdp_growth" }]) },
-  { name: "Life expectancy across time",
-    query: starter("6", [1960, 1975, 1990, 2005, 2023, 2050].map((year) => ({ view: "map" as View, indicator: "life_expectancy", year }))) },
-  { name: "New Zealand by governing party",
-    query: starter("4", ["gdp_growth", "unemployment", "inflation", "net_migration_rate"].map((indicator) =>
-      ({ view: "chart" as View, indicator, xy: ",,g", range: "h50f0" })), ["NZL"]) },
-  { name: "UK growth by governing party",
-    query: starter("2v", [
-      { view: "chart", indicator: "gdp_growth", xy: ",,g", range: "h50f0" },
-      { view: "chart", indicator: "gdp_per_capita_usd", xy: ",,g", range: "h50f0" },
-    ], ["GBR"]) },
-  { name: "Energy transition",
-    query: starter("3", [
-      { view: "map", indicator: "renewables_share_elec" },
-      { view: "chart", indicator: "renewables_share_elec", cols: ["coal_share_elec"] },
-      { view: "scatter", indicator: "gdp_ppp_per_capita", xy: "co2_per_capita,pop_total,xm,continent" },
-    ], ["DEU", "GBR", "CHN"]) },
-  { name: "Rich and old (bubbles)",
-    query: starter("2h", [
-      { view: "scatter", indicator: "gdp_ppp_per_capita", xy: "median_age,pop_total,xm,continent" },
-      { view: "map", indicator: "pop_share_65_plus" },
-    ], ["JPN", "NGA", "USA"]) },
-  { name: "Growth and inflation, three crises",
-    query: starter("6", [
-      ...[1998, 2009, 2020].map((year) => ({ view: "map" as View, indicator: "gdp_growth", year })),
-      ...[1998, 2009, 2022].map((year) => ({ view: "map" as View, indicator: "inflation", year })),
-    ]) },
-  { name: "Military spending",
-    query: starter("3", [
-      { view: "map", indicator: "military_spending_gdp" },
-      { view: "chart", indicator: "military_spending_gdp", range: "h50f0" },
-      { view: "table", indicator: "military_spending_gdp", cols: [CHANGE_COL, "gdp_ppp_per_capita"] },
-    ], ["USA", "CHN", "RUS"]) },
-  { name: "Debt and credit",
-    query: starter("2h", [
-      { view: "map", indicator: "central_govt_debt_gdp" },
-      { view: "chart", indicator: "private_credit_gdp", cols: ["central_govt_debt_gdp"], range: "h50f0" },
-    ], ["USA", "JPN"]) },
-  { name: "Migration and ageing",
-    query: starter("3", [
-      { view: "map", indicator: "net_migration_rate" },
-      { view: "map", indicator: "median_age" },
-      { view: "scatter", indicator: "median_age", xy: "net_migration_rate,pop_total,,continent" },
-    ]) },
-  { name: "Price levels and income",
-    query: starter("2h", [
-      { view: "map", indicator: "price_level_ratio" },
-      { view: "scatter", indicator: "gdp_ppp_per_capita", xy: "price_level_ratio,pop_total,xm,continent" },
-    ], ["NZL", "CHE", "IND"]) },
-  { name: "House prices and debt",
-    query: starter("3", [
-      { view: "map", indicator: "oecd_price_to_income_vs_avg" },
-      { view: "chart", indicator: "bis_house_price_real", range: "h50f0" },
-      { view: "chart", indicator: "bis_household_credit_gdp", range: "h50f0" },
-    ], ["NZL", "AUS", "GBR", "USA"]) },
-  { name: "Migration in and out",
-    query: starter("3", [
-      { view: "map", indicator: "migrant_stock" },
-      { view: "map", indicator: "emigrant_stock" },
-      { view: "chart", indicator: "migrant_stock", cols: ["emigrant_stock"] },
-    ], ["NZL"]) },
-  { name: "Refugees",
-    query: starter("2h", [
-      { view: "map", indicator: "refugees_hosted" },
-      { view: "map", indicator: "refugees_from" },
-    ]) },
-  { name: "Schooling to 2100",
-    query: starter("3", [
-      { view: "map", indicator: "wic_mys", year: 2020 },
-      { view: "map", indicator: "wic_mys", year: 2060 },
-      { view: "chart", indicator: "wic_mys", range: "1950-2100" },
-    ], ["NZL", "IND", "NGA"]) },
-  { name: "Voter turnout",
-    query: starter("2h", [
-      { view: "map", indicator: "turnout_parliamentary" },
-      { view: "chart", indicator: "turnout_parliamentary", range: "h50f0" },
-    ], ["NZL", "GBR", "AUS"]) },
-  { name: "G20 economies by size (ranks)",
-    query: starter("2h", [
-      { view: "ranks", indicator: "gdp_usd", rk: "1980:10,g:g20,,0" },
-      { view: "ranks", indicator: "gdp_ppp_per_capita", rk: "1990:5,a,,15" },
-    ], ["NZL", "AUS", "CHN", "IND"]) },
-  { name: "Growth bands and the world's people (pictures)",
-    query: starter("2h", [
-      { view: "bands", indicator: "gdp_growth" },
-      { view: "shares", indicator: "pop_total" },
-    ], ["NZL"]) },
-];
+// The starter layouts of the Layouts menu are in lib/starters.ts.
 
 // A link to the map coloured by one indicator, for other pages.
 export function mapIndicatorHref(indicator: string, layers = ""): string {

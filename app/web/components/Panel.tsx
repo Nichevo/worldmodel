@@ -27,7 +27,7 @@ import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER, farmLegend, farmOptions, farmTiles } from "@/lib/farm";
 import { FarmCard, useFarmChoices } from "@/components/FarmPick";
 import { COUNTRY_SPIKE_LETTER, SPIKES } from "@/lib/spikes";
-import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow } from "@/lib/api";
+import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow, type Settings } from "@/lib/api";
 import type { CameraBus } from "@/lib/camera";
 import { eventMarks, linkBands, useChartEvents, withEventTooltip } from "@/lib/events";
 import { flagUrl, useFlagCodes } from "@/lib/flags";
@@ -720,6 +720,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const marks = useMapMarks(letters, win, year);
   const pastYear = useMapYear();
   const mapStyle = panelStyle(panel.ms, panelSettings.map_style_default);
+  const hexOn = useMemo(() => MAP_LAYERS.filter((m) => panel.hx.includes(m.letter)).map((m) => m.id), [panel.hx]);
   const monthOn = hasMonthLayer(letters);
   const thenBorders = letters.includes("Ý"); // Borders of the time: today's outlines hidden meanwhile
   // In history mode the month follows the Then year (CShapes runs 1886-2019; sea ice from 1978).
@@ -839,6 +840,8 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         hideScale={shaded || !indicator}
         borders={(shaded || !!indicator || plainBorders) && !thenBorders}
         mapStyle={mapStyle}
+        look={panel.bg ? (panel.bg as Settings["map_look"]) : null}
+        hexOn={hexOn}
         selected={selection}
         onPick={(iso, e) => clicks.activate(iso, { shift: e.shift, double: e.double }, { lng: e.lngLat[0], lat: e.lngLat[1] })}
         doubleClick={clicks.mode === "select"}
