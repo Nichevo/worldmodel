@@ -349,6 +349,19 @@ class FredMarkets(Connector):
         return rows.stage(con, self.source_id, vintage)
 
 
+GIE_RECHECK_DAYS = 30
+
+
+def gie_recheck_due(marker: Path, today: date | None = None) -> bool:
+    """True when finished GIE years were last asked for again GIE_RECHECK_DAYS or more ago (or never)."""
+    today = today or date.today()
+    try:
+        last = date.fromisoformat(marker.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return True
+    return (today - last).days >= GIE_RECHECK_DAYS
+
+
 class GIEStorage(Connector):
     source_id = "gie_agsi"
     alongside = True  # its own site, one request per country and day: minutes of waiting
@@ -367,19 +380,28 @@ class GIEStorage(Connector):
     def download(self, raw_dir: Path, release: str) -> str:
         key = self.env("GIE_API_KEY")
         this_year = date.today().year
+        # Finished years are kept from the last download, but GIE revises past days now and then
+        # (late reports, corrected capacities), so once a month every year is asked for again.
+        checked = raw_dir.parent.parent / "past_years_checked.txt"
+        recheck = gie_recheck_due(checked)
+        if recheck:
+            log.info("gie_agsi: monthly re-check of finished years (GIE corrects past days now and then)")
         n = 0
         for api, url, areas in (("agsi", AGSI_URL, AGSI_AREAS), ("alsi", ALSI_URL, ALSI_AREAS)):
             for area in areas:
                 for y in range(GIE_FIRST[api], this_year + 1):
                     name = f"{api}_{area}_{y}.json"
-                    if y < this_year - (1 if date.today().month == 1 else 0) and self.earlier_copy(raw_dir, name):
+                    if (not recheck and y < this_year - (1 if date.today().month == 1 else 0)
+                            and self.earlier_copy(raw_dir, name)):
                         continue  # a finished year, already stored
                     data = self._year(url, key, area, y)
                     (raw_dir / name).write_text(json.dumps(data), encoding="utf-8")
                     n += 1
                     if n % 25 == 0:
                         log.info("gie_agsi: %d files so far (%s %s %s)", n, api, area, y)
-        return f"GIE AGSI+ and ALSI, {n} area-years fetched"
+        if recheck and checked.parent.name == self.source_id:
+            checked.write_text(date.today().isoformat(), encoding="utf-8")
+        return f"GIE AGSI+ and ALSI, {n} area-years fetched" + (" (monthly re-check of past years)" if recheck else "")
 
     def _year(self, url: str, key: str, area: str, y: int) -> list[dict]:
         out, page = [], 1

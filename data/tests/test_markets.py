@@ -265,3 +265,33 @@ def test_statsnz_national_key_asks_for_totals_only():
           "codes": {"CL_C": {"TOT": "Total all countries", "AU": "Australia"}, "CL_P": {"TOT": "Total all purposes", "HOL": "Holiday"}}}
     assert plan_key_national(st, [{"id": "x", "keep": {}}]) == "TOT.TOT."
     assert str(month_of("2025-03")) == "2025-03-01" and month_of("2025") is None and month_of("2025-Q1") is None
+
+
+def test_gie_past_years_are_asked_for_again_once_a_month(tmp_path):
+    from datetime import date
+    from worldmodel_data.connectors.markets import gie_recheck_due
+    marker = tmp_path / "past_years_checked.txt"
+    assert gie_recheck_due(marker, date(2026, 12, 15))  # never checked
+    marker.write_text("2026-12-01")
+    assert not gie_recheck_due(marker, date(2026, 12, 15))
+    assert gie_recheck_due(marker, date(2026, 12, 31))
+    marker.write_text("garbled")
+    assert gie_recheck_due(marker, date(2026, 12, 15))
+
+
+def test_reused_earlier_files_are_told_in_one_line(tmp_path, caplog):
+    import logging
+    root = tmp_path / "raw" / "gie_agsi"
+    old = root / "2026-12-14" / "20261214T040853Z"
+    old.mkdir(parents=True)
+    names = [f"agsi_DK_{y}.json" for y in range(2016, 2026)]
+    for n in names:
+        (old / n).write_text("[]")
+    here = root / "_incoming" / "20261215T070000Z"
+    here.mkdir(parents=True)
+    c = CONNECTORS["gie_agsi"]()
+    with caplog.at_level(logging.INFO, logger="worldmodel_data"):
+        assert all(c.earlier_copy(here, n) for n in names)
+        c._say_reused()
+    lines = [r.getMessage() for r in caplog.records if r.levelno >= logging.INFO and "gie_agsi" in r.getMessage()]
+    assert lines == ["gie_agsi: 10 files reused from 20261214T040853Z"]
