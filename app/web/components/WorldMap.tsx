@@ -2,7 +2,7 @@
 
 import { registerMap } from "@/lib/record";
 import { syncBuildings } from "@/lib/maplook";
-import { hexbin, type Hex } from "@/lib/hexbin";
+import { hexbin, scaleHexes, type Hex } from "@/lib/hexbin";
 import { layerData as speedLayerData, layerDone as speedLayerDone, layerDropped as speedLayerDropped, layerStart as speedLayerStart } from "@/lib/speed";
 import { EST_TAG, estimateHatchImage } from "@/lib/estimates";
 import * as maplibregl from "maplibre-gl";
@@ -1477,15 +1477,16 @@ export default function WorldMap({
       byFigure ? { prop: size.prop, how: size.total, decimals: size.decimals } : undefined);
     const many = Math.max(inView, Number((data as { total?: number }).total ?? 0)); // a big layer sends only the biggest in view
     if (mode === "auto" && many <= from) { dropHexes(m, id); hexNote(id, null); return; }
-    const min = byFigure && size.total !== "sum" ? hexes.reduce((lo, h) => Math.min(lo, h.properties.n), Infinity) : 0;
-    putHexes(m, id, hexes, max, LAYER_STYLE[id].swatch(), Number.isFinite(min) ? min : 0);
+    const { unit } = scaleHexes(hexes, { fromMin: !!byFigure && size.total !== "sum", decimals: byFigure ? size.decimals : 0 });
+    putHexes(m, id, hexes);
     const label = MAP_LAYERS.find((l) => l.id === id)?.label ?? id;
     const part = (data as { capped?: boolean }).capped ? ` (the ${inView.toLocaleString()} biggest of ${many.toLocaleString()})` : "";
+    const unitWords = [unit, byFigure ? size.unit : ""].filter(Boolean).join(" of ");
     const what = byFigure
-      ? `${size.total === "sum" ? "each hexagon shows the total" : size.total === "max" ? "each hexagon shows the biggest" : "each hexagon shows the average"} ${size.label.toLowerCase()}${size.unit ? ` (${size.unit})` : ""}`
+      ? `${size.total === "sum" ? "each hexagon shows the total" : size.total === "max" ? "each hexagon shows the biggest" : "each hexagon shows the average"} ${size.label.toLowerCase()}${unitWords ? `, in ${unitWords}` : ""}`
         + (withValue < inView ? `, from the ${withValue.toLocaleString()} with a figure` : "")
-      : "each hexagon shows how many";
-    hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, in ${hexes.length.toLocaleString()} hexagons; ${what} (darker = more)${mode === "auto"
+      : `each hexagon shows how many${unit ? `, in ${unit}` : ""}`;
+    hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, in ${hexes.length.toLocaleString()} hexagons; ${what} (darker red = more)${mode === "auto"
       ? `, as there are over ${from.toLocaleString()}: zoom in for dots` : ""}. Change it in Layers`);
   };
   useEffect(() => {
@@ -2203,14 +2204,12 @@ function dropHexes(m: maplibregl.Map, id: string) {
     hidden.delete(lid);
   }
 }
-// Darker = more: by how much of the biggest (a count or a total), or where it sits from the smallest to the biggest
-// (the biggest or average magnitude, height...).
-function hexShade(min: number, max: number): ExpressionSpecification {
-  const span = Math.max(max - min, 1e-9);
-  return ["interpolate", ["linear"], ["sqrt", ["max", 0, ["/", ["-", ["get", "n"], min], min !== 0 ? span : Math.max(max, 1e-9)]]], 0, 0.15, 1, 0.85] as ExpressionSpecification;
-}
+// Hexagons from pale yellow (least) to deep red (most), by t from lib/hexbin scaleHexes; light labels on the dark ones.
+const HEX_RAMP = ["#fff1b8", "#fdcc6b", "#f78f3a", "#de4c25", "#a91d1d", "#650d14"];
+const hexFill = (): ExpressionSpecification => ["interpolate", ["linear"], ["coalesce", ["get", "t"], 0],
+  ...HEX_RAMP.flatMap((c, i) => [i / (HEX_RAMP.length - 1), c])] as unknown as ExpressionSpecification;
 
-function putHexes(m: maplibregl.Map, id: string, hexes: Hex[], max: number, colour: string, min = 0) {
+function putHexes(m: maplibregl.Map, id: string, hexes: Hex[]) {
   const hid = `hx-${id}`;
   const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: hexes };
   const src = m.getSource(hid) as GeoJSONSource | undefined;
@@ -2218,12 +2217,11 @@ function putHexes(m: maplibregl.Map, id: string, hexes: Hex[], max: number, colo
   else {
     m.addSource(hid, { type: "geojson", data: fc });
     m.addLayer({ id: hid, type: "fill", source: hid, paint: {
-      "fill-color": colour, "fill-outline-color": cssVar("--surface"),
-      "fill-opacity": hexShade(min, max) } }, "hover");
-    m.addLayer({ id: `${hid}-n`, type: "symbol", source: hid, layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": 10, "text-allow-overlap": false },
-      paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1.2 } }, "hover");
+      "fill-color": hexFill(), "fill-outline-color": "#ffffff", "fill-opacity": 0.82 } }, "hover");
+    m.addLayer({ id: `${hid}-n`, type: "symbol", source: hid, layout: { "text-field": ["get", "label"], "text-font": LABEL_FONT, "text-size": 11, "text-allow-overlap": false },
+      paint: { "text-color": ["case", [">", ["coalesce", ["get", "t"], 0], 0.62], "#ffffff", "#2b1a10"],
+        "text-halo-color": ["case", [">", ["coalesce", ["get", "t"], 0], 0.62], "rgba(60,10,10,0.6)", "rgba(255,255,255,0.7)"], "text-halo-width": 1 } }, "hover");
   }
-  m.setPaintProperty(hid, "fill-opacity", hexShade(min, max));
   const lid = `ov-${id}`;
   let hidden = hexHidden.get(m);
   if (!hidden) { hidden = new Map(); hexHidden.set(m, hidden); }

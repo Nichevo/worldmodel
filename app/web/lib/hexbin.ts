@@ -20,7 +20,7 @@ function unproject(x: number, y: number, z: number): [number, number] {
   return [lon, (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))];
 }
 
-export type Hex = GeoJSON.Feature<GeoJSON.Polygon, { n: number; count: number; label: string }>;
+export type Hex = GeoJSON.Feature<GeoJSON.Polygon, { n: number; count: number; label: string; t?: number }>;
 
 // What a hexagon shows: how many dots (the default), or their figure added up, the biggest or the average
 // (a city's people, a plant's MW, a quake's magnitude). n is what it is shaded by; label what it says.
@@ -99,4 +99,33 @@ export function hexbin(features: GeoJSON.Feature[], z: number, box?: [number, nu
     hexes.push({ type: "Feature", properties: { n, count, label }, geometry: { type: "Polygon", coordinates: [ring] } });
   }
   return { hexes, max, inView, withValue };
+}
+
+// One unit for every hexagon in view (millions, thousands...), named once in the map key instead of an "M" on
+// each hexagon, and short labels: whole numbers from 10 up, one decimal below. t (0-1) is how dark it is drawn:
+// by how much of the biggest (counts and totals) or from the smallest to the biggest (biggest / average figures).
+export const HEX_UNITS: [number, string][] = [[1e12, "trillions"], [1e9, "billions"], [1e6, "millions"], [1e3, "thousands"]];
+export function scaleHexes(hexes: Hex[], o: { fromMin?: boolean; decimals?: number } = {}): { unit: string } {
+  const vals = hexes.map((h) => h.properties.n);
+  if (!vals.length) return { unit: "" };
+  const max = Math.max(...vals), min = Math.min(...vals);
+  // the unit that keeps the biggest under a thousand, as long as most hexagons are still 0.1 or more of it
+  const sorted = [...vals].sort((a, b) => a - b);
+  const mid = sorted[Math.floor(sorted.length / 2)];
+  let div = 1, unit = "";
+  for (const [d, w] of HEX_UNITS) {
+    if (max >= d && mid >= d / 10) { div = d; unit = w; break; }
+  }
+  const lo = o.fromMin ? min : 0;
+  const span = Math.max(max - lo, 1e-9);
+  for (const h of hexes) {
+    const v = h.properties.n / div;
+    const a = Math.abs(v);
+    h.properties.label = a >= 10 ? Math.round(v).toLocaleString("en")
+      : div > 1 ? (Math.round(v * 10) / 10).toString()
+      : v.toFixed(Math.min(o.decimals ?? 0, 2));
+    if (div > 1 && h.properties.label === "0") h.properties.label = "<0.1";
+    h.properties.t = Math.sqrt(Math.max(0, (h.properties.n - lo) / span));
+  }
+  return { unit };
 }
