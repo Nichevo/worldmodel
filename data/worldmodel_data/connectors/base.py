@@ -175,6 +175,7 @@ class Connector(ABC):
         self._cache: HttpCache | None = None
         self.downloaded_bytes = 0  # over the network, this run; for the refresh log
         self.fetched_urls: list[str] = []  # addresses that answered, for the weekly address check
+        self._reused: list[str] = []  # earlier_copy() folders used this run, told in one line by _say_reused()
         # How a long wait is going, in a few words ("3 of 8 requests collected"): refresh shows it on Data
         # status while the source is fetched alongside the others. Set by refresh; does nothing otherwise.
         self.note: Callable[[str], None] = lambda text: None
@@ -254,8 +255,20 @@ class Connector(ABC):
         if not found:
             return None
         best = max(found, key=lambda p: (p.parent.name, p.parent.parent.name))
-        log.info("%s: %s missing from this vintage; using the copy from %s", self.source_id, name, best.parent.name)
+        log.debug("%s: %s missing from this vintage; using the copy from %s", self.source_id, name, best.parent.name)
+        self._reused.append(best.parent.name)
         return best
+
+    def _say_reused(self) -> None:
+        """One console line for all the files earlier_copy() took from stored vintages this run,
+        instead of one line per file (a source with many yearly files would fill the screen)."""
+        if not self._reused:
+            return
+        folders = sorted(set(self._reused))
+        where = folders[0] if len(folders) == 1 else f"{len(folders)} earlier downloads, newest {folders[-1]}"
+        n = len(self._reused)
+        log.info("%s: %d file%s reused from %s", self.source_id, n, "" if n == 1 else "s", where)
+        self._reused = []
 
     @classmethod
     def more_due(cls, raw_dir: Path) -> bool:
@@ -292,7 +305,10 @@ class Connector(ABC):
             else:
                 release = release or self.default_release(fetched_at)
                 self._cache = HttpCache(store.paths.raw / self.source_id / "http_cache.json", store.paths.home)
-                origin = self.download(staging, release)
+                try:
+                    origin = self.download(staging, release)
+                finally:
+                    self._say_reused()
                 if self.fetched_urls:
                     from worldmodel_data import addresses
                     addresses.remember(store.paths.home, self.source_id, self.fetched_urls)
@@ -365,7 +381,10 @@ class Connector(ABC):
             (out_dir / name).unlink(missing_ok=True)
         con = duckdb.connect()
         try:
-            query = self.stage(con, raw_dir, release, vintage)
+            try:
+                query = self.stage(con, raw_dir, release, vintage)
+            finally:
+                self._say_reused()
             cols = ", ".join(f"CAST({c} AS {t}) AS {c}" for c, t in STAGED_COLUMNS.items())
             con.execute(f"CREATE TABLE staged AS SELECT {cols} FROM ({query}) WHERE value IS NOT NULL")
             self._carry_series(store, manifest, con)
