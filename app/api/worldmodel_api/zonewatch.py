@@ -344,7 +344,12 @@ def root() -> Path:
 
 
 def zone_dir(z: dict) -> Path:
-    """One folder per zone, named after it (with its id, so a renamed zone keeps its folder)."""
+    """One folder per zone, named after it (with its id, so a renamed zone keeps its folder). A zone that
+    names its own folder ("dir", as the projects watch does) is kept there."""
+    if z.get("dir"):
+        d = Path(z["dir"])
+        d.mkdir(parents=True, exist_ok=True)
+        return d
     for p in root().glob(f"*-{z['id']}"):
         if p.is_dir():
             return p
@@ -885,7 +890,7 @@ def check_zone(z: dict, get: Get | None = None, post: Post | None = None, now: d
     mask = zone_mask(geom, b, size)
     px_ha = _px_ha(b, size)
     day_dir = zone_dir(z) / today.isoformat()
-    out: dict = {"zone": {k: z[k] for k in ("id", "name", "group", "bbox", "centre", "km2", "km")}, "day": today.isoformat(),
+    out: dict = {"zone": {k: z.get(k) for k in ("id", "name", "group", "bbox", "centre", "km2", "km")}, "day": today.isoformat(),
                  "checked": now.isoformat(timespec="seconds"), "since": last_pic, "grid": {"size": list(size), "m": round(math.sqrt(px_ha * 10_000), 1)},
                  "attribution": ATTRIBUTION, "files": {}}
 
@@ -942,7 +947,7 @@ def check_zone(z: dict, get: Get | None = None, post: Post | None = None, now: d
             out["shares_before"] = prev_sh
         usual, last_year = ([], None)
         if on["shares"] or on["patches"]:
-            usual, last_year = _usual(z, date.fromisoformat(sc["day"]), b, size, mask, get, post)
+            usual, last_year = _usual(z, date.fromisoformat(sc["day"]), b, size, mask, get, post, years=int(z.get("usual_years", 3)))
         if usual:
             out["usual"] = {k: [min(u[k] for u in usual if u.get(k) is not None), max(u[k] for u in usual if u.get(k) is not None)]
                             for k in ("green", "water", "bare") if any(u.get(k) is not None for u in usual)}

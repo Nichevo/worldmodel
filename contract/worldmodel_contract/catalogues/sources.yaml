@@ -4501,3 +4501,123 @@
     files: ["EPR-*.csv"]
     get: https://icr.ethz.ch/data/epr/core/
     what: "If the download fails: download the latest EPR core CSV (EPR-<year>.csv) and save it here."
+
+- id: gem_power
+  name: Global Integrated Power Tracker (every power plant unit with status, capacity, start year and owner)
+  short_name: GEM power plants
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-integrated-power-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Twice a year; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Integrated Power Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-integrated-power-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_power. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too: the tracker is taken out of it. Used for Projects being built (plants under construction)."
+
+- id: gem_chemicals
+  name: Global Chemicals Tracker (chemical plants with status, products, capacity and owner)
+  short_name: GEM chemical plants
+  publisher: Global Energy Monitor
+  url: https://globalenergymonitor.org/projects/global-chemicals-tracker/
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Yearly; saved by hand (GEM hands the spreadsheet out through a short form)
+  attribution: "Global Energy Monitor, Global Chemicals Tracker, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx"]
+    get: https://globalenergymonitor.org/projects/global-chemicals-tracker/download-data/
+    what: "Fill in GEM's download form, then save the tracker spreadsheet (.xlsx) here and run load.bat gem_chemicals. GEM's whole download (one zip of every tracker) saved in the gem_infrastructure folder works too. Used for Projects being built (chemical plants under construction)."
+
+- id: eia_860m
+  name: EIA-860M Monthly Generator Inventory (US generators planned, being built and just started)
+  short_name: EIA-860M
+  publisher: U.S. Energy Information Administration
+  url: https://www.eia.gov/electricity/data/eia860m/
+  licence: Public domain (US government)
+  licence_url: https://www.eia.gov/about/copyrights_reuse.php
+  commercial_use: true
+  cadence: Monthly, about four weeks after the month
+  attribution: "U.S. Energy Information Administration, Form EIA-860M."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+
+- id: uk_repd
+  name: Renewable Energy Planning Database (UK renewable projects from planning to operation)
+  short_name: UK REPD
+  publisher: Department for Energy Security and Net Zero
+  url: https://www.gov.uk/government/publications/renewable-energy-planning-database-monthly-extract
+  licence: Open Government Licence v3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  commercial_use: true
+  cadence: Quarterly
+  attribution: "Contains public sector information licensed under the Open Government Licence v3.0 (DESNZ, REPD)."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+
+- id: nz_infra_pipeline
+  name: National Infrastructure Pipeline (New Zealand projects being planned and built)
+  short_name: NZ infrastructure pipeline
+  publisher: Te Waihanga (New Zealand Infrastructure Commission)
+  url: https://tewaihanga.govt.nz/our-work/national-infrastructure-pipeline
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Quarterly; saved by hand from the Insights Platform
+  attribution: "Te Waihanga New Zealand Infrastructure Commission, National Infrastructure Pipeline, CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*.xlsx", "*.csv"]
+    get: https://tewaihanga.govt.nz/our-work/national-infrastructure-pipeline
+    what: "Open the pipeline on Te Waihanga's Insights Platform, download the project list as a spreadsheet (.xlsx or .csv), save it here and run load.bat nz_infra_pipeline. Projects in construction or delivery that have a place are added to Projects being built."
+
+- id: wikidata_projects
+  name: Things being built in Wikidata (towers, stadiums, bridges, dams, plants and more whose state is 'under construction')
+  short_name: Wikidata being built
+  publisher: Wikidata (Wikimedia Foundation)
+  url: https://query.wikidata.org/
+  licence: CC0 1.0
+  licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: true
+  cadence: One query a month
+  attribution: "Wikidata (CC0)."
+  status: active
+  default_rank: 4
+  standing: 3
+  definition: exploratory
+
+- id: osm_construction
+  name: Roads, rail, bridges, tunnels, big building sites and towers being built (OpenStreetMap)
+  short_name: OSM being built
+  publisher: OpenStreetMap contributors
+  url: https://wiki.openstreetmap.org/wiki/Key:construction
+  licence: ODbL 1.0
+  licence_url: https://www.openstreetmap.org/copyright
+  commercial_use: true
+  cadence: Read through Overpass in 10-degree squares like the power plant grounds (New Zealand, Australia, the UK and the US first); each square again after 90 days
+  attribution: "© OpenStreetMap contributors (ODbL)."
+  status: active
+  default_rank: 5
+  standing: 3
+  definition: exploratory

@@ -7,6 +7,7 @@ import { Fragment, useEffect, useState } from "react";
 import { api, TYPE_TEXT, type AIStatus, type Expiring, type MeasureType, type Settings, type Storage, type Upkeep } from "@/lib/api";
 import { useJob } from "@/components/Upkeep";
 import Timetables from "@/components/TimetablesCard";
+import ProjectsBoard from "@/components/ProjectsBoard";
 import { DEFAULT_SETTINGS, saveSettings, useSettings, useViewOnly } from "@/lib/settings";
 import { visionModels, type VisionModels } from "@/lib/spotting";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
@@ -1343,6 +1344,9 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       <NumberField k="spot_min_sure" label="Spotted by AI shows" value={s.spot_min_sure} min={0} max={1} step={0.05}
         note="What the model was at least this sure of (0 to 1). Lower shows more, with more mistakes; finds you mark right always show, finds you mark wrong never do."
         save={(v) => save({ spot_min_sure: v })} />
+      </Sec>
+      <Sec id="projects" title="Projects being built">
+        <ProjectsBoard s={s} save={save} />
       </Sec>
       <Sec id="sat-watches" title="Satellite watches">
       <p className="small ink-2" style={{ marginTop: 0 }}>

@@ -148,6 +148,8 @@ BUNDLED = {
     "gem_cement_plants": ("gem_infrastructure", re.compile(r"^Plant-level data - Global Cement.*\.xlsx$", re.IGNORECASE)),
     "gem_iron_mines": ("gem_infrastructure", re.compile(r"Iron Ore Mines Tracker.*\.xlsx$", re.IGNORECASE)),
     "gem_coal_mines": ("gem_infrastructure", re.compile(r"^Global[- ]Coal[- ]Mine[- ]Tracker(?!.*Supplement).*\.xlsx$", re.IGNORECASE)),
+    "gem_power": ("gem_infrastructure", re.compile(r"^Global[- ]Integrated[- ]Power.*\.xlsx$", re.IGNORECASE)),
+    "gem_chemicals": ("gem_infrastructure", re.compile(r"Global[- ]Chemicals[- ]Tracker.*\.xlsx$", re.IGNORECASE)),
 }
 
 

@@ -158,6 +158,12 @@ async def lifespan(_app: FastAPI):
         zonewatch.start(local.load_settings, rows)
     except Exception:  # noqa: BLE001 - the My zones tab says what is wrong
         pass
+    try:  # projects being built: picked a few at a time and checked monthly (Settings > Satellite > Projects being built)
+        from worldmodel_api import projectwatch
+
+        projectwatch.start(local.load_settings, rows)
+    except Exception:  # noqa: BLE001 - the Projects being built tab says what is wrong
+        pass
     try:  # Maxar Open Data: its catalogue read once a day for new releases (Settings > Satellite)
         from worldmodel_api import maxar
 

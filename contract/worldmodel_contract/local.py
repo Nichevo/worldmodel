@@ -389,6 +389,18 @@ SETTINGS: dict[str, object] = {
     "fields_fetch": True,                # refresh reads oil and gas fields (Sodir, NSTA, MBIE, Wikidata; GEM when saved) for the Big oil and gas fields layer and Sectors > Fields
     "plants_fetch": True,                # load reads GEM steel and cement plant trackers saved in var\\manual (map layers Steel plants, Cement plants)
     "industry_sites_fetch": True,        # refresh reads steel works, cement works and oil platform grounds from OpenStreetMap (Overpass) for outlines when zoomed in
+    # Projects being built (Satellite > Things I watch > Projects being built; contract projects.py)
+    "projects_on": True,                 # the projects watch runs while the app runs (off: no checks and nothing added; what is kept stays)
+    "projects_per_month": 40,            # new projects added a month once the slow start is over (0 stops adding)
+    "projects_paused": False,            # adding new projects paused; the ones watched keep being checked
+    "projects_kinds": {},                # kind -> false to leave that kind out (all kinds in by default)
+    "projects_rules": {},                # kind -> your own world size rule (key countries and NZ keep their ratio to it)
+    "projects_first": "NZL,AUS,GBR,USA", # countries taken first, in this order; then the rest of the world biggest first
+    "projects_every": "monthly",         # how often each project is checked: "monthly" or "weekly"
+    "projects_review_checks": 6,         # checks after a project looks finished before it is kept as history
+    "projects_warn_gb": 10.0,            # warn when the projects' kept pictures pass this many GB (0: never)
+    "projects_fetch": True,              # refresh reads the project lists (EIA-860M, UK REPD, Wikidata; GEM and Te Waihanga when saved)
+    "projects_osm_fetch": True,          # refresh reads roads, rail, bridges, tunnels, big sites and towers being built from OpenStreetMap (Overpass)
     # Then and now (Satellite page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)
@@ -570,7 +582,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -594,12 +606,14 @@ TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reli
          "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model"}
 URLS = {"ollama_url", "searxng_url"}
 IDS = {"profile_average", "start_board"}
-IDLISTS = {"history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_blocs"}  # comma-separated ids, order kept
+IDLISTS = {"projects_first", "history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_blocs"}  # comma-separated ids, order kept
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
 MONTHS = {"map_month"}  # "YYYY-MM" or ""
 LETTERS = {"map_open_layers"}  # map layer letters, each once
 LAYERSETS = {"map_layer_sets"}  # name -> layer letters, at most 30
 BOXES = {"sat_places"}  # name -> [west, south, east, north] in degrees, at most 20
+PROJECT_KINDS = {"projects_kinds"}  # kind -> true | false, at most 40
+PROJECT_RULES = {"projects_rules"}  # kind -> a size (0 or more), at most 40
 FADES = {"map_layer_opacity"}  # layer key (up to 20 characters) -> 0-1, at most 100
 PHRASES = {"news_watch_words"}  # comma-separated words or short phrases, lower case
 HEXLAYERS = {"map_hex_layers"}  # layer id -> "auto" | "on" | "off", at most 300
@@ -608,7 +622,7 @@ BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", 
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
 WIDTHS = {"page_widths"}  # page key -> "narrow" | "wide" | "whole", at most 300
 FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
-RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "inferred_asks_day": (0, 2000), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
+RANGES = {"projects_per_month": (0, 1000), "projects_review_checks": (1, 48), "projects_warn_gb": (0, 10_000), "disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "inferred_asks_day": (0, 2000), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "port_weather_ports": (0, 400), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
           "history_event_min_links": (5, 200), "historic_min_links": (1, 200), "map_history_year": (-3400, 2024),
@@ -799,6 +813,28 @@ def clean_settings(data: dict, base: dict | None = None) -> dict:
             if not isinstance(v, dict):
                 continue
             out[key] = {n: b for n, b in ((" ".join(str(name).split())[:40], _box(x)) for name, x in list(v.items())[:20]) if n and b}
+        elif key in PROJECT_KINDS or key in PROJECT_RULES:
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v or "{}")
+                except ValueError:
+                    continue
+            if not isinstance(v, dict):
+                continue
+            got: dict = {}
+            for k, x in list(v.items())[:40]:
+                if not re.fullmatch(r"[a-z_]{1,20}", str(k)):
+                    continue
+                if key in PROJECT_KINDS:
+                    got[str(k)] = bool(x)
+                    continue
+                try:
+                    f = float(x)
+                except (TypeError, ValueError):
+                    continue
+                if f == f and f >= 0:
+                    got[str(k)] = round(min(f, 1e9), 4)
+            out[key] = got
         elif key in FADES:
             if isinstance(v, str):
                 try:
