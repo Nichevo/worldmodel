@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { api, type NewsArticle, type NewsPreview, type WatchHit } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
+import { useRouter } from "next/navigation";
+import { eventHref, looksLikeEvent, openFromNews } from "@/lib/bigevents";
 
 // A news item on the map, opened large: the place, headline, picture, summary, related reports,
 // when and where it came from, and the other news kept about the same country in the map's
@@ -181,6 +183,7 @@ export default function NewsPanel({ hit, start, end, onClose }: {
               {a.url && <a className="news-open" href={a.url} target="_blank" rel="noreferrer">Open article ↗</a>}
               <Link className="link small" href={`/entity/${hit.entity_id}`}>{country}: country page</Link>
               <Link className="link small" href={`/discover?tab=news&entity=${hit.entity_id}`}>All news</Link>
+              {looksLikeEvent(a.headline) && <OpenAsEvent a={a} entity={hit.entity_id} />}
               <AskButton title={a.headline} entity={hit.entity_id} parts={() => [{
                 key: "news", kind: "page", label: "News item",
                 text: `${a.headline}\n${a.outlet ?? ""} ${a.date}${a.url ? ` ${a.url}` : ""}\n${summary || wikiSummary || ""}`,
@@ -213,5 +216,29 @@ export default function NewsPanel({ hit, start, end, onClose }: {
         </ol>
       </aside>
     </div>
+  );
+}
+
+// "Open as event" for a news item that reads like a quake, flood, cyclone, fire or eruption: finds the official
+// record within two days (or opens an event waiting for it) and goes to the event screen.
+function OpenAsEvent({ a, entity }: { a: NewsArticle; entity: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const go = () => {
+    setBusy(true);
+    setErr(null);
+    const ents = a.entities?.length ? a.entities : [entity];
+    openFromNews(a.key, { headline: a.headline, detail: a.detail, date: a.date, entities: ents })
+      .then((ev) => router.push(eventHref(ev.id)))
+      .catch((e) => { setErr(String(e.message || e)); setBusy(false); });
+  };
+  return (
+    <>
+      <button className="small" onClick={go} disabled={busy} title="Find the official record and open the event screen">
+        {busy ? "Opening…" : "Open as event"}
+      </button>
+      {err && <span className="error small">{err}</span>}
+    </>
   );
 }

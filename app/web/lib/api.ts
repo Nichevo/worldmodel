@@ -586,6 +586,17 @@ export type Settings = {
   zones_on: boolean; // My zones: drawn zones are checked from satellite pictures on their own timetables
   zones_full_km: number; // zones up to this wide get 10 m pictures
   zones_radar: boolean; // radar picture after three cloudy checks
+  bigevents_on: boolean; // Big events: big quakes and disasters open as events and are checked on a timetable
+  bigevents_quake_min: number; // quakes this big anywhere open as events
+  bigevents_quake_near_min: number; // smaller quakes open when near New Zealand or Australia
+  bigevents_near_km: number; // how near counts as near
+  bigevents_geonet_min: number; // GeoNet quakes this big open as events
+  bigevents_pager: string; // USGS PAGER alert that opens an event (green, yellow, orange, red)
+  bigevents_gdacs: string; // GDACS alert that opens an event (orange, red)
+  bigevents_backfill_days: number; // first start picks up events from this many days back
+  bigevents_keep_days: number; // events are checked for this many days, then closed (kept)
+  bigevents_pictures: boolean; // each check looks for satellite pictures before and after
+  bigevents_notify: boolean; // browser notice when a new event opens
   timetables_on: boolean; // the refresh task wakes hourly and runs only what is due
   timetables_hidden: boolean; // the hourly task runs without a window
   watch_forest_alerts: boolean; // forest loss alert and tree cover loss layers (Global Forest Watch tiles)

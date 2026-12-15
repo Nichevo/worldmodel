@@ -7,6 +7,7 @@ import Flag from "@/components/Flag";
 import { LastNightNote } from "@/components/LastNight";
 import WeekDigest from "@/components/WeekDigest";
 import WorthALook from "@/components/WorthALook";
+import BigEventsCard from "@/components/BigEventsCard";
 import AppExpects from "@/components/calls/AppExpects";
 import TroubleMoves from "@/components/outlook/TroubleMoves";
 import { BriefComingUp, BriefMostRead } from "@/components/outlook/OutlookParts";
@@ -115,6 +116,7 @@ export default function BriefingPage() {
       <LastNightNote />
       {weekView ? <WeekDigest /> : <>
       <SinceLastLooked ready={visit != null} days={visitOn ? undefined : (days ?? b.days)} />
+      <BigEventsCard />
       <WorthALook />
       <AppExpects />
       <TroubleMoves />

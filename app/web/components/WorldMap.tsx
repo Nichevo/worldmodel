@@ -752,7 +752,8 @@ export default function WorldMap({
           setInfo({ layer, title: String(p.name ?? layerName(layer)), lines: hoverLines(layerLabel(layer, p)).slice(1),
             links: DOT_DETAILS.has(layer) ? detailLinks(layer, p) : [],
             history: HISTORY_LAYERS.has(layer) ? { p, at } : undefined, // airports: a chart of their history
-            dot: DOT_DETAILS.has(layer) ? { at, name: typeof p.name === "string" ? p.name : undefined, built: p.year ?? p.commissioning_year } : undefined });
+            dot: DOT_DETAILS.has(layer) ? { at, name: typeof p.name === "string" ? p.name : undefined, built: p.year ?? p.commissioning_year,
+              when: typeof p.date === "string" ? p.date : undefined, size: typeof p.mag === "number" ? p.mag : undefined } : undefined });
           return;
         }
       }
@@ -2011,7 +2012,7 @@ export default function WorldMap({
                 {info.profile && <FlightProfile rows={info.profile.rows} from={info.profile.from} />}
                 {info.site && <SiteCard key={`site:${info.layer}:${info.site.at.lat}:${info.site.at.lng}`} layer={info.layer} at={info.site.at} name={info.site.name} />}
                 {info.history && <PlaceHistory layer={info.layer} p={info.history.p} at={info.history.at} />}
-                {info.dot && <DotCard key={`dot:${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} />}
+                {info.dot && <DotCard key={`dot:${info.layer}:${info.dot.at.lat}:${info.dot.at.lng}`} layer={info.layer} at={info.dot.at} name={info.dot.name} built={info.dot.built} when={info.dot.when} size={info.dot.size} />}
                 {info.planeNote && <PlaneNote key={`plane:${info.title}`} callsign={info.planeNote.callsign} dest={info.planeNote.dest} />}
                 {info.nextPort && <NextPortNote key={`next:${info.title}`} lat={info.nextPort.lat} lon={info.nextPort.lon} name={info.nextPort.name} shipId={info.nextPort.ship} />}
                 {info.split?.length ? (
@@ -2118,7 +2119,7 @@ type FeatureInfo = {
   chokepoint?: { id: string; name: string }; // a clicked chokepoint: its card
   airportCard?: { p: Record<string, unknown>; at: { lng: number; lat: number } }; // a clicked airport (Airports layer): its card
   site?: { at: { lng: number; lat: number }; name?: string }; // a big mine or field: its picture, output chart, shares and what is near (SiteCard)
-  dot?: { at: { lng: number; lat: number }; name?: string; built?: unknown }; // a clicked dot of a counted layer: its place in its country (DotCard)
+  dot?: { at: { lng: number; lat: number }; name?: string; built?: unknown; when?: string; size?: number }; // a clicked dot of a counted layer: its place in its country (DotCard)
   city?: string; // a clicked city dot: its short card (Settings: City dots open a short card)
   planeNote?: { callsign: string | null; dest: { lat: number; lon: number; name: string | null } | null }; // a clicked plane: lateness before, weather where it lands
   nextPort?: { lat: number; lon: number; name: string | null; ship: string }; // a clicked ship: the port it is heading to

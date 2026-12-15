@@ -210,7 +210,7 @@ const PLACE_NAMES: Record<string, string> = { major_cities: "Big cities", ports:
 
 // What is inside the event's area: people, places, crops and animals the app already holds, and
 // the commodities that makes it matter to.
-function InsideCard({ d }: { d: Inside }) {
+export function InsideCard({ d }: { d: Inside }) {
   const places = Object.entries(d.places).sort((a, b) => Object.keys(PLACE_NAMES).indexOf(a[0]) - Object.keys(PLACE_NAMES).indexOf(b[0]));
   const crops = (d.farming?.crops ?? []).filter((c) => (c.of_world ?? 0) >= 0.0005).slice(0, 5);
   const animals = (d.farming?.animals ?? []).filter((c) => (c.of_world ?? 0) >= 0.0005).slice(0, 4);

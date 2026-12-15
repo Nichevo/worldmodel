@@ -8,6 +8,7 @@ import EChart from "@/components/EChart";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import Search from "@/components/Search";
 import WorldMap from "@/components/WorldMap";
+import BigEventsTab from "@/components/BigEventsTab";
 import { MilestoneForm } from "@/components/Timeline";
 import { api, type Around, type EventKind, type EventRow, type Milestone } from "@/lib/api";
 import { aroundOption } from "@/lib/charts";
@@ -17,7 +18,7 @@ import { compact, formatValue, SOURCE_LABEL, localDay } from "@/lib/format";
 
 // Events across countries: a year at a glance, an indicator in the years around a
 // kind of event (World Cups, coups, disasters...) and your own milestones.
-type Tab = "year" | "around" | "mine";
+type Tab = "big" | "year" | "around" | "mine";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export default function EventsPage() {
@@ -43,11 +44,12 @@ function Events() {
           {" "}Conflict ratings month by month: <Link href="/crisiswatch">CrisisWatch map</Link>. Places no country owns: <Link href="/zones">Beyond borders</Link>.
         </p>
         <div className="tabs" role="tablist">
-          {([["year", "Year at a glance"], ["around", "Around an event"], ["mine", "Your milestones"]] as [Tab, string][]).map(([t, l]) => (
+          {([["big", "Big events"], ["year", "Year at a glance"], ["around", "Around an event"], ["mine", "Your milestones"]] as [Tab, string][]).map(([t, l]) => (
             <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>{l}</button>
           ))}
         </div>
       </div>
+      {tab === "big" && <BigEventsTab />}
       {tab === "year" && <YearView />}
       {tab === "around" && <AroundView event={params.get("event")} entity={params.get("entity")} />}
       {tab === "mine" && <MineView />}

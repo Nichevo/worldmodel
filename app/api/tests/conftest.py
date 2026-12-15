@@ -113,6 +113,9 @@ def _no_field_watch_loop():
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(fieldwatch, "start", lambda *a, **k: None)
+        from worldmodel_api import bigevents
+
+        mp.setattr(bigevents, "start", lambda *a, **k: None)
         mp.setattr(regionwatch, "start", lambda *a, **k: None)
         yield
 

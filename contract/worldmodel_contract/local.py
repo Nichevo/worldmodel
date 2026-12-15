@@ -363,6 +363,17 @@ SETTINGS: dict[str, object] = {
     "zones_on": True,                    # My zones: zones you draw are checked from satellite pictures on their own timetables
     "zones_full_km": 50,                 # zones up to this wide get pictures at 10 m; wider ones coarser
     "zones_radar": True,                 # a radar picture (through cloud) after three cloudy checks running
+    "bigevents_on": True,                # Big events: new quakes, cyclones, floods, fires and eruptions are gathered into an event screen and checked again (hourly for a day, 6-hourly to a week, daily to 30 days)
+    "bigevents_quake_min": 6.0,          # a quake anywhere this big or bigger opens an event on its own
+    "bigevents_quake_near_min": 5.0,     # ... or this big within bigevents_near_km of New Zealand or Australia
+    "bigevents_near_km": 1500,
+    "bigevents_geonet_min": 5.0,         # a GeoNet (New Zealand) quake this big opens an event
+    "bigevents_pager": "yellow",         # a USGS PAGER alert this bad or worse opens an event whatever the size (green, yellow, orange, red)
+    "bigevents_gdacs": "orange",         # a GDACS alert this bad or worse opens an event (orange or red)
+    "bigevents_backfill_days": 14,       # on the first start, events of this many days back are picked up and checked once
+    "bigevents_keep_days": 30,           # events are checked until this many days old, then closed (kept, never deleted)
+    "bigevents_pictures": True,          # each check looks for new satellite pictures and keeps a small copy of each new pair
+    "bigevents_notify": False,           # a pop-up from the browser when a new event opens while the app is open
     "watch_forest_alerts": True,         # forest loss alerts and yearly tree cover loss map layers (Global Forest Watch tiles)
     "renewables_fetch": True,            # refresh reads Global Renewables Watch: every solar farm and wind turbine seen from space (about 450 MB)
     "flaring_fetch": True,               # refresh reads the World Bank gas flaring tracker: every flare seen from space and gas flared by country (two Excel files)
@@ -557,7 +568,7 @@ CHOICES = {"profile_tab": ("overview", "everything"), "timeline_view": ("strip",
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
            "forecast_ranges": ("80+95", "80", "none"), "ai_search_engine": ("brave", "searxng", "off"),
-           "base_map": ("online", "local", "plain"),
+           "base_map": ("online", "local", "plain"), "bigevents_pager": ("green", "yellow", "orange", "red"), "bigevents_gdacs": ("orange", "red"),
            "map_key": ("card", "below"),
            "map_style_default": ("light", "deep", "signal"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
@@ -596,7 +607,7 @@ RANGES = {"disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_c
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
-          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "zones_full_km": (5, 300), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
+          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "zones_full_km": (5, 300), "bigevents_quake_min": (4, 9), "bigevents_quake_near_min": (3, 9), "bigevents_near_km": (100, 5000), "bigevents_geonet_min": (3, 9), "bigevents_backfill_days": (0, 60), "bigevents_keep_days": (3, 365), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20),
           "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20), "pressures_from": (1989, 2020),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),

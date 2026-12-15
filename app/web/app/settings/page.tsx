@@ -1371,6 +1371,36 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         note="Zones up to this wide keep 10 m pictures (a 50 km zone is about 1 MB a check). Wider zones keep coarser pictures so each check stays small." save={(v) => save({ zones_full_km: v })} />
       <Toggle k="zones_radar" label="Radar when cloudy" hint="After three cloudy checks in a row, a zone also keeps a Sentinel-1 radar picture, which sees through cloud. Off: cloudy checks keep nothing new."
         on={s.zones_radar} set={(v) => save({ zones_radar: v })} />
+      <Toggle k="bigevents_on" label="Big events" hint="Big quakes (USGS, GeoNet) and disasters (GDACS) open as events (Events > Big events) and are checked again hourly for a day, every 6 hours to a week and daily to the end, each check kept in var\\events. The first start also picks up the events of the last two weeks. Off: nothing opens on its own; you can still open an event from the news, the map or the list."
+        on={s.bigevents_on} set={(v) => save({ bigevents_on: v })} />
+      <NumberField k="bigevents_quake_min" label="Quakes anywhere from" unit="magnitude" value={s.bigevents_quake_min} min={4} max={9} step={0.1}
+        note="6 opens about two or three events a week worldwide." save={(v) => save({ bigevents_quake_min: v })} />
+      <NumberField k="bigevents_quake_near_min" label="Quakes near New Zealand or Australia from" unit="magnitude" value={s.bigevents_quake_near_min} min={3} max={9} step={0.1}
+        note="5 near Tonga, Fiji, Vanuatu, Papua New Guinea and Indonesia opens about one event a day; raise it to 5.5 for fewer." save={(v) => save({ bigevents_quake_near_min: v })} />
+      <NumberField k="bigevents_near_km" label="Near means within" unit="km" value={s.bigevents_near_km} min={100} max={5000} step={100}
+        save={(v) => save({ bigevents_near_km: v })} />
+      <NumberField k="bigevents_geonet_min" label="GeoNet quakes from" unit="magnitude" value={s.bigevents_geonet_min} min={3} max={9} step={0.1}
+        save={(v) => save({ bigevents_geonet_min: v })} />
+      <label className="small setting setting-inline">USGS loss alert that opens an event at any size{" "}
+        <select value={s.bigevents_pager} onChange={(e) => save({ bigevents_pager: e.target.value })} aria-label="USGS PAGER alert that opens an event">
+          <option value="green">Green and worse</option>
+          <option value="yellow">Yellow and worse</option>
+          <option value="orange">Orange and worse</option>
+          <option value="red">Red only</option>
+        </select></label>
+      <label className="small setting setting-inline">GDACS alert that opens an event{" "}
+        <select value={s.bigevents_gdacs} onChange={(e) => save({ bigevents_gdacs: e.target.value })} aria-label="GDACS alert that opens an event">
+          <option value="orange">Orange and red</option>
+          <option value="red">Red only</option>
+        </select></label>
+      <NumberField k="bigevents_keep_days" label="Check each event for" unit="days" value={s.bigevents_keep_days} min={3} max={365} step={1}
+        note="After this the event is closed but kept with all its checks; nothing is deleted." save={(v) => save({ bigevents_keep_days: v })} />
+      <NumberField k="bigevents_backfill_days" label="First start picks up" unit="days back" value={s.bigevents_backfill_days} min={0} max={60} step={1}
+        note="Only used once. Events older than a week are checked once and closed." save={(v) => save({ bigevents_backfill_days: v })} />
+      <Toggle k="bigevents_pictures" label="Satellite pictures for events" hint="Each check looks for new clear Sentinel-2 or radar pictures before and after, and keeps a small copy of each new pair (a few MB an event). Off: the event screen still shows pictures live, but none are kept."
+        on={s.bigevents_pictures} set={(v) => save({ bigevents_pictures: v })} />
+      <Toggle k="bigevents_notify" label="Browser notice for a new event" hint="While the app is open, the browser shows a notice when a new event opens (it asks for permission once). Off: new events show only on the Briefing card and the list."
+        on={s.bigevents_notify} set={(v) => save({ bigevents_notify: v })} />
       <NumberField k="worth_a_look_count" label="Worth a look on the Briefing" unit="finds" value={s.worth_a_look_count} min={0} max={20} step={1}
         note="The best few new finds from every watch, at most two from one watch. 0 switches the card off. How loud each watch is follows your checks (Satellite > Farming regions and checks)." save={(v) => save({ worth_a_look_count: v })} />
       <Toggle k="watch_regions" label="Region signals" hint="12 sample fields in each of 8 NZ farming regions and 4 overseas, read once a week from Sentinel-2 (Planetary Computer), rolled into one greener or browner than usual line per region and checked against rain and soil moisture (Open-Meteo, no key). The first reading takes several hours in the background. Off: nothing is read and the Regions tab is empty."
