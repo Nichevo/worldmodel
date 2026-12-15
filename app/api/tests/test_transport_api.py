@@ -462,3 +462,37 @@ def test_chokepoints_for_ship_coverage(client, monkeypatch):
     got = journeys.chokepoints(main.rows)
     assert got[0]["name"] == "Suez Canal" and got[0]["daily"] == 30.0 and got[0]["as_of"]  # the last 30 days, not the yearly figure
     journeys._index.pop("chokepoints", None)
+
+
+def test_ship_error_after_reports_is_not_a_key_problem():
+    class ConnectionClosedError(Exception):
+        pass
+
+    words = live._ship_error(ConnectionClosedError("no close frame received or sent"), 3, got=12000)
+    assert "after 12,000 reports" in words and "key" not in words and "3 s" in words
+
+
+def test_working_connection_is_opened_again_at_once(tmp_path, monkeypatch):
+    from worldmodel_api import live_ships
+    from worldmodel_api.shipstore import ShipStore
+
+    class ConnectionClosedError(Exception):
+        pass
+
+    ships = live.Ships(store=ShipStore(tmp_path / "ships"), settings=lambda: {})
+    monkeypatch.setattr(ships, "wanted", lambda: True)
+    monkeypatch.setattr(live_ships, "QUICK_RETRY", 0)
+    monkeypatch.setattr(live_ships, "GOOD_FOR", 0)
+    rounds = []
+
+    async def listen(key):
+        rounds.append(key)
+        if len(rounds) == 1:  # works for a while, then aisstream drops it
+            ships.conn_got_now = 500
+            raise ConnectionClosedError("no close frame received or sent")
+        raise OSError("blocked")  # the reopening fails: the slow way, with the reason on show
+
+    monkeypatch.setattr(ships, "_listen", listen)
+    ships._run("k")
+    assert len(rounds) == 2 and ships.drops == 1 and ships.fails == 1
+    assert "Could not reach" in ships.error and not ships.connected

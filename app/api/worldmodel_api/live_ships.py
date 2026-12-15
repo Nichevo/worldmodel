@@ -28,10 +28,12 @@ TABLE_KEEP = 30.0      # seconds the ships table's rows (every ship known, with 
 RETRY_AFTER = 30.0     # seconds before trying aisstream again after the listener stopped with an error
 RETRY_MOST = 10 * 60   # ... doubling after each failure in a row, up to this
 WORLD_RETRY = 15 * 60  # a whole-world snapshot cut short is tried again this much later
-PING_TIMEOUT = 90      # seconds to wait for aisstream's answer to a keepalive ping
+QUICK_RETRY = 3.0      # seconds before opening again a connection that was working (had brought reports for a while)
+GOOD_FOR = 60.0        # ... "a while": a connection that lasted this long with reports was working
 MAX_QUEUE = 20_000     # reports held while this side catches up (see _listen)
 INBOX_MOST = 100_000   # reports read but not yet taken in (see _digest); past this the oldest are let go
 STALE = 300            # seconds without a report before the connection is opened again
+STALE_BUSY = 90        # ... or this many, on a connection that had been bringing a report a second or more
 OPEN_TIMEOUT = 60      # aisstream can take 20 s or more to answer a new connection
 WORLD_LISTEN = 10 * 60  # how long each whole-world snapshot listens
 WORLD_FIRST_AFTER = 30 * 60  # the first whole-world snapshot this long after the app starts
@@ -70,6 +72,8 @@ class Ships:
         self.fails = 0               # failures in a row since aisstream last sent anything
         self.conn_at = 0.0           # when the current connection opened, and reports on it so far
         self.conn_got = 0
+        self.conn_got_now = 0        # reports on the connection open now (or that just closed)
+        self.drops = 0               # working connections aisstream dropped and that were opened again at once
         self.sweep_got = 0           # reports and new ships in the current whole-world snapshot
         self.sweep_new = 0
         self.sweep_at = 0.0
@@ -732,7 +736,7 @@ class Ships:
         return {**st, "collecting": self.collecting(), "area": label, "connected": self.connected, "error": self.error,
                 "keep_days": int(self.settings().get("ships_keep_days") or 30), "in_memory": len(self.ships),
                 "world_every_hours": self.world_every() / 3600, "world_note": self.world_note,
-                "waiting": len(self.inbox), "let_go": self.inbox_lost,
+                "waiting": len(self.inbox), "let_go": self.inbox_lost, "drops": self.drops,
                 "openwaters": {"on": self.ow_on(), "ships": self.ow_got, "requests": self.ow.asked if self._ow else 0,
                                "error": self.ow.error if self._ow else None, "note": self.ow_note,
                                "filled": len(self.filled()), "history_on": self.ow_history_on()}}
@@ -740,29 +744,51 @@ class Ships:
     # ------------------------------------------------------------------ whole-world snapshots
     # ------------------------------------------------------------------ the connection
     def _run(self, key: str) -> None:
-        try:
-            asyncio.run(self._listen(key))
-        except Exception as exc:  # noqa: BLE001 - shown on the map, not raised
-            self.fails += 1
-            refused = self.error if (self.error or "").startswith("aisstream.io refused") else None
-            why = refused or _ship_error(exc, self.retry_wait())
-            was_world = time.time() < self.world_until
-            if was_world:  # the snapshot failed: back to the area, try again in 15 minutes
-                self.world_until = 0.0
-                every = self.world_every()
-                if every:
-                    self.world_at = time.time() - max(0.0, every - WORLD_RETRY)
-                self.world_note = f"Whole-world snapshot cut short ({why.split(';')[0]}); trying again in {WORLD_RETRY // 60} minutes."
-            if was_world:
-                self.log_sweep("sweep", self.sweep_at, "cut short", self.sweep_got, self.sweep_new, why.split(";")[0])
-            if self.conn_at:
-                self.log_sweep("connection", self.conn_at, "dropped", self.conn_got, None, why.split(";")[0])
-                self.conn_at = 0.0
-            with self.lock:
-                self.error, self.failed_at, self.connected = why, time.time(), False
-            log.warning("aisstream stopped: %s (%s)", why, exc)
-        else:
-            self.connected = False
+        # aisstream drops a working connection every few minutes (closed with no close frame). When the
+        # connection had been working, open it again at once (QUICK_RETRY) in this same thread rather than
+        # waiting for the keeper's next round (30-60 s with no ships each time). A reconnect that fails,
+        # or a connection that never brought reports, goes the slow way below (wait, doubling).
+        while True:
+            opened, self.conn_got_now = time.time(), 0
+            try:
+                asyncio.run(self._listen(key))
+            except Exception as exc:  # noqa: BLE001 - shown on the map, not raised
+                if (self.conn_got_now and time.time() - opened >= GOOD_FOR and self.wanted()
+                        and not (self.error or "").startswith("aisstream.io refused")):
+                    why = _ship_error(exc, QUICK_RETRY, got=self.conn_got_now)
+                    if self.conn_at:
+                        self.log_sweep("connection", self.conn_at, "dropped", self.conn_got, None, why.split(";")[0])
+                        self.conn_at = 0.0
+                    self.drops += 1
+                    self.connected = False
+                    log.info("aisstream dropped after %d reports; opening again (%s)", self.conn_got_now, exc)
+                    time.sleep(QUICK_RETRY)
+                    continue
+                self._failed(exc)
+            else:
+                self.connected = False
+            return
+
+    def _failed(self, exc: Exception) -> None:
+        """The listener stopped and could not just open again: say why and wait (retry_wait) before the next try."""
+        self.fails += 1
+        refused = self.error if (self.error or "").startswith("aisstream.io refused") else None
+        why = refused or _ship_error(exc, self.retry_wait(), got=self.conn_got_now)
+        was_world = time.time() < self.world_until
+        if was_world:  # the snapshot failed: back to the area, try again in 15 minutes
+            self.world_until = 0.0
+            every = self.world_every()
+            if every:
+                self.world_at = time.time() - max(0.0, every - WORLD_RETRY)
+            self.world_note = f"Whole-world snapshot cut short ({why.split(';')[0]}); trying again in {WORLD_RETRY // 60} minutes."
+        if was_world:
+            self.log_sweep("sweep", self.sweep_at, "cut short", self.sweep_got, self.sweep_new, why.split(";")[0])
+        if self.conn_at:
+            self.log_sweep("connection", self.conn_at, "dropped", self.conn_got, None, why.split(";")[0])
+            self.conn_at = 0.0
+        with self.lock:
+            self.error, self.failed_at, self.connected = why, time.time(), False
+        log.warning("aisstream stopped: %s", why)
 
     async def _listen(self, key: str) -> None:
         try:
@@ -778,10 +804,12 @@ class Ships:
             self.resubscribe.clear()
             world, got = bx == SHIP_AREAS["world"][1] and self.area()[1] != bx, 0
             # The whole world sends hundreds of reports a second: a short queue (the default 16) stops the
-            # reading whenever this loop falls behind, so the server's pong waits behind unread reports and the
-            # keepalive gives up ("1011 keepalive ping timeout", every minute or two). A long queue and a
-            # longer pong wait ride out the bursts; a connection silent for STALE seconds is opened again.
-            async with websockets.connect(AISSTREAM, open_timeout=OPEN_TIMEOUT, ping_interval=30, ping_timeout=PING_TIMEOUT,
+            # reading whenever this loop falls behind, so a long queue rides out the bursts. No keepalive
+            # pings of our own: aisstream answers them late or not at all while it is busy sending, so
+            # they ended a working connection every five minutes or so ("1011 keepalive ping timeout",
+            # 2026-12). A connection is judged by its reports instead: silent for STALE seconds (STALE_BUSY
+            # if it had been busy), it is opened again.
+            async with websockets.connect(AISSTREAM, open_timeout=OPEN_TIMEOUT, ping_interval=None,
                                           max_size=2**22, max_queue=MAX_QUEUE) as ws:
                 await ws.send(json.dumps({"APIKey": key,
                                           "BoundingBoxes": [[[s, w], [n, e]] for w, s, e, n in bx],
@@ -789,7 +817,7 @@ class Ships:
                 self.connected = True
                 if not self.conn_at:
                     self.conn_at, self.conn_got = time.time(), 0
-                checked = heard = time.time()
+                checked = heard = began = time.time()
                 while not self.resubscribe.is_set():
                     if time.time() - checked > 30:  # settings changed (area, collecting on or off)?
                         checked = time.time()
@@ -798,11 +826,15 @@ class Ships:
                     try:
                         raw = await asyncio.wait_for(ws.recv(), timeout=5)
                     except asyncio.TimeoutError:
-                        if time.time() - heard > STALE:
-                            raise ConnectionError(f"no reports for {STALE // 60} minutes") from None
+                        now = time.time()
+                        busy = got >= 1000 and got / max(1.0, heard - began) >= 1.0
+                        quiet = STALE_BUSY if busy else STALE
+                        if now - heard > quiet:
+                            raise ConnectionError(f"no reports for {_wait_words(quiet)}") from None
                         continue
                     heard = time.time()
                     got += 1
+                    self.conn_got_now += 1
                     self.conn_got += 1
                     if world:
                         self.sweep_got += 1
@@ -1300,12 +1332,15 @@ def _wait_words(seconds: float) -> str:
     return f"{int(seconds)} s" if seconds < 90 else f"{round(seconds / 60)} minutes"
 
 
-def _ship_error(exc: Exception, wait: float = RETRY_AFTER) -> str:
-    """Why the aisstream listener stopped, in words."""
+def _ship_error(exc: Exception, wait: float = RETRY_AFTER, got: int = 0) -> str:
+    """Why the aisstream listener stopped, in words. `got`: reports the connection brought first (a
+    connection that worked and then closed was not refused for a bad key)."""
     name = exc.__class__.__name__
     text = str(exc)
     if "ConnectionClosed" in name and "keepalive" in text:
         return f"aisstream.io connection timed out ({text}); trying again in {_wait_words(wait)}."
+    if "ConnectionClosed" in name and got:
+        return f"aisstream.io dropped the connection after {got:,} reports ({text or name}); trying again in {_wait_words(wait)}."
     if "ConnectionClosed" in name:
         return f"aisstream.io closed the connection ({text or name}); trying again in {_wait_words(wait)}. A wrong or expired key is the usual cause."
     if "InvalidStatus" in name or "InvalidHandshake" in name or "Proxy" in name:
