@@ -214,6 +214,16 @@ def thennow_esri_taken(lon: float, lat: float, release: int | None = None, zoom:
         return {"taken": None, "source": None, "metres": None, "version": None, "error": f"Esri's picture dates could not be read ({type(exc).__name__})"}
 
 
+@api.get("/thennow/esri-taken-many")
+def thennow_esri_taken_many(lon: float, lat: float, releases: str, zoom: int = 17):
+    """When each of several Esri versions of this place was taken ({release: {taken, source, metres}})."""
+    rels = [int(r) for r in releases.split(",") if r.strip().isdigit()]
+    try:
+        return {"taken": {str(k): v for k, v in thennow.esri_taken_many(lon, lat, rels, max(10, min(zoom, 20))).items()}, "error": None}
+    except Exception as exc:  # noqa: BLE001 - the dots keep their publish dates
+        return {"taken": {}, "error": f"Esri's picture dates could not be read ({type(exc).__name__})"}
+
+
 @api.get("/thennow/latest")
 def thennow_latest(lon: float, lat: float, days: int = 120):
     """The newest Sentinel-2 pictures of this place (last few months), for Then and now's true "now"."""

@@ -57,3 +57,10 @@ def test_s2scene_tiles_only_for_scene_ids(monkeypatch):
     assert tiles._time("s2scene", "../etc")[0] == "-"
     assert tiles.fetch_upstream("s2scene", 14, 1, 1, "../etc")[0] == 404
     assert thennow.resolve("s2:S2B_MSIL2A_20261115T221559_R129_T60HVB_20261116T010510", 0, 0)[:2] == ("s2scene", "S2B_MSIL2A_20261115T221559_R129_T60HVB_20261116T010510")
+
+
+def test_esri_taken_many_keeps_each_versions_date(monkeypatch):
+    monkeypatch.setattr(thennow, "_taken", {})
+    monkeypatch.setattr(thennow, "esri_taken", lambda lon, lat, rel, zoom, get=None: {"taken": f"20{rel:02d}-01-01", "source": "x", "metres": 0.3, "version": None})
+    got = thennow.esri_taken_many(174.7, -36.8, [15, 20])
+    assert got[15]["taken"] == "2015-01-01" and got[20]["metres"] == 0.3
