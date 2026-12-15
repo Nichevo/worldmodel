@@ -1,6 +1,6 @@
 "use client";
 
-// Then and now: every picture of the place on one time line, a row per kind (LINZ aerial photos, Esri's
+// Then and now: every picture of the place on one time line, a row per kind (Maxar, LINZ and national aerial photos, Esri's
 // versions, Sentinel-2 by year, the newest Sentinel-2 pictures), each dot coloured by how much detail the
 // picture has. Click a dot to show it as Before or After; the arrows step through them in time. The last
 // few years get most of the width, since most pictures are recent.
@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Source } from "@/lib/thennow";
 
 const ROWS: { kind: Source["kind"]; label: string }[] = [
-  { kind: "event", label: "Round the event" }, { kind: "linz", label: "LINZ aerial" }, { kind: "wayback", label: "Esri" },
+  { kind: "event", label: "Round the event" }, { kind: "maxar", label: "Maxar" }, { kind: "linz", label: "LINZ aerial" },
+  { kind: "aerial", label: "National aerial" }, { kind: "wayback", label: "Esri" },
   { kind: "eox", label: "Sentinel-2 yearly" }, { kind: "s2", label: "Sentinel-2 newest" },
 ];
 // Detail (metres per pixel), sharpest first: dark to light, so a sharp picture stands out.

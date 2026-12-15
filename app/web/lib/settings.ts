@@ -232,6 +232,8 @@ export const DEFAULT_SETTINGS: Settings = {
   zones_on: true,
   zones_full_km: 50,
   zones_radar: true,
+  aerials_on: true,
+  maxar_on: true,
   bigevents_on: true,
   bigevents_quake_min: 6.0,
   bigevents_quake_near_min: 5.0,

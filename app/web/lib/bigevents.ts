@@ -35,7 +35,7 @@ export type Snapshot = {
   at: string; notes: string[]; official: Official; geonet?: { felt?: number; page?: string; mmi?: number | null };
   gdacs?: { alert?: string; severity?: string; page?: string; name?: string };
   news: NewsHit[]; ems?: { code: string; name: string; when: string; page: string }[]; pictures?: EventPicture[]; pair?: [string, string] | null;
-  saved_pics?: SavedPic[]; inside?: Inside; past?: Past | null; gdp?: { usd: number; year: number } | null; so_what: string[];
+  saved_pics?: SavedPic[]; maxar_pair?: [string, string] | null; inside?: Inside; past?: Past | null; gdp?: { usd: number; year: number } | null; so_what: string[];
   waiting: Waiting[]; links: { label: string; url: string }[]; changes: string[];
 };
 export type Size = { mag?: number | null; depth_km?: number | null; alert?: string | null; gdacs?: string | null; severity?: string | null; tsunami?: boolean };

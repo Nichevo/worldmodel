@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { ALERT_COLOUR, KIND_COLOUR, eventHref, newCount, rangeText, whenText } from "@/lib/bigevents";
+import { maxarList, type MaxarEvent } from "@/lib/watches";
 
 type Got = Awaited<ReturnType<typeof newCount>>;
 const SEEN_KEY = "worldmodel.bigevents.notified";
@@ -17,6 +18,13 @@ export default function BigEventsCard() {
   const [got, setGot] = useState<Got | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const on = s.bigevents_on !== false;
+  const [maxar, setMaxar] = useState<MaxarEvent[]>([]); // Maxar Open Data releases first seen in the last 30 days
+  useEffect(() => {
+    if (s.maxar_on === false) return;
+    let live = true;
+    maxarList().then((r) => live && setMaxar(r.rows.filter((m) => m.new))).catch(() => undefined);
+    return () => { live = false; };
+  }, [s.maxar_on]);
   useEffect(() => {
     if (!on) return;
     let live = true;
@@ -24,7 +32,7 @@ export default function BigEventsCard() {
     return () => { live = false; };
   }, [on]);
   useEffect(() => { if (got && s.bigevents_notify) notifyNew(got); }, [got, s.bigevents_notify]);
-  if (!on || (got && got.open === 0)) return null;
+  if ((!on || (got && got.open === 0)) && !maxar.length) return null;
   return (
     <section className="card" aria-label="Big events" style={{ marginBottom: 16 }}>
       <div className="title-row" style={{ marginBottom: 4 }}>
@@ -34,7 +42,7 @@ export default function BigEventsCard() {
         <Link href="/events?tab=big" className="small">All events</Link>
       </div>
       {err && <p className="small error">{err}</p>}
-      {!got && !err && <p className="muted small">Loading…</p>}
+      {on && !got && !err && <p className="muted small">Loading…</p>}
       {got && (
         <ul className="plain" style={{ margin: 0, padding: 0, listStyle: "none" }}>
           {got.events.map((e) => (
@@ -50,6 +58,14 @@ export default function BigEventsCard() {
           ))}
         </ul>
       )}
+      {maxar.length > 0 && (
+        <p className="small" style={{ margin: "6px 0 0" }}>
+          <b>New from Maxar</b> (very sharp disaster pictures, free):{" "}
+          {maxar.slice(0, 4).map((m, i) => (
+            <span key={m.id}>{i ? "; " : ""}{m.centre ? <Link href={`/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14`}>{m.title}</Link> : m.title}
+              {m.last ? <span className="muted"> ({m.first && m.first !== m.last ? `${m.first} to ` : ""}{m.last})</span> : null}</span>))}
+          {maxar.length > 4 ? ` and ${maxar.length - 4} more` : ""}.
+        </p>)}
     </section>
   );
 }

@@ -20,7 +20,7 @@ import {
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const COLOURS = ["#2563eb", "#d9480f", "#2b8a3e", "#862e9c", "#c2255c", "#0b7285", "#5c940d", "#495057"];
-const DEFAULT_CHECKS: ZoneChecks = { pictures: true, shares: true, patches: true, finds: true, linz: true, radar: true, ai: false };
+const DEFAULT_CHECKS: ZoneChecks = { pictures: true, shares: true, patches: true, finds: true, linz: true, maxar: true, radar: true, ai: false };
 const km2Of = (g: Drawn["geometry"]) => ringsOf(g).reduce((a, r) => a + areaKm2(r), 0);
 // What shows under and over the drawing map (kept in this browser): a photo to draw round, and map details.
 const BACKGROUNDS: [Settings["map_look"], string, string][] = [
@@ -179,7 +179,9 @@ function CheckReport({ zone, checks, day, setDay, marks, onMark, onCheck, onEdit
           {!!c.finds?.length && (<><h4>Found inside the zone</h4><ul className="small">{c.finds.map((x, i) => (
             <li key={i}>{x.confidence && <span className={`chip-conf ${confClass(x.confidence as "high")}`}>{CONF_LABEL[x.confidence as "high"] ?? x.confidence}</span>} {x.text}
               {x.when ? <span className="muted"> · {x.when}</span> : null}{x.open ? <> · <Link href={x.open}>open</Link></> : null}</li>))}</ul></>)}
-          {!!c.linz_new?.length && (<p className="small">New LINZ aerial survey covers it: {c.linz_new.map((s) => `${s.title} (${s.years})`).join("; ")}. <Link href={`/spotting?tab=thennow&lon=${zone.centre[0].toFixed(5)}&lat=${zone.centre[1].toFixed(5)}&z=15`}>See it in Then and now</Link>.</p>)}
+          {!!c.linz_new?.length && (<p className="small">New aerial photos cover it: {c.linz_new.map((s) => `${s.title} (${s.years})`).join("; ")}. <Link href={`/spotting?tab=thennow&lon=${zone.centre[0].toFixed(5)}&lat=${zone.centre[1].toFixed(5)}&z=15`}>See it in Then and now</Link>.</p>)}
+          {!!c.maxar_new?.length && (<><h4>Maxar sharp pictures over the zone</h4><ul className="small">{c.maxar_new.map((m) => (
+            <li key={m.id}>{m.when} · {m.sat}{m.event ? ` (${m.event})` : ""}{m.new ? <b> · new release</b> : null} · <Link href={`/spotting?tab=thennow&lon=${m.lon}&lat=${m.lat}&z=15&pick=${encodeURIComponent(m.id)}`}>see it in Then and now</Link></li>))}</ul></>)}
           {c.ai && (c.ai.words ? <p className="small"><b>Local AI note</b> ({c.ai.model}): {c.ai.words}</p> : c.ai.error ? <p className="small muted">Local AI note failed: {c.ai.error}</p> : null)}
           <p className="caption">{c.attribution}. Changes are possibilities to check, not facts: a ploughed field, a dry summer or a high tide can all look like change.</p>
         </>)}

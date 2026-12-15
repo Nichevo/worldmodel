@@ -438,6 +438,14 @@ def pictures(lon: float, lat: float, day: str, post=None, today: date | None = N
                     level, _ext, label, mz = GIBS_LAYERS[layer]
                     out.append({"id": f"gibs:{layer}:{dd}", "kind": "night" if "Night" in layer else "truecolour", "side": side, "when": str(dd),
                                 "label": f"{dd} · {label}", "maxzoom": mz, "ai": True, "attribution": "NASA EOSDIS GIBS"})
+        try:  # Maxar's very sharp pictures, where Maxar has released some for this place (from the app's index)
+            from worldmodel_contract import local
+
+            from worldmodel_api import maxar
+            if local.load_settings().get("maxar_on", True):
+                out += maxar.for_event(lon, lat, str(d0))
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"Maxar's pictures could not be looked up ({exc}).")
         out.sort(key=lambda p: (p["when"], p["kind"]))
         return {"lon": lon, "lat": lat, "day": str(d0), "pictures": out, "notes": notes}
     # an answer about days still to come is kept only a few hours
@@ -448,6 +456,11 @@ def tile_url(src: str, z: int, x: int, y: int) -> tuple[str, int]:
     """The upstream address of one picture tile, and the picture's max zoom; ValueError for
     anything that isn't one of the picture kinds above (no open passing-through)."""
     kind, _, rest = src.partition(":")
+    if kind == "maxar":
+        from worldmodel_contract.aerials import MAXAR_MAXZOOM, maxar_src_ok
+        if not maxar_src_ok(rest):
+            raise ValueError("bad picture id")
+        return "", MAXAR_MAXZOOM
     if kind in ("s2", "s1"):
         if not ITEM_RE.match(rest):
             raise ValueError("bad picture id")
@@ -471,6 +484,9 @@ def tile(src: str, z: int, x: int, y: int, get: Get | None = None) -> tuple[byte
     url, mz = tile_url(src, z, x, y)
     if z > mz:
         return None
+    if src.startswith("maxar:"):
+        from worldmodel_api import maxar
+        return maxar.tile(src.split(":", 1)[1], z, x, y)
     with _tile_lock:
         hit = _tile_mem.get(url)
     if hit and time.time() - hit[0] < 3600:
@@ -499,7 +515,7 @@ def pair(lon: float, lat: float, zoom: int, a: dict, b: dict, size: int = 512) -
     pics, km = [], 1.0
     for p in (a, b):
         _url, mz = tile_url(p["id"], 0, 0, 0)
-        got = spotting.picture(lon, lat, min(zoom, mz), size, set_id="satellite",
+        got = spotting.picture(lon, lat, max(12, min(zoom, mz)) if p["id"].startswith("maxar:") else min(zoom, mz), size, set_id="satellite",
                                fetch=lambda _s, z, x, y, _t, src=p["id"]: tile(src, z, x, y))
         if not got:
             raise RuntimeError(f"no picture could be had for {p.get('label', p['id'])}")

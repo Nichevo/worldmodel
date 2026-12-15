@@ -12,7 +12,7 @@ import { useSettings } from "@/lib/settings";
 import PictureStrip from "@/components/PictureStrip";
 import { changeStatus, type ChangeStatus, changeTiles } from "@/lib/spotting";
 import { askWhatChanged, type Dates, defaultPair, pairDownload, placeDates, type Source, sources, waybackVersions,
-  type WaybackVersion, latestPictures, esriTaken, esriTakenMany, type LatestS2, type EsriTaken } from "@/lib/thennow";
+  type WaybackVersion, latestPictures, esriTaken, esriTakenMany, type LatestS2, type EsriTaken, naipPictures, type NaipPic } from "@/lib/thennow";
 
 type Mode = "slider" | "side" | "flicker";
 type Size = "normal" | "tall";
@@ -25,7 +25,7 @@ const PLACES: [string, number, number, number][] = [
 
 function rasterStyle(s: Source | undefined): maplibregl.StyleSpecification {
   return {
-    version: 8, sources: s ? { pic: { type: "raster", tiles: [s.tiles], tileSize: 256, maxzoom: s.maxzoom, attribution: s.attribution } } : {},
+    version: 8, sources: s ? { pic: { type: "raster", tiles: [s.tiles], tileSize: 256, maxzoom: s.maxzoom, minzoom: s.minzoom ?? 0, attribution: s.attribution } } : {},
     layers: [{ id: "bg", type: "background", paint: { "background-color": "#20262c" } }, ...(s ? [{ id: "pic", type: "raster" as const, source: "pic" }] : [])],
   };
 }
@@ -36,13 +36,14 @@ export type Overlay = { id: string; tiles: string; source_layer: string; draw: "
 const DAMAGE: unknown[] = ["match", ["coalesce", ["get", "damage_gra"], ["get", "dmg_grade"], ["get", "grading"], ""],
   "Destroyed", "#7f0000", "Damaged", "#e03131", "Possibly damaged", "#f08c00", "No visible damage", "#2f9e44"];
 
-export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted, overlays, onAsk, places = true }: {
+export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted, overlays, onAsk, places = true, after: wantAfter }: {
   start?: { lon: number; lat: number; zoom: number }; onTimelapse: (bbox: number[], name: string) => void; model?: string | null;
   extra?: Source[]; // more pictures, shown first (an event's before and after)
   pair?: [string, string] | null; // the pair to start on, when on offer
   overlays?: Overlay[];
   onAsk?: (lon: number, lat: number, zoom: number, a: Source, b: Source) => void; // What changed? for the extra pictures
   places?: boolean; // the "Go to" places row
+  after?: string | null; // a picture to start on as After, when on offer here (e.g. a Maxar picture from a zone's report)
 }) {
   const s = useSettings();
   const wrap = useRef<HTMLDivElement>(null);
@@ -57,6 +58,8 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [latestNote, setLatestNote] = useState<string | null>(null);
   const [esriNow, setEsriNow] = useState<EsriTaken | null>(null);
   const [taken, setTaken] = useState<Record<string, EsriTaken>>({}); // when each Esri version on show was really taken
+  const [naip, setNaip] = useState<NaipPic[]>([]);
+  const [naipNote, setNaipNote] = useState<string | null>(null);
   const userPicked = useRef(false);
   const [showStrip, setShowStrip] = useState(true);
   useEffect(() => { try { setShowStrip(localStorage.getItem("thennow-strip") !== "off"); } catch { /* private mode */ } }, []);
@@ -74,7 +77,7 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [found, setFound] = useState<FoundPlace[] | null>(null);
   const [findNote, setFindNote] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
-  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback, latest, esriNow, taken)], [dates, wayback, extra, latest, esriNow, taken]);
+  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback, latest, esriNow, taken, naip)], [dates, wayback, extra, latest, esriNow, taken, naip]);
   const a = list.find((x) => x.id === pick?.[0]);
   const b = list.find((x) => x.id === pick?.[1]);
 
@@ -119,6 +122,10 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     latestPictures(centre.lon, centre.lat).then((r) => { setLatest(r.pictures); setLatestNote(r.error ?? (r.pictures.length ? null : "No Sentinel-2 picture in the last four months.")); })
       .catch(() => setLatestNote("The newest Sentinel-2 pictures could not be found."));
     setEsriNow(null); setTaken({});
+    // NAIP (lower 48 of the USA only): asked separately as Planetary Computer's search takes a moment
+    const usa = centre.lon > -125 && centre.lon < -66.9 && centre.lat > 24.4 && centre.lat < 49.4;
+    setNaip([]); setNaipNote(null);
+    if (usa && s.aerials_on !== false) naipPictures(centre.lon, centre.lat).then((r) => { setNaip(r.pictures); setNaipNote(r.error); }).catch(() => setNaipNote("NAIP's pictures could not be listed."));
     esriTaken(centre.lon, centre.lat, Math.max(13, centre.zoom)).then(setEsriNow).catch(() => undefined);
     if (centre.zoom >= 11) {
       setWbNote("Looking up Esri's older versions…");
@@ -136,6 +143,15 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     // the newest Sentinel-2 picture with little cloud is the true "now": shown in place of Esri's, unless you chose
     const fresh = latest.find((p) => p.cloud <= 20);
     if (fresh && !userPicked.current && !wanted && pick?.[1] === "esri:now") { setPick([pick[0], `s2:${fresh.id}`]); return; }
+    if (wantAfter && !userPicked.current && ids.has(wantAfter) && pick?.[1] !== wantAfter) {
+      // asked for a picture as After: the Before is the newest other picture taken before it (else the usual one)
+      const aft = list.find((x) => x.id === wantAfter)!;
+      const earlier = list.filter((x) => x.id !== wantAfter && x.kind !== "eox" && (x.date ?? `${x.year}`) < (aft.date ?? `${aft.year}`))
+        .sort((x, y) => (y.date ?? `${y.year}`).localeCompare(x.date ?? `${x.year}`));
+      const sameKind = earlier.find((x) => x.kind === aft.kind);
+      setPick([(sameKind ?? earlier[0])?.id ?? defaultPair(list, dates)[0], wantAfter]);
+      return;
+    }
     if (!pick || !ids.has(pick[0]) || !ids.has(pick[1])) setPick(wanted && ids.has(wanted[0]) && ids.has(wanted[1]) ? wanted : defaultPair(list, dates));
   }, [dates, list]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -160,7 +176,7 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
         if (m.getLayer("pic")) m.removeLayer("pic");
         if (m.getSource("pic")) m.removeSource("pic");
         if (src) {
-          m.addSource("pic", { type: "raster", tiles: [src.tiles], tileSize: 256, maxzoom: src.maxzoom, attribution: src.attribution });
+          m.addSource("pic", { type: "raster", tiles: [src.tiles], tileSize: 256, maxzoom: src.maxzoom, minzoom: src.minzoom ?? 0, attribution: src.attribution });
           m.addLayer({ id: "pic", type: "raster", source: "pic" });
         }
         if (change && a && b) {
@@ -261,7 +277,9 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     <select value={pick?.[i] ?? ""} onChange={(e) => { userPicked.current = true; const v = e.target.value; setPick((p) => (i === 0 ? [v, p?.[1] ?? ""] : [p?.[0] ?? "", v])); }}
       aria-label={i === 0 ? "Before" : "After"} style={{ maxWidth: 300 }}>
       {!!extra?.length && <optgroup label="Round the event">{list.filter((x) => x.kind === "event").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
+      {list.some((x) => x.kind === "maxar") && <optgroup label="Maxar Open Data, 30-50 cm (released for disasters)">{list.filter((x) => x.kind === "maxar").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {linzCount > 0 && <optgroup label="LINZ aerial photos (New Zealand)">{list.filter((x) => x.kind === "linz").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
+      {list.some((x) => x.kind === "aerial") && <optgroup label="National aerial photos">{list.filter((x) => x.kind === "aerial").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {list.some((x) => x.kind === "s2") && <optgroup label="Newest Sentinel-2 pictures, 10 m">{list.filter((x) => x.kind === "s2").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       <optgroup label="Esri World Imagery (looking only)">{list.filter((x) => x.kind === "esri" || x.kind === "wayback").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
       <optgroup label="Sentinel-2 cloudless by year, 10 m">{list.filter((x) => x.kind === "eox").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
@@ -309,7 +327,13 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
           {latest.length ? ` · newest Sentinel-2 ${latest[0].day}` : ""}{esriNow?.taken ? ` · Esri's current picture taken ${esriNow.taken}` : ""}
           {[takenText(a), takenText(b)].some(Boolean) ? " · more" : ""}</summary>
         {dates ? <>{linzCount ? `${linzCount} LINZ surveys (${[...new Set(dates.linz.map((x) => x.year_to))].filter(Boolean).slice(-1)[0]} to ${dates.linz[0].year_to})` : dates.nz ? "No LINZ surveys listed here" : "Outside New Zealand, so no LINZ photos"}
-          {wayback.length ? `, ${wayback.length} Esri versions where this spot changed` : ""}, {dates.eox.length} Sentinel-2 years.</> : null}
+          {wayback.length ? `, ${wayback.length} Esri versions where this spot changed` : ""}, {dates.eox.length} Sentinel-2 years
+          {list.some((x) => x.kind === "aerial") ? `, ${list.filter((x) => x.kind === "aerial").length} national aerial photos (${[...new Set((dates.aerials ?? []).map((a) => a.country))].concat(naip.length ? ["USA (NAIP)"] : []).join(", ")})` : ""}
+          {dates.maxar?.length ? `, ${dates.maxar.length} Maxar pictures` : ""}.
+          {(dates.aerials ?? []).filter((a) => a.note).slice(0, 1).map((a) => ` ${a.country}: ${a.note}.`)}
+          {dates.maxar_list?.state === "running" && " Reading Maxar's list of pictures for the first time (a minute or two)…"}
+          {dates.maxar_list?.error && ` ${dates.maxar_list.error}`}</> : null}
+        {naipNote && <> {naipNote}</>}
         {wbNote && <> {wbNote}</>}
         {latest.length ? "" : latestNote ? ` ${latestNote}` : ""}
         {[takenText(a), takenText(b)].filter(Boolean).map((t) => ` ${t}`).join("")}
@@ -336,6 +360,9 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
           Before: {a?.label.split(" · ")[0] ?? "…"}</span>
         <span style={{ position: "absolute", right: side ? 8 : 48, top: 8, zIndex: 4, background: "rgba(0,0,0,.6)", color: "#fff", padding: "2px 6px", borderRadius: 4, fontSize: 12 }}>
           After: {b?.label.split(" · ")[0] ?? "…"}</span>
+        {[a, b].some((x) => x?.minzoom && centre.zoom < x.minzoom) && (
+          <span style={{ position: "absolute", left: "50%", top: 40, transform: "translateX(-50%)", zIndex: 4, background: "rgba(0,0,0,.65)", color: "#fff", padding: "3px 8px", borderRadius: 4, fontSize: 12 }}>
+            Zoom in to see Maxar&apos;s picture (it covers only a few km)</span>)}
       </div>
       <div className="chips-row small" style={{ marginTop: 8 }}>
         <button disabled={!a || !b || s.ai_enabled === false || (a.kind === "event") !== (b.kind === "event")}
@@ -359,7 +386,9 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
       {!full && <p className="caption">Type a place in the search box and press Enter: the app&apos;s own list of cities is searched first, then OpenStreetMap
         (only the words you type are sent), which knows suburbs, small towns and streets; or type a latitude and longitude. Large makes the pictures as tall as the window;
         Full screen fills the screen with them (Esc to come back). Drag the map to move both pictures; drag the white handle to wipe between them. LINZ&apos;s photos go back to the 1930s in places
-        (black and white before the 1980s) and down to 5-7.5 cm in cities. Esri&apos;s pictures are shown straight from Esri for looking only: What changed? and
+        (black and white before the 1980s) and down to 5-7.5 cm in cities. Elsewhere the national aerial photos of the Netherlands, France, Switzerland,
+        Austria, Spain and the USA (NAIP every two or three years) are listed where they cover the place, and Maxar&apos;s very sharp pictures
+        released for big disasters (Maxar Open Data, checked daily for new releases) wherever Maxar has some. Esri&apos;s pictures are shown straight from Esri for looking only: What changed? and
         Save both pictures use the nearest LINZ survey (New Zealand) or Sentinel-2 year instead, and say so. Dates are the year of the survey or version;
         an Esri version can hold a picture taken earlier. The land change layer is Esri&apos;s 10 m land cover change between the two years (2017 to 2025 only).</p>}
     </div>

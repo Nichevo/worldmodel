@@ -748,7 +748,7 @@ function SpottingView() {
         <details className="sat-how small" style={{ maxWidth: 860 }}><summary>How this is made</summary><p className="ink-2" style={{ margin: "4px 0 0" }}>{INTRO[tab]}</p></details>)}
       {tab === "home" && <SatelliteHome door={params.get("door")} pick={params.get("pick")}
         onDoor={(d, p) => router.replace(`/spotting?tab=home&door=${d}${p ? `&pick=${encodeURIComponent(p)}` : ""}`, { scroll: false })} />}
-      {tab === "thennow" && <ThenNow start={at} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); go("timelapse"); }} />}
+      {tab === "thennow" && <ThenNow start={at} after={params.get("pick")} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); go("timelapse"); }} />}
       {tab === "timelapse" && <TimelapseView start={tlStart} />}
       {tab === "change" && <ChangeTab terms={terms} />}
       {tab === "water" && <WaterTab terms={terms} />}

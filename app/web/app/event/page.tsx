@@ -270,28 +270,39 @@ function ShakeKey() {
 
 function Pictures({ ev, snap }: { ev: BigEvent; snap: Snapshot }) {
   const extra = useMemo(() => pictureSources(snap.pictures ?? []), [snap.pictures]);
-  const pair = useMemo(() => (snap.pair ? [`event:${snap.pair[0]}`, `event:${snap.pair[1]}`] as [string, string] : null), [snap.pair]);
+  const [sharp, setSharp] = useState(false); // Maxar's before and after in place of Sentinel-2's
+  const pair = useMemo(() => {
+    const p = sharp && snap.maxar_pair ? snap.maxar_pair : snap.pair;
+    return p ? [`event:${p[0]}`, `event:${p[1]}`] as [string, string] : null;
+  }, [snap.pair, snap.maxar_pair, sharp]);
+  const maxarPics = (snap.pictures ?? []).filter((p) => p.kind === "maxar");
   const saved = snap.saved_pics ?? [];
   const pairs: { before?: typeof saved[number]; after?: typeof saved[number] }[] = [];
   for (const p of saved) {
-    const k = p.file.slice(0, 13);
-    let row = pairs.find((x) => (x.before ?? x.after)?.file.slice(0, 13) === k);
+    const k = p.file.split("-")[0];
+    let row = pairs.find((x) => (x.before ?? x.after)?.file.split("-")[0] === k);
     if (!row) { row = {}; pairs.push(row); }
     row[p.side] = p;
   }
-  const strip = (snap.pictures ?? []).filter((p) => p.kind === "sentinel-2" || p.kind === "sentinel-1");
+  const strip = (snap.pictures ?? []).filter((p) => p.kind === "sentinel-2" || p.kind === "sentinel-1" || p.kind === "maxar");
   if (ev.lon == null || ev.lat == null) return <div className="card"><p className="small muted" style={{ margin: 0 }}>No place yet.</p></div>;
   return (
     <>
       {!snap.pictures?.length && <div className="card"><p className="small muted" style={{ margin: 0 }}>No pictures listed yet (or pictures are off in Settings &gt; Big events).</p></div>}
       {!!snap.pictures?.length && (
-        <ThenNow key={`${ev.id}-${snap.at}`} start={{ lon: ev.lon, lat: ev.lat, zoom: ev.kind === "EQ" || ev.kind === "WF" ? 12 : 10 }} places={false}
+        <ThenNow key={`${ev.id}-${snap.at}-${sharp}`} start={{ lon: ev.lon, lat: ev.lat, zoom: sharp ? 15 : ev.kind === "EQ" || ev.kind === "WF" ? 12 : 10 }} places={false}
           extra={extra} pair={pair} onTimelapse={() => {}}
           onAsk={(lon, lat, zoom, a, b) => void askEventChange(lon, lat, zoom, a, b, `${ev.name}, ${ev.time ?? ""}`)} />)}
       {strip.length > 0 && (
         <div className="ev-strip" aria-label="Pictures available, before and after">
-          {strip.map((p) => <i key={p.id} title={p.label} className={`${p.kind === "sentinel-1" ? "radar" : "clear"} ${p.side}`} />)}
-          <span className="small muted">{strip.filter((p) => p.side === "before").length} before · {strip.filter((p) => p.side === "after").length} after (green clear, blue radar)</span>
+          {strip.map((p) => <i key={p.id} title={p.label} className={`${p.kind === "sentinel-1" ? "radar" : p.kind === "maxar" ? "sharp" : "clear"} ${p.side}`} />)}
+          <span className="small muted">{strip.filter((p) => p.side === "before").length} before · {strip.filter((p) => p.side === "after").length} after (green clear, blue radar{maxarPics.length ? ", purple Maxar 30-50 cm" : ""})</span>
+        </div>)}
+      {maxarPics.length > 0 && (
+        <div className="chips-row small" style={{ margin: "0 0 6px" }}>
+          <span><b>Maxar released {maxarPics.length} sharp picture{maxarPics.length > 1 ? "s" : ""}</b> of this place ({[...new Set(maxarPics.map((p) => p.when))].join(", ")}){maxarPics.some((p) => p.new) ? " · new" : ""}.</span>
+          {snap.maxar_pair ? <button className={sharp ? "on" : ""} aria-pressed={sharp} onClick={() => setSharp((v) => !v)}>{sharp ? "Back to Sentinel-2" : "Show Maxar's before and after"}</button>
+            : <span className="muted">Pick them under Before or After (Maxar has {maxarPics.some((p) => p.side === "after") ? "no picture before" : "no picture after yet"}).</span>}
         </div>)}
       {pairs.length > 0 && (
         <details className="small" style={{ marginTop: 6 }}>

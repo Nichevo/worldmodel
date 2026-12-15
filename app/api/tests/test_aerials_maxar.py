@@ -1,0 +1,244 @@
+"""Sharper pictures for Then and now: national aerial photos, NAIP and Maxar Open Data (index, matching places,
+cutting tiles from a GeoTIFF), and where they show up (Then and now, Big events, My zones), against stand-ins."""
+
+import io
+import math
+from datetime import date
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from worldmodel_api import aerials, maxar, thennow, tiles
+from worldmodel_contract import aerials as ca
+from worldmodel_contract import thennow as tn
+
+
+class Resp:
+    def __init__(self, status=200, body=None, text="", content=b"", kind="application/json"):
+        self.status_code, self._body, self.text, self.content = status, body, text, content
+        self.headers = {"content-type": kind}
+
+    def json(self):
+        return self._body
+
+
+@pytest.fixture()
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
+    aerials._years.update(layers={}, read=date.today().isoformat(), state="done")  # no background read
+    maxar._state.update(index=None, state="idle", error=None, tried=0.0)
+    yield tmp_path
+    aerials._years.update(layers=None, read=None, state="idle", tried=0.0)
+    maxar._state.update(index=None, state="idle", error=None, tried=0.0)
+
+
+def tile_of(lon, lat, z):
+    n = 2 ** z
+    return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+
+
+# ----------------------------------------------------------------------------- national aerial photos
+NL_CAPS = """<Capabilities><Contents>
+<Layer><ows:Identifier>Actueel_ortho25</ows:Identifier></Layer><Layer><ows:Identifier>2019_ortho25</ows:Identifier></Layer>
+<Layer><ows:Identifier>2023_orthoHR</ows:Identifier></Layer><Layer><ows:Identifier>2023_ortho25</ows:Identifier></Layer>
+</Contents></Capabilities>"""
+CH_CAPS = """<Layer><ows:Identifier>ch.swisstopo.swissimage-product</ows:Identifier><Dimension><ows:Identifier>Time</ows:Identifier>
+<Value>current</Value><Value>2021</Value><Value>2018</Value><Value>1998</Value></Dimension></Layer><Layer><ows:Identifier>other</ows:Identifier></Layer>"""
+ES_CAPS = "<Layer><Name>pnoa-historico</Name><Layer><Name>PNOA2004</Name></Layer><Layer><Name>OLISTAT_1997_1998</Name></Layer><Layer><Name>bad name 2001</Name></Layer></Layer>"
+
+
+def test_parse_caps():
+    nl = ca.parse_caps("nl", NL_CAPS)
+    assert [x.id for x in nl] == ["2023_orthoHR", "2023_ortho25", "2019_ortho25"]
+    assert nl[0].metres == 0.08 and nl[2].year == 2019
+    ch = ca.parse_caps("ch", CH_CAPS)
+    assert [x.id for x in ch] == ["2021", "2018", "1998"]
+    es = ca.parse_caps("es", ES_CAPS)
+    assert {x.id for x in es} == {"PNOA2004", "OLISTAT_1997_1998"}
+    assert next(x for x in es if x.id == "OLISTAT_1997_1998").label == "1997-1998"
+
+
+def test_available_and_upstream(home):
+    aerials._years["layers"] = {"nl": [vars(x) for x in ca.parse_caps("nl", NL_CAPS)], "es": [vars(x) for x in ca.parse_caps("es", ES_CAPS)]}
+    rows = aerials.available(4.9, 52.37)  # Amsterdam
+    ids = [r["id"] for r in rows]
+    assert ids[:2] == ["air:nl:Actueel_orthoHR", "air:nl:Actueel_ortho25"] and "air:nl:2019_ortho25" in ids
+    assert rows[0]["now"] and rows[0]["year"] == date.today().year
+    assert aerials.available(174.7, -36.8) == [] and aerials.available(4.9, 52.37, on=False) == []
+    # France: the yearly layers carry their tile matrix sets and stop at their own zoom
+    fr = {r["id"]: r for r in aerials.available(2.35, 48.85)}
+    assert fr["air:fr:ORTHOIMAGERY.ORTHOPHOTOS2010"]["maxzoom"] == 18 and fr["air:fr:ORTHOIMAGERY.ORTHOPHOTOS"]["maxzoom"] == 19
+    u = aerials.upstream("fr", "ORTHOIMAGERY.ORTHOPHOTOS2010", 16, 33190, 22545)
+    assert "TILEMATRIXSET=PM_6_18" in u and "LAYER=ORTHOIMAGERY.ORTHOPHOTOS2010" in u and "TILEROW=22545" in u and "FORMAT=image%2Fjpeg" in u
+    assert aerials.upstream("fr", "ORTHOIMAGERY.ORTHOPHOTOS2010", 19, 0, 0) is None  # past its zoom
+    assert aerials.upstream("fr", "ORTHOIMAGERY.ORTHOPHOTOS2010", 4, 0, 0) is None   # before its first zoom
+    assert aerials.upstream("nl", "2019_ortho25", 15, 16800, 10750).endswith("/2019_ortho25/EPSG:3857/15/16800/10750.jpeg")
+    assert aerials.upstream("nl", "not_listed", 15, 1, 1) is None and aerials.upstream("xx", "a", 1, 1, 1) is None
+    # Spain's older flights come from its WMS, in Web Mercator boxes
+    w = aerials.upstream("es", "PNOA2004", 10, 500, 390)
+    assert "pnoa-historico" in w and "LAYERS=PNOA2004" in w and "BBOX=" in w
+    assert "pnoa-ma" in aerials.upstream("es", "OI.OrthoimageCoverage", 10, 500, 390)
+
+
+def test_years_read_from_services(home, monkeypatch):
+    got = aerials._read_caps(get=lambda u: Resp(text=NL_CAPS if "pdok" in u else CH_CAPS if "geo.admin" in u else "", status=200 if "ign" not in u else 503))
+    assert [r["id"] for r in got["nl"]] == ["2023_orthoHR", "2023_ortho25", "2019_ortho25"] and "es" not in got and len(got["ch"]) == 3
+
+
+def test_tile_set_reads_aerials(home, monkeypatch):
+    seen = []
+
+    class H:
+        def get(self, url, **k):
+            seen.append(url)
+            return Resp(content=b"\xff\xd8jpeg", kind="image/jpeg")
+    monkeypatch.setattr(tiles, "_http", lambda: H())
+    assert tiles.tile("airphoto", 15, 16800, 10750, "nl:Actueel_ortho25") == (b"\xff\xd8jpeg", "image/jpeg")
+    assert "Actueel_ortho25" in seen[-1]
+    assert tiles.tile("airphoto", 15, 16800, 10750, "nl:../../etc") is None
+    assert tiles.tile("naip", 16, 1, 1, "tx_m_2609719_se_14_060_20201217") is not None and "item=tx_m_2609719" in seen[-1]
+    assert tiles.tile("naip", 19, 1, 1, "tx_m_2609719_se_14_060_20201217") is None  # past NAIP's zoom
+
+
+def test_naip_one_per_year(home):
+    feats = [{"id": "tx_m_1_20221005", "properties": {"datetime": "2022-10-05T00:00:00Z", "gsd": 0.6}},
+             {"id": "tx_m_2_20220901", "properties": {"datetime": "2022-09-01T00:00:00Z", "gsd": 0.6}},
+             {"id": "tx_m_3_20200601", "properties": {"datetime": "2020-06-01T00:00:00Z", "gsd": 0.6}},
+             {"id": "BAD ID", "properties": {"datetime": "2018-06-01T00:00:00Z"}}]
+    got = aerials.naip(-97.7, 30.3, post=lambda u, j: Resp(body={"features": feats}))
+    assert [g["id"] for g in got] == ["naip:tx_m_1_20221005", "naip:tx_m_3_20200601"]
+    assert aerials.naip(174.7, -36.8, post=lambda u, j: 1 / 0) == []  # outside the USA: not asked
+
+
+def test_resolve_for_ai(home):
+    t = thennow.resolve("air:nl:Actueel_ortho25", 4.9, 52.37)
+    assert t[0] == "airphoto" and t[1] == "nl:Actueel_ortho25" and "Netherlands" in t[2]
+    assert thennow.resolve("naip:tx_m_1_20221005", -97.7, 30.3)[:2] == ("naip", "tx_m_1_20221005")
+    with pytest.raises(ValueError):
+        thennow.resolve("air:nl:nope", 4.9, 52.37)
+    assert tn.ai_ok("air:x") and tn.ai_ok("maxar:x") and not tn.ai_ok("esri:now")
+
+
+# ----------------------------------------------------------------------------- Maxar Open Data
+ROOT = ca.MAXAR_ROOT
+
+
+def fake_maxar(events=("Quake-X-2025",)):
+    pages = {ROOT + "catalog.json": {"links": [{"rel": "child", "href": f"./{e}/collection.json"} for e in events]}}
+    for e in events:
+        pages[f"{ROOT}{e}/collection.json"] = {"id": e, "title": e.replace("-", " "), "description": "A big quake.",
+                                                "links": [{"rel": "child", "href": "./ard/acquisition_collections/1040010051B60600_collection.json"},
+                                                          {"rel": "child", "href": "./ard/acquisition_collections/10300100DE4D9300_collection.json"}]}
+        # before: two squares, boxes with the whole picture's first
+        pages[f"{ROOT}{e}/ard/acquisition_collections/10300100DE4D9300_collection.json"] = {
+            "id": "10300100DE4D9300", "extent": {"spatial": {"bbox": [[10.0, 10.0, 10.2, 10.1], [10.0, 10.0, 10.1, 10.1], [10.1, 10.0, 10.2, 10.1]]},
+                                                 "temporal": {"interval": [["2025-01-01 10:00:00Z", "2025-01-01 10:00:01Z"]]}},
+            "links": [{"rel": "item", "href": "../32/120/2025-01-01/10300100DE4D9300.json"}, {"rel": "item", "href": "../32/121/2025-01-01/10300100DE4D9300.json"}]}
+        # after: boxes missing, so each square's own file is read
+        pages[f"{ROOT}{e}/ard/acquisition_collections/1040010051B60600_collection.json"] = {
+            "id": "1040010051B60600", "extent": {"spatial": {"bbox": [[10.0, 10.0, 10.1, 10.1]]}, "temporal": {"interval": [["2025-03-02 10:00:00Z", None]]}},
+            "links": [{"rel": "item", "href": "../32/120/2025-03-02/1040010051B60600.json"}, {"rel": "item", "href": "../32/121/2025-03-02/1040010051B60600.json"}]}
+        for q, box in (("120", [10.0, 10.0, 10.1, 10.1]), ("121", [10.1, 10.0, 10.2, 10.1])):
+            pages[f"{ROOT}{e}/ard/32/{q}/2025-03-02/1040010051B60600.json"] = {"bbox": box, "assets": {"visual": {"href": "./1040010051B60600-visual.tif"}}}
+    return lambda url: Resp(body=pages[url]) if url in pages else Resp(404)
+
+
+def test_index_reads_events_and_marks_new(home):
+    get = fake_maxar()
+    idx = maxar.refresh(get, today=date(2026, 12, 1), saved={})
+    ev = idx["events"]["Quake-X-2025"]
+    assert ev["first_seen"] is None and idx["new"] == []  # the first read is not "new"
+    assert [p["id"] for p in ev["pictures"]] == ["10300100DE4D9300", "1040010051B60600"]
+    before, after = ev["pictures"]
+    assert before["squares"] == [["Quake-X-2025/ard/32/120/2025-01-01/10300100DE4D9300-visual.tif", [10.0, 10.0, 10.1, 10.1]],
+                                 ["Quake-X-2025/ard/32/121/2025-01-01/10300100DE4D9300-visual.tif", [10.1, 10.0, 10.2, 10.1]]]
+    assert after["squares"][1] == ["Quake-X-2025/ard/32/121/2025-03-02/1040010051B60600-visual.tif", [10.1, 10.0, 10.2, 10.1]]
+    assert before["sat"] == "WorldView-2" and after["sat"] == "WorldView-3" and ev["box"] == [10.0, 10.0, 10.2, 10.1]
+    # the next day a new event comes out: it is marked new, the old one is not read again
+    idx2 = maxar.refresh(fake_maxar(("Quake-X-2025", "Flood-Y-2026")), today=date(2026, 12, 2), saved=idx)
+    assert idx2["new"] == ["Flood-Y-2026"] and idx2["events"]["Flood-Y-2026"]["first_seen"] == "2026-12-02"
+    rows = maxar.events_list(idx2, today=date(2026, 12, 3))
+    assert rows[0]["id"] == "Flood-Y-2026" and rows[0]["new"] and not rows[1]["new"]
+
+
+def test_at_box_and_event(home):
+    idx = maxar.refresh(fake_maxar(), today=date(2026, 12, 1), saved={})
+    got = maxar.at(10.15, 10.05, idx=idx)
+    assert [g["id"] for g in got] == ["maxar:Quake-X-2025/10300100DE4D9300", "maxar:Quake-X-2025/1040010051B60600"]
+    assert maxar.at(50, 50, idx=idx) == []
+    pics = maxar.for_event(10.15, 10.05, "2025-02-01", idx=idx)
+    assert [(p["side"], p["kind"]) for p in pics] == [("before", "maxar"), ("after", "maxar")]
+    assert maxar.for_event(10.15, 10.05, "2020-01-01", idx=idx) == []  # years before: not this event's
+    assert maxar.in_box(10.05, 10.02, 10.06, 10.03, idx=idx)[0]["squares"] == 2
+
+
+def make_tif(path, lon, lat, colour=(200, 100, 50)):
+    """A small 0.5 m RGB GeoTIFF in UTM round a point, like one of Maxar's squares."""
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform
+
+    zone = int((lon + 180) // 6) + 1
+    crs = f"EPSG:{32600 + zone if lat >= 0 else 32700 + zone}"
+    xs, ys = transform("EPSG:4326", crs, [lon], [lat])
+    a = np.zeros((3, 400, 400), np.uint8)
+    for i, c in enumerate(colour):
+        a[i, 50:350, 50:350] = c   # a coloured square with an empty (0) border
+    with rasterio.open(path, "w", driver="GTiff", width=400, height=400, count=3, dtype="uint8", crs=crs,
+                       transform=from_origin(xs[0] - 100, ys[0] + 100, 0.5, 0.5)) as dst:
+        dst.write(a)
+
+
+def test_render_and_tile(home, tmp_path):
+    f = tmp_path / "sq.tif"
+    make_tif(f, 174.70, -36.74)
+    x, y = tile_of(174.70, -36.74, 19)
+    arr, failed = maxar.render([str(f)], 19, x, y)
+    assert failed == 0 and arr.shape == (256, 256, 4)
+    inside = arr[arr[..., 3] == 255]
+    assert len(inside) > 1000 and abs(int(inside[:, 0].mean()) - 200) < 5 and abs(int(inside[:, 2].mean()) - 50) < 5
+    assert maxar.render([str(f)], 19, x + 50, y)[0] is None  # far away: nothing
+    arr2, failed2 = maxar.render([str(tmp_path / "missing.tif")], 19, x, y)
+    assert arr2 is None and failed2 == 1
+    # through tile(): cut once, then read from the kept copy; nothing there is remembered as empty
+    idx = {"events": {"Ev-1": {"id": "Ev-1", "pictures": [{"id": "1040010051B60600", "when": "2025-03-02T00:00:00", "sat": "WorldView-3",
+                                                         "box": [174.69, -36.75, 174.71, -36.73], "squares": [["Ev-1/a.tif", [174.69, -36.75, 174.71, -36.73]]]}]}}}
+    calls = []
+
+    def read(paths, z, tx, ty):
+        calls.append(paths)
+        assert paths == ["/vsicurl/" + ROOT + "Ev-1/a.tif"]
+        return maxar.render([str(f)], z, tx, ty)
+    got = maxar.tile("Ev-1/1040010051B60600", 19, x, y, idx=idx, read=read)
+    assert got[1] == "image/png" and Image.open(io.BytesIO(got[0])).mode == "RGBA"
+    assert maxar.tile("Ev-1/1040010051B60600", 19, x, y, idx=idx, read=read)[0] == got[0] and len(calls) == 1
+    assert maxar.tile("Ev-1/1040010051B60600", 10, 0, 0, idx=idx, read=read) is None  # too far out
+    assert maxar.tile("../x/1040010051B60600", 19, x, y, idx=idx, read=read) is None
+    # a failed read is not remembered
+    bad = lambda paths, z, tx, ty: (None, 1)  # noqa: E731
+    assert maxar.tile("Ev-1/1040010051B60600", 18, x // 2, y // 2, idx=idx, read=bad) is None
+    assert not maxar._tile_path("Ev-1/1040010051B60600", 18, x // 2, y // 2).exists()
+
+
+def test_event_pictures_and_zone_report(home, monkeypatch):
+    from worldmodel_api import bigevents, disasters, zonewatch
+
+    idx = maxar.refresh(fake_maxar(), today=date(2026, 12, 1), saved={})
+    maxar._state.update(index={**idx, "checked": "2999-01-01T00:00:00+00:00"})
+    assert disasters.tile_url("maxar:Quake-X-2025/1040010051B60600", 0, 0, 0) == ("", 20)
+    with pytest.raises(ValueError):
+        disasters.tile_url("maxar:../../x", 0, 0, 0)
+    pics = maxar.for_event(10.15, 10.05, "2025-02-01")
+    b, a = bigevents.maxar_pair([{"side": "before", "kind": "sentinel-2", "id": "s2:x", "when": "2025-01-30"}, *pics])
+    assert b["id"].endswith("10300100DE4D9300") and a["id"].endswith("1040010051B60600")
+    assert bigevents.changes({"pictures": []}, {"pictures": pics})[0].startswith("Maxar released 2 sharp pictures")
+    # a zone over the place: every Maxar picture at the first check, then only new ones
+    z = {"id": "z1", "bbox": [10.05, 10.02, 10.15, 10.08], "centre": [10.1, 10.05]}
+    st: dict = {}
+    first = zonewatch._maxar_new(z, st)
+    assert len(first) == 2 and zonewatch._maxar_new(z, st) == []
+    # Then and now lists them with the rest
+    d = thennow.dates(10.15, 10.05)
+    assert [m["id"] for m in d["maxar"]] == [p["id"] for p in pics] and d["aerials"] == []

@@ -8,6 +8,7 @@ from fastapi import Body, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
 from worldmodel_api import spotting, thennow
+from worldmodel_contract import local
 from worldmodel_api.core import api, rows
 from worldmodel_api.routes.events import _BLANK_PNG
 
@@ -231,6 +232,19 @@ def thennow_latest(lon: float, lat: float, days: int = 120):
         return {"pictures": thennow.latest_s2(lon, lat, max(10, min(days, 400))), "error": None}
     except Exception as exc:  # noqa: BLE001 - shown beside the list
         return {"pictures": [], "error": f"The newest Sentinel-2 pictures could not be found ({type(exc).__name__}: {str(exc)[:120]})"}
+
+
+@api.get("/thennow/naip")
+def thennow_naip(lon: float, lat: float):
+    """The US Department of Agriculture's NAIP aerial photos of this place, one per year (Planetary Computer)."""
+    from worldmodel_api import aerials
+
+    if not local.load_settings().get("aerials_on", True):
+        return {"pictures": [], "error": None}
+    try:
+        return {"pictures": aerials.naip(lon, lat), "error": None}
+    except Exception as exc:  # noqa: BLE001 - shown beside the list
+        return {"pictures": [], "error": f"NAIP's pictures could not be listed ({type(exc).__name__}: {str(exc)[:120]})"}
 
 
 def _pair(lon: float, lat: float, zoom: int, a: str, b: str) -> dict:
