@@ -374,6 +374,7 @@ SETTINGS: dict[str, object] = {
     "bigevents_backfill_days": 14,       # on the first start, events of this many days back are picked up and checked once
     "bigevents_keep_days": 30,           # events are checked until this many days old, then closed (kept, never deleted)
     "bigevents_pictures": True,          # each check looks for new satellite pictures and keeps a small copy of each new pair
+    "bigevents_news_search": True,       # each event searches GDELT (65 languages) and Google News for its own news, every 6 hours for two weeks
     "bigevents_notify": False,           # a pop-up from the browser when a new event opens while the app is open
     "watch_forest_alerts": True,         # forest loss alerts and yearly tree cover loss map layers (Global Forest Watch tiles)
     "renewables_fetch": True,            # refresh reads Global Renewables Watch: every solar farm and wind turbine seen from space (about 450 MB)
