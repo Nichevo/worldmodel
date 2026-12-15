@@ -13,9 +13,11 @@ export type DrawMode = "box" | "shape" | "circle" | "pick" | null;
 export type Drawn = { geometry: ZoneGeometry; kind: ZoneKind; circle?: { lon: number; lat: number; km: number }; name?: string; source?: string };
 
 const SRC = "zone-draw";
-const LAYERS = ["zone-draw-fill", "zone-draw-line", "zone-draw-mid", "zone-draw-pts"];
+const LAYERS = ["zone-draw-fill", "zone-draw-halo", "zone-draw-line", "zone-draw-mid", "zone-draw-pts"];
 const MAX_HANDLES = 200;
-const BLUE = "#2563eb";
+// Bright yellow on a dark edge: stands out on aerial photos and on the plain map alike.
+const BLUE = "#ffd43b";
+const EDGE = "#1a1a1a";
 
 type F = GeoJSON.Feature<GeoJSON.Geometry, { role: string; i?: number }>;
 
@@ -49,18 +51,23 @@ export function useZoneDraw(map: maplibregl.Map | null, mode: DrawMode, setMode:
   useEffect(() => {
     if (!map) return;
     const ensure = () => {
-      if (!map.getStyle()) return;
+      if (!map.getStyle()?.layers) return;
       if (!map.getSource(SRC)) map.addSource(SRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      if (!map.getLayer("zone-draw-fill")) map.addLayer({ id: "zone-draw-fill", type: "fill", source: SRC, filter: ["==", ["get", "role"], "shape"], paint: { "fill-color": BLUE, "fill-opacity": 0.16 } });
+      if (!map.getLayer("zone-draw-fill")) map.addLayer({ id: "zone-draw-fill", type: "fill", source: SRC, filter: ["==", ["get", "role"], "shape"], paint: { "fill-color": BLUE, "fill-opacity": 0.18 } });
+      if (!map.getLayer("zone-draw-halo")) map.addLayer({ id: "zone-draw-halo", type: "line", source: SRC, filter: ["in", ["get", "role"], ["literal", ["shape", "line"]]], paint: { "line-color": EDGE, "line-width": 6, "line-opacity": 0.7 } });
       if (!map.getLayer("zone-draw-line")) map.addLayer({ id: "zone-draw-line", type: "line", source: SRC, filter: ["in", ["get", "role"], ["literal", ["shape", "line"]]], paint: { "line-color": BLUE, "line-width": 3 } });
-      if (!map.getLayer("zone-draw-mid")) map.addLayer({ id: "zone-draw-mid", type: "circle", source: SRC, filter: ["==", ["get", "role"], "mid"], paint: { "circle-radius": 4, "circle-color": "#fff", "circle-stroke-color": BLUE, "circle-stroke-width": 1.5, "circle-opacity": 0.85 } });
-      if (!map.getLayer("zone-draw-pts")) map.addLayer({ id: "zone-draw-pts", type: "circle", source: SRC, filter: ["==", ["get", "role"], "vertex"], paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-color": BLUE, "circle-stroke-width": 3 } });
+      if (!map.getLayer("zone-draw-mid")) map.addLayer({ id: "zone-draw-mid", type: "circle", source: SRC, filter: ["==", ["get", "role"], "mid"], paint: { "circle-radius": 4, "circle-color": "#fff", "circle-stroke-color": EDGE, "circle-stroke-width": 1.5, "circle-opacity": 0.9 } });
+      if (!map.getLayer("zone-draw-pts")) map.addLayer({ id: "zone-draw-pts", type: "circle", source: SRC, filter: ["==", ["get", "role"], "vertex"], paint: { "circle-radius": 6, "circle-color": BLUE, "circle-stroke-color": EDGE, "circle-stroke-width": 2.5 } });
+      // Keep the drawing on top: the map's own layers (a background picture, outlines) can be added after it.
+      const ids = (map.getStyle().layers ?? []).map((l) => l.id);
+      if (ids.slice(-LAYERS.length).join() !== LAYERS.join()) for (const l of LAYERS) if (map.getLayer(l)) map.moveLayer(l);
       draw();
     };
-    if (map.isStyleLoaded()) ensure();
-    map.on("styledata", ensure);
+    const safe = () => { try { ensure(); } catch { /* the style is between changes: the next styledata puts it back */ } };
+    safe();
+    map.on("styledata", safe);
     return () => {
-      map.off("styledata", ensure);
+      map.off("styledata", safe);
       try { for (const l of LAYERS) if (map.getLayer(l)) map.removeLayer(l); if (map.getSource(SRC)) map.removeSource(SRC); } catch { /* the map is gone */ }
     };
   }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
