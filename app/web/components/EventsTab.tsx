@@ -35,6 +35,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   const [unosat, setUnosat] = useState<Unosat[] | null>(null);
   const [inside, setInside] = useState<Inside | null>(null);
   const [maxar, setMaxar] = useState<MaxarEvent[]>([]);
+  const [missing, setMissing] = useState<string | null>(null); // the event the link asked for, not in the list
   const [form, setForm] = useState({ lon: start?.lon?.toFixed(4) ?? "", lat: start?.lat?.toFixed(4) ?? "", day: start?.day ?? "" });
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
       if (start?.event) {
         const hit = d.rows.find((r) => r.id === start.event);
         if (hit) pick(hit);
+        else setMissing(start.event);
       }
     }).catch((e) => setErr(errText(e)));
     maxarList().then((d) => setMaxar(d.rows)).catch(() => undefined);
@@ -188,7 +190,11 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
                 flood water shows black), and NASA&apos;s daily true colour (smoke, dust) and night lights (lights out after storms and wars; cloud hides them). What changed? sends
                 both pictures to your local AI, whose answer is a reading, not a damage count.</p>
             </>
-          ) : <div className="card"><p className="small muted">Pick an event, or give a place and a day, for pictures before and after.</p></div>}
+          ) : <div className="card">
+            {start?.event && !list && !err ? <p className="small muted">Opening event {start.event}: reading GDACS and Copernicus EMS (the first read can take a minute)…</p>
+              : missing ? <p className="small warn-text">Event {missing} is not in the last six months of GDACS and Copernicus EMS events{err ? "" : " the app could read"}.
+                  {list?.notes.length ? ` ${list.notes.join(" ")}` : ""} Pick one from the list, or give a place and a day.</p>
+              : <p className="small muted">Pick an event, or give a place and a day, for pictures before and after.</p>}</div>}
 
           {sel && (unosat?.length || maxarHits.length) ? (
             <div className="card">

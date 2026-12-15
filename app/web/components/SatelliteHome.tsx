@@ -31,6 +31,7 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
   const [naming, setNaming] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null); // the find picked on the map or in the list
   const map = useRef<maplibregl.Map | null>(null);
   const places = s.sat_places ?? {};
   const placeKey = JSON.stringify(places);
@@ -46,32 +47,47 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
   const choose = (d: SatDoor, p: string | null) => { setDoor(d); setPick(p); setGot(null); onDoor?.(d, p ?? ""); };
   const finds = got && got.door === door ? got.finds : [];
 
-  const marks: MapMark[] = useMemo(() => finds.filter((f) => f.lon != null && f.lat != null).map((f, i) => ({
-    key: f.id, lng: f.lon as number, lat: f.lat as number, color: COLOUR[f.watch] ?? "#495057", r: 9, opacity: f.confidence === "high" ? 1 : 0.75,
-    text: String(i + 1), label: `<b>${i + 1}. ${f.title.replace(/[<>&]/g, "")}</b>${f.age ? `<br/>${f.age}` : ""}`, href: f.open,
-  })), [finds]);
+  // One numbered dot per find, the same number as its card. The picked one is drawn bigger and the
+  // rest fainter; a click on a dot picks its card here rather than leaving the page.
+  const marks: MapMark[] = useMemo(() => finds.map((f, i) => ({ f, i })).filter(({ f }) => f.lon != null && f.lat != null).map(({ f, i }) => ({
+    key: f.id, lng: f.lon as number, lat: f.lat as number, color: COLOUR[f.watch] ?? "#495057", r: focus === f.id ? 13 : 9,
+    opacity: focus && focus !== f.id ? 0.45 : f.confidence === "high" ? 1 : 0.75,
+    text: String(i + 1), label: `<b>${i + 1}. ${f.title.replace(/[<>&]/g, "")}</b>${f.age ? `<br/>${f.age}` : ""}<br/><i>Click to show its card</i>`,
+  })), [finds, focus]);
+  const unmapped = finds.length - marks.length;
 
-  // Fit the map to the finds (or the place picked) each time the list changes.
-  useEffect(() => {
+  // Fit the map to all the finds (or the place picked). MapLibre's loaded() is false while tiles are
+  // still coming in, long after its "load" has fired, so the camera is moved straight away (it does
+  // not need the style) instead of waiting for a "load" that may never come again.
+  const fitAll = () => {
     const m = map.current;
     if (!m) return;
-    const fit = () => {
-      const box = pick?.startsWith("place:") ? places[pick.slice(6)] : null;
-      if (box) { m.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 30, duration: 0 }); return; }
-      if (!marks.length) return;
-      const lons = marks.map((k) => k.lng), lats = marks.map((k) => k.lat);
-      const b: [[number, number], [number, number]] = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
-      if (b[1][0] - b[0][0] < 0.5 && b[1][1] - b[0][1] < 0.5) m.jumpTo({ center: [lons[0], lats[0]], zoom: 8 });
-      else m.fitBounds(b, { padding: 40, maxZoom: 9, duration: 0 });
-    };
-    if (m.loaded()) fit(); else m.once("load", fit);
-  }, [marks, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+    const box = pick?.startsWith("place:") ? places[pick.slice(6)] : null;
+    if (box) { m.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 30, duration: 0 }); return; }
+    if (!marks.length) return;
+    const lons = marks.map((k) => k.lng), lats = marks.map((k) => k.lat);
+    const b: [[number, number], [number, number]] = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+    if (b[1][0] - b[0][0] < 0.5 && b[1][1] - b[0][1] < 0.5) m.jumpTo({ center: [lons[0], lats[0]], zoom: 8 });
+    else m.fitBounds(b, { padding: 40, maxZoom: 9, duration: 0 });
+  };
+  const fitKey = `${pick ?? ""}|${marks.map((k) => k.key).join(",")}`;
+  useEffect(() => { setFocus(null); fitAll(); }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Show one find: zoom to it on the map and bring its card into view.
+  const show = (f: SatFind, scroll: boolean) => {
+    setFocus(f.id);
+    const m = map.current;
+    if (m && f.lon != null && f.lat != null) m.flyTo({ center: [f.lon, f.lat], zoom: Math.max(m.getZoom(), 6), duration: 600 });
+    if (scroll) document.getElementById(`sat-find-${f.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
 
   const mark = (f: SatFind, v: "yes" | "no") => {
-    setDone((d) => ({ ...d, [f.id]: v === "yes" ? "Marked right" : "Marked wrong" }));
+    setDone((d) => ({ ...d, [f.id]: v === "yes"
+      ? "You said this is real. A watch whose finds are often real shows more of its less sure finds"
+      : "You said this is a false alarm. A watch often wrong shows only its surest finds from now on" }));
     setWatchMark((f.mark_kind || f.watch) as MarkKind, f.mark_id || f.id, v, { confidence: f.confidence, lon: f.lon, lat: f.lat, label: f.title }).catch(() => undefined);
   };
-  const later = (f: SatFind) => { setDone((d) => ({ ...d, [f.id]: "Put aside for a month" })); notNow(f.id, f.size).catch(() => undefined); };
+  const later = (f: SatFind) => { setDone((d) => ({ ...d, [f.id]: "Hidden for a month; it comes back sooner only if it grows. This does not count as right or wrong" })); notNow(f.id, f.size).catch(() => undefined); };
   const addPlace = (name: string) => {
     const m = map.current;
     const n = name.trim().slice(0, 40);
@@ -118,9 +134,17 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
         <p className="small" style={{ margin: "0 0 8px" }}><b>{got.commodity.name}</b>: <Link href={got.commodity.href}>production, trade and prices</Link></p>)}
       {err && <p className="small error">{err}</p>}
       <div className="sat-body">
-        <div className="map-box sat-map">
-          <WorldMap fill values={[]} unit="" decimals={0} diverging={false} marks={marks} boxes={boxes} onPick={() => {}} hideScale
-            onMap={(m) => { map.current = m; }} />
+        <div className="sat-map-col">
+          <div className="map-box sat-map">
+            <WorldMap fill values={[]} unit="" decimals={0} diverging={false} marks={marks} boxes={boxes} onPick={() => {}} hideScale
+              onMap={(m) => { map.current = m; }}
+              onMark={(key) => { const f = finds.find((x) => x.id === key); if (f) show(f, true); }} />
+          </div>
+          {marks.length > 0 && (
+            <div className="sat-map-note small">
+              <span>{marks.length === 1 ? "The numbered dot is the find" : `Each numbered dot is the find with that number`}{unmapped > 0 ? ` (${unmapped} without a place not shown)` : ""}. Click a dot or a number to match them up.</span>
+              <button className="link" onClick={() => { setFocus(null); fitAll(); }}>Show all finds</button>
+            </div>)}
         </div>
         <div className="sat-finds">
           {!got && !err && <p className="muted small">Looking at what the watches found…</p>}
@@ -128,9 +152,12 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
             <p className="muted small">Nothing here at the moment. Finds come from the watches (fields, farming regions, buildings and land, ships, slicks and events);
               {door === "near" ? " watch the map's view to add a place of your own." : " try another choice above."}</p>)}
           {finds.map((f, i) => (
-            <div key={f.id} className={`sat-find${done[f.id] ? " worth-done" : ""}`}>
+            <div key={f.id} id={`sat-find-${f.id}`} className={`sat-find${done[f.id] ? " worth-done" : ""}${focus === f.id ? " on" : ""}`}>
               <div className="worth-head">
-                <span className="sat-num" style={{ background: COLOUR[f.watch] ?? "#495057" }}>{i + 1}</span>
+                {f.lon != null && f.lat != null
+                  ? <button className="sat-num" style={{ background: COLOUR[f.watch] ?? "#495057" }} onClick={() => show(f, false)}
+                      title="Show this find on the map" aria-label={`Show find ${i + 1} on the map`}>{i + 1}</button>
+                  : <span className="sat-num" style={{ background: COLOUR[f.watch] ?? "#495057" }} title="This find has no single place on the map">{i + 1}</span>}
                 <b>{f.title}</b>
                 {f.confidence && <span className={`chip-conf ${confClass(f.confidence)}`}>{CONF_LABEL[f.confidence]}</span>}
               </div>
@@ -148,9 +175,13 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
                     { key: "sowhat", kind: "description" as const, label: "Near it and what it bears on", text: `${f.so_what.text} ${f.near.map((n) => `${n.name} (${n.layer}, ${n.km} km)`).join("; ")}` },
                     ...(f.check_words ? [{ key: "check", kind: "description" as const, label: "Against official figures", text: f.check_words }] : []),
                   ]} />
-                  <button onClick={() => mark(f, "yes")} title="Mark this find right: the watch gets louder if it is often right">✓ Looks right</button>
-                  <button onClick={() => mark(f, "no")} title="Mark this find wrong: a watch often wrong lets through only its surest finds">✗ Wrong</button>
-                  <button onClick={() => later(f)} title="Hide it for a month; it comes back only if it grows">Not now</button>
+                </div>)}
+              {!done[f.id] && (
+                <div className="chips-row small sat-verdict">
+                  <span className="muted">Is this a real change?</span>
+                  <button onClick={() => mark(f, "yes")} title="Yes, it is real: this watch is right more often, so it shows more of its less sure finds">Yes, real</button>
+                  <button onClick={() => mark(f, "no")} title="No, a false alarm: this watch is wrong more often, so it shows only its surest finds">No, false alarm</button>
+                  <button onClick={() => later(f)} title="Not sure or not interested: hide it for a month (it comes back sooner only if it grows). Not counted as right or wrong">Hide for a month</button>
                 </div>)}
             </div>))}
           {!!got?.more && <p className="small muted">{got.more} more not shown; pick a narrower choice above.</p>}
@@ -163,7 +194,8 @@ export default function SatelliteHome({ door: door0, pick: pick0, onDoor }: { do
           <b className="small">Get more from it</b>
           <ul className="small">{got.setup.map((x) => <li key={x.text}>{x.text} <Link href={x.href}>{x.label}</Link></li>)}</ul>
         </div>)}
-      <p className="caption">Possibilities to check, not findings: each says how sure and how old its picture is. Your ✓ and ✗ set how loud each watch is
+      <p className="caption">Possibilities to check, not findings: each says how sure and how old its picture is. Your answers to &quot;Is this a real change?&quot; tune
+        each watch: one whose finds you often call real shows more of its less sure finds, one you often call a false alarm shows only its surest
         (<Link href="/spotting?tab=regions&view=checks">how these are picked</Link>).</p>
     </div>
   );
