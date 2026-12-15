@@ -220,7 +220,10 @@ def test_api(home, monkeypatch):
     assert client.get(f"/api/v1/bigevents/{ev['id']}?at={stamp}").json()["at"] == stamp
     assert client.get("/api/v1/bigevents/../etc").status_code == 404
     assert client.get("/api/v1/bigevents/2026-01-01-nope").status_code == 404
+    layer = client.get("/api/v1/bigevents/layer?days=3650").json()["features"]  # the map layer "Big events"
+    assert [f["properties"]["id"] for f in layer] == [ev["id"]] and layer[0]["properties"]["live"] and layer[0]["properties"]["mag"] == 7.3
     assert client.post(f"/api/v1/bigevents/{ev['id']}/status", json={"status": "closed"}).json()["status"] == "closed"
+    assert client.get("/api/v1/bigevents/layer?days=3650").json()["features"][0]["properties"]["live"] is False
     assert client.get("/api/v1/bigevents/new").json()["open"] == 0
     cmp_ = client.get(f"/api/v1/bigevents/compare?ids={ev['id']}").json()["rows"][0]
     assert cmp_["strong"] == 692837 and cmp_["official"]["mag"] == 7.3

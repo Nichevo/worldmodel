@@ -819,6 +819,30 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "fill-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification, "fill-opacity": 0.35,
       "fill-outline-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification }),
   },
+  // ---- the app's own watches as map layers (Layouts menu starters use them)
+  my_zones: {
+    legend: "Your watched zones: orange something changed at the last check, green no change, blue too cloudy, grey not checked yet", swatch: () => "#e8590c", fill: true,
+    fetch: "live", every: 1800, click: "here",
+    paint: () => ({ "fill-color": ["match", ["get", "state"], "changed", "#e8590c", "same", "#2b8a3e", "cloudy", "#1c7ed6", "#868e96"] as unknown as ExpressionSpecification,
+      "fill-opacity": 0.25,
+      "fill-outline-color": ["match", ["get", "state"], "changed", "#e8590c", "same", "#2b8a3e", "cloudy", "#1c7ed6", "#868e96"] as unknown as ExpressionSpecification }),
+  },
+  maxar_pictures: {
+    legend: "Maxar Open Data pictures: red boxes first seen in the last 30 days, faint ones older", swatch: () => "#c92a2a", fill: true,
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({ "fill-color": ["case", ["boolean", ["get", "new"], false], "#c92a2a", "#868e96"] as unknown as ExpressionSpecification,
+      "fill-opacity": ["case", ["boolean", ["get", "new"], false], 0.22, 0.08] as unknown as ExpressionSpecification,
+      "fill-outline-color": ["case", ["boolean", ["get", "new"], false], "#c92a2a", "#868e96"] as unknown as ExpressionSpecification }),
+  },
+  big_events: {
+    legend: "Big event: red while still being checked, grey once closed; bigger for stronger quakes; dark ring = news not looked at yet", swatch: () => "#e03131", dot: true,
+    fetch: "live", every: 600, click: "here", sortKey: ["coalesce", ["get", "mag"], 5],
+    paint: () => ({ "circle-color": ["case", ["boolean", ["get", "live"], false], "#e03131", "#868e96"] as unknown as ExpressionSpecification,
+      "circle-radius": ["interpolate", ["linear"], ["coalesce", ["get", "mag"], 6], 4, 5, 6, 8, 8, 14] as unknown as ExpressionSpecification,
+      "circle-opacity": 0.75,
+      "circle-stroke-color": ["case", [">", ["coalesce", ["get", "new"], 0], 0], "#212529", "#ffffff"] as unknown as ExpressionSpecification,
+      "circle-stroke-width": ["case", [">", ["coalesce", ["get", "new"], 0], 0], 2.5, 1] as unknown as ExpressionSpecification }),
+  },
   renewables: {
     legend: "Solar farm (yellow, sized by area) or wind turbines (blue, sized by how many within about 5 km), seen from space up to mid 2024", swatch: () => "#f59f00", dot: true,
     fetch: "window", click: "here",
@@ -992,6 +1016,9 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "disaster_events" ? "/watch/events/layer"
     : id === "building_changes" ? `/watch/land/layer?${q}`
     : id === "watched_fields" ? "/watch/fields-layer"
+    : id === "my_zones" ? "/watch/zones-geojson"
+    : id === "maxar_pictures" ? "/watch/maxar-layer"
+    : id === "big_events" ? "/bigevents/layer"
     : id === "count_sites" ? "/congestion/roads/sites"
     : id === "airport_busy" ? "/congestion/airports/map"
     : id === "conflict_events" ? `/osint/events?${q}&${fightingQuery()}&limit=${zoom < 3 ? 2500 : 6000}`
@@ -1162,6 +1189,9 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(String(p.last_heard).replace("T", " "))} UTC, silent ${esc(p.silent_hours)} hours`;
   if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
   if (layer === "building_changes") return `<b>${esc(p.label)}</b> (${esc(p.confidence)})<br/>${esc(p.ha)} ha, since ${esc(p.year)}${p.was ? `, was ${esc(p.was)}` : ""}`;
+  if (layer === "my_zones") return `<b>${esc(p.name)}</b><br/>${esc(p.summary || (p.state === "cloudy" ? "Too cloudy at the last check" : ""))}${p.day ? `<br/><span class="muted">Last check ${esc(p.day)}</span>` : ""}`;
+  if (layer === "maxar_pictures") return `<b>${esc(p.title)}</b>${p.new ? " (new)" : ""}<br/>${esc(p.pictures)} Maxar pictures${p.last ? `, ${p.first && p.first !== p.last ? `${esc(p.first)} to ` : ""}${esc(p.last)}` : ""}`;
+  if (layer === "big_events") return `<b>${esc(p.name)}</b><br/>${esc(p.kind_name)}${typeof p.mag === "number" ? ` M${p.mag.toFixed(1)}` : ""}${p.time ? `, ${esc(String(p.time).slice(0, 10))}` : ""}${p.live ? "" : " (closed)"}<br/><span class="muted">Click for the event screen</span>`;
   if (layer === "watched_fields") return `<b>${esc(p.name)}</b>${p.flag ? `<br/>${esc(p.flag)} (${esc(p.confidence)})` : ""}${typeof p.ndvi === "number" ? `<br/>Greenness ${p.ndvi.toFixed(2)} on ${esc(p.last)}` : ""}`;
   if (layer === "renewables") return p.kind === "wind" ? `<b>${esc(p.turbines)} wind turbine${p.turbines === 1 ? "" : "s"}</b><br/>First seen ${esc(p.first_year)}${p.year !== p.first_year ? `, newest ${esc(p.year)}` : ""}`
     : `<b>Solar farm</b>, ${esc(p.ha)} ha<br/>First seen ${esc(p.year)}${p.year === 2017 ? " (or before)" : ""}`;
@@ -1355,6 +1385,30 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         String(p.reasons ?? ""), "From Esri's yearly 10 m land cover maps, which see estates and blocks, not single houses, and flicker from year to year: check the pictures before trusting it."].filter(Boolean),
       links: [{ label: "Then and now pictures", hint: "Slide between years of satellite (and in NZ, aerial) pictures", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${z}` },
         { label: "Buildings and land here", hint: "The list with Looks right / Wrong", href: `/spotting?tab=land&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` }] };
+  }
+  if (layer === "my_zones") {
+    const state = { changed: "Something changed at the last check", same: "No change at the last check", cloudy: "Too cloudy at the last check", new: "Not checked yet" }[String(p.state)] ?? "";
+    return { title: String(p.name ?? "Zone"),
+      lines: [state, String(p.summary ?? ""), p.day ? `Last check ${p.day}${p.confidence ? ` (${p.confidence} confidence)` : ""}` : "", typeof p.km2 === "number" ? `${num(p.km2, 1)} km²` : ""].filter(Boolean),
+      image: p.picture ? { src: String(p.picture), caption: "The newest clear picture from the last check" } : undefined,
+      links: [{ label: "The zone's reports", hint: "Satellite > Things I watch > My zones", href: `/spotting?tab=zones&zone=${encodeURIComponent(String(p.id ?? ""))}` },
+        { label: "Then and now pictures", hint: "Slide between years of pictures here", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=13` }] };
+  }
+  if (layer === "maxar_pictures") {
+    const lon = typeof p.lon === "number" ? p.lon : at.lng, lat = typeof p.lat === "number" ? p.lat : at.lat;
+    return { title: String(p.title ?? "Maxar pictures"),
+      lines: [`${p.pictures ?? "Some"} Maxar Open Data pictures${p.last ? `, ${p.first && p.first !== p.last ? `${p.first} to ` : ""}${p.last}` : ""}`,
+        p.new ? `New: first seen ${p.first_seen}` : "", "Very sharp (30-50 cm) pictures Maxar releases free after disasters (CC BY-NC 4.0)."].filter(Boolean),
+      links: [{ label: "Look in Then and now", hint: "Maxar's pictures are in the picture list there", href: `/spotting?tab=thennow&lon=${Number(lon).toFixed(5)}&lat=${Number(lat).toFixed(5)}&z=14` }] };
+  }
+  if (layer === "big_events") {
+    return { title: String(p.name ?? "Event"),
+      lines: [`${p.kind_name ?? "Event"}${typeof p.mag === "number" ? `, magnitude ${Number(p.mag).toFixed(1)}` : ""}${p.time ? `, ${String(p.time).slice(0, 16).replace("T", " ")} UTC` : ""}`,
+        p.live ? "Still being checked" : "Closed: checks finished",
+        typeof p.deaths_likely === "string" && p.deaths_likely ? `Deaths likely: ${p.deaths_likely}` : "",
+        `${p.news ?? 0} news stories, ${p.pictures ?? 0} pictures saved${Number(p.new) > 0 ? `; ${p.new} changes you have not looked at` : ""}`].filter(Boolean),
+      links: [{ label: "Event screen", hint: "The event, news, before and after pictures and the checks", href: `/event?id=${encodeURIComponent(String(p.id ?? ""))}` },
+        { label: "All big events", hint: "Events > Big events", href: "/events?tab=big" }] };
   }
   if (layer === "watched_fields") {
     return { title: String(p.name ?? "Field"),

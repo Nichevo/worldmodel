@@ -159,6 +159,7 @@ type Props = {
   paths?: MapPath[];
   pictures?: boolean; // relief, satellite or night lights under the colours when chosen (Settings > Maps); off for small maps
   look?: Settings["map_look"] | null; // a picture under this map whatever Settings > Maps says (the Spotting maps' Satellite background)
+  hexOn?: string[]; // layers this map always counts in hexagons, whatever Settings > Map says (the panel's own choice)
   // A plain click on the map that hits no marker, dot or city (weather layers on): that place, in place of
   // the country's popup or selection. Shift-click still picks the country.
   onPoint?: ((lngLat: [number, number]) => void) | null;
@@ -335,11 +336,13 @@ function dropSpikes(m: maplibregl.Map, id: string) {
 
 const LIVE_NAME: Record<string, string> = { live_ships: "Ships", live_planes: "Planes", live_military: "Military planes", live_trains: "Trains" };
 
+const NO_HEX_ON: string[] = [];
+
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
-  pictures = true, look: lookOver = null, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
+  pictures = true, look: lookOver = null, hexOn = NO_HEX_ON, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
 }: Props) {
   const styleRef = useRef(mapStyle);
   styleRef.current = mapStyle;
@@ -1447,9 +1450,11 @@ export default function WorldMap({
   // (or any, when set to always) is counted in hexagons instead, its dots kept unseen for hover and click.
   const [hexSizes, setHexSizes] = useState<Record<string, SizeOf>>({});
   useEffect(() => { layerSizes().then(setHexSizes).catch(() => undefined); }, []);
-  const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", settings.map_hex_layers ?? {}, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26,
+  const hexBy = useMemo(() => ({ ...(settings.map_hex_layers ?? {}), ...Object.fromEntries(hexOn.map((id) => [id, "on" as const])) }),
+    [settings.map_hex_layers, hexOn.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", hexBy, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26,
     settings.map_hex_number ?? {}, Object.keys(hexSizes).length]);
-  const hexNow = () => ({ all: settings.map_hexagons ?? "auto", by: settings.map_hex_layers ?? {}, from: settings.map_hex_from ?? HEX_FROM,
+  const hexNow = () => ({ all: settings.map_hexagons ?? "auto", by: hexBy as Record<string, "auto" | "on" | "off">, from: settings.map_hex_from ?? HEX_FROM,
     px: settings.map_hex_px ?? 26, num: settings.map_hex_number ?? {}, sizes: hexSizes });
   const hexRef = useRef(hexNow());
   hexRef.current = hexNow();

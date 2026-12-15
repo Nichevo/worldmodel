@@ -393,6 +393,23 @@ table.datasets tr.detail > td, table.indicators tr.detail > td { background: var
 .links-menu button.link { border: 0; background: none; padding: 2px 0; color: var(--accent); text-align: left; }
 .links-menu button.link:hover { text-decoration: underline; }
 .links-menu .layout-row button.x { border: 0; background: none; color: var(--muted); padding: 0 4px; }
+/* Starter layouts in the Layouts menu (components/StarterLayouts): folding groups on a narrow window, every group in
+   columns on a wide one, where the menu opens as a wide panel in the middle of the window. */
+.layouts .links-menu { max-height: min(78vh, 760px); overflow-y: auto; }
+.layouts .links-menu:has(.starters.wide) { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); width: min(1180px, 94vw); }
+.starters { display: flex; flex-direction: column; gap: 6px; }
+.starter-find { width: 100%; padding: 4px 8px; }
+.starter-list { display: flex; flex-direction: column; }
+.starter-fold { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; border-top: 1px solid var(--border);
+  background: none; padding: 6px 2px; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.starter-fold.on { color: var(--accent); }
+.starter-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; }
+.starter-head { font-weight: 600; margin: 6px 0 2px; padding-top: 4px; border-top: 1px solid var(--border); }
+.starter-items { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; }
+.starter { display: flex; flex-direction: column; line-height: 1.25; padding: 1px 0; }
+.starter small { font-size: 0.72rem; }
+.starter-hint { font-size: 0.75rem; color: var(--muted); }
+.starter-needs { margin-left: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--warn-ink, #b06000); color: var(--warn-ink, #b06000); cursor: help; }
 .th-sort { border: 0; background: none; padding: 0; font-weight: 600; color: var(--ink-2); }
 .divider { position: absolute; z-index: 5; touch-action: none; }
 .divider.col { top: 0; bottom: 0; width: 12px; cursor: col-resize; }

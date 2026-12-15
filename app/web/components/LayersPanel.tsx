@@ -6,7 +6,7 @@ import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
 import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
-import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents } from "@/lib/api";
+import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type Settings } from "@/lib/api";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER } from "@/lib/farm";
@@ -549,114 +549,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
     step();
     timer.current = setInterval(step, 1500);
   };
-  const status = (m: LayerDef): { ok: boolean; why: string; source: string } => {
-    if (m.made && m.id.startsWith("wx_")) {
-      if (!s.weather_maps) return { ok: false, why: "Switched off in Settings > Climate", source: "" };
-      if ((m.id === "wx_waves" || m.id === "wx_swell") && !s.weather_waves) return { ok: false, why: "Waves are switched off in Settings > Climate", source: "" };
-      return { ok: true, why: "", source: m.id === "wx_radar" ? "RainViewer, read from the internet every 5 minutes"
-        : m.id === "wx_satellite" ? "NASA GIBS (Himawari, GOES), read from the internet every 10 minutes"
-        : m.id === "wx_waves" || m.id === "wx_swell" ? "NOAA GFS-Wave, downloaded to this PC every 6 hours while a wave layer is on"
-        : s.weather_model === "ecmwf" ? "ECMWF IFS open data, downloaded to this PC twice a day while a forecast layer is on"
-        : "NOAA GFS, downloaded to this PC every 6 hours while a forecast layer is on" };
-    }
-    if (m.made) {
-      if (m.id === "crisiswatch") return { ok: true, why: "", source: "Crisis Group, the latest month stored" };
-      if (m.id === "stress_now") return { ok: true, why: "", source: "Worked out here from UCDP, ACLED, IODA, travel advice, news and CrisisWatch (Stress now page)" };
-      if (m.id === "advisories") return s.advisories_on === false ? { ok: false, why: "Switched off in Settings > World", source: "" }
-        : { ok: true, why: "", source: "SafeTravel, Smartraveller, FCDO (GOV.UK) and the US State Department, read at most once a day" };
-      if (m.id === "events") return { ok: true, why: "", source: "Events from every source, placed on their country" };
-      if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
-      if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
-      if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
-      if (m.id === "alliances") return { ok: true, why: "", source: "Who belonged when: the app's membership list (typed in from the groups' own pages); shapes from Borders of the time when loaded, else today's countries" };
-      if (m.id === "cartogram") return { ok: true, why: "", source: "Worked out here from the figure picked below it (people by default)" };
-      if (m.id === "smoke") return { ok: true, why: "", source: "NASA GIBS, read from the internet" };
-      if (m.id === "marine_heat") return { ok: true, why: "", source: "NASA GIBS (GHRSST MUR), read from the internet" };
-      if (m.id === "tree_height") return { ok: true, why: "", source: "NASA GIBS (GEDI), read from the internet" };
-      if (m.id === "land_change") return { ok: true, why: "", source: "Worked out here from the land cover maps (Esri or ESA), read from the internet; kept once worked out" };
-      if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
-      if (m.id === "sea_floor") return { ok: true, why: "", source: "GEBCO's map service (the latest GEBCO grid), read from the internet, no key" };
-      if (m.id === "depth_lines") return { ok: true, why: "", source: "Worked out here from the relief background's height tiles (AWS Terrain Tiles; saved copies first)" };
-      if (m.id === "forest_alerts" || m.id === "tree_loss") return s.watch_forest_alerts === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-        : { ok: true, why: "", source: "Global Forest Watch map tiles, read from the internet (no key)" };
-      if (m.id === "road_traffic") return !s.road_traffic_live ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
-        : { ok: true, why: "", source: "TomTom traffic flow, read from the internet while on, not saved (needs TOMTOM_API_KEY)" };
-      if (m.id === "sector_routes") return { ok: true, why: "", source: "CEPII BACI trade by partner, for the sector the map shows (pick one under Sectors in the drop-down)" };
-      if (m.id === "ai_spotted") return { ok: true, why: "", source: "Your area scans with a local model (Satellite page)" };
-      return { ok: true, why: "", source: "Your watch words in the news (Settings > Briefing)" };
-    }
-    if (m.id === "power_links") return { ok: true, why: "", source: "Eurostat electricity trade by partner, the latest year (a refresh loads it)" };
-    if (m.id === "city_stress") return { ok: true, why: "", source: "Our score from Numbeo, TomTom and WHO figures (Cities > City stress)" };
-    if (m.id === "air_now") return s.weather_maps && s.weather_air ? { ok: true, why: "", source: "Open-Meteo air quality (CAMS), every 3 hours" }
-      : { ok: false, why: "Switched off in Settings > Climate", source: "" };
-    if (m.id === "forecast_skill") return s.weather_maps && s.weather_skill ? { ok: true, why: "", source: "Our scoring of 8 Open-Meteo models against airport reports (METAR), every 6 hours" }
-      : { ok: false, why: "Switched off in Settings > Climate", source: "" };
-    if (m.id === "gps_jamming") return s.gps_jamming === false ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
-      : { ok: true, why: "", source: "adsb.lol volunteer receivers, counted every half hour while the app runs (gpsjam.org's method)" };
-    if (m.id === "street_photos") return s.street_photos === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
-      : { ok: true, why: "", source: "Panoramax (and Mapillary with MAPILLARY_TOKEN), the small area in view, not saved" };
-    if (m.id === "wildlife") return s.wildlife_live === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
-      : { ok: true, why: "", source: "iNaturalist, the area in view, kept ten minutes" };
-    if (m.id === "satellites") return s.satellites_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
-      : { ok: true, why: "", source: "CelesTrak orbits read twice a day; positions worked out here every 10 seconds" };
-    if (m.id === "radar_ships") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-      : { ok: true, why: "", source: "Global Fishing Watch (free GFW_API_TOKEN), asked once per area every 6 hours; checked against the ships this app saved" };
-    if (m.id === "went_dark") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-      : { ok: true, why: "", source: "Worked out here from the ships this app saved (aisstream and Open Waters)" };
-    if (m.id === "oil_slicks") return s.watch_slicks === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-      : { ok: true, why: "", source: "SkyTruth Cerulean, asked once per area every 6 hours (it can be slow)" };
-    if (m.id === "building_changes") return s.watch_buildings === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-      : { ok: true, why: "", source: "Worked out here from Esri's yearly land cover maps, for the areas you looked at on Satellite > New buildings and bare ground" };
-    if (m.id === "watched_fields") return s.watch_fields === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-      : { ok: true, why: "", source: "Your fields on Satellite > My fields, read from Sentinel-2 every few days" };
-    if (m.id === "disaster_events") return s.watch_disasters === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-      : { ok: true, why: "", source: "GDACS and Copernicus EMS, read hourly while on" };
-    if (m.id === "radio") return s.radio_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
-      : { ok: true, why: "", source: "Radio Browser station list, read once a week; nothing plays until you press Play" };
-    if (m.id === "weather_warnings") return s.weather_warnings === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
-      : { ok: true, why: "", source: "MetService (New Zealand) and the WMO Severe Weather Information Centre, every 15 minutes while on" };
-    if (m.id === "your_notes") return { ok: true, why: "", source: "Your own notes (notes.json in your user folder)" };
-    if (m.id === "storms_active") return { ok: true, why: "", source: "NOAA IBTrACS, read when turned on (at most hourly)" };
-    if (["fires_now", "fires_week", "heat_now", "coral_alerts"].includes(m.id)) return s.hazards_live
-      ? { ok: true, why: "", source: m.id === "heat_now" ? "Open-Meteo forecasts, every 6 hours" : m.id === "coral_alerts" ? "NOAA Coral Reef Watch, daily" : "NASA FIRMS, every 3 hours" }
-      : { ok: false, why: "Switched off in Settings > Climate", source: "" };
-    if (m.id === "live_planes") return s.live_planes ? { ok: true, why: "", source: "OpenSky Network, the area in view, once a minute" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "live_military") return s.live_military_planes ? { ok: true, why: "", source: "adsb.lol volunteer receivers, the area in view, once a minute" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "live_cameras") return s.live_cameras ? { ok: true, why: "", source: "Road agencies' public cameras (lists kept six hours) and Windy webcams with a free key, the area in view" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "conflict_events") return { ok: true, why: "", source: "UCDP and ACLED, the area in view (a refresh loads them; ACLED needs a free account)" };
-    if (m.id === "front_line") return { ok: true, why: "", source: "DeepStateMap via GitHub (a refresh loads it)" };
-    if (m.id === "live_ships") return s.live_ships ? { ok: true, why: "", source: "aisstream.io, the area in view (needs AISSTREAM_API_KEY)" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "live_trains") return s.trains_live ? { ok: true, why: "", source: "Auckland Transport, Metlink and Transport for NSW live feeds, every 30 seconds (each needs its free key)" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "count_sites") return s.road_counts_fetch ? { ok: true, why: "", source: "NZTA, National Highways WebTRIS and Transport for NSW counts, read once a week" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "airport_busy") return s.airport_hours_fetch ? { ok: true, why: "", source: "Flights counted daily from OpenSky; limits from airports' published rules" }
-      : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-    if (m.id === "map_landuse" || m.id === "map_schools" || m.id === "map_fun" || m.id === "map_rail") return s.base_map !== "plain" ? { ok: true, why: "", source: "The map detail (OpenStreetMap, via OpenFreeMap or your local map files)" }
-      : { ok: false, why: "Needs map detail: pick online or local map files in Settings > Map (Countries only has none)", source: "" };
-    if (m.id === "night") return { ok: true, why: "", source: "Worked out here from the time and the Sun's position, every minute" };
-    if (m.id === "undersea_features") return s.undersea_names_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
-      : { ok: true, why: "", source: "GEBCO gazetteer of undersea feature names (a refresh loads it, about 2 MB)" };
-    if (m.id === "borders_then") return s.borders_then_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
-      : { ok: true, why: "", source: "CShapes 2.0 (ETH Zurich, GIGA; CC BY-NC-SA), about 26 MB once a year (a refresh loads it)" };
-    if (m.id === "sea_ice") return s.sea_ice_map_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
-      : { ok: true, why: "", source: "NSIDC Sea Ice Index monthly outlines (a refresh loads them: about 2,300 small files the first time, then two a month)" };
-    if (m.id.startsWith("ne_")) return s.natural_earth_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks (Natural Earth extras)", source: "" }
-      : { ok: true, why: "", source: "Natural Earth, about 1:10 million (a refresh loads it, about 85 MB once a year)" };
-    if (m.id === "arctic_routes") return { ok: true, why: "", source: "Typed into the app from the routes' official descriptions (no download)" };
-    if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
-    if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
-    if (m.id === "historic_outlines") return { ok: true, why: "", source: "OpenStreetMap outlines from about a town's zoom (a refresh reads them, NZ first)" };
-    if (LAYER_STYLE[m.id]?.fetch === "window") return { ok: true, why: "", source: "Read for the area in view (a refresh loads them)" };
-    const info = have?.get(m.id);
-    if (!have) return { ok: true, why: "", source: "" };
-    if (!info) return { ok: false, why: "Not loaded yet: a refresh fetches it", source: "" };
-    return { ok: true, why: "", source: `${info.source_name ?? info.source_id} · ${info.feature_count.toLocaleString()}` };
-  };
+  const status = (m: LayerDef) => layerStatus(m, s, have);
+  const look = (panel.bg || s.map_look) as typeof s.map_look; // the picture under this map (its own, else Settings)
   const words = q.trim().toLowerCase();
   const match = (m: LayerDef) => !words || `${m.label} ${m.hint ?? ""} ${have?.get(m.id)?.description ?? ""}`.toLowerCase().includes(words);
   const onNow = MAP_LAYERS.filter((m) => panel.layers.includes(m.letter));
@@ -712,7 +606,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
               {SEA_FLOOR_STYLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
           )}
-          {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexPick id={m.id} label={m.label} />}
+          {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexPick id={m.id} label={m.label} mine={panel.hx.includes(m.letter)}
+            onMine={(on) => dispatch({ type: "panel", id: panel.id, patch: { hx: on ? `${panel.hx}${m.letter}` : panel.hx.replace(m.letter, "") } })} />}
           {checked && LAYER_STYLE[m.id]?.dot && !LAYER_STYLE[m.id]?.fill && <HexNumberPick id={m.id} label={m.label} />}
           {checked && SPIKES[m.id] && <SpikeSwitch on={panel.sp.includes(m.letter)} label={m.label} onChange={(v) => setSp(flipSpike(panel.sp, m.letter, v))} />}
         </span>}
@@ -784,17 +679,25 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
       </div>
 
           <div className="lp-section">
-        <div className="lp-label">Background <span className="muted">under the colours</span></div>
+        <div className="lp-label">Background <span className="muted">this map only</span></div>
         <div className="lp-base lp-look" role="radiogroup" aria-label="Background">
           {LOOKS.map((b) => (
-            <label key={b.id} className={`lp-set${s.map_look === b.id ? " on" : ""}`} title={b.gives}>
-              <input type="radio" name={`look-${panel.id}`} checked={s.map_look === b.id} onChange={() => saveSettings({ map_look: b.id }).catch(() => undefined)} />
+            <label key={b.id} className={`lp-set${look === b.id ? " on" : ""}`} title={b.gives}>
+              <input type="radio" name={`look-${panel.id}`} checked={look === b.id}
+                onChange={() => dispatch({ type: "panel", id: panel.id, patch: { bg: b.id === s.map_look ? "" : b.id } })} />
               {b.label}
             </label>
           ))}
         </div>
-        <p className="caption">{LOOKS.find((b) => b.id === s.map_look)?.gives}</p>
-        {s.map_look === "relief" && (
+        <p className="caption">{LOOKS.find((b) => b.id === look)?.gives}{" "}
+          {panel.bg && panel.bg !== s.map_look ? (<>
+            New maps open on {LOOKS.find((b) => b.id === s.map_look)?.label ?? "Plain"}.{" "}
+            <button type="button" className="link" onClick={() => saveSettings({ map_look: look }).then(() => dispatch({ type: "panel", id: panel.id, patch: { bg: "" } })).catch(() => undefined)}>
+              Open new maps on this</button>{" · "}
+            <button type="button" className="link" onClick={() => dispatch({ type: "panel", id: panel.id, patch: { bg: "" } })}>Back to the usual</button>
+          </>) : <>The usual for new maps (Settings &gt; Maps).</>}
+        </p>
+        {look === "relief" && (
           <div className="lp-look-opts">
             <label className="small">Style{" "}
               <select value={s.relief_style} onChange={(e) => saveSettings({ relief_style: e.target.value as typeof s.relief_style }).catch(() => undefined)}>
@@ -807,7 +710,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             </label>
           </div>
         )}
-        {s.map_look === "night" && (
+        {look === "night" && (
           <div className="lp-look-opts">
             <label className="small">Lights of{" "}
               <select value={s.night_year} onChange={(e) => saveSettings({ night_year: e.target.value as typeof s.night_year }).catch(() => undefined)}>
@@ -816,7 +719,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             </label>
           </div>
         )}
-        {s.map_look === "landcover" && (
+        {look === "landcover" && (
           <div className="lp-look-opts">
             <label className="small">Year{" "}
               <select value={s.land_cover_year} onChange={(e) => saveSettings({ land_cover_year: e.target.value as typeof s.land_cover_year }).catch(() => undefined)}>
@@ -826,7 +729,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             <div className="legend small">{LAND_COVER.map(([n, c]) => <span key={n} className="legend-item"><i style={{ background: c }} />{n}</span>)}</div>
           </div>
         )}
-        {s.map_look !== "plain" && (
+        {look !== "plain" && (
           <div className="lp-look-opts">
             <label className="small">Country colours{" "}
               <input type="range" min={0} max={1} step={0.05} value={s.map_colours_over}
@@ -1328,22 +1231,142 @@ function HexNumberPick({ id, label }: { id: string; label: string }) {
 
 // One layer's hexagons: follow Settings > Map (the default), or always / never for this layer.
 const HEX_NAMES = { auto: "when crowded", on: "always", off: "never" } as const;
-function HexPick({ id, label }: { id: string; label: string }) {
+// mine: this map always counts it in hexagons (saved with the map and its layouts, not in Settings).
+function HexPick({ id, label, mine, onMine }: { id: string; label: string; mine: boolean; onMine: (on: boolean) => void }) {
   const s = useSettings();
   const all = s.map_hexagons ?? "auto";
   const own = s.map_hex_layers?.[id];
   const set = (v: string) => {
+    if (v === "map") { onMine(true); return; }
+    if (mine) onMine(false);
     const by = { ...(s.map_hex_layers ?? {}) };
     if (v === "") delete by[id]; else by[id] = v as "auto" | "on" | "off";
     saveSettings({ map_hex_layers: by }).catch(() => undefined);
   };
   return (
-    <select className="small lp-hex" value={own ?? ""} onChange={(e) => set(e.target.value)} aria-label={`${label}: hexagons`}
+    <select className="small lp-hex" value={mine ? "map" : own ?? ""} onChange={(e) => set(e.target.value)} aria-label={`${label}: hexagons`}
       title={`Count ${label} into hexagons, shaded by how many each holds, instead of drawing every dot. "When crowded" means over ${(s.map_hex_from ?? 2000).toLocaleString()} in view (Settings > Map)`}>
       <option value="" title={`As set in Settings > Map: ${HEX_NAMES[all]}`}>⬡ usual</option>
       <option value="auto">⬡ when crowded</option>
       <option value="on">⬡ always</option>
       <option value="off">⬡ never</option>
+      <option value="map" title="Always on this map only; other maps follow the choices above">⬡ always, this map</option>
     </select>
   );
+}
+
+// Whether a layer can show now, why not, and where it comes from (the Layers panel, and the Layouts menu's "needs" tags).
+// have: the warehouse's layers (null while they load).
+export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayerInfo> | null): { ok: boolean; why: string; source: string } {
+  if (m.made && m.id.startsWith("wx_")) {
+    if (!s.weather_maps) return { ok: false, why: "Switched off in Settings > Climate", source: "" };
+    if ((m.id === "wx_waves" || m.id === "wx_swell") && !s.weather_waves) return { ok: false, why: "Waves are switched off in Settings > Climate", source: "" };
+    return { ok: true, why: "", source: m.id === "wx_radar" ? "RainViewer, read from the internet every 5 minutes"
+      : m.id === "wx_satellite" ? "NASA GIBS (Himawari, GOES), read from the internet every 10 minutes"
+      : m.id === "wx_waves" || m.id === "wx_swell" ? "NOAA GFS-Wave, downloaded to this PC every 6 hours while a wave layer is on"
+      : s.weather_model === "ecmwf" ? "ECMWF IFS open data, downloaded to this PC twice a day while a forecast layer is on"
+      : "NOAA GFS, downloaded to this PC every 6 hours while a forecast layer is on" };
+  }
+  if (m.made) {
+    if (m.id === "crisiswatch") return { ok: true, why: "", source: "Crisis Group, the latest month stored" };
+    if (m.id === "stress_now") return { ok: true, why: "", source: "Worked out here from UCDP, ACLED, IODA, travel advice, news and CrisisWatch (Stress now page)" };
+    if (m.id === "advisories") return s.advisories_on === false ? { ok: false, why: "Switched off in Settings > World", source: "" }
+      : { ok: true, why: "", source: "SafeTravel, Smartraveller, FCDO (GOV.UK) and the US State Department, read at most once a day" };
+    if (m.id === "events") return { ok: true, why: "", source: "Events from every source, placed on their country" };
+    if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
+    if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
+    if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
+    if (m.id === "alliances") return { ok: true, why: "", source: "Who belonged when: the app's membership list (typed in from the groups' own pages); shapes from Borders of the time when loaded, else today's countries" };
+    if (m.id === "cartogram") return { ok: true, why: "", source: "Worked out here from the figure picked below it (people by default)" };
+    if (m.id === "smoke") return { ok: true, why: "", source: "NASA GIBS, read from the internet" };
+    if (m.id === "marine_heat") return { ok: true, why: "", source: "NASA GIBS (GHRSST MUR), read from the internet" };
+    if (m.id === "tree_height") return { ok: true, why: "", source: "NASA GIBS (GEDI), read from the internet" };
+    if (m.id === "land_change") return { ok: true, why: "", source: "Worked out here from the land cover maps (Esri or ESA), read from the internet; kept once worked out" };
+    if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
+    if (m.id === "sea_floor") return { ok: true, why: "", source: "GEBCO's map service (the latest GEBCO grid), read from the internet, no key" };
+    if (m.id === "depth_lines") return { ok: true, why: "", source: "Worked out here from the relief background's height tiles (AWS Terrain Tiles; saved copies first)" };
+    if (m.id === "forest_alerts" || m.id === "tree_loss") return s.watch_forest_alerts === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+      : { ok: true, why: "", source: "Global Forest Watch map tiles, read from the internet (no key)" };
+    if (m.id === "road_traffic") return !s.road_traffic_live ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
+      : { ok: true, why: "", source: "TomTom traffic flow, read from the internet while on, not saved (needs TOMTOM_API_KEY)" };
+    if (m.id === "sector_routes") return { ok: true, why: "", source: "CEPII BACI trade by partner, for the sector the map shows (pick one under Sectors in the drop-down)" };
+    if (m.id === "ai_spotted") return { ok: true, why: "", source: "Your area scans with a local model (Satellite page)" };
+    return { ok: true, why: "", source: "Your watch words in the news (Settings > Briefing)" };
+  }
+  if (m.id === "power_links") return { ok: true, why: "", source: "Eurostat electricity trade by partner, the latest year (a refresh loads it)" };
+  if (m.id === "city_stress") return { ok: true, why: "", source: "Our score from Numbeo, TomTom and WHO figures (Cities > City stress)" };
+  if (m.id === "air_now") return s.weather_maps && s.weather_air ? { ok: true, why: "", source: "Open-Meteo air quality (CAMS), every 3 hours" }
+    : { ok: false, why: "Switched off in Settings > Climate", source: "" };
+  if (m.id === "forecast_skill") return s.weather_maps && s.weather_skill ? { ok: true, why: "", source: "Our scoring of 8 Open-Meteo models against airport reports (METAR), every 6 hours" }
+    : { ok: false, why: "Switched off in Settings > Climate", source: "" };
+  if (m.id === "gps_jamming") return s.gps_jamming === false ? { ok: false, why: "Switched off in Settings > Transport", source: "" }
+    : { ok: true, why: "", source: "adsb.lol volunteer receivers, counted every half hour while the app runs (gpsjam.org's method)" };
+  if (m.id === "street_photos") return s.street_photos === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
+    : { ok: true, why: "", source: "Panoramax (and Mapillary with MAPILLARY_TOKEN), the small area in view, not saved" };
+  if (m.id === "wildlife") return s.wildlife_live === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
+    : { ok: true, why: "", source: "iNaturalist, the area in view, kept ten minutes" };
+  if (m.id === "satellites") return s.satellites_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
+    : { ok: true, why: "", source: "CelesTrak orbits read twice a day; positions worked out here every 10 seconds" };
+  if (m.id === "radar_ships") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "Global Fishing Watch (free GFW_API_TOKEN), asked once per area every 6 hours; checked against the ships this app saved" };
+  if (m.id === "went_dark") return s.watch_dark_ships === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "Worked out here from the ships this app saved (aisstream and Open Waters)" };
+  if (m.id === "oil_slicks") return s.watch_slicks === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "SkyTruth Cerulean, asked once per area every 6 hours (it can be slow)" };
+  if (m.id === "building_changes") return s.watch_buildings === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "Worked out here from Esri's yearly land cover maps, for the areas you looked at on Satellite > New buildings and bare ground" };
+  if (m.id === "my_zones") return s.zones_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "Your zones on Satellite > Things I watch, checked on their own timetables" };
+  if (m.id === "maxar_pictures") return s.maxar_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "The app's copy of Maxar Open Data's list, read once a day" };
+  if (m.id === "big_events") return { ok: true, why: "", source: "Events > Big events (USGS, GeoNet, GDACS), kept on this PC" + (s.bigevents_on === false ? "; new ones no longer open on their own (Settings > Big events)" : "") };
+  if (m.id === "watched_fields") return s.watch_fields === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "Your fields on Satellite > My fields, read from Sentinel-2 every few days" };
+  if (m.id === "disaster_events") return s.watch_disasters === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+    : { ok: true, why: "", source: "GDACS and Copernicus EMS, read hourly while on" };
+  if (m.id === "radio") return s.radio_on === false ? { ok: false, why: "Switched off in Settings > Map", source: "" }
+    : { ok: true, why: "", source: "Radio Browser station list, read once a week; nothing plays until you press Play" };
+  if (m.id === "weather_warnings") return s.weather_warnings === false ? { ok: false, why: "Switched off in Settings > Climate", source: "" }
+    : { ok: true, why: "", source: "MetService (New Zealand) and the WMO Severe Weather Information Centre, every 15 minutes while on" };
+  if (m.id === "your_notes") return { ok: true, why: "", source: "Your own notes (notes.json in your user folder)" };
+  if (m.id === "storms_active") return { ok: true, why: "", source: "NOAA IBTrACS, read when turned on (at most hourly)" };
+  if (["fires_now", "fires_week", "heat_now", "coral_alerts"].includes(m.id)) return s.hazards_live
+    ? { ok: true, why: "", source: m.id === "heat_now" ? "Open-Meteo forecasts, every 6 hours" : m.id === "coral_alerts" ? "NOAA Coral Reef Watch, daily" : "NASA FIRMS, every 3 hours" }
+    : { ok: false, why: "Switched off in Settings > Climate", source: "" };
+  if (m.id === "live_planes") return s.live_planes ? { ok: true, why: "", source: "OpenSky Network, the area in view, once a minute" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "live_military") return s.live_military_planes ? { ok: true, why: "", source: "adsb.lol volunteer receivers, the area in view, once a minute" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "live_cameras") return s.live_cameras ? { ok: true, why: "", source: "Road agencies' public cameras (lists kept six hours) and Windy webcams with a free key, the area in view" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "conflict_events") return { ok: true, why: "", source: "UCDP and ACLED, the area in view (a refresh loads them; ACLED needs a free account)" };
+  if (m.id === "front_line") return { ok: true, why: "", source: "DeepStateMap via GitHub (a refresh loads it)" };
+  if (m.id === "live_ships") return s.live_ships ? { ok: true, why: "", source: "aisstream.io, the area in view (needs AISSTREAM_API_KEY)" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "live_trains") return s.trains_live ? { ok: true, why: "", source: "Auckland Transport, Metlink and Transport for NSW live feeds, every 30 seconds (each needs its free key)" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "count_sites") return s.road_counts_fetch ? { ok: true, why: "", source: "NZTA, National Highways WebTRIS and Transport for NSW counts, read once a week" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "airport_busy") return s.airport_hours_fetch ? { ok: true, why: "", source: "Flights counted daily from OpenSky; limits from airports' published rules" }
+    : { ok: false, why: "Switched off in Settings > Transport", source: "" };
+  if (m.id === "map_landuse" || m.id === "map_schools" || m.id === "map_fun" || m.id === "map_rail") return s.base_map !== "plain" ? { ok: true, why: "", source: "The map detail (OpenStreetMap, via OpenFreeMap or your local map files)" }
+    : { ok: false, why: "Needs map detail: pick online or local map files in Settings > Map (Countries only has none)", source: "" };
+  if (m.id === "night") return { ok: true, why: "", source: "Worked out here from the time and the Sun's position, every minute" };
+  if (m.id === "undersea_features") return s.undersea_names_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
+    : { ok: true, why: "", source: "GEBCO gazetteer of undersea feature names (a refresh loads it, about 2 MB)" };
+  if (m.id === "borders_then") return s.borders_then_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
+    : { ok: true, why: "", source: "CShapes 2.0 (ETH Zurich, GIGA; CC BY-NC-SA), about 26 MB once a year (a refresh loads it)" };
+  if (m.id === "sea_ice") return s.sea_ice_map_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
+    : { ok: true, why: "", source: "NSIDC Sea Ice Index monthly outlines (a refresh loads them: about 2,300 small files the first time, then two a month)" };
+  if (m.id.startsWith("ne_")) return s.natural_earth_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks (Natural Earth extras)", source: "" }
+    : { ok: true, why: "", source: "Natural Earth, about 1:10 million (a refresh loads it, about 85 MB once a year)" };
+  if (m.id === "arctic_routes") return { ok: true, why: "", source: "Typed into the app from the routes' official descriptions (no download)" };
+  if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
+  if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
+  if (m.id === "historic_outlines") return { ok: true, why: "", source: "OpenStreetMap outlines from about a town's zoom (a refresh reads them, NZ first)" };
+  if (LAYER_STYLE[m.id]?.fetch === "window") return { ok: true, why: "", source: "Read for the area in view (a refresh loads them)" };
+  const info = have?.get(m.id);
+  if (!have) return { ok: true, why: "", source: "" };
+  if (!info) return { ok: false, why: "Not loaded yet: a refresh fetches it", source: "" };
+  return { ok: true, why: "", source: `${info.source_name ?? info.source_id} · ${info.feature_count.toLocaleString()}` };
 }

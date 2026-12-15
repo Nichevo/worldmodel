@@ -140,6 +140,32 @@ def watch_maxar():
         return {"rows": [], "error": f"Maxar's list could not be read ({exc})"}
 
 
+@api.get("/watch/maxar-layer")
+def watch_maxar_layer():
+    """Where Maxar Open Data has pictures, as boxes (the map layer "New Maxar pictures"); new = first seen in the
+    last 30 days. Read from the app's index (read again in the background once a day)."""
+    from worldmodel_api import maxar
+    from worldmodel_contract import local
+
+    if not local.load_settings().get("maxar_on", True):
+        return {"type": "FeatureCollection", "features": [], "note": "Maxar is switched off in Settings > Satellite"}
+    try:
+        rows = maxar.events_list(maxar.index())
+    except Exception as exc:  # noqa: BLE001
+        return {"type": "FeatureCollection", "features": [], "error": f"Maxar's list could not be read ({exc})"}
+    feats = []
+    for r in rows:
+        b = r.get("box")
+        if not b or len(b) != 4:
+            continue
+        w, s_, e, n = (float(x) for x in b)
+        feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[w, s_], [e, s_], [e, n], [w, n], [w, s_]]]},
+                      "properties": {"id": r["id"], "title": r["title"], "first": r.get("first"), "last": r.get("last"),
+                                     "pictures": r.get("pictures"), "new": bool(r.get("new")), "first_seen": r.get("first_seen"),
+                                     "lon": (r.get("centre") or [None, None])[0], "lat": (r.get("centre") or [None, None])[1]}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
 @api.post("/watch/maxar/check")
 def watch_maxar_check():
     """Read Maxar's catalogue now (waits up to a minute) instead of at the daily time."""
