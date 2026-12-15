@@ -10,6 +10,7 @@ import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import WorldMap, { type MapMark } from "@/components/WorldMap";
+import { ATTRIBUTION, ESRI_ATTRIBUTION, ESRI_NOW, tileUrl } from "@/lib/maplook";
 import { refreshSettings, useSettings } from "@/lib/settings";
 import { addZone, removeZone, zoneList } from "@/lib/zones";
 import { CONF_LABEL, confClass, notNow, PLANT_STATE, satEvidence, satHome, satPicUrl, type SatCommodity, type SatDoor, type SatEvidence, type SatFind,
@@ -23,6 +24,10 @@ const KIND_COLOUR: Record<string, string> = { land: "#1c7ed6", farm: "#2b8a3e", 
   project: "#5f3dc4", zone: "#0b7285" };
 const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "check-differs", unclear: "check-unclear", usual: "check-agrees" };
 const SHIPS = new Set(["dark", "meet"]);
+// What the map shows under the dots: the plain map, a sharp satellite photo (Esri, for looking only), or
+// the 10 m cloudless picture (EOX Sentinel-2 2020, from the map files when Settings > Map uses them).
+const UNDER: { id: string; label: string }[] = [{ id: "plain", label: "Plain map" }, { id: "photo", label: "Satellite photo" }, { id: "s2", label: "Satellite 10 m" }];
+const UNDER_KEY = "worldmodel-sat-under";
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const colour = (f: SatFind) => KIND_COLOUR[f.kind_of] ?? "#495057";
 
@@ -41,6 +46,11 @@ export default function SatelliteHome({ door: door0, pick: pick0, kind: kind0, o
   const [focus, setFocus] = useState<string | null>(null); // the find picked on the map or in the list
   const map = useRef<maplibregl.Map | null>(null);
   const moved = useRef(false); // the person moved the map: stop fitting it to the finds
+  const [under, setUnder] = useState<string>(() => { try { return localStorage.getItem(UNDER_KEY) || "photo"; } catch { return "photo"; } });
+  const pickUnder = (u: string) => { setUnder(u); try { localStorage.setItem(UNDER_KEY, u); } catch { /* not kept */ } };
+  const raster = useMemo(() => under === "photo" ? { tiles: ESRI_NOW, attribution: ESRI_ATTRIBUTION, maxzoom: 19, over: true, opacity: 1 }
+    : under === "s2" ? { tiles: tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year }), attribution: ATTRIBUTION.satellite, maxzoom: 15, over: true, opacity: 1 }
+      : null, [under, s.map_tiles, s.night_year]);
   const places = s.sat_places ?? {};
   const placeKey = JSON.stringify(places);
 
@@ -187,8 +197,12 @@ export default function SatelliteHome({ door: door0, pick: pick0, kind: kind0, o
       {err && <p className="small error">{err}</p>}
       <div className="sat-body">
         <div className="sat-map-col">
+          <div className="seg small sat-under" role="radiogroup" aria-label="Under the dots">
+            {UNDER.map((u) => <button key={u.id} role="radio" aria-checked={under === u.id} className={under === u.id ? "on" : ""} onClick={() => pickUnder(u.id)}>{u.label}</button>)}
+          </div>
           <div className="map-box sat-map">
             <WorldMap fill values={[]} unit="" decimals={0} diverging={false} marks={marks} boxes={boxes} onPick={() => {}} hideScale ownView
+              raster={raster} zoomTo={under === "photo" ? 18 : under === "s2" ? 14 : 0}
               onMap={onMap} onMark={(key) => { const f = finds.find((x) => x.id === key); if (f) show(f, true); }} />
           </div>
           <div className="sat-map-note small">
