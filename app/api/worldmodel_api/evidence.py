@@ -61,6 +61,12 @@ QUESTIONS: dict[str, tuple[str, list[tuple[str, str]]]] = {
              [("yes", "Interesting, keep showing these"), ("no", "Don't show ships like this")]),
     "meet": ("You can't check this by looking: the map shows where the two ships lay side by side.",
              [("yes", "Interesting, keep showing these"), ("no", "Don't show meetings like this")]),
+    "crop": ("There is no picture for a whole country's crops: does this match the weather you have seen or read about there lately (dry, hot)?",
+             [("yes", "Yes, it matches"), ("no", "No, it doesn't"), ("unsure", "Don't know")]),
+    "heat": ("Open the plant with the link above: does the news or the plant's own notices say it shut, slowed or started?",
+             [("yes", "Yes, it did"), ("no", "No, running as usual"), ("unsure", "Don't know")]),
+    "lights": ("Open the night pictures with the link above: is the place really brighter or darker than a year before?",
+               [("yes", "Yes, it is"), ("no", "No, about the same"), ("unsure", "Can't tell (cloud)")]),
 }
 DEFAULT_Q = ("Open the pictures with the link above: is this a real change?", YES_NO)
 

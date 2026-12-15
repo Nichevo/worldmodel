@@ -2722,6 +2722,7 @@ button.sat-num:hover { outline: 2px solid var(--ink); }
 .sat-members { margin: 4px 0; padding-left: 20px; }
 .sat-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; margin-top: 12px; }
 .sat-foot details { max-width: 860px; }
+.sat-under { margin-bottom: 6px; }
 @media (max-width: 900px) { .sat-body { grid-template-columns: minmax(0, 1fr); } .sat-map-col { position: static; } .sat-map { height: 360px; } .sat-finds { max-height: none; } }
 @media (max-width: 640px) { .sat-doors { grid-template-columns: minmax(0, 1fr); } }
 

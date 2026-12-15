@@ -121,6 +121,7 @@ type Props = {
   doubleClick?: boolean;
   overlays?: Overlay[];
   spark?: Spark | null;
+  zoomTo?: number; // let the map zoom at least this far (a sharp picture under it)
   ownView?: boolean; // the page moves the camera itself: the map does not jump to the chosen centre when settings arrive
   onMap?: (m: maplibregl.Map | null) => void; // for pictures of the map
   selected?: string[];
@@ -341,7 +342,7 @@ const NO_HEX_ON: string[] = [];
 
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
-  doubleClick = false, overlays = [], spark = null, onMap, ownView = false, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
+  doubleClick = false, overlays = [], spark = null, onMap, ownView = false, zoomTo = 0, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
   pictures = true, look: lookOver = null, hexOn = NO_HEX_ON, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
 }: Props) {
@@ -976,7 +977,10 @@ export default function WorldMap({
   // Only ever set here, so switching one (say street detail to Countries only on a satellite
   // view) keeps the other's reach and never moves the camera.
   const detailMax = useRef(maxZoomFor());
-  const setZoomCap = (m: maplibregl.Map) => m.setMaxZoom(Math.max(detailMax.current, lookMaxZoom(look)));
+  const zoomToRef = useRef(zoomTo);
+  zoomToRef.current = zoomTo;
+  const setZoomCap = (m: maplibregl.Map) => m.setMaxZoom(Math.max(detailMax.current, lookMaxZoom(look), zoomToRef.current));
+  useEffect(() => { if (map.current) setZoomCap(map.current); }, [zoomTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Map detail under the colours (Settings > Map): online tiles, the local map files, or none.
   useEffect(() => {
