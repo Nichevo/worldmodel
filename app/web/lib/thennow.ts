@@ -10,9 +10,11 @@ export type Survey = { layer: string; title: string; year_from: number | null; y
 export type Dates = { lon: number; lat: number; nz: boolean; linz: Survey[]; linz_list: { state: string; error: string | null; built?: string | null };
   linz_key: boolean; eox: string[]; places: Record<string, number[]> };
 export type WaybackVersion = { release: number; date: string };
+export type LatestS2 = { id: string; day: string; cloud: number };
+export type EsriTaken = { taken: string | null; source: string | null; metres: number | null; version: string | null; error: string | null };
 
 // One picture the slider can show.
-export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback" | "event"; label: string; year: number; ai: boolean;
+export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback" | "event" | "s2"; label: string; year: number; ai: boolean;
   tiles: string; maxzoom: number; attribution: string; release?: number; date?: string };
 
 const origin = () => (typeof location !== "undefined" ? location.origin : "");
@@ -20,22 +22,30 @@ const WAYBACK = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_
 const ESRI_NOTE = "Esri World Imagery (for looking only)";
 
 export const placeDates = (lon: number, lat: number) => get<Dates>("/thennow/dates", { lon: lon.toFixed(5), lat: lat.toFixed(5) });
+export const latestPictures = (lon: number, lat: number) =>
+  get<{ pictures: LatestS2[]; error: string | null }>("/thennow/latest", { lon: lon.toFixed(4), lat: lat.toFixed(4) });
+export const esriTaken = (lon: number, lat: number, zoom: number, release?: number) =>
+  get<EsriTaken>("/thennow/esri-taken", { lon: lon.toFixed(5), lat: lat.toFixed(5), zoom: Math.round(zoom), release });
 export const waybackVersions = (lon: number, lat: number) =>
   get<{ versions: WaybackVersion[]; error: string | null }>("/thennow/wayback", { lon: lon.toFixed(5), lat: lat.toFixed(5) });
 
 const years = (s: Survey) => (s.year_from && s.year_to && s.year_to !== s.year_from ? `${s.year_from}-${s.year_to}` : `${s.year_to ?? s.year_from ?? "?"}`);
 const detail = (m: number | null) => (m == null ? "" : m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`);
 
-export function sources(d: Dates | null, wayback: WaybackVersion[]): Source[] {
+export function sources(d: Dates | null, wayback: WaybackVersion[], latest: LatestS2[] = [], esri: EsriTaken | null = null): Source[] {
   const out: Source[] = [];
+  for (const p of latest) {
+    out.push({ id: `s2:${p.id}`, kind: "s2", label: `${p.day} · Sentinel-2 10 m (${p.cloud < 1 ? "clear" : `${Math.round(p.cloud)}% of the scene cloudy`})`, year: +p.day.slice(0, 4), ai: true,
+      tiles: `${origin()}/api/v1/tiles/s2scene/{z}/{x}/{y}?t=${p.id}`, maxzoom: 15, date: p.day, attribution: `Sentinel-2 ${p.day} (Copernicus Sentinel data, Microsoft Planetary Computer)` });
+  }
   for (const s of d?.linz ?? []) {
     out.push({ id: `linz:${s.layer}`, kind: "linz", label: `${years(s)} · LINZ ${s.kind === "satellite" ? "satellite" : s.kind === "historical" ? "historical photo" : "aerial"} ${detail(s.gsd)} (${s.title.replace(/\s*\(.*\)$/, "")})`,
       year: s.year_to ?? s.year_from ?? 0, ai: true, tiles: aerialTiles(s.layer), maxzoom: 21, attribution: "Aerial photos: Toitū Te Whenua LINZ (CC BY 4.0)" });
   }
-  out.push({ id: "esri:now", kind: "esri", label: `Now · ${ESRI_NOTE}`, year: new Date().getFullYear(), ai: false, tiles: ESRI_NOW, maxzoom: 19,
+  out.push({ id: "esri:now", kind: "esri", label: esri?.taken ? `${esri.taken} · Esri's current picture, taken then (looking only)` : `Esri's current picture (date being looked up; often years old) · ${ESRI_NOTE}`, year: esri?.taken ? +esri.taken.slice(0, 4) : new Date().getFullYear(), date: esri?.taken ?? undefined, ai: false, tiles: ESRI_NOW, maxzoom: 19,
     attribution: "Esri World Imagery (Maxar, Earthstar Geographics and others)" });
   for (const w of wayback) {
-    out.push({ id: `wayback:${w.date}`, kind: "wayback", label: `${w.date} · Esri version (looking only)`, year: +w.date.slice(0, 4), ai: false,
+    out.push({ id: `wayback:${w.date}`, kind: "wayback", label: `Esri version published ${w.date} (looking only)`, year: +w.date.slice(0, 4), ai: false,
       tiles: WAYBACK.replace("{release}", String(w.release)), maxzoom: 19, attribution: `Esri World Imagery Wayback, ${w.date}`, release: w.release, date: w.date });
   }
   for (const y of d?.eox ?? []) {

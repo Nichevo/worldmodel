@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import WorldMap from "@/components/WorldMap";
 import { type Drawn, type DrawMode, useZoneDraw } from "@/components/ZoneDraw";
 import { useSettings } from "@/lib/settings";
+import type { Settings } from "@/lib/api";
 import { CONF_LABEL, confClass, type Mark, setWatchMark, watchMarks } from "@/lib/watches";
 import {
   addZone, ALERT_LABEL, areaKm2, CHANGE_COLOUR, CHECK_LABEL, checkAllZones, checkZone, type CheckBrief, DAY_LABEL, EVERY_LABEL, importZones, openZoneFolder, pct,
@@ -21,6 +22,16 @@ const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+:
 const COLOURS = ["#2563eb", "#d9480f", "#2b8a3e", "#862e9c", "#c2255c", "#0b7285", "#5c940d", "#495057"];
 const DEFAULT_CHECKS: ZoneChecks = { pictures: true, shares: true, patches: true, finds: true, linz: true, radar: true, ai: false };
 const km2Of = (g: Drawn["geometry"]) => ringsOf(g).reduce((a, r) => a + areaKm2(r), 0);
+// What shows under and over the drawing map (kept in this browser): a photo to draw round, and map details.
+const BACKGROUNDS: [Settings["map_look"], string, string][] = [
+  ["sharp", "Aerial photo", "LINZ aerial photos in New Zealand (with your free LINZ key), Esri World Imagery elsewhere: sharp enough to see buildings and fences"],
+  ["satellite", "Satellite 10 m", "Sentinel-2 cloudless picture by EOX: the same 10 m detail the zone checks use"],
+  ["relief", "Relief", "Hills and valleys"], ["plain", "Plain map", "No picture"]];
+const DETAILS: [string, string][] = [["towns", "Towns"], ["rivers", "Rivers"], ["ne_lakes", "Lakes"], ["railways", "Rail"], ["urban_centres", "City outlines"],
+  ["mine_outlines", "Mine outlines"], ["ports", "Ports"]];
+const DETAILS_DEFAULT = ["towns", "rivers", "ne_lakes"];
+const kept = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
+const keep = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
 const sizeText = (km2: number) => (km2 >= 10 ? `${Math.round(km2).toLocaleString()} km²` : km2 >= 1 ? `${km2.toFixed(1)} km²` : `${Math.round(km2 * 100)} ha`);
 
@@ -193,6 +204,11 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [imp, setImp] = useState<{ text: string; found: { name: string; km2: number }[] } | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [bg, setBg] = useState<Settings["map_look"]>("sharp");
+  const [details, setDetails] = useState<string[]>(DETAILS_DEFAULT);
+  useEffect(() => { setBg(kept("zones-map-bg", "sharp")); setDetails(kept("zones-map-details", DETAILS_DEFAULT)); }, []);
+  const pickBg = (v: Settings["map_look"]) => { setBg(v); keep("zones-map-bg", v); };
+  const flipDetail = (id: string) => { const next = details.includes(id) ? details.filter((d) => d !== id) : [...details, id]; setDetails(next); keep("zones-map-details", next); };
 
   const load = () => zoneList().then(setList).catch((e) => setErr(errText(e)));
   const loadMarks = () => watchMarks().then((d) => setMarks(d.marks)).catch(() => undefined);
@@ -279,6 +295,14 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.target.value = ""; }} /></label>
           <span className="muted">{zones.length} of {max} zones{list?.working ? `; checking ${zones.find((z) => z.id === list.working)?.name ?? "a zone"}…` : ""}</span>
         </div>
+        <div className="chips-row small" style={{ flexWrap: "wrap", marginTop: 6 }}>
+          <span className="muted">Background:</span>
+          <span className="seg" role="group" aria-label="Map background">{BACKGROUNDS.map(([v, label, tip]) => (
+            <button key={v} title={tip} className={bg === v ? "on" : ""} aria-pressed={bg === v} onClick={() => pickBg(v)}>{label}</button>))}</span>
+          <span className="muted" style={{ marginLeft: 8 }}>Show:</span>
+          {DETAILS.map(([id, label]) => (
+            <label key={id}><input type="checkbox" checked={details.includes(id)} onChange={() => flipDetail(id)} /> {label}</label>))}
+        </div>
         {hint && <p className="small" style={{ margin: "6px 0", color: "#2563eb" }}>{hint}</p>}
         {shape && (
           <p className="small" style={{ margin: "6px 0" }}>Drag a corner to move it, click a small dot to add a corner, right-click a corner to drop it. {sizeText(km2Of(shape.geometry))}.{" "}
@@ -291,10 +315,10 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
               <button className="on" onClick={doImport}>Add them as zones</button> </> : "No shapes found in that file. "}
             <button onClick={() => setImp(null)}>Cancel</button>
           </div>)}
-        <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} areas={areas}
+        <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} areas={areas} look={bg} layers={details}
           onArea={mode || shape ? undefined : (k) => setOpen(k)} onMap={setMap} /></div>
-        <p className="caption">Zoom in and turn on the satellite picture (Settings &gt; Maps) to draw around a place. Pick an outline works on anything the map draws with an edge:
-          districts, parks, lakes and the outlines from map layers. Zones up to {bigKm}×{bigKm} km are checked at 10 m.</p>
+        <p className="caption">Zoom in on the aerial photo to draw round a place; roads and street names show when map detail is on (<Link href="/settings#map-detail">Settings &gt; Map detail</Link>).
+          Pick an outline works on anything the map draws with an edge: lakes, city and mine outlines, parks and districts from the map detail. Zones up to {bigKm}×{bigKm} km are checked at 10 m.</p>
       </div>
 
       {form && <ZoneForm form={form} setForm={setForm} groups={groups} km2={drawn ? km2Of(drawn.geometry) : zones.find((z) => z.id === editing)?.km2 ?? 0} bigKm={bigKm}

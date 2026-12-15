@@ -78,13 +78,22 @@ EOX_ATTRIBUTION = "Sentinel-2 cloudless by EOX (Copernicus Sentinel data; 2016 C
 
 def ai_ok(source: str) -> bool:
     """Whether a picture source may be sent to the local AI (Esri's may not)."""
-    return source.split(":", 1)[0] in ("linz", "eox", "sat")
+    return source.split(":", 1)[0] in ("linz", "eox", "sat", "s2")
 
 
 # ----------------------------------------------------------------------------- Landsat timelapse
 PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 PC_ITEM_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
                 "?collection=landsat-c2-l2&item={item}&{query}")
+# The newest Sentinel-2 pictures of a place (the EOX yearly pictures stop at the last full year): one scene's
+# true-colour tiles from Planetary Computer, read through the app's server.
+PC_S2_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
+              "?collection=sentinel-2-l2a&item={item}&assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png")
+S2_ITEM = r"^S2[ABC]_MSIL2A_\d{8}T\d{6}_[A-Z0-9_]+$"
+S2_ATTRIBUTION = "Contains modified Copernicus Sentinel data, read through Microsoft Planetary Computer"
+# When Esri's picture of a place was taken: each Wayback version has a metadata service whose layer depends on
+# the zoom (layer 0 = zoom 23 ... layer 13 = zoom 10), with SRC_DATE2 (ms since 1970), NICE_DESC and SAMP_RES.
+ESRI_META_FIELDS = "SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC"
 LANDSAT_FIRST = 1984
 # Landsat 5 to 2011, 8 and 9 from 2013; 7 only for 2012 (its pictures have stripes after 2003).
 LANDSAT_PLATFORMS = {"old": ["landsat-5"], "gap": ["landsat-7"], "new": ["landsat-8", "landsat-9"]}

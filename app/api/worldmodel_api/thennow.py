@@ -34,12 +34,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
+from urllib.parse import quote
 
 import httpx
 
 from worldmodel_contract import local
 from worldmodel_contract.thennow import (EOX_YEARS, LANDSAT_FIRST, LINZ_KEY_ENV, LANDSAT_INDEX, LANDSAT_RGB, LINZ_BASE, LINZ_CATALOG,
-                                         NZ_PLACES, PC_ITEM_TILE, PC_STAC, TIMELAPSE_ATTRIBUTION, TIMELAPSE_MAX_KM,
+                                         NZ_PLACES, PC_ITEM_TILE, PC_STAC, S2_ITEM, ESRI_META_FIELDS, TIMELAPSE_ATTRIBUTION, TIMELAPSE_MAX_KM,
                                          TIMELAPSE_MAX_TILES, WAYBACK_CONFIG, WAYBACK_TILEMAP, WAYBACK_ZOOM, ai_ok,
                                          in_nz, landsat_platforms, layer_ok, linz_layer, summer_months)
 from worldmodel_api import tiles
@@ -205,7 +206,7 @@ def wayback_releases(get: Get | None = None) -> list[dict]:
     for num, item in r.json().items():
         m = re.search(r"(\d{4}-\d{2}-\d{2})", item.get("itemTitle", ""))
         if m and str(num).isdigit():
-            out.append({"release": int(num), "date": m.group(1)})
+            out.append({"release": int(num), "date": m.group(1), "meta": item.get("metadataLayerUrl") or ""})
     out.sort(key=lambda x: x["date"], reverse=True)
     if get is None:
         _wb.update(at=time.time(), releases=out)
@@ -239,6 +240,62 @@ def wayback_changes(lon: float, lat: float, get: Get | None = None, zoom: int = 
     return out
 
 
+def esri_taken(lon: float, lat: float, release: int | None = None, zoom: int = 17, get: Get | None = None) -> dict:
+    """When Esri's picture of a place was taken, and by whom: the version's own metadata (Esri's "now" is a
+    patchwork, often years old in the countryside). release None: the newest version, which is Esri's current
+    picture. {"taken": "YYYY-MM-DD" | None, "source", "metres", "version"}."""
+    rel = wayback_releases(get)
+    row = next((r for r in rel if r["release"] == release), None) if release is not None else (rel[0] if rel else None)
+    if not row or not row.get("meta"):
+        return {"taken": None, "source": None, "metres": None, "version": row["date"] if row else None}
+    geom = json.dumps({"x": round(lon, 6), "y": round(lat, 6), "spatialReference": {"wkid": 4326}})
+    for z in (zoom, 15, 13, 11):  # closer layers are missing where Esri has nothing that sharp
+        layer = max(0, min(13, 23 - z))
+        url = (f"{row['meta'].rstrip('/')}/{layer}/query?f=json&where=1%3D1&outFields={ESRI_META_FIELDS}&returnGeometry=false"
+               f"&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&geometry={quote(geom)}")
+        r = (get or _get)(url)
+        if r.status_code != 200:
+            continue
+        feats = (r.json() or {}).get("features") or []
+        if not feats:
+            continue
+        a = feats[0].get("attributes") or {}
+        ms = a.get("SRC_DATE2")
+        taken = datetime.fromtimestamp(ms / 1000, tz=timezone.utc).date().isoformat() if isinstance(ms, (int, float)) else None
+        if not taken and isinstance(a.get("SRC_DATE"), (int, str)) and re.match(r"^\d{8}$", str(a["SRC_DATE"])):
+            d = str(a["SRC_DATE"])
+            taken = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+        res = a.get("SAMP_RES")
+        return {"taken": taken, "source": (a.get("NICE_DESC") or a.get("SRC_DESC") or None),
+                "metres": round(float(res), 2) if isinstance(res, (int, float)) else None, "version": row["date"]}
+    return {"taken": None, "source": None, "metres": None, "version": row["date"]}
+
+
+def latest_s2(lon: float, lat: float, days: int = 120, most: int = 8, post=None, today: date | None = None) -> list[dict]:
+    """The newest Sentinel-2 pictures of a place (Planetary Computer), newest first, up to `most`, leaving out
+    scenes more than 60% cloudy. Each: {id, day, cloud}. The cloud share is the whole scene's, not this spot's."""
+    from datetime import timedelta
+
+    end = today or date.today()
+    body = {"collections": ["sentinel-2-l2a"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
+            "datetime": f"{(end - timedelta(days=days)).isoformat()}T00:00:00Z/{end.isoformat()}T23:59:59Z", "limit": 40,
+            "query": {"eo:cloud_cover": {"lt": 60}}, "sortby": [{"field": "datetime", "direction": "desc"}]}
+    r = (post or (lambda u, j: _http().post(u, json=j, timeout=60)))(PC_STAC, body)
+    if r.status_code != 200:
+        raise RuntimeError(f"Planetary Computer's search answered {r.status_code}")
+    out, seen = [], set()
+    for f in r.json().get("features") or []:
+        p = f.get("properties") or {}
+        fid, day = f.get("id") or "", str(p.get("datetime") or "")[:10]
+        if not re.match(S2_ITEM, fid) or day in seen:  # one per day: a place on a tile edge is in two
+            continue
+        seen.add(day)
+        out.append({"id": fid, "day": day, "cloud": round(float(p.get("eo:cloud_cover") or 0), 1)})
+        if len(out) >= most:
+            break
+    return out
+
+
 # ----------------------------------------------------------------------------- what pictures there are
 def dates(lon: float, lat: float) -> dict:
     """Every picture of a place the Then and now tab can show: LINZ surveys (New Zealand), EOX years and
@@ -264,6 +321,9 @@ def resolve(src: str, lon: float, lat: float, linz: list[dict] | None = None) ->
         return "satyears", rest, f"Sentinel-2 cloudless {rest} (EOX, 10 m)", None
     if kind == "sat":
         return "satellite", None, "Sentinel-2 cloudless 2020 (EOX, 10 m)", None
+    if kind == "s2" and re.match(S2_ITEM, rest):
+        day = re.search(r"_(\d{4})(\d{2})(\d{2})T", rest)
+        return "s2scene", rest, f"Sentinel-2 picture of {day.group(1)}-{day.group(2)}-{day.group(3)} (10 m)" if day else "Sentinel-2 picture (10 m)", None
     if kind in ("esri", "wayback"):
         year = int(rest[:4]) if kind == "wayback" and re.match(r"\d{4}", rest) else date.today().year
         cands = [r for r in (linz or []) if r.get("year_to")]

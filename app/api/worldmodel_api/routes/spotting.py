@@ -205,6 +205,24 @@ def thennow_wayback(lon: float, lat: float):
         return {"versions": [], "error": f"Esri's Wayback list could not be read ({type(exc).__name__})"}
 
 
+@api.get("/thennow/esri-taken")
+def thennow_esri_taken(lon: float, lat: float, release: int | None = None, zoom: int = 17):
+    """When Esri's picture of this place was really taken (its "now" can be years old), from Esri's own metadata."""
+    try:
+        return {**thennow.esri_taken(lon, lat, release, max(10, min(zoom, 20))), "error": None}
+    except Exception as exc:  # noqa: BLE001 - the label just goes without a date
+        return {"taken": None, "source": None, "metres": None, "version": None, "error": f"Esri's picture dates could not be read ({type(exc).__name__})"}
+
+
+@api.get("/thennow/latest")
+def thennow_latest(lon: float, lat: float, days: int = 120):
+    """The newest Sentinel-2 pictures of this place (last few months), for Then and now's true "now"."""
+    try:
+        return {"pictures": thennow.latest_s2(lon, lat, max(10, min(days, 400))), "error": None}
+    except Exception as exc:  # noqa: BLE001 - shown beside the list
+        return {"pictures": [], "error": f"The newest Sentinel-2 pictures could not be found ({type(exc).__name__}: {str(exc)[:120]})"}
+
+
 def _pair(lon: float, lat: float, zoom: int, a: str, b: str) -> dict:
     try:
         return thennow.pair(lon, lat, max(8, min(zoom, 20)), a, b)
