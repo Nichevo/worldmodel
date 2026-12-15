@@ -50,8 +50,9 @@ export default function EChart({ option, height = 300, label, onReady, update = 
   const [pin, setPin] = useState(false);
   const bg = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fff";
   return (
-    <div className="echart-box">
-      <div ref={el} style={{ width: "100%", height }} role="img" aria-label={label} />
+    // The box takes the height, so a chart asked to fill its parent ("100%") gets a real height.
+    <div className="echart-box" style={{ height }}>
+      <div ref={el} style={{ width: "100%", height: "100%" }} role="img" aria-label={label} />
       <button type="button" className="echart-more" aria-label={`Save or share: ${label}`} title="Save as a picture or figures, copy a link"
         aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
       {menu && <ChartMenu chart={chart} label={label} close={() => setMenu(false)} pin={() => setPin(true)} />}

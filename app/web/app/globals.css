@@ -319,8 +319,11 @@ main:has(.thennow-wide) { max-width: none; }
 .panel-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; font-size: 0.85rem; }
 .panel-head select { padding: 4px 6px; max-width: 150px; }
 .panel-head .seg button { padding: 3px 7px; }
-.panel-head .year { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 120px; }
-.panel-head .year input { flex: 1; min-width: 50px; }
+/* min-width auto: the year controls never get narrower than their buttons, slider and year, so a
+   narrow panel moves them to the next line instead of cutting off the year. */
+.panel-head .year { display: flex; align-items: center; gap: 6px; flex: 1 1 120px; min-width: auto; }
+.panel-head .year > :not(input) { flex: none; }
+.panel-head .year input { flex: 1; width: 0; min-width: 50px; }
 .panel-head .spacer { flex: 1; }
 .panel-actions { display: flex; gap: 4px; }
 .panel-actions button { padding: 2px 6px; line-height: 1.2; }
@@ -1946,10 +1949,9 @@ body.map-compact .ws-grid { gap: 8px; height: calc(100vh - var(--ws-top, 100px) 
 body.map-compact .pinboard { height: calc(100vh - var(--ws-top, 100px) - 12px); }
 body.map-compact .panel { padding: 6px 8px; border-radius: 8px; }
 body.map-compact .panel-head { gap: 4px; margin-bottom: 4px; }
-body.map-compact .panel-head .year { flex: 1 1 120px; min-width: 130px; }
+body.map-compact .panel-head .year { flex: 1 1 130px; }
 body.map-compact .panel-head .seg button { padding: 2px 6px; }
 body.map-compact .panel.narrow .panel-head .year .today { display: none; }
-body.map-compact .panel.narrow .panel-head .year { min-width: 122px; }
 body.map-compact .panel.narrow .panel-head .year input { min-width: 36px; }
 .lp-head h2 { white-space: nowrap; }
 body.map-compact .panel-body .caption { margin-top: 3px; font-size: 0.78rem; }
