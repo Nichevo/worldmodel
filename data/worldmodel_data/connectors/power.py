@@ -32,7 +32,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-from worldmodel_data.connectors.base import Connector, ConnectorError
+from worldmodel_data.connectors.base import Connector, ConnectorError, ConnectorWaiting
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS
 from worldmodel_data.connectors.layers import collection, feature
 from worldmodel_data.connectors.networks import dp_line, multiline
@@ -195,8 +195,17 @@ class Gridfinder(Connector):
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 # The main Overpass server turns queries away when its queue is full ("at capacity", 429/502/503/504);
 # then each square is asked again after a wait, and of the other public Overpass servers in turn.
-OVERPASS_URLS = [OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+# Checked 15 December 2026: VK's server (maps.mail.ru) answered a 10° square in seconds, while
+# private.coffee (which overpass.kumi.systems now is too) answered every query at once with an error page
+# saying its database was missing ("open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base").
+OVERPASS_URLS = [OVERPASS_URL, "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                 "https://overpass.private.coffee/api/interpreter"]
 BUSY_WAITS = (30,)      # seconds before asking a busy server once more, then the next server
+# A server that turns this address away (403/406: asking again only gets it banned sooner) or that is
+# broken (unreachable, its database missing) is left alone for the rest of the run, not asked per square.
+REFUSED_CODES = (401, 403, 406, 451)
+DOWN_REMARKS = (b"No such file or directory", b"Unix_Socket", b"Connection refused", b"database")
+WAIT_DAYS = 7           # busy servers with a square read within this many days: noted as waiting, not a Problem
 BOX_DEG = 10            # the world read in 10° squares (504 over land and sea); small queries get a slot sooner
 BOXES_A_RUN = 200       # at most this many squares in one refresh...
 RUN_MINUTES = 20        # ...and no more than this long; the rest the next time, starting where this one stopped
@@ -437,7 +446,8 @@ class OSMPowerSites(Connector):
     keeps_files = True
     gap = 10.0  # Overpass is shared by everyone: one query at a time, well apart
     stage_version = 2  # 2: site relations' areas
-    fetch_version = 5  # 5: a square with no usable answer is skipped (not the whole run); busy remarks wait; slot cooldown
+    fetch_version = 6  # 6: VK's Overpass server; servers that refuse or are broken left alone for the run; busy runs wait
+    # 5: a square with no usable answer is skipped (not the whole run); busy remarks wait; slot cooldown
     # 2: busy servers asked again, then the other public Overpass servers; relations with their members
     # 3: 10° squares with lighter queries, 20 minutes a refresh at most, progress kept after each square
     # 4: checked every refresh (not monthly) until every square is read; key countries whole first; progress.json
@@ -515,11 +525,24 @@ class OSMPowerSites(Connector):
         self._save(raw_dir, done, got, len(due))
         log.info("%s: %s of %s squares due read this time", self.source_id, got, len(due))
         if due and not got:
-            why = {"busy": "the Overpass servers were all busy", "time": "it ran out of time"}.get(self._why, f"Overpass {self._why}")
+            why = {"busy": "the Overpass servers were all busy", "time": "it ran out of time",
+                   "refused": "no Overpass server would take queries from this computer"}.get(self._why, f"Overpass {self._why}")
             if self._remark and self._why not in ("busy", "time"):
                 why += f": {self._remark[:160]}"
-            raise ConnectorError(f"{self.source_id}: nothing read this time ({why}); {len(due)} of {len(site_boxes())} squares "
-                                 "still to read. The outlines already stored are kept; the next refresh tries again")
+            said = self._servers_said()
+            if said:
+                why += f": {said}"
+            last = max(done.values(), default=None)
+            days = (today - datetime.strptime(last, "%Y-%m-%d").date()).days if last else None
+            refused = any(v[0] == "refused" for v in getattr(self, "_servers", {}).values())
+            if self._why in ("busy", "time") and days is not None and days <= WAIT_DAYS and not refused:
+                # Still getting somewhere (a square read lately): a busy spell, not something to fix.
+                raise ConnectorWaiting(f"{self.source_id}: waiting for a free Overpass server ({why}); {len(due)} of "
+                                       f"{len(site_boxes())} squares still to read, the last read on {last}. "
+                                       "Nothing is lost; the next refresh carries on")
+            since = f"; no square read since {last}" if last else "; no square read yet"
+            raise ConnectorError(f"{self.source_id}: nothing read this time ({why}){since}; {len(due)} of {len(site_boxes())} "
+                                 "squares still to read. The outlines already stored are kept; the next refresh tries again")
         return OVERPASS_URL
 
     @classmethod
@@ -547,14 +570,20 @@ class OSMPowerSites(Connector):
             "last_read": max(done.values(), default=None), "square_deg": BOX_DEG,
             "squares": len(site_boxes()), "read": len(fresh), "this_run": got, "due_at_start": due,
             "stopped": getattr(self, "_why", ""), "minutes": RUN_MINUTES, "areas": areas,
-            "skipped": len(getattr(self, "_skipped", {})), "last_remark": getattr(self, "_remark", "")[:300]},
+            "skipped": len(getattr(self, "_skipped", {})), "last_remark": getattr(self, "_remark", "")[:300],
+            "servers": {h: {"state": v[0], "said": v[1]} for h, v in getattr(self, "_servers", {}).items()}},
             indent=1), encoding="utf-8")
 
     def _ask(self, query: str):
         """An Overpass answer to a query: the server that answered last first, a busy one asked
-        again after a wait, then the next. None when none would answer."""
+        again after a wait, then the next. A server that turns us away or is broken is left alone
+        for the rest of the run. None when none would answer."""
+        states = self.__dict__.setdefault("_servers", {})
         order = OVERPASS_URLS[self._server:] + OVERPASS_URLS[:self._server]
         for url in order:
+            host = url.split("/")[2]
+            if states.get(host, ("",))[0] in ("refused", "down"):
+                continue
             for wait in (0, *BUSY_WAITS):
                 if time.monotonic() + wait > getattr(self, "_until", float("inf")):
                     self._why = "time"
@@ -565,24 +594,41 @@ class OSMPowerSites(Connector):
                 try:
                     r = self.client.post(url, data={"data": query}, timeout=ASK_TIMEOUT)
                 except Exception as exc:  # noqa: BLE001
-                    log.warning("%s: %s did not answer (%s)", self.source_id, url.split("/")[2], exc)
+                    log.warning("%s: %s did not answer (%s)", self.source_id, host, exc)
+                    states[host] = ("down", f"did not answer ({type(exc).__name__})")
                     break  # unreachable: try the next server
                 self._took = time.monotonic() - started
                 remark = overpass_remark(r.content) or b""
+                said = " ".join(remark.decode("utf-8", "replace").split())[:160]
+                if r.status_code in REFUSED_CODES:
+                    log.warning("%s: %s turned this computer away (HTTP %s)", self.source_id, host, r.status_code)
+                    states[host] = ("refused", f"turned us away (HTTP {r.status_code})")
+                    break
                 ends = r.content[:600] + r.content[-2000:] + remark
-                # An error page (HTML, not the JSON asked for) that does not say the square is too big is
-                # this server's trouble: asked again after a wait, then the next server.
                 page = r.status_code == 200 and remark and not r.content.lstrip().startswith(b"{") \
                     and not any(b in remark for b in TOO_BIG_REMARKS)
-                busy = r.status_code in (429, 502, 503, 504) or page or any(b in ends for b in BUSY_REMARKS)
+                if page and any(b in remark for b in DOWN_REMARKS) and not any(b in remark for b in BUSY_REMARKS):
+                    log.warning("%s: %s is not working (%s)", self.source_id, host, said)
+                    states[host] = ("down", f"not working ({said[:80]})")
+                    break
+                # Any other error page (HTML, not the JSON asked for) that does not say the square is too
+                # big is this server's trouble: asked again after a wait, then the next server.
+                busy = r.status_code in (429, 500, 502, 503, 504) or page or any(b in ends for b in BUSY_REMARKS)
                 if not busy:
                     self._server = OVERPASS_URLS.index(url)
+                    states[host] = ("ok", "answered")
                     return r
-                log.info("%s: %s is busy (%s%s)%s", self.source_id, url.split("/")[2], r.status_code,
-                         f": {' '.join(remark.decode('utf-8', 'replace').split())[:160]}" if remark else "",
+                states[host] = ("busy", f"busy (HTTP {r.status_code}{': ' + said[:60] if said else ''})")
+                log.info("%s: %s is busy (%s%s)%s", self.source_id, host, r.status_code, f": {said}" if said else "",
                          "; asking again shortly" if wait != BUSY_WAITS[-1] else "")
-        self._why = "busy"
+        left = [h for h in (u.split("/")[2] for u in OVERPASS_URLS) if states.get(h, ("",))[0] not in ("refused", "down")]
+        self._why = "busy" if left else "refused"  # refused: every server turned us away or is broken
         return None
+
+    def _servers_said(self) -> str:
+        """What each Overpass server last said this run, for the status and the failure message."""
+        states = getattr(self, "_servers", {})
+        return "; ".join(f"{h} {states[h][1]}" for h in (u.split("/")[2] for u in OVERPASS_URLS) if h in states)
 
     def _read_box(self, raw_dir: Path, w: float, s: float, size: float, depth: int = 0) -> bool | None:
         """One square into osm_power_<w>_<s>_<size>.json; a square too big to answer in time is

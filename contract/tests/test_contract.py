@@ -261,3 +261,26 @@ def test_disk_usage_and_old_reports_worked_out_once_when_asked_together(tmp_path
     (tmp_path / "warehouse" / "reports" / "20261201T000000Z.md").write_text("# r\n\nok\n")
     local._from_reports(tmp_path)
     assert len(reads) == 2
+
+
+def test_a_source_waiting_for_a_busy_site_is_not_a_problem(tmp_path):
+    """Overpass busy but squares read lately: the run notes the source as waiting. That opens no
+    Problem, and closes the one an earlier failed run opened."""
+    import json
+
+    from worldmodel_contract import local
+
+    log = local.refresh_log_path(tmp_path)
+    log.parent.mkdir(parents=True)
+    runs = [
+        {"kind": "refresh", "status": "ok", "started_at": "2026-12-15T00:00:00+00:00",
+         "sources": [{"source_id": "osm_power_sites", "status": "error", "error": "nothing read this time"}]},
+        {"kind": "refresh", "status": "ok", "started_at": "2026-12-15T03:00:00+00:00",
+         "sources": [{"source_id": "osm_power_sites", "status": "waiting", "note": "waiting for a free Overpass server",
+                      "settled": True}]},
+        {"kind": "refresh", "status": "ok", "started_at": "2026-12-15T06:00:00+00:00",
+         "sources": [{"source_id": "osm_industry_sites", "status": "waiting", "note": "waiting", "settled": True}]},
+    ]
+    log.write_text("".join(json.dumps(r) + "\n" for r in runs))
+    found = local.problems(tmp_path)
+    assert [p["key"] for p in found] == ["fetch:osm_power_sites"] and not found[0]["open"]

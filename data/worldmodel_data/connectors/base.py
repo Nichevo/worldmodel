@@ -39,6 +39,13 @@ class ConnectorError(RuntimeError):
     pass
 
 
+class ConnectorWaiting(ConnectorError):
+    """Nothing new this time because the site is busy, but the source is still getting somewhere
+    (it read part of its data lately and keeps what it has). The refresh notes it as waiting, not as
+    a failed download, so it does not open a Problem each time; the source raises a plain
+    ConnectorError instead once it has made no progress for a long while."""
+
+
 # A connection that drops part way through a download.
 CUT_OFF = (httpx.RemoteProtocolError, httpx.ReadError, httpx.ReadTimeout)
 

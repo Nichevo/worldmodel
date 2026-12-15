@@ -1005,7 +1005,7 @@ export type Expiring = {
 };
 
 export type RefreshSource = {
-  source_id: string; status?: "new" | "unchanged" | "skipped" | "error"; vintage?: string; seconds?: number;
+  source_id: string; status?: "new" | "unchanged" | "skipped" | "waiting" | "error"; vintage?: string; seconds?: number;
   download_bytes?: number; rows?: number; added?: number; changed?: number; removed?: number; error?: string; note?: string;
 };
 export type RefreshRun = {
@@ -1395,7 +1395,7 @@ export type SourceHealth = {
   state: "failing" | "never" | "due" | "ok" | "off"; off: boolean; by_hand: boolean; method: string | null;
   last_ok: string | null; loaded: string | null; release: string | null; rows: number | null; due: string | null; bytes: number;
   failing: string | null; note: string; uses: number; uses_names: string[]; group: string; fetched: boolean; scraper: boolean; on_demand: boolean;
-  history: [string, "n" | "u" | "e", number | null][]; // the last 90 days' tries: day, new / unchanged / failed, rows
+  history: [string, "n" | "u" | "w" | "e", number | null][]; // the last 90 days' tries: day, new / unchanged / waiting / failed, rows
   worse: boolean; // worked before, failed its last 3 tries
 };
 export type LastNight = {

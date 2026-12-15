@@ -729,9 +729,14 @@ WIKIDATA_CLASSES = {"Q211748": "oil", "Q1349255": "gas", "Q4291415": "both", "Q1
 # one query hit that, and on 13 December 2026 so did plain oil fields (Q211748) alone, the OPTIONAL
 # parts and labels for thousands of fields being the slow part. So: first the list (position, country,
 # sitelinks: quick), then the rest for a few hundred fields at a time.
+# The list query must be read in the order written (hint:optimizer "None"): left to the query planner it
+# starts from every country code and ran past 60 s for oil fields alone (checked 15 December 2026: cut
+# off at 61 s with HTTP 500 or a half-sent answer; 4 s in the written order).
 WIKIDATA_LIST = """
 SELECT ?f ?coord ?iso3 ?links WHERE {
-  ?f wdt:P31 wd:%s ; wdt:P625 ?coord ; wdt:P17 ?c ; wikibase:sitelinks ?links .
+  hint:Query hint:optimizer "None" .
+  ?f wdt:P31 wd:%s .
+  ?f wdt:P625 ?coord ; wdt:P17 ?c ; wikibase:sitelinks ?links .
   ?c wdt:P298 ?iso3 .
 }"""
 WIKIDATA_DETAIL = """
