@@ -30,6 +30,7 @@ browsing, only by "Save this area" and the starter copies.
 from __future__ import annotations
 
 import io
+import re
 import json
 import logging
 import math
@@ -45,7 +46,7 @@ import httpx
 
 from worldmodel_contract import local
 from worldmodel_contract.spotting import WATER_ATTRIBUTION, WATER_LOOK_TILES, WATER_LOOKS, WATER_MAXZOOM, WATER_TILES
-from worldmodel_contract.thennow import (EOX_ATTRIBUTION, EOX_TILES, EOX_YEARS, LINZ_ATTRIBUTION, LINZ_KEY_ENV,
+from worldmodel_contract.thennow import (PC_S2_TILE, S2_ATTRIBUTION, S2_ITEM, EOX_ATTRIBUTION, EOX_TILES, EOX_YEARS, LINZ_ATTRIBUTION, LINZ_KEY_ENV,
                                          LINZ_MAXZOOM, LINZ_TILES, layer_ok)
 
 log = logging.getLogger(__name__)
@@ -85,6 +86,9 @@ SETS: dict[str, dict] = {
     "satyears": {"url": EOX_TILES, "ext": "jpg", "maxzoom": 15, "kb": 30, "label": "Satellite by year (EOX)",
                  "times": {y: (layer, y) for y, layer in sorted(EOX_YEARS.items(), reverse=True)},
                  "attribution": EOX_ATTRIBUTION},
+    # One Sentinel-2 scene in true colour (t = the scene's id): the newest pictures of a place (Then and now).
+    "s2scene": {"url": "s2", "ext": "png", "maxzoom": 15, "kb": 80, "label": "Sentinel-2 scene (Planetary Computer)",
+                "attribution": S2_ATTRIBUTION},
 }
 # ESA CCI on Microsoft Planetary Computer: one item per year and 45-degree square (S90W180 ... N45E135).
 PC_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
@@ -185,6 +189,8 @@ def _time(set_id: str, t: str | None) -> tuple[str, str]:
     st = SETS[set_id]
     if st["url"] == "linz":
         return (t if t and layer_ok(t) else "aerial"), ""
+    if st["url"] == "s2":
+        return (t if t and re.match(S2_ITEM, t) else "-"), ""
     if "times" not in st:
         return "-", ""
     key = t if t in st["times"] else next(iter(st["times"]))
@@ -257,6 +263,11 @@ def fetch_upstream(set_id: str, z: int, x: int, y: int, t: str | None = None) ->
             return 401, b"", "text/plain"
         folder, _ = _time(set_id, t)
         r = _http().get(LINZ_TILES.format(layer=folder, z=z, x=x, y=y, key=key))
+        return r.status_code, r.content, r.headers.get("content-type", "")
+    if st["url"] == "s2":
+        if not (t and re.match(S2_ITEM, t)):
+            return 404, b"", "text/plain"
+        r = _http().get(PC_S2_TILE.format(z=z, x=x, y=y, item=t))
         return r.status_code, r.content, r.headers.get("content-type", "")
     if st["url"] == "esri":
         key = t if t in st["times"] else next(iter(st["times"]))

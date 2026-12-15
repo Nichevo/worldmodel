@@ -9,9 +9,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "@/lib/api";
 import { quietMapErrors } from "@/lib/basemap";
 import { useSettings } from "@/lib/settings";
+import PictureStrip from "@/components/PictureStrip";
 import { changeStatus, type ChangeStatus, changeTiles } from "@/lib/spotting";
 import { askWhatChanged, type Dates, defaultPair, pairDownload, placeDates, type Source, sources, waybackVersions,
-  type WaybackVersion } from "@/lib/thennow";
+  type WaybackVersion, latestPictures, esriTaken, type LatestS2, type EsriTaken } from "@/lib/thennow";
 
 type Mode = "slider" | "side" | "flicker";
 type Size = "normal" | "tall";
@@ -52,6 +53,11 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [dates, setDates] = useState<Dates | null>(null);
   const [wayback, setWayback] = useState<WaybackVersion[]>([]);
   const [wbNote, setWbNote] = useState<string | null>(null);
+  const [latest, setLatest] = useState<LatestS2[]>([]);
+  const [latestNote, setLatestNote] = useState<string | null>(null);
+  const [esriNow, setEsriNow] = useState<EsriTaken | null>(null);
+  const [taken, setTaken] = useState<Record<string, EsriTaken>>({}); // when each Esri version on show was really taken
+  const userPicked = useRef(false);
   const [pick, setPick] = useState<[string, string] | null>(null);
   const [mode, setMode] = useState<Mode>("slider");
   const [pos, setPos] = useState(50);
@@ -65,7 +71,7 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [found, setFound] = useState<FoundPlace[] | null>(null);
   const [findNote, setFindNote] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
-  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback)], [dates, wayback, extra]);
+  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback, latest, esriNow)], [dates, wayback, extra, latest, esriNow]);
   const a = list.find((x) => x.id === pick?.[0]);
   const b = list.find((x) => x.id === pick?.[1]);
 
@@ -106,6 +112,11 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     if (key === lastAsk.current) return;
     lastAsk.current = key;
     placeDates(centre.lon, centre.lat).then((d) => { setDates(d); setErr(null); }).catch((e) => setErr(String(e.message || e)));
+    setLatestNote("Looking for the newest Sentinel-2 pictures…");
+    latestPictures(centre.lon, centre.lat).then((r) => { setLatest(r.pictures); setLatestNote(r.error ?? (r.pictures.length ? null : "No Sentinel-2 picture in the last four months.")); })
+      .catch(() => setLatestNote("The newest Sentinel-2 pictures could not be found."));
+    setEsriNow(null); setTaken({});
+    esriTaken(centre.lon, centre.lat, Math.max(13, centre.zoom)).then(setEsriNow).catch(() => undefined);
     if (centre.zoom >= 11) {
       setWbNote("Looking up Esri's older versions…");
       waybackVersions(centre.lon, centre.lat).then((w) => { setWayback(w.versions); setWbNote(w.error); }).catch(() => setWbNote("Esri's older versions could not be read."));
@@ -116,8 +127,26 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   useEffect(() => {
     if (!dates) return;
     const ids = new Set(list.map((x) => x.id));
+    // the newest Sentinel-2 picture with little cloud is the true "now": shown in place of Esri's, unless you chose
+    const fresh = latest.find((p) => p.cloud <= 20);
+    if (fresh && !userPicked.current && !wanted && pick?.[1] === "esri:now") { setPick([pick[0], `s2:${fresh.id}`]); return; }
     if (!pick || !ids.has(pick[0]) || !ids.has(pick[1])) setPick(wanted && ids.has(wanted[0]) && ids.has(wanted[1]) ? wanted : defaultPair(list, dates));
   }, [dates, list]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // when the Esri versions on show were really taken (Esri's dates are when a version was published)
+  useEffect(() => {
+    for (const src of [a, b]) {
+      if (src?.kind !== "wayback" || !src.release || taken[src.id]) continue;
+      esriTaken(centre.lon, centre.lat, Math.max(13, centre.zoom), src.release).then((t) => setTaken((m) => ({ ...m, [src.id]: t }))).catch(() => undefined);
+    }
+  }, [a?.id, b?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const takenText = (src: Source | undefined) => {
+    if (!src || (src.kind !== "esri" && src.kind !== "wayback")) return null;
+    const t = src.kind === "esri" ? esriNow : taken[src.id];
+    if (!t) return null;
+    const what = src.kind === "esri" ? "Esri's current picture here" : `Esri's version of ${src.date}`;
+    return t.taken ? `${what} was taken ${t.taken}${t.source ? ` (${t.source}${t.metres ? `, ${t.metres} m` : ""})` : ""}.` : `${what}: Esri gives no date for this spot.`;
+  };
 
   // the pictures on each map, and the land change layer over both if asked
   useEffect(() => {
@@ -230,12 +259,13 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
       visibility: mode === "flicker" && !flickOn ? "hidden" : "visible" };
   const bStyle: React.CSSProperties = side ? { position: "absolute", right: 0, top: 0, width: "calc(50% - 2px)", height: "100%" } : { position: "absolute", inset: 0 };
   const choice = (i: 0 | 1) => (
-    <select value={pick?.[i] ?? ""} onChange={(e) => setPick((p) => (i === 0 ? [e.target.value, p?.[1] ?? ""] : [p?.[0] ?? "", e.target.value]))}
+    <select value={pick?.[i] ?? ""} onChange={(e) => { userPicked.current = true; const v = e.target.value; setPick((p) => (i === 0 ? [v, p?.[1] ?? ""] : [p?.[0] ?? "", v])); }}
       aria-label={i === 0 ? "Before" : "After"} style={{ maxWidth: 380 }}>
       {!!extra?.length && <optgroup label="Round the event">{list.filter((x) => x.kind === "event").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {linzCount > 0 && <optgroup label="LINZ aerial photos (New Zealand)">{list.filter((x) => x.kind === "linz").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
+      {list.some((x) => x.kind === "s2") && <optgroup label="Newest Sentinel-2 pictures, 10 m">{list.filter((x) => x.kind === "s2").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       <optgroup label="Esri World Imagery (looking only)">{list.filter((x) => x.kind === "esri" || x.kind === "wayback").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
-      <optgroup label="Sentinel-2 cloudless, 10 m">{list.filter((x) => x.kind === "eox").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+      <optgroup label="Sentinel-2 cloudless by year, 10 m">{list.filter((x) => x.kind === "eox").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
     </select>
   );
   return (
@@ -279,12 +309,15 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
         {dates ? <>{list.length} pictures here: {linzCount ? `${linzCount} LINZ surveys (${[...new Set(dates.linz.map((x) => x.year_to))].filter(Boolean).slice(-1)[0]} to ${dates.linz[0].year_to})` : dates.nz ? "no LINZ surveys listed here" : "outside New Zealand, so no LINZ photos"}
           {wayback.length ? `, ${wayback.length} Esri versions where this spot changed` : ""}, {dates.eox.length} Sentinel-2 years.</> : "Finding the pictures of this place…"}
         {wbNote && <> {wbNote}</>}
+        {latest.length ? ` Newest Sentinel-2 picture: ${latest[0].day}.` : latestNote ? ` ${latestNote}` : ""}
+        {[takenText(a), takenText(b)].filter(Boolean).map((t) => ` ${t}`).join("")}
         {dates?.linz_list.state === "running" && " Reading LINZ's list of surveys for the first time (about half a minute)…"}
         {dates?.linz_list.error && <span className="warn-text"> {dates.linz_list.error}</span>}
       </p>
       {dates?.nz && !dates.linz_key && (
         <p className="small warn-text">LINZ&apos;s aerial photos need a free key: add LINZ_BASEMAPS_API_KEY under <Link href="/data">Data status</Link> &gt; Keys you can add. Until then the LINZ pictures stay blank.</p>)}
       {err && <p className="small warn-text">{err}</p>}
+      <PictureStrip list={list} pick={pick} onPick={(i, id) => { userPicked.current = true; setPick((p) => (i === 0 ? [id, p?.[1] ?? ""] : [p?.[0] ?? "", id])); }} />
       <div ref={wrap} style={{ position: "relative", height: full ? "calc(100vh - 120px)" : size === "tall" ? "calc(100vh - 90px)" : 560, minHeight: 360,
         borderRadius: 6, overflow: "hidden", background: "#20262c" }}>
         <div ref={elA} style={aStyle} />

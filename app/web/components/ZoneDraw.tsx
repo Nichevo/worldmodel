@@ -179,6 +179,9 @@ export function useZoneDraw(map: maplibregl.Map | null, mode: DrawMode, setMode:
         draw();
       } else if (mode === "pick") {
         const got = map.queryRenderedFeatures(e.point).filter((f) => (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon") && !f.layer.id.startsWith("zone-draw"));
+        // the countries' own fill and your other zones go last, so a lake, city or mine outline wins over the country around it
+        const rank = (id: string) => (id === "fill" || id.startsWith("look-") ? 2 : id.startsWith("ov-areas") ? 1 : 0);
+        got.sort((a, b) => rank(a.layer.id) - rank(b.layer.id));
         if (!got.length) { setHint("Nothing with an outline there. Try zooming in, or turn on a layer with outlines (districts, parks, mines)."); return; }
         const f = got[0];
         let pieces: GeoJSON.Feature[] = [f];
