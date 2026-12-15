@@ -297,6 +297,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Map page workspace: up to six panels in a grid, each a map, chart or table. */
 main:has(.workspace-page) { max-width: none; }
+/* Then and now: the pictures use the whole window width (the page header keeps its usual width) */
+main:has(.thennow-wide) { max-width: none; }
 .ws-bar { margin-bottom: 10px; }
 .ws-title { font-size: 1.25rem; margin: 0 8px 0 0; }
 .selection { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; }

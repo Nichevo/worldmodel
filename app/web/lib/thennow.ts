@@ -15,7 +15,7 @@ export type EsriTaken = { taken: string | null; source: string | null; metres: n
 
 // One picture the slider can show.
 export type Source = { id: string; kind: "linz" | "eox" | "esri" | "wayback" | "event" | "s2"; label: string; year: number; ai: boolean;
-  tiles: string; maxzoom: number; attribution: string; release?: number; date?: string };
+  tiles: string; maxzoom: number; attribution: string; release?: number; date?: string; metres?: number | null };
 
 const origin = () => (typeof location !== "undefined" ? location.origin : "");
 const WAYBACK = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/{release}/{z}/{y}/{x}";
@@ -26,30 +26,37 @@ export const latestPictures = (lon: number, lat: number) =>
   get<{ pictures: LatestS2[]; error: string | null }>("/thennow/latest", { lon: lon.toFixed(4), lat: lat.toFixed(4) });
 export const esriTaken = (lon: number, lat: number, zoom: number, release?: number) =>
   get<EsriTaken>("/thennow/esri-taken", { lon: lon.toFixed(5), lat: lat.toFixed(5), zoom: Math.round(zoom), release });
+export const esriTakenMany = (lon: number, lat: number, zoom: number, releases: number[]) =>
+  get<{ taken: Record<string, EsriTaken>; error: string | null }>("/thennow/esri-taken-many", { lon: lon.toFixed(5), lat: lat.toFixed(5), zoom: Math.round(zoom), releases: releases.join(",") });
 export const waybackVersions = (lon: number, lat: number) =>
   get<{ versions: WaybackVersion[]; error: string | null }>("/thennow/wayback", { lon: lon.toFixed(5), lat: lat.toFixed(5) });
 
 const years = (s: Survey) => (s.year_from && s.year_to && s.year_to !== s.year_from ? `${s.year_from}-${s.year_to}` : `${s.year_to ?? s.year_from ?? "?"}`);
 const detail = (m: number | null) => (m == null ? "" : m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`);
 
-export function sources(d: Dates | null, wayback: WaybackVersion[], latest: LatestS2[] = [], esri: EsriTaken | null = null): Source[] {
+export function sources(d: Dates | null, wayback: WaybackVersion[], latest: LatestS2[] = [], esri: EsriTaken | null = null,
+  taken: Record<string, EsriTaken> = {}): Source[] {
   const out: Source[] = [];
   for (const p of latest) {
     out.push({ id: `s2:${p.id}`, kind: "s2", label: `${p.day} · Sentinel-2 10 m (${p.cloud < 1 ? "clear" : `${Math.round(p.cloud)}% of the scene cloudy`})`, year: +p.day.slice(0, 4), ai: true,
-      tiles: `${origin()}/api/v1/tiles/s2scene/{z}/{x}/{y}?t=${p.id}`, maxzoom: 15, date: p.day, attribution: `Sentinel-2 ${p.day} (Copernicus Sentinel data, Microsoft Planetary Computer)` });
+      tiles: `${origin()}/api/v1/tiles/s2scene/{z}/{x}/{y}?t=${p.id}`, maxzoom: 15, date: p.day, metres: 10, attribution: `Sentinel-2 ${p.day} (Copernicus Sentinel data, Microsoft Planetary Computer)` });
   }
   for (const s of d?.linz ?? []) {
     out.push({ id: `linz:${s.layer}`, kind: "linz", label: `${years(s)} · LINZ ${s.kind === "satellite" ? "satellite" : s.kind === "historical" ? "historical photo" : "aerial"} ${detail(s.gsd)} (${s.title.replace(/\s*\(.*\)$/, "")})`,
-      year: s.year_to ?? s.year_from ?? 0, ai: true, tiles: aerialTiles(s.layer), maxzoom: 21, attribution: "Aerial photos: Toitū Te Whenua LINZ (CC BY 4.0)" });
+      year: s.year_to ?? s.year_from ?? 0, ai: true, tiles: aerialTiles(s.layer), maxzoom: 21, metres: s.gsd, attribution: "Aerial photos: Toitū Te Whenua LINZ (CC BY 4.0)" });
   }
-  out.push({ id: "esri:now", kind: "esri", label: esri?.taken ? `${esri.taken} · Esri's current picture, taken then (looking only)` : `Esri's current picture (date being looked up; often years old) · ${ESRI_NOTE}`, year: esri?.taken ? +esri.taken.slice(0, 4) : new Date().getFullYear(), date: esri?.taken ?? undefined, ai: false, tiles: ESRI_NOW, maxzoom: 19,
+  out.push({ id: "esri:now", kind: "esri", label: esri?.taken ? `${esri.taken} · Esri's current picture, taken then (looking only)` : `Esri's current picture (date being looked up; often years old) · ${ESRI_NOTE}`, year: esri?.taken ? +esri.taken.slice(0, 4) : new Date().getFullYear(), date: esri?.taken ?? undefined, metres: esri?.metres, ai: false, tiles: ESRI_NOW, maxzoom: 19,
     attribution: "Esri World Imagery (Maxar, Earthstar Geographics and others)" });
   for (const w of wayback) {
-    out.push({ id: `wayback:${w.date}`, kind: "wayback", label: `Esri version published ${w.date} (looking only)`, year: +w.date.slice(0, 4), ai: false,
-      tiles: WAYBACK.replace("{release}", String(w.release)), maxzoom: 19, attribution: `Esri World Imagery Wayback, ${w.date}`, release: w.release, date: w.date });
+    // placed at the date its picture was taken where Esri says (a version is often published years later)
+    const t = taken[String(w.release)];
+    const when = t?.taken ?? w.date;
+    out.push({ id: `wayback:${w.date}`, kind: "wayback", label: t?.taken ? `${t.taken} · Esri version of ${w.date}${t.metres ? `, ${t.metres < 1 ? `${Math.round(t.metres * 100)} cm` : `${t.metres} m`}` : ""} (looking only)` : `Esri version published ${w.date} (looking only)`,
+      year: +when.slice(0, 4), ai: false, metres: t?.metres,
+      tiles: WAYBACK.replace("{release}", String(w.release)), maxzoom: 19, attribution: `Esri World Imagery Wayback, ${w.date}`, release: w.release, date: when });
   }
   for (const y of d?.eox ?? []) {
-    out.push({ id: `eox:${y}`, kind: "eox", label: `${y} · Sentinel-2 10 m (EOX)`, year: +y, ai: true, tiles: `${origin()}/api/v1/tiles/satyears/{z}/{x}/{y}?t=${y}`,
+    out.push({ metres: 10, id: `eox:${y}`, kind: "eox", label: `${y} · Sentinel-2 10 m (EOX)`, year: +y, ai: true, tiles: `${origin()}/api/v1/tiles/satyears/{z}/{x}/{y}?t=${y}`,
       maxzoom: 15, attribution: `Sentinel-2 cloudless ${y} by EOX (Copernicus Sentinel data)` });
   }
   return out;
@@ -73,7 +80,7 @@ export async function askWhatChanged(lon: number, lat: number, zoom: number, a: 
   type Pair = { picture: string; km: number; notes: string[]; before: { label: string }; after: { label: string };
     country: { name: string } | null; nearby: { layer_id: string; name: string; category: string | null; km: number }[] };
   let p: Pair;
-  const src = (s: Source) => (s.kind === "wayback" ? `wayback:${s.date}` : s.id);
+  const src = (s: Source) => s.id;
   try {
     p = await get<Pair>("/thennow/pair", { lon: lon.toFixed(5), lat: lat.toFixed(5), zoom: Math.round(zoom), a: src(a), b: src(b) });
   } catch (e) {

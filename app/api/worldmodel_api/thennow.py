@@ -271,6 +271,23 @@ def esri_taken(lon: float, lat: float, release: int | None = None, zoom: int = 1
     return {"taken": None, "source": None, "metres": None, "version": row["date"]}
 
 
+_taken: dict = {}
+
+
+def esri_taken_many(lon: float, lat: float, releases: list[int], zoom: int = 17, get: Get | None = None) -> dict[int, dict]:
+    """esri_taken for several Esri versions at once (a few at a time; kept in memory while the app runs)."""
+    def one(rel: int):
+        key = (rel, round(lon, 3), round(lat, 3), zoom)
+        if key not in _taken:
+            try:
+                _taken[key] = esri_taken(lon, lat, rel, zoom, get)
+            except Exception as exc:  # noqa: BLE001 - that version's dot just has no date
+                return rel, {"taken": None, "source": None, "metres": None, "version": None, "error": type(exc).__name__}
+        return rel, _taken[key]
+    with ThreadPoolExecutor(6) as pool:
+        return dict(pool.map(one, releases[:80]))
+
+
 def latest_s2(lon: float, lat: float, days: int = 120, most: int = 8, post=None, today: date | None = None) -> list[dict]:
     """The newest Sentinel-2 pictures of a place (Planetary Computer), newest first, up to `most`, leaving out
     scenes more than 60% cloudy. Each: {id, day, cloud}. The cloud share is the whole scene's, not this spot's."""

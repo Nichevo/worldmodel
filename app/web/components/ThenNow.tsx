@@ -12,7 +12,7 @@ import { useSettings } from "@/lib/settings";
 import PictureStrip from "@/components/PictureStrip";
 import { changeStatus, type ChangeStatus, changeTiles } from "@/lib/spotting";
 import { askWhatChanged, type Dates, defaultPair, pairDownload, placeDates, type Source, sources, waybackVersions,
-  type WaybackVersion, latestPictures, esriTaken, type LatestS2, type EsriTaken } from "@/lib/thennow";
+  type WaybackVersion, latestPictures, esriTaken, esriTakenMany, type LatestS2, type EsriTaken } from "@/lib/thennow";
 
 type Mode = "slider" | "side" | "flicker";
 type Size = "normal" | "tall";
@@ -58,6 +58,9 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [esriNow, setEsriNow] = useState<EsriTaken | null>(null);
   const [taken, setTaken] = useState<Record<string, EsriTaken>>({}); // when each Esri version on show was really taken
   const userPicked = useRef(false);
+  const [showStrip, setShowStrip] = useState(true);
+  useEffect(() => { try { setShowStrip(localStorage.getItem("thennow-strip") !== "off"); } catch { /* private mode */ } }, []);
+  const flipStrip = () => setShowStrip((v) => { try { localStorage.setItem("thennow-strip", v ? "off" : "on"); } catch { /* private mode */ } return !v; });
   const [pick, setPick] = useState<[string, string] | null>(null);
   const [mode, setMode] = useState<Mode>("slider");
   const [pos, setPos] = useState(50);
@@ -71,7 +74,7 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const [found, setFound] = useState<FoundPlace[] | null>(null);
   const [findNote, setFindNote] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
-  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback, latest, esriNow)], [dates, wayback, extra, latest, esriNow]);
+  const list = useMemo(() => [...(extra ?? []), ...sources(dates, wayback, latest, esriNow, taken)], [dates, wayback, extra, latest, esriNow, taken]);
   const a = list.find((x) => x.id === pick?.[0]);
   const b = list.find((x) => x.id === pick?.[1]);
 
@@ -119,7 +122,10 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     esriTaken(centre.lon, centre.lat, Math.max(13, centre.zoom)).then(setEsriNow).catch(() => undefined);
     if (centre.zoom >= 11) {
       setWbNote("Looking up Esri's older versions…");
-      waybackVersions(centre.lon, centre.lat).then((w) => { setWayback(w.versions); setWbNote(w.error); }).catch(() => setWbNote("Esri's older versions could not be read."));
+      waybackVersions(centre.lon, centre.lat).then((w) => {
+        setWayback(w.versions); setWbNote(w.error);
+        if (w.versions.length) esriTakenMany(centre.lon, centre.lat, Math.max(13, centre.zoom), w.versions.map((v) => v.release)).then((r) => setTaken(r.taken)).catch(() => undefined);
+      }).catch(() => setWbNote("Esri's older versions could not be read."));
     } else { setWayback([]); setWbNote("Zoom in to list Esri's older versions here."); }
   }, [centre]);
 
@@ -133,18 +139,11 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     if (!pick || !ids.has(pick[0]) || !ids.has(pick[1])) setPick(wanted && ids.has(wanted[0]) && ids.has(wanted[1]) ? wanted : defaultPair(list, dates));
   }, [dates, list]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // when the Esri versions on show were really taken (Esri's dates are when a version was published)
-  useEffect(() => {
-    for (const src of [a, b]) {
-      if (src?.kind !== "wayback" || !src.release || taken[src.id]) continue;
-      esriTaken(centre.lon, centre.lat, Math.max(13, centre.zoom), src.release).then((t) => setTaken((m) => ({ ...m, [src.id]: t }))).catch(() => undefined);
-    }
-  }, [a?.id, b?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const takenText = (src: Source | undefined) => {
+    const takenText = (src: Source | undefined) => {
     if (!src || (src.kind !== "esri" && src.kind !== "wayback")) return null;
-    const t = src.kind === "esri" ? esriNow : taken[src.id];
+    const t = src.kind === "esri" ? esriNow : taken[String(src.release)];
     if (!t) return null;
-    const what = src.kind === "esri" ? "Esri's current picture here" : `Esri's version of ${src.date}`;
+    const what = src.kind === "esri" ? "Esri's current picture here" : `Esri's version of ${src.id.slice(8)}`;
     return t.taken ? `${what} was taken ${t.taken}${t.source ? ` (${t.source}${t.metres ? `, ${t.metres} m` : ""})` : ""}.` : `${what}: Esri gives no date for this spot.`;
   };
 
@@ -260,7 +259,7 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   const bStyle: React.CSSProperties = side ? { position: "absolute", right: 0, top: 0, width: "calc(50% - 2px)", height: "100%" } : { position: "absolute", inset: 0 };
   const choice = (i: 0 | 1) => (
     <select value={pick?.[i] ?? ""} onChange={(e) => { userPicked.current = true; const v = e.target.value; setPick((p) => (i === 0 ? [v, p?.[1] ?? ""] : [p?.[0] ?? "", v])); }}
-      aria-label={i === 0 ? "Before" : "After"} style={{ maxWidth: 380 }}>
+      aria-label={i === 0 ? "Before" : "After"} style={{ maxWidth: 300 }}>
       {!!extra?.length && <optgroup label="Round the event">{list.filter((x) => x.kind === "event").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {linzCount > 0 && <optgroup label="LINZ aerial photos (New Zealand)">{list.filter((x) => x.kind === "linz").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
       {list.some((x) => x.kind === "s2") && <optgroup label="Newest Sentinel-2 pictures, 10 m">{list.filter((x) => x.kind === "s2").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
@@ -269,18 +268,32 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     </select>
   );
   return (
-    <div className="card" ref={card} style={full ? { overflow: "auto", background: "var(--surface, #fff)", padding: 12, margin: 0, borderRadius: 0 } : undefined}>
-      <div className="chips-row small" style={{ position: "relative" }}>
-        <form onSubmit={(e) => { e.preventDefault(); void find(); }} style={{ display: "inline-flex", gap: 4, marginRight: 10 }}>
+    <div className="card thennow-wide" ref={card} style={full ? { overflow: "auto", background: "var(--surface, #fff)", padding: 12, margin: 0, borderRadius: 0 } : undefined}>
+      <div className="chips-row small" style={{ position: "relative", flexWrap: "wrap", gap: "4px 6px", margin: "0 0 4px" }}>
+        <form onSubmit={(e) => { e.preventDefault(); void find(); }} style={{ display: "inline-flex", gap: 3 }}>
           <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) { setFound(null); setFindNote(null); } }}
             onKeyDown={(e) => { if (e.key === "Escape") setFound(null); }}
-            placeholder="Find a place: town, suburb, street, or lat, lon" aria-label="Find a place" style={{ width: 280 }} />
-          <button type="submit" disabled={finding || !q.trim()}>{finding ? "Finding…" : "Go"}</button>
+            placeholder="Find a place or lat, lon" aria-label="Find a place" style={{ width: 170 }} />
+          <button type="submit" disabled={finding || !q.trim()}>{finding ? "…" : "Go"}</button>
         </form>
-        {places && <>
-          <span className="muted">Go to</span>
-          {PLACES.map(([n, lo, la, z]) => <button key={n} className="link small" style={{ marginRight: 8 }} onClick={() => fly(lo, la, z)}>{n}</button>)}
-        </>}
+        {places && <select value="" aria-label="Go to a place" style={{ maxWidth: 110 }}
+          onChange={(e) => { const p = PLACES.find(([n]) => n === e.target.value); if (p) fly(p[1], p[2], p[3]); }}>
+          <option value="">Go to…</option>{PLACES.map(([n]) => <option key={n} value={n}>{n}</option>)}</select>}
+        <span className="seg" role="group" aria-label="How to compare">
+          {([["slider", "Slider"], ["side", "Side by side"], ["flicker", "Flicker"]] as const).map(([v, t]) => (
+            <button key={v} className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => setMode(v)}>{t}</button>))}
+        </span>
+        <label>Before {choice(0)}</label>
+        <label>After {choice(1)}</label>
+        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 4 }}>
+          <button className={showStrip ? "on" : ""} aria-pressed={showStrip} onClick={() => flipStrip()} title="Show or hide the time line of every picture">Time line</button>
+          <span className="seg" role="group" aria-label="Picture size">
+            <button className={size === "normal" && !full ? "on" : ""} aria-pressed={size === "normal" && !full} onClick={() => { if (full) void document.exitFullscreen(); pickSize("normal"); }}>Normal</button>
+            <button className={size === "tall" && !full ? "on" : ""} aria-pressed={size === "tall" && !full} onClick={() => { if (full) void document.exitFullscreen(); pickSize("tall"); }}
+              title="Pictures as tall as the window">Large</button>
+            <button className={full ? "on" : ""} aria-pressed={full} onClick={toggleFull} title="Fill the whole screen (Esc to come back)">Full screen</button>
+          </span>
+        </span>
         {findNote && <span className="small warn-text">{findNote}</span>}
         {found && found.length > 0 && (
           <ul role="listbox" aria-label="Places found" style={{ position: "absolute", top: "100%", left: 0, zIndex: 20, listStyle: "none", margin: 0, padding: 4,
@@ -291,33 +304,22 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
             <li><button className="link small muted" style={{ padding: "4px 6px" }} onClick={() => setFound(null)}>Close</button></li>
           </ul>)}
       </div>
-      <div className="chips-row small">
-        <span className="seg" role="group" aria-label="How to compare">
-          {([["slider", "Slider"], ["side", "Side by side"], ["flicker", "Flicker"]] as const).map(([v, t]) => (
-            <button key={v} className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => setMode(v)}>{t}</button>))}
-        </span>
-        <label>Before {choice(0)}</label>
-        <label>After {choice(1)}</label>
-        <span className="seg" role="group" aria-label="Picture size" style={{ marginLeft: "auto" }}>
-          <button className={size === "normal" && !full ? "on" : ""} aria-pressed={size === "normal" && !full} onClick={() => { if (full) void document.exitFullscreen(); pickSize("normal"); }}>Normal</button>
-          <button className={size === "tall" && !full ? "on" : ""} aria-pressed={size === "tall" && !full} onClick={() => { if (full) void document.exitFullscreen(); pickSize("tall"); }}
-            title="Pictures as tall as the window">Large</button>
-          <button className={full ? "on" : ""} aria-pressed={full} onClick={toggleFull} title="Fill the whole screen (Esc to come back)">Full screen</button>
-        </span>
-      </div>
-      <p className="small muted" style={{ margin: "4px 0" }}>
-        {dates ? <>{list.length} pictures here: {linzCount ? `${linzCount} LINZ surveys (${[...new Set(dates.linz.map((x) => x.year_to))].filter(Boolean).slice(-1)[0]} to ${dates.linz[0].year_to})` : dates.nz ? "no LINZ surveys listed here" : "outside New Zealand, so no LINZ photos"}
-          {wayback.length ? `, ${wayback.length} Esri versions where this spot changed` : ""}, {dates.eox.length} Sentinel-2 years.</> : "Finding the pictures of this place…"}
+      <details className="small muted" style={{ margin: "0 0 2px" }}>
+        <summary style={{ cursor: "pointer" }}>{dates ? `${list.length} pictures here` : "Finding the pictures of this place…"}
+          {latest.length ? ` · newest Sentinel-2 ${latest[0].day}` : ""}{esriNow?.taken ? ` · Esri's current picture taken ${esriNow.taken}` : ""}
+          {[takenText(a), takenText(b)].some(Boolean) ? " · more" : ""}</summary>
+        {dates ? <>{linzCount ? `${linzCount} LINZ surveys (${[...new Set(dates.linz.map((x) => x.year_to))].filter(Boolean).slice(-1)[0]} to ${dates.linz[0].year_to})` : dates.nz ? "No LINZ surveys listed here" : "Outside New Zealand, so no LINZ photos"}
+          {wayback.length ? `, ${wayback.length} Esri versions where this spot changed` : ""}, {dates.eox.length} Sentinel-2 years.</> : null}
         {wbNote && <> {wbNote}</>}
-        {latest.length ? ` Newest Sentinel-2 picture: ${latest[0].day}.` : latestNote ? ` ${latestNote}` : ""}
+        {latest.length ? "" : latestNote ? ` ${latestNote}` : ""}
         {[takenText(a), takenText(b)].filter(Boolean).map((t) => ` ${t}`).join("")}
-        {dates?.linz_list.state === "running" && " Reading LINZ's list of surveys for the first time (about half a minute)…"}
-        {dates?.linz_list.error && <span className="warn-text"> {dates.linz_list.error}</span>}
-      </p>
+      </details>
+      {dates?.linz_list.state === "running" && <p className="small muted" style={{ margin: 0 }}>Reading LINZ&apos;s list of surveys for the first time (about half a minute)…</p>}
+      {dates?.linz_list.error && <p className="small warn-text" style={{ margin: 0 }}>{dates.linz_list.error}</p>}
       {dates?.nz && !dates.linz_key && (
         <p className="small warn-text">LINZ&apos;s aerial photos need a free key: add LINZ_BASEMAPS_API_KEY under <Link href="/data">Data status</Link> &gt; Keys you can add. Until then the LINZ pictures stay blank.</p>)}
       {err && <p className="small warn-text">{err}</p>}
-      <PictureStrip list={list} pick={pick} onPick={(i, id) => { userPicked.current = true; setPick((p) => (i === 0 ? [id, p?.[1] ?? ""] : [p?.[0] ?? "", id])); }} />
+      {showStrip && <PictureStrip list={list} pick={pick} onPick={(i, id) => { userPicked.current = true; setPick((p) => (i === 0 ? [id, p?.[1] ?? ""] : [p?.[0] ?? "", id])); }} />}
       <div ref={wrap} style={{ position: "relative", height: full ? "calc(100vh - 120px)" : size === "tall" ? "calc(100vh - 90px)" : 560, minHeight: 360,
         borderRadius: 6, overflow: "hidden", background: "#20262c" }}>
         <div ref={elA} style={aStyle} />
