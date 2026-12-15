@@ -99,13 +99,15 @@ function Cities() {
       {rows && !note && (
         <div className="cities-grid">
           <section className="card">
-            <div style={{ maxHeight: 640, overflow: "auto" }}>
+            <div className="city-list">
               <table className="summary-table city-table">
                 <thead><tr>
                   <th className="num">#</th><th>City</th>{!country && <th>Country</th>}<th className="num">People</th>
                   <th className="num">Change to 2035</th>
                   {hasCost && <th className="num" title="WhereNext cost of living index (higher is dearer)">Cost index</th>}
                   {hasCost && <th className="num" title="WhereNext: one person's monthly costs including rent, US$">Monthly cost</th>}
+                  {hasCost && <th className="num wide-col" title="Numbeo cost of living index (New York = 100), from its saved ranking pages">Numbeo index</th>}
+                  <th className="num wide-col" title="The year the population figure is for">Year</th>
                 </tr></thead>
                 <tbody>
                   {rows.map((r, i) => {
@@ -122,6 +124,8 @@ function Cities() {
                         <td className="num">{g === null ? "–" : `${g > 0 ? "+" : ""}${g.toFixed(0)}%`}</td>
                         {hasCost && <td className="num">{r.wn_cost_index !== null ? Math.round(r.wn_cost_index) : "–"}</td>}
                         {hasCost && <td className="num">{r.wn_monthly_cost_usd !== null ? `$${Math.round(r.wn_monthly_cost_usd).toLocaleString()}` : "–"}</td>}
+                        {hasCost && <td className="num wide-col">{r.numbeo_cost_index !== null ? Math.round(r.numbeo_cost_index) : "–"}</td>}
+                        <td className="num wide-col muted">{r.population !== null ? r.population_year ?? "–" : "–"}</td>
                       </tr>
                     );
                   })}
@@ -134,7 +138,7 @@ function Cities() {
               Change to 2035 is the UN projection (2018 edition).
             </p>
           </section>
-          <section className="card">
+          <section className="card city-map-card">
             <div className="city-map">
               <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={(iso) => set("country", iso)}
                 points={points} fitPoints={!!country} />

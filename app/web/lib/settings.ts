@@ -359,6 +359,8 @@ export const DEFAULT_SETTINGS: Settings = {
   favourites: [],
   colour_safe: false,
   text_size: "normal",
+  page_width: "wide",
+  page_widths: {},
   lan_view_only: false,
   schedule_on: true,
   schedule_often: "daily",

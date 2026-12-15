@@ -13,6 +13,8 @@ import TourBar from "@/components/TourBar";
 import HistoryHost from "@/components/HistoryPopup";
 import { PlaceDialogsHost } from "@/components/whatsnew/Dialogs";
 import SpeedWatch from "@/components/SpeedWatch";
+import { WidthHost } from "@/components/PageWidth";
+import { WIDTH_SCRIPT } from "@/lib/pagewidth";
 
 export const metadata: Metadata = {
   title: "Worldmodel",
@@ -27,6 +29,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Colour-blind colours and text size from the last visit, before the first paint (settings load after). */}
         <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+        {/* Page width (Settings > Look and feel) for this page from the last visit, so it does not jump. */}
+        <script dangerouslySetInnerHTML={{ __html: WIDTH_SCRIPT }} />
       </head>
       <body>
         <Nav />
@@ -42,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <HistoryHost />
         <PlaceDialogsHost />
         <SpeedWatch />
+        <WidthHost />
       </body>
     </html>
   );

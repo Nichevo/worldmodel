@@ -197,6 +197,10 @@ h3 { font-size: 0.95rem; margin: 0 0 6px; }
 .nav .spacer { flex: 1; }
 
 main { padding: 20px; max-width: 1280px; margin: 0 auto; }
+/* Page width (lib/pagewidth.ts, Settings > Look and feel): data-width on <html> lifts the cap.
+   :where keeps these weaker than the pages that always use the whole window (main:has(...) below). */
+:where(html[data-width="wide"]) main { max-width: 1800px; }
+:where(html[data-width="whole"]) main { max-width: none; }
 .muted { color: var(--muted); }
 .ink-2 { color: var(--ink-2); }
 .small { font-size: 0.85rem; }
@@ -779,6 +783,7 @@ button.chip.on { background: var(--accent, #2563eb); border-color: var(--accent,
 .price-compare .dearer { color: var(--div-neg-3, #c33); }
 .city-table td.name { white-space: nowrap; }
 .city-tag { font-size: 0.7rem; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+.city-list { max-height: 640px; overflow: auto; }
 .city-map { height: 460px; display: flex; flex-direction: column; }
 .city-map.small { height: 300px; }
 .cities-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
@@ -3039,3 +3044,38 @@ tr.on td { background: var(--surface-2, #8881); }
 .ev-strip > i.sharp { background: #5f3dc4; }
 .ev-strip > i.after { opacity: 1; outline: 1px solid var(--ink, #222); }
 .ev-strip > span { margin-left: 8px; }
+
+/* Page width button in the top bar (components/PageWidth.tsx) */
+.width-wrap { position: relative; }
+.width-btn { background: none; border: 0; font-size: 17px; color: var(--muted); cursor: pointer; padding: 2px 6px; line-height: 1; position: relative; }
+.width-btn:hover { color: var(--accent); }
+.width-btn.own::after { content: ""; position: absolute; right: 1px; top: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.width-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; width: 300px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+@media (max-width: 1299px) { .width-wrap { display: none; } } /* nothing to change on a window this size */
+
+/* Columns shown only when a page is wide (for example extra columns in the Major cities table). */
+.wide-col { display: none; }
+/* The chosen pair sits above the list, or beside it on a wide page. */
+.rel-split { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.rel-split > * { min-width: 0; }
+.rel-split .rel-detail { order: -1; }
+
+/* Layouts for wide pages. Only from 1,400 px, so smaller windows keep the layouts above. */
+@media (min-width: 1400px) {
+  html:is([data-width="wide"], [data-width="whole"]) main p { max-width: 100ch; }
+  html:is([data-width="wide"], [data-width="whole"]) .grid.two { grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr)); }
+  html:is([data-width="wide"], [data-width="whole"]) .profile-section { grid-template-columns: repeat(auto-fill, minmax(min(720px, 100%), 1fr)); align-items: start; }
+  html:is([data-width="wide"], [data-width="whole"]) .profile-section > .section-head { grid-column: 1 / -1; }
+  html:is([data-width="wide"], [data-width="whole"]) .cities-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  html:is([data-width="wide"], [data-width="whole"]) .city-list { max-height: calc(100vh - 230px); }
+  html:is([data-width="wide"], [data-width="whole"]) .city-map-card { position: sticky; top: 64px; }
+  html:is([data-width="wide"], [data-width="whole"]) .cities-grid .city-map { height: max(460px, calc(100vh - 230px)); }
+  html:is([data-width="wide"], [data-width="whole"]) .wide-col { display: table-cell; }
+  html:is([data-width="wide"], [data-width="whole"]) .rel-split.has-pick { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  html:is([data-width="wide"], [data-width="whole"]) .rel-split .rel-detail { order: 1; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; }
+  html:is([data-width="wide"], [data-width="whole"]) .zone-grid { grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); }
+  html:is([data-width="wide"], [data-width="whole"]) .events-map { height: 620px; }
+}
+/* Settings keeps its side list and a readable column on wide pages. */
+@media (min-width: 1400px) { html:is([data-width="wide"], [data-width="whole"]) .settings { max-width: 1500px; margin-inline: auto; } }

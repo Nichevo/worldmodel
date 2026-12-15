@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { pageEntity } from "@/components/AIHost";
 import Search from "@/components/Search";
+import { WidthButton } from "@/components/PageWidth";
 import { openAsk, toast } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useDensity } from "@/lib/density";
@@ -284,6 +285,7 @@ export default function Nav() {
       <span className="spacer" />
       {viewOnly ? <span className="nav-viewonly" title="This app is shared read-only with other computers on the network. Changes can be made on the computer it runs on.">View only</span>
         : <FavouriteStar path={path} />}
+      <WidthButton path={path} />
       {s.ai_enabled && (
         <input className="nav-ask" type="search" value={q} placeholder="Ask AI…" aria-label="Ask the local AI"
           title="Ask the local AI anything; press Enter" onChange={(e) => setQ(e.target.value)}
