@@ -1315,6 +1315,8 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     : { ok: true, why: "", source: "SkyTruth Cerulean, asked once per area every 6 hours (it can be slow)" };
   if (m.id === "building_changes") return s.watch_buildings === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
     : { ok: true, why: "", source: "Worked out here from Esri's yearly land cover maps, for the areas you looked at on Satellite > New buildings and bare ground" };
+  if (m.id === "projects_building") return s.projects_on === false ? { ok: false, why: "Switched off in Settings > AI and satellite > Projects being built", source: "" }
+    : { ok: true, why: "", source: "The projects watched on Satellite > Things I watch > Projects being built" };
   if (m.id === "my_zones") return s.zones_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
     : { ok: true, why: "", source: "Your zones on Satellite > Things I watch, checked on their own timetables" };
   if (m.id === "maxar_pictures") return s.maxar_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }

@@ -172,3 +172,17 @@ export const TIMELAPSE_PLACES: [string, number[]][] = [
   ["Auckland's edge (Pukekohe to Drury)", [174.85, -37.25, 175.05, -37.08]], ["Franz Josef Glacier", [170.10, -43.52, 170.30, -43.40]],
   ["Dubai", [55.05, 24.95, 55.45, 25.30]], ["Las Vegas", [-115.35, 35.95, -114.95, 36.35]], ["Aral Sea (north)", [60.4, 45.8, 61.8, 46.8]],
 ];
+
+// The tile address of a picture named as Then and now names it (linz:, air:, maxar:, wayback:<date> with its release,
+// s2:, esri:now), for a small still view of a place (a project's start and end pictures). Null when it cannot be drawn.
+export function tilesFor(src: string, release?: number): string | null {
+  const [kind, ...rest] = src.split(":");
+  const r = rest.join(":");
+  if (kind === "linz") return aerialTiles(r);
+  if (kind === "air") return `${origin()}/api/v1/tiles/airphoto/{z}/{x}/{y}?t=${encodeURIComponent(r)}`;
+  if (kind === "maxar") return `${origin()}/api/v1/tiles/maxar/{z}/{x}/{y}?t=${encodeURIComponent(r)}`;
+  if (kind === "s2") return `${origin()}/api/v1/tiles/s2scene/{z}/{x}/{y}?t=${r}`;
+  if (kind === "wayback" && release) return WAYBACK.replace("{release}", String(release));
+  if (kind === "esri") return ESRI_NOW;
+  return null;
+}

@@ -1008,6 +1008,12 @@ def growth(now: datetime | None = None) -> dict:
         if p.get("ended"):
             e = p["ended"][:7]
             months.setdefault(e, {"month": e, "added": 0, "finished": 0})["finished"] += 1
+    if months:  # every month from the first, so quiet months show as gaps
+        y, m = map(int, min(months)[:7].split("-"))
+        last = max(max(months), now.date().isoformat()[:7])
+        while f"{y:04d}-{m:02d}" <= last:
+            months.setdefault(f"{y:04d}-{m:02d}", {"month": f"{y:04d}-{m:02d}", "added": 0, "finished": 0})
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     rows = sorted(months.values(), key=lambda r: r["month"])
     total = 0
     for r in rows:

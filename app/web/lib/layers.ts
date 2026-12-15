@@ -16,6 +16,7 @@ import { mapMonthNow } from "@/lib/mapMonth";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
 import { EVENT_KIND, datedWindowQuery, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
 import { nightNow, withOffsets, zoneText } from "@/lib/timezones";
+const STAGE_WORDS: Record<string, string> = { listed: "Listed", ground: "Ground broken", spreading: "Spreading", structures: "Structures up", settling: "Settling", working: "Lights on / working" };
 
 export type MapLayerInfo = {
   layer_id: string; name: string; description: string; kind: "line" | "point"; feature_count: number;
@@ -827,6 +828,15 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-opacity": 0.25,
       "fill-outline-color": ["match", ["get", "state"], "changed", "#e8590c", "same", "#2b8a3e", "cloudy", "#1c7ed6", "#868e96"] as unknown as ExpressionSpecification }),
   },
+  projects_building: {
+    legend: "Projects being built, by stage: grey listed, amber ground broken, orange spreading, red structures up, purple settling, green lights on; hollow finished", swatch: () => "#e8590c",
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({
+      "circle-color": ["match", ["get", "stage"], "ground", "#f59f00", "spreading", "#e8590c", "structures", "#c2255c", "settling", "#7048e8", "working", "#2b8a3e", "#adb5bd"] as unknown as ExpressionSpecification,
+      "circle-opacity": ["case", ["==", ["get", "life"], "history"], 0, 0.9] as unknown as ExpressionSpecification,
+      "circle-stroke-color": ["match", ["get", "stage"], "ground", "#f59f00", "spreading", "#e8590c", "structures", "#c2255c", "settling", "#7048e8", "working", "#2b8a3e", "#868e96"] as unknown as ExpressionSpecification,
+      "circle-stroke-width": 1.5, "circle-radius": zoomWidth(3.5, 8) }),
+  },
   maxar_pictures: {
     legend: "Maxar Open Data pictures: red boxes first seen in the last 30 days, faint ones older", swatch: () => "#c92a2a", fill: true,
     fetch: "live", every: 3600, click: "here",
@@ -1017,6 +1027,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "building_changes" ? `/watch/land/layer?${q}`
     : id === "watched_fields" ? "/watch/fields-layer"
     : id === "my_zones" ? "/watch/zones-geojson"
+    : id === "projects_building" ? "/watch/projects-geojson"
     : id === "maxar_pictures" ? "/watch/maxar-layer"
     : id === "big_events" ? "/bigevents/layer"
     : id === "count_sites" ? "/congestion/roads/sites"
@@ -1189,6 +1200,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(String(p.last_heard).replace("T", " "))} UTC, silent ${esc(p.silent_hours)} hours`;
   if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
   if (layer === "building_changes") return `<b>${esc(p.label)}</b> (${esc(p.confidence)})<br/>${esc(p.ha)} ha, since ${esc(p.year)}${p.was ? `, was ${esc(p.was)}` : ""}`;
+  if (layer === "projects_building") return `<b>${esc(p.name)}</b><br/>${esc(STAGE_WORDS[String(p.stage)] ?? p.stage)}${p.life === "history" ? " (finished, history)" : ""}`;
   if (layer === "my_zones") return `<b>${esc(p.name)}</b><br/>${esc(p.summary || (p.state === "cloudy" ? "Too cloudy at the last check" : ""))}${p.day ? `<br/><span class="muted">Last check ${esc(p.day)}</span>` : ""}`;
   if (layer === "maxar_pictures") return `<b>${esc(p.title)}</b>${p.new ? " (new)" : ""}<br/>${esc(p.pictures)} Maxar pictures${p.last ? `, ${p.first && p.first !== p.last ? `${esc(p.first)} to ` : ""}${esc(p.last)}` : ""}`;
   if (layer === "big_events") return `<b>${esc(p.name)}</b><br/>${esc(p.kind_name)}${typeof p.mag === "number" ? ` M${p.mag.toFixed(1)}` : ""}${p.time ? `, ${esc(String(p.time).slice(0, 10))}` : ""}${p.live ? "" : " (closed)"}<br/><span class="muted">Click for the event screen</span>`;
@@ -1385,6 +1397,13 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         String(p.reasons ?? ""), "From Esri's yearly 10 m land cover maps, which see estates and blocks, not single houses, and flicker from year to year: check the pictures before trusting it."].filter(Boolean),
       links: [{ label: "Then and now pictures", hint: "Slide between years of satellite (and in NZ, aerial) pictures", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${z}` },
         { label: "Buildings and land here", hint: "The list with Looks right / Wrong", href: `/spotting?tab=land&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` }] };
+  }
+  if (layer === "projects_building") {
+    return { title: String(p.name ?? "Project"),
+      lines: [`${STAGE_WORDS[String(p.stage)] ?? p.stage}${p.life === "history" ? ", finished and kept as history" : p.life === "review" ? ", in review" : ""}`,
+        typeof p.size === "number" ? `${num(p.size, 0)} ${p.unit ?? ""}` : "", p.country ? String(p.country) : "", p.added ? `Watched since ${String(p.added).slice(0, 10)}` : ""].filter(Boolean),
+      links: [{ label: "The project's card", hint: "Start and end pictures, stages and checks", href: `/spotting?tab=projects&project=${encodeURIComponent(String(p.id ?? ""))}` },
+        { label: "Then and now pictures", hint: "Slide between years of pictures here", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=15` }] };
   }
   if (layer === "my_zones") {
     const state = { changed: "Something changed at the last check", same: "No change at the last check", cloudy: "Too cloudy at the last check", new: "Not checked yet" }[String(p.state)] ?? "";

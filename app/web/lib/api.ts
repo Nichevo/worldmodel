@@ -585,6 +585,17 @@ export type Settings = {
   watch_meetings: boolean; // ships meeting at sea and waiting about (Global Fishing Watch events)
   worth_a_look_count: number; // finds on the Briefing's Worth a look card (0 off)
   sat_places: Record<string, number[]>; // Satellite page: your own places to watch, name -> [west, south, east, north]
+  projects_on: boolean; // Projects being built: the watch runs while the app runs
+  projects_per_month: number; // new projects added a month after the slow start (0 stops adding)
+  projects_paused: boolean; // adding paused; watched ones keep being checked
+  projects_kinds: Record<string, boolean>; // kind -> false to leave it out
+  projects_rules: Record<string, number>; // kind -> your own world size rule
+  projects_first: string; // countries taken first, in order (ISO3, comma-separated)
+  projects_every: "monthly" | "weekly"; // how often each project is checked
+  projects_review_checks: number; // checks after it looks finished before it is history
+  projects_warn_gb: number; // warn when kept pictures pass this many GB
+  projects_fetch: boolean; // refresh reads the project lists
+  projects_osm_fetch: boolean; // refresh reads roads, rail, sites and towers being built from OpenStreetMap
   zones_on: boolean; // My zones: drawn zones are checked from satellite pictures on their own timetables
   zones_full_km: number; // zones up to this wide get 10 m pictures
   zones_radar: boolean; // radar picture after three cloudy checks
