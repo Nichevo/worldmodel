@@ -351,3 +351,13 @@ def test_gem_sources_say_where_to_get_the_file(tmp_path):
     assert pc.gem_release([Path("Global-Oil-and-Gas-Extraction-Tracker-March-2026.xlsx")]) == "2026-03"
     assert pc.gem_release([Path("Global Coal Mine Tracker, August 2026.xlsx")]) == "2026-08"
     assert pc.gem_release([Path("GEM-GGIT-Gas-Pipelines-2026-10.xlsx")]) == "2026-10"
+
+
+def test_wikidata_list_query_keeps_its_written_order():
+    """Left to the planner, the oil field list started from every country code and ran past the
+    60 s limit (HTTP 500, 15 Dec 2026); in the written order it takes seconds."""
+    from worldmodel_data.connectors import fields as fc
+
+    q = fc.WIKIDATA_LIST % "Q211748"
+    assert 'hint:Query hint:optimizer "None"' in q
+    assert q.index("wdt:P31 wd:Q211748") < q.index("wdt:P625") < q.index("wdt:P298")

@@ -145,7 +145,7 @@ export function InboxCard({ start, busy }: { start: (kind: "inbox") => void; bus
 const STATE_TEXT: Record<SourceHealth["state"], string> = { failing: "Failing", never: "Nothing loaded", due: "Due", ok: "Fine", off: "Switched off" };
 const METHOD_TEXT: Record<string, string> = { site: "From the site", verify: "verify.bat", file: "Your file" };
 
-const TRY_TEXT = { n: "brought something new", u: "unchanged", e: "failed" } as const;
+const TRY_TEXT = { n: "brought something new", u: "unchanged", w: "waiting: the site was busy, nothing lost", e: "failed" } as const;
 
 // One square per try in the last 90 days (from the refresh log), newest on the right.
 function TryStrip({ tries }: { tries: SourceHealth["history"] }) {

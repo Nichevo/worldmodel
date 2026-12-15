@@ -2771,6 +2771,7 @@ td.sure-greyed { opacity: 0.35; }
 .try-strip i.n { background: var(--series-3); }
 .try-strip i.u { background: color-mix(in srgb, var(--series-3) 35%, var(--surface-2)); }
 .try-strip i.e { background: var(--series-2); }
+.try-strip i.w { background: repeating-linear-gradient(0deg, var(--surface-2) 0 2px, color-mix(in srgb, var(--series-3) 45%, var(--surface-2)) 2px 4px); }
 .health-detail td { background: var(--surface-2); }
 
 /* Outlook > Trouble ahead */

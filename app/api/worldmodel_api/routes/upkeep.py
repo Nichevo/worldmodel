@@ -518,7 +518,7 @@ def source_health():
         "arg_max(release, retrieved_at) AS release FROM vintages GROUP BY source_id")}
     last_ok: dict[str, str] = {}
     last_note: dict[str, str] = {}
-    tries: dict[str, list] = {}  # the last 90 days: [day, "n" new | "u" unchanged | "e" failed, rows]
+    tries: dict[str, list] = {}  # the last 90 days: [day, "n" new | "u" unchanged | "w" waiting | "e" failed, rows]
     since = (_dt.now() - timedelta(days=HISTORY_DAYS)).isoformat()
     for run in local.read_refresh_log():
         for e in run.get("sources") or []:
@@ -528,7 +528,7 @@ def source_health():
                 last_ok[sid] = run.get("started_at") or ""
             if sid:
                 last_note[sid] = e.get("error") or e.get("note") or ""
-            if sid and st in ("new", "unchanged", "error") and (run.get("started_at") or "") >= since:
+            if sid and st in ("new", "unchanged", "waiting", "error") and (run.get("started_at") or "") >= since:
                 tries.setdefault(sid, []).append([(run.get("started_at") or "")[:10], st[0], e.get("vintage_rows")])
     failing = {p["source_id"]: p for p in local.problems() if p.get("kind") == "fetch" and p.get("open")}
     try:

@@ -611,3 +611,23 @@ def test_gem_trackers_come_out_of_the_whole_gem_download(home):
     manual.unbundle(p, "gem_coal_mines")
     d = manual.folder(p, "gem_coal_mines")
     assert len(manual.files(d)) == 1 and (d / manual.OLD / "Global Coal Mine Tracker, August 2026.xlsx").is_file()
+
+
+def test_refresh_notes_a_source_waiting_for_a_busy_site(home, monkeypatch):
+    """A source that says it is waiting (a busy site, progress made lately) is not a failed download:
+    the refresh ends cleanly and the log says waiting, with its note."""
+    from worldmodel_data.connectors.base import ConnectorWaiting
+
+    _, built = home
+    cls = CONNECTORS["powell_thyne"]
+
+    def busy(self, raw_dir, release):
+        raise ConnectorWaiting("powell_thyne: waiting for a free server")
+
+    monkeypatch.setattr(cls, "download", busy)
+    monkeypatch.setattr(cli, "CONNECTORS", {"powell_thyne": cls})
+    out = CliRunner().invoke(cli.app, ["refresh"])
+    assert out.exit_code == 0, out.output
+    entry = built[0]["sources"][0]
+    assert entry["status"] == "waiting" and "free server" in entry["note"] and entry["settled"]
+    assert "1 waiting for a busy site" in out.output

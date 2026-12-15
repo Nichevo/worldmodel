@@ -35,6 +35,7 @@ from worldmodel_data import build as build_mod
 from worldmodel_data import gates, manual, methods, monitor
 from worldmodel_data.config import load_env, paths
 from worldmodel_data.connectors import CONNECTORS
+from worldmodel_data.connectors.base import ConnectorWaiting
 from worldmodel_data.vintage_store import VintageStore, now_utc
 
 log = logging.getLogger(__name__)
@@ -395,6 +396,11 @@ def refresh(allow_shrink: bool = typer.Option(False),
         t0 = time.monotonic()
         try:
             manifest, is_new = conn.ingest(store)
+        except ConnectorWaiting as exc:  # a busy site, but still getting somewhere: not a Problem
+            entry.update(status="waiting", note=str(exc), seconds=round(time.monotonic() - t0, 1), settled=True,
+                         download_bytes=conn.downloaded_bytes)
+            typer.echo(f"{source_id}: waiting ({exc})")
+            return
         except Exception as exc:  # one source failing should not stop the others
             with ways_lock:
                 switched = ways.outcome(source_id, False, str(exc))
@@ -561,9 +567,10 @@ def refresh(allow_shrink: bool = typer.Option(False),
         ways.save()
     except OSError as exc:
         typer.echo(f"could not save how each source is fetched: {exc}", err=True)
-    tally = {k: sum(e.get("status") == k for e in record["sources"]) for k in ("new", "unchanged", "skipped", "error")}
+    tally = {k: sum(e.get("status") == k for e in record["sources"]) for k in ("new", "unchanged", "skipped", "waiting", "error")}
     typer.echo(f"Sources: {tally['new']} brought something new, {tally['unchanged']} unchanged, "
-               f"{tally['skipped']} not due or left alone, {tally['error']} failed.")
+               f"{tally['skipped']} not due or left alone, "
+               + (f"{tally['waiting']} waiting for a busy site, " if tally["waiting"] else "") + f"{tally['error']} failed.")
     _check_addresses(p, {e["source_id"] for e in record["sources"] if e.get("status") in ("new", "unchanged")})
     if plan is not None and not tally["new"]:
         progress.finish()  # nothing new: the live build stays as it is (an hourly run should not rebuild)

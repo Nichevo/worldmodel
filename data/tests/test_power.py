@@ -160,14 +160,14 @@ def test_sites_download(tmp_path, monkeypatch):
     def post(url, data, timeout):
         asked.append(data["data"])
         n = len(asked)
-        return R(200, late) if n == 2 else R(403, b"<html>no</html>") if n >= 8 else R(200)
+        return R(200, late) if n == 2 else R(400, b"<html>no</html>") if n >= 8 else R(200)
 
     c = CONNECTORS["osm_power_sites"]()
     c.gap = 0
     c._client = type("C", (), {"post": staticmethod(post)})()
     c.download(tmp_path, "2026-11-28")
     files = sorted(p.name for p in tmp_path.glob("osm_power_*.json"))
-    assert len(asked) == 10 and len(files) == 6  # 1 whole square, 4 quarters, 1 more square, then 3 refused
+    assert len(asked) == 10 and len(files) == 6  # 1 whole square, 4 quarters, 1 more square, then 3 refused (bad request)
     assert "osm_power_160_-50_10.json" in files and any(f.endswith("_5.json") for f in files)
     done = json.loads((tmp_path / "fetched.json").read_text())
     assert len(done) == 3
@@ -209,7 +209,7 @@ def test_sites_busy_server(tmp_path, monkeypatch):
     c.gap = 0
     c._client = type("C", (), {"post": staticmethod(post)})()
     c.download(tmp_path, "2026-11-28")
-    assert hosts == ["overpass-api.de"] * 3 + ["overpass.private.coffee"] * 2  # three tries, then the next; it stays first
+    assert hosts == ["overpass-api.de"] * 3 + ["maps.mail.ru"] * 3 + ["overpass.private.coffee"] * 2  # three tries, then the next; it stays first
     assert len(list(tmp_path.glob("osm_power_*.json"))) == 2
 
     # out of time: stops before asking, keeps what it read, and the next refresh resumes there
@@ -242,14 +242,14 @@ def test_sites_rate_limited_is_busy_not_too_big(tmp_path, monkeypatch):
 
     def post(url, data, timeout):
         hosts.append(url.split("/")[2])
-        ok = "kumi" in url
+        ok = "private.coffee" in url
         return type("R", (), {"status_code": 200, "content": b'{"elements": []}' if ok else limited})()
 
     c = CONNECTORS["osm_power_sites"]()
     c.gap = 0
     c._client = type("C", (), {"post": staticmethod(post)})()
     c.download(tmp_path, "2026-11-28")
-    assert hosts == ["overpass-api.de"] * 2 + ["overpass.private.coffee"] * 2 + ["overpass.kumi.systems"]
+    assert hosts == ["overpass-api.de"] * 2 + ["maps.mail.ru"] * 2 + ["overpass.private.coffee"]
     assert [p.name for p in tmp_path.glob("osm_power_*.json")] == ["osm_power_160_-50_10.json"]
 
 
@@ -315,4 +315,68 @@ def test_sites_error_page_too_big_is_split_and_other_pages_pass_to_the_next_serv
     c.download(tmp_path, "2026-12-13")
     files = sorted(p.name for p in tmp_path.glob("osm_power_*.json"))
     assert len(files) == 4 and all(f.endswith("_5.json") for f in files)  # split into four quarters
-    assert asked[1:4] == ["overpass-api.de", "overpass-api.de", "overpass.private.coffee"]  # page: again, then the next
+    assert asked[1:4] == ["overpass-api.de", "overpass-api.de", "maps.mail.ru"]  # page: again, then the next
+
+
+def test_sites_servers_that_refuse_or_are_broken_are_left_alone_for_the_run(tmp_path, monkeypatch):
+    """15 Dec 2026: overpass-api.de turned some clients away with 406 and private.coffee answered every
+    query with a page saying its database was missing. Each is asked once a run, not once a square
+    (twice with a wait), and the server that works answers the rest."""
+    from worldmodel_data.connectors import power
+
+    monkeypatch.setattr(power, "BUSY_WAITS", (0,))
+    monkeypatch.setattr(power, "BOXES_A_RUN", 3)
+    gone = PAGE % b"open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base Unix_Socket::7"
+    hosts = []
+
+    def post(url, data, timeout):
+        hosts.append(url.split("/")[2])
+        if "overpass-api.de" in url:
+            return type("R", (), {"status_code": 406, "content": b"<html>406 Not Acceptable</html>"})()
+        if "private.coffee" in url:
+            return type("R", (), {"status_code": 200, "content": gone})()
+        return type("R", (), {"status_code": 200, "content": b'{"elements": []}'})()
+
+    monkeypatch.setattr(power, "OVERPASS_URLS", [power.OVERPASS_URLS[0], power.OVERPASS_URLS[2], power.OVERPASS_URLS[1]])
+    c = CONNECTORS["osm_power_sites"]()
+    c.gap = 0
+    c._client = type("C", (), {"post": staticmethod(post)})()
+    c.download(tmp_path, "2026-12-15")
+    assert hosts == ["overpass-api.de", "overpass.private.coffee", "maps.mail.ru", "maps.mail.ru", "maps.mail.ru"]
+    servers = json.loads((tmp_path / "progress.json").read_text())["servers"]
+    assert servers["overpass-api.de"]["state"] == "refused" and servers["overpass.private.coffee"]["state"] == "down"
+    assert servers["maps.mail.ru"]["state"] == "ok"
+
+    # every server turned away or broken: a failure that says so, never "waiting"
+    c2 = CONNECTORS["osm_power_sites"]()
+    c2._client = type("C", (), {"post": staticmethod(lambda url, data, timeout: type("R", (), {"status_code": 406, "content": b""})())})()
+    monkeypatch.setattr(c2, "last_vintage_dir", lambda raw_dir: tmp_path)
+    (tmp_path / "x").mkdir()
+    with pytest.raises(power.ConnectorError, match="no Overpass server would take queries") as err:
+        c2.download(tmp_path / "x", "2026-12-15")
+    assert not isinstance(err.value, power.ConnectorWaiting) and "turned us away (HTTP 406)" in str(err.value)
+
+
+def test_sites_busy_with_recent_progress_is_waiting(tmp_path, monkeypatch):
+    """All servers busy: noted as waiting while a square was read in the last week, a failure after."""
+    from datetime import timedelta
+
+    from worldmodel_data.connectors import power
+
+    monkeypatch.setattr(power, "BUSY_WAITS", (0,))
+    busy = type("R", (), {"status_code": 429, "content": b"rate limited"})()
+    prev = tmp_path / "prev"
+    prev.mkdir()
+    for days, waiting in ((2, True), (power.WAIT_DAYS + 3, False)):
+        on = (date.today() - timedelta(days=days)).isoformat()
+        (prev / "fetched.json").write_text(json.dumps({"10:160_-50": on}))
+        c = CONNECTORS["osm_power_sites"]()
+        c._client = type("C", (), {"post": staticmethod(lambda url, data, timeout: busy)})()
+        monkeypatch.setattr(c, "last_vintage_dir", lambda raw_dir: prev)
+        here = tmp_path / str(days)
+        here.mkdir()
+        with pytest.raises(power.ConnectorError) as err:
+            c.download(here, "2026-12-15")
+        assert isinstance(err.value, power.ConnectorWaiting) is waiting
+        assert (f"the last read on {on}" if waiting else f"no square read since {on}") in str(err.value)
+        assert "overpass-api.de busy (HTTP 429" in str(err.value)
