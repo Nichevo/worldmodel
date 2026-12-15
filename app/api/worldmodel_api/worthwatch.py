@@ -48,6 +48,7 @@ WATCHES: dict[str, tuple[str, tuple[str, ...], str]] = {
     "crop": ("Crop health by province", ("crop",), "Fields"),
     "mine": ("Mines growing or shrinking", ("mine",), "Land"),
     "zone": ("My zones", ("zone",), "Zones"),
+    "project": ("Projects being built", ("project",), "Projects"),
 }
 LEVELS = ("auto", "all", "medium", "high", "off")
 RANK = {"high": 3, "medium": 2, "low": 1, None: 0}
@@ -446,6 +447,15 @@ def _zone_finds() -> list[dict]:
     return out
 
 
+def _project_finds() -> list[dict]:
+    from worldmodel_api import projectwatch
+
+    out = projectwatch.finds()
+    for f in out:
+        f["place"] = _place(f["lon"], f["lat"], f.get("country"))
+    return out
+
+
 def _crop_finds() -> list[dict]:
     from worldmodel_api import crophealth
 
@@ -489,7 +499,7 @@ def _pool(today: date, now: float) -> list[dict]:
              ("watch_disasters", lambda: _event_finds(now)), ("watch_meetings", lambda: _meet_finds(s)),
              ("watch_plant_heat", lambda: _heat_finds(today)), ("watch_night_lights", lambda: _lights_finds(s)),
              ("watch_crop_health", _crop_finds), ("watch_mines", lambda: _mine_finds(s)),
-             ("zones_on", _zone_finds)]
+             ("zones_on", _zone_finds), ("projects_on", _project_finds)]
     for switch, fn in parts:
         if not s.get(switch, True):
             continue
