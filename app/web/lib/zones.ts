@@ -38,7 +38,7 @@ export const EVERY_LABEL: Record<ZoneEvery, string> = { picture: "Every new pict
 export const CHECK_LABEL: [keyof ZoneChecks, string][] = [
   ["pictures", "Save a picture each check (true colour + plant health)"], ["shares", "Green, water and bare-or-built share"],
   ["patches", "Changed patches (1 ha or more)"], ["finds", "Finds inside: fires, floods, quakes, ships, fighting"],
-  ["linz", "New aerial photos cover it (LINZ in NZ, national photos elsewhere)"], ["maxar", "Maxar's sharp disaster pictures cover it (all at first, then new releases)"], ["radar", "Radar when cloudy 3 checks running"], ["ai", "Local AI note on what changed"]];
+  ["linz", "New aerial photos cover it (LINZ in NZ, national photos elsewhere)"], ["maxar", "Maxar/Vantor sharp disaster pictures or ICEYE radar pictures cover it (all at first, then new releases)"], ["radar", "Radar when cloudy 3 checks running"], ["ai", "Local AI note on what changed"]];
 export const ALERT_LABEL: Record<ZoneAlert, string> = { high: "High confidence changes only (Briefing)", all: "Every possible change (Briefing)", none: "Never (just keep the reports)" };
 export const DAY_LABEL: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 export const CHANGE_COLOUR: Record<string, string> = { green_to_bare: "#c2410c", bare_to_green: "#15803d", water_new: "#1d4ed8", water_gone: "#a16207" };

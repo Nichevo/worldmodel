@@ -134,7 +134,7 @@ def watch_maxar():
         rows = maxar.events_list(maxar.index(on))
         st = maxar.status() if on else {"state": "off"}
         if rows:
-            return {"rows": rows, "status": st, "attribution": "Maxar Open Data Program (CC BY-NC 4.0)", "error": st.get("error")}
+            return {"rows": rows, "status": st, "attribution": "Maxar and Vantor Open Data Program (CC BY-NC 4.0)", "error": st.get("error")}
         return {**disasters.maxar_events(), "status": st}
     except Exception as exc:  # noqa: BLE001
         return {"rows": [], "error": f"Maxar's list could not be read ({exc})"}

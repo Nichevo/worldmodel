@@ -172,7 +172,37 @@ def maxar_sat(acq: str) -> str:
     return MAXAR_SATS.get(acq[:3], "Maxar")
 
 
+# Vantor Open Data: Maxar's free disaster pictures under Maxar's new name. From 2024 on new events go here (one whole
+# satellite strip per picture, one cloud-optimised GeoTIFF each); the old Maxar store above keeps the 2017-2023 events.
+VANTOR_ROOT = "https://vantor-opendata.s3.amazonaws.com/events/"
+VANTOR_CATALOG = VANTOR_ROOT + "catalog.json"
+VANTOR_ATTRIBUTION = "Vantor Open Data Program, formerly Maxar (CC BY-NC 4.0)"
+VANTOR_SATS = {"WV01": "WorldView-1", "WV02": "WorldView-2", "WV03": "WorldView-3", "WV04": "WorldView-4", "GE01": "GeoEye-1",
+               "QB02": "QuickBird"}
+
+
+def vantor_sat(vehicle: str) -> str:
+    v = (vehicle or "").upper()
+    return VANTOR_SATS.get(v) or ("WorldView Legion" if v.startswith(("LG", "WL")) else "Vantor")
+
+
+# ICEYE Open SAR Data: sharp radar pictures (sees through cloud and at night) of selected places and events, 2020 on.
+# The app reads ICEYE's one-file list of every picture's outline and shows each picture's quick-look GeoTIFF
+# (4096 pixels across, 8-bit, placed by ground control points).
+ICEYE_ROOT = "https://iceye-open-data-catalog.s3.amazonaws.com/"
+ICEYE_LIST = ICEYE_ROOT + "stac-items/summary/footprint-summary-points.geojson"
+ICEYE_ATTRIBUTION = "ICEYE Open SAR Data (CC BY 4.0)"
+ICEYE_EVENT = "ICEYE-radar"   # all ICEYE pictures are kept under this one made-up event in the index
+ICEYE_ACQ = r"^ICEYE_[A-Za-z0-9_]{8,90}$"
+ICEYE_QUICKLOOK_PIXELS = 4096
+
+# where the pictures' files may be read from (nothing else is ever opened)
+PICTURE_ROOTS = (MAXAR_ROOT, VANTOR_ROOT, ICEYE_ROOT)
+
+
 def maxar_src_ok(src: str) -> bool:
-    """'<event>/<picture id>', as used in tile addresses."""
+    """'<event>/<picture id>', as used in tile addresses (Maxar, Vantor or ICEYE pictures)."""
     ev, _, acq = (src or "").partition("/")
+    if ev == ICEYE_EVENT:
+        return bool(re.match(ICEYE_ACQ, acq))
     return bool(re.match(MAXAR_EVENT, ev) and re.match(MAXAR_ACQ, acq))

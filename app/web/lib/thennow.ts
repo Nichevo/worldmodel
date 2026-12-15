@@ -10,9 +10,11 @@ export type Survey = { layer: string; title: string; year_from: number | null; y
 // A national aerial photo layer covering the place (Netherlands, France, Switzerland, Austria, Spain, USA).
 export type AerialRow = { id: string; country: string; who: string; label: string; year: number; now: boolean; metres: number | null; maxzoom: number;
   attribution: string; licence: string; note: string; page: string };
-// A Maxar Open Data picture covering the place (released for a big disaster).
+// A sharp picture covering the place: Maxar Open Data or Vantor (Maxar's new name), released for a big disaster,
+// or an ICEYE open radar picture (store "iceye", radar: sees through cloud and at night, grey).
 export type MaxarPic = { id: string; src: string; event: string; event_title: string; when: string; time: string; sat: string; box: number[];
-  squares: number; new: boolean; first_seen: string | null; attribution: string; maxzoom: number };
+  squares: number; new: boolean; first_seen: string | null; attribution: string; maxzoom: number;
+  store?: "maxar" | "vantor" | "iceye"; who?: string; radar?: boolean; metres?: number };
 export type NaipPic = { id: string; item: string; day: string; year: number; metres: number | null };
 export type Dates = { lon: number; lat: number; nz: boolean; linz: Survey[]; linz_list: { state: string; error: string | null; built?: string | null };
   linz_key: boolean; eox: string[]; places: Record<string, number[]>; aerials?: AerialRow[]; maxar?: MaxarPic[];
@@ -51,9 +53,13 @@ export function sources(d: Dates | null, wayback: WaybackVersion[], latest: Late
   taken: Record<string, EsriTaken> = {}, naip: NaipPic[] = []): Source[] {
   const out: Source[] = [];
   for (const m of d?.maxar ?? []) {
-    out.push({ id: m.id, kind: "maxar", label: `${m.when} · Maxar ${m.sat}, ${Math.round(maxarMetres(m.sat) * 100)} cm (${m.event_title})${m.new ? " · new" : ""}`,
-      year: +m.when.slice(0, 4), date: m.when, ai: true, metres: maxarMetres(m.sat), minzoom: 11, maxzoom: 20,
-      tiles: `${origin()}/api/v1/tiles/maxar/{z}/{x}/{y}?t=${encodeURIComponent(m.src)}`, attribution: `Maxar Open Data Program (CC BY-NC 4.0), ${m.event_title}` });
+    const metres = m.metres ?? maxarMetres(m.sat);
+    const label = m.radar ? `${m.when} · ICEYE radar (${m.sat.replace("ICEYE ", "")}), ${detail(metres)}`
+      : `${m.when} · ${m.who ?? "Maxar"} ${m.sat}, ${detail(metres)} (${m.event_title})`;
+    out.push({ id: m.id, kind: "maxar", label: `${label}${m.new ? " · new" : ""}`,
+      year: +m.when.slice(0, 4), date: m.when, ai: !m.radar, metres, minzoom: 11, maxzoom: m.maxzoom ?? 20,
+      tiles: `${origin()}/api/v1/tiles/maxar/{z}/{x}/{y}?t=${encodeURIComponent(m.src)}`,
+      attribution: m.radar ? m.attribution : `${m.attribution ?? "Maxar Open Data Program (CC BY-NC 4.0)"}, ${m.event_title}` });
   }
   for (const a of d?.aerials ?? []) {
     out.push({ id: a.id, kind: "aerial", label: `${a.now ? "Now" : a.label.split(",")[0]} · ${a.country} aerial ${a.now ? a.label.replace(/^now,?\s*/, "") : detail(a.metres)} (${a.who})`,

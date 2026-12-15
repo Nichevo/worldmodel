@@ -205,11 +205,11 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
                 <p className="caption">UNOSAT (UNITAR), via the Humanitarian Data Exchange: maps and files of damage, floods and shelters they counted from sharp pictures.</p>
               </>}
               {!!maxarHits.length && <>
-                <h4>Maxar sharp pictures that may be this event</h4>
+                <h4>Maxar/Vantor sharp pictures that may be this event</h4>
                 <ul className="small">{maxarHits.map((m) => <li key={m.id}><a href={m.page} target="_blank" rel="noreferrer">{m.title}</a>
                   {m.first ? <span className="muted"> {m.first}{m.last && m.last !== m.first ? ` to ${m.last}` : ""}, {m.pictures} pictures</span> : null}
                   {m.centre ? <> · <Link href={`/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14`}>Then and now</Link></> : null}</li>)}</ul>
-                <p className="caption">Maxar Open Data Program (CC BY-NC 4.0): very sharp pictures released for big disasters, matched by place (or name).
+                <p className="caption">Maxar Open Data Program, now called Vantor (CC BY-NC 4.0): very sharp pictures released for big disasters, matched by place (or name).
                   Those covering the picked place are also in the Before and After lists above.</p>
               </>}
             </div>) : null}

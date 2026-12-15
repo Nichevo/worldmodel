@@ -95,8 +95,8 @@ SETS: dict[str, dict] = {
                  "attribution": "National mapping agencies (see Then and now)"},
     "naip": {"url": "naip", "ext": "png", "maxzoom": 18, "kb": 90, "label": "NAIP aerial photos (USA)",
              "attribution": "NAIP aerial photos: USDA (public domain), via Microsoft Planetary Computer"},
-    "maxar": {"url": "maxar", "ext": "png", "maxzoom": 20, "kb": 90, "label": "Maxar Open Data",
-              "attribution": "Maxar Open Data Program (CC BY-NC 4.0)"},
+    "maxar": {"url": "maxar", "ext": "png", "maxzoom": 20, "kb": 90, "label": "Maxar/Vantor Open Data and ICEYE radar",
+              "attribution": "Maxar and Vantor Open Data Program (CC BY-NC 4.0); ICEYE Open SAR Data (CC BY 4.0)"},
 }
 # ESA CCI on Microsoft Planetary Computer: one item per year and 45-degree square (S90W180 ... N45E135).
 PC_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
