@@ -808,6 +808,7 @@ button.chip.on { background: var(--accent, #2563eb); border-color: var(--accent,
 .warn-text { color: var(--series-2); }
 .section-head { font-size: 1.15rem; margin: 18px 0 4px; padding-top: 8px; border-top: 1px solid var(--border); }
 .profile-section { display: grid; gap: 16px; }
+.profile-section > div:empty { display: none; } /* a card with nothing to show */
 .profile-picker { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 50; overflow-y: auto;
   background: var(--surface); border-left: 1px solid var(--border); box-shadow: -6px 0 24px rgba(0,0,0,0.12); padding: 12px 16px; }
 .profile-picker-head { display: flex; align-items: center; gap: 6px; }
@@ -3066,8 +3067,11 @@ tr.on td { background: var(--surface-2, #8881); }
 @media (min-width: 1400px) {
   html:is([data-width="wide"], [data-width="whole"]) main p { max-width: 100ch; }
   html:is([data-width="wide"], [data-width="whole"]) .grid.two { grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr)); }
-  html:is([data-width="wide"], [data-width="whole"]) .profile-section { grid-template-columns: repeat(auto-fill, minmax(min(720px, 100%), 1fr)); align-items: start; }
-  html:is([data-width="wide"], [data-width="whole"]) .profile-section > .section-head { grid-column: 1 / -1; }
+  /* Country page sections: cards packed into columns (top to bottom, then the next column), so a tall card
+     leaves no hole beside it. Cards with nothing to show leave no empty slot. */
+  html:is([data-width="wide"], [data-width="whole"]) .profile-section { display: block; columns: 720px; column-gap: 16px; }
+  html:is([data-width="wide"], [data-width="whole"]) .profile-section > * { break-inside: avoid; margin-bottom: 16px; }
+  html:is([data-width="wide"], [data-width="whole"]) .profile-section > .section-head { column-span: all; }
   html:is([data-width="wide"], [data-width="whole"]) .cities-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   html:is([data-width="wide"], [data-width="whole"]) .city-list { max-height: calc(100vh - 230px); }
   html:is([data-width="wide"], [data-width="whole"]) .city-map-card { position: sticky; top: 64px; }
