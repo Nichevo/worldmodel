@@ -158,6 +158,12 @@ async def lifespan(_app: FastAPI):
         zonewatch.start(local.load_settings, rows)
     except Exception:  # noqa: BLE001 - the My zones tab says what is wrong
         pass
+    try:  # big events: new quakes, cyclones, floods... gathered and checked on a slowing timetable (Settings > Big events)
+        from worldmodel_api import bigevents
+
+        bigevents.start(local.load_settings, rows, core._build_id)
+    except Exception:  # noqa: BLE001 - the Big events tab says what is wrong
+        pass
     try:  # region signals: sample fields, rain, homes consented, worked through every few hours (Settings > Satellite)
         from worldmodel_api import regionwatch
 

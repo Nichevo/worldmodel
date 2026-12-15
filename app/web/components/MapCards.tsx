@@ -11,6 +11,8 @@ import { get, getWithin, type CityDetail, type CityDistances } from "@/lib/api";
 import { placeForecast, type PlaceForecast } from "@/lib/weather";
 import { compact } from "@/lib/format";
 import { ROUTE_DOMESTIC, ROUTE_INTL } from "@/lib/routes";
+import { useRouter } from "next/navigation";
+import { eventHref, openEvent } from "@/lib/bigevents";
 
 type Week = { week: string; value: number | null; normal?: number | null };
 type Live = {
@@ -700,7 +702,7 @@ const one = (v: number | null | undefined, d = 1) => (typeof v === "number" ? v.
 // The card under a clicked dot of any counted layer (hospitals, power plants, earthquakes, fires...):
 // where it stands in its country, the country's mix, others close by, and for hazards the people
 // nearby and what happened here before (/map/card/{layer}).
-export function DotCard({ layer, at, name, built }: { layer: string; at: { lng: number; lat: number }; name?: string; built?: unknown }) {
+export function DotCard({ layer, at, name, built, when, size }: { layer: string; at: { lng: number; lat: number }; name?: string; built?: unknown; when?: string; size?: number }) {
   const got = useCard<DotCardData>(`/map/card/${encodeURIComponent(layer)}`, { lat: at.lat, lon: at.lng, name });
   if (!got) return <p className="small muted">Gathering more about it…</p>;
   const c = got.data;
@@ -778,8 +780,26 @@ export function DotCard({ layer, at, name, built }: { layer: string; at: { lng: 
       {c.as_of && <p className="small muted" style={{ margin: "2px 0" }}>The list was last brought up to date in {c.as_of}: newer ones are missing.</p>}
       <div className="mc-links small">
         {c.grid_now && <a href={`/entity/${c.grid_now}#grid_now`}>Grid now in {cn}</a>}
+        {layer === "earthquakes" && when && <EventScreenButton at={at} day={when} name={name} size={size} />}
         <AskButton title={`${c.name} (${c.one})`} entity={c.country?.id} parts={() => [{ key: "dot", kind: "data", label: `${c.name} map card`, text: text() }]} />
       </div>
     </div>
   );
+}
+
+// A quake on the map opened as an event (Events > Big events): its USGS record when there is one, then the event screen.
+function EventScreenButton({ at, day, name, size }: { at: { lng: number; lat: number }; day: string; name?: string; size?: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const go = () => {
+    setBusy(true);
+    openEvent({ kind: "EQ", lon: at.lng, lat: at.lat, day: day.slice(0, 10), title: name, size: size ?? null })
+      .then((ev) => router.push(eventHref(ev.id)))
+      .catch((e) => { setErr(String(e.message || e)); setBusy(false); });
+  };
+  return <>
+    <button className="small" onClick={go} disabled={busy} title="Shaking, people exposed, aftershocks, news and pictures before and after">{busy ? "Opening…" : "Event screen"}</button>
+    {err && <span className="error small">{err}</span>}
+  </>;
 }
