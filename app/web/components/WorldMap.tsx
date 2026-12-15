@@ -121,6 +121,7 @@ type Props = {
   doubleClick?: boolean;
   overlays?: Overlay[];
   spark?: Spark | null;
+  ownView?: boolean; // the page moves the camera itself: the map does not jump to the chosen centre when settings arrive
   onMap?: (m: maplibregl.Map | null) => void; // for pictures of the map
   selected?: string[];
   fill?: boolean; // fill the parent's height instead of the fixed page height
@@ -340,7 +341,7 @@ const NO_HEX_ON: string[] = [];
 
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
-  doubleClick = false, overlays = [], spark = null, onMap, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
+  doubleClick = false, overlays = [], spark = null, onMap, ownView = false, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
   pictures = true, look: lookOver = null, hexOn = NO_HEX_ON, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
 }: Props) {
@@ -863,8 +864,9 @@ export default function WorldMap({
     const m = map.current;
     if (!m || fitPoints || mapCentre === firstCentre.current) return; // the map was made with this centre
     firstCentre.current = mapCentre;
+    if (ownView) return; // the page has already put the camera where it wants it
     m.fitBounds(mapCentre === "atlantic" ? [[-170, -56], [180, 78]] : [[10, -56], [360, 78]], { duration: 0 });
-  }, [mapCentre, fitPoints]);
+  }, [mapCentre, fitPoints]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Popups: each overlay gets a MapLibre marker whose element React draws into.
   const [els, setEls] = useState<Map<string, HTMLDivElement>>(new Map());
@@ -1735,7 +1737,8 @@ export default function WorldMap({
         properties: { key: k.key, color: k.color, hollow: k.hollow ? 1 : 0, r: k.r ?? 5, o: k.opacity ?? 1, label: k.label, href: k.href ?? "",
           text: k.text ?? "" } })) };
       const src = m.getSource("ov-marks") as GeoJSONSource | undefined;
-      if (src) { src.setData(data); return; }
+      if (src && m.getLayer("ov-marks")) { src.setData(data); return; }
+      if (src) { if (m.getLayer("ov-marks-text")) m.removeLayer("ov-marks-text"); m.removeSource("ov-marks"); } // layers lost: draw again
       m.addSource("ov-marks", { type: "geojson", data });
       m.addLayer({ id: "ov-marks", type: "circle", source: "ov-marks", paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, ["*", ["get", "r"], 0.8], 5, ["*", ["get", "r"], 1.5]],

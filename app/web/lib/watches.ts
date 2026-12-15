@@ -160,14 +160,30 @@ export const officialCheck = () => get<{ rows: OfficialRow[]; release?: string |
 // ----------------------------------------------------------------------------- the Satellite home page
 export type SatDoor = "near" | "news" | "commodity";
 export type SoWhat = { text: string; links: { label: string; href: string }[]; sectors: string[] };
-export type SatFind = WorthFind & { age: string | null; so_what: SoWhat; near: { layer: string; name: string; km: number }[]; doors: SatDoor[]; picks: string[] };
-export type SatHome = { door: SatDoor; pick: string; doors: Record<SatDoor, number>; chips: { id: string; label: string; count: number }[];
-  finds: SatFind[]; more: number; setup: { text: string; label: string; href: string }[]; notes: string[]; places: Record<string, number[]>;
-  commodity: SatCommodity | null };
+export type SatMember = { id: string; mark_kind: string; mark_id: string; title: string; confidence: Confidence | null; lon: number; lat: number;
+  open: string | null; jump_km: number | null; when: string | null };
+export type SatFind = WorthFind & { age: string | null; so_what: SoWhat; near: { layer: string; name: string; km: number }[]; doors: SatDoor[]; picks: string[];
+  kind_of: string; source: string; source_kind: "sat" | "ais" | "report"; when?: string | null; less_sure?: boolean; members?: SatMember[];
+  ship?: { mmsi: number; name: string | null; hours: number; again_lon: number | null; again_lat: number | null; jump_km: number | null; others: number | null } | null };
+export type SatCount = { id: string; label: string; count: number };
+export type SatHome = { door: SatDoor; pick: string; kind: string; kinds: SatCount[]; doors: Record<SatDoor, number>; chips: SatCount[];
+  finds: SatFind[]; more: number; more_kinds: SatCount[]; held_back: number; sure: boolean; setup: { text: string; label: string; href: string }[];
+  notes: string[]; places: Record<string, number[]>; commodity: SatCommodity | null };
+export type SatPic = { src: string; label: string; day: string };
+export type SatEvidence = { id: string; question: { text: string; answers: { value: "yes" | "no" | "unsure"; label: string }[] };
+  evidence: { kind: "none" } | { kind: "pair"; before: SatPic | null; after: SatPic | null; zoom: number; notes: string[] }
+    | { kind: "track"; track: number[][]; last: number[]; again: number[] | null; centre: number[]; zoom: number; bg: { src: string; label: string } }
+    | { kind: "points"; points: { lon: number; lat: number; n: number }[]; centre: number[]; zoom: number; bg: { src: string; label: string } } };
+export const satEvidence = (f: SatFind) => send<SatEvidence>("POST", "/watch/evidence", {
+  id: f.id, watch: f.watch, lon: f.lon, lat: f.lat, when: f.when ?? null, size: f.size, ship: f.ship ?? null,
+  members: f.members?.map((m) => ({ lon: m.lon, lat: m.lat })) ?? null });
+export const satPicUrl = (lon: number, lat: number, zoom: number, src: string, size = 320) =>
+  `/api/v1/watch/pic.jpg?lon=${lon.toFixed(5)}&lat=${lat.toFixed(5)}&zoom=${zoom}&src=${encodeURIComponent(src)}&size=${size}`;
 export type SatCommodity = { id: string; name: string; href: string; prices: string[];
   regions: { id: string; name: string; country: string; verdict: string | null; diff: number | null; href: string }[];
   plants: { rows: PlantRow[]; days_kept: number; last_read: string | null } | null; crops: CropHealthRow[] | null; crop_page: string | null };
-export const satHome = (door: SatDoor, pick?: string | null) => get<SatHome>("/watch/home", pick ? { door, pick } : { door });
+export const satHome = (door: SatDoor, pick?: string | null, kind = "all", more = false, sure = true) =>
+  get<SatHome>("/watch/home", { door, pick: pick ?? undefined, kind: kind === "all" ? undefined : kind, more: more ? "true" : undefined, sure: sure ? undefined : "false" });
 
 // ----------------------------------------------------------------------------- what is inside a disaster
 export type InsidePlaces = Record<string, { count: number; items: { id: string; name: string; size: number | null; category: string | null; country: string | null }[];

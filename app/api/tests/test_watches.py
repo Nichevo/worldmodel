@@ -112,6 +112,31 @@ def test_went_dark(tmp_path):
     assert not [x for x in got["features"] if x["properties"]["mmsi"] == 1]
 
 
+def test_went_dark_strict(tmp_path):
+    store = ShipStore(tmp_path / "ships")
+    t0 = time.time() - 3 * 86400
+    # ship 1: cargo, silent twice (20 h then 30 h), far from any port; ship 6: ferry; ship 7: sat still (heard again 1 km away)
+    for k in range(6):
+        store.add(1, -37.0, 175.0 + k * 0.05, 12, 90, "CARGO", now=t0 + k * 700, kind=70)
+        store.add(6, -37.2, 175.0 + k * 0.05, 12, 90, "FERRY", now=t0 + k * 700, kind=60)
+        store.add(7, -37.3, 175.0 + k * 0.05, 12, 90, "STILL", now=t0 + k * 700, kind=70)
+    store.add(1, -37.0, 177.0, 12, 90, "CARGO", now=t0 + 5 * 700 + 20 * 3600, kind=70)
+    store.add(7, -37.3, 175.26, 12, 90, "STILL", now=time.time() - 3600, kind=70)
+    for m in (2, 3, 4, 5):
+        for h in range(0, 73, 1):
+            store.add(m, -37.1, 175.4, 8, 90, f"S{m}", now=t0 + h * 3600 + m)
+    store.flush()
+    loose = darkships.went_dark(store, 170, -40, 180, -35, days=7, hours=12, port_km=20, now=time.time())
+    strict = darkships.went_dark(store, 170, -40, 180, -35, days=7, hours=12, port_km=20, now=time.time(), strict=True)
+    assert {f["properties"]["mmsi"] for f in loose["features"]} == {1, 6, 7}
+    got = [f["properties"] for f in strict["features"]]
+    assert [p["mmsi"] for p in got] == [1]  # one per ship; no ferry; not the one that sat still
+    assert got[0]["silent_hours"] == max(p["properties"]["silent_hours"] for p in loose["features"] if p["properties"]["mmsi"] == 1)
+    near_port = darkships.went_dark(store, 170, -40, 180, -35, days=7, hours=12, port_km=20, now=time.time(), strict=True,
+                                    port_near=lambda lon, lat, km: {"name": "x"} if km > 20 else None)
+    assert all(f["properties"]["confidence"] != "high" for f in near_port["features"])
+
+
 def test_marks(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
     monkeypatch.delenv("WORLDMODEL_USER_DIR", raising=False)

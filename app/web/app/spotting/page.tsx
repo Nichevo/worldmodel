@@ -54,7 +54,7 @@ const GROUPS: { id: string; label: string; tabs: Tab[]; hint: string }[] = [
 ];
 const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? GROUPS[0];
 const INTRO: Record<Tab, string> = {
-  home: "Every satellite watch's finds in one place, sorted by the question you came with. Each says how sure it is, how old its picture is, and what it bears on: the ports, plants and farming regions near it and the figures they feed. The tools above let you look for yourself.",
+  home: "Things that changed lately near the places you care about, seen in satellite pictures or in ship tracking. Each one is a possibility to check, not a fact: its card shows what to look at and asks one question you can answer by looking.",
   thennow: "Two pictures of the same place from different years, wiped with a slider, side by side or flicking between them. In New Zealand every LINZ aerial survey of the spot is offered, back to the 1930s in places; everywhere, Esri's archive of versions since 2014 (for looking only) and Sentinel-2 at 10 m each year since 2016. What changed? gives both pictures to your local AI.",
   timelapse: "One Landsat picture a year since 1984 for a box you choose, played as a film, with the water, green land and built-up or bare land measured from the same pictures each year. Made once on this PC and kept.",
   change: "Land whose cover changed between two years, read pixel by pixel from the land cover maps (Esri 10 m every year since 2017, or ESA 300 m since 1992). A change only counts if it already held the year before the last year, and specks of a pixel or two are dropped, because the yearly maps flicker. Map layer 8 shows the same.",
@@ -738,7 +738,7 @@ function SpottingView() {
   return (
     <div className="grid sector-page">
       <div className="title-row"><h1>Satellite</h1>
-        <span className="muted small">What changed, seen from space</span>
+        <span className="muted small">What changed, seen from space and from ship tracking</span>
         <AskButton title={`Satellite: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
       <div className="seg sat-groups" role="tablist" aria-label="Satellite">{GROUPS.map((g) => (
@@ -748,8 +748,8 @@ function SpottingView() {
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{TABS.find((x) => x[0] === t)?.[1]}</button>))}</div>)}
       {tab === "home" ? <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO.home}</p> : (
         <details className="sat-how small" style={{ maxWidth: 860 }}><summary>How this is made</summary><p className="ink-2" style={{ margin: "4px 0 0" }}>{INTRO[tab]}</p></details>)}
-      {tab === "home" && <SatelliteHome door={params.get("door")} pick={params.get("pick")}
-        onDoor={(d, p) => router.replace(`/spotting?tab=home&door=${d}${p ? `&pick=${encodeURIComponent(p)}` : ""}`, { scroll: false })} />}
+      {tab === "home" && <SatelliteHome door={params.get("door")} pick={params.get("pick")} kind={params.get("kind")}
+        onDoor={(d, p, k) => router.replace(`/spotting?tab=home&door=${d}${p ? `&pick=${encodeURIComponent(p)}` : ""}${k && k !== "all" ? `&kind=${k}` : ""}`, { scroll: false })} />}
       {tab === "thennow" && <ThenNow start={at} after={params.get("pick")}
         pair={params.get("before") && params.get("pick") ? [params.get("before")!, params.get("pick")!] : null} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); go("timelapse"); }} />}
       {tab === "timelapse" && <TimelapseView start={tlStart} />}
