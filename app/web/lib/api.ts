@@ -471,6 +471,7 @@ export type Settings = {
   trouble_min_change: number; // smallest move marked, percentage points
   pressures_on: boolean; // What comes before fighting: monthly pressures, the league table, watch list, inputs to the fighting forecasts
   drought_fetch: boolean; // Copernicus ERA5 drought index (SPEI) by country and farmland
+  cds_wait_minutes: number; // minutes a refresh watches the Copernicus queue; the rest is collected next refresh
   heat_fetch: boolean; // Copernicus ERA5 monthly temperature against usual
   food_prices_fetch: boolean; // WFP market prices of staple foods and fuel (HDX)
   epr_fetch: boolean; // ETH Ethnic Power Relations: groups shut out of power
@@ -1378,7 +1379,11 @@ export type Job = {
   running: boolean; kind: "refresh" | "inbox" | "get" | "backup" | "load" | "scrape" | "check" | "watch" | "weblist" | null;
   label: string | null; lines: string[];
   exit_code: number | null; sources?: string[]; started_at?: string; finished_at?: string | null; by?: "app" | "outside";
-  progress?: { total: number; done: number; current: string | null; started_at: string; finished_at: string | null; seconds_left: number | null };
+  progress?: {
+    total: number; done: number; current: string | null; started_at: string; finished_at: string | null; seconds_left: number | null;
+    note?: string | null; // how the current source's wait is going
+    lanes?: Record<string, { since: string; note: string | null }>; // slow sites fetched alongside, still running
+  };
 };
 export type SourceHealth = {
   source_id: string; name: string; publisher: string; cadence: string; url: string;

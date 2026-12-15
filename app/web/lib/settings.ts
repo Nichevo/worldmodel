@@ -104,6 +104,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trouble_min_change: 3,
   pressures_on: true,
   drought_fetch: true,
+  cds_wait_minutes: 10,
   heat_fetch: true,
   food_prices_fetch: true,
   epr_fetch: true,

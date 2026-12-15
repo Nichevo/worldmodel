@@ -391,6 +391,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
     def _fetch(source_id: str, cls, entry: dict, folder: Path) -> None:
         """Fetch one source from its site (or the file saved by hand when the site refuses) and note how it went."""
         conn = cls()
+        conn.note = lambda text: progress.note(source_id, text)
         t0 = time.monotonic()
         try:
             manifest, is_new = conn.ingest(store)
@@ -445,7 +446,11 @@ def refresh(allow_shrink: bool = typer.Option(False),
 
     def _in_lane(site: str, source_id: str, cls, entry: dict, folder: Path) -> None:
         with site_locks[site]:  # one source at a time per site, with the site's own polite gaps
-            _fetch_guarded(source_id, cls, entry, folder)
+            progress.lane_start(source_id)
+            try:
+                _fetch_guarded(source_id, cls, entry, folder)
+            finally:
+                progress.lane_end(source_id)
     for source_id, cls in todo:
         progress.start(source_id)
         last = store.latest(source_id)
@@ -546,6 +551,11 @@ def refresh(allow_shrink: bool = typer.Option(False),
         if any(not w.done() for w in waiting):
             progress.start("(slow sites fetched alongside)")
             typer.echo("Waiting for the slow sites fetched alongside the others...")
+        while True:  # say every few minutes which slow sites are still going, and how they are getting on
+            _done, busy = cf.wait(waiting, timeout=LANE_SAY_EVERY)
+            if not busy:
+                break
+            typer.echo("Still fetching alongside: " + _lane_words(progress.lanes(), len(busy)))
         lane.shutdown(wait=True)
     try:
         ways.save()
@@ -576,6 +586,26 @@ def refresh(allow_shrink: bool = typer.Option(False),
         # Code 3: the build itself went through (a failed build stops above with code 1), so the app now
         # shows the new build; only these sources are older than they could be. refresh.bat says so.
         raise typer.Exit(3)
+
+
+LANE_SAY_EVERY = 300  # seconds between "still fetching alongside" lines while the refresh waits for the slow sites
+
+
+def _lane_words(lanes: dict[str, dict], busy: int) -> str:
+    """"era5_drought (12 min: 3 of 8 Copernicus requests collected)" for each slow site still running."""
+    now = now_utc()
+    out = []
+    for sid, lane in lanes.items():
+        try:
+            mins = int((now - datetime.fromisoformat(lane["since"])).total_seconds() // 60)
+        except (KeyError, ValueError, TypeError):
+            mins = None
+        bits = [f"{mins} min" if mins is not None else None, lane.get("note")]
+        out.append(sid + (f" ({': '.join(b for b in bits if b)})" if any(bits) else ""))
+    waiting = busy - len(out)
+    if waiting > 0:
+        out.append(f"{waiting} more waiting for their site")
+    return ", ".join(out) or f"{busy} sources"
 
 
 def _refresh_running(p) -> bool:

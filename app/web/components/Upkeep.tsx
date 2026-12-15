@@ -10,6 +10,10 @@ import { saveSettings, useSettings } from "@/lib/settings";
 // due files, a backup), the inbox, and every source's health in one table.
 
 const mins = (s: number) => (s < 90 ? "about a minute" : s < 3600 ? `about ${Math.round(s / 60)} minutes` : `about ${(s / 3600).toFixed(1)} hours`);
+const laneFor = (since: string) => {
+  const s = Math.max(0, (Date.now() - new Date(since).getTime()) / 1000);
+  return s < 90 ? "a minute" : s < 3600 ? `${Math.round(s / 60)} minutes` : `${(s / 3600).toFixed(1)} hours`;
+};
 export const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(0)} MB` : b ? `${Math.max(1, Math.round(b / 1024))} KB` : "–");
 
 // The job, asked for every 3 seconds while one runs (and once a minute otherwise, so a
@@ -56,10 +60,16 @@ export function JobPanel({ job, onDone }: { job: Job | null; onDone?: () => void
           {p && <div className="progress" role="progressbar" aria-valuenow={pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${pct ?? 0}%` }} /></div>}
           <p className="small" style={{ margin: "4px 0" }}>
-            {p ? `${p.done} of ${p.total} sources done${p.current ? `; now ${p.current}` : ""}${p.seconds_left != null ? `; ${mins(p.seconds_left)} left` : ""}.`
+            {p ? `${p.done} of ${p.total} sources done${p.current ? `; now ${p.current}` : ""}${p.note ? ` (${p.note})` : ""}${p.seconds_left != null ? `; ${mins(p.seconds_left)} left` : ""}.`
               : "Running…"}
             {job.by === "outside" ? " Started from refresh.bat or the scheduled task." : " You can leave this page; it carries on."}
           </p>
+          {p?.lanes && Object.keys(p.lanes).length > 0 && (
+            <p className="small muted" style={{ margin: "2px 0" }}>
+              Slow sites fetched alongside:{" "}
+              {Object.entries(p.lanes).map(([sid, l]) => `${sid} for ${laneFor(l.since)}${l.note ? ` (${l.note})` : ""}`).join("; ")}.
+            </p>
+          )}
         </>
       ) : (
         <p className={`small ${ok || partial ? "" : "error"}`} style={{ margin: "4px 0" }}>
