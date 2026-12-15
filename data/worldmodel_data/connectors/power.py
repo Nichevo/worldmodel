@@ -195,11 +195,13 @@ class Gridfinder(Connector):
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 # The main Overpass server turns queries away when its queue is full ("at capacity", 429/502/503/504);
 # then each square is asked again after a wait, and of the other public Overpass servers in turn.
-# Checked 15 December 2026: VK's server (maps.mail.ru) answered a 10° square in seconds, while
-# private.coffee (which overpass.kumi.systems now is too) answered every query at once with an error page
-# saying its database was missing ("open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base").
+# Checked 15 December 2026 from a home PC in New Zealand: overpass-api.de could not be reached at all
+# (no HTTPS connection to any of its addresses, though it answers pings: it blocks some addresses);
+# VK's server (maps.mail.ru) answered a 10° square in 45 s with current data; private.coffee answered
+# every query at once with an error page saying its database was missing ("open64: 2 No such file or
+# directory /opt/osm/db//osm3s_osm_base"); kumi.systems answered, slowly, with data six months old (last).
 OVERPASS_URLS = [OVERPASS_URL, "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-                 "https://overpass.private.coffee/api/interpreter"]
+                 "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 BUSY_WAITS = (30,)      # seconds before asking a busy server once more, then the next server
 # A server that turns this address away (403/406: asking again only gets it banned sooner) or that is
 # broken (unreachable, its database missing) is left alone for the rest of the run, not asked per square.
