@@ -111,30 +111,56 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
     return () => { clearTimeout(t); ma.remove(); mb.remove(); maps.current = { a: null, b: null }; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // what pictures there are here (again when the map moves somewhere else)
-  const lastAsk = useRef<string>("");
+  // what pictures there are here: asked again only when the map has really moved somewhere else (more than about
+  // half a tile at this zoom), so a small zoom in or out does not re-ask everything and make the time line jump.
+  // Old answers stay on show until the new ones come in, and an answer for a place already left is dropped.
+  const lastAsk = useRef<{ lon: number; lat: number; zoom: number } | null>(null);
+  const lastTaken = useRef<string>("");
+  const askNo = useRef(0);
+  const waybackNow = useRef<WaybackVersion[]>([]);
   useEffect(() => {
-    const key = `${centre.lon.toFixed(3)},${centre.lat.toFixed(3)}`;
-    if (key === lastAsk.current) return;
-    lastAsk.current = key;
-    placeDates(centre.lon, centre.lat).then((d) => { setDates(d); setErr(null); }).catch((e) => setErr(String(e.message || e)));
-    setLatestNote("Looking for the newest Sentinel-2 pictures…");
-    latestPictures(centre.lon, centre.lat).then((r) => { setLatest(r.pictures); setLatestNote(r.error ?? (r.pictures.length ? null : "No Sentinel-2 picture in the last four months.")); })
-      .catch(() => setLatestNote("The newest Sentinel-2 pictures could not be found."));
-    setEsriNow(null); setTaken({});
+    const prev = lastAsk.current;
+    const far = !prev || (() => {
+      const dLon = Math.abs(((centre.lon - prev.lon + 540) % 360) - 180) * Math.cos((centre.lat * Math.PI) / 180);
+      return Math.hypot(dLon, centre.lat - prev.lat) > 180 / 2 ** Math.min(prev.zoom, centre.zoom)
+        || (prev.zoom >= 11) !== (centre.zoom >= 11);
+    })();
+    const zl = Math.max(13, Math.round(centre.zoom));
+    // Esri's "taken" dates depend on the zoom level shown, so they are asked again when the whole zoom level changes
+    const askTaken = (n: number, versions: WaybackVersion[]) => {
+      lastTaken.current = `${n}:${zl}`;
+      esriTaken(centre.lon, centre.lat, zl).then((r) => { if (n === askNo.current) setEsriNow(r); }).catch(() => undefined);
+      if (versions.length) esriTakenMany(centre.lon, centre.lat, zl, versions.map((v) => v.release))
+        .then((r) => { if (n === askNo.current) setTaken(r.taken); }).catch(() => undefined);
+    };
+    if (!far) {
+      if (lastTaken.current !== `${askNo.current}:${zl}`) askTaken(askNo.current, waybackNow.current);
+      return;
+    }
+    lastAsk.current = { ...centre };
+    const n = ++askNo.current;
+    const mine = () => n === askNo.current;
+    placeDates(centre.lon, centre.lat).then((d) => { if (mine()) { setDates(d); setErr(null); } }).catch((e) => { if (mine()) setErr(String(e.message || e)); });
+    if (!latest.length) setLatestNote("Looking for the newest Sentinel-2 pictures…");
+    latestPictures(centre.lon, centre.lat).then((r) => { if (!mine()) return; setLatest(r.pictures); setLatestNote(r.error ?? (r.pictures.length ? null : "No Sentinel-2 picture in the last four months.")); })
+      .catch(() => { if (mine()) setLatestNote("The newest Sentinel-2 pictures could not be found."); });
     // NAIP (lower 48 of the USA only): asked separately as Planetary Computer's search takes a moment
     const usa = centre.lon > -125 && centre.lon < -66.9 && centre.lat > 24.4 && centre.lat < 49.4;
-    setNaip([]); setNaipNote(null);
-    if (usa && s.aerials_on !== false) naipPictures(centre.lon, centre.lat).then((r) => { setNaip(r.pictures); setNaipNote(r.error); }).catch(() => setNaipNote("NAIP's pictures could not be listed."));
-    esriTaken(centre.lon, centre.lat, Math.max(13, centre.zoom)).then(setEsriNow).catch(() => undefined);
+    setNaipNote(null);
+    if (usa && s.aerials_on !== false) naipPictures(centre.lon, centre.lat).then((r) => { if (mine()) { setNaip(r.pictures); setNaipNote(r.error); } }).catch(() => { if (mine()) setNaipNote("NAIP's pictures could not be listed."); });
+    else setNaip([]);
+    askTaken(n, []); // the Esri versions here are timed once their list comes in (below)
     if (centre.zoom >= 11) {
-      setWbNote("Looking up Esri's older versions…");
+      if (!waybackNow.current.length) setWbNote("Looking up Esri's older versions…");
       waybackVersions(centre.lon, centre.lat).then((w) => {
+        if (!mine()) return;
+        waybackNow.current = w.versions;
         setWayback(w.versions); setWbNote(w.error);
-        if (w.versions.length) esriTakenMany(centre.lon, centre.lat, Math.max(13, centre.zoom), w.versions.map((v) => v.release)).then((r) => setTaken(r.taken)).catch(() => undefined);
-      }).catch(() => setWbNote("Esri's older versions could not be read."));
-    } else { setWayback([]); setWbNote("Zoom in to list Esri's older versions here."); }
-  }, [centre]);
+        if (w.versions.length) esriTakenMany(centre.lon, centre.lat, zl, w.versions.map((v) => v.release)).then((r) => { if (mine()) setTaken(r.taken); }).catch(() => undefined);
+        else setTaken({});
+      }).catch(() => { if (mine()) setWbNote("Esri's older versions could not be read."); });
+    } else { waybackNow.current = []; setWayback([]); setTaken({}); setWbNote("Zoom in to list Esri's older versions here."); }
+  }, [centre]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // keep the picked pair while it is still on offer here, else pick again
   useEffect(() => {
