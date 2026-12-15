@@ -454,6 +454,7 @@ class OSMPowerSites(Connector):
     # 3: 10° squares with lighter queries, 20 minutes a refresh at most, progress kept after each square
     # 4: checked every refresh (not monthly) until every square is read; key countries whole first; progress.json
     _server = 0  # the Overpass server that answered last
+    again_days = 330  # a square read this lately is not asked again
 
     # What is asked of each square and what is kept from the answer (other OpenStreetMap
     # outlines read the same way override these).
@@ -488,7 +489,7 @@ class OSMPowerSites(Connector):
         for w, s in site_boxes():
             k = f"{BOX_DEG}:{w}_{s}"
             last = done.get(k)
-            if last and (today - datetime.strptime(last, "%Y-%m-%d").date()).days < 330:
+            if last and (today - datetime.strptime(last, "%Y-%m-%d").date()).days < self.again_days:
                 continue
             bad = skipped.get(k, {}).get("on")
             recent = bad and (today - datetime.strptime(bad, "%Y-%m-%d").date()).days < SKIP_DAYS
@@ -563,7 +564,7 @@ class OSMPowerSites(Connector):
                                               encoding="utf-8")
         today = date.today()
         fresh = {k for k, v in done.items() if k.startswith(f"{BOX_DEG}:")
-                 and (today - datetime.strptime(v, "%Y-%m-%d").date()).days < 330}
+                 and (today - datetime.strptime(v, "%Y-%m-%d").date()).days < self.again_days}
         areas = {}
         for name, box in KEY_AREAS.items():
             sq = area_boxes(*box)
