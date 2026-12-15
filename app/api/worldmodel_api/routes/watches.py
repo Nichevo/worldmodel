@@ -381,7 +381,13 @@ def watch_regions():
 def watch_region(rid: str):
     if rid not in regionwatch.REGION_IDS:
         raise HTTPException(404, "no such region")
-    return regionwatch.detail(rid)
+    from worldmodel_api import sathome
+    from worldmodel_contract import sectors as sec
+
+    out = regionwatch.detail(rid)
+    out["sectors"] = [{"id": sid, "name": x["name"], "href": f"/sectors/{sid}", "prices": sec.price_ids(x)}
+                      for sid in sathome.REGION_SECTORS.get(rid, ()) if (x := sec.sector(sid))]
+    return out
 
 
 @api.delete("/watch/regions/{rid}/samples/{fid}")

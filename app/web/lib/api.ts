@@ -576,7 +576,8 @@ export type Settings = {
   watch_fields_max: number; // at most this many fields
   watch_fields_days: number; // fields read again after this many days
   watch_regions: boolean; // region signals: sample fields per farming region with rain and soil moisture
-  watch_regions_world: boolean; // the 20 extra big farming regions round the world
+  watch_regions_world: boolean; // the 57 extra big farming regions round the world
+  region_samples: number; // sample fields per farming region (8 to 40)
   watch_consents: boolean; // built-up land in NZ growth areas against homes consented (Stats NZ)
   watch_plant_heat: boolean; // are the plants running: FIRMS hot spots at refineries, LNG terminals and big fossil plants
   watch_night_lights: boolean; // night lights from NASA Black Marble (EARTHDATA_TOKEN)

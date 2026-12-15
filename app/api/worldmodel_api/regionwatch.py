@@ -2,7 +2,7 @@
 against rain and soil moisture, plus built-up land against homes consented in NZ growth areas.
 
 The regions: New Zealand's eight main farming regions and the world's big grain, oilseed, rice and
-pasture regions (about thirty in all; the twelve "core" ones are always read, the rest while the
+pasture regions (about seventy in all; the twelve "core" ones are always read, the rest while the
 setting watch_regions_world is on).
 
 Sample fields are picked once per region from the yearly 10 m land cover maps (Esri, Impact
@@ -47,7 +47,14 @@ UA = {"User-Agent": "worldmodel (personal research tool)"}
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 STATSNZ_RELEASE = "https://www.stats.govt.nz/information-releases/building-consents-issued-{month}-{year}/"
 STATSNZ_SITE = "https://www.stats.govt.nz"
-SAMPLES = 12              # sample fields per region
+SAMPLES = 20              # sample fields per region (setting region_samples, 8 to 40)
+SAMPLES_RANGE = (8, 40)
+PICK_RULES = 2            # bumped when the picking rules change: regions short of fields try every place again
+FARM_SHARE = 0.8          # a sample square must be at least this much crops or grassland in every yearly map
+NEAR_BAD = 0.03           # and its surroundings at most this much built-up or water in any year
+PER_TILE = 3              # sample squares one map square (about 4 km) may give
+LAND_CHECK_DAYS = 30      # each sample field's land use is looked at again this often (new yearly maps)
+STILL_FARM = 0.6          # below this share of crops or grassland in the newest map, the field is swapped
 SAMPLE_METRES = 200       # each sample is a square this wide
 THIS_BIN, PAST_BIN = 10, 15
 CHECK_DAYS = 7            # sample fields are read again after this many days
@@ -80,13 +87,13 @@ REGIONS: list[dict] = [
     {"id": "murray_darling", "name": "Murray-Darling", "country": "AUS", "box": [144.0, -36.5, 148.5, -33.0], "point": [146.0, -34.8], "group": "Australia", "grows": "Wheat, rice, cotton and sheep", "core": True},
     {"id": "wa_wheatbelt", "name": "WA Wheatbelt", "country": "AUS", "box": [116.3, -33.0, 118.8, -30.5], "point": [117.5, -31.7], "group": "Australia", "grows": "Wheat, barley and canola (rain-fed)"},
     {"id": "darling_downs", "name": "Darling Downs", "country": "AUS", "box": [150.6, -28.4, 152.0, -26.9], "point": [151.3, -27.6], "group": "Australia", "grows": "Sorghum, wheat, cotton and cattle"},
-    {"id": "us_corn_belt", "name": "US Corn Belt", "country": "USA", "box": [-95.5, 40.5, -88.0, 43.0], "point": [-92.0, 41.8], "group": "Americas", "grows": "Maize and soybeans", "core": True},
-    {"id": "us_wheat_plains", "name": "US wheat plains (Kansas)", "country": "USA", "box": [-100.5, 37.5, -96.8, 39.8], "point": [-98.6, 38.6], "group": "Americas", "grows": "Winter wheat and sorghum"},
-    {"id": "central_valley", "name": "California Central Valley", "country": "USA", "box": [-120.9, 35.9, -119.3, 37.5], "point": [-120.0, 36.7], "group": "Americas", "grows": "Nuts, fruit, vegetables and dairy (irrigated)"},
-    {"id": "canada_prairies", "name": "Canadian Prairies", "country": "CAN", "box": [-108.0, 50.0, -103.0, 52.5], "point": [-105.5, 51.2], "group": "Americas", "grows": "Wheat, canola and lentils"},
-    {"id": "mato_grosso", "name": "Mato Grosso", "country": "BRA", "box": [-57.0, -14.0, -54.5, -12.0], "point": [-55.7, -13.0], "group": "Americas", "grows": "Soybeans, then maize and cotton"},
-    {"id": "parana", "name": "Paraná (southern Brazil)", "country": "BRA", "box": [-53.5, -25.3, -50.5, -23.2], "point": [-52.0, -24.3], "group": "Americas", "grows": "Soybeans, maize and wheat"},
-    {"id": "pampas", "name": "Argentine Pampas", "country": "ARG", "box": [-62.5, -35.5, -59.0, -32.5], "point": [-60.8, -34.0], "group": "Americas", "grows": "Soybeans, maize, wheat and cattle"},
+    {"id": "us_corn_belt", "name": "US Corn Belt", "country": "USA", "box": [-95.5, 40.5, -88.0, 43.0], "point": [-92.0, 41.8], "group": "North America", "grows": "Maize and soybeans", "core": True},
+    {"id": "us_wheat_plains", "name": "US wheat plains (Kansas)", "country": "USA", "box": [-100.5, 37.5, -96.8, 39.8], "point": [-98.6, 38.6], "group": "North America", "grows": "Winter wheat and sorghum"},
+    {"id": "central_valley", "name": "California Central Valley", "country": "USA", "box": [-120.9, 35.9, -119.3, 37.5], "point": [-120.0, 36.7], "group": "North America", "grows": "Nuts, fruit, vegetables and dairy (irrigated)"},
+    {"id": "canada_prairies", "name": "Canadian Prairies", "country": "CAN", "box": [-108.0, 50.0, -103.0, 52.5], "point": [-105.5, 51.2], "group": "North America", "grows": "Wheat, canola and lentils"},
+    {"id": "mato_grosso", "name": "Mato Grosso", "country": "BRA", "box": [-57.0, -14.0, -54.5, -12.0], "point": [-55.7, -13.0], "group": "Latin America", "grows": "Soybeans, then maize and cotton"},
+    {"id": "parana", "name": "Paraná (southern Brazil)", "country": "BRA", "box": [-53.5, -25.3, -50.5, -23.2], "point": [-52.0, -24.3], "group": "Latin America", "grows": "Soybeans, maize and wheat"},
+    {"id": "pampas", "name": "Argentine Pampas", "country": "ARG", "box": [-62.5, -35.5, -59.0, -32.5], "point": [-60.8, -34.0], "group": "Latin America", "grows": "Soybeans, maize, wheat and cattle"},
     {"id": "paris_basin", "name": "Paris Basin (France)", "country": "FRA", "box": [0.8, 47.8, 3.0, 49.3], "point": [1.9, 48.5], "group": "Europe and the Black Sea", "grows": "Wheat, barley and rapeseed"},
     {"id": "east_anglia", "name": "East Anglia (England)", "country": "GBR", "box": [0.0, 52.0, 1.6, 53.0], "point": [0.8, 52.5], "group": "Europe and the Black Sea", "grows": "Wheat, barley, sugar beet and potatoes"},
     {"id": "ukraine", "name": "Ukraine grain belt", "country": "UKR", "box": [30.0, 47.0, 36.0, 50.0], "point": [33.0, 48.5], "group": "Europe and the Black Sea", "grows": "Wheat, maize and sunflower", "core": True},
@@ -101,10 +108,48 @@ REGIONS: list[dict] = [
     {"id": "mekong_delta", "name": "Mekong Delta", "country": "VNM", "box": [105.0, 9.5, 106.4, 10.7], "point": [105.7, 10.1], "group": "Asia", "grows": "Rice (two or three crops a year)"},
     {"id": "nile_delta", "name": "Nile Delta", "country": "EGY", "box": [30.4, 30.4, 31.8, 31.2], "point": [31.1, 30.8], "group": "Africa", "grows": "Wheat, rice, clover and cotton (irrigated)"},
     {"id": "sa_maize_triangle", "name": "South African maize triangle", "country": "ZAF", "box": [26.5, -28.0, 29.5, -26.2], "point": [28.0, -27.1], "group": "Africa", "grows": "Maize and sunflower"},
+    {"id": "mississippi_delta", "name": "Mississippi Delta", "country": "USA", "box": [-91.2, 33.0, -90.2, 35.0], "point": [-90.7, 34.0], "group": "North America", "grows": "Soybeans, rice, cotton and maize"},
+    {"id": "red_river_valley", "name": "Red River Valley (North Dakota, Minnesota)", "country": "USA", "box": [-97.8, 46.5, -96.6, 48.5], "point": [-97.2, 47.5], "group": "North America", "grows": "Wheat, soybeans, sugar beet and maize"},
+    {"id": "eastern_corn_belt", "name": "Eastern Corn Belt (Indiana, Ohio)", "country": "USA", "box": [-86.5, 39.6, -83.6, 41.4], "point": [-85.05, 40.5], "group": "North America", "grows": "Maize and soybeans"},
+    {"id": "texas_high_plains", "name": "Texas High Plains", "country": "USA", "box": [-102.6, 33.0, -101.0, 34.8], "point": [-101.8, 33.9], "group": "North America", "grows": "Cotton, sorghum and wheat"},
+    {"id": "palouse", "name": "Palouse (Washington, Idaho)", "country": "USA", "box": [-118.0, 46.5, -116.9, 47.3], "point": [-117.45, 46.9], "group": "North America", "grows": "Wheat, barley and lentils"},
+    {"id": "nebraska_platte", "name": "Nebraska Platte valley", "country": "USA", "box": [-100.5, 40.5, -97.5, 41.3], "point": [-99.0, 40.9], "group": "North America", "grows": "Maize and soybeans (much of it watered)"},
+    {"id": "bajio", "name": "Bajío (Mexico)", "country": "MEX", "box": [-101.6, 20.2, -100.2, 21.0], "point": [-100.9, 20.6], "group": "Latin America", "grows": "Sorghum, maize, wheat and vegetables"},
+    {"id": "sinaloa", "name": "Sinaloa (Mexico)", "country": "MEX", "box": [-108.6, 24.8, -107.1, 25.9], "point": [-107.85, 25.35], "group": "Latin America", "grows": "Maize, vegetables and wheat (watered)"},
+    {"id": "rio_grande_do_sul", "name": "Rio Grande do Sul (Brazil)", "country": "BRA", "box": [-54.5, -29.0, -52.0, -27.8], "point": [-53.25, -28.4], "group": "Latin America", "grows": "Soybeans, rice, maize and wheat"},
+    {"id": "goias", "name": "Goiás (Brazil)", "country": "BRA", "box": [-51.5, -18.0, -49.5, -16.5], "point": [-50.5, -17.25], "group": "Latin America", "grows": "Soybeans, maize and sugarcane"},
+    {"id": "magdeburg_borde", "name": "Magdeburg Börde (Germany)", "country": "DEU", "box": [10.8, 51.8, 12.0, 52.5], "point": [11.4, 52.15], "group": "Europe and the Black Sea", "grows": "Wheat, sugar beet and rapeseed"},
+    {"id": "poland_central", "name": "Central Poland", "country": "POL", "box": [17.0, 51.6, 19.5, 52.8], "point": [18.25, 52.2], "group": "Europe and the Black Sea", "grows": "Wheat, rye, maize and potatoes"},
+    {"id": "castile", "name": "Castile and León (Spain)", "country": "ESP", "box": [-5.5, 41.2, -3.6, 42.3], "point": [-4.55, 41.75], "group": "Europe and the Black Sea", "grows": "Wheat and barley"},
+    {"id": "po_valley", "name": "Po Valley (Italy)", "country": "ITA", "box": [9.0, 44.8, 12.0, 45.5], "point": [10.5, 45.15], "group": "Europe and the Black Sea", "grows": "Maize, rice, wheat and dairy"},
+    {"id": "danube_plain", "name": "Danube plain (Romania, Bulgaria)", "country": "ROU", "box": [24.0, 43.6, 27.5, 44.4], "point": [25.75, 44.0], "group": "Europe and the Black Sea", "grows": "Wheat, maize and sunflower"},
+    {"id": "hungary_plain", "name": "Great Hungarian Plain", "country": "HUN", "box": [19.5, 46.3, 21.0, 47.3], "point": [20.25, 46.8], "group": "Europe and the Black Sea", "grows": "Maize, wheat and sunflower"},
+    {"id": "denmark_jutland", "name": "Jutland (Denmark)", "country": "DNK", "box": [8.6, 55.5, 10.0, 56.6], "point": [9.3, 56.05], "group": "Europe and the Black Sea", "grows": "Barley, wheat, grass and pigs"},
+    {"id": "anatolia", "name": "Central Anatolia (Turkey)", "country": "TUR", "box": [32.0, 37.6, 34.0, 39.0], "point": [33.0, 38.3], "group": "Europe and the Black Sea", "grows": "Wheat and barley"},
+    {"id": "fergana", "name": "Fergana valley (Uzbekistan)", "country": "UZB", "box": [71.0, 40.3, 72.5, 41.0], "point": [71.75, 40.65], "group": "Asia", "grows": "Cotton and wheat (watered)"},
+    {"id": "madhya_pradesh", "name": "Malwa plateau (Madhya Pradesh)", "country": "IND", "box": [75.5, 22.5, 77.8, 24.0], "point": [76.65, 23.25], "group": "Asia", "grows": "Soybeans, then wheat"},
+    {"id": "maharashtra", "name": "Marathwada (Maharashtra)", "country": "IND", "box": [75.0, 18.5, 77.0, 20.0], "point": [76.0, 19.25], "group": "Asia", "grows": "Cotton, soybeans and sugarcane"},
+    {"id": "godavari_delta", "name": "Godavari delta (Andhra Pradesh)", "country": "IND", "box": [81.4, 16.3, 82.2, 17.0], "point": [81.8, 16.65], "group": "Asia", "grows": "Rice (watered)"},
+    {"id": "bangladesh", "name": "Bangladesh (north)", "country": "BGD", "box": [88.8, 24.0, 90.2, 25.3], "point": [89.5, 24.65], "group": "Asia", "grows": "Rice (two or three crops a year)"},
+    {"id": "ayeyarwady", "name": "Ayeyarwady delta (Myanmar)", "country": "MMR", "box": [94.9, 16.3, 95.8, 17.6], "point": [95.35, 16.95], "group": "Asia", "grows": "Rice"},
+    {"id": "central_luzon", "name": "Central Luzon (Philippines)", "country": "PHL", "box": [120.5, 15.3, 121.1, 16.0], "point": [120.8, 15.65], "group": "Asia", "grows": "Rice"},
+    {"id": "java", "name": "Java north coast (Indonesia)", "country": "IDN", "box": [107.2, -6.6, 108.6, -6.1], "point": [107.9, -6.35], "group": "Asia", "grows": "Rice (watered)"},
+    {"id": "yangtze_plain", "name": "Huai and Yangtze plain (Jiangsu, Anhui)", "country": "CHN", "box": [117.0, 32.2, 119.5, 33.8], "point": [118.25, 33.0], "group": "Asia", "grows": "Rice, then wheat"},
+    {"id": "sichuan_basin", "name": "Sichuan basin", "country": "CHN", "box": [104.2, 29.8, 106.0, 31.0], "point": [105.1, 30.4], "group": "Asia", "grows": "Rice, rapeseed and pigs"},
+    {"id": "xinjiang_cotton", "name": "Northern Xinjiang (China)", "country": "CHN", "box": [84.6, 44.0, 86.4, 44.7], "point": [85.5, 44.35], "group": "Asia", "grows": "Cotton and wheat (watered)"},
+    {"id": "northern_nigeria", "name": "Northern Nigeria (Kano, Kaduna)", "country": "NGA", "box": [7.5, 11.0, 9.3, 12.5], "point": [8.4, 11.75], "group": "Africa", "grows": "Sorghum, millet, maize and groundnuts"},
+    {"id": "senegal_groundnut", "name": "Groundnut basin (Senegal)", "country": "SEN", "box": [-16.5, 13.8, -15.0, 14.8], "point": [-15.75, 14.3], "group": "Africa", "grows": "Groundnuts and millet"},
+    {"id": "mali_cotton", "name": "Cotton belt (Mali, Burkina Faso)", "country": "MLI", "box": [-5.8, 11.0, -3.8, 12.4], "point": [-4.8, 11.7], "group": "Africa", "grows": "Cotton, maize, sorghum and millet"},
+    {"id": "ethiopia_arsi", "name": "Arsi and Bale highlands (Ethiopia)", "country": "ETH", "box": [38.8, 7.0, 40.0, 8.2], "point": [39.4, 7.6], "group": "Africa", "grows": "Wheat, barley and teff"},
+    {"id": "sudan_gezira", "name": "Gezira (Sudan)", "country": "SDN", "box": [32.8, 13.6, 33.7, 14.9], "point": [33.25, 14.25], "group": "Africa", "grows": "Sorghum, cotton and wheat (watered)"},
+    {"id": "kenya_uasin_gishu", "name": "Uasin Gishu (Kenya)", "country": "KEN", "box": [34.9, 0.2, 35.6, 0.9], "point": [35.25, 0.55], "group": "Africa", "grows": "Maize and wheat"},
+    {"id": "zambia_central", "name": "Central Zambia", "country": "ZMB", "box": [27.6, -15.5, 28.8, -14.0], "point": [28.2, -14.75], "group": "Africa", "grows": "Maize and soybeans"},
+    {"id": "morocco_chaouia", "name": "Chaouia and Saïss (Morocco)", "country": "MAR", "box": [-7.6, 32.6, -6.2, 33.5], "point": [-6.9, 33.05], "group": "Africa", "grows": "Wheat and barley (rain-fed)"},
 ]
-GROUPS = ("New Zealand", "Australia", "Americas", "Europe and the Black Sea", "Asia", "Africa")
+GROUPS = ("New Zealand", "Australia", "North America", "Latin America", "Europe and the Black Sea", "Asia", "Africa")
 # Regions where most fields are watered: browning there says less about rain.
-IRRIGATED = {"canterbury", "central_valley", "punjab", "punjab_pk", "nile_delta", "mekong_delta", "murray_darling"}
+IRRIGATED = {"canterbury", "central_valley", "punjab", "punjab_pk", "nile_delta", "mekong_delta", "murray_darling", "nebraska_platte", "sinaloa",
+             "fergana", "godavari_delta", "java", "xinjiang_cotton", "sudan_gezira", "texas_high_plains", "po_valley"}
 
 
 def active(settings: dict | None = None) -> list[dict]:
@@ -176,8 +221,8 @@ def _sample_id(rid: str, lon: float, lat: float) -> str:
     return hashlib.sha1(f"region|{rid}|{lon:.5f}|{lat:.5f}".encode()).hexdigest()[:10]
 
 
-def candidates(box: list[float], n: int = 49) -> list[tuple[float, float]]:
-    """Points spread over a box (a 7 x 7 grid with a fixed jitter), centre first."""
+def candidates(box: list[float], n: int = 81) -> list[tuple[float, float]]:
+    """Points spread over a box (a 9 x 9 grid with a fixed jitter), centre first."""
     w, s, e, nn = box
     k = int(round(n ** 0.5))
     pts = []
@@ -190,37 +235,80 @@ def candidates(box: list[float], n: int = 49) -> list[tuple[float, float]]:
     return sorted(pts, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
 
 
-def farm_spot(stack, block: int = 12, margin: int = 8):
-    """In one tile's yearly kinds (years x H x W), the centre pixel (row, col) of the block nearest the
-    middle that was crops or grassland in every year, with no built-up land or water within `margin`
-    pixels. None if there is none. Returns (row, col, kind) with kind 'crops' or 'grass'."""
+def want_samples(settings: dict | None = None) -> int:
+    lo, hi = SAMPLES_RANGE
+    try:
+        n = int((settings or {}).get("region_samples", SAMPLES))
+    except (TypeError, ValueError):
+        n = SAMPLES
+    return max(lo, min(hi, n))
+
+
+def _box_sum(a, size):
+    import numpy as np
+
+    c = np.pad(a.astype(np.int32).cumsum(-2).cumsum(-1), [(0, 0)] * (a.ndim - 2) + [(1, 0), (1, 0)])
+    return c[..., size:, size:] - c[..., :-size, size:] - c[..., size:, :-size] + c[..., :-size, :-size]
+
+
+def farm_spots(stack, block: int = 12, margin: int = 8, most: int = PER_TILE):
+    """In one tile's yearly kinds (years x H x W), up to `most` blocks, nearest the middle first and kept
+    apart, that were at least FARM_SHARE crops or grassland in every year, never built-up inside, with at
+    most NEAR_BAD built-up or water within `margin` pixels in any year. A few odd pixels (a shed, a wet
+    corner, one year mapped as bare) no longer rule a place out. Returns [(row, col, kind)], kind 'crops'
+    or 'grass'."""
     import numpy as np
 
     crops, grass = KINDS.index("crops"), KINDS.index("grass")
     built, water = KINDS.index("built"), KINDS.index("water")
-    farm = ((stack == crops) | (stack == grass)).all(axis=0)
-    bad = ((stack == built) | (stack == water)).any(axis=0)
-    h, w = farm.shape
-
-    def box_sum(a, size):
-        c = np.pad(a.astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
-        return c[size:, size:] - c[:-size, size:] - c[size:, :-size] + c[:-size, :-size]
-
+    h, w = stack.shape[1:]
     big = block + 2 * margin
     if h < big or w < big:
-        return None
-    ok_farm = box_sum(farm, block)[margin:h - block - margin + 1, margin:w - block - margin + 1] == block * block
-    no_bad = box_sum(bad, big) == 0
+        return []
+    farm = (stack == crops) | (stack == grass)
+    share = _box_sum(farm, block).min(axis=0)  # the worst year
+    built_in = _box_sum((stack == built).any(axis=0), block)
+    bad = _box_sum(((stack == built) | (stack == water)), big).max(axis=0)
+    ok_farm = (share >= FARM_SHARE * block * block) & (built_in == 0)
+    ok_farm = ok_farm[margin:h - block - margin + 1, margin:w - block - margin + 1]
+    no_bad = bad <= NEAR_BAD * big * big
     good = ok_farm[: no_bad.shape[0], : no_bad.shape[1]] & no_bad[: ok_farm.shape[0], : ok_farm.shape[1]]
     ys, xs = np.nonzero(good)
     if not len(ys):
-        return None
+        return []
     cy, cx = (h - big) / 2, (w - big) / 2
-    i = int(((ys - cy) ** 2 + (xs - cx) ** 2).argmin())
-    r, c = int(ys[i]) + margin + block // 2, int(xs[i]) + margin + block // 2
-    yrs = stack[:, r - block // 2: r + block // 2, c - block // 2: c + block // 2]
-    kind = "crops" if (yrs[-1] == crops).mean() >= 0.5 else "grass"
-    return r, c, kind
+    order = np.argsort((ys - cy) ** 2 + (xs - cx) ** 2)
+    out: list[tuple[int, int, str]] = []
+    for i in order:
+        r, c = int(ys[i]) + margin + block // 2, int(xs[i]) + margin + block // 2
+        if any(abs(r - a) < big and abs(c - b) < big for a, b, _ in out):
+            continue
+        yrs = stack[:, r - block // 2: r + block // 2, c - block // 2: c + block // 2]
+        out.append((r, c, "crops" if (yrs[-1] == crops).mean() >= 0.5 else "grass"))
+        if len(out) >= most:
+            break
+    return out
+
+
+def farm_spot(stack, block: int = 12, margin: int = 8):
+    """The one block nearest the middle (see farm_spots), or None."""
+    got = farm_spots(stack, block, margin, most=1)
+    return got[0] if got else None
+
+
+def still_farm(stack, row: int, col: int, block: int = 12) -> tuple[bool, str | None]:
+    """Is the block round (row, col) still mostly crops or grassland in the newest yearly map? If not, what it is now."""
+    import numpy as np
+
+    last = stack[-1, max(0, row - block // 2): row + block // 2, max(0, col - block // 2): col + block // 2]
+    if last.size == 0:
+        return True, None
+    farm = np.isin(last, [KINDS.index("crops"), KINDS.index("grass")]).mean()
+    if farm >= STILL_FARM:
+        return True, None
+    vals, counts = np.unique(last[last >= 0], return_counts=True)
+    now = KINDS[int(vals[counts.argmax()])] if len(vals) else None
+    return False, now
 
 
 def pick_samples(rid: str, stack_for=None, want: int = SAMPLES, max_tries: int = 40) -> dict:
@@ -234,6 +322,8 @@ def pick_samples(rid: str, stack_for=None, want: int = SAMPLES, max_tries: int =
     have = d["fields"]
     tried = 0
     pts = candidates(r["box"])
+    if len(have) < want and d.get("rules", 1) < PICK_RULES:  # looser rules: every place is worth a second look
+        d["tried"], d["rules"], d["note"] = 0, PICK_RULES, None
     for lon, lat in pts[d.get("tried", 0):]:
         if len(have) >= want or tried >= max_tries:
             break
@@ -243,24 +333,74 @@ def pick_samples(rid: str, stack_for=None, want: int = SAMPLES, max_tries: int =
         st = stack_for(landwatch.ZOOM, x, y)
         if st is None:
             continue
-        spot = farm_spot(st)
-        if not spot:
-            continue
-        row, col, kind = spot
         lon_g, lat_g = spotting._pixel_lonlat(landwatch.ZOOM, x, y, st.shape[1])
-        plon, plat = round(float(lon_g[row, col]), 5), round(float(lat_g[row, col]), 5)
-        if any(abs(plon - a) < 0.01 and abs(plat - b) < 0.01 for a, b in d.get("dropped", [])):
-            continue
-        if any(abs(plon - f["lon"]) < 0.01 and abs(plat - f["lat"]) < 0.01 for f in have):
-            continue
-        have.append({"id": _sample_id(rid, plon, plat), "name": f"{r['name']} sample {len(have) + 1}", "lon": plon, "lat": plat,
-                     "kind": kind, "geometry": {"type": "Polygon", "coordinates": fieldwatch.box_around(plon, plat, SAMPLE_METRES / 2)},
-                     "picked": date.today().isoformat()})
+        for row, col, kind in farm_spots(st):
+            if len(have) >= want:
+                break
+            plon, plat = round(float(lon_g[row, col]), 5), round(float(lat_g[row, col]), 5)
+            if any(abs(plon - a) < 0.01 and abs(plat - b) < 0.01 for a, b in d.get("dropped", [])):
+                continue
+            if any(abs(plon - f["lon"]) < 0.005 and abs(plat - f["lat"]) < 0.005 for f in have):
+                continue
+            have.append({"id": _sample_id(rid, plon, plat), "name": f"{r['name']} sample {_next_number(have)}", "lon": plon, "lat": plat,
+                         "kind": kind, "geometry": {"type": "Polygon", "coordinates": fieldwatch.box_around(plon, plat, SAMPLE_METRES / 2)},
+                         "picked": date.today().isoformat(), "land_checked": date.today().isoformat()})
     if len(have) < want and d.get("tried", 0) >= len(pts):
-        d["note"] = f"Only {len(have)} places in this region were crops or grassland in every yearly map with nothing built or wet near."
+        d["note"] = (f"Only {len(have)} of {want} places found in this region that were mostly crops or grassland in every yearly map "
+                     "with little built-up or water round them.")
+    elif len(have) >= want:
+        d["note"] = None
     all_[rid] = d
     _save_samples(all_)
     return d
+
+
+def _next_number(have: list[dict]) -> int:
+    used = {int(m.group(1)) for f in have if (m := re.search(r"sample (\d+)$", f.get("name", "")))}
+    return next(i for i in range(1, len(have) + 2) if i not in used)
+
+
+def land_check(rid: str, stack_for=None, today: date | None = None, every_days: int = LAND_CHECK_DAYS) -> list[dict]:
+    """Looks again at each sample field's land in the newest yearly map (once a month). A field that is
+    no longer mostly crops or grassland (built on, planted in trees, flooded) is swapped out, and the swap
+    is noted so the region page can say why. Returns the swaps made."""
+    from worldmodel_api import landwatch, spotting, tiles
+
+    today = today or date.today()
+    stack_for = stack_for or (lambda z, x, y: landwatch.year_stack(z, x, y))
+    all_ = samples()
+    d = all_.get(rid) or {}
+    swaps = []
+    for f in list(d.get("fields", [])):
+        last = f.get("land_checked") or f.get("picked")
+        if last and (today - date.fromisoformat(last)).days < every_days:
+            continue
+        x, y = tiles.tile_of(f["lon"], f["lat"], landwatch.ZOOM)
+        st = stack_for(landwatch.ZOOM, x, y)
+        if st is None:
+            continue
+        lon_g, lat_g = spotting._pixel_lonlat(landwatch.ZOOM, x, y, st.shape[1])
+        import numpy as np
+
+        row = int(np.abs(lat_g[:, 0] - f["lat"]).argmin())
+        col = int(np.abs(lon_g[0, :] - f["lon"]).argmin())
+        ok, now = still_farm(st, row, col)
+        f["land_checked"] = today.isoformat()
+        if not ok:
+            d["fields"] = [g for g in d["fields"] if g["id"] != f["id"]]
+            d.setdefault("dropped", []).append([f["lon"], f["lat"]])
+            swap = {"name": f["name"], "lon": f["lon"], "lat": f["lat"], "was": f.get("kind"), "now": now, "day": today.isoformat()}
+            d.setdefault("swaps", []).append(swap)
+            d["swaps"] = d["swaps"][-20:]
+            swaps.append(swap)
+            try:
+                fieldwatch._readings_file(f["id"]).unlink(missing_ok=True)
+            except OSError:
+                pass
+    if d:
+        all_[rid] = d
+        _save_samples(all_)
+    return swaps
 
 
 def drop_sample(rid: str, fid: str) -> dict:
@@ -347,7 +487,7 @@ def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
     need = max(4, (n + 1) // 2)
 
     def conf(k: int) -> str:
-        return "high" if k >= 8 and out["pictures"] >= 12 else "medium" if k >= 6 else "low"
+        return "high" if k >= max(8, n * 2 // 3) and out["pictures"] >= 12 else "medium" if k >= max(6, n // 2) else "low"
 
     if below >= need:
         out.update(verdict="browner", confidence=conf(below), label=f"Browner than usual: {below} of {n} sample fields below their usual greenness")
@@ -476,6 +616,115 @@ def weather_check(rid: str, data: dict | None = None) -> dict | None:
     return out
 
 
+def rain_months(rid: str, data: dict | None = None, months: int = 12) -> list[dict]:
+    """Rain in each of the last `months` whole months against that month's 1991-2020 average, and the
+    month's topsoil moisture against the same month since 2015 (lowest, middle, highest)."""
+    data = data if data is not None else _read(_weather_file(rid), {})
+    if not data.get("recent") or not data.get("normal"):
+        return []
+    rain = _series(data["recent"], "rain")
+    soil = _series(data["recent"], "soil")
+    normal = _series(data["normal"], "rain")
+    if not rain:
+        return []
+    last = max(rain)
+    # the last whole month, unless the current one is nearly over
+    end = date(last.year, last.month, 1) - timedelta(days=1) if last.day < 25 else last
+    out = []
+    y, m = end.year, end.month
+    for _ in range(months):
+        days = [d for d in rain if d.year == y and d.month == m]
+        nm = {}
+        for d, v in normal.items():
+            if d.month == m:
+                nm.setdefault(d.year, 0.0)
+                nm[d.year] += v
+        usual = sum(nm.values()) / len(nm) if nm else None
+        sm = [soil[d] for d in days if d in soil]
+        past = {}
+        for d, v in soil.items():
+            if d.month == m and d.year != y:
+                past.setdefault(d.year, []).append(v)
+        pm = sorted(sum(v) / len(v) for v in past.values() if v)
+        out.append({"month": f"{y}-{m:02d}", "rain_mm": round(sum(rain[d] for d in days), 1) if len(days) >= 25 else None,
+                    "usual_mm": round(usual, 1) if usual is not None else None,
+                    "soil": round(sum(sm) / len(sm), 3) if sm else None,
+                    "soil_low": round(pm[0], 3) if pm else None, "soil_mid": round(pm[len(pm) // 2], 3) if pm else None,
+                    "soil_high": round(pm[-1], 3) if pm else None})
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    return out[::-1]
+
+
+# ----------------------------------------------------------------------------- climate since 1950
+CLIMATE_FROM = 1950
+CLIMATE_BASE = (1951, 1980)
+
+
+def _climate_file(rid: str) -> Path:
+    return _dir() / f"climate-{rid}.json"
+
+
+def climate_refresh(rid: str, get: Get | None = None, today: date | None = None) -> dict:
+    """Yearly mean temperature and rain at the region's weather point since 1950 (Open-Meteo, ERA5),
+    asked once and then once a year for the year just ended. Only the yearly figures are kept."""
+    get = get or _get
+    today = today or date.today()
+    f = _climate_file(rid)
+    data = _read(f, {})
+    last_full = today.year - 1
+    have = {int(k) for k in (data.get("years") or {})}
+    if have and max(have) >= last_full:
+        return data
+    r = region(rid)
+    lon, lat = r["point"]
+    start = date(max(have) + 1 if have else CLIMATE_FROM, 1, 1)
+    dd = _daily(lon, lat, start, date(last_full, 12, 31), "temperature_2m_mean,precipitation_sum", get)
+    days = dd.get("time") or []
+    temps, rains = dd.get("temperature_2m_mean") or [], dd.get("precipitation_sum") or []
+    years = data.get("years") or {}
+    acc: dict[int, list] = {}
+    for i, d in enumerate(days):
+        yr = int(d[:4])
+        a = acc.setdefault(yr, [0.0, 0, 0.0, 0])
+        if i < len(temps) and temps[i] is not None:
+            a[0] += temps[i]
+            a[1] += 1
+        if i < len(rains) and rains[i] is not None:
+            a[2] += rains[i]
+            a[3] += 1
+    for yr, (t, nt, rn, nr) in acc.items():
+        if nt >= 330:
+            years[str(yr)] = {"temp": round(t / nt, 2), "rain_mm": round(rn * 365 / nr) if nr >= 330 else None}
+    data = {"years": years, "fetched": datetime.now(UTC).isoformat(timespec="seconds")}
+    _write(f, data)
+    return data
+
+
+def climate(rid: str) -> dict | None:
+    """Each year's temperature against the 1951-1980 average, the warming per decade since 1980, and yearly rain."""
+    data = _read(_climate_file(rid), {})
+    ys = {int(k): v for k, v in (data.get("years") or {}).items()}
+    base = [v["temp"] for y, v in ys.items() if CLIMATE_BASE[0] <= y <= CLIMATE_BASE[1]]
+    if len(base) < 20:
+        return None
+    b = sum(base) / len(base)
+    rows = [{"year": y, "temp_diff": round(v["temp"] - b, 2), "rain_mm": v.get("rain_mm")} for y, v in sorted(ys.items())]
+    recent = [(r["year"], r["temp_diff"]) for r in rows if r["year"] >= 1980]
+    per_decade = None
+    if len(recent) >= 20:
+        n = len(recent)
+        mx = sum(x for x, _ in recent) / n
+        my = sum(y for _, y in recent) / n
+        per_decade = round(10 * sum((x - mx) * (y - my) for x, y in recent) / sum((x - mx) ** 2 for x, _ in recent), 2)
+    last10 = [r["temp_diff"] for r in rows[-10:]]
+    rain_base = [r["rain_mm"] for r in rows if CLIMATE_BASE[0] <= r["year"] <= CLIMATE_BASE[1] and r["rain_mm"] is not None]
+    rain_recent = [r["rain_mm"] for r in rows[-10:] if r["rain_mm"] is not None]
+    return {"rows": rows, "base": list(CLIMATE_BASE), "base_temp": round(b, 1), "per_decade": per_decade,
+            "last10_diff": round(sum(last10) / len(last10), 2) if last10 else None,
+            "rain_change_pct": round((sum(rain_recent) / len(rain_recent)) / (sum(rain_base) / len(rain_base)) * 100 - 100)
+            if rain_base and rain_recent else None}
+
+
 def judge_against_rain(sig: dict, w: dict | None) -> dict:
     """Agrees, differs or can't say: browning with little rain agrees; browning with normal rain differs."""
     if not w or w.get("rain_pct") is None or sig.get("verdict") not in ("browner", "greener", "usual"):
@@ -520,7 +769,8 @@ def detail(rid: str) -> dict:
                       "latest": fl["line"][-1] if fl["line"] else None, "clear": fl["clear"]})
     r = region(rid)
     return {**sig, "group": r["group"], "grows": r["grows"], "irrigated": rid in IRRIGATED, "weather": w, **judge_against_rain(sig, w),
-            "samples": fields, "attribution": ATTRIBUTION}
+            "samples": fields, "swaps": d.get("swaps", [])[::-1], "rain_months": rain_months(rid), "climate": climate(rid),
+            "attribution": ATTRIBUTION}
 
 
 # ----------------------------------------------------------------------------- homes consented (Stats NZ)
@@ -680,11 +930,12 @@ _STATE: dict = {"working": None}
 
 
 def due_samples(every_days: float = CHECK_DAYS) -> list[tuple[str, dict]]:
+    """Fields due a reading, taken in turn from each region (one from each, then the next one from each),
+    so every region gets its first few fields read early instead of one region at a time."""
+    per = [[(rid, f) for f in d.get("fields", []) if fieldwatch.due(f, every_days=every_days)] for rid, d in samples().items()]
     out = []
-    for rid, d in samples().items():
-        for f in d.get("fields", []):
-            if fieldwatch.due(f, every_days=every_days):
-                out.append((rid, f))
+    for k in range(max((len(p) for p in per), default=0)):
+        out += [p[k] for p in per if k < len(p)]
     return out
 
 
@@ -693,12 +944,19 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
     if not settings.get("watch_regions", True):
         return
     regions = active(settings)
+    want = want_samples(settings)
     for r in regions:
+        _STATE["working"] = f"checking land use under the sample fields in {r['name']}"
+        try:
+            land_check(r["id"])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: land check %s: %s", r["id"], exc)
         d = samples().get(r["id"]) or {}
-        if len(d.get("fields", [])) < SAMPLES and d.get("tried", 0) < len(candidates(r["box"])):
+        short = len(d.get("fields", [])) < want
+        if short and (d.get("tried", 0) < len(candidates(r["box"])) or d.get("rules", 1) < PICK_RULES):
             _STATE["working"] = f"picking sample fields in {r['name']}"
             try:
-                pick_samples(r["id"])
+                pick_samples(r["id"], want=want)
             except Exception as exc:  # noqa: BLE001
                 log.warning("regionwatch: picking %s: %s", r["id"], exc)
     ids = {r["id"] for r in regions}
@@ -718,6 +976,7 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
         _STATE["working"] = f"rain and soil moisture for {r['name']}"
         try:
             weather_refresh(r["id"])
+            climate_refresh(r["id"])
         except Exception as exc:  # noqa: BLE001
             log.warning("regionwatch: weather %s: %s", r["id"], exc)
         time.sleep(pause)

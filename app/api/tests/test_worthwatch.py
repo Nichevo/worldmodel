@@ -34,8 +34,17 @@ def test_farm_spot():
     r, c, kind = got
     assert kind == "grass" and not (90 <= r <= 166)
     st2 = np.full((9, 256, 256), G, dtype=np.int16)
-    st2[::2, ::10, ::10] = W  # water dotted everywhere in some years
+    st2[::2, ::10, ::10] = W  # a few wet pixels here and there no longer rule a place out
+    assert regionwatch.farm_spot(st2) is not None
+    st2[::2, ::3, ::3] = W  # but water dotted thickly everywhere in some years does
     assert regionwatch.farm_spot(st2) is None
+    st4 = np.full((9, 256, 256), G, dtype=np.int16)
+    st4[3, 120:136, 120:124] = 4  # one year mapped as bare on a strip: still at least 80% farm
+    assert regionwatch.farm_spot(st4) is not None
+    st5 = np.full((9, 256, 256), G, dtype=np.int16)
+    st5[:, 126:129, 126:129] = B  # a shed: the middle block is out, others are found
+    spots = regionwatch.farm_spots(st5)
+    assert len(spots) == regionwatch.PER_TILE and all(abs(r - 127) > 6 or abs(c - 127) > 6 for r, c, _ in spots)
     st3 = np.full((9, 64, 64), C, dtype=np.int16)
     assert regionwatch.farm_spot(st3)[2] == "crops"
 
@@ -328,3 +337,50 @@ def test_world_regions_and_watered_check():
     assert regionwatch.judge_against_rain({"id": "waikato", "verdict": "usual"}, dry)["check"] == "differs"
     watered = regionwatch.judge_against_rain({"id": "central_valley", "verdict": "usual"}, dry)
     assert watered["check"] == "agrees" and "watered" in watered["check_words"]
+
+
+def test_land_check_swaps_changed_fields(home):
+    st = np.full((9, 256, 256), G, dtype=np.int16)
+    d = regionwatch.pick_samples("waikato", stack_for=lambda z, x, y: st, want=8)
+    assert len(d["fields"]) == 8
+    built = st.copy()
+    built[-1] = B  # everything built on in the newest map
+    swaps = regionwatch.land_check("waikato", stack_for=lambda z, x, y: built, today=date.today() + timedelta(days=40))
+    assert len(swaps) == 8 and swaps[0]["now"] == "built"
+    d2 = regionwatch.samples()["waikato"]
+    assert not d2["fields"] and len(d2["swaps"]) == 8 and len(d2["dropped"]) == 8
+    # not looked at again before a month has passed
+    d3 = regionwatch.pick_samples("waikato", stack_for=lambda z, x, y: st, want=8)
+    assert regionwatch.land_check("waikato", stack_for=lambda z, x, y: built, today=date.today()) == [] and len(d3["fields"]) == 8
+
+
+def test_looser_rules_try_again(home):
+    regionwatch._save_samples({"punjab": {"fields": [], "dropped": [], "tried": 81, "note": "Only 2 places", "rules": 1}})
+    st = np.full((9, 256, 256), C, dtype=np.int16)
+    d = regionwatch.pick_samples("punjab", stack_for=lambda z, x, y: st, want=20)
+    assert len(d["fields"]) == 20 and d["rules"] == regionwatch.PICK_RULES and d["note"] is None
+    assert regionwatch.want_samples({"region_samples": 99}) == 40 and regionwatch.want_samples({}) == regionwatch.SAMPLES
+
+
+def test_due_samples_take_turns(home, monkeypatch):
+    regionwatch._save_samples({"a": {"fields": [{"id": "a1"}, {"id": "a2"}, {"id": "a3"}]}, "b": {"fields": [{"id": "b1"}]}})
+    monkeypatch.setattr(fieldwatch, "due", lambda f, every_days=0: True)
+    assert [f["id"] for _, f in regionwatch.due_samples()] == ["a1", "b1", "a2", "a3"]
+
+
+def test_rain_months_and_climate(home):
+    w = _weather(1.0, 2.0, 0.1)
+    months = regionwatch.rain_months("canterbury", w)
+    assert len(months) == 12 and months[-1]["usual_mm"] and months[-1]["rain_mm"] is not None
+    days = [(date(1950, 1, 1) + timedelta(days=i)) for i in range((date(2025, 12, 31) - date(1950, 1, 1)).days + 1)]
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"daily": {"time": [d.isoformat() for d in days],
+                              "temperature_2m_mean": [10 + (d.year - 1950) * 0.02 for d in days], "precipitation_sum": [2.0 for _ in days]}}
+
+    regionwatch.climate_refresh("canterbury", get=lambda url, params=None: R(), today=date(2026, 6, 1))
+    c = regionwatch.climate("canterbury")
+    assert c and c["rows"][0]["year"] == 1950 and abs(c["per_decade"] - 0.2) < 0.01 and c["last10_diff"] > 1

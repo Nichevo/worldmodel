@@ -46,6 +46,17 @@ REGION_SECTORS: dict[str, tuple[str, ...]] = {
     "north_kazakhstan": ("wheat",), "punjab_pk": ("wheat", "rice", "cotton"), "uttar_pradesh": ("wheat", "rice", "sugar"),
     "north_china_plain": ("wheat", "maize"), "northeast_china": ("maize", "soybeans", "rice"), "central_thailand": ("rice", "sugar"),
     "mekong_delta": ("rice",), "nile_delta": ("wheat", "rice", "cotton"), "sa_maize_triangle": ("maize", "veg_oils"),
+    "mississippi_delta": ("soybeans", "rice", "cotton"), "red_river_valley": ("wheat", "soybeans", "sugar"), "eastern_corn_belt": ("maize", "soybeans"),
+    "texas_high_plains": ("cotton", "wheat"), "palouse": ("wheat", "barley_feed"), "nebraska_platte": ("maize", "soybeans", "beef"),
+    "bajio": ("maize", "vegetables"), "sinaloa": ("maize", "vegetables"), "rio_grande_do_sul": ("soybeans", "rice", "wheat"), "goias": ("soybeans", "maize", "sugar"),
+    "magdeburg_borde": ("wheat", "sugar", "veg_oils"), "poland_central": ("wheat", "maize"), "castile": ("wheat", "barley_feed"),
+    "po_valley": ("maize", "rice", "dairy"), "danube_plain": ("wheat", "maize", "veg_oils"), "hungary_plain": ("maize", "wheat", "veg_oils"),
+    "denmark_jutland": ("barley_feed", "pork", "dairy"), "anatolia": ("wheat", "barley_feed"), "fergana": ("cotton", "wheat"),
+    "madhya_pradesh": ("soybeans", "wheat"), "maharashtra": ("cotton", "soybeans", "sugar"), "godavari_delta": ("rice",), "bangladesh": ("rice",),
+    "ayeyarwady": ("rice",), "central_luzon": ("rice",), "java": ("rice",), "yangtze_plain": ("rice", "wheat"), "sichuan_basin": ("rice", "veg_oils", "pork"),
+    "xinjiang_cotton": ("cotton", "wheat"), "northern_nigeria": ("maize", "vegetables"), "senegal_groundnut": ("veg_oils",), "mali_cotton": ("cotton", "maize"),
+    "ethiopia_arsi": ("wheat", "barley_feed"), "sudan_gezira": ("cotton", "wheat"), "kenya_uasin_gishu": ("maize", "wheat"), "zambia_central": ("maize", "soybeans"),
+    "morocco_chaouia": ("wheat", "barley_feed"),
 }
 FUEL_SECTORS = {"coal": "coal", "gas": "gas", "oil": "oil", "petcoke": "oil", "nuclear": "uranium"}
 # Places from the map looked for round a find, and how far: land finds, sea finds, events.
