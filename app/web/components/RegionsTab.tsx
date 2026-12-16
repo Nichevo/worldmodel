@@ -16,7 +16,8 @@ import { farmCaption, farmLegend, farmTiles, type FarmOptions } from "@/lib/farm
 import { useSettings } from "@/lib/settings";
 import { api, type PriceSeries } from "@/lib/api";
 import {
-  CONF_LABEL, confClass, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, regionDetail, regionList, type RegionSignal, type RegionSummary, runRegions,
+  CONF_LABEL, confClass, type CropOutlook, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, priceOutlook, type PriceOutlook, regionDetail, regionList,
+  type RegionSignal, type RegionSummary, runRegions,
   setWatchRule, watchRules, type WatchRule,
 } from "@/lib/watches";
 
@@ -79,7 +80,28 @@ function RegionsMap({ regions, open, onOpen }: { regions: RegionSignal[]; open: 
 
 // Beside a region's greenness: rain month by month, how much the region has warmed since 1950,
 // and the prices of what it grows, so a browner or greener season can be read against them.
-function Alongside({ d }: { d: Detail }) {
+// Forecast lines after a price: the World Bank's yearly averages (actual and forecast) and the OECD-FAO
+// world price ten years ahead, each yearly figure drawn at mid-year so it sits in the monthly line.
+const WB_COLOUR = "#e8590c";
+const OECD_COLOUR = "#0c8599";
+const midYear = (y: number) => `${y}-07-01`;
+function forecastSeries(o: PriceOutlook | null, id: string): echarts.SeriesOption[] {
+  const f = o?.series[id];
+  const out: echarts.SeriesOption[] = [];
+  if (f?.wb) out.push({ name: `World Bank (${f.wb.edition})`, type: "line", color: WB_COLOUR, symbol: "circle", symbolSize: 5, lineStyle: { type: "dashed", width: 1.5, color: WB_COLOUR },
+    data: f.wb.points.map(([y, v]) => [midYear(y), v]) });
+  if (f?.oecd) {
+    const from = f.oecd.base_year ?? 0;
+    out.push({ name: f.oecd.edition.replace("Agricultural Outlook ", ""), type: "line", color: OECD_COLOUR, symbol: "none", lineStyle: { type: "dotted", width: 2, color: OECD_COLOUR },
+      data: f.oecd.points.filter(([y]) => y >= from).map(([y, v]) => [midYear(y), v]) });
+  }
+  return out;
+}
+const LEAN: Record<CropOutlook["lean"], [string, string]> = {
+  above: ["Points above forecast", "#c2410c"], below: ["Points below forecast", "#2b8a3e"], none: ["No sign against it yet", "#52514e"], unknown: ["Too early to say", "#868e96"],
+};
+
+function Alongside({ d, outlook }: { d: Detail; outlook: PriceOutlook | null }) {
   const [prices, setPrices] = useState<PriceSeries | null>(null);
   const ids = (d.sectors ?? []).flatMap((x) => x.prices.slice(0, 1)).slice(0, 4);
   const idKey = ids.join(",");
@@ -124,10 +146,28 @@ function Alongside({ d }: { d: Detail }) {
   const priceOpt = (p: PriceSeries["series"][number]) => (): echarts.EChartsOption => {
     const pts = p.points.filter(([t]) => t >= `${new Date().getFullYear() - 10}`);
     return {
-      grid: { left: 44, right: 8, top: 10, bottom: 22 },
+      grid: { left: 44, right: 8, top: forecastSeries(outlook, p.id).length ? 30 : 10, bottom: 22 },
       tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${p.unit}` : "–") },
       xAxis: { type: "time", axisLabel: { fontSize: 10 } }, yAxis: { type: "value", scale: true, axisLabel: { fontSize: 10 } },
-      series: [{ name: p.name, type: "line", symbol: "none", lineStyle: { width: 1.5, color: "#5f3dc4" }, data: pts }],
+      legend: forecastSeries(outlook, p.id).length ? { top: 0, textStyle: { fontSize: 10 }, type: "scroll" } : undefined,
+      series: [{ name: p.name, type: "line", symbol: "none", color: "#5f3dc4", lineStyle: { width: 1.5, color: "#5f3dc4" }, data: pts }, ...forecastSeries(outlook, p.id)],
+    };
+  };
+  // prices kept only as OECD-FAO projections (dairy, sheep meat, vegetable oils): drawn on their own
+  const own = (d.sectors ?? []).flatMap((x) => (outlook?.crops[x.id] ?? []).filter((pid) => !pid.startsWith("price_") && outlook?.series[pid]?.oecd)
+    .map((pid) => ({ pid, sector: x }))).filter((v, i, a) => a.findIndex((w) => w.pid === v.pid) === i).slice(0, 2);
+  const ownOpt = (pid: string) => (): echarts.EChartsOption => {
+    const f = outlook!.series[pid];
+    const o = f.oecd!;
+    const cut = o.base_year ?? 0;
+    return {
+      grid: { left: 52, right: 8, top: 30, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 10 } },
+      tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${Math.round(v).toLocaleString()} ${f.unit ?? ""}` : "–") },
+      xAxis: { type: "time", axisLabel: { fontSize: 10 } }, yAxis: { type: "value", scale: true, axisLabel: { fontSize: 10 } },
+      series: [
+        { name: "Past", type: "line", symbol: "none", color: "#5f3dc4", lineStyle: { width: 1.5, color: "#5f3dc4" }, data: o.points.filter(([y]) => y <= cut).map(([y, v]) => [midYear(y), v]) },
+        ...forecastSeries(outlook, pid),
+      ],
     };
   };
   if (!months.length && !c && !(d.sectors ?? []).length) return null;
@@ -149,13 +189,26 @@ function Alongside({ d }: { d: Detail }) {
         {!c && <div><h4>Warming since 1950</h4><p className="small muted">Read on the next round (once per region, then once a year).</p></div>}
         {(prices?.series ?? []).map((p) => {
           const sct = (d.sectors ?? []).find((x) => x.prices.includes(p.id));
-          return <div key={p.id}><h4>{p.name} price <span className="muted small">{p.unit}</span></h4><EChart option={priceOpt(p)} height={180} label={`${p.name} price`} />
-            <p className="caption">World price, monthly, last ten years (World Bank Pink Sheet).{sct ? <> <Link href={sct.href}>{sct.name}: production, trade and prices</Link></> : null}</p></div>;
+          const words = outlook?.words[p.id];
+          return <div key={p.id}><h4>{p.name} price <span className="muted small">{p.unit}</span></h4><EChart option={priceOpt(p)} height={190} label={`${p.name} price`} />
+            <p className="caption">World price, monthly, last ten years (World Bank Pink Sheet){words ? <>, then the forecasts: {words}</> : "."}
+              {sct ? <> <Link href={sct.href}>{sct.name}: production, trade and prices</Link></> : null}</p></div>;
+        })}
+        {own.map(({ pid, sector }) => {
+          const f = outlook!.series[pid];
+          return <div key={pid}><h4>{f.name} world price <span className="muted small">{f.unit}</span></h4><EChart option={ownOpt(pid)} height={190} label={`${f.name} world price`} />
+            <p className="caption">Yearly world price from the OECD-FAO Outlook, past and projected: {outlook!.words[pid]} <Link href={sector.href}>{sector.name}</Link></p></div>;
         })}
         {(d.sectors ?? []).filter((x) => !x.prices.length).length > 0 && <div><h4>Also grown here</h4><p className="small">{(d.sectors ?? []).filter((x) => !x.prices.length)
           .map((x, i) => <span key={x.id}>{i ? ", " : ""}<Link href={x.href}>{x.name}</Link></span>)} (no world price kept; the links open production and trade).</p></div>}
       </div>
-      <p className="caption">Weather and climate: Open-Meteo historical weather (ERA5, Copernicus Climate Change Service). Prices: World Bank Commodity Price Data (Pink Sheet), where kept.</p>
+      {outlook && (d.sectors ?? []).some((x) => outlook.crops[x.id]?.length) && <p className="small" style={{ marginTop: 6 }}>
+        <b>Against the forecasts:</b> {d.verdict === "browner" ? `${d.name} looks browner than usual. ` : d.verdict === "greener" ? `${d.name} looks greener than usual. ` : ""}
+        Price forecasts assume normal harvests across all the big growing regions, and one region rarely moves a world price on its own. See the crop rows in
+        &quot;The world&apos;s farmland now&quot; above for whether the regions together point above or below the forecast.</p>}
+      <p className="caption">Weather and climate: Open-Meteo historical weather (ERA5, Copernicus Climate Change Service). Prices: World Bank Commodity Price Data (Pink Sheet), where kept.
+        Forecasts: World Bank Commodity Markets Outlook (orange dashes, yearly averages for this year and next); OECD-FAO Agricultural Outlook (teal dots, ten years ahead).
+        {outlook?.oecd.error ? ` OECD-FAO not read: ${outlook.oecd.error}` : ""}</p>
     </div>);
 }
 
@@ -163,6 +216,7 @@ function Alongside({ d }: { d: Detail }) {
 // against its usual over the last year (world, by continent or by crop), and tables by continent and crop.
 const LINE_COLOURS = ["#1c7ed6", "#e8590c", "#2b8a3e", "#ae3ec9", "#f08c00", "#0c8599", "#c2255c", "#5c940d"];
 function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) => void }) {
+  const withOutlook = sm.by_crop.filter((cr) => cr.outlook && (cr.outlook.forecast || cr.outlook.lean !== "unknown"));
   const [by, setBy] = useState<"world" | "group" | "crop">("world");
   const option = useMemo(() => (): echarts.EChartsOption => {
     const lines = by === "world" ? [{ name: "All regions", line: sm.line }]
@@ -216,14 +270,25 @@ function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) 
               {cell(g.usual, VERDICT_COLOUR.usual)}{cell(g.off_season, VERDICT_COLOUR.off_season)}{cell(g.waiting, "#868e96")}</tr>))}</tbody>
         </table></div>
         <div className="scroll" style={{ marginTop: 10 }}><table className="summary-table small">
-          <thead><tr><th>Crop</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th><th>Browner or greener</th></tr></thead>
+          <thead><tr><th>Crop</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th><th>Season against the price forecast</th><th>Browner or greener</th></tr></thead>
           <tbody>{sm.by_crop.map((cr) => (
             <tr key={cr.crop}>
               <td><Link href={`/sectors/${cr.crop}`}>{cr.name}</Link></td><td className="num">{cr.n}</td>{cell(cr.browner, VERDICT_COLOUR.browner)}{cell(cr.greener, VERDICT_COLOUR.greener)}
               {cell(cr.usual, VERDICT_COLOUR.usual)}
+              <td title={cr.outlook?.note}>{cr.outlook ? <span style={{ color: LEAN[cr.outlook.lean][1], fontWeight: cr.outlook.lean === "above" || cr.outlook.lean === "below" ? 600 : undefined }}>
+                {LEAN[cr.outlook.lean][0]}</span> : "–"}</td>
               <td>{cr.regions.filter((r) => r.verdict === "browner" || r.verdict === "greener").map((r, i) => <span key={r.id}>{i ? ", " : ""}
                 <button className="link" style={{ color: VERDICT_COLOUR[r.verdict ?? ""] }} onClick={() => onOpen(r.id)}>{r.name}</button></span>)}</td></tr>))}</tbody>
         </table></div>
+        {withOutlook.length > 0 && <div style={{ marginTop: 10 }}>
+          <h4 style={{ margin: "4px 0" }}>Against long-term price forecasts</h4>
+          {withOutlook.map((cr) => <p key={cr.crop} className="small" style={{ margin: "3px 0" }}>
+            <b>{cr.name}</b> <span style={{ color: LEAN[cr.outlook!.lean][1] }}>({LEAN[cr.outlook!.lean][0].toLowerCase()})</span>: {cr.outlook!.forecast} {cr.outlook!.note}</p>)}
+          <p className="caption">Forecasts: World Bank Commodity Markets Outlook (this year and next) and OECD-FAO Agricultural Outlook (ten years ahead). Both assume normal
+            harvests. &quot;Points above&quot; means a third or more of a crop&apos;s regions (with clear pictures) look browner than usual, and more browner than greener;
+            &quot;points below&quot; the same for greener. It says which way, never how much: each region counts once whatever its size, and prices also follow stocks,
+            demand, energy, freight and the US dollar. Open a region for its price chart with the forecast lines.</p>
+        </div>}
       </div>
     </div>);
 }
@@ -302,10 +367,12 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   const [levels, setLevels] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [outlook, setOutlook] = useState<PriceOutlook | null>(null);
   const load = () => regionList().then(setList).catch((e) => setErr(errText(e)));
   useEffect(() => {
     load();
     officialCheck().then(setOfficial).catch(() => undefined);
+    priceOutlook().then(setOutlook).catch(() => undefined);
     watchRules().then((d) => { setRules(d.rules); setLevels(d.levels); }).catch(() => undefined);
   }, []);
   useEffect(() => { // while a round is running, look again now and then
@@ -437,7 +504,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
             planted in trees or flooded is swapped for a new one, and its old readings are dropped. {detail.attribution}.</p>
         </div>)}
 
-      {detail && <Alongside d={detail} />}
+      {detail && <Alongside d={detail} outlook={outlook} />}
 
       <div className="card" id="official-check">
         <h3>Built-up land against homes consented</h3>

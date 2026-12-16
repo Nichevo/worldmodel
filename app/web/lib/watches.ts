@@ -154,7 +154,17 @@ export type SummaryCounts = { browner: number; greener: number; usual: number; o
 export type RegionSummary = { counts: SummaryCounts; judged: number; total: number; dry: string[]; wet: string[]; rain_known: number; dry_brown: string[];
   line: SummaryPoint[]; words: string[];
   by_group: (SummaryCounts & { group: string; n: number; browner_names: string[]; greener_names: string[]; line: SummaryPoint[] })[];
-  by_crop: (SummaryCounts & { crop: string; name: string; n: number; regions: { id: string; name: string; verdict: string | null }[]; line: SummaryPoint[] })[] };
+  by_crop: (SummaryCounts & { crop: string; name: string; n: number; regions: { id: string; name: string; verdict: string | null }[]; line: SummaryPoint[]; outlook?: CropOutlook })[] };
+// Long-term price forecasts (World Bank CMO 2 years, OECD-FAO 10 years) and which way the season leans against them.
+export type CropOutlook = { prices: string[]; lean: "above" | "below" | "none" | "unknown"; forecast: string; note: string };
+export type WbForecast = { edition: string; published: string; url: string | null; actual_to: number; points: [number, number, boolean][];
+  change_pct: number | null; from_year: number | null; to_year: number | null };
+export type OecdForecast = { edition: string; points: [number, number][]; real: [number, number][]; from_year: number | null; base_year: number | null;
+  to_year: number | null; change_pct: number | null; real_per_year: number | null };
+export type PriceOutlook = { series: Record<string, { wb?: WbForecast; oecd?: OecdForecast; name?: string; unit?: string }>; crops: Record<string, string[]>;
+  oecd: { edition: string | null; fetched: string | null; tried: string | null; error: string | null; how: string | null }; sources: { name: string; url: string }[];
+  words: Record<string, string> };
+export const priceOutlook = () => get<PriceOutlook>("/watch/price-outlook");
 export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; summary?: RegionSummary; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
 export type RegionSwap = { name: string; lon: number; lat: number; was?: string; now: string | null; day: string };
 export type RegionMonth = { month: string; rain_mm: number | null; usual_mm: number | null; soil: number | null; soil_low: number | null; soil_mid: number | null; soil_high: number | null };
