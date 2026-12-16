@@ -755,7 +755,16 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
         w = weather_check(r["id"])
         rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED,
                      "weather": w, **judge_against_rain(sig, w)})
-    return {"regions": rows, "groups": list(GROUPS), "summary": world_summary(rows), "working": _STATE.get("working"), "attribution": ATTRIBUTION}
+    summary = world_summary(rows)
+    try:  # each crop's long-term price forecasts, and which way the season leans against them
+        from worldmodel_api import priceoutlook
+
+        o = priceoutlook.outlook()
+        for c in summary["by_crop"]:
+            c["outlook"] = priceoutlook.relate(c, o)
+    except Exception as exc:  # noqa: BLE001 - the summary stands without it
+        log.warning("regionwatch: price outlook: %s", exc)
+    return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "attribution": ATTRIBUTION}
 
 
 SUMMARY_CROPS = ("wheat", "maize", "rice", "soybeans", "cotton", "veg_oils", "sugar", "dairy")
@@ -1058,6 +1067,14 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
         except Exception as exc:  # noqa: BLE001
             log.warning("regionwatch: weather %s: %s", r["id"], exc)
         time.sleep(pause)
+    if settings.get("price_outlook_fetch", True):
+        _STATE["working"] = "long-term price forecasts (OECD-FAO)"
+        try:
+            from worldmodel_api import priceoutlook
+
+            priceoutlook.refresh()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: price outlook: %s", exc)
     if settings.get("watch_consents", True):
         _STATE["working"] = "homes consented (Stats NZ)"
         try:

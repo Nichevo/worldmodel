@@ -1,0 +1,78 @@
+# Price forecasts shown beside the farming regions (Satellite > Farming regions).
+#
+# world_bank: the World Bank Commodity Markets Outlook (CMO) forecast table, typed in by hand,
+# twice a year (April and October). Annual averages, nominal US$, in the same units as the
+# Pink Sheet price the id names (price_<id>). Years ending in "f" in the report are forecasts;
+# `actual_to` is the last year the report gives as actual. Each row says which edition it is
+# from, so a partly newer table can be mixed in until the full table is typed. A newer table
+# can also be dropped as a CSV (price_id,year,value) in var\manual\price_outlook; its file name
+# is shown as the edition (for example "CMO October 2026.csv"). Rows from October 2026 carry
+# the 2024-2025 actuals of the April table (only the grain forecasts of October were to hand).
+#
+# oecd_fao: the OECD-FAO Agricultural Outlook world prices (10 years ahead, yearly), read from
+# the OECD's data API and kept in var\live\regions. Commodity names in that table (any case)
+# -> the price they are drawn against, and the factor from US$ per tonne to that price's unit.
+# Rows with own ids (no Pink Sheet price) are drawn on their own.
+
+world_bank:
+  url: https://www.worldbank.org/en/research/commodity-markets
+  editions:
+    apr2026: {name: "CMO April 2026", published: 2026-04-28, actual_to: 2025,
+              url: "https://thedocs.worldbank.org/en/doc/f3138644a1e8e2bb631399ae11d6c408-0050012026/related/CMO-April-2026-Forecasts.pdf"}
+    oct2026: {name: "CMO October 2026", published: 2026-10-28, actual_to: 2025,
+              url: "https://www.worldbank.org/en/news/press-release/2026/10/28/commodity-markets-outlook-october-2026"}
+  prices:
+    wheat:       {edition: oct2026, years: {2024: 269, 2025: 243, 2026: 311, 2027: 353}}
+    maize:       {edition: oct2026, years: {2024: 191, 2025: 203, 2026: 223, 2027: 235}}
+    rice:        {edition: oct2026, years: {2024: 588, 2025: 408, 2026: 448, 2027: 500}}
+    soybeans:    {edition: oct2026, years: {2024: 462, 2025: 414, 2026: 489, 2027: 515}}
+    soybean_oil: {edition: oct2026, years: {2024: 1022, 2025: 1140, 2026: 1585, 2027: 1765}}
+    palm_oil:    {edition: apr2026, years: {2024: 963, 2025: 1007, 2026: 1089, 2027: 1096}}
+    sugar:       {edition: apr2026, years: {2024: 0.45, 2025: 0.37, 2026: 0.35, 2027: 0.34}}
+    cotton:      {edition: apr2026, years: {2024: 1.91, 2025: 1.71, 2026: 1.65, 2027: 1.75}}
+    cocoa:       {edition: apr2026, years: {2024: 7.33, 2025: 7.80, 2026: 3.80, 2027: 4.20}}
+    coffee:      {edition: apr2026, years: {2024: 5.62, 2025: 8.47, 2026: 7.25, 2027: 7.00}}
+    tea:         {edition: apr2026, years: {2024: 3.04, 2025: 2.91, 2026: 2.85, 2027: 3.00}}
+    rubber:      {edition: apr2026, years: {2024: 1.75, 2025: 1.77, 2026: 1.90, 2027: 1.95}}
+
+oecd_fao:
+  url: https://www.agri-outlook.org/
+  api: https://sdmx.oecd.org/public/rest
+  agency: OECD.TAD.ATM
+  flow_prefix: DSD_AGR@DF_OUTLOOK_
+  commodities:
+    - {match: "^wheat", id: price_wheat, factor: 1}
+    - {match: "^maize", id: price_maize, factor: 1}
+    - {match: "^rice", id: price_rice, factor: 1}
+    - {match: "^soybean$|^soybeans$", id: price_soybeans, factor: 1}
+    - {match: "^vegetable oils?", id: oecd_veg_oils, name: "Vegetable oils", unit: "$/mt", factor: 1}
+    - {match: "^raw sugar|^sugar, raw", id: price_sugar, factor: 0.001}
+    - {match: "^cotton", id: price_cotton, factor: 0.001}
+    - {match: "^beef", id: price_beef, factor: 0.001}
+    - {match: "^butter", id: oecd_butter, name: "Butter", unit: "$/mt", factor: 1}
+    - {match: "^whole milk powder", id: oecd_wmp, name: "Whole milk powder", unit: "$/mt", factor: 1}
+    - {match: "^skim milk powder", id: oecd_smp, name: "Skim milk powder", unit: "$/mt", factor: 1}
+    - {match: "^cheese", id: oecd_cheese, name: "Cheese", unit: "$/mt", factor: 1}
+    - {match: "^sheep ?meat", id: oecd_sheep, name: "Sheep meat", unit: "$/mt", factor: 1}
+    - {match: "^pig ?meat", id: oecd_pork, name: "Pig meat", unit: "$/mt", factor: 1}
+    - {match: "^poultry", id: oecd_poultry, name: "Poultry meat", unit: "$/mt", factor: 1}
+
+# Which prices each crop or sector of the farming regions is set against (first = the main one).
+crops:
+  wheat: [price_wheat]
+  maize: [price_maize]
+  rice: [price_rice]
+  soybeans: [price_soybeans, price_soybean_oil]
+  cotton: [price_cotton]
+  veg_oils: [oecd_veg_oils, price_palm_oil, price_soybean_oil]
+  palm_oil: [price_palm_oil]
+  sugar: [price_sugar]
+  dairy: [oecd_wmp, oecd_butter]
+  beef: [price_beef]
+  sheep: [oecd_sheep]
+  pork: [oecd_pork]
+  poultry: [oecd_poultry]
+  coffee: [price_coffee]
+  cocoa: [price_cocoa]
+  tea: [price_tea]
+  rubber: [price_rubber]

@@ -390,6 +390,16 @@ def watch_region(rid: str):
     return out
 
 
+@api.get("/watch/price-outlook")
+def watch_price_outlook():
+    """Long-term price forecasts (World Bank CMO, OECD-FAO Outlook) by price id, for the farming regions."""
+    from worldmodel_api import priceoutlook
+
+    out = priceoutlook.outlook()
+    out["words"] = {pid: priceoutlook.forecast_words(out, pid) for pid in out["series"]}
+    return out
+
+
 @api.delete("/watch/regions/{rid}/samples/{fid}")
 def watch_region_drop(rid: str, fid: str):
     """Takes a sample field out; another is picked on the next round."""
