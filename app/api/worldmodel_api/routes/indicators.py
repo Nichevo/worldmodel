@@ -44,27 +44,12 @@ def forget() -> None:
 def _indicator_rows_now(key: tuple, mine: list[dict]) -> list[dict]:
     build = key[0]
     if _ind_cache["key"] != key or build is None:
-        found = rows("""
-            SELECT i.*, min(year(s.period_start)) AS first_year, max(year(s.period_start)) AS last_year,
-                max(year(s.period_start)) FILTER (WHERE s.status = 'E') AS last_estimate_year,
-                count(DISTINCT s.entity_id) FILTER (WHERE e.type = 'country') AS countries
-            FROM indicators i LEFT JOIN series s USING (indicator_id) LEFT JOIN entities e USING (entity_id)
-            GROUP BY ALL ORDER BY i.domain, i.name""")
-        # The year a map opens on: the latest estimate year with at least half the countries
-        # of the indicator's best-covered year (the very latest year often has only a few),
-        # counted in the first-ranked source, which is the one maps and rankings show.
-        main_year = {r["indicator_id"]: r["y"] for r in rows("""
-            WITH first AS (SELECT indicator_id, arg_min(source_id, rank) AS source_id FROM indicator_sources GROUP BY 1),
-            n AS (
-                SELECT s.indicator_id, year(s.period_start) AS y, count(DISTINCT s.entity_id) AS c
-                FROM series s JOIN entities e ON e.entity_id = s.entity_id AND e.type = 'country'
-                LEFT JOIN first f ON f.indicator_id = s.indicator_id
-                WHERE s.status = 'E' AND s.variant = 'central' AND s.breakdown = ''
-                    AND (f.source_id IS NULL OR s.source_id = f.source_id) GROUP BY 1, 2)
-            SELECT indicator_id, max(y) AS y FROM n
-            WHERE c >= (SELECT max(c) FROM n m WHERE m.indicator_id = n.indicator_id) / 2 GROUP BY 1""")}
-        srcs = rows("SELECT r.*, s.short_name AS source_name, s.licence FROM indicator_sources r "
-                    "LEFT JOIN sources s USING (source_id) ORDER BY r.indicator_id, r.rank")
+        from worldmodel_api import prebuilt
+
+        # the three scans of every figure (seconds on the full data) kept on disk per build: a restart reads them back
+        found, main_year, srcs = (prebuilt.kept(f"indicator_list_{_mine_tag(mine)}", build, _indicator_scans)
+                                  if build is not None else _indicator_scans())
+        found = [dict(f) for f in found]  # filled in below: the kept copy stays as read
         by_ind: dict[str, list[dict]] = {}
         for r in srcs:
             by_ind.setdefault(r["indicator_id"], []).append(r)
@@ -89,6 +74,38 @@ def _indicator_rows_now(key: tuple, mine: list[dict]) -> list[dict]:
             f["part_of"] = under.get(f["indicator_id"])
         _ind_cache.update(key=key, rows=found)
     return _ind_cache["rows"]
+
+
+def _mine_tag(mine: list[dict]) -> str:
+    """Your ratios show as indicators too, so the copies kept on disk are per set of ratios."""
+    import hashlib
+
+    return hashlib.sha1(json.dumps(mine, sort_keys=True, default=str).encode()).hexdigest()[:10]
+
+
+def _indicator_scans() -> tuple[list[dict], dict[str, int], list[dict]]:
+    found = rows("""
+        SELECT i.*, min(year(s.period_start)) AS first_year, max(year(s.period_start)) AS last_year,
+            max(year(s.period_start)) FILTER (WHERE s.status = 'E') AS last_estimate_year,
+            count(DISTINCT s.entity_id) FILTER (WHERE e.type = 'country') AS countries
+        FROM indicators i LEFT JOIN series s USING (indicator_id) LEFT JOIN entities e USING (entity_id)
+        GROUP BY ALL ORDER BY i.domain, i.name""")
+    # The year a map opens on: the latest estimate year with at least half the countries
+    # of the indicator's best-covered year (the very latest year often has only a few),
+    # counted in the first-ranked source, which is the one maps and rankings show.
+    main_year = {r["indicator_id"]: r["y"] for r in rows("""
+        WITH first AS (SELECT indicator_id, arg_min(source_id, rank) AS source_id FROM indicator_sources GROUP BY 1),
+        n AS (
+            SELECT s.indicator_id, year(s.period_start) AS y, count(DISTINCT s.entity_id) AS c
+            FROM series s JOIN entities e ON e.entity_id = s.entity_id AND e.type = 'country'
+            LEFT JOIN first f ON f.indicator_id = s.indicator_id
+            WHERE s.status = 'E' AND s.variant = 'central' AND s.breakdown = ''
+                AND (f.source_id IS NULL OR s.source_id = f.source_id) GROUP BY 1, 2)
+        SELECT indicator_id, max(y) AS y FROM n
+        WHERE c >= (SELECT max(c) FROM n m WHERE m.indicator_id = n.indicator_id) / 2 GROUP BY 1""")}
+    srcs = rows("SELECT r.*, s.short_name AS source_name, s.licence FROM indicator_sources r "
+                "LEFT JOIN sources s USING (source_id) ORDER BY r.indicator_id, r.rank")
+    return found, main_year, srcs
 
 
 def sector_rows(ids: list[str]) -> list[dict]:
@@ -165,6 +182,21 @@ def indicator_years():
     build = _build_id()
     if _years_cache["key"] == build:
         return _years_cache["out"]
+    with _years_lock:  # one full scan at a time (9 s on the full data): the others wait for it
+        if _years_cache["key"] == build:
+            return _years_cache["out"]
+        from worldmodel_api import prebuilt
+
+        # kept on disk per build, so a restart (update.bat, start.bat) reads it back instead of scanning again
+        out = prebuilt.kept(f"indicator_years_{_mine_tag(userdata.ratios())}", build, _indicator_years_now)
+        _years_cache.update(key=build, out=out)
+        return out
+
+
+_years_lock = threading.Lock()
+
+
+def _indicator_years_now() -> dict:
     found = rows("""
         SELECT s.indicator_id, year(s.period_start) AS y,
             count(DISTINCT s.entity_id) FILTER (WHERE s.status <> 'P' AND e.type = 'country') AS ec,
@@ -199,7 +231,6 @@ def indicator_years():
     for r in projectors:
         if r["indicator_id"] in out:
             out[r["indicator_id"]].setdefault("by", []).append(r["name"])
-    _years_cache.update(key=build, out=out)
     return out
 
 

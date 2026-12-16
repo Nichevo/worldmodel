@@ -166,6 +166,7 @@ def _timed(what: str, fn: Callable[[], Any]) -> Any:
     call = speed.Call(count=bool(speed.settings().get("speed_queries", True)))
     token = speed._now.set(call)
     t0 = time.perf_counter()
+    crowded = speed.crowded_now()
     error = False
     try:
         return fn()
@@ -178,6 +179,7 @@ def _timed(what: str, fn: Callable[[], Any]) -> Any:
         n, sql, _ = call.most_repeated()
         try:
             speed.BOOK.add("api", f"background: {what}", ms, queries=call.queries, q_ms=call.q_ms, rep=n,
-                           rep_sql=sql if n > 1 else "", size=0, slow=ms > speed.slow_s("api") * 1000, error=error)
+                           rep_sql=sql if n > 1 else "", size=0, slow=ms > speed.slow_s("api") * 1000, error=error,
+                           extra=speed.crowd_extra(crowded, ms))
         except Exception as exc:  # noqa: BLE001 - timing never breaks the work
             log.debug("busy: %s", exc)

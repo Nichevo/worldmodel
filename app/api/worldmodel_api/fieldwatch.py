@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from statistics import median
 from typing import Callable
@@ -245,7 +246,8 @@ def check_field(f: dict, post: Post | None = None, today: date | None = None, pa
 
 
 # ----------------------------------------------------------------------------- flags
-def _doy(day: str) -> int:
+@lru_cache(maxsize=16384)
+def _doy(day: str) -> int:  # kept: the watches' look asked it over a million times for a few thousand days
     return date.fromisoformat(day).timetuple().tm_yday
 
 

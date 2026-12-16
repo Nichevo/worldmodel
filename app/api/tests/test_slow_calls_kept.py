@@ -1,0 +1,134 @@
+"""The slowest calls on the Speed page of 16 Dec 2026: answers kept on disk so a restart does not work them out
+again (indicator years, big map layers, Esri's picture dates), the list of forecasts reading its figures at once,
+and the Speed page telling calls slowed by a busy app from calls slow on their own."""
+
+import json
+
+import pytest
+
+from worldmodel_api import core, layerwin, prebuilt, speed, thennow
+from worldmodel_api.routes import indicators as indicators_routes
+from worldmodel_api.warehouse import SAMPLE, Warehouse
+
+
+@pytest.fixture()
+def kept_home(tmp_path, monkeypatch):
+    """A data folder of its own with the per-build copies (prebuilt.py) switched on."""
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    monkeypatch.delenv("WORLDMODEL_USER_DIR", raising=False)
+    monkeypatch.delenv("WORLDMODEL_PREBUILT", raising=False)
+    (tmp_path / "user").mkdir()
+    prebuilt.forget()
+    yield tmp_path
+    prebuilt.forget()
+
+
+def test_a_big_layer_is_read_once_per_build_even_after_a_restart(kept_home):
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [174.7, -36.8]}, "properties": {"mag": 5.0, "date": "2026-12-01"}}]
+    reads = []
+
+    def fake(sql, params=None):
+        reads.append(1)
+        return [{"geojson": json.dumps({"type": "FeatureCollection", "features": feats})}]
+
+    d = layerwin.load(fake, "b-kept", "earthquakes")
+    assert d["total"] == 1 and reads == [1]
+    assert list((kept_home / "prebuilt").rglob("layerwin_earthquakes.pickle"))
+    layerwin._kept.clear()  # as after a restart
+    again = layerwin.load(lambda *a, **k: pytest.fail("read the layer again"), "b-kept", "earthquakes")
+    assert again["total"] == 1 and layerwin.count(again)["newest"] == "2026-12-01"
+    layerwin._kept.clear()
+
+
+def test_indicator_years_are_kept_on_disk_per_build(kept_home, monkeypatch):
+    core.warehouse = Warehouse(str(SAMPLE))
+    indicators_routes._years_cache["key"] = None
+    first = indicators_routes.indicator_years()
+    assert first and list((kept_home / "prebuilt").rglob("indicator_years_*.pickle"))
+    indicators_routes._years_cache["key"] = None
+    prebuilt.forget()  # memory empty: read back from disk, no scan
+    monkeypatch.setattr(indicators_routes, "rows", lambda *a, **k: pytest.fail("scanned again"))
+    assert indicators_routes.indicator_years() == first
+    indicators_routes._years_cache["key"] = None
+
+
+def test_the_indicator_list_scans_are_kept_and_its_rows_left_as_read(kept_home):
+    core.warehouse = Warehouse(str(SAMPLE))
+    indicators_routes.forget()
+    got = indicators_routes._indicator_rows()
+    assert got and "sources" in got[0] and list((kept_home / "prebuilt").rglob("indicator_list_*.pickle"))
+    build = core.warehouse.current().meta.get("build_id")
+    kept_rows = prebuilt.load(build, f"indicator_list_{indicators_routes._mine_tag([])}")[0]
+    assert "sources" not in kept_rows[0]  # filled in on a copy
+    indicators_routes.forget()
+
+
+def test_esri_dates_are_kept_on_disk_and_failures_are_not(tmp_path, monkeypatch):
+    monkeypatch.setattr(thennow, "_taken", {})
+    monkeypatch.setattr(thennow, "_dates", None)
+    monkeypatch.setattr(thennow, "_dates_file", lambda: tmp_path / "esri_dates.json")
+    asked = []
+
+    def taken(lon, lat, rel, zoom, get=None):
+        asked.append(rel)
+        if rel == 3:
+            return {"taken": None, "source": None, "metres": None, "version": "x", "error": "Esri did not answer"}
+        return {"taken": f"20{rel:02d}-01-01", "source": "x", "metres": 0.3, "version": None}
+
+    monkeypatch.setattr(thennow, "esri_taken", taken)
+    got = thennow.esri_taken_many(174.7, -36.8, [11, 12, 3])
+    assert got[11]["taken"] == "2011-01-01" and got[3].get("error")
+    saved = json.loads((tmp_path / "esri_dates.json").read_text())
+    assert len(saved["taken"]) == 2  # the failed one is asked again next time
+    monkeypatch.setattr(thennow, "_taken", {})  # as after a restart
+    monkeypatch.setattr(thennow, "_dates", None)
+    asked.clear()
+    again = thennow.esri_taken_many(174.7, -36.8, [11, 12, 3])
+    assert asked == [3] and again[12]["taken"] == "2012-01-01"
+
+
+def test_wayback_changes_are_kept_until_esri_adds_a_version(tmp_path, monkeypatch):
+    monkeypatch.setattr(thennow, "_dates", None)
+    monkeypatch.setattr(thennow, "_dates_file", lambda: tmp_path / "esri_dates.json")
+    rel = [{"release": 30, "date": "2026-11-01"}, {"release": 20, "date": "2024-01-01"}, {"release": 10, "date": "2020-01-01"}]
+    monkeypatch.setattr(thennow, "wayback_releases", lambda get=None: rel)
+    asked = []
+
+    class R:
+        status_code = 200
+
+        def __init__(self, sel):
+            self.sel = sel
+
+        def json(self):
+            return {"data": [1], "select": [self.sel]}
+
+    def fake_get(url):
+        asked.append(url)
+        return R(30 if "/30/" in url or len(asked) == 1 else 10)
+
+    monkeypatch.setattr(thennow, "_get", fake_get)
+    first = thennow.wayback_changes(174.7, -36.8)
+    assert [v["release"] for v in first] == [30, 10] and asked
+    asked.clear()
+    assert thennow.wayback_changes(174.7, -36.8) == first and asked == []  # kept
+    rel.insert(0, {"release": 40, "date": "2026-12-10"})
+    thennow.wayback_changes(174.7, -36.8)
+    assert asked  # a new version: asked again
+
+
+def test_speed_page_tells_busy_moments_from_slow_calls():
+    st = speed._Stat()
+    for _ in range(6):
+        st.add(9000, extra=speed.crowd_extra(True, 9000))
+    for _ in range(2):
+        st.add(120, extra=speed.crowd_extra(False, 120))
+    why = speed.why("api", "/api/v1/todo", st, 9000)
+    assert why.startswith("Slow mostly when the app is busy (6 of 8") and "about 120 ms" in why
+    only_busy = speed._Stat()
+    only_busy.add(8000, extra=speed.crowd_extra(True, 8000))
+    assert speed.why("api", "/api/v1/x", only_busy, 8000).startswith("Timed only when the app was busy")
+    slow_alone = speed._Stat()
+    for _ in range(3):
+        slow_alone.add(9000, extra=speed.crowd_extra(False, 9000))
+    assert "busy" not in speed.why("api", "/api/v1/x", slow_alone, 9000)
