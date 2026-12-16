@@ -32,6 +32,7 @@ import threading
 import time
 import zipfile
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from statistics import median
 from typing import Callable
@@ -422,7 +423,8 @@ def drop_sample(rid: str, fid: str) -> dict:
 
 
 # ----------------------------------------------------------------------------- the regional line
-def _doy(day: str) -> int:
+@lru_cache(maxsize=16384)
+def _doy(day: str) -> int:  # kept: the watches' look asked it over a million times for a few thousand days
     return date.fromisoformat(day).timetuple().tm_yday
 
 

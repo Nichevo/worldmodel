@@ -224,11 +224,17 @@ def wayback_changes(lon: float, lat: float, get: Get | None = None, zoom: int = 
     order = [r["release"] for r in rel]
     when = {r["release"]: r["date"] for r in rel}
     x, y = tiles.tile_of(lon, lat, zoom)
+    # the answer only changes when Esri adds a version: kept on disk per tile and newest version (dates.json)
+    disk_key = f"{zoom}/{x}/{y}/{order[0]}/{most}" if get is _get else None
+    if disk_key and (hit := _dates_get("changes", disk_key)) is not None:
+        return hit
     out: list[dict] = []
+    whole = True
     i = 0
     while i < len(order) and len(out) < most:
         r = get(WAYBACK_TILEMAP.format(release=order[i], z=zoom, y=y, x=x))
         if r.status_code != 200:
+            whole = False  # cut short by Esri: not kept, asked again next time
             break
         j = r.json()
         if not (j.get("data") or [0])[0]:
@@ -238,6 +244,8 @@ def wayback_changes(lon: float, lat: float, get: Get | None = None, zoom: int = 
             break
         out.append({"release": got, "date": when[got]})
         i = order.index(got) + 1
+    if disk_key and whole:
+        _dates_put("changes", disk_key, out)
     return out
 
 
@@ -250,12 +258,14 @@ def esri_taken(lon: float, lat: float, release: int | None = None, zoom: int = 1
     if not row or not row.get("meta"):
         return {"taken": None, "source": None, "metres": None, "version": row["date"] if row else None}
     geom = json.dumps({"x": round(lon, 6), "y": round(lat, 6), "spatialReference": {"wkid": 4326}})
+    failed = False
     for z in (zoom, 15, 13, 11):  # closer layers are missing where Esri has nothing that sharp
         layer = max(0, min(13, 23 - z))
         url = (f"{row['meta'].rstrip('/')}/{layer}/query?f=json&where=1%3D1&outFields={ESRI_META_FIELDS}&returnGeometry=false"
                f"&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&geometry={quote(geom)}")
         r = (get or _get)(url)
         if r.status_code != 200:
+            failed = True
             continue
         feats = (r.json() or {}).get("features") or []
         if not feats:
@@ -269,24 +279,96 @@ def esri_taken(lon: float, lat: float, release: int | None = None, zoom: int = 1
         res = a.get("SAMP_RES")
         return {"taken": taken, "source": (a.get("NICE_DESC") or a.get("SRC_DESC") or None),
                 "metres": round(float(res), 2) if isinstance(res, (int, float)) else None, "version": row["date"]}
-    return {"taken": None, "source": None, "metres": None, "version": row["date"]}
+    out = {"taken": None, "source": None, "metres": None, "version": row["date"]}
+    if failed:
+        out["error"] = "Esri did not answer"  # not kept: asked again next time
+    return out
 
 
 _taken: dict = {}
 
 
 def esri_taken_many(lon: float, lat: float, releases: list[int], zoom: int = 17, get: Get | None = None) -> dict[int, dict]:
-    """esri_taken for several Esri versions at once (a few at a time; kept in memory while the app runs)."""
+    """esri_taken for several Esri versions at once (a few at a time). A version's date at a place never changes, so
+    each is kept on disk (dates.json): the Then and now tab asked Esri up to 4 times per version every time a place
+    was opened again (27 s for a place with 40 versions)."""
     def one(rel: int):
         key = (rel, round(lon, 3), round(lat, 3), zoom)
+        disk_key = f"{rel}/{key[1]}/{key[2]}/{zoom}"
+        if key not in _taken and get is None and (hit := _dates_get("taken", disk_key)) is not None:
+            _taken[key] = hit
         if key not in _taken:
             try:
-                _taken[key] = esri_taken(lon, lat, rel, zoom, get)
+                got = esri_taken(lon, lat, rel, zoom, get)
             except Exception as exc:  # noqa: BLE001 - that version's dot just has no date
                 return rel, {"taken": None, "source": None, "metres": None, "version": None, "error": type(exc).__name__}
+            if got.get("error"):
+                return rel, got
+            _taken[key] = got
+            if get is None:
+                _dates_put("taken", disk_key, got, save=False)
         return rel, _taken[key]
-    with ThreadPoolExecutor(6) as pool:
-        return dict(pool.map(one, releases[:80]))
+    todo = releases[:80]
+    if not todo:
+        return {}
+    with ThreadPoolExecutor(min(8, len(todo))) as pool:
+        out = dict(pool.map(one, todo))
+    if get is None:
+        _dates_save()
+    return out
+
+
+# ----------------------------------------------------------------------------- Esri dates kept on disk
+DATES_MOST = 20_000  # entries of each kind kept (oldest dropped first)
+_dates: dict | None = None
+_dates_lock = threading.Lock()
+_dates_dirty = [False]
+
+
+def _dates_file() -> Path:
+    return local.home() / "cache" / "esri_dates.json"
+
+
+def _dates_all() -> dict:
+    global _dates
+    f = str(_dates_file())
+    if _dates is None or _dates.get("file") != f:  # read once (again only if the data folder moves)
+        d = _read(Path(f), {})
+        _dates = {"file": f, "taken": dict(d.get("taken") or {}), "changes": dict(d.get("changes") or {})}
+    return _dates
+
+
+def _dates_get(kind: str, key: str):
+    with _dates_lock:
+        return _dates_all()[kind].get(key)
+
+
+def _dates_put(kind: str, key: str, value, save: bool = True) -> None:
+    with _dates_lock:
+        part = _dates_all()[kind]
+        part.pop(key, None)
+        part[key] = value
+        while len(part) > DATES_MOST:
+            part.pop(next(iter(part)))
+        _dates_dirty[0] = True
+    if save:
+        _dates_save()
+
+
+def _dates_save() -> None:
+    with _dates_lock:
+        if not _dates_dirty[0] or _dates is None:
+            return
+        data = json.dumps({"taken": _dates["taken"], "changes": _dates["changes"]}, separators=(",", ":"))
+        p = Path(_dates["file"])
+        _dates_dirty[0] = False
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp.write_text(data, encoding="utf-8")
+        tmp.replace(p)
+    except OSError as exc:
+        log.info("then and now: Esri dates not kept: %s", exc)
 
 
 def latest_s2(lon: float, lat: float, days: int = 120, most: int = 8, post=None, today: date | None = None) -> list[dict]:

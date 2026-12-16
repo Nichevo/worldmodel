@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 
 # The calls behind the slowest pages, in the order people usually open them.
 PATHS = [
+    "/api/v1/indicators/years", "/api/v1/indicators",  # every indicator drop-down asks for these first
     "/api/v1/briefing",
     "/api/v1/discover",
     "/api/v1/scorecard",

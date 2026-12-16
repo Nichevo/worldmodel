@@ -98,7 +98,7 @@ def load(q: Rows, build: str, layer_id: str) -> dict | None:
                 return _kept[key]
         d = None
         try:
-            d = _read(q, layer_id)
+            d = _read_kept(q, build, layer_id)
         finally:
             with _lock:  # kept before the lock is dropped, so a call arriving now finds it instead of reading again
                 if d is not None:
@@ -108,6 +108,21 @@ def load(q: Rows, build: str, layer_id: str) -> dict | None:
                         _kept.popitem(last=False)
                 _building.pop(key, None)
         return d
+
+
+def _read_kept(q: Rows, build: str, layer_id: str) -> dict | None:
+    """_read, kept on disk per build (prebuilt.py): reading and sorting every earthquake took 5-30 s after each
+    restart, and the Layers panel's count and the map's first window waited for it."""
+    from worldmodel_api import prebuilt
+
+    name = f"layerwin_{layer_id}"
+    d = prebuilt.load(build, name)
+    if d is not prebuilt.MISSING:
+        return d
+    d = _read(q, layer_id)
+    if d is not None:
+        prebuilt.save(build, name, d)
+    return d
 
 
 def _read(q: Rows, layer_id: str) -> dict | None:

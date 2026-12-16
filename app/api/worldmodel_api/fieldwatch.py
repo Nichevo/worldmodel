@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from statistics import median
 from typing import Callable
@@ -139,11 +140,21 @@ def rename_field(fid: str, name: str) -> dict:
 
 
 # ----------------------------------------------------------------------------- reading the pictures
+_client = None
+_client_lock = threading.Lock()
+
+
 def _post(url: str, body: dict, params: dict | None = None):
+    """One shared connection for every field (a new client per request built a new SSL context each time: most of
+    the field watch's CPU after the picture lists themselves)."""
     import httpx
 
-    with httpx.Client(timeout=90, headers=UA) as c:
-        return c.post(url, params=params, json=body)
+    global _client
+    with _client_lock:
+        if _client is None:
+            _client = httpx.Client(timeout=90, headers=UA)
+        c = _client
+    return c.post(url, params=params, json=body)
 
 
 def scenes(geometry: dict, start: date, end: date, post: Post | None = None, max_cloud: int = 70) -> list[dict]:
@@ -152,7 +163,10 @@ def scenes(geometry: dict, start: date, end: date, post: Post | None = None, max
     out, token = [], None
     for _ in range(20):
         body = {"collections": ["sentinel-2-l2a"], "intersects": geometry, "datetime": f"{start.isoformat()}/{end.isoformat()}T23:59:59Z",
-                "limit": 200, "query": {"eo:cloud_cover": {"lt": max_cloud}}, "sortby": [{"field": "datetime", "direction": "asc"}]}
+                "limit": 200, "query": {"eo:cloud_cover": {"lt": max_cloud}}, "sortby": [{"field": "datetime", "direction": "asc"}],
+                # only what is read below: whole items (every band's links) made each page megabytes of JSON to decode
+                "fields": {"include": ["id", "properties.datetime", "properties.eo:cloud_cover"],
+                           "exclude": ["assets", "geometry", "bbox", "links", "stac_extensions"]}}
         if token:
             body["token"] = token
         r = post(PC_STAC, body, None)
@@ -245,7 +259,8 @@ def check_field(f: dict, post: Post | None = None, today: date | None = None, pa
 
 
 # ----------------------------------------------------------------------------- flags
-def _doy(day: str) -> int:
+@lru_cache(maxsize=16384)
+def _doy(day: str) -> int:  # kept: the watches' look asked it over a million times for a few thousand days
     return date.fromisoformat(day).timetuple().tm_yday
 
 

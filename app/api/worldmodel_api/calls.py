@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import pickle
 import re
@@ -61,6 +62,8 @@ from worldmodel_api import econ_forecasts as EF
 from worldmodel_api import forecast_scores as FS
 from worldmodel_api import more_forecasts as MF
 from worldmodel_api import predictions as P
+
+log = logging.getLogger(__name__)
 
 Q = Callable[..., list[dict]]
 _lock = threading.Lock()
@@ -240,13 +243,14 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
     for r in made:
         by[(r["family"], r["measure"])].append(r)
     out = []
+    pre = _prefetch(q, by)
     for (family, m), rs in by.items():
         busy.step(f"the app's forecasts: {family} {m}")
         try:
-            actual = FS.actuals(q, version, family, m, rs)
+            actual = pre["actual"][(family, m)] if (family, m) in pre["actual"] else FS.actuals(q, version, family, m, rs)
         except Exception:  # noqa: BLE001 - a measure gone from the warehouse leaves its calls waiting
             actual = {}
-        about = _about(q, family, m)
+        about = _about(q, family, m, pre["meta"])
         for r in rs:
             base = json.loads(r.get("bases") or "{}")
             pick = next((k for k in ("usual", "naive", "prev", "rate", "last") if base.get(k) is not None), None)
@@ -274,8 +278,57 @@ def model_calls(q: Q, version: str, names: dict[str, str], made: list[dict] | No
     return out
 
 
-def _about(q: Q, family: str, m: str) -> dict:
-    a = FS._about(q, family, m)
+def _prefetch(q: Q, by: dict[tuple[str, str], list[dict]]) -> dict:
+    """What came for every yearly figure and every price, and their names and units, read in three queries for all
+    of them: one measure at a time this was some 550 of the list's 786 queries (33 s of work on the full data)."""
+    stat = sorted({m for f, m in by if f == "stat"})
+    price = sorted({m for f, m in by if f == "price"})
+    out: dict = {"actual": {}, "meta": {}}
+    wanted = stat + price
+    if not wanted:
+        return out
+    try:
+        ph = ", ".join("?" for _ in wanted)
+        meta = {r["indicator_id"]: r for r in q(f"SELECT indicator_id, name, unit, decimals FROM indicators WHERE indicator_id IN ({ph})",
+                                                 wanted)}
+        if stat:
+            ph = ", ".join("?" for _ in stat)
+            got = q(f"""WITH first AS (SELECT indicator_id, arg_min(source_id, rank) AS source_id FROM indicator_sources
+                                       WHERE indicator_id IN ({ph}) GROUP BY 1)
+                        SELECT s.indicator_id AS i, s.entity_id AS e, year(s.period_start) AS y, s.value AS v
+                        FROM series s JOIN entities n USING (entity_id)
+                             JOIN first f ON f.indicator_id = s.indicator_id AND f.source_id = s.source_id
+                        WHERE s.indicator_id IN ({ph}) AND s.freq = 'A' AND s.status = 'E' AND s.variant = 'central'
+                          AND s.breakdown = '' AND n.type = 'country' AND s.value IS NOT NULL""", stat + stat)
+            yearly: dict[str, dict] = {m: {} for m in stat if m in meta}  # no name: none came (as FS._yearly)
+            for r in got:
+                if r["i"] in yearly:
+                    yearly[r["i"]][(r["e"], str(int(r["y"])))] = float(r["v"])
+            for m, a in yearly.items():
+                out["actual"][("stat", m)] = a
+        if price:
+            from worldmodel_api import sectors
+
+            series = sectors._monthly(q, price)
+            for m in price:
+                e = "NZL" if m.startswith("anz_") else "world"
+                out["actual"][("price", m)] = {(e, d): v for d, v in series.get(m, [])}
+        out["meta"] = meta
+    except Exception as exc:  # noqa: BLE001 - an older warehouse: one measure at a time, as before
+        log.info("calls: reading the figures at once failed (%s); one at a time", exc)
+        return {"actual": {}, "meta": {}}
+    return out
+
+
+def _about(q: Q, family: str, m: str, meta: dict | None = None) -> dict:
+    got = (meta or {}).get(m) if family in ("stat", "price") else None
+    if got is None:
+        a = FS._about(q, family, m)
+    elif family == "stat":
+        a = {"label": got["name"], "unit": got["unit"], "decimals": got["decimals"],
+             "rel_is_share": FS.statforecast.use_log([1.0], got["unit"])}
+    else:
+        a = {"label": got["name"], "unit": got["unit"], "decimals": got["decimals"], "rel_is_share": True}
     if family in TOPIC_OF:
         a["topic"] = TOPIC_OF[family]
     elif family == "disease":

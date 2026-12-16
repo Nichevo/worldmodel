@@ -43,6 +43,14 @@ SAMPLE = 300  # times kept per name per day (a random sample beyond that), for t
 SQL_KEYS = 200  # different queries told apart in one call
 VERY_SLOW_S = 10  # speed.bat marks calls over this VERY SLOW (or twice the slow setting, if higher)
 REPEAT_FLAG = 25  # the same query this many times in one call is worth a look (also the GitHub test's limit)
+# A call is "crowded" when it ran in the first minutes after the API started (the warm-up, the collectors and the
+# first pages all at once) or beside many other calls: the Speed page of 16 Dec 2026 had /todo at a 4-6 s median and
+# /long/country at 10 s, yet each took 0.1 s on its own. Such calls are told apart so the page says which is which.
+WARM_S = 300
+CROWD = 12
+_STARTED = time.monotonic()
+_inflight = [0]
+_inflight_lock = threading.Lock()
 SWEEPS_KEPT = 20
 INSIDE_KEPT = 30
 # Calls that wait on outside sites by design: "why slow" says so rather than blaming the app.
@@ -325,6 +333,10 @@ class Stopwatch:
         call = Call(count=bool(settings().get("speed_queries", True)) or inside, trace=inside)
         token = _now.set(call)
         t0 = time.perf_counter()
+        with _inflight_lock:
+            others = _inflight[0]
+            _inflight[0] += 1
+        crowded = others >= CROWD or time.monotonic() - _STARTED < WARM_S
         state = {"status": 500, "size": 0, "stream": False, "first": None, "done": False}
 
         async def wrapped(msg):
@@ -350,16 +362,30 @@ class Stopwatch:
             await self.inner(scope, receive, wrapped)
         finally:
             _now.reset(token)
+            with _inflight_lock:
+                _inflight[0] -= 1
             ms = (time.perf_counter() - t0) * 1000
             if record and not sweep and not inside and not state["stream"]:
                 n, sql, _ = call.most_repeated()
                 try:
                     BOOK.add("api", _route_of(scope), ms, queries=call.queries, q_ms=call.q_ms, rep=n, rep_sql=sql if n > 1 else "",
-                             size=state["size"], slow=ms > slow_s("api") * 1000, error=state["status"] >= 500)
+                             size=state["size"], slow=ms > slow_s("api") * 1000, error=state["status"] >= 500,
+                             extra=crowd_extra(crowded, ms))
                 except Exception as exc:  # noqa: BLE001 - timing never breaks a call
                     log.debug("speed: %s", exc)
             if inside:
                 keep_inside(call)
+
+
+def crowd_extra(crowded: bool, ms: float) -> dict:
+    """What the book keeps of whether a call ran in a busy moment: a count of crowded calls, and the time of the
+    quiet ones (so the page can say how long the call takes on its own)."""
+    return {"crowded": 1} if crowded else {"quiet_ms": round(ms, 1), "quiet_n": 1}
+
+
+def crowded_now() -> bool:
+    """Whether work starting now shares the API with the start-up rush or many calls (background work uses it)."""
+    return _inflight[0] >= CROWD or time.monotonic() - _STARTED < WARM_S
 
 
 # ------------------------------------------------------------------ inside JSONRoute's worker thread
@@ -483,6 +509,9 @@ def why(kind: str, name: str, s: _Stat, median: float) -> str:
         if s.rep >= REPEAT_FLAG:
             short = s.rep_sql[:90] + ("…" if len(s.rep_sql) > 90 else "")
             return f"Runs the same warehouse query {s.rep} times in one call ({short}): read it once and keep it for the call"
+        crowd = crowding(s, median)
+        if crowd:
+            return crowd
         if OUTSIDE.search(name):
             return "Waits on an outside site"
         if mb >= 3:
@@ -521,6 +550,26 @@ def why(kind: str, name: str, s: _Stat, median: float) -> str:
     return ""
 
 
+def crowding(s: _Stat, median: float) -> str:
+    """When most of a call's slow times came in busy moments (just after a start, or beside many other calls)
+    and it is quick on its own: says so, rather than blaming the call."""
+    c = int(s.extra.get("crowded", 0) or 0)
+    qn = int(s.extra.get("quiet_n", 0) or 0)
+    if not c or c < 0.5 * max(1, s.n) or median < slow_s("api") * 1000:
+        return ""
+    where = f"{c} of {s.n} ran in the first {WARM_S // 60} minutes after the app started or beside {CROWD}+ other calls"
+    if qn:
+        alone = s.extra.get("quiet_ms", 0) / qn
+        if alone < median / 3:
+            return f"Slow mostly when the app is busy ({where}); on its own it takes about {_secs(alone)}"
+        return ""
+    return f"Timed only when the app was busy ({where}): Look inside times it on its own"
+
+
+def _secs(ms: float) -> str:
+    return f"{ms / 1000:.1f} s" if ms >= 1000 else f"{ms:.0f} ms"
+
+
 def summary(days: int = 7) -> dict:
     """Every name timed in the last `days` days, by kind, slowest median first, with the change
     against the days before (when kept)."""
@@ -555,6 +604,9 @@ def summary(days: int = 7) -> dict:
                          "features": round(st.extra.get("features", 0) / st.n) if kind == "layer" else None,
                          "trend": [[d, round(statistics.median(x.sample), 1) if x.sample else 0] for d, x in per_day],
                          "median_before_ms": round(med_before, 1) if med_before else None,
+                         "crowded": int(st.extra.get("crowded", 0) or 0) if kind == "api" else None,
+                         "alone_ms": (round(st.extra["quiet_ms"] / st.extra["quiet_n"], 1)
+                                      if kind == "api" and st.extra.get("quiet_n") else None),
                          "why": why(kind, name, st, med)})
         rows.sort(key=lambda r: -r["median_ms"])
         out["kinds"][kind] = rows
