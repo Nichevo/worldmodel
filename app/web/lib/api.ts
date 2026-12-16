@@ -1942,6 +1942,31 @@ export type Religion = {
     rows: { entity_id: string; source: string; largest: string; largest_share: number; share: number; change?: number }[] };
 };
 export type EntityReligion = { entity_id: string; groups: RelGroup[]; sources: { id: string; name: string; points: RelPoint[] }[] };
+export type RelLinkStep = { key: string; label: string; b: number | null; lo: number | null; hi: number | null; n: number; grade: string; steps?: number };
+export type RelLinkSplit = { parts: { key: string; label: string; share: number }[]; shared: number; unexplained: number; religion_alone: number };
+export type RelLinkDot = { entity_id: string; x: number; y: number; rx: number; ry: number; region: string | null };
+export type RelLinkPair = { a: string; b: string; xa: number; xb: number; ya: number; yb: number; alike: string[] };
+export type RelLinks = {
+  n: number; logged: boolean; ladder: RelLinkStep[]; split: RelLinkSplit | null; dots: RelLinkDot[]; pairs: RelLinkPair[];
+  within: RelLinkStep | null; measure: { id: string; name: string; unit: string }; outcome: { id: string; name: string; unit: string };
+  factors: { id: string; name: string }[]; lo: number; hi: number; regions: { id: string; name: string }[]; reading: string | null;
+};
+export type RelLinksMeta = {
+  measures: { id: string; name: string; unit: string }[]; outcomes: { id: string; name: string; unit: string }[];
+  factors: { id: string; name: string; default: boolean }[]; regions: { id: string; name: string }[];
+  grid: { measures: string[]; outcomes: string[] }; split_outcomes: string[];
+};
+export type RelLinksGrid = {
+  measures: { id: string; name: string }[]; outcomes: { id: string; name: string }[];
+  cells: { measure: string; outcome: string; n: number; raw: number | null; after: number | null; flag: string | null }[];
+  factors: { id: string; name: string }[]; lo: number; hi: number;
+};
+export type RelLinksSplits = { measure: string; rows: ({ outcome: string; name: string; n: number } & RelLinkSplit)[] };
+export type RelConflicts = { years: { year: number; conflicts: number; claims: number; identity: number }[]; claims: Record<string, number> };
+export type RelFighting = {
+  entity_id: string; conflict_years: number[]; claim_years: number[]; identity_years: number[]; relac_loaded: boolean;
+  restrictions: { year: number; gri: number | null; shi: number | null }[]; mix: { year: number; value: number }[];
+};
 export type Languages = {
   top: { code: string; name: string; speakers: number; home?: number; countries: number; official_in: number }[];
   lang: string; lang_name: string;
@@ -2334,6 +2359,14 @@ export const api = {
   emergencies: (days = 7) => get<{ on: boolean; checks_on: boolean; days: number; codes: Record<string, string>; rows: PlaneEmergency[];
     check_error: string | null; reports_error: string | null; reports_read_at: number | null; opensky_client: boolean }>("/live/emergencies", { days }),
   religion: (year?: number, group?: string, since?: number) => get<Religion>("/religion", { year, group, since }),
+  religionLinksMeta: () => get<RelLinksMeta>("/religion/links/meta"),
+  religionLinks: (measure: string, outcome: string, account: string, lo: number, hi: number) =>
+    get<RelLinks>("/religion/links", { measure, outcome, account, lo, hi }),
+  religionLinksGrid: (account: string, lo: number, hi: number) => get<RelLinksGrid>("/religion/links/grid", { account, lo, hi }),
+  religionLinksSplits: (measure: string, account: string, lo: number, hi: number) =>
+    get<RelLinksSplits>("/religion/links/splits", { measure, account, lo, hi }),
+  religionConflicts: () => get<RelConflicts>("/religion/conflicts"),
+  entityReligionFighting: (id: string) => get<RelFighting>(`/entities/${encodeURIComponent(id)}/religion-fighting`),
   entityReligion: (id: string) => get<EntityReligion>(`/entities/${encodeURIComponent(id)}/religion`),
   languages: (lang?: string, top?: number) => get<Languages>("/languages", { lang, top }),
   crises: (kind?: string, start?: number, entity?: string) => get<Crises>("/crises", { kind, start, entity }),
@@ -2426,6 +2459,7 @@ export const api = {
   sector: (id: string, q: { year?: number; country?: string } = {}) => get<SectorDetail>(`/sectors/${encodeURIComponent(id)}`, q),
   sectorsByCountry: (q: { country?: string; year?: number; since?: number }) => get<SectorsByCountry>("/sectors/by-country", q),
   relationPair: (x: string, y: string) => get<RelationDetail>("/relationships/pair", { x, y }),
+  relationFair: (x: string, y: string, account: string, lo: number, hi: number) => get<RelLinks>("/relationships/fair", { x, y, account, lo, hi }),
   eventLinks: (q: { kind?: string; indicator?: string; built_in?: boolean; diverging?: boolean }) =>
     get<{ scan: RelationScan | null; total: number; rows: EventLink[] }>("/relationships/events",
       { ...q, built_in: q.built_in ? "true" : undefined, diverging: q.diverging ? "true" : undefined }),

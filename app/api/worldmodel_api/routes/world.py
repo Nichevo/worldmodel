@@ -69,6 +69,16 @@ def relationships_pair(x: str, y: str):
             "names": names}
 
 
+@api.get("/relationships/fair")
+def relationships_fair(x: str, y: str, account: str | None = None, lo: int = Query(1990, ge=1900, le=2100),
+                       hi: int = Query(2023, ge=1900, le=2100)):
+    """Two figures compared across countries (each country's average over lo-hi), plain and with
+    income, temperature, region or other factors in `account` held level, and within countries
+    over time: the same ladder as the Religion page's Links tab, for any pair."""
+    return religion_links.page(rows, _rel_known(x, "figure"), _rel_known(y, "figure"), _rel_factors(account),
+                               min(lo, hi), max(lo, hi))
+
+
 @api.get("/relationships/events")
 def relationships_events(kind: str | None = None, indicator: str | None = None, significant: bool = True,
                          built_in: bool = False, diverging: bool = False):

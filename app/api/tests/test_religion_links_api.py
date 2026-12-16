@@ -128,3 +128,13 @@ def test_grade_words():
     assert religion_links.grade(0.5, 0.3, 0.7, 10) == "too few"
     assert religion_links.grade(0.05, 0.01, 0.09, 100) == "none"
     assert not math.isnan(religion_links.DRAWS)
+
+
+def test_any_pair_on_the_relationships_page(client):
+    d = client.get("/api/v1/relationships/fair", params={"x": "tfr", "y": "life_expectancy", "account": "income,region",
+                                                          "lo": 2000, "hi": 2015}).json()
+    assert d["n"] > 100 and d["measure"]["name"] != "tfr"
+    lad = {s["key"]: s for s in d["ladder"]}
+    assert lad["plain"]["b"] < -0.5  # more children per woman goes with shorter lives
+    assert abs(lad["all"]["b"]) < abs(lad["plain"]["b"])
+    assert "a higher" in d["reading"]

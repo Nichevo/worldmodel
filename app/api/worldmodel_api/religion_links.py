@@ -528,12 +528,17 @@ def _within(q: Q, measure: str, outcome: str, lo: int, hi: int, draws: bool) -> 
 
 
 # ----------------------------------------------------------------------------- the answers
-def _name(i: str) -> tuple[str, str]:
+def _name(q: Q, i: str) -> tuple[str, str]:
     if i in MEASURES:
         return MEASURES[i]
     if i in OUTCOMES:
         return OUTCOMES[i]
-    return i, ""
+    got = q("SELECT name, unit FROM indicators WHERE indicator_id = ?", [i]) if _has(q, "SELECT 1 FROM indicators LIMIT 1") else []
+    return (got[0]["name"], got[0]["unit"] or "") if got else (i, "")
+
+
+def measure_is_group(name: str) -> bool:
+    return name.endswith("(% of people)") and name.split(" (")[0] in REL_GROUPS.values()
 
 
 def _reading(d: dict, mname: str, oname: str, factors: list[str]) -> str | None:
@@ -544,7 +549,7 @@ def _reading(d: dict, mname: str, oname: str, factors: list[str]) -> str | None:
     o = oname.split(" (")[0]
     o = o[0].lower() + o[1:]
     m = mname.split(" (")[0]
-    more = ("more people of no religion" if m == "No religion" else f"more {m}" if mname.endswith("(% of people)")
+    more = ("more people of no religion" if m == "No religion" else f"more {m}" if measure_is_group(mname)
             else f"a higher {m[0].lower() + m[1:]}")
     if plain["grade"] in ("none", "unclear", "too few"):
         first = f"Across countries, {m[0].lower() + m[1:]} and {o} hardly line up ({plain['b']:+.2f}, {plain['grade']})."
@@ -578,8 +583,8 @@ def _reading(d: dict, mname: str, oname: str, factors: list[str]) -> str | None:
 
 def page(q: Q, measure: str, outcome: str, factors: list[str], lo: int, hi: int) -> dict:
     d = link(q, measure, outcome, factors, lo, hi)
-    mname, munit = _name(measure)
-    oname, ounit = _name(outcome)
+    mname, munit = _name(q, measure)
+    oname, ounit = _name(q, outcome)
     d.update({"measure": {"id": measure, "name": mname, "unit": munit},
               "outcome": {"id": outcome, "name": oname, "unit": ounit},
               "factors": [{"id": f, "name": FACTORS[f][0]} for f in factors], "lo": lo, "hi": hi,
@@ -643,7 +648,7 @@ def religion_fighting(q: Q, entity: str) -> dict:
     return {"entity_id": entity, "conflict_years": years,
             "claim_years": sorted(y for y, v in claims.items() if v > 0),
             "identity_years": sorted(y for y, v in ident.items() if v > 0),
-            "relac_loaded": bool(_yearly(q, "relac_conflicts")),
+            "relac_loaded": bool(_yearly(q, "relac_conflicts") or _yearly(q, "relac_claim_conflicts")),
             "restrictions": [{"year": y, "gri": gri.get(y), "shi": shi.get(y)} for y in sorted(set(gri) | set(shi))],
             "mix": [{"year": y, "value": round(v, 3)} for y, v in sorted(mix.items())]}
 
