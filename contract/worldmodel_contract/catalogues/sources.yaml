@@ -1812,6 +1812,48 @@
     get: https://www.pewresearch.org/religion/feature/religious-composition-by-country-2010-2020/
     what: "Download the data table (Excel or CSV) of each country's religious groups. Correlates of War and the Factbook cover religion until it is loaded."
 
+- id: relac
+  name: Religion and Armed Conflict (RELAC) data, 1975-2015
+  short_name: RELAC
+  publisher: Isak Svensson and Desirée Nilsson, Uppsala University (Journal of Conflict Resolution 2018)
+  url: https://journals.sagepub.com/doi/10.1177/0022002717737057
+  licence: Free for research with citation
+  licence_url: https://journals.sagepub.com/doi/10.1177/0022002717737057
+  commercial_use: false
+  cadence: Frozen (1975-2015)
+  attribution: "Svensson and Nilsson (2018), Disputes over the Divine: Introducing the Religion and Armed Conflict (RELAC) Data, 1975 to 2015, Journal of Conflict Resolution 62(5)."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: true
+    files: ["*relac*", "*Relac*", "*RELAC*"]
+    optional: true
+    get: https://sage.figshare.com/articles/Supplemental_Material_Relac-JCRrep_-_Disputes_over_the_Divine_Introducing_the_Religion_and_Armed_Conflict_RELAC_Data_1975_to_2015/7613681/1
+    what: "Download Relac-JCRrep.xlsx (the Download button on the figshare page) and save it here. It marks which armed conflicts were fought over religious claims."
+
+- id: pew_restrictions
+  name: Pew Research Center, Global Restrictions on Religion 2007-2022 (GRI and SHI)
+  short_name: Pew restrictions
+  publisher: Pew Research Center
+  url: https://www.pewresearch.org/dataset/dataset-global-restrictions-on-religion-2007-2022/
+  licence: Free to use with attribution (Pew terms of use)
+  licence_url: https://www.pewresearch.org/about/terms-and-conditions/
+  commercial_use: false
+  cadence: Yearly report, about two years behind; load each new dataset when it comes out
+  attribution: "Pew Research Center, Global Restrictions on Religion dataset."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: standard
+  manual:
+    by_hand: true
+    files: ["*Restrictions*", "*restrictions*", "*GRSHR*", "*.sav"]
+    optional: true
+    get: https://www.pewresearch.org/dataset/dataset-global-restrictions-on-religion-2007-2022/
+    what: "Sign in to Pew (a free account), download the dataset and save the data file (SPSS .sav, Excel or CSV) here. It gives each country's government restrictions and social hostilities scores (0-10) each year."
+
 - id: crisis_history
   name: Global Crises Data by Country (Reinhart and Rogoff)
   short_name: Reinhart-Rogoff crises

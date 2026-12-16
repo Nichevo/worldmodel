@@ -323,6 +323,10 @@ def religion_indicators(source_id: str, series: str, note: str) -> list[dict]:
         indicator("rel_largest_share", "Largest religion's share (%)", "Share of people in the country's largest "
                   "religious group. Lower means a more mixed country.", "% of people", "society", source_id,
                   f"{series}:largest", decimals=1, bounds=(0, 100), notes=note),
+        indicator("rel_diversity", "Religious mix (0-1)", "The chance that two people picked at random belong to "
+                  "different religious groups (1 minus the sum of squared group shares, main groups only): 0 when "
+                  "everyone shares one religion, near 1 when many groups are of similar size.", "index (0-1)",
+                  "society", source_id, f"{series}:diversity", decimals=2, bounds=(0, 1), notes=note),
     ]
 
 
@@ -341,11 +345,14 @@ def _add_religion(rows: Rows, ent: str, year: int, people: dict[str, float], pop
     top = [v for g, v in shares.items() if "." not in g]
     if top:
         rows.add("iso3", ent, "rel_largest_share", year, max(top), status=status)
+        total = sum(top)
+        if total > 0:
+            rows.add("iso3", ent, "rel_diversity", year, 1 - sum((v / total) ** 2 for v in top), status=status)
 
 
 class COWReligion(_Yearly):
     source_id = "cow_religion"
-    stage_version = 2  # 2: West Germany's 1990 row left out (unified Germany has its own)
+    stage_version = 3  # 2: West Germany's 1990 row left out (unified Germany has its own); 3: rel_diversity
     frozen = True  # a closed dataset (1945-2010)
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -399,7 +406,7 @@ class PewReligion(_Yearly):
 
     source_id = "pew_religion"
     manual = True
-    stage_version = 2  # 2: each country and year written once when the workbook repeats it on several sheets
+    stage_version = 3  # 2: each country and year written once when the workbook repeats it on several sheets; 3: rel_diversity
 
     def download(self, raw_dir: Path, release: str) -> str:
         raise ConnectorError("pew_religion: save Pew's religious composition table in var\\manual\\pew_religion "

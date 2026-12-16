@@ -54,6 +54,8 @@ def test_cow_religion_shares_by_group_and_state(tmp_path):
     assert obs[("NZL", "rel_people", "rel=christian.catholic", 1945)] == 230000
     assert ("SUN", "rel_share", "rel=muslim", 1985) in obs and obs[("SUN", "rel_people", "rel=muslim.other", 1985)] == 0
     assert round(obs[("NZL", "rel_largest_share", "", 1945)]) == 95
+    assert 0.05 < obs[("NZL", "rel_diversity", "", 1945)] < 0.15  # nearly all Christian
+    assert obs[("NZL", "rel_diversity", "", 2010)] > obs[("NZL", "rel_diversity", "", 1945)]
     assert not any(k[0] == "XXX" for k in obs)
     # 1990 has both West Germany (260) and unified Germany (255): only unified Germany counts
     assert obs[("DEU", "rel_people", "rel=christian", 1990)] == 58000000
