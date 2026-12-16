@@ -132,10 +132,11 @@ def climate_overview():
 
 
 @api.get("/climate/headlines")
-def climate_headlines(keys: str = Query("NZL,AUS,GBR,USA", description="Comma-separated key countries, the first is home; at most 4")):
+def climate_headlines(keys: str = Query("NZL,AUS,GBR,USA", description="Comma-separated key countries, the first is home; at most 4"),
+                      more: str = Query("", alias="with", description="Extra countries for the side-by-side card only; at most 16")):
     """The Climate page's headline strip (world temperature, CO2, Arctic sea ice, the home country,
-    El Niño), records and firsts in the latest figures, and the key countries side by side."""
-    return climate.headlines(rows, split(keys)[:4])
+    El Niño), records and firsts in the latest figures, and the key countries (plus any extra ones) side by side."""
+    return climate.headlines(rows, split(keys)[:4], split(more)[:climate.MAX_EXTRA])
 
 
 # ----------------------------------------------------------------------------- page summaries

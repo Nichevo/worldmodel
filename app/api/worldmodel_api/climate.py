@@ -515,15 +515,20 @@ def _record_line(st: dict | None, what: str, word_high: str, word_low: str, high
     return None
 
 
-def headlines(q: Q, keys: list[str]) -> dict:
+MAX_EXTRA = 16  # extra countries the side-by-side card can take beyond the key countries
+
+
+def headlines(q: Q, keys: list[str], extra: list[str] | None = None) -> dict:
     """The strip at the top of the Climate page, the records and firsts in the latest figures,
-    the world against the first key country, and the key countries side by side."""
+    the world against the first key country, and the key countries (plus `extra`) side by side.
+    The extra countries only join the side-by-side card, not the strip or the records."""
     keys = [k for k in keys if k][:4] or ["NZL", "AUS", "GBR", "USA"]
     home = keys[0]
+    side = keys + [e for e in dict.fromkeys(extra or []) if e and e not in keys][:MAX_EXTRA]
     names = {r["entity_id"]: r["short_name"] or r["name"] for r in q(
-        f"SELECT entity_id, name, short_name FROM entities WHERE entity_id IN ({', '.join('?' for _ in keys)})", keys)}
+        f"SELECT entity_id, name, short_name FROM entities WHERE entity_id IN ({', '.join('?' for _ in side)})", side)}
     yearly = _series(q, ["temp_anomaly_world", "co2_ppm", "temp_anomaly", "nz_temp_anomaly_7station", "ghg_per_capita", "ghg_total_gcp"],
-                     ["world"] + keys)
+                     ["world"] + side)
     monthly = _series(q, ["temp_anomaly_world_monthly", "co2_ppm_mlo", "enso_oni"], ["world"], "M")
     ice = _series(q, ["sea_ice_extent_min", "sea_ice_extent_max"], ["arctic", "antarctica"])
     pick = lambda d, i, e: [p[:2] for p in d.get(i, {}).get(e, [])]  # noqa: E731
@@ -607,21 +612,21 @@ def headlines(q: Q, keys: list[str]) -> dict:
     pledge = catalogue.nature().get("pledges", {})
     compare = []
     rows = []
-    for e in keys:
+    for e in side:
         t = latest("temp_anomaly", e)
         if t:
             rows.append({"entity_id": e, "name": names.get(e, e), "value": round(t[1], 2), "year": t[0], "text": f"{t[1]:+.1f} °C"})
     if rows:
         compare.append({"id": "warming", "title": "Temperature against 1951-1980, latest year", "rows": rows})
     rows = []
-    for e in keys:
+    for e in side:
         t = latest("ghg_per_capita", e)
         if t:
             rows.append({"entity_id": e, "name": names.get(e, e), "value": round(t[1], 1), "year": t[0], "text": f"{t[1]:.1f} t"})
     if rows:
         compare.append({"id": "per_person", "title": "Emissions per person, t CO2e", "rows": rows})
     rows = []
-    for e in keys:
+    for e in side:
         pts = dict(pick(yearly, "ghg_total_gcp", e))
         if 2005 in pts and pts:
             y = max(pts)
@@ -631,7 +636,7 @@ def headlines(q: Q, keys: list[str]) -> dict:
     if rows:
         compare.append({"id": "since_2005", "title": "Emissions change since 2005", "rows": rows})
     rows = []
-    for e in keys:
+    for e in side:
         p = next((p for p in pledge.get(e, []) if p.get("year") == 2030), None)
         pts = dict(pick(yearly, "ghg_total_gcp", e))
         if p and pts and pts.get(p["base_year"]):
@@ -654,4 +659,4 @@ def headlines(q: Q, keys: list[str]) -> dict:
             same = sh["when"] == sw["when"]
             finding += (f"; {names.get(home, home)}'s {'warmest' if sh['rank'] == 1 else _ordinal(sh['rank']) + ' warmest'}"
                         + ("" if same else f" ({sh['when']})"))
-    return {"keys": keys, "home": home, "heads": heads, "records": records[:8], "compare": compare, "lines": lines, "finding": finding}
+    return {"keys": keys, "side": side, "home": home, "heads": heads, "records": records[:8], "compare": compare, "lines": lines, "finding": finding}

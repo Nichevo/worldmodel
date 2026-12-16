@@ -1497,7 +1497,7 @@ export type ClimateOverview = {
 };
 export type ClimateHead = { id: string; label: string; value: string; note: string; tone: string; tab: string; spark: number[] };
 export type ClimateHeadlines = {
-  keys: string[]; home: string; heads: ClimateHead[]; records: { level: "record" | "decade"; text: string; tab: string }[];
+  keys: string[]; side?: string[]; home: string; heads: ClimateHead[]; records: { level: "record" | "decade"; text: string; tab: string }[];
   compare: { id: string; title: string; note?: string; rows: { entity_id: string; name: string; value: number; year: number; text: string; note?: string }[] }[];
   lines: { id: string; name: string; points: [number, number][] }[]; finding: string;
 };
@@ -2357,7 +2357,7 @@ export const api = {
   airportYears: (codes: string[]) => get<AirportYears>(`/transport/airport?${codes.map((c) => `code=${encodeURIComponent(c)}`).join("&")}`),
   portNear: (lat: number, lon: number) => get<{ id: string; name: string | null; km: number } | null>("/transport/port-near", { lat, lon }),
   countryPorts: (entity: string) => get<CountryPorts>(`/transport/ports/${encodeURIComponent(entity)}`),
-  climateHeadlines: (keys: string) => get<ClimateHeadlines>(`/climate/headlines?keys=${encodeURIComponent(keys)}`),
+  climateHeadlines: (keys: string, more = "") => get<ClimateHeadlines>(`/climate/headlines?keys=${encodeURIComponent(keys)}${more ? `&with=${encodeURIComponent(more)}` : ""}`),
   climateCountry: (id: string) => get<ClimateCountry>(`/climate/country/${encodeURIComponent(id)}`),
   climateEnso: () => get<ClimateEnso>("/climate/enso"),
   climateStorms: () => get<ClimateStorms>("/climate/storms"),
