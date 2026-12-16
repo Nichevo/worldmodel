@@ -190,7 +190,9 @@ def test_endpoints(client):
                                              "due": (today + timedelta(days=5)).isoformat(), "entity": "AUS"})
     up = client.get("/api/v1/calls/coming").json()
     week = next(ln for ln in up["lanes"] if ln["key"] == "week")
-    assert [c["question"] for c in week["calls"]] == ["AU rate cut"] and week["calls"][0]["grade"]["key"] == "new"
+    # the sample warehouse has its own calls, some of which fall due this week depending on today's date
+    mine = [c for c in week["calls"] if c["question"] in ("AU rate cut", "NZ holds a snap election")]
+    assert [c["question"] for c in mine] == ["AU rate cut"] and mine[0]["grade"]["key"] == "new"
     back = client.get("/api/v1/calls/back?days=30").json()
     snap = next(c for c in back["calls"] if c["question"] == "NZ holds a snap election")
     assert snap["result"] == "wrong" and snap["why"] == ["Coalition talks failing"] and back["wrong"] >= 1
