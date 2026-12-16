@@ -755,7 +755,85 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
         w = weather_check(r["id"])
         rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED,
                      "weather": w, **judge_against_rain(sig, w)})
-    return {"regions": rows, "groups": list(GROUPS), "working": _STATE.get("working"), "attribution": ATTRIBUTION}
+    return {"regions": rows, "groups": list(GROUPS), "summary": world_summary(rows), "working": _STATE.get("working"), "attribution": ATTRIBUTION}
+
+
+SUMMARY_CROPS = ("wheat", "maize", "rice", "soybeans", "cotton", "veg_oils", "sugar", "dairy")
+DRY_PCT, WET_PCT = 60, 140
+
+
+def world_summary(rows: list[dict]) -> dict:
+    """The whole set of regions in a few lines: how many are browner or greener than usual, which ones,
+    how that splits by continent and by crop, how many had a dry or wet spell, and one world line (the
+    typical region's greenness against its own usual, every ten days)."""
+    from worldmodel_api import sathome  # it imports this module, so only here
+
+    names = {}
+    try:
+        from worldmodel_contract import sectors as sec
+
+        names = {c: (sec.sector(c) or {}).get("name", c.replace("_", " ")) for c in SUMMARY_CROPS}
+    except Exception:  # noqa: BLE001
+        names = {c: c.replace("_", " ") for c in SUMMARY_CROPS}
+
+    def kind(r: dict) -> str:
+        return r.get("verdict") or "waiting"
+
+    counts = {k: 0 for k in ("browner", "greener", "usual", "off_season", "waiting")}
+    for r in rows:
+        counts[kind(r)] = counts.get(kind(r), 0) + 1
+    judged = counts["browner"] + counts["greener"] + counts["usual"]
+    by_group = []
+    for g in GROUPS:
+        rs = [r for r in rows if r.get("group") == g]
+        if rs:
+            c = {k: sum(1 for r in rs if kind(r) == k) for k in counts}
+            by_group.append({"group": g, "n": len(rs), **c,
+                             "browner_names": [r["name"] for r in rs if kind(r) == "browner"],
+                             "greener_names": [r["name"] for r in rs if kind(r) == "greener"]})
+    by_crop = []
+    for crop in SUMMARY_CROPS:
+        rs = [r for r in rows if crop in sathome.REGION_SECTORS.get(r["id"], ())]
+        if rs:
+            by_crop.append({"crop": crop, "name": names.get(crop, crop), "n": len(rs), **{k: sum(1 for r in rs if kind(r) == k) for k in counts},
+                            "regions": [{"id": r["id"], "name": r["name"], "verdict": r.get("verdict")} for r in rs]})
+    rain = [r for r in rows if (r.get("weather") or {}).get("rain_pct") is not None]
+    dry = [r["name"] for r in rain if r["weather"]["rain_pct"] < DRY_PCT]
+    wet = [r["name"] for r in rain if r["weather"]["rain_pct"] > WET_PCT]
+    dry_brown = [r["name"] for r in rows if kind(r) == "browner" and r.get("check") == "agrees"]
+    # the world line: in each ten-day step, the middle of every region's (greenness - middle of its usual band)
+    def anomaly(rs: list[dict]) -> list[dict]:
+        steps: dict[str, list[float]] = {}
+        for r in rs:
+            for p in r.get("line") or []:
+                if p.get("ndvi") is not None and p.get("low") is not None and p.get("high") is not None:
+                    steps.setdefault(p["day"], []).append(p["ndvi"] - (p["low"] + p["high"]) / 2)
+        return [{"day": d, "diff": round(median(v), 3), "n": len(v), "below": sum(1 for x in v if x < 0)} for d, v in sorted(steps.items())]
+
+    line = anomaly(rows)
+    for g in by_group:
+        g["line"] = anomaly([r for r in rows if r.get("group") == g["group"]])
+    for c in by_crop:
+        ids = {x["id"] for x in c["regions"]}
+        c["line"] = anomaly([r for r in rows if r["id"] in ids])
+    words = []
+    if judged:
+        words.append(f"Of the {judged} regions with enough clear pictures, {counts['browner']} look browner than usual and {counts['greener']} greener; "
+                     f"the rest are usual for the date.")
+    if counts["off_season"]:
+        words.append(f"{counts['off_season']} {'is' if counts['off_season'] == 1 else 'are'} off season (fields bare as usual)"
+                     + (f", {counts['waiting']} still being read." if counts["waiting"] else "."))
+    elif counts["waiting"]:
+        words.append(f"{counts['waiting']} {'is' if counts['waiting'] == 1 else 'are'} still being read.")
+    if rain:
+        words.append(f"{len(dry)} of {len(rain)} had under {DRY_PCT}% of their usual rain in the last {RAIN_DAYS} days, {len(wet)} over {WET_PCT}%.")
+    if dry_brown:
+        words.append(f"Browner with a dry spell behind it (the surest sign of stress): {', '.join(dry_brown)}.")
+    hit = [c for c in by_crop if c["browner"] and c["browner"] >= max(2, c["n"] // 3)]
+    if hit:
+        words.append("Crops with several regions browner than usual: " + "; ".join(f"{c['name']} ({c['browner']} of {c['n']})" for c in hit) + ".")
+    return {"counts": counts, "judged": judged, "total": len(rows), "by_group": by_group, "by_crop": by_crop,
+            "dry": dry, "wet": wet, "rain_known": len(rain), "dry_brown": dry_brown, "line": line, "words": words}
 
 
 def detail(rid: str) -> dict:
