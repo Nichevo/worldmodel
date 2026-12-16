@@ -384,3 +384,20 @@ def test_rain_months_and_climate(home):
     regionwatch.climate_refresh("canterbury", get=lambda url, params=None: R(), today=date(2026, 6, 1))
     c = regionwatch.climate("canterbury")
     assert c and c["rows"][0]["year"] == 1950 and abs(c["per_decade"] - 0.2) < 0.01 and c["last10_diff"] > 1
+
+
+def test_world_summary():
+    line = [{"day": "2026-11-01", "ndvi": 0.4, "low": 0.5, "high": 0.7}]
+    rows = [
+        {"id": "canterbury", "name": "Canterbury", "group": "New Zealand", "verdict": "browner", "check": "agrees", "weather": {"rain_pct": 40}, "line": line},
+        {"id": "us_wheat_plains", "name": "Kansas", "group": "North America", "verdict": "browner", "check": "differs", "weather": {"rain_pct": 100}, "line": line},
+        {"id": "pampas", "name": "Pampas", "group": "Latin America", "verdict": "greener", "weather": {"rain_pct": 160}, "line": []},
+        {"id": "ukraine", "name": "Ukraine", "group": "Europe and the Black Sea", "verdict": None, "weather": None, "line": []},
+    ]
+    s = regionwatch.world_summary(rows)
+    assert s["counts"]["browner"] == 2 and s["counts"]["waiting"] == 1 and s["judged"] == 3
+    assert s["dry"] == ["Canterbury"] and s["wet"] == ["Pampas"] and s["dry_brown"] == ["Canterbury"]
+    wheat = next(c for c in s["by_crop"] if c["crop"] == "wheat")
+    assert wheat["browner"] == 2 and wheat["n"] == 4
+    assert s["line"][0]["diff"] == -0.2 and s["line"][0]["n"] == 2
+    assert any("Wheat" in w or "wheat" in w for w in s["words"])

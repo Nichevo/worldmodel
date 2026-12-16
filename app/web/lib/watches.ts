@@ -149,7 +149,13 @@ export type RegionSignal = { id: string; name: string; country: string; box: num
   check: "agrees" | "differs" | "unclear" | null; check_words: string | null; group?: string; grows?: string; irrigated?: boolean };
 export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;
   latest: { day: string; ndvi: number; usual: number | null } | null; clear: number };
-export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
+export type SummaryPoint = { day: string; diff: number; n: number; below: number };
+export type SummaryCounts = { browner: number; greener: number; usual: number; off_season: number; waiting: number };
+export type RegionSummary = { counts: SummaryCounts; judged: number; total: number; dry: string[]; wet: string[]; rain_known: number; dry_brown: string[];
+  line: SummaryPoint[]; words: string[];
+  by_group: (SummaryCounts & { group: string; n: number; browner_names: string[]; greener_names: string[]; line: SummaryPoint[] })[];
+  by_crop: (SummaryCounts & { crop: string; name: string; n: number; regions: { id: string; name: string; verdict: string | null }[]; line: SummaryPoint[] })[] };
+export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; summary?: RegionSummary; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
 export type RegionSwap = { name: string; lon: number; lat: number; was?: string; now: string | null; day: string };
 export type RegionMonth = { month: string; rain_mm: number | null; usual_mm: number | null; soil: number | null; soil_low: number | null; soil_mid: number | null; soil_high: number | null };
 export type RegionClimate = { rows: { year: number; temp_diff: number; rain_mm: number | null }[]; base: number[]; base_temp: number; per_decade: number | null;

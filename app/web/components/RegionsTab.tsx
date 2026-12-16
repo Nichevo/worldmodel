@@ -16,7 +16,7 @@ import { farmCaption, farmLegend, farmTiles, type FarmOptions } from "@/lib/farm
 import { useSettings } from "@/lib/settings";
 import { api, type PriceSeries } from "@/lib/api";
 import {
-  CONF_LABEL, confClass, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, regionDetail, regionList, type RegionSignal, runRegions,
+  CONF_LABEL, confClass, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, regionDetail, regionList, type RegionSignal, type RegionSummary, runRegions,
   setWatchRule, watchRules, type WatchRule,
 } from "@/lib/watches";
 
@@ -156,6 +156,75 @@ function Alongside({ d }: { d: Detail }) {
           .map((x, i) => <span key={x.id}>{i ? ", " : ""}<Link href={x.href}>{x.name}</Link></span>)} (no world price kept; the links open production and trade).</p></div>}
       </div>
       <p className="caption">Weather and climate: Open-Meteo historical weather (ERA5, Copernicus Climate Change Service). Prices: World Bank Commodity Price Data (Pink Sheet), where kept.</p>
+    </div>);
+}
+
+// The whole set of regions at once: a few plain sentences, the counts, the typical region's greenness
+// against its usual over the last year (world, by continent or by crop), and tables by continent and crop.
+const LINE_COLOURS = ["#1c7ed6", "#e8590c", "#2b8a3e", "#ae3ec9", "#f08c00", "#0c8599", "#c2255c", "#5c940d"];
+function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) => void }) {
+  const [by, setBy] = useState<"world" | "group" | "crop">("world");
+  const option = useMemo(() => (): echarts.EChartsOption => {
+    const lines = by === "world" ? [{ name: "All regions", line: sm.line }]
+      : by === "group" ? sm.by_group.map((g) => ({ name: g.group, line: g.line })) : sm.by_crop.map((c) => ({ name: c.name, line: c.line }));
+    return {
+      grid: { left: 46, right: 10, top: by === "world" ? 10 : 46, bottom: 24 },
+      legend: by === "world" ? undefined : { top: 0, type: "scroll", textStyle: { fontSize: 10 } },
+      tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(2)}` : "–") },
+      xAxis: { type: "time", axisLabel: { fontSize: 10, formatter: "{MMM}" } },
+      yAxis: { type: "value", axisLabel: { fontSize: 10, formatter: (v: number) => (v > 0 ? `+${v}` : `${v}`) }, name: "greener ↑  browner ↓", nameTextStyle: { fontSize: 10 } },
+      series: lines.map((l, i) => {
+        const colour = by === "world" ? "#52514e" : LINE_COLOURS[i % LINE_COLOURS.length];
+        return { name: l.name, type: "line" as const, showSymbol: false, connectNulls: true, color: colour,
+          lineStyle: { width: by === "world" ? 2.5 : 1.6, color: colour },
+          areaStyle: by === "world" ? { color: "#868e96", opacity: 0.15 } : undefined,
+          markLine: i === 0 ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#adb5bd", type: "dashed" as const }, data: [{ yAxis: 0 }] } : undefined,
+          data: l.line.map((p) => [p.day, p.diff]) };
+      }),
+    };
+  }, [by, sm]);
+  const c = sm.counts;
+  const tiles: [string, number, string][] = [["Browner than usual", c.browner, VERDICT_COLOUR.browner], ["Greener than usual", c.greener, VERDICT_COLOUR.greener],
+    ["Usual for the date", c.usual, VERDICT_COLOUR.usual], ["Off season", c.off_season, VERDICT_COLOUR.off_season], ["Still being read", c.waiting, "#adb5bd"]];
+  const cell = (n: number, colour: string) => <td className="num" style={{ color: n ? colour : undefined, fontWeight: n ? 600 : undefined }}>{n || "–"}</td>;
+  return (
+    <div className="card">
+      <h3>The world&apos;s farmland now <span className="muted small">{sm.total} regions</span></h3>
+      {sm.words.map((w, i) => <p key={i} className="small" style={{ margin: "2px 0" }}>{w}</p>)}
+      <div className="chips-row" style={{ margin: "8px 0", gap: 8 }}>
+        {tiles.map(([label, n, colour]) => (
+          <div key={label} style={{ border: "1px solid var(--line, #e5e3dc)", borderRadius: 8, padding: "4px 10px", minWidth: 110 }}>
+            <div style={{ fontSize: 22, fontWeight: 700, color: n ? colour : "#adb5bd" }}>{n}</div><div className="small muted">{label}</div></div>))}
+      </div>
+      <div className="chips-row small">
+        <b>Over the last year</b>
+        <div className="seg small" role="group" aria-label="Lines by">
+          {([["world", "All regions"], ["group", "By continent"], ["crop", "By crop"]] as const).map(([v, l]) =>
+            <button key={v} className={by === v ? "on" : ""} aria-pressed={by === v} onClick={() => setBy(v)}>{l}</button>)}
+        </div>
+      </div>
+      {sm.line.length ? <EChart option={option} height={by === "world" ? 200 : 260} label="Typical region's greenness against its usual, over the last year" />
+        : <p className="small muted">The line appears once regions have clear pictures.</p>}
+      <p className="caption">Each line: the typical (middle) region&apos;s greenness minus the middle of its own usual range for that date, every ten days. Above 0: greener than usual;
+        below: browner. Each region counts once whatever its size, and a crop line takes every region that grows it, so a region growing wheat and maize is in both.</p>
+      <div>
+        <div className="scroll"><table className="summary-table small">
+          <thead><tr><th>Continent</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th><th className="num">Off season</th><th className="num">Being read</th></tr></thead>
+          <tbody>{sm.by_group.map((g) => (
+            <tr key={g.group} title={[g.browner_names.length ? `Browner: ${g.browner_names.join(", ")}` : "", g.greener_names.length ? `Greener: ${g.greener_names.join(", ")}` : ""].filter(Boolean).join(" · ")}>
+              <td>{g.group}</td><td className="num">{g.n}</td>{cell(g.browner, VERDICT_COLOUR.browner)}{cell(g.greener, VERDICT_COLOUR.greener)}
+              {cell(g.usual, VERDICT_COLOUR.usual)}{cell(g.off_season, VERDICT_COLOUR.off_season)}{cell(g.waiting, "#868e96")}</tr>))}</tbody>
+        </table></div>
+        <div className="scroll" style={{ marginTop: 10 }}><table className="summary-table small">
+          <thead><tr><th>Crop</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th><th>Browner or greener</th></tr></thead>
+          <tbody>{sm.by_crop.map((cr) => (
+            <tr key={cr.crop}>
+              <td><Link href={`/sectors/${cr.crop}`}>{cr.name}</Link></td><td className="num">{cr.n}</td>{cell(cr.browner, VERDICT_COLOUR.browner)}{cell(cr.greener, VERDICT_COLOUR.greener)}
+              {cell(cr.usual, VERDICT_COLOUR.usual)}
+              <td>{cr.regions.filter((r) => r.verdict === "browner" || r.verdict === "greener").map((r, i) => <span key={r.id}>{i ? ", " : ""}
+                <button className="link" style={{ color: VERDICT_COLOUR[r.verdict ?? ""] }} onClick={() => onOpen(r.id)}>{r.name}</button></span>)}</td></tr>))}</tbody>
+        </table></div>
+      </div>
     </div>);
 }
 
@@ -308,6 +377,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   return (
     <>
       <WhatThisShows count={regions.length} />
+      {list?.summary && regions.length > 0 && <WorldSummary sm={list.summary} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
       {regions.length > 0 && <RegionsMap regions={regions} open={open} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
       <div className="card">
         {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
@@ -317,11 +387,6 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
           {busy && <span className="muted">{busy}</span>}
         </div>
         {err && <p className="small error">{err}</p>}
-        {regions.length > 0 && (
-          <p className="small"><b>Now:</b> {judged.length} of {regions.length} regions have enough clear pictures to judge.
-            {names("browner").length ? <> <span style={{ color: VERDICT_COLOUR.browner }}>Browner than usual: {names("browner").join(", ")}.</span></> : " None browner than usual."}
-            {names("greener").length ? <> <span style={{ color: VERDICT_COLOUR.greener }}>Greener than usual: {names("greener").join(", ")}.</span></> : " None greener than usual."}
-            {names("off_season").length ? ` Off season: ${names("off_season").length}.` : ""}</p>)}
         {[...groups, ...(others.length ? ["Elsewhere"] : [])].map((g) => {
           const rs = g === "Elsewhere" ? others : inGroup(g);
           return rs.length ? <div key={g}><h3>{g === "New Zealand" ? "New Zealand farming regions" : g}</h3><div className="region-grid">{rs.map(tile)}</div></div> : null;
