@@ -22,6 +22,8 @@ export const PLACE_TABLES: [id: string, label: string][] = [
   ["heritage_sites", "Heritage sites"], ["volcanoes", "Volcanoes"], ["major_cities", "Big cities"],
   ["big_mines", "Mines"], ["mines", "Mine grounds (satellite outlines)"], ["big_fields", "Oil and gas fields"], ["refineries", "Oil refineries"],
   ["gas_flares", "Gas flares"], ["steel_plants", "Steel plants"], ["cement_plants", "Cement plants"], ["datacentres", "Data centres"],
+  ["chokepoints", "Shipping chokepoints"], ["cable_landings", "Cable landing points"], ["earthquakes", "Earthquakes"],
+  ["tide_gauges", "Tide gauges"], ["conflict_events", "Fighting and unrest (12 months)"],
 ];
 export const PLACE_TABLE_IDS = PLACE_TABLES.map(([id]) => id);
 // Layers whose kinds have their own colours (and words) on the map: the chips and rows show them.

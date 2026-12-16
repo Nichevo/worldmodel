@@ -40,3 +40,14 @@ def test_starters_named_once_and_grouped():
     known = set(re.findall(r'\{ id: "([a-z]+)", label:', text))
     for g in groups:
         assert set(re.findall(r'"([a-z]+)"', g)) <= known
+
+
+def test_every_group_has_twelve():
+    text = STARTERS.read_text(encoding="utf-8")
+    known = re.findall(r'\{ id: "([a-z]+)", label:', text)
+    counts = {g: 0 for g in known}
+    for g in re.findall(r'^  make\("[^"]+", \[([^\]]+)\]', text, re.M):
+        for x in re.findall(r'"([a-z]+)"', g):
+            counts[x] += 1
+    thin = {g: n for g, n in counts.items() if n < 12}
+    assert not thin, f"starter groups with fewer than 12 layouts: {thin}"
