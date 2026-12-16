@@ -16,6 +16,7 @@ from worldmodel_contract import relations as relterms
 from worldmodel_contract import sectors as sector_defs
 from worldmodel_api import climate, crises, heritage, look, markets, nature, osint, people, port_goods, ports, relationships, sectors, transport, userdata
 from worldmodel_api import regions as region_tools
+from worldmodel_api import religion_links
 from worldmodel_api.core import _build_id, _has_cities, _has_table, api, rows, split
 from worldmodel_api.routes.indicators import _indicator_rows
 from worldmodel_api.routes.disease import events
@@ -66,6 +67,16 @@ def relationships_pair(x: str, y: str):
             "points": [[p["entity_id"], p["y"], round(p["dx"], 4), round(p["dy"], 4)] for p in pts
                        if p["dx"] is not None and p["dy"] is not None],
             "names": names}
+
+
+@api.get("/relationships/fair")
+def relationships_fair(x: str, y: str, account: str | None = None, lo: int = Query(1990, ge=1900, le=2100),
+                       hi: int = Query(2023, ge=1900, le=2100)):
+    """Two figures compared across countries (each country's average over lo-hi), plain and with
+    income, temperature, region or other factors in `account` held level, and within countries
+    over time: the same ladder as the Religion page's Links tab, for any pair."""
+    return religion_links.page(rows, _rel_known(x, "figure"), _rel_known(y, "figure"), _rel_factors(account),
+                               min(lo, hi), max(lo, hi))
 
 
 @api.get("/relationships/events")
@@ -1653,6 +1664,72 @@ def religion_page(year: int | None = None, group: str = "christian", since: int 
     if group not in people.GROUP_IDS:
         raise HTTPException(422, f"group must be one of {', '.join(people.GROUP_IDS)}")
     return people.religion(rows, year, group, since)
+
+
+def _rel_factors(account: str | None) -> list[str]:
+    if account is None:
+        return list(religion_links.DEFAULT_FACTORS)
+    got = [f for f in (a.strip() for a in account.split(",")) if f]
+    bad = [f for f in got if f not in religion_links.FACTORS]
+    if bad:
+        raise HTTPException(422, f"account must be among {', '.join(religion_links.FACTORS)}")
+    return list(dict.fromkeys(got))
+
+
+def _rel_known(i: str, what: str) -> str:
+    from worldmodel_api.core import indicator_known
+
+    if i in religion_links.MEASURES or i in religion_links.OUTCOMES or indicator_known(i):
+        return i
+    raise HTTPException(404, f"no {what} {i}")
+
+
+@api.get("/religion/links/meta")
+def religion_links_meta():
+    """What the Links tab offers: religion measures, quick outcomes, factors to take into account, regions."""
+    return religion_links.meta()
+
+
+@api.get("/religion/links")
+def religion_links_page(measure: str = "rel:muslim", outcome: str = "fighting_deaths_100k",
+                        account: str | None = None, lo: int = Query(1990, ge=1900, le=2100),
+                        hi: int = Query(2023, ge=1900, le=2100)):
+    """One religion measure against one outcome, country by country (averages over lo-hi): the link
+    plain, with each factor in `account` (comma list; default income, temp, region) held level and with
+    all of them, and within countries over time; what each factor explains; the dots plain and left
+    over; countries alike on the factors but far apart on the measure. Standardised slopes with 90%
+    ranges from re-sampling countries."""
+    return religion_links.page(rows, _rel_known(measure, "measure"), _rel_known(outcome, "outcome"),
+                               _rel_factors(account), min(lo, hi), max(lo, hi))
+
+
+@api.get("/religion/links/grid")
+def religion_links_grid(account: str | None = None, lo: int = Query(1990, ge=1900, le=2100),
+                        hi: int = Query(2023, ge=1900, le=2100)):
+    """Every religion measure against every outcome in the short list: plain and after the factors."""
+    return religion_links.grid(rows, _rel_factors(account), min(lo, hi), max(lo, hi))
+
+
+@api.get("/religion/links/splits")
+def religion_links_splits(measure: str = "rel:muslim", account: str | None = None,
+                          lo: int = Query(1990, ge=1900, le=2100), hi: int = Query(2023, ge=1900, le=2100)):
+    """For one measure, how much of the difference between countries in each short-list outcome
+    religion, each factor, the factors together and nothing explain."""
+    return religion_links.splits(rows, _rel_known(measure, "measure"), _rel_factors(account), min(lo, hi), max(lo, hi))
+
+
+@api.get("/religion/conflicts")
+def religion_conflicts():
+    """Armed conflicts each year 1975-2015 and how many were over religious claims or between sides
+    of different religions (RELAC), plus UCDP conflict ids with religious claims."""
+    return {"years": religion_links.share_by_year(rows), "claims": religion_links.religious_claims(rows)}
+
+
+@api.get("/entities/{entity_id}/religion-fighting")
+def entity_religion_fighting(entity_id: str):
+    """A country's years of armed conflict, the ones over religious claims, its religious mix over
+    time and Pew's restrictions and hostilities scores."""
+    return religion_links.religion_fighting(rows, entity_id)
 
 
 @api.get("/entities/{entity_id}/religion")

@@ -4,6 +4,7 @@ import CardAsk from "@/components/CardAsk";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import EChart from "@/components/EChart";
+import ReligionFightingStrip from "@/components/religion/ReligionFightingStrip";
 import { api, type EntityReligion } from "@/lib/api";
 import { useSavePicture } from "@/lib/cards";
 import { cardLinesOption } from "@/lib/charts";
@@ -41,6 +42,7 @@ export default function ReligionCard({ entity, name }: { entity: string; name: s
         </div>
       )}
       <EChart option={option} height={260} label={title} onReady={onReady} />
+      <ReligionFightingStrip entity={entity} />
       {src.id === "cia_factbook" && last?.text && <p className="small"><span className="muted">{last.edition} edition:</span> {last.text}</p>}
       <p className="caption">{note} Sources count religion differently (censuses ask, surveys sample, models estimate), so switch between them rather than comparing across. <Link href="/religion">Religion around the world</Link></p>
     </div>

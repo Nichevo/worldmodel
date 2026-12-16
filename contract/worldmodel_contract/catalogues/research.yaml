@@ -311,6 +311,79 @@ studies:
     finding: The list of coup attempts the app uses; a recent coup is the best sign of another.
     covers: The world, 1950 onwards
     updated: 2026-12-12
+  montalvo2005:
+    who: Montalvo, J. G. and Reynal-Querol, M.
+    year: 2005
+    title: Ethnic polarization, potential conflict, and civil wars
+    where: American Economic Review 95 (3), 796-816
+    kind: paper
+    url: https://doi.org/10.1257/0002828054201468
+    doi: 10.1257/0002828054201468
+    free: false
+    finding: Countries split into a few large ethnic or religious groups had more civil war; countries with many small groups did not, so how groups are split matters more than how many there are.
+    covers: 138 countries, 1960-1999
+    caveat: Polarisation and the plain mix measure lead to different answers, so the measure chosen matters.
+    updated: 2026-12-16
+  toft2007:
+    who: Toft, M. D.
+    year: 2007
+    title: "Getting religion? The puzzling case of Islam and civil war"
+    where: International Security 31 (4), 97-131
+    kind: paper
+    url: https://doi.org/10.1162/isec.2007.31.4.97
+    doi: 10.1162/isec.2007.31.4.97
+    free: false
+    finding: Civil wars where religion was central became a larger share of all civil wars after 1940, and they tended to last longer and kill more people.
+    covers: Civil wars 1940-2000
+    caveat: Which wars count as religious is a judgement; later datasets code it differently.
+    updated: 2026-12-16
+  svensson2007:
+    who: Svensson, I.
+    year: 2007
+    title: "Fighting with faith: religion and conflict resolution in civil wars"
+    where: Journal of Conflict Resolution 51 (6), 930-949
+    kind: paper
+    url: https://doi.org/10.1177/0022002707306812
+    doi: 10.1177/0022002707306812
+    free: false
+    finding: Armed conflicts fought over religious claims were less likely to end in a negotiated settlement than other conflicts; sides merely belonging to different religions made little difference.
+    covers: Civil wars 1989-2003
+    updated: 2026-12-16
+  svensson2018:
+    who: Svensson, I. and Nilsson, D.
+    year: 2018
+    title: "Disputes over the divine: introducing the Religion and Armed Conflict (RELAC) data, 1975 to 2015"
+    where: Journal of Conflict Resolution 62 (5), 1127-1148
+    kind: dataset
+    url: https://doi.org/10.1177/0022002717737057
+    doi: 10.1177/0022002717737057
+    free: false
+    finding: The share of armed conflicts fought over religious claims grew from the 1970s to 2015, almost all of the growth from Islamist claims, while conflicts between sides of different religions did not grow the same way.
+    covers: UCDP armed conflicts, 1975-2015
+    updated: 2026-12-16
+  basedau2016:
+    who: Basedau, M., Pfeiffer, B. and Vüllers, J.
+    year: 2016
+    title: "Bad religion? Religion, collective action, and the onset of armed conflict in developing countries"
+    where: Journal of Conflict Resolution 60 (2), 226-255
+    kind: paper
+    url: https://doi.org/10.1177/0022002714541853
+    doi: 10.1177/0022002714541853
+    free: false
+    finding: The religious make-up of a country on its own did little to explain when armed conflict started; religious lines that ran along ethnic lines and calls for religious rule did more.
+    covers: 130 developing countries, 1990-2010
+    updated: 2026-12-16
+  pew2024restrictions:
+    who: Pew Research Center
+    year: 2024
+    title: Government restrictions on religion stayed at peak levels globally in 2022
+    where: Pew Research Center
+    kind: report
+    url: https://www.pewresearch.org/religion/2024/12/18/government-restrictions-on-religion-stayed-at-peak-levels-globally-in-2022/
+    free: true
+    finding: Government restrictions on religion stayed at their highest level since the counting began in 2007, while social hostilities over religion eased a little.
+    covers: 198 countries and territories, 2007-2022
+    updated: 2026-12-16
   fearon2003:
     who: Fearon, J. D. and Laitin, D. D.
     year: 2003
@@ -1627,6 +1700,34 @@ studies:
     updated: 2026-12-12
 
 claims:
+  page.religion.links:
+    claim: Across countries, religion often lines up with fighting, democracy or fertility, but much of that link travels with income, region and history rather than religion itself.
+    facts:
+      - Poorer and hotter countries, and some regions, have more fighting whatever their religion.
+      - How a country's groups are split (a few large ones against each other) matters more than how many there are.
+      - Religion matters more where it runs along the same lines as ethnic groups or politics.
+    studies:
+      - {id: fearon2003, says: supports, note: Mix of peoples no help once poverty and weak states are counted}
+      - {id: montalvo2005, says: mixed, note: Polarisation, not mix, goes with civil war}
+      - {id: basedau2016, says: supports, note: Demography alone did little; overlap with ethnic lines did more}
+  page.religion.conflicts:
+    claim: A growing share of armed conflicts since the 1970s has been fought over religious claims, and such conflicts are harder to end with a deal.
+    facts:
+      - RELAC marks each UCDP armed conflict 1975-2015 for religious claims and for sides of different religions.
+      - Almost all of the growth came from Islamist claims.
+      - Conflicts over religious claims were less often settled by negotiation.
+    studies:
+      - {id: svensson2018, says: supports}
+      - {id: toft2007, says: supports, note: Religious civil wars last longer and kill more}
+      - {id: svensson2007, says: supports, note: Fewer negotiated settlements}
+  page.religion.restrictions:
+    claim: Pew scores every country each year for government restrictions on religion and for social hostilities over religion, 0 to 10.
+    facts:
+      - Government restrictions cover laws, bans, registration rules and harassment by officials.
+      - Social hostilities cover acts by private people and groups, from harassment to mob and sectarian violence.
+      - Restrictions were at their highest level of the series in 2022.
+    studies:
+      - {id: pew2024restrictions, says: supports}
   pressure.drought:
     claim: Drought adds to the risk of fighting where many people farm and some groups are shut out of power, and adds little elsewhere.
     facts:

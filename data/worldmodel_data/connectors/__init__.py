@@ -14,6 +14,7 @@ from worldmodel_data.connectors.sea_ice_map import NSIDCIceEdges
 from worldmodel_data.connectors.conflict_events import ACLED, UCDPGED, UCDPCandidate
 from worldmodel_data.connectors.wars import DeepState, KielUkraine, Oryx, UAClaimedLosses
 from worldmodel_data.connectors.outages import IODA, CloudflareRadar, KeepItOn
+from worldmodel_data.connectors.religion_conflict import RELAC, PewRestrictions
 from worldmodel_data.connectors.sanctions_now import OpenSanctions
 from worldmodel_data.connectors.military import GlobalFirepower, SIPRIArms
 from worldmodel_data.connectors.crops import USDANASS
@@ -100,7 +101,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     BACI, USGSMinerals, WorldMiningData, WorldSteel, FAOSTAT, PinkSheet, FAOFoodPrices, ANZCommodityPrices, IEAEV,
     OWIDCO2, OWIDClimate, NOAAGML, GISTEMP, NOAAEnso, IBTrACS, GDACS, CCKP, CCKPNormals, NetZeroTracker, CarbonPricing, NIWA7Station, MfEGHG, OoklaSpeedtest,
     ECBRates, FedH10, FredMarkets, GIEStorage, EIAStocks, JODI, StatsNZ,
-    CLDRLanguages, Glottolog, COWReligion, PewReligion, CrisisHistory, IEAData,
+    CLDRLanguages, Glottolog, COWReligion, PewReligion, RELAC, PewRestrictions, CrisisHistory, IEAData,
     Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards, WikidataHeritage, OSMHistoricSites, SeshatMilitary,
     KoppenBeck, BerkeleyEarth, PSMSL, UNSDG, NDGAIN, GRIIS, IUCNRedList, EPPOPests, WAHISOutbreaks, WDPA, NatureCurated,
     PortWatch, PortWeather, NYFedGSCPI, UNCTADPortCalls, StatsNZPortTrade, EurostatPortGoods, DfTPortFreight, CensusPortTrade,

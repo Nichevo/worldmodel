@@ -3135,3 +3135,7 @@ tr.on td { background: var(--surface-2, #8881); }
 }
 /* Settings keeps its side list and a readable column on wide pages. */
 @media (min-width: 1400px) { html:is([data-width="wide"], [data-width="whole"]) .settings { max-width: 1500px; margin-inline: auto; } }
+
+/* Religion > Links: factor chips that switch on and off */
+button.chip { cursor: pointer; background: var(--surface); color: var(--ink-2); }
+button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 600; border-color: var(--ink-2); }

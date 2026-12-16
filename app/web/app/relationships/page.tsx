@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import FairCompare from "@/components/FairCompare";
 import Help from "@/components/Help";
 import { api, type BuiltFilter, type EventLink, type RelationDetail, type RelationLabel, type RelationList, type RelationPair, type RelationScan } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -265,6 +266,7 @@ function PairDetail({ x, y, close }: { x: string; y: string; close: () => void }
           </table>
         </details>
       )}
+      <FairCompare x={p.x} y={p.y} />
       <div className="chips-row small">
         <Link href={`/indicator/${p.x}`}>{p.x_name} →</Link>
         <Link href={`/indicator/${p.y}`}>{p.y_name} →</Link>

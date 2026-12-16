@@ -7,14 +7,19 @@ import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import WorldMap, { type Scale } from "@/components/WorldMap";
 import ReligionCountry from "@/components/ReligionTop";
+import ReligionLinks, { type LinksState } from "@/components/religion/ReligionLinks";
 import { api, type Religion } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
 import { cardLinesOption } from "@/lib/charts";
 import { people, relColor, religionLines, SOURCE_NOTE } from "@/lib/people";
 
 // Religion around the world: each religion's share of the world over time (one source at a
-// time), and a map of the largest religion, any one religion's share, or its change.
+// time), and a map of the largest religion, any one religion's share, or its change. The Links tab
+// compares a religion measure with fighting, democracy and more, before and after income,
+// temperature and region are taken into account (components/religion/ReligionLinks.tsx).
 type Mode = "largest" | "share" | "change";
+type Tab = "map" | "links";
+const DEFAULT_ACCOUNT = ["income", "temp", "region"];
 
 function ReligionPage() {
   const router = useRouter();
@@ -27,26 +32,50 @@ function ReligionPage() {
   const [group, setGroup] = useState(params.get("group") || "none");
   const [year, setYear] = useState<number | undefined>(params.get("year") ? +params.get("year")! : undefined);
   const [since, setSince] = useState<number | undefined>(params.get("since") ? +params.get("since")! : undefined);
+  const [tab, setTab] = useState<Tab>(params.get("tab") === "links" ? "links" : "map");
+  const [links, setLinks] = useState<LinksState>({
+    measure: params.get("measure") || "rel:muslim", outcome: params.get("outcome") || "fighting_deaths_100k",
+    account: params.has("account") ? (params.get("account") ?? "").split(",").filter(Boolean) : DEFAULT_ACCOUNT,
+    lo: params.get("lo") ? +params.get("lo")! : 1990, hi: params.get("hi") ? +params.get("hi")! : 2023 });
   useEffect(() => {
+    if (tab !== "map") return;
     let live = true;
     api.religion(year, group, mode === "change" ? since ?? 1990 : undefined)
       .then((x) => { if (live) { setD(x); setError(null); } }).catch((e) => live && setError(String(e.message || e)));
     return () => { live = false; };
-  }, [year, group, since, mode]);
+  }, [year, group, since, mode, tab]);
   useEffect(() => {
-    const q = new URLSearchParams({ mode, group, ...(year ? { year: String(year) } : {}), ...(since ? { since: String(since) } : {}) });
+    const q = tab === "links"
+      ? new URLSearchParams({ tab, measure: links.measure, outcome: links.outcome, account: links.account.join(","), lo: String(links.lo), hi: String(links.hi) })
+      : new URLSearchParams({ mode, group, ...(year ? { year: String(year) } : {}), ...(since ? { since: String(since) } : {}) });
     router.replace(`/religion?${q}`, { scroll: false });
-  }, [mode, group, year, since]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, group, year, since, tab, links]); // eslint-disable-line react-hooks/exhaustive-deps
   const source = d?.sources.find((s) => s.id === src) ?? d?.sources[0];
   const lines = useMemo(() => (d && source ? religionLines(d.world[source.id] ?? [], d.groups) : []), [d, source]);
   const option = useCallback(() => cardLinesOption(lines, { unit: "%", decimals: 1, stack: true, max: 100 }), [lines]);
-  if (error) return <p className="error">{error}</p>;
-  if (!d) return <p className="muted">Loading…</p>;
+  const tabs = (
+    <>
+      <div className="title-row">
+        <h1>Religion</h1>
+        <span className="muted small">{tab === "map" ? "Each religion's share of the world over time, and by country"
+          : "Religion against fighting, democracy and more, before and after other things are taken into account"}</span>
+      </div>
+      <div className="seg" role="tablist" aria-label="Religion views" style={{ width: "max-content", maxWidth: "100%" }}>
+        {([["map", "Map and shares"], ["links", "Links"]] as [Tab, string][]).map(([t, label]) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{label}</button>))}
+      </div>
+    </>
+  );
+  if (tab === "links") {
+    return <div className="grid">{tabs}<ReligionLinks state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))} /></div>;
+  }
+  if (error) return <div className="grid">{tabs}<p className="error">{error}</p></div>;
+  if (!d) return <div className="grid">{tabs}<p className="muted">Loading…</p></div>;
   const names = Object.fromEntries(d.groups.map((g) => [g.id, g.name]));
   if (!d.sources.length) {
     return (
-      <div>
-        <h1>Religion</h1>
+      <div className="grid">
+        {tabs}
         <p>No religion figures loaded yet. Run <code>.\refresh.bat</code> for the Correlates of War data, and save Pew&apos;s table of
           religious composition by country into <code>var\manual\pew_religion</code> (Data status has the link). Each country page
           still shows what the CIA Factbook says in each edition.</p>
@@ -63,10 +92,7 @@ function ReligionPage() {
   const sorted = [...rows].sort((a, b) => mode === "change" ? (b.change ?? -1e9) - (a.change ?? -1e9) : b.share - a.share);
   return (
     <div className="grid">
-      <div className="title-row">
-        <h1>Religion</h1>
-        <span className="muted small">Each religion&apos;s share of the world over time, and by country</span>
-      </div>
+      {tabs}
       <ReligionCountry world={d.world} groups={d.groups} />
       <div className="card">
         <div className="card-head">
@@ -123,7 +149,8 @@ function ReligionPage() {
             ))}
           </tbody>
         </table>
-        <p className="caption">Moving together is not cause and effect: the relationship scan can test religion against fertility, income and schooling.</p>
+        <p className="caption">Moving together is not cause and effect: the <button className="link" onClick={() => setTab("links")}>Links tab</button> compares religion
+          with fighting, democracy and more after income, temperature and region are taken into account.</p>
       </div>
     </div>
   );
