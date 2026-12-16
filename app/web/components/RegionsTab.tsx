@@ -212,31 +212,91 @@ function Alongside({ d, outlook }: { d: Detail; outlook: PriceOutlook | null }) 
     </div>);
 }
 
+// Lines of greenness against usual: monthly averages, and a line filled green above 0 and brown below.
+const monthKeys = (line: { day: string }[]) => [...new Set(line.map((p) => p.day.slice(0, 7)))].sort().slice(-12);
+const monthName = (k: string) => new Date(`${k}-15`).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+function byMonth(line: { day: string; diff: number; n: number }[]) {
+  const acc = new Map<string, { sum: number; k: number; n: number }>();
+  for (const p of line) {
+    const a = acc.get(p.day.slice(0, 7)) ?? { sum: 0, k: 0, n: 0 };
+    a.sum += p.diff; a.k += 1; a.n = Math.max(a.n, p.n);
+    acc.set(p.day.slice(0, 7), a);
+  }
+  return new Map([...acc].map(([m, a]) => [m, { diff: a.sum / a.k, n: a.n }]));
+}
+function signedLine(line: { day: string; diff: number }[], yMax?: number, compact = false): echarts.EChartsOption {
+  return {
+    grid: compact ? { left: 34, right: 6, top: 4, bottom: 18 } : { left: 46, right: 10, top: 10, bottom: 24 },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(2)}` : "–") },
+    xAxis: { type: "time", axisLabel: { fontSize: compact ? 9 : 10, formatter: "{MMM}" }, splitNumber: compact ? 4 : undefined },
+    yAxis: { type: "value", min: yMax ? -yMax : undefined, max: yMax, splitNumber: compact ? 2 : undefined,
+      axisLabel: { fontSize: compact ? 9 : 10, formatter: (v: number) => (v > 0 ? `+${v}` : `${v}`) },
+      name: compact ? undefined : "greener ↑  browner ↓", nameTextStyle: { fontSize: 10 } },
+    series: [
+      { name: "Greener", type: "line", showSymbol: false, connectNulls: true, color: VERDICT_COLOUR.greener, lineStyle: { width: 0 }, tooltip: { show: false },
+        areaStyle: { color: VERDICT_COLOUR.greener, opacity: 0.3 }, data: line.map((p) => [p.day, Math.max(0, p.diff)]) },
+      { name: "Browner", type: "line", showSymbol: false, connectNulls: true, color: VERDICT_COLOUR.browner, lineStyle: { width: 0 }, tooltip: { show: false },
+        areaStyle: { color: VERDICT_COLOUR.browner, opacity: 0.3 }, data: line.map((p) => [p.day, Math.min(0, p.diff)]) },
+      { name: "Against usual", type: "line", showSymbol: false, connectNulls: true, color: "#495057", lineStyle: { width: compact ? 1.2 : 1.8, color: "#495057" },
+        markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#868e96", type: "solid" as const, width: 1 }, data: [{ yAxis: 0 }] },
+        data: line.map((p) => [p.day, p.diff]) },
+    ],
+  };
+}
+// One small chart per continent or crop, all on the same scale.
+function SmallCharts({ rows }: { rows: { name: string; line: { day: string; diff: number; n: number }[] }[] }) {
+  const most = Math.max(0.05, ...rows.flatMap((r) => r.line.map((p) => Math.abs(p.diff))));
+  const yMax = Math.ceil(most * 20) / 20;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: "4px 14px" }}>
+      {rows.map((r) => {
+        const last = r.line[r.line.length - 1];
+        return <div key={r.name}>
+          <div className="small"><b>{r.name}</b> {last ? <span className="muted">now {last.diff > 0 ? "+" : ""}{last.diff.toFixed(2)}, {last.n} region{last.n === 1 ? "" : "s"}</span>
+            : <span className="muted">no clear pictures yet</span>}</div>
+          {r.line.length ? <EChart option={() => signedLine(r.line, yMax, true)} height={100} label={`${r.name}: greenness against usual`} /> : <div style={{ height: 100 }} />}
+        </div>;
+      })}
+    </div>);
+}
+
 // The whole set of regions at once: a few plain sentences, the counts, the typical region's greenness
 // against its usual over the last year (world, by continent or by crop), and tables by continent and crop.
-const LINE_COLOURS = ["#1c7ed6", "#e8590c", "#2b8a3e", "#ae3ec9", "#f08c00", "#0c8599", "#c2255c", "#5c940d"];
 function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) => void }) {
   const withOutlook = sm.by_crop.filter((cr) => cr.outlook && (cr.outlook.forecast || cr.outlook.lean !== "unknown"));
   const [by, setBy] = useState<"world" | "group" | "crop">("world");
-  const option = useMemo(() => (): echarts.EChartsOption => {
-    const lines = by === "world" ? [{ name: "All regions", line: sm.line }]
-      : by === "group" ? sm.by_group.map((g) => ({ name: g.group, line: g.line })) : sm.by_crop.map((c) => ({ name: c.name, line: c.line }));
+  const [shape, setShape] = useState<"months" | "small">("months");
+  const rows = useMemo(() => (by === "world" ? [{ name: "All regions", line: sm.line }]
+    : by === "group" ? sm.by_group.map((g) => ({ name: g.group, line: g.line })) : sm.by_crop.map((c) => ({ name: c.name, line: c.line }))), [by, sm]);
+  const option = useMemo(() => (): echarts.EChartsOption => signedLine(sm.line), [sm]);
+  // By continent or crop: one row per group, one cell per month, brown when browner than usual and green when greener.
+  const months = useMemo(() => monthKeys(sm.line), [sm]);
+  const heatOption = useMemo(() => (): echarts.EChartsOption => {
+    const data: { value: [number, number, number]; n: number; itemStyle?: { opacity: number } }[] = [];
+    rows.forEach((r, yi) => {
+      const m = byMonth(r.line);
+      months.forEach((k, xi) => {
+        const v = m.get(k);
+        if (v) data.push({ value: [xi, yi, v.diff], n: v.n, itemStyle: v.n < 2 ? { opacity: 0.45 } : undefined });
+      });
+    });
     return {
-      grid: { left: 46, right: 10, top: by === "world" ? 10 : 46, bottom: 24 },
-      legend: by === "world" ? undefined : { top: 0, type: "scroll", textStyle: { fontSize: 10 } },
-      tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(2)}` : "–") },
-      xAxis: { type: "time", axisLabel: { fontSize: 10, formatter: "{MMM}" } },
-      yAxis: { type: "value", axisLabel: { fontSize: 10, formatter: (v: number) => (v > 0 ? `+${v}` : `${v}`) }, name: "greener ↑  browner ↓", nameTextStyle: { fontSize: 10 } },
-      series: lines.map((l, i) => {
-        const colour = by === "world" ? "#52514e" : LINE_COLOURS[i % LINE_COLOURS.length];
-        return { name: l.name, type: "line" as const, showSymbol: false, connectNulls: true, color: colour,
-          lineStyle: { width: by === "world" ? 2.5 : 1.6, color: colour },
-          areaStyle: by === "world" ? { color: "#868e96", opacity: 0.15 } : undefined,
-          markLine: i === 0 ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#adb5bd", type: "dashed" as const }, data: [{ yAxis: 0 }] } : undefined,
-          data: l.line.map((p) => [p.day, p.diff]) };
-      }),
+      grid: { left: 150, right: 12, top: 6, bottom: 54 },
+      tooltip: { formatter: (p) => {
+        const d = (p as unknown as { data: { value: [number, number, number]; n: number } }).data;
+        const [xi, yi, v] = d.value;
+        const word = Math.abs(v) < 0.02 ? "about usual" : v < 0 ? `browner than usual (${v.toFixed(2)})` : `greener than usual (+${v.toFixed(2)})`;
+        return `${rows[yi].name}, ${monthName(months[xi])}: ${word}<br/>typical of ${d.n} region${d.n === 1 ? "" : "s"} with clear pictures`;
+      } },
+      xAxis: { type: "category", data: months.map(monthName), splitArea: { show: false }, axisLabel: { fontSize: 10 } },
+      yAxis: { type: "category", data: rows.map((r) => r.name), inverse: true, axisLabel: { fontSize: 11, width: 140, overflow: "truncate" } },
+      visualMap: { type: "continuous", min: -0.12, max: 0.12, calculable: false, orient: "horizontal", left: "center", bottom: 0, itemHeight: 160, itemWidth: 10,
+        text: ["greener", "browner"], textStyle: { fontSize: 10 }, inRange: { color: [VERDICT_COLOUR.browner, "#f4e3d7", "#f1f3f5", "#d3f0d9", VERDICT_COLOUR.greener] } },
+      series: [{ type: "heatmap", data, label: { show: true, fontSize: 9, color: "#343a40",
+        formatter: (p) => { const v = (p.value as number[])[2]; return Math.abs(v) < 0.02 ? "" : `${v > 0 ? "+" : ""}${v.toFixed(2).replace("0.", ".")}`; } },
+        itemStyle: { borderColor: "#fff", borderWidth: 2 } }],
     };
-  }, [by, sm]);
+  }, [rows, months]);
   const c = sm.counts;
   const tiles: [string, number, string][] = [["Browner than usual", c.browner, VERDICT_COLOUR.browner], ["Greener than usual", c.greener, VERDICT_COLOUR.greener],
     ["Usual for the date", c.usual, VERDICT_COLOUR.usual], ["Off season", c.off_season, VERDICT_COLOUR.off_season], ["Still being read", c.waiting, "#adb5bd"]];
@@ -257,10 +317,25 @@ function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) 
             <button key={v} className={by === v ? "on" : ""} aria-pressed={by === v} onClick={() => setBy(v)}>{l}</button>)}
         </div>
       </div>
-      {sm.line.length ? <EChart option={option} height={by === "world" ? 200 : 260} label="Typical region's greenness against its usual, over the last year" />
-        : <p className="small muted">The line appears once regions have clear pictures.</p>}
-      <p className="caption">Each line: the typical (middle) region&apos;s greenness minus the middle of its own usual range for that date, every ten days. Above 0: greener than usual;
-        below: browner. Each region counts once whatever its size, and a crop line takes every region that grows it, so a region growing wheat and maize is in both.</p>
+      {!sm.line.length ? <p className="small muted">The line appears once regions have clear pictures.</p>
+        : by === "world" ? <EChart option={option} height={200} label="Typical region's greenness against its usual, over the last year" />
+        : <>
+          <div className="chips-row small" style={{ margin: "6px 0" }}>
+            <div className="seg small" role="group" aria-label="Show as">
+              {([["months", "Month by month"], ["small", "Small charts"]] as const).map(([v, l]) =>
+                <button key={v} className={shape === v ? "on" : ""} aria-pressed={shape === v} onClick={() => setShape(v)}>{l}</button>)}
+            </div>
+          </div>
+          {shape === "months"
+            ? <EChart option={heatOption} height={70 + rows.length * 30} label={`Greener or browner than usual, month by month, ${by === "group" ? "by continent" : "by crop"}`} />
+            : <SmallCharts rows={rows} />}
+        </>}
+      <p className="caption">{by === "world" || shape === "small"
+        ? <>The typical (middle) region&apos;s greenness minus the middle of its own usual range for that date, every ten days: green above 0 (greener than usual), brown below
+          (browner).{shape === "small" && by !== "world" ? " Every small chart has the same scale, so a bigger swing is a bigger swing." : ""}</>
+        : <>Each cell: the typical region&apos;s greenness against its own usual for that month, in that continent or crop. Brown: browner than usual; green: greener; pale: about
+          usual; blank: no clear pictures yet. Faded cells rest on a single region.</>}
+        {" "}Each region counts once whatever its size, and a crop takes every region that grows it, so a region growing wheat and maize is in both.</p>
       <div>
         <div className="scroll"><table className="summary-table small">
           <thead><tr><th>Continent</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th><th className="num">Off season</th><th className="num">Being read</th></tr></thead>
