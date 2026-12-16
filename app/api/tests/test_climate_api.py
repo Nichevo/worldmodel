@@ -221,3 +221,13 @@ def test_gdacs_failure_not_asked_again_at_every_visit(monkeypatch):
     assert got["rows"] == [{"id": "EQ1"}] and "2026-12-14 10:00" in got["error"] and len(calls) == 1
     climate._live.clear()
     climate._live.update(at=0.0, data=None)
+
+
+def test_headlines_extra_countries(client):
+    # extra countries join only the side-by-side card: repeats and key countries are dropped, the strip is unchanged
+    r = client.get("/api/v1/climate/headlines?keys=NZL,AUS&with=FRA,NZL,FRA,CHL").json()
+    assert r["keys"] == ["NZL", "AUS"] and r["side"] == ["NZL", "AUS", "FRA", "CHL"]
+    assert {h["id"] for h in r["heads"]} >= {"world_temp", "home_temp"}
+    assert [x["entity_id"] for x in r["compare"][0]["rows"]] == ["NZL"]  # only NZL has figures in the test data
+    many = ",".join(f"X{i:02d}" for i in range(30))
+    assert len(client.get(f"/api/v1/climate/headlines?keys=NZL&with={many}").json()["side"]) == 1 + 16

@@ -13,7 +13,7 @@ import ZonesTab from "@/components/ZonesTab";
 import WeatherCard from "@/components/WeatherCard";
 import ForecastSkill from "@/components/ForecastSkill";
 import SeaIceCard from "@/components/SeaIceCard";
-import { ClimateOverviewTab, ClimateStrip, KeyCountries } from "@/components/ClimateTop";
+import { ClimateOverviewTab, ClimateStrip, KeyCountries, useClimateExtra } from "@/components/ClimateTop";
 import { api, type ClimateEnso, type ClimateHeadlines, type ClimateLive, type ClimateOverview, type ClimatePolicy, type ClimateStorms } from "@/lib/api";
 import { ensoOption, lines, stormsOption, stripesOption } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
@@ -349,7 +349,8 @@ function ClimatePage() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api.climate().then(setO).catch((e) => setError(String(e.message || e))); }, []);
   const keys = s.discover_key_countries || "NZL,AUS,GBR,USA";
-  useEffect(() => { api.climateHeadlines(keys).then(setH).catch(() => setH(null)); }, [keys]);
+  const [more, setMore] = useClimateExtra();
+  useEffect(() => { api.climateHeadlines(keys, more.join(",")).then(setH).catch(() => setH(null)); }, [keys, more]);
   const withCountry = (t: Tab) => t === "country" || t === "zones" || t === "nature";
   const go = (t: Tab) => { setTab(t); router.replace(`/climate?tab=${t}${withCountry(t) ? `&country=${country}` : ""}`, { scroll: false }); };
   const pick = (c: string) => { setCountry(c); router.replace(`/climate?tab=${tab}&country=${c}`, { scroll: false }); };
@@ -366,9 +367,9 @@ function ClimatePage() {
         <div className="seg sub climate-tabs" role="tablist" aria-label={group.label}>{group.views.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t}
           className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
       )}
-      {tab === "overview" ? <ClimateOverviewTab h={h} onGo={(v) => go(v as Tab)} />
+      {tab === "overview" ? <ClimateOverviewTab h={h} onGo={(v) => go(v as Tab)} more={more} onMore={setMore} />
         : tab === "world" ? <World o={o} /> : tab === "map" ? <MapTab o={o} /> : tab === "storms" ? <Storms /> : tab === "enso" ? <Enso />
-        : tab === "policy" ? <>{h?.compare.length ? <KeyCountries h={h} /> : null}<Policy /></>
+        : tab === "policy" ? <>{h?.compare.length ? <KeyCountries h={h} more={more} onMore={setMore} /> : null}<Policy /></>
         : tab === "weather" ? <WeatherTab />
         : tab === "skill" ? <ForecastSkill />
         : tab === "ice" ? <IceLows o={o} /> : tab === "oceans" ? <Oceans o={o} />
