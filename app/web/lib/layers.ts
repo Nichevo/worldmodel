@@ -308,7 +308,9 @@ export const LAYER_STYLE: Record<string, Style> = {
     swatch: () => HISTORIC_COLOURS.castle, dot: true, fetch: "window", click: "historic", filter: historicFilter,
     sortKey: ["coalesce", ["get", "links"], 0],
     paint: () => ({
-      "circle-color": historicColour(), "circle-opacity": 0.9, "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.8,
+      "circle-color": historicColour(), "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.8,
+      // in a past year, places with no known building year (shown only when asked for) are faint
+      "circle-opacity": ["case", ["all", ["==", ["typeof", ["global-state", "year"]], "number"], ["!", ["has", "built"]]], 0.35, 0.9],
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "links"], 0]], 0, 2.2, 8, 5],
         10, ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "links"], 0]], 0, 4, 8, 8]],
     }),
@@ -1593,9 +1595,20 @@ export function historicColour(): ExpressionSpecification {
     ["all", ["has", "ruin_y"], ["<=", ["get", "ruin_y"], ["coalesce", YEAR, 9999]]], HISTORIC_RUIN,
     ["match", ["get", "kind"], ...Object.entries(HISTORIC_COLOURS).flat(), HISTORIC_COLOURS.building]] as unknown as ExpressionSpecification;
 }
-// Today: all but the demolished. In a year: those built by then (a year known) and not yet gone.
+// Today: all but the demolished. In a year: those built by then (a year known) and not yet gone; with the
+// "undated" global state on (Settings: history_map_undated), also those with no known building year.
+const UNDATED = ["global-state", "undated"];
 export function historicFilter(): unknown[] {
   return ["case", ["==", ["typeof", YEAR], "number"],
-    ["all", ["has", "built"], ["<=", ["get", "built"], YEAR], ["any", ["!", ["has", "gone_y"]], [">=", ["get", "gone_y"], YEAR]]],
+    ["all", ["any", ["all", ["has", "built"], ["<=", ["get", "built"], YEAR]], ["all", ["!", ["has", "built"]], ["==", UNDATED, true]]],
+      ["any", ["!", ["has", "gone_y"]], [">=", ["get", "gone_y"], YEAR]]],
     ["!=", ["get", "state"], "gone"]];
+}
+// The same test in code, for what the map counts (hexagons, "n in view"): is this place on the map for that year?
+export function historicShown(p: Record<string, unknown> | null | undefined, year: number | null, undated: boolean): boolean {
+  const q = p ?? {};
+  if (typeof year !== "number") return q.state !== "gone";
+  const built = q.built, gone = q.gone_y;
+  if (typeof built === "number" ? built > year : !undated) return false;
+  return typeof gone !== "number" || gone >= year;
 }

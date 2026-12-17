@@ -817,7 +817,8 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
               <SpikePick sp={panel.sp} on={onNow} hasFigure={!!panel.indicator && panel.indicator !== NO_INDICATOR} onChange={setSp} />
             </Fold>
           )}
-          {panel.layers.includes("y") && <Fold title="History mode (Then): past layers" open><ThenLayers letters={panel.layers} /></Fold>}
+          {panel.layers.includes("y") && <Fold title="History mode (Then): past layers" open><ThenLayers letters={panel.layers} hx={panel.hx}
+            onHx={(hx) => dispatch({ type: "panel", id: panel.id, patch: { hx } })} /></Fold>}
           {(panel.layers.includes("S") || panel.layers.includes("F")) && (
             <Fold title={`${panel.layers.includes("S") && panel.layers.includes("F") ? "Ships and planes" : panel.layers.includes("S") ? "Ships" : "Planes"} now: replay and kinds shown`}>
               <ShipsTime ships={panel.layers.includes("S")} planes={panel.layers.includes("F")} />
@@ -1184,14 +1185,26 @@ function TooBigPicker() {
 
 // History mode's own choices: castles standing then, today's layers kept or put aside, and which
 // events show (the year itself is on the bar under the map).
-function ThenLayers({ letters }: { letters: string }) {
+// The castles come with Then without being ticked in the list above, so their hexagon choice is here too.
+function ThenLayers({ letters, hx, onHx }: { letters: string; hx: string; onHx: (hx: string) => void }) {
   const st = useSettings();
+  const places = MAP_LAYERS.find((m) => m.id === "historic_places");
+  const placesOn = st.history_map_places !== false;
   const aside = MAP_LAYERS.filter((m) => setAside(letters).includes(m.letter));
   return (
     <div className="lp-section">
       <div className="lp-label">History mode, {yl(useMapYear())}</div>
       <label className="small"><input type="checkbox" checked={st.history_map_places !== false}
         onChange={(e) => saveSettings({ history_map_places: e.target.checked }).catch(() => {})} /> Castles, forts, palaces and pā standing then</label>
+      {placesOn && places && (
+        <div className="lp-sub">
+          <label className="small" title="Most of the New Zealand Heritage List and many others have no known building year, so the map cannot tell whether they stood then. Off: they are left out of past years (they still show on today's map)">
+            <input type="checkbox" checked={!!st.history_map_undated}
+              onChange={(e) => saveSettings({ history_map_undated: e.target.checked }).catch(() => {})} /> Also places with no known year (faint)</label>
+          <span className="small"> <HexPick id={places.id} label={places.label} mine={hx.includes(places.letter)}
+            onMine={(on) => onHx(on ? `${hx}${places.letter}` : hx.replace(places.letter, ""))} /></span>
+        </div>
+      )}
       <label className="small"><input type="checkbox" checked={!!st.history_map_weapons}
         onChange={(e) => saveSettings({ history_map_weapons: e.target.checked }).catch(() => {})} /> Colour states by the weapons they had</label>
       <label className="small"><input type="checkbox" checked={st.history_here !== false}

@@ -25,7 +25,7 @@ import PlaceHistory, { HISTORY_LAYERS } from "@/components/PlaceHistory";
 import SiteCard, { SITE_LAYERS } from "@/components/SiteCard";
 import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
-import { bigCaps, bigLayers, bigNow, DATED_BIG, hereCard, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
+import { bigCaps, bigLayers, bigNow, DATED_BIG, hereCard, historicShown, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
 import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
@@ -1141,13 +1141,18 @@ export default function WorldMap({
   }, [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The year historic places are shown for (World in year), as the map style's global state.
+  // Places with no known building year come too in a past year only when Settings asks (history_map_undated).
   const yearState = useRef(historyYear);
   yearState.current = historyYear;
+  const undated = !!settings.history_map_undated;
+  const undatedState = useRef(undated);
+  undatedState.current = undated;
   useEffect(() => {
     const m = map.current;
     if (!m || !m.getStyle()) return;
     m.setGlobalStateProperty("year", historyYear ?? null);
-  }, [historyYear]);
+    m.setGlobalStateProperty("undated", undated);
+  }, [historyYear, undated]);
 
   // Overlays: add the ones asked for (fetched once per page), remove the rest. Window layers
   // are asked for again when the view stops moving; live ones also every so often.
@@ -1170,7 +1175,7 @@ export default function WorldMap({
         if (f) setLayerFilter(m, lid, f);
         return;
       }
-      if (style.filter) m.setGlobalStateProperty("year", yearState.current ?? null);
+      if (style.filter) { m.setGlobalStateProperty("year", yearState.current ?? null); m.setGlobalStateProperty("undated", undatedState.current); }
       m.addLayer(layerSpec(id, lid), before);
       const f = filters.current[id];
       if (f) m.setFilter(lid, f as maplibregl.FilterSpecification);
@@ -1459,7 +1464,7 @@ export default function WorldMap({
   const hexBy = useMemo(() => ({ ...(settings.map_hex_layers ?? {}), ...Object.fromEntries(hexOn.map((id) => [id, "on" as const])) }),
     [settings.map_hex_layers, hexOn.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const hexKey = JSON.stringify([settings.map_hexagons ?? "auto", hexBy, settings.map_hex_from ?? HEX_FROM, settings.map_hex_px ?? 26,
-    settings.map_hex_number ?? {}, Object.keys(hexSizes).length]);
+    settings.map_hex_number ?? {}, Object.keys(hexSizes).length, historyYear ?? null, undated]);
   const hexNow = () => ({ all: settings.map_hexagons ?? "auto", by: hexBy as Record<string, "auto" | "on" | "off">, from: settings.map_hex_from ?? HEX_FROM,
     px: settings.map_hex_px ?? 26, num: settings.map_hex_number ?? {}, sizes: hexSizes });
   const hexRef = useRef(hexNow());
@@ -1485,7 +1490,12 @@ export default function WorldMap({
     // the biggest or the average as the layer's Details page adds it up: people in major cities, MW of plants...
     const size = sizes[id];
     const byFigure = hexNumber(id, size, num) === "size" && size;
-    const { hexes, max, inView, withValue } = hexbin(data.features, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], px,
+    // Count only the dots the map draws: for castles and historic places, those standing in the year shown
+    // (the layer's filter), not every place the server sent for the area.
+    const feats = id === "historic_places"
+      ? data.features.filter((f) => historicShown(f.properties as Record<string, unknown>, yearState.current ?? null, undatedState.current))
+      : data.features;
+    const { hexes, max, inView, withValue } = hexbin(feats, m.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], px,
       byFigure ? { prop: size.prop, how: size.total, decimals: size.decimals } : undefined);
     const many = Math.max(inView, Number((data as { total?: number }).total ?? 0)); // a big layer sends only the biggest in view
     if (mode === "auto" && many <= from) { dropHexes(m, id); hexNote(id, null); return; }
@@ -1499,7 +1509,7 @@ export default function WorldMap({
         + (withValue < inView ? `, from the ${withValue.toLocaleString()} with a figure` : "")
       : `each hexagon shows how many${unit ? `, in ${unit}` : ""}`;
     hexNote(id, `${label}: ${many.toLocaleString()} in view${part}, in ${hexes.length.toLocaleString()} hexagons; ${what} (darker red = more)${mode === "auto"
-      ? `, as there are over ${from.toLocaleString()}: zoom in for dots` : ""}. Change it in Layers`);
+      ? `, as there are over ${from.toLocaleString()}: zoom in for dots` : ""}. Change it in Layers${id === "historic_places" && typeof yearState.current === "number" ? " > History mode" : ""}`);
   };
   useEffect(() => {
     const m = map.current;

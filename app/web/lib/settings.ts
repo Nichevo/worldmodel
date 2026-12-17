@@ -462,6 +462,7 @@ export const DEFAULT_SETTINGS: Settings = {
   history_map_rulers: true,
   history_map_rulers_most: 6,
   history_map_places: true,
+  history_map_undated: false,
   historic_places_fetch: true,
   historic_sites_fetch: true,
   historic_min_links: 3,
