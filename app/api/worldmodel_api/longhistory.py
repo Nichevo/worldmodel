@@ -420,23 +420,53 @@ def _reigning(rows: list[dict], year: int) -> list[dict]:
     return out
 
 
+def _ruler_cands(idx: dict, names: list[str], qids: list[str]) -> list[dict]:
+    """Every reign (any year) of a state known by these border names and Wikidata ids, kept on the
+    index: the World-in-year map asks for the same states year after year."""
+    key = (tuple(n for n in names if n), tuple(x for x in qids if x))
+    memo = idx.setdefault("_cands", {})
+    got = memo.get(key)
+    if got is not None:
+        return got
+    ids = set(key[1])
+    low = [n.lower() for n in key[0]]
+    for k, qs in idx["aliases"].items():
+        if any((k[1:] in n) if k.startswith("~") else k == n for n in low):
+            ids.update(qs)
+    cands: list[dict] = []
+    for qid in ids:
+        cands += idx["by_qid"].get(qid, [])
+    # A ruler's state name found whole-word inside a border name: every stretch of the name that
+    # starts and ends on a word edge, looked up (as re.search(rf"\b{name}\b") would match, without
+    # trying each of the thousands of names in turn).
+    found: set[str] = set()
+    for n in low:
+        if len(n) >= 4 and n in idx["by_name"]:
+            found.add(n)
+        edges = [m.start() for m in _EDGE.finditer(n)]
+        for i, a in enumerate(edges):
+            for b in edges[i + 1:]:
+                part = n[a:b]
+                if len(part) >= 4 and part in idx["by_name"]:
+                    found.add(part)
+    for over in sorted(found):
+        cands += idx["by_name"][over]
+    if len(memo) > 20000:
+        memo.clear()
+    memo[key] = cands
+    return cands
+
+
+_EDGE = re.compile(r"\b")
+
+
 def rulers_of(idx: dict, year: int, names: list[str], qids: list[str]) -> list[dict]:
     """Rulers in a year of a state known by these border names and Wikidata ids: by the same
     id, by the state's own name inside a border name ("Sweden" in "Kingdom of Sweden"), or by
     beginnings.yaml's ruler_states. The best-known first, one per person."""
     if not idx["by_qid"]:
         return []
-    cands: list[dict] = []
-    ids = {x for x in qids if x}
-    low = [n.lower() for n in names if n]
-    for key, qs in idx["aliases"].items():
-        if any((key[1:] in n) if key.startswith("~") else key == n for n in low):
-            ids.update(qs)
-    for qid in ids:
-        cands += idx["by_qid"].get(qid, [])
-    for over, rows in idx["by_name"].items():
-        if len(over) >= 4 and any(over == n or re.search(rf"\b{re.escape(over)}\b", n) for n in low):
-            cands += rows
+    cands = _ruler_cands(idx, names, qids)
     seen, out = set(), []
     # A queen's husband who was king by marriage ("jure uxoris") comes after the queen.
     for r in sorted(_reigning(cands, year), key=lambda r: ("uxoris" in (r["post"] or ""), -(r["links"] or 0))):

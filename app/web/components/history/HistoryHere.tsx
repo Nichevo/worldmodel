@@ -47,7 +47,7 @@ export default function HistoryHere({ here, loading, error, year, map }: {
       </div>
       <div className="hist-sub small muted">
         {here ? <>{here.wide ? "The whole view" : "The area in view"} · {here.era.name}</> : "The area in view"}
-        {(loading || stale) && <> · updating…</>}
+        {(loading || (stale && !error)) && <> · updating…</>}
       </div>
       <div className="hist-tabs" role="tablist">
         {TABS.map(([id, label]) => (
@@ -56,6 +56,8 @@ export default function HistoryHere({ here, loading, error, year, map }: {
       </div>
       <div className="hist-body">
         {error && !here && <p className="error small">History here could not be read: {error}</p>}
+        {error && here && <p className="error small">The area now in view could not be read ({error}). Below is still {yl(here.year)} for
+          the area read before: move the map or the year to try again.</p>}
         {!here && !error && <p className="small muted">Reading what was here…</p>}
         {here && tab === "overview" && <Overview h={here} />}
         {here && tab === "rulers" && <Rulers h={here} />}
