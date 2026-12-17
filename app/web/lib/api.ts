@@ -576,7 +576,8 @@ export type Settings = {
   watch_fields_max: number; // at most this many fields
   watch_fields_days: number; // fields read again after this many days
   watch_regions: boolean; // region signals: sample fields per farming region with rain and soil moisture
-  price_outlook_fetch: boolean; // OECD-FAO 10-year world prices beside the farming regions
+  price_outlook_fetch: boolean;
+  region_forecasts: boolean; // weather outlook + USDA production forecasts beside the farming regions // OECD-FAO 10-year world prices beside the farming regions
   watch_regions_world: boolean; // the 57 extra big farming regions round the world
   region_samples: number; // sample fields per farming region (8 to 40)
   watch_consents: boolean; // built-up land in NZ growth areas against homes consented (Stats NZ)

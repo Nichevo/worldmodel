@@ -355,6 +355,7 @@ SETTINGS: dict[str, object] = {
     "watch_fields_max": 50,              # at most this many fields
     "watch_fields_days": 5,              # fields are read again after this many days (only while the app is running)
     "watch_regions": True,               # region signals: sample fields per farming region (10 NZ + 122 overseas) read every week, with rain and soil moisture (Open-Meteo)
+    "region_forecasts": True,            # for each farming region: the weather outlook (Open-Meteo 16 days and ECMWF seasonal, daily) and USDA production forecasts (weekly) (off: no outlook or USDA figures)
     "price_outlook_fetch": True,         # about once a month, read the OECD-FAO Outlook's 10-year world prices for the farming regions (off: only the typed-in World Bank forecasts show)
     "watch_regions_world": True,         # the 120 extra big farming regions round the world (off: only NZ's first 8 and Murray-Darling, Corn Belt, Ukraine, Punjab)
     "region_samples": 20,                # sample fields per farming region (8 to 40); more is steadier but takes longer to read
