@@ -146,11 +146,76 @@ REGIONS: list[dict] = [
     {"id": "kenya_uasin_gishu", "name": "Uasin Gishu (Kenya)", "country": "KEN", "box": [34.9, 0.2, 35.6, 0.9], "point": [35.25, 0.55], "group": "Africa", "grows": "Maize and wheat"},
     {"id": "zambia_central", "name": "Central Zambia", "country": "ZMB", "box": [27.6, -15.5, 28.8, -14.0], "point": [28.2, -14.75], "group": "Africa", "grows": "Maize and soybeans"},
     {"id": "morocco_chaouia", "name": "Chaouia and Saïss (Morocco)", "country": "MAR", "box": [-7.6, 32.6, -6.2, 33.5], "point": [-6.9, 33.05], "group": "Africa", "grows": "Wheat and barley (rain-fed)"},
+    # added 2026-12: more of the world's farmland, from cane, cocoa, palm and coffee belts to more grain and dairy areas
+    {"id": "bay_of_plenty", "name": "Bay of Plenty", "country": "NZL", "box": [176.0, -38.2, 177.0, -37.7], "point": [176.5, -37.95], "group": "New Zealand", "grows": "Kiwifruit, avocados and dairy"},
+    {"id": "marlborough", "name": "Marlborough", "country": "NZL", "box": [173.6, -41.7, 174.2, -41.4], "point": [173.9, -41.55], "group": "New Zealand", "grows": "Vineyards and sheep"},
+    {"id": "wimmera", "name": "Wimmera and Mallee (Victoria)", "country": "AUS", "box": [141.5, -37.0, 143.5, -35.8], "point": [142.5, -36.4], "group": "Australia", "grows": "Wheat, barley, lentils and canola"},
+    {"id": "sa_yorke", "name": "Yorke Peninsula and Mid North (South Australia)", "country": "AUS", "box": [137.4, -34.6, 138.8, -33.2], "point": [138.1, -33.9], "group": "Australia", "grows": "Wheat and barley"},
+    {"id": "nsw_central_west", "name": "Central West (New South Wales)", "country": "AUS", "box": [147.5, -33.5, 149.0, -31.8], "point": [148.25, -32.65], "group": "Australia", "grows": "Wheat, canola and sheep"},
+    {"id": "gippsland", "name": "Gippsland (Victoria)", "country": "AUS", "box": [146.0, -38.6, 147.2, -38.0], "point": [146.6, -38.3], "group": "Australia", "grows": "Dairy pasture"},
+    {"id": "burdekin", "name": "Burdekin (Queensland)", "country": "AUS", "box": [147.0, -19.9, 147.6, -19.4], "point": [147.3, -19.65], "group": "Australia", "grows": "Sugarcane (watered)"},
+    {"id": "illinois", "name": "Central Illinois", "country": "USA", "box": [-90.0, 39.5, -88.0, 41.0], "point": [-89.0, 40.25], "group": "North America", "grows": "Maize and soybeans"},
+    {"id": "south_dakota", "name": "Eastern South Dakota", "country": "USA", "box": [-99.5, 43.5, -97.0, 45.5], "point": [-98.25, 44.5], "group": "North America", "grows": "Maize, soybeans and wheat"},
+    {"id": "montana_triangle", "name": "Golden Triangle (Montana)", "country": "USA", "box": [-112.5, 47.5, -110.5, 48.8], "point": [-111.5, 48.15], "group": "North America", "grows": "Wheat and barley (rain-fed)"},
+    {"id": "oklahoma_wheat", "name": "Oklahoma wheat belt", "country": "USA", "box": [-99.5, 35.5, -97.5, 36.8], "point": [-98.5, 36.15], "group": "North America", "grows": "Winter wheat and cattle"},
+    {"id": "georgia_coastal", "name": "South Georgia coastal plain", "country": "USA", "box": [-84.6, 31.0, -83.2, 32.0], "point": [-83.9, 31.5], "group": "North America", "grows": "Cotton, peanuts and maize"},
+    {"id": "wisconsin", "name": "Southern Wisconsin", "country": "USA", "box": [-90.5, 43.0, -88.5, 44.5], "point": [-89.5, 43.75], "group": "North America", "grows": "Dairy, maize and soybeans"},
+    {"id": "idaho_snake", "name": "Snake River plain (Idaho)", "country": "USA", "box": [-115.5, 42.5, -113.0, 43.2], "point": [-114.25, 42.85], "group": "North America", "grows": "Potatoes, wheat, sugar beet and dairy (watered)"},
+    {"id": "ontario", "name": "Southwest Ontario", "country": "CAN", "box": [-82.5, 42.2, -80.5, 43.3], "point": [-81.5, 42.75], "group": "North America", "grows": "Maize, soybeans and wheat"},
+    {"id": "alberta", "name": "Central Alberta", "country": "CAN", "box": [-114.0, 51.5, -111.5, 53.0], "point": [-112.75, 52.25], "group": "North America", "grows": "Canola, wheat, barley and cattle"},
+    {"id": "manitoba", "name": "Southern Manitoba", "country": "CAN", "box": [-100.5, 49.2, -97.5, 50.5], "point": [-99.0, 49.85], "group": "North America", "grows": "Wheat, canola and soybeans"},
+    {"id": "mato_grosso_do_sul", "name": "Mato Grosso do Sul (Brazil)", "country": "BRA", "box": [-56.0, -22.5, -53.5, -20.5], "point": [-54.75, -21.5], "group": "Latin America", "grows": "Soybeans, maize, sugarcane and cattle"},
+    {"id": "matopiba", "name": "Western Bahia (Matopiba, Brazil)", "country": "BRA", "box": [-46.5, -13.0, -45.0, -11.5], "point": [-45.75, -12.25], "group": "Latin America", "grows": "Soybeans, cotton and maize"},
+    {"id": "sao_paulo", "name": "São Paulo cane belt (Brazil)", "country": "BRA", "box": [-49.5, -22.0, -47.5, -20.5], "point": [-48.5, -21.25], "group": "Latin America", "grows": "Sugarcane and oranges"},
+    {"id": "minas_coffee", "name": "South Minas Gerais (Brazil)", "country": "BRA", "box": [-46.5, -22.0, -45.0, -21.0], "point": [-45.75, -21.5], "group": "Latin America", "grows": "Coffee and dairy"},
+    {"id": "cordoba_ar", "name": "Córdoba (Argentina)", "country": "ARG", "box": [-64.5, -34.0, -62.5, -31.5], "point": [-63.5, -32.75], "group": "Latin America", "grows": "Soybeans, maize and peanuts"},
+    {"id": "uruguay", "name": "Western Uruguay", "country": "URY", "box": [-58.3, -34.2, -56.5, -32.5], "point": [-57.4, -33.35], "group": "Latin America", "grows": "Soybeans, rice, beef and dairy"},
+    {"id": "paraguay_east", "name": "Eastern Paraguay", "country": "PRY", "box": [-55.8, -26.5, -54.7, -24.5], "point": [-55.25, -25.5], "group": "Latin America", "grows": "Soybeans and maize"},
+    {"id": "santa_cruz_bo", "name": "Santa Cruz lowlands (Bolivia)", "country": "BOL", "box": [-63.5, -17.8, -62.0, -16.5], "point": [-62.75, -17.15], "group": "Latin America", "grows": "Soybeans, sugarcane and cattle"},
+    {"id": "colombia_coffee", "name": "Coffee axis (Colombia)", "country": "COL", "box": [-76.0, 4.5, -75.4, 5.6], "point": [-75.7, 5.05], "group": "Latin America", "grows": "Coffee"},
+    {"id": "chile_central", "name": "Central Valley (Chile)", "country": "CHL", "box": [-71.3, -35.0, -70.7, -33.8], "point": [-71.0, -34.4], "group": "Latin America", "grows": "Fruit and vineyards (watered)"},
+    {"id": "aquitaine", "name": "Southwest France (Aquitaine)", "country": "FRA", "box": [-1.0, 43.5, 0.5, 44.5], "point": [-0.25, 44.0], "group": "Europe and the Black Sea", "grows": "Maize, vineyards and ducks"},
+    {"id": "netherlands", "name": "Northern Netherlands", "country": "NLD", "box": [5.5, 52.5, 7.0, 53.3], "point": [6.25, 52.9], "group": "Europe and the Black Sea", "grows": "Dairy, potatoes and sugar beet"},
+    {"id": "ireland_south", "name": "Munster (Ireland)", "country": "IRL", "box": [-9.0, 52.0, -7.5, 52.8], "point": [-8.25, 52.4], "group": "Europe and the Black Sea", "grows": "Dairy and beef pasture"},
+    {"id": "moravia", "name": "South Moravia (Czechia)", "country": "CZE", "box": [16.5, 49.0, 17.5, 49.6], "point": [17.0, 49.3], "group": "Europe and the Black Sea", "grows": "Wheat, maize, rapeseed and vines"},
+    {"id": "vojvodina", "name": "Vojvodina (Serbia)", "country": "SRB", "box": [19.2, 45.0, 20.8, 45.9], "point": [20.0, 45.45], "group": "Europe and the Black Sea", "grows": "Maize, wheat, sunflower and soybeans"},
+    {"id": "black_earth", "name": "Central Black Earth (Voronezh, Kursk)", "country": "RUS", "box": [36.0, 51.0, 40.5, 52.5], "point": [38.25, 51.75], "group": "Europe and the Black Sea", "grows": "Wheat, sugar beet, sunflower and soybeans"},
+    {"id": "volga", "name": "Volga (Saratov)", "country": "RUS", "box": [45.0, 51.0, 48.0, 52.5], "point": [46.5, 51.75], "group": "Europe and the Black Sea", "grows": "Wheat and sunflower"},
+    {"id": "altai", "name": "Altai Krai (Siberia)", "country": "RUS", "box": [80.0, 51.5, 83.5, 53.0], "point": [81.75, 52.25], "group": "Europe and the Black Sea", "grows": "Spring wheat"},
+    {"id": "ukraine_west", "name": "Western Ukraine (Podillia)", "country": "UKR", "box": [24.5, 48.5, 27.5, 50.0], "point": [26.0, 49.25], "group": "Europe and the Black Sea", "grows": "Maize, wheat, soybeans and rapeseed"},
+    {"id": "thessaly", "name": "Thessaly (Greece)", "country": "GRC", "box": [21.8, 39.3, 22.8, 39.8], "point": [22.3, 39.55], "group": "Europe and the Black Sea", "grows": "Cotton and wheat"},
+    {"id": "andalusia", "name": "Andalusia olive belt (Spain)", "country": "ESP", "box": [-4.6, 37.4, -3.0, 38.1], "point": [-3.8, 37.75], "group": "Europe and the Black Sea", "grows": "Olives and wheat"},
+    {"id": "bihar", "name": "Bihar (India)", "country": "IND", "box": [84.5, 25.5, 86.5, 26.5], "point": [85.5, 26.0], "group": "Asia", "grows": "Rice, wheat and maize"},
+    {"id": "west_bengal", "name": "West Bengal (India)", "country": "IND", "box": [87.5, 22.5, 88.8, 23.8], "point": [88.15, 23.15], "group": "Asia", "grows": "Rice and jute"},
+    {"id": "gujarat", "name": "Saurashtra (Gujarat, India)", "country": "IND", "box": [70.5, 21.5, 72.0, 22.8], "point": [71.25, 22.15], "group": "Asia", "grows": "Cotton and groundnuts"},
+    {"id": "cauvery", "name": "Cauvery delta (Tamil Nadu)", "country": "IND", "box": [78.9, 10.5, 79.8, 11.2], "point": [79.35, 10.85], "group": "Asia", "grows": "Rice (watered)"},
+    {"id": "sindh", "name": "Lower Indus (Sindh, Pakistan)", "country": "PAK", "box": [68.0, 25.5, 69.0, 27.0], "point": [68.5, 26.25], "group": "Asia", "grows": "Rice, cotton, wheat and sugarcane (watered)"},
+    {"id": "sanjiang", "name": "Sanjiang plain (Heilongjiang)", "country": "CHN", "box": [131.5, 46.5, 133.5, 47.5], "point": [132.5, 47.0], "group": "Asia", "grows": "Rice and soybeans"},
+    {"id": "inner_mongolia", "name": "Horqin (eastern Inner Mongolia)", "country": "CHN", "box": [122.0, 43.3, 124.0, 44.5], "point": [123.0, 43.9], "group": "Asia", "grows": "Maize and cattle"},
+    {"id": "hunan", "name": "Dongting lake plain (Hunan)", "country": "CHN", "box": [111.8, 28.0, 113.0, 29.2], "point": [112.4, 28.6], "group": "Asia", "grows": "Rice and rapeseed"},
+    {"id": "guangxi", "name": "Guangxi cane belt (China)", "country": "CHN", "box": [107.8, 22.3, 109.0, 23.2], "point": [108.4, 22.75], "group": "Asia", "grows": "Sugarcane"},
+    {"id": "isan", "name": "Northeast Thailand (Isan)", "country": "THA", "box": [102.0, 15.5, 104.0, 16.8], "point": [103.0, 16.15], "group": "Asia", "grows": "Rice, cassava and sugarcane"},
+    {"id": "red_river_vn", "name": "Red River delta (Vietnam)", "country": "VNM", "box": [105.8, 20.2, 106.6, 20.9], "point": [106.2, 20.55], "group": "Asia", "grows": "Rice (watered)"},
+    {"id": "cambodia", "name": "Tonlé Sap plain (Cambodia)", "country": "KHM", "box": [104.0, 11.5, 105.2, 12.5], "point": [104.6, 12.0], "group": "Asia", "grows": "Rice"},
+    {"id": "johor", "name": "Johor (Malaysia)", "country": "MYS", "box": [102.8, 1.8, 103.8, 2.5], "point": [103.3, 2.15], "group": "Asia", "grows": "Oil palm"},
+    {"id": "riau", "name": "Riau (Sumatra, Indonesia)", "country": "IDN", "box": [101.0, 0.2, 102.0, 1.2], "point": [101.5, 0.7], "group": "Asia", "grows": "Oil palm"},
+    {"id": "tokachi", "name": "Tokachi (Hokkaido, Japan)", "country": "JPN", "box": [142.8, 42.6, 143.6, 43.2], "point": [143.2, 42.9], "group": "Asia", "grows": "Wheat, potatoes, sugar beet and dairy"},
+    {"id": "khuzestan", "name": "Khuzestan (Iran)", "country": "IRN", "box": [48.5, 31.5, 49.5, 32.3], "point": [49.0, 31.9], "group": "Asia", "grows": "Wheat, maize and sugarcane (watered)"},
+    {"id": "tanzania_highlands", "name": "Southern Highlands (Tanzania)", "country": "TZA", "box": [33.0, -9.2, 34.5, -8.2], "point": [33.75, -8.7], "group": "Africa", "grows": "Maize, beans and tea"},
+    {"id": "malawi_central", "name": "Central Malawi (Lilongwe plain)", "country": "MWI", "box": [33.3, -14.2, 34.0, -13.2], "point": [33.65, -13.7], "group": "Africa", "grows": "Maize, tobacco and groundnuts"},
+    {"id": "mashonaland", "name": "Mashonaland (Zimbabwe)", "country": "ZWE", "box": [30.5, -17.8, 31.8, -16.8], "point": [31.15, -17.3], "group": "Africa", "grows": "Maize, tobacco and soybeans"},
+    {"id": "ivory_coast_cocoa", "name": "Cocoa belt (Côte d'Ivoire)", "country": "CIV", "box": [-6.8, 5.5, -5.5, 6.8], "point": [-6.15, 6.15], "group": "Africa", "grows": "Cocoa"},
+    {"id": "ghana_cocoa", "name": "Ashanti cocoa belt (Ghana)", "country": "GHA", "box": [-2.5, 6.3, -1.2, 7.2], "point": [-1.85, 6.75], "group": "Africa", "grows": "Cocoa"},
+    {"id": "uganda_east", "name": "Eastern Uganda", "country": "UGA", "box": [32.5, 0.3, 33.5, 1.2], "point": [33.0, 0.75], "group": "Africa", "grows": "Maize, coffee and sugarcane"},
+    {"id": "western_cape", "name": "Swartland (Western Cape)", "country": "ZAF", "box": [18.6, -34.0, 20.0, -33.0], "point": [19.3, -33.5], "group": "Africa", "grows": "Wheat, canola and vineyards"},
+    {"id": "tunisia_north", "name": "Northern Tunisia", "country": "TUN", "box": [9.0, 36.2, 10.2, 36.9], "point": [9.6, 36.55], "group": "Africa", "grows": "Wheat, barley and olives"},
+    {"id": "ethiopia_gojjam", "name": "Gojjam (Amhara, Ethiopia)", "country": "ETH", "box": [36.8, 10.2, 37.8, 11.0], "point": [37.3, 10.6], "group": "Africa", "grows": "Maize, teff and wheat"},
 ]
 GROUPS = ("New Zealand", "Australia", "North America", "Latin America", "Europe and the Black Sea", "Asia", "Africa")
 # Regions where most fields are watered: browning there says less about rain.
 IRRIGATED = {"canterbury", "central_valley", "punjab", "punjab_pk", "nile_delta", "mekong_delta", "murray_darling", "nebraska_platte", "sinaloa",
-             "fergana", "godavari_delta", "java", "xinjiang_cotton", "sudan_gezira", "texas_high_plains", "po_valley"}
+             "fergana", "godavari_delta", "java", "xinjiang_cotton", "sudan_gezira", "texas_high_plains", "po_valley",
+             "marlborough", "burdekin", "idaho_snake", "chile_central", "cauvery", "sindh", "red_river_vn", "khuzestan"}
 
 
 def active(settings: dict | None = None) -> list[dict]:
@@ -751,12 +816,15 @@ def judge_against_rain(sig: dict, w: dict | None) -> dict:
 
 def overview(today: date | None = None, settings: dict | None = None) -> dict:
     """Every region's signal with its rain check, as the Regions tab shows them."""
+    from worldmodel_api import sathome  # it imports this module, so only here
+
     rows = []
     for r in active(settings):
         sig = signal(r["id"], today)
         w = weather_check(r["id"])
         rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED,
-                     "weather": w, **judge_against_rain(sig, w)})
+                     "country_name": country_name(r["country"]), "crops": [{"id": c, "name": crop_name(c)} for c in sathome.REGION_SECTORS.get(r["id"], ())],
+                     "pct": key_pct(sig, w), "weather": w, **judge_against_rain(sig, w)})
     summary = world_summary(rows)
     try:  # each crop's long-term price forecasts, and which way the season leans against them
         from worldmodel_api import priceoutlook
@@ -769,7 +837,37 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
     return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "attribution": ATTRIBUTION}
 
 
-SUMMARY_CROPS = ("wheat", "maize", "rice", "soybeans", "cotton", "veg_oils", "sugar", "dairy")
+def country_name(iso3: str) -> str:
+    try:
+        from worldmodel_contract import catalogue
+
+        e = catalogue.entities().get(iso3)
+        return (e.short_name or e.name) if e else iso3
+    except Exception:  # noqa: BLE001
+        return iso3
+
+
+def crop_name(cid: str) -> str:
+    try:
+        from worldmodel_contract import sectors as sec
+
+        return (sec.sector(cid) or {}).get("name", cid.replace("_", " "))
+    except Exception:  # noqa: BLE001
+        return cid.replace("_", " ")
+
+
+def key_pct(sig: dict, w: dict | None) -> dict:
+    """The few percentages shown beside a region's chart: greenness against usual, the share of sample fields well
+    below and well above their usual, and rain in the last 60 days against normal."""
+    n = sig.get("fields_read") or 0
+    usual, diff = sig.get("usual"), sig.get("diff")
+    return {"vs_usual": round(diff / usual * 100) if usual and diff is not None and usual >= OFF_SEASON else None,
+            "below": round(sig.get("below", 0) / n * 100) if n >= 4 else None,
+            "above": round(sig.get("above", 0) / n * 100) if n >= 4 else None,
+            "rain": (w or {}).get("rain_pct")}
+
+
+SUMMARY_CROPS = ("wheat", "maize", "rice", "soybeans", "cotton", "veg_oils", "palm_oil", "sugar", "coffee", "cocoa", "dairy", "beef")
 DRY_PCT, WET_PCT = 60, 140
 
 

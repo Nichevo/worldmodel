@@ -354,9 +354,9 @@ SETTINGS: dict[str, object] = {
     "watch_fields": True,                # field watch: greenness of your fields from Sentinel-2 (Planetary Computer), read again every few days
     "watch_fields_max": 50,              # at most this many fields
     "watch_fields_days": 5,              # fields are read again after this many days (only while the app is running)
-    "watch_regions": True,               # region signals: sample fields per farming region (8 NZ + 61 overseas) read every week, with rain and soil moisture (Open-Meteo)
+    "watch_regions": True,               # region signals: sample fields per farming region (10 NZ + 122 overseas) read every week, with rain and soil moisture (Open-Meteo)
     "price_outlook_fetch": True,         # about once a month, read the OECD-FAO Outlook's 10-year world prices for the farming regions (off: only the typed-in World Bank forecasts show)
-    "watch_regions_world": True,         # the 57 extra big farming regions round the world (off: only NZ's 8 and Murray-Darling, Corn Belt, Ukraine, Punjab)
+    "watch_regions_world": True,         # the 120 extra big farming regions round the world (off: only NZ's first 8 and Murray-Darling, Corn Belt, Ukraine, Punjab)
     "region_samples": 20,                # sample fields per farming region (8 to 40); more is steadier but takes longer to read
     "watch_consents": True,              # built-up land in NZ growth areas against homes consented (Stats NZ download, about 25 MB a month)
     "watch_plant_heat": True,            # are the plants running: NASA FIRMS hot spots at refineries, LNG terminals and big coal, gas and oil plants, read once a day

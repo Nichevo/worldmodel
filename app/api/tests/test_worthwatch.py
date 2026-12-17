@@ -401,3 +401,16 @@ def test_world_summary():
     assert wheat["browner"] == 2 and wheat["n"] == 4
     assert s["line"][0]["diff"] == -0.2 and s["line"][0]["n"] == 2
     assert any("Wheat" in w or "wheat" in w for w in s["words"])
+
+
+def test_key_pct_and_new_regions():
+    p = regionwatch.key_pct({"fields_read": 10, "usual": 0.5, "diff": -0.1, "below": 6, "above": 1}, {"rain_pct": 45})
+    assert p == {"vs_usual": -20, "below": 60, "above": 10, "rain": 45}
+    off = regionwatch.key_pct({"fields_read": 2, "usual": 0.2, "diff": 0.0, "below": 0, "above": 0}, None)
+    assert off == {"vs_usual": None, "below": None, "above": None, "rain": None}
+    from worldmodel_api import sathome
+
+    ids = [r["id"] for r in regionwatch.REGIONS]
+    assert len(ids) == len(set(ids)) and set(ids) <= set(sathome.REGION_SECTORS)
+    assert all(r["group"] in regionwatch.GROUPS for r in regionwatch.REGIONS)
+    assert regionwatch.country_name("CIV") == "Côte d'Ivoire"
