@@ -6,16 +6,19 @@ asked, and the figure is compared with the religion measure the way the Links ta
 
 - plain: the standardised slope between countries;
 - after: the same with the chosen factors (income, temperature, region by default) held level, with a
-  90% range from the regression's standard error (re-sampling countries, 300 draws, for the 60
-  biggest links) and a false discovery rate over the whole list, since testing hundreds of figures
-  at once turns up some links by chance;
+  90% range from re-sampling countries (300 draws) and a false discovery rate over the whole list (from
+  robust HC3 errors), since testing hundreds of figures at once turns up some links by chance;
 - what each factor alone takes away, so a link that goes away can say what it went with;
-- a "without" check: the link again without the country furthest out on the religion measure
-  (Israel for Jews, India for Sikhs), flagged when the link depends on it.
+- a "rests on a few" check: the link again without each of the five countries furthest out on the
+  religion measure (Israel for Jews, India for Sikhs) and without all five; flagged when most of it goes.
+  Share measures held by fewer than eight countries are not tested at all (Shinto is Japan).
+  Base-year indexes and money totals are left out, and so are figures that are another measure of a
+  factor held level (GDP per head with income held level).
 
-Each row gets a status: holds (a link left after the factors), goes (a link that the factors explain),
-appears (only shows once they are held level), flips (turns the other way), chance (a link left, but
-not once the number of figures tested is allowed for) or none. The figures'
+Each row gets a status: holds (a link left after the factors), goes (most of the link goes once they are
+held level), unclear (about as big, but too uncertain to call), appears (only shows once they are held
+level), flips (turns the other way), few (rests on a few countries), chance (a link left, but not once
+the number of figures tested is allowed for) or none. The figures'
 averages are read once per build and kept on disk (prebuilt.py); a whole scan takes about a second.
 
 Read the other way (figure()), one figure against every religion measure: the "Religion lines up with
@@ -25,6 +28,7 @@ this" card on figure pages.
 from __future__ import annotations
 
 import math
+import re
 from datetime import date
 
 import numpy as np
@@ -34,9 +38,25 @@ from worldmodel_api import religion_links as RL
 Q = RL.Q
 
 SCAN_MIN = 40   # countries a figure needs to be tested
-BOOT_TOP = 60   # biggest links given re-sampled ranges
 FDR = 0.10
 Z90 = 1.645
+# A share or "has a community" measure is only tested when at least this many countries have some of it (1% or more,
+# or the community): with fewer, every link rests on one or two countries (Shinto = Japan).
+MIN_PLACES = 8
+PLACE_SHARE = 1.0
+# The link is checked again without each of the countries furthest out on the measure, and without them together;
+# if any of that takes most of it away, the link "rests on a few countries".
+FEW_CHECK = 5
+
+# Figures that can't be set side by side across countries: indexes to a base year (they measure change since then)
+# and money totals (they measure a country's size).
+_BASE_INDEX = re.compile(r"=\s*100|\bindex\s*\(?\d{4}", re.IGNORECASE)
+_MONEY = re.compile(r"(us\$|\$|\busd\b|\bdollars?\b|\bnzd\b|\beuros?\b|\blcu\b|\bmillion\b|\bbillion\b|\btrillion\b)", re.IGNORECASE)
+_PER = re.compile(r"\bper\b|%|/|share|ratio|per cent|percent|days|years|rate|\ba (month|year|day|week)\b|\ban hour\b|average|median", re.IGNORECASE)
+_LOCAL = re.compile(r"\blcu\b|local currency", re.IGNORECASE)
+# Figures too close to a factor to test with that factor held level (income or temperature by another name).
+_NEAR_INCOME = re.compile(r"\b(gdp|gni|income|household consumption)\b.*\bper (capita|head|person)\b(?!.*(growth|%))", re.IGNORECASE)
+_NEAR_TEMP = re.compile(r"^(average|mean)?\s*(land |air |surface )?temperature\b(?!.*(against|anomaly|change))|\baverage land temperature\b|\bdegree days\b", re.IGNORECASE)
 
 # Figures the scan never tests: the religion measures themselves and the factors held level.
 _SKIP_PREFIX = ("rel_", "wvs_religion", "pew_gov_restrictions", "pew_social_hostilities", "relac_")
@@ -55,6 +75,24 @@ def default_years() -> tuple[int, int]:
 
 def _factor_ids() -> set[str]:
     return {i for _, inds, _ in RL.FACTORS.values() for i in inds}
+
+
+def comparable(name: str, unit: str) -> bool:
+    """False for figures that can't be compared across countries: indexes to a base year and money totals."""
+    if _BASE_INDEX.search(unit or "") or _LOCAL.search(f"{unit} {name}"):
+        return False
+    if _MONEY.search(unit or "") and not _PER.search(f"{unit} {name}"):
+        return False
+    return True
+
+
+def near_factor(name: str, factors: list[str] | tuple[str, ...] = RL.DEFAULT_FACTORS) -> str | None:
+    """The held-level factor a figure is really another measure of, if any."""
+    if "income" in factors and _NEAR_INCOME.search(name or ""):
+        return "income"
+    if "temp" in factors and _NEAR_TEMP.search(name or ""):
+        return "temp"
+    return None
 
 
 def _build() -> str:
@@ -76,7 +114,7 @@ def figures(q: Q) -> dict[str, dict]:
         out = {}
         for r in got:
             i = r["i"]
-            if r["agg"] == "sum" or i in skip or i.startswith(_SKIP_PREFIX):
+            if r["agg"] == "sum" or i in skip or i.startswith(_SKIP_PREFIX) or not comparable(r["name"] or "", r["unit"] or ""):
                 continue
             out[i] = {"name": r["name"] or i, "unit": r["unit"] or "", "area": category(r["domain"], f"{i} {r['name']}")}
         for i in EXTRA:
@@ -96,7 +134,7 @@ def averages(q: Q, lo: int, hi: int) -> dict[str, dict[str, float]]:
                    JOIN first f ON f.indicator_id = s.indicator_id AND f.src = s.source_id
                    JOIN indicators ind ON ind.indicator_id = s.indicator_id AND ind.default_on
                    JOIN entities en ON en.entity_id = s.entity_id AND en.type = 'country'
-                   WHERE s.breakdown = '' AND s.variant = 'central' AND s.status = 'E' AND s.value IS NOT NULL
+                   WHERE s.breakdown = '' AND s.variant = 'central' AND s.status = 'E' AND s.value IS NOT NULL AND s.freq = 'A'
                      AND year(s.period_start) BETWEEN ? AND ?
                    GROUP BY 1, 2""", [lo, hi])
         out: dict[str, dict[str, float]] = {}
@@ -134,10 +172,15 @@ def _fit(x: np.ndarray, y: np.ndarray, C: np.ndarray) -> tuple[float, float] | N
         return None
     beta, *_ = np.linalg.lstsq(A, y, rcond=None)
     res = y - A @ beta
-    s2 = float(res @ res) / (len(y) - k)
     inv = np.linalg.pinv(A.T @ A)
-    se = math.sqrt(max(s2 * float(inv[1, 1]), 0.0))
-    if not math.isfinite(se) or float(inv[1, 1]) <= 0:
+    if float(inv[1, 1]) <= 0:
+        return None
+    # HC3 (robust) standard error: countries differ in spread, and a few far-out ones should not make a link look sure
+    h = np.einsum("ij,jk,ik->i", A, inv, A)
+    w = (res / np.clip(1 - h, 1e-6, None)) ** 2
+    row = inv[1] @ A.T
+    se = math.sqrt(max(float((row ** 2) @ w), 0.0))
+    if not math.isfinite(se) or se == 0:
         return None
     return float(beta[1]), se
 
@@ -214,7 +257,8 @@ def _status(r: dict) -> str:
             return "appears"
         return "holds"
     if abs(b0) >= 0.2:
-        return "goes"
+        # it "goes" only when the factors take most of it away; a link as big as before but less certain is unclear
+        return "goes" if abs(b1) < abs(b0) / 2 else "unclear"
     return "none"
 
 
@@ -231,8 +275,13 @@ def _reading(r: dict, factors: list[str]) -> str:
     if s == "goes":
         if r["only"]:
             f = min(r["only"], key=lambda f: abs(r["only"][f]))
-            return f"goes away: mostly travels with {RL.FACTORS[f][0].lower()}"
+            return (f"goes away once {RL.FACTORS[f][0].lower()} is held level (it travels with it, or may work "
+                    f"through it)")
         return "goes away"
+    if s == "unclear":
+        return f"about as big after {names}, but too uncertain to call (the range takes in no link)"
+    if s == "few":
+        return f"{way}, but rests on a few countries: without them most of it goes"
     if s == "appears":
         return f"{way}, but only once {names} are held level"
     if s == "flips":
@@ -244,27 +293,57 @@ def _reading(r: dict, factors: list[str]) -> str:
     return "hardly lines up"
 
 
-def _without(rows, x, y, C, k, b1) -> str | None:
-    """The country furthest out on the measure, when the link depends on it."""
-    i = int(np.argmax(np.abs(x - np.median(x))))
-    keep = np.arange(len(rows)) != i
-    got = _fit(x[keep], y[keep], C[keep] if C.size else C)
-    if got is None:
-        return rows[i]
-    b = got[0] / k
-    return rows[i] if b * b1 < 0 or abs(b) < abs(b1) / 2 else None
+def _without(rows, x, y, C, k, b1) -> list[str] | None:
+    """The countries furthest out on the measure that the link rests on: the link is worked out again without each
+    of the FEW_CHECK furthest out, and without all of them; any that takes most of it away (or turns it round) is
+    named. None when it stands without them."""
+    far = list(np.argsort(-np.abs(x - np.median(x)))[:FEW_CHECK])
+
+    def gone(drop: list[int]) -> bool:
+        keep = np.ones(len(rows), dtype=bool)
+        keep[drop] = False
+        if float(x[keep].std()) == 0:
+            return True
+        got = _fit(x[keep], y[keep], C[keep] if C.size else C)
+        if got is None:
+            return True
+        b = got[0] / k
+        return b * b1 < 0 or abs(b) < abs(b1) / 2
+    single = [rows[i] for i in far if gone([i])]
+    if single:
+        return single
+    return [rows[i] for i in far] if gone(far) else None
+
+
+def places(xs: dict[str, float], measure: str) -> int | None:
+    """Countries with some of a share or presence measure (1% or more, or the community); None for other measures."""
+    if measure.startswith("relp:"):
+        return sum(1 for v in xs.values() if v >= 0.5)
+    if measure.startswith("rel:"):
+        return sum(1 for v in xs.values() if v >= PLACE_SHARE)
+    return None
 
 
 def scan(q: Q, measure: str, factors: list[str], lo: int, hi: int) -> dict:
     """One religion measure against every figure."""
     def make():
         figs = figures(q)
-        avgs = averages(q, lo, hi)
         xs = _measure(q, measure, lo, hi)
+        name, unit = RL._name(q, measure)
+        n_places = places(xs, measure)
+        if n_places is not None and n_places < MIN_PLACES:
+            return {"measure": {"id": measure, "name": name, "unit": unit}, "lo": lo, "hi": hi,
+                    "factors": [{"id": f, "name": RL.FACTORS[f][0]} for f in factors], "tested": 0, "countries": len(xs),
+                    "places": n_places, "counts": {}, "areas": [], "rows": [],
+                    "note": (f"Only {n_places} {'country has' if n_places == 1 else 'countries have'} "
+                             f"{'such a community' if measure.startswith('relp:') else f'{PLACE_SHARE:g}% or more'}, "
+                             f"so every link would rest on {'it' if n_places == 1 else 'them'} alone; at least {MIN_PLACES} are needed. "
+                             "Try the country cards, or the group this faith is counted in.")}
+        avgs = averages(q, lo, hi)
         fvals = [RL.factor_values(q, f, lo, hi) for f in factors]
         out = []
         for i, ys in avgs.items():
-            if i == measure:
+            if i == measure or near_factor(figs.get(i, {}).get("name", ""), factors):
                 continue
             rows, x, y, blocks, logged = _frame(xs, ys, fvals, factors)
             if len(rows) < SCAN_MIN:
@@ -280,15 +359,16 @@ def scan(q: Q, measure: str, factors: list[str], lo: int, hi: int) -> dict:
         out.sort(key=lambda t: -abs(t["after"]))
         for j, t in enumerate(out):
             k = float(t["_y"].std()) / float(t["_x"].std())
-            if j < BOOT_TOP:
-                got = _boot(t["_x"], t["_y"], t["C"], k, 13 + j)
-                if got:
-                    t["lo"], t["hi"] = got
+            got = _boot(t["_x"], t["_y"], t["C"], k, 13 + j)
+            if got:
+                t["lo"], t["hi"] = got
             t["grade"] = RL.grade(t["after"], t["lo"], t["hi"], t["n"])
             t["chance"] = t["q"] > FDR and t["grade"] in ("weak", "some", "strong")
             t["status"] = _status(t)
             t["depends"] = (_without(t["_rows"], t["_x"], t["_y"], t["C"], k, t["after"])
                             if t["status"] in ("holds", "appears", "flips") else None)
+            if t["depends"]:
+                t["status"] = "few"
         rows = []
         for t in out:
             f = figs.get(t["id"], {"name": t["id"], "unit": "", "area": "Economy"})
@@ -300,22 +380,30 @@ def scan(q: Q, measure: str, factors: list[str], lo: int, hi: int) -> dict:
         counts: dict[str, int] = {}
         for r in rows:
             counts[r["status"]] = counts.get(r["status"], 0) + 1
-        name, unit = RL._name(q, measure)
         return {"measure": {"id": measure, "name": name, "unit": unit}, "lo": lo, "hi": hi,
                 "factors": [{"id": f, "name": RL.FACTORS[f][0]} for f in factors],
-                "tested": len(rows), "countries": len(xs), "counts": counts,
+                "tested": len(rows), "countries": len(xs), "places": n_places, "counts": counts, "note": None,
                 "areas": sorted({r["area"] for r in rows}), "rows": rows}
     return RL._kept(q, f"scan:{measure}:{','.join(factors)}:{lo}:{hi}", make)
 
 
 def figure(q: Q, indicator: str, factors: list[str], lo: int, hi: int) -> dict:
     """One figure against each religion measure: the card on figure pages."""
+    name, unit = RL._name(q, indicator)
+    near = near_factor(name, factors) or ("income" if indicator in _factor_ids() and "income" in factors else None)
+    if near or not comparable(name, unit):
+        return {"indicator": {"id": indicator, "name": name, "unit": unit}, "lo": lo, "hi": hi,
+                "factors": [{"id": f, "name": RL.FACTORS[f][0]} for f in factors], "rows": [],
+                "note": (f"Not tested: this figure is another measure of {RL.FACTORS[near][0].lower()}, which the comparison holds level."
+                         if near else "Not tested: this figure can't be compared across countries (an index to a base year or a money total).")}
     by, _ = RL.series_for(q, indicator)
     ys = {e: v for e, b in by.items() if (v := RL._avg(b, lo, hi)) is not None}
     fvals = [RL.factor_values(q, f, lo, hi) for f in factors]
     rows = []
     for j, m in enumerate(CARD_MEASURES):
         xs = _measure(q, m, lo, hi)
+        if (p := places(xs, m)) is not None and p < MIN_PLACES:
+            continue
         ents, x, y, blocks, logged = _frame(xs, ys, fvals, factors)
         if len(ents) < RL.MIN_N:
             continue
@@ -327,12 +415,20 @@ def figure(q: Q, indicator: str, factors: list[str], lo: int, hi: int) -> dict:
         if got:
             t["lo"], t["hi"] = got
         t["grade"] = RL.grade(t["after"], t["lo"], t["hi"], t["n"])
-        t["chance"] = False
+        t.update(_rows=ents, _x=x, _y=y, _k=k, m=m, logged=logged)
+        rows.append(t)
+    # the card tests several measures at once, so the same false discovery rate rule applies
+    for t, qv in zip(rows, _bh([t["p"] for t in rows])):
+        t["chance"] = qv > FDR and t["grade"] in ("weak", "some", "strong")
         t["status"] = _status(t)
-        rows.append({"measure": m, "name": RL.MEASURES[m][0], "n": t["n"], "raw": RL._r(t["raw"]),
-                     "after": RL._r(t["after"]), "lo": RL._r(t["lo"]), "hi": RL._r(t["hi"]), "grade": t["grade"],
-                     "status": t["status"], "logged": logged})
+        dep = (_without(t["_rows"], t["_x"], t["_y"], t["C"], t["_k"], t["after"])
+               if t["status"] in ("holds", "appears", "flips") else None)
+        if dep:
+            t["status"] = "few"
+        t["depends"] = dep
+    rows = [{"measure": t["m"], "name": RL.MEASURES[t["m"]][0], "n": t["n"], "raw": RL._r(t["raw"]),
+             "after": RL._r(t["after"]), "lo": RL._r(t["lo"]), "hi": RL._r(t["hi"]), "grade": t["grade"],
+             "status": t["status"], "depends": t["depends"], "logged": t["logged"]} for t in rows]
     rows.sort(key=lambda r: -abs(r["after"] or 0))
-    name, unit = RL._name(q, indicator)
     return {"indicator": {"id": indicator, "name": name, "unit": unit}, "lo": lo, "hi": hi,
             "factors": [{"id": f, "name": RL.FACTORS[f][0]} for f in factors], "rows": rows}

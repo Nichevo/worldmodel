@@ -12,9 +12,11 @@ import { FactorChips, type LinksState } from "@/components/religion/ReligionLink
 // values), each before and after income, temperature and region (or the ticked factors), grouped by area. A row opens
 // the Links tab for that pair. Worked out by the API once per build (religion_scan.py).
 
-type Show = "hold" | "all" | "goes" | "chance";
-const SHOW: [Show, string][] = [["hold", "Links that hold up"], ["goes", "Links that go away"], ["chance", "May be chance"], ["all", "All figures"]];
-const STATUS: Record<string, string> = { holds: "holds", appears: "appears after", flips: "turns round", goes: "goes away", chance: "may be chance", none: "none" };
+type Show = "hold" | "all" | "goes" | "chance" | "few" | "unclear";
+const SHOW: [Show, string][] = [["hold", "Links that hold up"], ["goes", "Links that go away"], ["few", "Rest on a few countries"], ["unclear", "Too uncertain to call"],
+  ["chance", "May be chance"], ["all", "All figures"]];
+const STATUS: Record<string, string> = { holds: "holds", appears: "appears after", flips: "turns round", goes: "goes away", unclear: "too uncertain",
+  few: "rests on a few", chance: "may be chance", none: "none" };
 const sign = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(d)}`);
 const pos = (v: number) => `${50 + Math.max(-1, Math.min(1, v)) * 50}%`;
 
@@ -91,14 +93,15 @@ export default function ReligionScan({ state, set, openLinks }: {
             <ResearchNote at="page.religion.scan" />
             {d && <CardAsk onAsk={() => openAsk({ title: `What ${d.measure.name} lines up with`, parts: [{ key: "data", kind: "data",
               label: `Links before and after ${factorWords}`, text: d.rows.filter((r) => r.status !== "none").slice(0, 60)
-                .map((r) => `${r.name}: before ${sign(r.raw)}, after ${sign(r.after)} (90% ${sign(r.lo)} to ${sign(r.hi)}), ${r.grade}, ${STATUS[r.status]}, ${r.n} countries${r.depends ? `, depends on ${r.depends}` : ""}`).join("\n") }] })} />}
+                .map((r) => `${r.name}: before ${sign(r.raw)}, after ${sign(r.after)} (90% ${sign(r.lo)} to ${sign(r.hi)}), ${r.grade}, ${STATUS[r.status]}, ${r.n} countries${r.depends ? `, rests on ${r.depends.join(", ")}` : ""}`).join("\n") }] })} />}
           </span>
         </div>
         {!d ? <p className="muted small">Testing every figure… (the first time after a build takes a little while)</p> : (
           <>
-            <p className="small">Tested against {d.tested} figures with at least 40 countries. After {factorWords}: <b>{held}</b> links hold up
-              {counts.chance ? `, ${counts.chance} may be chance` : ""}, {counts.goes ?? 0} go away, the rest hardly line up.</p>
-            {!rows.length ? <p className="muted small">{show === "hold" && !area && !find ? "No link holds up once these are taken into account. " : "Nothing to show with these filters. "}
+            {d.note ? <p className="small warn-text">{d.note}</p> : <p className="small">Tested against {d.tested} figures with at least 40 countries. After {factorWords}: <b>{held}</b> links hold up
+              {counts.few ? `, ${counts.few} rest on a few countries` : ""}{counts.chance ? `, ${counts.chance} may be chance` : ""}, {counts.goes ?? 0} go away
+              {counts.unclear ? `, ${counts.unclear} are too uncertain to call` : ""}, the rest hardly line up.</p>}
+            {d.note ? null : !rows.length ? <p className="muted small">{show === "hold" && !area && !find ? "No link holds up once these are taken into account. " : "Nothing to show with these filters. "}
               <button className="link" onClick={() => setShow("all")}>Show all figures</button></p> : (
               <div style={{ overflowX: "auto" }}>
                 <table className="small">
@@ -111,7 +114,7 @@ export default function ReligionScan({ state, set, openLinks }: {
                       <td><Bar r={r} /><span className="muted" style={{ fontVariantNumeric: "tabular-nums" }}>{sign(r.raw)} → {sign(r.after)}</span></td>
                       <td>{r.grade}{r.status !== "none" && <span className="muted"> · {STATUS[r.status]}</span>}</td>
                       <td style={{ textAlign: "right" }}>{r.n}</td>
-                      <td className="muted">{r.reading}{r.depends && <span style={{ color: "var(--ink)" }}> Depends on {nameOf(r.depends)}: without it the link mostly goes.</span>}</td>
+                      <td className="muted">{r.reading}{r.depends && <span style={{ color: "var(--ink)" }}> Rests on {r.depends.map((e) => nameOf(e)).join(", ")}: without {r.depends.length === 1 ? "it" : "them"} most of the link goes.</span>}</td>
                     </tr>))}
                   </tbody>
                 </table>
@@ -120,9 +123,12 @@ export default function ReligionScan({ state, set, openLinks }: {
           </>)}
         <p className="caption">Each country is its average over the years; a smaller faith counted only to 2010 uses its last count. Grey tick: the link before; bar:
           the link left after {factorWords || "the ticked factors"} (orange: more of the measure goes with more of the figure; blue: with less); thin line: 90% range
-          (re-sampling countries for the 60 biggest). Grades are strict, and corrected for testing hundreds of figures at once, so some links are marked
-          &quot;may be chance&quot;. Totals such as GDP in dollars are left out (they mostly measure a country&apos;s size). Click a figure for the full comparison.
-          Patterns, not proof of cause.</p>
+          (re-sampling countries). Grades are strict, and corrected for testing hundreds of figures at once, so some links are marked
+          &quot;may be chance&quot;. Each link is tried again without the five countries furthest out on the measure; if most of it goes, it &quot;rests on a few
+          countries&quot;. A smaller faith is only tested when at least 8 countries have 1% or more. Left out: totals such as GDP in dollars (they mostly measure a
+          country&apos;s size), indexes to a base year (they measure change since then), figures in local currency, and figures that are another measure of a factor
+          held level (GDP per head with income held level). &quot;Goes away&quot; means most of the link goes once the factors are held level: it travels with them,
+          or may work through them (income can be partly a result too). Click a figure for the full comparison. Patterns, not proof of cause.</p>
       </div>
     </div>
   );

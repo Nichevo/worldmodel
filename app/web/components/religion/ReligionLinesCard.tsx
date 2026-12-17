@@ -20,8 +20,12 @@ export default function ReligionLinesCard({ indicator }: { indicator: string }) 
     api.religionScanFigure(indicator).then((x) => live && setD(x)).catch(() => live && setD(null));
     return () => { live = false; };
   }, [indicator]);
-  if (!d || !d.rows.length) return null;
-  const real = d.rows.filter((r) => ["weak", "some", "strong"].includes(r.grade));
+  if (!d) return null;
+  if (!d.rows.length) {
+    return d.note ? <section className="card"><h3>Religion lines up with this</h3><p className="small muted">{d.note}</p></section> : null;
+  }
+  const real = d.rows.filter((r) => ["holds", "appears", "flips"].includes(r.status));
+  const few = d.rows.filter((r) => r.status === "few");
   const words = d.factors.map((f) => f.name.toLowerCase()).join(", ");
   return (
     <section className="card">
@@ -30,7 +34,8 @@ export default function ReligionLinesCard({ indicator }: { indicator: string }) 
         <CardAsk onAsk={() => openAsk({ title: `Religion and ${d.indicator.name}`, parts: [{ key: "data", kind: "data", label: `Links before and after ${words}`,
           text: d.rows.map((r) => `${r.name}: before ${sign(r.raw)}, after ${sign(r.after)} (90% ${sign(r.lo)} to ${sign(r.hi)}), ${r.grade}, ${r.n} countries`).join("\n") }] })} />
       </div>
-      <p className="small muted">Across countries, {d.lo}-{d.hi}, after {words}.{real.length ? "" : " No religion measure lines up with it once these are held level."}</p>
+      <p className="small muted">Across countries, {d.lo}-{d.hi}, after {words}.{real.length ? "" : " No religion measure lines up with it once these are held level."}
+        {few.length ? ` ${few.map((r) => r.name.split(" (")[0]).join(", ")}: a link that rests on a few countries.` : ""}</p>
       <div style={{ display: "grid", gap: 5, maxWidth: 640 }}>
         {(real.length ? real : d.rows.slice(0, 3)).map((r) => {
           const b = r.after ?? 0;
@@ -42,11 +47,11 @@ export default function ReligionLinesCard({ indicator }: { indicator: string }) 
                 <span style={{ position: "absolute", top: 3, bottom: 3, left: b < 0 ? pos(b) : "50%", width: `${Math.min(1, Math.abs(b)) * 50}%`, background: "var(--series-7)", borderRadius: 3 }} />
                 {r.raw !== null && <span title={`before: ${sign(r.raw)}`} style={{ position: "absolute", top: -2, bottom: -2, left: pos(r.raw), borderLeft: "3px solid var(--ink-2)", opacity: 0.6 }} />}
               </div>
-              <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sign(r.after)} <span className="small muted">{r.grade}</span></span>
+              <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sign(r.after)} <span className="small muted">{r.status === "chance" ? "may be chance" : r.status === "few" ? "a few countries" : r.grade}</span></span>
             </div>);
         })}
       </div>
-      <p className="caption">Bar: the link left after {words} (standardised slope); grey tick: before. A name opens the full comparison on the Religion page, and{" "}
+      <p className="caption">Bar: the link left after {words} (standardised slope); grey tick: before. Allowed for testing several measures at once. A name opens the full comparison on the Religion page, and{" "}
         <Link href="/religion?tab=scan">Lines up with</Link> tests each religion measure against every figure. Patterns, not proof of cause.</p>
     </section>
   );

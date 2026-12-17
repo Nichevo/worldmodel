@@ -17,7 +17,7 @@ import { useSettings } from "@/lib/settings";
 import { api, type PriceSeries } from "@/lib/api";
 import {
   CONF_LABEL, confClass, type CropOutlook, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, priceOutlook, type PriceOutlook, regionDetail, regionList,
-  type AheadPoint, type LayeredYear, type RegionPct, type RegionSeason, type RegionSignal, type RegionSummary, runRegions, type UsdaForecast, type WeatherAhead,
+  type AheadPoint, type GuessCheck, type LayeredYear, type RegionPace, type RegionPct, type RegionSeason, type RegionSignal, type RegionSummary, runRegions, type UsdaForecast, type WeatherAhead,
   setWatchRule, watchRules, type WatchRule,
 } from "@/lib/watches";
 
@@ -418,9 +418,9 @@ function WhatThisShows({ count }: { count: number }) {
       </ul>
       <p><b>North and south:</b> each region says which half of the world it is in, its season now and when its fields are usually greenest. December is summer
         in NZ, Australia, Brazil, Argentina and South Africa, and winter in North America, Europe and most of Asia; near the equator wet and dry seasons matter more than
-        summer and winter. Charts run by calendar month, so a southern crop peaks round the new year and a northern one mid-year. Every region is judged against its own
+        summer and winter. The 12-month charts run by calendar month, so a southern crop peaks round the new year and a northern one mid-year; Years laid over each other runs July to June in the south so a season stays in one piece. Every region is judged against its own
         usual for the date, so &quot;browner than usual&quot; means the same thing in both halves, and the summary lines can mix them fairly.</p>
-      <p><b>Forecasts</b> (switch them off with Show forecasts): right of a chart, the usual range for the coming weeks and a rough guess of where greenness is heading;
+      <p><b>Forecasts</b> (switch them off with Show forecasts): right of a chart, the usual range for the coming weeks (and, for an open region, a rough guess of where greenness is heading, drawn only where it has done better than the usual range in that region&apos;s own past);
         beside it, forecast rain for the next 16 days; for an open region, the weather outlook for the coming months and USDA&apos;s production forecast for the country.</p>
       <p><b>The rain check</b> (second line) asks whether the weather backs it up, from rain in the last 60 days against 1991-2020 and topsoil moisture
         against the same weeks since 2015, at one point in the region:</p>
@@ -436,9 +436,9 @@ function WhatThisShows({ count }: { count: number }) {
 }
 
 // Greenness ahead: the usual range for the coming weeks (lighter grey) and the rough guess (dashed), joined to the last reading.
-function aheadSeries(ahead: AheadPoint[], line: { day: string; ndvi: number | null }[]): echarts.SeriesOption[] {
+function aheadSeries(ahead: AheadPoint[], line: { day: string; ndvi: number | null }[], withGuess: boolean): echarts.SeriesOption[] {
   const last = [...line].reverse().find((p) => p.ndvi != null);
-  const guess = ahead.filter((a) => a.guess != null).map((a) => [a.day, a.guess]);
+  const guess = withGuess ? ahead.filter((a) => a.guess != null).map((a) => [a.day, a.guess]) : [];
   return [
     { name: "Usual ahead, lower", type: "line", stack: "ahead", showSymbol: false, lineStyle: { opacity: 0 }, tooltip: { show: false }, data: ahead.map((a) => [a.day, a.low]) },
     { name: "Usual range ahead", type: "line", stack: "ahead", showSymbol: false, lineStyle: { opacity: 0 }, areaStyle: { color: "#e9ecef", opacity: 0.9 },
@@ -476,7 +476,8 @@ function SeasonLine({ s }: { s?: RegionSeason }) {
     {s.now} now{s.greenest ? <>, usually greenest {s.greenest}</> : null}</p>;
 }
 
-function RegionChart({ r, height = 130, ahead = false }: { r: RegionSignal; height?: number; ahead?: boolean }) {
+// guess: draw the rough guess line too (only where it has been tested against this region's past and did better than the usual alone).
+function RegionChart({ r, height = 130, ahead = false, guess = false }: { r: RegionSignal; height?: number; ahead?: boolean; guess?: boolean }) {
   const option = useMemo(() => (): echarts.EChartsOption => ({
     grid: { left: 30, right: 6, top: 6, bottom: 18 },
     tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? v.toFixed(2) : "–") },
@@ -491,25 +492,50 @@ function RegionChart({ r, height = 130, ahead = false }: { r: RegionSignal; heig
         itemStyle: { color: VERDICT_COLOUR[r.verdict ?? "usual"] ?? "#52514e" }, data: r.line.map((p) => [p.day, p.ndvi]),
         markLine: ahead && r.ahead?.length ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#adb5bd", type: "dotted" as const },
           data: [{ xAxis: new Date().toISOString().slice(0, 10) }] } : undefined },
-      ...(ahead && r.ahead?.length ? aheadSeries(r.ahead, r.line) : []),
+      ...(ahead && r.ahead?.length ? aheadSeries(r.ahead, r.line, guess) : []),
     ],
-  }), [r, ahead]);
+  }), [r, ahead, guess]);
   return <EChart option={option} height={height} label={`Greenness this season against usual, ${r.name}`} />;
+}
+
+// Whether the rough guess line is shown, and why: it is tested against the region's own past first.
+function GuessCaption({ g }: { g?: GuessCheck | null }) {
+  if (!g || g.better_pct == null) {
+    return <p className="caption">Only the usual range ahead is shown: a rough guess of where greenness is heading is drawn once it has been tested here (it needs about
+      a year of readings{g ? `; ${g.cases} past cases so far` : ""}).</p>;
+  }
+  const how = `Tested on ${g.cases.toLocaleString()} past cases here, it was closer than the usual range alone ${g.better_pct}% of the time (typical miss ${g.miss_guess} against ${g.miss_usual} greenness).`;
+  return g.show
+    ? <p className="caption">The guess (dashed) starts from the usual range for each coming date and adds today&apos;s gap to usual, taken to halve each month. {how} It shows the
+      direction to watch, not a crop model; the weather ahead below says whether rain is likely to help.</p>
+    : <p className="caption">Only the usual range ahead is shown. A rough guess (today&apos;s gap to usual, halving each month) was tested here and did not beat the usual range
+      alone: {how}</p>;
+}
+
+// Re-read pace and the weather allowance, in a few words.
+function PaceWords({ p }: { p?: RegionPace }) {
+  if (!p) return null;
+  const bl = p.backlog;
+  return <>
+    {p.every_days != null && <>Sample fields are read again every {p.every_days} days{bl && bl.unread > 0 ? ` (stretched while ${bl.unread.toLocaleString()} of ${bl.fields.toLocaleString()} fields wait for their first reading)` : ""}. </>}
+    <span title="Open-Meteo's free service allows 10,000 calls a day for the whole app; a long history request counts as many. Change the allowance in Settings.">
+      Weather calls today {p.weather_used.toLocaleString()} of {p.weather_budget.toLocaleString()}{p.weather_stopped ? " (Open-Meteo said too many requests: the rest waits for tomorrow)" : ""}.</span>
+  </>;
 }
 
 // This year laid over the past years, January to December.
 const YEAR_COLOURS = ["#1c7ed6", "#e8590c", "#2b8a3e", "#ae3ec9"];
-function LayeredChart({ years, height = 220, name }: { years: LayeredYear[]; height?: number; name: string }) {
+function LayeredChart({ years, height = 220, name, south = false }: { years: LayeredYear[]; height?: number; name: string; south?: boolean }) {
   const option = useMemo(() => (): echarts.EChartsOption => ({
     grid: { left: 34, right: 10, top: 28, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 10 } },
     tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? v.toFixed(2) : "–") },
-    xAxis: { type: "time", min: "2001-01-01", max: "2001-12-31", axisLabel: { fontSize: 10, formatter: "{MMM}" } },
+    xAxis: { type: "time", min: south ? "2001-07-01" : "2001-01-01", max: south ? "2002-06-30" : "2001-12-31", axisLabel: { fontSize: 10, formatter: "{MMM}" } },
     yAxis: { type: "value", min: 0, max: 1, splitNumber: 2, axisLabel: { fontSize: 10 } },
-    series: years.map((y, i) => ({ name: String(y.year), type: "line" as const, connectNulls: true, showSymbol: i === 0, symbolSize: 3,
+    series: years.map((y, i) => ({ name: y.label ?? String(y.year), type: "line" as const, connectNulls: true, showSymbol: i === 0, symbolSize: 3,
       color: YEAR_COLOURS[i % YEAR_COLOURS.length], lineStyle: { width: i === 0 ? 2.5 : 1.3, opacity: i === 0 ? 1 : 0.8, color: YEAR_COLOURS[i % YEAR_COLOURS.length] },
-      data: y.points.map((p) => [`2001-${p.day}`, p.ndvi]) })),
-  }), [years]);
-  return <EChart option={option} height={height} label={`Greenness by year, January to December, ${name}`} />;
+      data: y.points.map((p) => [p.x ?? `2001-${p.day}`, p.ndvi]) })),
+  }), [years, south]);
+  return <EChart option={option} height={height} label={`Greenness by season, ${south ? "July to June" : "January to December"}, ${name}`} />;
 }
 
 // What is ahead for one region: the weather for the next 16 days and months, and USDA's production forecasts.
@@ -666,7 +692,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
     <div key={r.id} role="button" tabIndex={0} className={`region-tile${open === r.id ? " on" : ""}`} style={{ textAlign: "left", cursor: "pointer" }}
       onClick={() => setOpen(open === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(open === r.id ? null : r.id); } }}>
       <h4>{r.name}</h4>
-      {r.grows && <p className="small muted" style={{ margin: "0 0 2px" }}>{r.grows}{r.irrigated ? " · watered" : ""}</p>}
+      {r.grows && <p className="small muted" style={{ margin: "0 0 2px" }}>{r.grows}{r.irrigated ? " · watered" : ""}{r.tree_crop ? " · tree crops: greenness a weak sign" : ""}</p>}
       <SeasonLine s={r.season} />
       {r.line.some((p) => p.ndvi != null) ? <>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}><div style={{ flex: 1, minWidth: 0 }}><RegionChart r={r} ahead={showAhead} /></div><KeyPct p={r.pct} ahead={showAhead} /></div>
@@ -708,7 +734,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
         {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
           <button onClick={run} disabled={!!list?.working || s.watch_regions === false}>Run a round now</button>
-          <span className="muted">{list?.working ? `Working: ${list.working}…` : "Rounds run every six hours while the app is open; sample fields are read again weekly."}</span>
+          <span className="muted">{list?.working ? `Working: ${list.working}…` : "Rounds run every two hours while the app is open."} <PaceWords p={list?.pace} /></span>
           {busy && <span className="muted">{busy}</span>}
         </div>
         {err && <p className="small error">{err}</p>}
@@ -733,7 +759,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
       {detail && (
         <div className="card" id="region-detail">
           <h3>{detail.name} <span className="muted small">{detail.samples.length} sample fields, {detail.fields_read} with clear pictures lately</span></h3>
-          {detail.grows && <p className="small muted">Mostly {detail.grows.charAt(0).toLowerCase() + detail.grows.slice(1)}.{detail.irrigated ? " Most fields are watered, so greenness here says more about water supply than rain." : ""}</p>}
+          {detail.grows && <p className="small muted">Mostly {detail.grows.charAt(0).toLowerCase() + detail.grows.slice(1)}.{detail.irrigated ? " Most fields are watered, so greenness here says more about water supply than rain." : ""}{detail.tree_crop ? " Mostly tree crops, which stay green through the harvest: greenness here is a weak sign of how the crop is doing." : ""}</p>}
           <p className="small"><b>{detail.label}</b>{detail.check_words ? <> <span className={CHECK_CLASS[detail.check ?? ""] ?? ""}>{detail.check_words}</span></> : null}</p>
           <SeasonLine s={detail.season} />
           {detail.line.some((p) => p.ndvi != null) && <>
@@ -742,17 +768,16 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
                 {([["year", "Last 12 months"], ["layered", "Years laid over each other"]] as const).map(([v, l]) =>
                   <button key={v} className={chartMode === v ? "on" : ""} aria-pressed={chartMode === v} onClick={() => setChartMode(v)}>{l}</button>)}
               </div>
-              {chartMode === "year" && showAhead && (detail.ahead?.length ?? 0) > 0 && <span className="muted">Right of the dotted line: the usual range ahead (light grey) and a rough guess (dashed purple).</span>}
+              {chartMode === "year" && showAhead && (detail.ahead?.length ?? 0) > 0 && <span className="muted">Right of the dotted line: the usual range ahead (light grey){detail.guess_check?.show ? " and a rough guess (dashed purple)" : ""}.</span>}
             </div>
             {chartMode === "layered" && (detail.years?.length ?? 0) > 0
-              ? <><LayeredChart years={detail.years!} name={detail.name} />
-                <p className="caption">Each year&apos;s greenness from January to December (the typical sample field every ten days), this year in bold: the same months side by side, so a
-                  season can be set against last year&apos;s. The sample fields&apos; pictures go back about three years.
-                  {detail.season?.hemisphere === "south" ? " South of the equator the growing season runs over the new year." : ""}</p></>
-              : <RegionChart r={detail} height={220} ahead={showAhead} />}
-            {chartMode === "year" && showAhead && (detail.ahead?.length ?? 0) > 0 && <p className="caption">The guess starts from the usual range for each coming date and adds today&apos;s
-              gap to usual, taken to halve each month (most dry or wet spells ease). It shows the direction to watch, not a crop model; the weather ahead below says whether
-              rain is likely to help.</p>}
+              ? <><LayeredChart years={detail.years!} name={detail.name} south={detail.box[1] < 0} />
+                <p className="caption">{detail.box[1] < 0
+                  ? "Each season's greenness from July to June (south of the equator the growing season runs over the new year, so it is kept in one piece)"
+                  : "Each year's greenness from January to December"} (the typical sample field every ten days), this season in bold: the same months side by side, so a
+                  season can be set against the last one. The sample fields&apos; pictures go back about three years.</p></>
+              : <RegionChart r={detail} height={220} ahead={showAhead} guess={!!detail.guess_check?.show} />}
+            {chartMode === "year" && showAhead && (detail.ahead?.length ?? 0) > 0 && <GuessCaption g={detail.guess_check} />}
           </>}
           {detail.weather && <p className="small">Rain in the last 60 days to {detail.weather.to}: {detail.weather.rain_mm} mm against {detail.weather.normal_mm ?? "–"} mm usual
             ({detail.weather.rain_pct ?? "–"}%){detail.weather.soil_words ? `; ${detail.weather.soil_words}` : ""}.</p>}

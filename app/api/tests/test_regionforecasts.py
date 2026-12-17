@@ -81,7 +81,7 @@ def test_season_north_south_tropics():
 
 def _psd_zip(rows: list[tuple]) -> bytes:
     head = "Commodity_Code,Commodity_Description,Country_Code,Country_Name,Market_Year,Calendar_Year,Month,Attribute_ID,Attribute_Description,Unit_ID,Unit_Description,Value\n"
-    body = "".join(f'0410000,{c},{cc},"{n}",{y},2026,12,28,{a},8,(1000 MT),{v}\n' for c, cc, n, y, a, v in rows)
+    body = "".join(f'0410000,"{c}",{cc},"{n}",{y},2026,12,28,{a},8,(1000 MT),{v}\n' for c, cc, n, y, a, v in rows)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("psd_grains_pulses.csv", head + body)
@@ -108,6 +108,24 @@ def test_usda_read_and_forecast(home):
     assert usdapsd.forecast("maize", "USA") is None  # stocks are not kept
 
 
+def test_usda_oil_crops_and_old_eu_members(home):
+    """Checked against the live PSD files 2026-12-17: Ukraine's oil crop is sunflower (13 Mt), not rapeseed (4.4 Mt);
+    Córdoba grows peanuts; old Spanish rows (before the EU figure) must not hide the EU's olive oil."""
+    rows = [("Oilseed, Rapeseed", "UP", "Ukraine", y, "Production", 4350) for y in (2025, 2026)]
+    rows += [("Oilseed, Sunflowerseed", "UP", "Ukraine", y, "Production", v) for y, v in ((2025, 10700), (2026, 13000))]
+    rows += [("Oilseed, Rapeseed", "AR", "Argentina", 2026, "Production", 50), ("Oilseed, Peanut", "AR", "Argentina", 2026, "Production", 1525)]
+    rows += [("Oilseed, Rapeseed", "SP", "Spain", 1990, "Production", 10), ("Oil, Olive", "SP", "Spain", 1990, "Production", 600)]
+    rows += [("Oil, Olive", "E4", "European Union", y, "Production", v) for y, v in ((2025, 2043), (2026, 2100))]
+    rows += [("Oilseed, Rapeseed", "E4", "European Union", 2026, "Production", 19000)]
+    keep = usdapsd._trim(usdapsd.read_zip(_psd_zip(rows), {}, {"ukraine": "UKR", "argentina": "ARG", "spain": "ESP"}))
+    assert usdapsd.forecast("veg_oils", "UKR", keep)["commodity"] == "Oilseed, Sunflowerseed"
+    assert usdapsd.forecast("veg_oils", "ARG", keep, region="cordoba_ar")["commodity"] == "Oilseed, Peanut"
+    olive = usdapsd.forecast("veg_oils", "ESP", keep, region="andalusia")
+    assert olive["commodity"] == "Oil, Olive" and olive["where"] == "EU" and olive["production"] == 2100
+    w = usdapsd.world("veg_oils", keep)
+    assert w["commodity"].startswith("Oilseeds") and w["production"] == 4350 + 13000 + 50 + 1525 + 19000
+
+
 def test_usda_saved_zip_when_site_fails(home):
     folder = home / "manual" / "usda_psd"
     folder.mkdir(parents=True)
@@ -124,9 +142,30 @@ def test_years_layered(home):
         for k in range(0, 360, 20):
             d = (date(yr, 1, 1) + timedelta(days=k)).isoformat()
             rows[d] = {"day": d, "ndvi": 0.5 + (yr - 2025) * 0.05}
-    out = regionwatch.years_layered("canterbury", readings_of=lambda f: {"rows": rows})
+    # north of the equator: calendar years
+    regionwatch._save_samples({"us_corn_belt": {"fields": [{"id": fid}]}, "canterbury": {"fields": [{"id": fid}]}})
+    out = regionwatch.years_layered("us_corn_belt", readings_of=lambda f: {"rows": rows})
     assert [y["year"] for y in out] == [2026, 2025, 2024]
     assert out[0]["points"][0]["day"] == "01-06" and out[0]["points"][0]["ndvi"] == pytest.approx(0.55)
+    # south of it: July to June, so a summer season is not cut at the new year
+    out = regionwatch.years_layered("canterbury", readings_of=lambda f: {"rows": rows})
+    assert [y["label"] for y in out] == ["2026-27", "2025-26", "2024-25", "2023-24"]
+    last = next(y for y in out if y["year"] == 2025)
+    assert last["points"][0]["x"].startswith("2001-07") and last["points"][-1]["x"] >= "2002-06-01"
+    assert sorted({round(p["ndvi"], 3) for p in last["points"]}) == [0.5, 0.55]
+
+
+def test_guess_check_needs_its_own_past(home):
+    fid = "g1"
+    regionwatch._save_samples({"canterbury": {"fields": [{"id": f"{fid}{i}"} for i in range(3)]}})
+    rows = {}
+    for i in range(0, 3 * 365, 5):
+        d = date(2024, 1, 1) + timedelta(days=i)
+        import math
+        rows[d.isoformat()] = {"day": d.isoformat(), "ndvi": 0.6 + 0.2 * math.sin(d.timetuple().tm_yday / 365 * 6.283) + (0.1 if d.year == 2025 else 0)}
+    g = regionwatch.guess_check("canterbury", readings_of=lambda f: {"rows": rows})
+    assert g and g["cases"] > 20 and g["better_pct"] is not None and isinstance(g["show"], bool)
+    assert regionwatch.guess_check("nowhere_yet", readings_of=lambda f: {"rows": {}}) is None
 
 
 def test_seasonal_months_live_names():

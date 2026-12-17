@@ -225,6 +225,8 @@ export const DEFAULT_SETTINGS: Settings = {
   price_outlook_fetch: true,
   region_forecasts: true,
   region_samples: 20,
+  region_check_days: 7,
+  region_weather_budget: 4000,
   watch_consents: true,
   watch_plant_heat: true,
   watch_meetings: true,

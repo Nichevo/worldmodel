@@ -131,13 +131,19 @@ def test_weather_refresh_asks_only_new_days(home):
         daily = {"time": [str(a + timedelta(days=i)) for i in range(n)], "precipitation_sum": [1.0] * n}
         if "soil" in params["daily"]:
             daily["soil_moisture_0_to_7cm_mean"] = [0.2] * n
+        if "temperature" in params["daily"]:
+            daily["temperature_2m_mean"] = [12.0] * n
         return R({"daily": daily})
 
     d = regionwatch.weather_refresh("canterbury", get=get, today=TODAY)
-    assert len(asked) == 2 and asked[0]["start_date"] == "1991-01-01"
+    # a new region: one request from 1991 gives the normal, the recent days and the climate years
+    assert len(asked) == 1 and asked[0]["start_date"] == "1991-01-01" and "temperature_2m_mean" in asked[0]["daily"]
     assert len(d["recent"]["rain"]) == (TODAY - date(2015, 1, 1)).days + 1
+    assert len(d["normal"]["rain"]) == (date(2020, 12, 31) - date(1991, 1, 1)).days + 1
+    years = regionwatch._read(regionwatch._climate_file("canterbury"), {}).get("years") or {}
+    assert min(years) == "1991" and max(years) == str(TODAY.year - 1)
     regionwatch.weather_refresh("canterbury", get=get, today=TODAY + timedelta(days=7), force=True)
-    assert len(asked) == 3 and date.fromisoformat(asked[2]["start_date"]) >= TODAY - timedelta(days=31)
+    assert len(asked) == 2 and date.fromisoformat(asked[1]["start_date"]) >= TODAY - timedelta(days=31)
     assert regionwatch.weather_check("canterbury")["rain_pct"] == 100
 
 
@@ -331,7 +337,7 @@ def test_world_regions_and_watered_check():
         assert w < r["point"][0] < e and s < r["point"][1] < n, r["id"]
         assert r["group"] in regionwatch.GROUPS and r["grows"]
     core = regionwatch.active({"watch_regions_world": False})
-    assert len(core) == 12 and {r["id"] for r in core} >= {"canterbury", "us_corn_belt", "ukraine", "punjab"}
+    assert len(core) == 14 and {"bay_of_plenty", "marlborough"} <= {r["id"] for r in core} and {r["id"] for r in core} >= {"canterbury", "us_corn_belt", "ukraine", "punjab"}
     assert len(regionwatch.active({})) == len(regionwatch.REGIONS)
     dry = {"rain_pct": 30, "rain_mm": 30, "normal_mm": 100}
     assert regionwatch.judge_against_rain({"id": "waikato", "verdict": "usual"}, dry)["check"] == "differs"
@@ -414,3 +420,40 @@ def test_key_pct_and_new_regions():
     assert len(ids) == len(set(ids)) and set(ids) <= set(sathome.REGION_SECTORS)
     assert all(r["group"] in regionwatch.GROUPS for r in regionwatch.REGIONS)
     assert regionwatch.country_name("CIV") == "Côte d'Ivoire"
+
+
+def test_open_meteo_allowance(home):
+    """Long history requests count as many calls; the regions stop for the day at their allowance or a 429."""
+    assert regionwatch.om_weight(14) == 1 and round(regionwatch.om_weight(30 * 365)) == 782
+    regionwatch._OM["budget"] = 500
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"daily": {}}
+    regionwatch._daily(172.0, -43.6, date(2026, 1, 1), date(2026, 3, 1), "precipitation_sum", lambda u, p: R())
+    assert 4 < regionwatch.om_use()["used"] < 5
+    with pytest.raises(regionwatch.Deferred):
+        regionwatch._daily(172.0, -43.6, date(1991, 1, 1), date(2020, 12, 31), "precipitation_sum", lambda u, p: R())
+
+    class Busy(R):
+        status_code = 429
+    with pytest.raises(regionwatch.Deferred):
+        regionwatch._daily(172.0, -43.6, date(2026, 1, 1), date(2026, 1, 5), "precipitation_sum", lambda u, p: Busy())
+    assert regionwatch.om_use()["stopped"]
+    with pytest.raises(regionwatch.Deferred):  # nothing more today
+        regionwatch._daily(172.0, -43.6, date(2026, 1, 1), date(2026, 1, 5), "precipitation_sum", lambda u, p: R())
+    regionwatch._OM["budget"] = regionwatch.OM_BUDGET
+
+
+def test_re_reads_stretch_while_first_readings_wait(home, monkeypatch):
+    assert regionwatch.check_every({}, 0) == 7 and regionwatch.check_every({}, 1) == 21
+    assert regionwatch.check_every({"region_check_days": 10}, 0.5) == 20 and regionwatch.check_every({"region_check_days": 1}, 0) == 5
+    spreads = {regionwatch._spread(f"f{i}") for i in range(50)}
+    assert len(spreads) > 40 and all(0 <= s < 1 for s in spreads)
+    regionwatch._save_samples({"a": {"fields": [{"id": "a1"}, {"id": "a2"}]}, "b": {"fields": [{"id": "b1"}]}})
+    monkeypatch.setattr(fieldwatch, "due", lambda f, every_days=0: True)
+    monkeypatch.setattr(fieldwatch, "readings", lambda fid: {"checked": "2026-12-01T00:00:00+00:00"} if fid == "a1" else {})
+    assert [f["id"] for _, f in regionwatch.due_samples()] == ["b1", "a2", "a1"]  # never-read fields first
+    assert regionwatch.backlog() == {"fields": 3, "unread": 2, "share": 2 / 3}
