@@ -45,7 +45,7 @@ def test_weather_ahead_from_forecast_and_seasonal(home):
             if "anomaly" in params["monthly"]:
                 return Answer(400, {"error": True})  # the names are not known: tried again without
             ms = [(today.replace(day=1) + timedelta(days=32 * k)).strftime("%Y-%m") for k in range(4)]
-            return Answer(200, {"monthly": {"time": ms, "precipitation_sum_ecmwf_seas5_ensemble_mean": [30, 30, 90, 90],
+            return Answer(200, {"monthly": {"time": ms, "precipitation_mean_ecmwf_seas5_ensemble_mean": [30, 30, 90, 90],
                                             "temperature_2m_mean_ecmwf_seas5_ensemble_mean": [16, 16, 16, 16]}})
         raise AssertionError(url)
 
@@ -127,3 +127,9 @@ def test_years_layered(home):
     out = regionwatch.years_layered("canterbury", readings_of=lambda f: {"rows": rows})
     assert [y["year"] for y in out] == [2026, 2025, 2024]
     assert out[0]["points"][0]["day"] == "01-06" and out[0]["points"][0]["ndvi"] == pytest.approx(0.55)
+
+
+def test_seasonal_months_live_names():
+    m = regionwatch._seasonal_months({"time": ["2026-12-01"], "temperature_2m_mean": [16.2], "precipitation_mean": [79.5],
+                                      "temperature_2m_anomaly": [1.0], "precipitation_anomaly": [3.7]})
+    assert m[0]["rain"] == 79.5 and m[0]["rain_anom"] == 3.7 and m[0]["temp_anom"] == 1.0

@@ -814,23 +814,33 @@ def outlook_refresh(rid: str, get: Get | None = None, force: bool = False) -> di
     if not force and ah.get("fetched") and time.time() - datetime.fromisoformat(ah["fetched"]).timestamp() < OUTLOOK_EVERY:
         return data
     if "normal_temp" not in data:
-        dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "temperature_2m_mean", get)
-        data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
+        try:  # a failed archive read must not stop the forecasts; it is asked again next time
+            dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "temperature_2m_mean", get)
+            data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: normal temperature %s: %s", rid, exc)
     out = {"fetched": datetime.now(UTC).isoformat(timespec="seconds")}
+
+    def get(url, params, _get=get):  # one site down must not lose the other's answer
+        try:
+            return _get(url, params)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: %s: %s", url, exc)
+            return None
     rr = get(FORECAST, {"latitude": lat, "longitude": lon, "daily": "precipitation_sum,temperature_2m_mean", "forecast_days": 16, "timezone": "GMT"})
     if getattr(rr, "status_code", 0) == 200:
         d = rr.json().get("daily") or {}
         out["days"] = {"time": d.get("time") or [], "rain": d.get("precipitation_sum") or [], "temp": d.get("temperature_2m_mean") or []}
     else:
-        out["days_error"] = f"Open-Meteo forecast answered {getattr(rr, 'status_code', '?')}"
-    asks = ["temperature_2m_mean,precipitation_sum,temperature_2m_anomaly,precipitation_anomaly", "temperature_2m_mean,precipitation_sum"]
+        out["days_error"] = (f"Open-Meteo forecast answered {rr.status_code}" if rr is not None else "Open-Meteo forecast could not be reached")
+    asks = ["temperature_2m_mean,precipitation_mean,temperature_2m_anomaly,precipitation_anomaly", "temperature_2m_mean,precipitation_mean"]
     for monthly in asks:  # the anomaly names are tried first; without them the months are set against ERA5's normals
         rr = get(SEASONAL, {"latitude": lat, "longitude": lon, "monthly": monthly, "models": "ecmwf_seas5_ensemble_mean"})
         if getattr(rr, "status_code", 0) == 200:
             out["months"] = _seasonal_months(rr.json().get("monthly") or {})
             out.pop("months_error", None)
             break
-        out["months_error"] = f"Open-Meteo seasonal answered {getattr(rr, 'status_code', '?')}"
+        out["months_error"] = (f"Open-Meteo seasonal answered {rr.status_code}" if rr is not None else "Open-Meteo seasonal could not be reached")
     data["ahead"] = out
     _write(f, data)
     return data
@@ -838,7 +848,8 @@ def outlook_refresh(rid: str, get: Get | None = None, force: bool = False) -> di
 
 def _seasonal_months(m: dict) -> list[dict]:
     """Open-Meteo's monthly block -> [{month, rain, temp, rain_anom, temp_anom}]; keys may carry a model suffix
-    (precipitation_sum_ecmwf_seas5_ensemble_mean), and several of one kind are averaged."""
+    (precipitation_mean_ecmwf_seas5_ensemble_mean), and several of one kind are averaged. The seasonal API calls the
+    monthly rain total precipitation_mean (checked live 2026-12-17); precipitation_sum is read too, in case."""
     times = [str(t)[:7] for t in m.get("time") or []]
 
     def pick(prefix: str, skip: str = "") -> list:
@@ -849,7 +860,9 @@ def _seasonal_months(m: dict) -> list[dict]:
             out.append(sum(vals) / len(vals) if vals else None)
         return out
 
-    rain, temp = pick("precipitation_sum"), pick("temperature_2m_mean")
+    rain, temp = pick("precipitation_mean"), pick("temperature_2m_mean")
+    if all(v is None for v in rain):
+        rain = pick("precipitation_sum")
     ranom, tanom = pick("precipitation_anomaly"), pick("temperature_2m_anomaly")
     return [{"month": t, "rain": rain[i], "temp": temp[i], "rain_anom": ranom[i], "temp_anom": tanom[i]} for i, t in enumerate(times)]
 
