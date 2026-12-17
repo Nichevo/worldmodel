@@ -2130,6 +2130,8 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .lp-row-end { display: inline-flex; align-items: center; gap: 6px; }
 .lp-row-tools { grid-column: 3 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -2px; }
 .lp-row-tools .lp-hex { max-width: none; }
+.lp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 22px; }
+.lp-sub .lp-hex { max-width: none; }
 .lp-spike { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; font-size: 0.72rem; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--ink-2); cursor: pointer; }
 .lp-spike.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .lp-spike-row { display: block; margin: 2px 0; }

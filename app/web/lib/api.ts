@@ -818,6 +818,7 @@ export type Settings = {
   history_map_rulers: boolean; // rulers of the biggest states under the map
   history_map_rulers_most: number;
   history_map_places: boolean; // World-in-year maps show castles, forts, palaces, pā and historic places standing that year
+  history_map_undated: boolean; // ... and also those with no known building year, drawn faint (off: left out of past years)
   historic_places_fetch: boolean; // refresh fetches castles, forts, palaces, pā and the NZ Heritage List (Wikidata, monthly)
   historic_sites_fetch: boolean; // refresh reads their outlines and visiting details from OpenStreetMap (Overpass)
   historic_min_links: number; // castles and palaces outside NZ shown: those with articles in this many Wikipedias
