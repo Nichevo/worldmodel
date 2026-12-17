@@ -578,8 +578,10 @@ export type Settings = {
   watch_regions: boolean; // region signals: sample fields per farming region with rain and soil moisture
   price_outlook_fetch: boolean;
   region_forecasts: boolean; // weather outlook + USDA production forecasts beside the farming regions // OECD-FAO 10-year world prices beside the farming regions
-  watch_regions_world: boolean; // the 57 extra big farming regions round the world
+  watch_regions_world: boolean; // the 118 extra big farming regions round the world
   region_samples: number; // sample fields per farming region (8 to 40)
+  region_check_days: number; // each sample field is read again after this many days (5 to 30), stretched while first readings wait
+  region_weather_budget: number; // Open-Meteo calls a day the farming regions may use (500 to 9000)
   watch_consents: boolean; // built-up land in NZ growth areas against homes consented (Stats NZ)
   watch_plant_heat: boolean; // are the plants running: FIRMS hot spots at refineries, LNG terminals and big fossil plants
   watch_night_lights: boolean; // night lights from NASA Black Marble (EARTHDATA_TOKEN)
@@ -1965,16 +1967,19 @@ export type RelLinksGrid = {
 };
 export type RelScanRow = {
   id: string; name: string; unit: string; area: string; n: number; raw: number | null; after: number | null; lo: number | null; hi: number | null;
-  grade: string; q: number | null; chance: boolean; status: "holds" | "goes" | "appears" | "flips" | "chance" | "none"; depends: string | null;
+  grade: string; q: number | null; chance: boolean; status: "holds" | "goes" | "unclear" | "appears" | "flips" | "few" | "chance" | "none"; depends: string[] | null;
   logged: boolean; only: Record<string, number | null>; reading: string;
 };
 export type RelScan = {
   measure: { id: string; name: string; unit: string }; lo: number; hi: number; factors: { id: string; name: string }[];
   tested: number; countries: number; counts: Record<string, number>; areas: string[]; rows: RelScanRow[];
+  // places: countries with some of a share or presence measure; note: why nothing was tested (too few such countries)
+  places?: number | null; note?: string | null;
 };
 export type RelScanFigure = {
   indicator: { id: string; name: string; unit: string }; lo: number; hi: number; factors: { id: string; name: string }[];
-  rows: { measure: string; name: string; n: number; raw: number | null; after: number | null; lo: number | null; hi: number | null; grade: string; status: string; logged: boolean }[];
+  rows: { measure: string; name: string; n: number; raw: number | null; after: number | null; lo: number | null; hi: number | null; grade: string; status: string; depends?: string[] | null; logged: boolean }[];
+  note?: string | null;
 };
 export type RelLinksSplits = { measure: string; rows: ({ outcome: string; name: string; n: number } & RelLinkSplit)[] };
 export type RelConflicts = { years: { year: number; conflicts: number; claims: number; identity: number }[]; claims: Record<string, number> };

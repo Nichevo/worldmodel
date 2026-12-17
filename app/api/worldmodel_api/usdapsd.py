@@ -33,7 +33,8 @@ FILES = ("psd_grains_pulses_csv.zip", "psd_oilseeds_csv.zip", "psd_cotton_csv.zi
 REFRESH_SECONDS = 7 * 86400
 YEARS_KEPT = 8
 ATTRS = {"Production": "production", "Area Harvested": "area", "Yield": "yield"}
-# crop or sector of the farming regions -> PSD commodity names (first one a country has wins)
+# crop or sector of the farming regions -> PSD commodity names (where a crop has several, the country's biggest wins,
+# unless the region names its own in REGION_COMMODITY)
 CROPS: dict[str, tuple[str, ...]] = {
     "wheat": ("Wheat",), "maize": ("Corn",), "rice": ("Rice, Milled",), "soybeans": ("Oilseed, Soybean",),
     "cotton": ("Cotton",), "sugar": ("Sugar, Centrifugal",), "coffee": ("Coffee, Green",), "palm_oil": ("Oil, Palm",),
@@ -42,6 +43,15 @@ CROPS: dict[str, tuple[str, ...]] = {
     "pork": ("Meat, Swine",),
 }
 COMMODITIES = {c for v in CROPS.values() for c in v}
+# Regions whose oil crop is not their country's biggest one.
+REGION_COMMODITY: dict[str, dict[str, str]] = {
+    "andalusia": {"veg_oils": "Oil, Olive"}, "tunisia_north": {"veg_oils": "Oil, Olive"},
+    "cordoba_ar": {"veg_oils": "Oilseed, Peanut"}, "georgia_coastal": {"veg_oils": "Oilseed, Peanut"},
+    "senegal_groundnut": {"veg_oils": "Oilseed, Peanut"}, "gujarat": {"veg_oils": "Oilseed, Peanut"},
+    "malawi_central": {"veg_oils": "Oilseed, Peanut"},
+}
+# The world line for oil crops adds up these oilseeds (all in tonnes of seed; olive oil is oil, so it is left out).
+WORLD_OILSEEDS = ("Oilseed, Rapeseed", "Oilseed, Sunflowerseed", "Oilseed, Peanut")
 # PSD reports the EU as one; these countries' regions are set against the EU figure.
 EU = {"AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "IRL", "ITA", "LVA",
       "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE"}
@@ -125,9 +135,12 @@ def _trim(keep: dict) -> dict:
     """Only the last YEARS_KEPT marketing years, and a world total per commodity and year."""
     data = keep.get("data") or {}
     for com, by in data.items():
-        years = sorted({int(y) for c in by.values() for y in c})[-YEARS_KEPT:]
+        newest = max((int(y) for c in by.values() for y in c), default=0)
+        years = set(range(newest - YEARS_KEPT + 1, newest + 1))
         for iso in list(by):
             by[iso] = {y: v for y, v in by[iso].items() if int(y) in years}
+            if not by[iso]:  # only old years (e.g. EU members before the EU figure): dropped, so the EU figure is used
+                del by[iso]
         world: dict[str, dict] = {}
         for iso, ys in by.items():
             if iso == "WLD":
@@ -187,42 +200,72 @@ def _pct(a, b):
     return round((b / a - 1) * 100, 1) if a and b is not None else None
 
 
-def forecast(crop: str, iso3: str, data: dict | None = None) -> dict | None:
+def _one(com: str, iso3: str, data: dict, crop: str) -> dict | None:
+    by = (data.get("data") or {}).get(com) or {}
+    where = "EU" if iso3 in EU and "EU" in by and not by.get(iso3) else iso3
+    ys = by.get(where)
+    if not ys:
+        return None
+    years = sorted(int(y) for y, v in ys.items() if v.get("production") is not None)
+    if not years:
+        return None
+    y = years[-1]
+    now = ys[str(y)]
+    last = ys.get(str(y - 1), {}).get("production")
+    five = [ys[str(k)]["production"] for k in range(y - 5, y) if str(k) in ys and ys[str(k)].get("production") is not None]
+    avg5 = sum(five) / len(five) if len(five) >= 3 else None
+    return {"crop": crop, "commodity": com, "where": where, "year": y, "production": now.get("production"),
+            "unit": now.get("unit_production", ""), "area": now.get("area"), "area_unit": now.get("unit_area", ""),
+            "yield": now.get("yield"), "yield_unit": now.get("unit_yield", ""),
+            "vs_last_pct": _pct(last, now.get("production")), "vs_5yr_pct": _pct(avg5, now.get("production")),
+            "yield_vs_last_pct": _pct(ys.get(str(y - 1), {}).get("yield"), now.get("yield")),
+            "history": [{"year": k, "production": ys[str(k)].get("production")} for k in years[-YEARS_KEPT:]],
+            "release": data.get("release")}
+
+
+def forecast(crop: str, iso3: str, data: dict | None = None, region: str | None = None) -> dict | None:
     """This marketing year's USDA production forecast for a crop in a country (the EU for EU members):
-    production, area, yield, and production against last year and the five years before."""
+    production, area, yield, and production against last year and the five years before. Where a crop has
+    several PSD commodities (oil crops), the region's own one if it names one, else the country's biggest."""
     data = data if data is not None else _read()
-    for com in CROPS.get(crop, ()):
-        by = (data.get("data") or {}).get(com) or {}
-        where = "EU" if iso3 in EU and "EU" in by and iso3 not in by else iso3
-        ys = by.get(where)
-        if not ys:
-            continue
-        years = sorted(int(y) for y, v in ys.items() if v.get("production") is not None)
-        if not years:
-            continue
-        y = years[-1]
-        now = ys[str(y)]
-        last = ys.get(str(y - 1), {}).get("production")
-        five = [ys[str(k)]["production"] for k in range(y - 5, y) if str(k) in ys and ys[str(k)].get("production") is not None]
-        avg5 = sum(five) / len(five) if len(five) >= 3 else None
-        return {"crop": crop, "commodity": com, "where": where, "year": y, "production": now.get("production"),
-                "unit": now.get("unit_production", ""), "area": now.get("area"), "area_unit": now.get("unit_area", ""),
-                "yield": now.get("yield"), "yield_unit": now.get("unit_yield", ""),
-                "vs_last_pct": _pct(last, now.get("production")), "vs_5yr_pct": _pct(avg5, now.get("production")),
-                "yield_vs_last_pct": _pct(ys.get(str(y - 1), {}).get("yield"), now.get("yield")),
-                "history": [{"year": k, "production": ys[str(k)].get("production")} for k in years[-YEARS_KEPT:]],
-                "release": data.get("release")}
-    return None
+    own = REGION_COMMODITY.get(region or "", {}).get(crop)
+    if own:
+        got = _one(own, iso3, data, crop)
+        if got:
+            return got
+    found = [f for com in CROPS.get(crop, ()) if (f := _one(com, iso3, data, crop))]
+    if not found:
+        return None
+    return max(found, key=lambda f: f["production"] or 0) if len(found) > 1 and len({f["unit"] for f in found}) == 1 else found[0]
 
 
-def for_region(iso3: str, crops: list[str], data: dict | None = None) -> list[dict]:
+def for_region(iso3: str, crops: list[str], data: dict | None = None, region: str | None = None) -> list[dict]:
     data = data if data is not None else _read()
-    out = [f for c in crops if (f := forecast(c, iso3, data))]
-    return out
+    return [f for c in crops if (f := forecast(c, iso3, data, region))]
 
 
 def world(crop: str, data: dict | None = None) -> dict | None:
-    return forecast(crop, "WLD", data)
+    """The world figure for a crop; for oil crops, rapeseed, sunflower seed and peanuts added together."""
+    data = data if data is not None else _read()
+    if crop != "veg_oils":
+        return forecast(crop, "WLD", data)
+    parts = [f for com in WORLD_OILSEEDS if (f := _one(com, "WLD", data, crop))]
+    if not parts:
+        return None
+    y = max(p["year"] for p in parts)
+    parts = [p for p in parts if p["year"] == y]
+    hist: dict[int, float] = {}
+    for p in parts:
+        for h in p["history"]:
+            if h["production"] is not None:
+                hist[h["year"]] = hist.get(h["year"], 0.0) + h["production"]
+    now = hist.get(y)
+    five = [hist[k] for k in range(y - 5, y) if k in hist]
+    return {"crop": crop, "commodity": "Oilseeds (rapeseed, sunflower seed, peanuts)", "where": "WLD", "year": y,
+            "production": now, "unit": parts[0]["unit"], "area": None, "area_unit": "", "yield": None, "yield_unit": "",
+            "vs_last_pct": _pct(hist.get(y - 1), now), "vs_5yr_pct": _pct(sum(five) / len(five) if len(five) >= 3 else None, now),
+            "yield_vs_last_pct": None, "history": [{"year": k, "production": v} for k, v in sorted(hist.items())],
+            "release": data.get("release")}
 
 
 def state() -> dict:

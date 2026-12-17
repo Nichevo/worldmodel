@@ -146,7 +146,7 @@ export type RegionWeather = { to: string; rain_mm: number; normal_mm: number | n
 export type RegionSignal = { id: string; name: string; country: string; box: number[]; fields: number; fields_read: number; line: RegionPoint[];
   note: string | null; verdict: "browner" | "greener" | "usual" | "off_season" | null; label: string | null; confidence: Confidence | null;
   diff: number | null; below: number; above: number; pictures: number; weather: RegionWeather | null;
-  check: "agrees" | "differs" | "unclear" | null; check_words: string | null; group?: string; grows?: string; irrigated?: boolean;
+  check: "agrees" | "differs" | "unclear" | null; check_words: string | null; group?: string; grows?: string; irrigated?: boolean; tree_crop?: boolean;
   country_name?: string; crops?: { id: string; name: string }[]; pct?: RegionPct; usual?: number; season?: RegionSeason; ahead?: AheadPoint[] };
 // North or south of the equator (or the tropics), the season there now, and when its fields are usually greenest.
 export type RegionSeason = { hemisphere: "north" | "south" | "tropics"; now: string; greenest: string | null };
@@ -159,7 +159,12 @@ export type WeatherAhead = { fetched: string | null; error: string | null; words
 export type UsdaForecast = { crop: string; commodity: string; where: string; year: number; production: number | null; unit: string; area: number | null; area_unit: string;
   yield: number | null; yield_unit: string; vs_last_pct: number | null; vs_5yr_pct: number | null; yield_vs_last_pct: number | null;
   history: { year: number; production: number | null }[]; release: string | null };
-export type LayeredYear = { year: number; points: { step: number; day: string; ndvi: number; n: number }[] };
+export type LayeredYear = { year: number; label?: string; points: { step: number; day: string; x?: string; ndvi: number; n: number }[] };
+// How the rough guess ahead would have done in this region's own past: cases, how often closer than the usual alone, typical misses.
+export type GuessCheck = { cases: number; better_pct: number | null; miss_guess: number | null; miss_usual: number | null; show: boolean };
+// How fast the rounds are going: re-read gap now (days), fields still waiting for a first reading, Open-Meteo use today.
+export type RegionPace = { every_days?: number | null; backlog?: { fields: number; unread: number; share: number } | null; weather_used: number;
+  weather_budget: number; weather_stopped: boolean };
 // Beside each chart: greenness against usual (%), share of sample fields well below / above usual, rain in the last 60 days against normal.
 export type RegionPct = { vs_usual: number | null; below: number | null; above: number | null; rain: number | null; rain_next?: number | null };
 export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;
@@ -181,14 +186,14 @@ export type PriceOutlook = { series: Record<string, { wb?: WbForecast; oecd?: Oe
   oecd: { edition: string | null; fetched: string | null; tried: string | null; error: string | null; how: string | null }; sources: { name: string; url: string }[];
   words: Record<string, string> };
 export const priceOutlook = () => get<PriceOutlook>("/watch/price-outlook");
-export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; summary?: RegionSummary; working?: string | null; note?: string; attribution?: string }>("/watch/regions");
+export const regionList = () => get<{ regions: RegionSignal[]; groups?: string[]; summary?: RegionSummary; working?: string | null; note?: string; attribution?: string; pace?: RegionPace }>("/watch/regions");
 export type RegionSwap = { name: string; lon: number; lat: number; was?: string; now: string | null; day: string };
 export type RegionMonth = { month: string; rain_mm: number | null; usual_mm: number | null; soil: number | null; soil_low: number | null; soil_mid: number | null; soil_high: number | null };
 export type RegionClimate = { rows: { year: number; temp_diff: number; rain_mm: number | null }[]; base: number[]; base_temp: number; per_decade: number | null;
   last10_diff: number | null; rain_change_pct: number | null };
 export const regionDetail = (id: string) => get<RegionSignal & { samples: RegionSample[]; swaps?: RegionSwap[]; rain_months?: RegionMonth[]; climate?: RegionClimate | null;
   sectors?: { id: string; name: string; href: string; prices: string[] }[]; attribution: string; weather_ahead?: WeatherAhead | null; years?: LayeredYear[];
-  usda?: UsdaForecast[] }>(`/watch/regions/${encodeURIComponent(id)}`);
+  usda?: UsdaForecast[]; guess_check?: GuessCheck | null }>(`/watch/regions/${encodeURIComponent(id)}`);
 export const dropSample = (rid: string, fid: string) => send<{ ok: boolean }>("DELETE", `/watch/regions/${encodeURIComponent(rid)}/samples/${encodeURIComponent(fid)}`);
 export const runRegions = () => send<{ started: boolean; working: string | null }>("POST", "/watch/regions/run");
 export type OfficialRow = { district: string; area: string; box: number[]; check: "agrees" | "differs" | null; built_from?: number; built_to?: number;

@@ -1,9 +1,9 @@
 """Regional field signals: a dozen sample fields per farming region rolled into one line, checked
 against rain and soil moisture, plus built-up land against homes consented in NZ growth areas.
 
-The regions: New Zealand's eight main farming regions and the world's big grain, oilseed, rice and
-pasture regions (about seventy in all; the twelve "core" ones are always read, the rest while the
-setting watch_regions_world is on).
+The regions: New Zealand's ten farming regions and the world's big grain, oilseed, rice, cane, tree-crop and
+pasture regions (132 in all; the fourteen "core" ones, NZ's ten and four big overseas ones, are always read,
+the rest while the setting watch_regions_world is on).
 
 Sample fields are picked once per region from the yearly 10 m land cover maps (Esri, Impact
 Observatory and Microsoft): squares that were crops or grassland in every year since 2017, with no
@@ -61,7 +61,12 @@ LAND_CHECK_DAYS = 30      # each sample field's land use is looked at again this
 STILL_FARM = 0.6          # below this share of crops or grassland in the newest map, the field is swapped
 SAMPLE_METRES = 200       # each sample is a square this wide
 THIS_BIN, PAST_BIN = 10, 15
-CHECK_DAYS = 7            # sample fields are read again after this many days
+CHECK_DAYS = 7            # sample fields are read again after this many days (setting region_check_days)
+CHECK_DAYS_RANGE = (5, 30)
+BACKLOG_STRETCH = 2.0     # while fields wait for their first reading, re-reads wait up to this many times longer
+SPREAD_HOURS = 24         # each field's own fixed extra wait (0 to this), so re-reads stay spread over the week
+FIELDS_MINUTES = 40       # each round reads sample fields for at most this long, then lets the rest wait for the next round
+ROUND_EVERY = 2 * 3600    # a round starts this often while the app runs
 RECENT_DAYS = 45          # the verdict looks at this many days back
 OFF_DIFF = 0.15           # a field this far from its usual greenness counts as off
 OFF_SEASON = 0.3          # usual greenness under this: off season, not judged
@@ -71,6 +76,11 @@ GAP_HALF_DAYS = 30        # the gap to usual is taken to halve every this many d
 NORMAL_YEARS = (1991, 2020)
 SOIL_FROM = 2015
 WEATHER_EVERY = 6 * 86400
+# Open-Meteo's free service allows 10,000 calls a day and counts a long request as many calls (one per two weeks of
+# days asked, per ten variables), so 30 years of daily rain costs about 780. The regions keep their own daily
+# allowance (setting region_weather_budget) and stop for the day at the first "too many requests".
+OM_BUDGET = 4000
+OM_FILE = "openmeteo-use.json"
 ATTRIBUTION = ("Greenness: Copernicus Sentinel-2 via Planetary Computer; sample fields picked from Esri/Impact Observatory 10 m land cover; "
                "rain and soil moisture: Open-Meteo (ERA5, Copernicus Climate Change Service)")
 
@@ -78,7 +88,7 @@ Post = Callable[[str, dict, "dict | None"], object]
 Get = Callable[[str, "dict | None"], object]
 
 # id, name, country, box [west, south, east, north], weather point (lon, lat), group (heading on the tab),
-# grows (what most of the land is used for, in plain words). "core": the first twelve, always read; the rest
+# grows (what most of the land is used for, in plain words). "core": NZ's ten and four overseas, always read; the rest
 # are the world's other big farming regions, read while the setting watch_regions_world is on.
 # Boxes sit over the most farmed part of each region so the sample picker finds fields quickly.
 REGIONS: list[dict] = [
@@ -152,8 +162,8 @@ REGIONS: list[dict] = [
     {"id": "zambia_central", "name": "Central Zambia", "country": "ZMB", "box": [27.6, -15.5, 28.8, -14.0], "point": [28.2, -14.75], "group": "Africa", "grows": "Maize and soybeans"},
     {"id": "morocco_chaouia", "name": "Chaouia and Saïss (Morocco)", "country": "MAR", "box": [-7.6, 32.6, -6.2, 33.5], "point": [-6.9, 33.05], "group": "Africa", "grows": "Wheat and barley (rain-fed)"},
     # added 2026-12: more of the world's farmland, from cane, cocoa, palm and coffee belts to more grain and dairy areas
-    {"id": "bay_of_plenty", "name": "Bay of Plenty", "country": "NZL", "box": [176.0, -38.2, 177.0, -37.7], "point": [176.5, -37.95], "group": "New Zealand", "grows": "Kiwifruit, avocados and dairy"},
-    {"id": "marlborough", "name": "Marlborough", "country": "NZL", "box": [173.6, -41.7, 174.2, -41.4], "point": [173.9, -41.55], "group": "New Zealand", "grows": "Vineyards and sheep"},
+    {"id": "bay_of_plenty", "name": "Bay of Plenty", "country": "NZL", "box": [176.0, -38.2, 177.0, -37.7], "point": [176.5, -37.95], "group": "New Zealand", "grows": "Kiwifruit, avocados and dairy", "core": True},
+    {"id": "marlborough", "name": "Marlborough", "country": "NZL", "box": [173.6, -41.7, 174.2, -41.4], "point": [173.9, -41.55], "group": "New Zealand", "grows": "Vineyards and sheep", "core": True},
     {"id": "wimmera", "name": "Wimmera and Mallee (Victoria)", "country": "AUS", "box": [141.5, -37.0, 143.5, -35.8], "point": [142.5, -36.4], "group": "Australia", "grows": "Wheat, barley, lentils and canola"},
     {"id": "sa_yorke", "name": "Yorke Peninsula and Mid North (South Australia)", "country": "AUS", "box": [137.4, -34.6, 138.8, -33.2], "point": [138.1, -33.9], "group": "Australia", "grows": "Wheat and barley"},
     {"id": "nsw_central_west", "name": "Central West (New South Wales)", "country": "AUS", "box": [147.5, -33.5, 149.0, -31.8], "point": [148.25, -32.65], "group": "Australia", "grows": "Wheat, canola and sheep"},
@@ -217,6 +227,9 @@ REGIONS: list[dict] = [
     {"id": "ethiopia_gojjam", "name": "Gojjam (Amhara, Ethiopia)", "country": "ETH", "box": [36.8, 10.2, 37.8, 11.0], "point": [37.3, 10.6], "group": "Africa", "grows": "Maize, teff and wheat"},
 ]
 GROUPS = ("New Zealand", "Australia", "North America", "Latin America", "Europe and the Black Sea", "Asia", "Africa")
+# Regions mostly under tree crops (cocoa, coffee, oil palm, olives, kiwifruit): the trees stay green through the
+# harvest, so greenness against usual says little about the crop there; the tab says so.
+TREE_CROPS = {"minas_coffee", "colombia_coffee", "ivory_coast_cocoa", "ghana_cocoa", "johor", "riau", "andalusia", "bay_of_plenty"}
 # Regions where most fields are watered: browning there says less about rain.
 IRRIGATED = {"canterbury", "central_valley", "punjab", "punjab_pk", "nile_delta", "mekong_delta", "murray_darling", "nebraska_platte", "sinaloa",
              "fergana", "godavari_delta", "java", "xinjiang_cotton", "sudan_gezira", "texas_high_plains", "po_valley",
@@ -224,7 +237,7 @@ IRRIGATED = {"canterbury", "central_valley", "punjab", "punjab_pk", "nile_delta"
 
 
 def active(settings: dict | None = None) -> list[dict]:
-    """The regions read now: all of them, or only the first twelve when watch_regions_world is off."""
+    """The regions read now: all of them, or only the core fourteen when watch_regions_world is off."""
     if settings is not None and settings.get("watch_regions_world", True) is False:
         return [r for r in REGIONS if r.get("core")]
     return REGIONS
@@ -611,9 +624,13 @@ def season(r: dict, line: list[dict] | None = None, today: date | None = None) -
 
 
 def years_layered(rid: str, readings_of=None, years: int = 4) -> list[dict]:
-    """Each calendar year's greenness, January to December in ten-day steps (the typical sample field per step),
-    for this year and the past ones the sample fields have pictures for: to lay this year over last year."""
+    """Each season's greenness in ten-day steps (the typical sample field per step), for this season and the past
+    ones the sample fields have pictures for: to lay this season over last season. North of the equator a season
+    is a calendar year (January to December); south of it July to June, so a summer crop is not cut in two at the
+    new year. Each point has x: its date in a fixed year (2001, or 2001-07 to 2002-06 in the south) for the chart."""
     readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
+    south = region(rid)["point"][1] < 0
+    first = date(2001, 7, 1) if south else date(2001, 1, 1)
     d = samples().get(rid) or {}
     per: dict[int, dict[int, list[float]]] = {}
     for f in d.get("fields", []):
@@ -621,15 +638,73 @@ def years_layered(rid: str, readings_of=None, years: int = 4) -> list[dict]:
         for day, v in [(p["day"], p["ndvi"]) for p in fl["line"] + fl["past"]]:
             if v is None:
                 continue
-            k = min(36, (_doy(day) - 1) // THIS_BIN)
-            per.setdefault(int(day[:4]), {}).setdefault(k, []).append(v)
+            dd = date.fromisoformat(day)
+            season = dd.year - 1 if south and dd.month < 7 else dd.year
+            start = date(season, 7, 1) if south else date(season, 1, 1)
+            k = min(36, (dd - start).days // THIS_BIN)
+            per.setdefault(season, {}).setdefault(k, []).append(v)
     out = []
     for yr in sorted(per)[-years:][::-1]:
-        pts = [{"step": k, "day": (date(2001, 1, 1) + timedelta(days=k * THIS_BIN + THIS_BIN // 2)).strftime("%m-%d"),
-                "ndvi": round(median(v), 3), "n": len(v)} for k, v in sorted(per[yr].items())]
+        pts = []
+        for k, v in sorted(per[yr].items()):
+            x = first + timedelta(days=k * THIS_BIN + THIS_BIN // 2)
+            pts.append({"step": k, "day": x.strftime("%m-%d"), "x": x.isoformat(), "ndvi": round(median(v), 3), "n": len(v)})
         if len(pts) >= 3:
-            out.append({"year": yr, "points": pts})
+            out.append({"year": yr, "label": f"{yr}-{str(yr + 1)[2:]}" if south else str(yr), "points": pts})
     return out
+
+
+def guess_check(rid: str, readings_of=None) -> dict | None:
+    """How the rough guess ahead would have done here: from each past ten-day step with a reading, the guess for each
+    of the next AHEAD_STEPS steps (usual middle plus the gap halving each GAP_HALF_DAYS) against what was then read,
+    set beside the plain usual middle. Usual ranges come from the other years only, so a year is not judged
+    against itself. Returns the cases, how often the guess was closer, and the typical miss of each."""
+    readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
+    d = samples().get(rid) or {}
+    pts: list[tuple[str, float]] = []
+    for f in d.get("fields", []):
+        fl = fieldwatch.flags(list((readings_of(f["id"]) or {}).get("rows", {}).values()))
+        pts += [(p["day"], p["ndvi"]) for p in fl["line"] + fl["past"] if p["ndvi"] is not None]
+    if len(pts) < 40:
+        return None
+    bins: dict[int, list[float]] = {}
+    for day, v in pts:
+        bins.setdefault(date.fromisoformat(day).toordinal() // THIS_BIN, []).append(v)
+    med = {k: median(v) for k, v in bins.items() if len(v) >= 3}
+
+    def usual(k: int) -> float | None:
+        mid = date.fromordinal(k * THIS_BIN + THIS_BIN // 2)
+        other = [v for day, v in pts if date.fromisoformat(day).year != mid.year and _near_doy(_doy(day), mid.timetuple().tm_yday, 12)]
+        return (_pct(other, 0.25) + _pct(other, 0.75)) / 2 if len(other) >= 4 else None
+
+    cache: dict[int, float | None] = {}
+
+    def u(k: int) -> float | None:
+        if k not in cache:
+            cache[k] = usual(k)
+        return cache[k]
+
+    better = cases = 0
+    miss_g, miss_u = [], []
+    for k, m in med.items():
+        u0 = u(k)
+        if u0 is None or u0 < OFF_SEASON:
+            continue
+        gap = m - u0
+        for j in range(1, AHEAD_STEPS + 1):
+            if k + j not in med or (uj := u(k + j)) is None:
+                continue
+            g = uj + gap * 0.5 ** (j * THIS_BIN / GAP_HALF_DAYS)
+            eg, eu = abs(g - med[k + j]), abs(uj - med[k + j])
+            cases += 1
+            better += eg < eu
+            miss_g.append(eg)
+            miss_u.append(eu)
+    if cases < 20:
+        return {"cases": cases, "better_pct": None, "miss_guess": None, "miss_usual": None, "show": False}
+    mg, mu = median(miss_g), median(miss_u)
+    return {"cases": cases, "better_pct": round(better / cases * 100), "miss_guess": round(mg, 3), "miss_usual": round(mu, 3),
+            "show": mg < mu}
 
 
 def greenness_ahead(ahead: list[dict], gap: float | None, today: date) -> list[dict]:
@@ -653,9 +728,47 @@ def _get(url: str, params: dict | None = None, timeout: float = 90):
         return c.get(url, params=params)
 
 
+class Deferred(Exception):
+    """Left for a later round: today's Open-Meteo allowance is spent (or the site said too many requests)."""
+
+
+_OM = {"budget": OM_BUDGET}
+_OM_LOCK = threading.Lock()
+
+
+def om_weight(days: int, variables: int = 1) -> float:
+    """What Open-Meteo counts a request as: one call per two weeks of days, per ten variables (at least one)."""
+    return max(1.0, days / 14) * max(1, -(-variables // 10))
+
+
+def om_use(today: date | None = None) -> dict:
+    """Today's (UTC) Open-Meteo use by the farming regions: {"day", "used", "stopped"}."""
+    day = (today or datetime.now(UTC).date()).isoformat()
+    got = _read(_dir() / OM_FILE, {})
+    return got if got.get("day") == day else {"day": day, "used": 0.0, "stopped": False}
+
+
+def om_spend(weight: float, *, status: int | None = None, check: bool = True) -> None:
+    """Counts a request against today's allowance; raises Deferred when it would go over, or after a 429."""
+    with _OM_LOCK:
+        u = om_use()
+        if check and (u.get("stopped") or u["used"] + weight > _OM["budget"]):
+            raise Deferred(f"Open-Meteo allowance for today used ({round(u['used'])} of {_OM['budget']})")
+        if status is None:
+            u["used"] = round(u["used"] + weight, 1)
+        elif status == 429:
+            u["stopped"] = True
+        _write(_dir() / OM_FILE, u)
+    if status == 429:
+        raise Deferred("Open-Meteo said too many requests today")
+
+
 def _daily(lon: float, lat: float, start: date, end: date, fields: str, get: Get) -> dict:
+    om_spend(om_weight((end - start).days + 1, len(fields.split(","))))
     r = get(ARCHIVE, {"latitude": lat, "longitude": lon, "start_date": start.isoformat(), "end_date": end.isoformat(),
                       "daily": fields, "timezone": "GMT"})
+    if getattr(r, "status_code", 0) == 429:
+        om_spend(0, status=429, check=False)
     if getattr(r, "status_code", 0) != 200:
         raise RuntimeError(f"Open-Meteo answered {getattr(r, 'status_code', '?')}")
     return r.json().get("daily") or {}
@@ -673,9 +786,29 @@ def weather_refresh(rid: str, get: Get | None = None, today: date | None = None,
     f = _weather_file(rid)
     data = _read(f, {})
     lon, lat = r["point"]
+    if "normal" not in data and "recent" not in data:
+        # a new region: one request from 1991 gives the normals (rain and temperature), the recent rain and soil
+        # moisture, and the yearly climate figures from 1991 (the years before 1950-1990 are filled in later)
+        first = date(NORMAL_YEARS[0], 1, 1)
+        dd = _daily(lon, lat, first, today, "precipitation_sum,temperature_2m_mean,soil_moisture_0_to_7cm_mean", get)
+        days = dd.get("time") or []
+        rain, temp, soil = (dd.get("precipitation_sum") or [], dd.get("temperature_2m_mean") or [],
+                            dd.get("soil_moisture_0_to_7cm_mean") or [])
+        n_norm = (date(NORMAL_YEARS[1], 12, 31) - first).days + 1
+        k = (date(SOIL_FROM, 1, 1) - first).days
+        data["normal"] = {"start": first.isoformat(), "rain": rain[:n_norm]}
+        data["normal_temp"] = {"start": first.isoformat(), "temp": temp[:n_norm]}
+        rr, ss = rain[k:], soil[k:]
+        while rr and rr[-1] is None and (not ss or ss[-1] is None):
+            rr.pop()
+            ss.pop()
+        data["recent"] = {"start": f"{SOIL_FROM}-01-01", "rain": rr, "soil": ss}
+        data["fetched"] = datetime.now(UTC).isoformat(timespec="seconds")
+        _climate_years(rid, days, temp, rain, today)
     if "normal" not in data:
-        dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "precipitation_sum", get)
+        dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "precipitation_sum,temperature_2m_mean", get)
         data["normal"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "rain": dd.get("precipitation_sum") or []}
+        data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
     fetched = data.get("fetched")
     if force or not fetched or time.time() - datetime.fromisoformat(fetched).timestamp() >= WEATHER_EVERY or "recent" not in data:
         rec = data.get("recent") or {"start": f"{SOIL_FROM}-01-01", "rain": [], "soil": []}
@@ -814,19 +947,28 @@ def outlook_refresh(rid: str, get: Get | None = None, force: bool = False) -> di
     if not force and ah.get("fetched") and time.time() - datetime.fromisoformat(ah["fetched"]).timestamp() < OUTLOOK_EVERY:
         return data
     if "normal_temp" not in data:
-        try:  # a failed archive read must not stop the forecasts; it is asked again next time
+        try:  # a failed or put-off archive read must not stop the forecasts; it is asked again next time
             dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "temperature_2m_mean", get)
             data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
+        except Deferred:
+            pass
         except Exception as exc:  # noqa: BLE001
             log.warning("regionwatch: normal temperature %s: %s", rid, exc)
+    om_spend(om_weight(16, 2) + 1)  # the 16-day forecast and the seasonal months (raises Deferred when the day's allowance is used)
     out = {"fetched": datetime.now(UTC).isoformat(timespec="seconds")}
 
     def get(url, params, _get=get):  # one site down must not lose the other's answer
         try:
-            return _get(url, params)
+            rr = _get(url, params)
         except Exception as exc:  # noqa: BLE001
             log.warning("regionwatch: %s: %s", url, exc)
             return None
+        if getattr(rr, "status_code", 0) == 429:
+            try:
+                om_spend(0, status=429, check=False)
+            except Deferred:
+                pass
+        return rr
     rr = get(FORECAST, {"latitude": lat, "longitude": lon, "daily": "precipitation_sum,temperature_2m_mean", "forecast_days": 16, "timezone": "GMT"})
     if getattr(rr, "status_code", 0) == 200:
         d = rr.json().get("daily") or {}
@@ -963,27 +1105,17 @@ def _climate_file(rid: str) -> Path:
     return _dir() / f"climate-{rid}.json"
 
 
-def climate_refresh(rid: str, get: Get | None = None, today: date | None = None) -> dict:
-    """Yearly mean temperature and rain at the region's weather point since 1950 (Open-Meteo, ERA5),
-    asked once and then once a year for the year just ended. Only the yearly figures are kept."""
-    get = get or _get
-    today = today or date.today()
+def _climate_years(rid: str, days: list, temps: list, rains: list, today: date | None = None) -> dict:
+    """Adds the whole years in a daily block to the region's yearly climate figures."""
+    last_full = (today or date.today()).year - 1
     f = _climate_file(rid)
     data = _read(f, {})
-    last_full = today.year - 1
-    have = {int(k) for k in (data.get("years") or {})}
-    if have and max(have) >= last_full:
-        return data
-    r = region(rid)
-    lon, lat = r["point"]
-    start = date(max(have) + 1 if have else CLIMATE_FROM, 1, 1)
-    dd = _daily(lon, lat, start, date(last_full, 12, 31), "temperature_2m_mean,precipitation_sum", get)
-    days = dd.get("time") or []
-    temps, rains = dd.get("temperature_2m_mean") or [], dd.get("precipitation_sum") or []
     years = data.get("years") or {}
     acc: dict[int, list] = {}
     for i, d in enumerate(days):
         yr = int(d[:4])
+        if yr > last_full:
+            continue
         a = acc.setdefault(yr, [0.0, 0, 0.0, 0])
         if i < len(temps) and temps[i] is not None:
             a[0] += temps[i]
@@ -994,9 +1126,31 @@ def climate_refresh(rid: str, get: Get | None = None, today: date | None = None)
     for yr, (t, nt, rn, nr) in acc.items():
         if nt >= 330:
             years[str(yr)] = {"temp": round(t / nt, 2), "rain_mm": round(rn * 365 / nr) if nr >= 330 else None}
-    data = {"years": years, "fetched": datetime.now(UTC).isoformat(timespec="seconds")}
+    data = {"years": dict(sorted(years.items())), "fetched": datetime.now(UTC).isoformat(timespec="seconds")}
     _write(f, data)
     return data
+
+
+def climate_refresh(rid: str, get: Get | None = None, today: date | None = None, backfill: bool = True) -> dict:
+    """Yearly mean temperature and rain at the region's weather point since 1950 (Open-Meteo, ERA5), kept as yearly
+    figures only: the year just ended once a year, and (backfill) the years before the first one held, back to 1950.
+    New regions get 1991 on from their first weather request, so the backfill is the only long request left."""
+    get = get or _get
+    today = today or date.today()
+    data = _read(_climate_file(rid), {})
+    last_full = today.year - 1
+    have = {int(k) for k in (data.get("years") or {})}
+    r = region(rid)
+    lon, lat = r["point"]
+    if have and max(have) < last_full:
+        dd = _daily(lon, lat, date(max(have) + 1, 1, 1), date(last_full, 12, 31), "temperature_2m_mean,precipitation_sum", get)
+        data = _climate_years(rid, dd.get("time") or [], dd.get("temperature_2m_mean") or [], dd.get("precipitation_sum") or [], today)
+        have = {int(k) for k in data.get("years") or {}}
+    if not backfill or (have and min(have) <= CLIMATE_FROM):
+        return data
+    end = date(min(have) - 1, 12, 31) if have else date(last_full, 12, 31)
+    dd = _daily(lon, lat, date(CLIMATE_FROM, 1, 1), end, "temperature_2m_mean,precipitation_sum", get)
+    return _climate_years(rid, dd.get("time") or [], dd.get("temperature_2m_mean") or [], dd.get("precipitation_sum") or [], today)
 
 
 def climate(rid: str) -> dict | None:
@@ -1054,7 +1208,7 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
     for r in active(settings):
         sig = signal(r["id"], today)
         w = weather_check(r["id"])
-        rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED,
+        rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED, "tree_crop": r["id"] in TREE_CROPS,
                      "country_name": country_name(r["country"]), "season": season(r, sig.get("line"), today), "crops": [{"id": c, "name": crop_name(c)} for c in sathome.REGION_SECTORS.get(r["id"], ())],
                      "pct": {**key_pct(sig, w), "rain_next": ((weather_ahead(r["id"], today=today) or {}).get("next") or {}).get("rain_pct")},
                      "weather": w, **judge_against_rain(sig, w)})
@@ -1076,7 +1230,11 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
         summary["usda"] = usdapsd.state()
     except Exception as exc:  # noqa: BLE001 - the summary stands without it
         log.warning("regionwatch: usda summary: %s", exc)
-    return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "attribution": ATTRIBUTION}
+    use = om_use()
+    pace = {"every_days": _STATE.get("every_days"), "backlog": _STATE.get("backlog"), "weather_used": round(use["used"]),
+            "weather_budget": _OM["budget"], "weather_stopped": bool(use.get("stopped"))}
+    return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "pace": pace,
+            "attribution": ATTRIBUTION}
 
 
 def country_name(iso3: str) -> str:
@@ -1197,9 +1355,10 @@ def detail(rid: str) -> dict:
         fields.append({k: f[k] for k in ("id", "name", "lon", "lat", "kind", "picked")} | {"geometry": f["geometry"],
                       "latest": fl["line"][-1] if fl["line"] else None, "clear": fl["clear"]})
     r = region(rid)
-    return {**sig, "group": r["group"], "grows": r["grows"], "irrigated": rid in IRRIGATED, "weather": w, **judge_against_rain(sig, w),
+    return {**sig, "group": r["group"], "grows": r["grows"], "irrigated": rid in IRRIGATED, "tree_crop": rid in TREE_CROPS, "weather": w, **judge_against_rain(sig, w),
             "samples": fields, "swaps": d.get("swaps", [])[::-1], "rain_months": rain_months(rid), "climate": climate(rid),
             "weather_ahead": weather_ahead(rid), "years": years_layered(rid), "season": season(r, sig.get("line")),
+            "guess_check": guess_check(rid),
             "usda": _usda(rid, r),
             "attribution": ATTRIBUTION}
 
@@ -1208,7 +1367,7 @@ def _usda(rid: str, r: dict) -> list[dict]:
     try:
         from worldmodel_api import sathome, usdapsd
 
-        return usdapsd.for_region(r["country"], list(sathome.REGION_SECTORS.get(rid, ())))
+        return usdapsd.for_region(r["country"], list(sathome.REGION_SECTORS.get(rid, ())), region=rid)
     except Exception as exc:  # noqa: BLE001
         log.warning("regionwatch: usda %s: %s", rid, exc)
         return []
@@ -1370,23 +1529,96 @@ _BUSY = threading.Lock()
 _STATE: dict = {"working": None}
 
 
+def check_every(settings: dict | None = None, backlog: float = 0.0) -> float:
+    """Days before a sample field is read again: the setting (7 by default), stretched while part of the fields
+    still wait for their first reading (backlog = that share, 0 to 1), up to BACKLOG_STRETCH more, so the first
+    readings catch up; back to the setting once they have."""
+    lo, hi = CHECK_DAYS_RANGE
+    try:
+        base = max(lo, min(hi, float((settings or {}).get("region_check_days", CHECK_DAYS))))
+    except (TypeError, ValueError):
+        base = CHECK_DAYS
+    return round(base * (1 + BACKLOG_STRETCH * max(0.0, min(1.0, backlog))), 1)
+
+
+def _spread(fid: str) -> float:
+    """A field's own fixed extra wait in days (0 to SPREAD_HOURS), from its id."""
+    return int(hashlib.md5(fid.encode()).hexdigest()[:6], 16) % (SPREAD_HOURS * 60) / (24 * 60)
+
+
+def backlog() -> dict:
+    """Sample fields never read against all of them."""
+    fields = [f for d in samples().values() for f in d.get("fields", [])]
+    unread = sum(1 for f in fields if not fieldwatch.readings(f["id"]).get("checked"))
+    return {"fields": len(fields), "unread": unread, "share": unread / len(fields) if fields else 0.0}
+
+
 def due_samples(every_days: float = CHECK_DAYS) -> list[tuple[str, dict]]:
-    """Fields due a reading, taken in turn from each region (one from each, then the next one from each),
-    so every region gets its first few fields read early instead of one region at a time."""
-    per = [[(rid, f) for f in d.get("fields", []) if fieldwatch.due(f, every_days=every_days)] for rid, d in samples().items()]
+    """Fields due a reading: never-read fields first, taken in turn from each region (one from each, then the next
+    one from each) so every region gets its first few fields early; then re-reads, each field after every_days plus
+    its own spread."""
+    def due(f: dict) -> bool:
+        return fieldwatch.due(f, every_days=every_days + _spread(f["id"]))
+    per = [[(rid, f) for f in d.get("fields", []) if due(f)] for rid, d in samples().items()]
     out = []
     for k in range(max((len(p) for p in per), default=0)):
         out += [p[k] for p in per if k < len(p)]
+    out.sort(key=lambda t: 0 if not fieldwatch.readings(t[1]["id"]).get("checked") else 1)  # stable: first readings first
     return out
 
 
-def work_once(settings: dict, pause: float = 0.3) -> None:
-    """One pass: pick missing samples, read due sample fields, refresh weather, consents and growth areas."""
+def _weather_order(regions: list[dict]) -> list[dict]:
+    """Core regions first, then the ones with no weather yet, so a short allowance goes where it helps most."""
+    return sorted(regions, key=lambda r: (0 if r.get("core") else 1, 0 if not _weather_file(r["id"]).exists() else 1))
+
+
+def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None = None) -> None:
+    """One round. Weather first (cheap once a region has its history, and kept within the day's Open-Meteo
+    allowance), then picking sample fields and reading the due ones for at most FIELDS_MINUTES, then the
+    USDA, price-forecast and Stats NZ downloads. Whatever is left waits for the next round."""
     if not settings.get("watch_regions", True):
         return
     regions = active(settings)
     want = want_samples(settings)
+    try:
+        _OM["budget"] = max(0, int(settings.get("region_weather_budget", OM_BUDGET)))
+    except (TypeError, ValueError):
+        _OM["budget"] = OM_BUDGET
+    # 1. rain, soil moisture, the outlook; then the climate years back to 1950 with what the allowance leaves
+    put_off = 0
+    for r in _weather_order(regions):
+        _STATE["working"] = f"rain and soil moisture for {r['name']}"
+        for step in (weather_refresh, lambda rid: climate_refresh(rid, backfill=False)):
+            try:
+                step(r["id"])
+            except Deferred:
+                put_off += 1
+            except Exception as exc:  # noqa: BLE001
+                log.warning("regionwatch: weather %s: %s", r["id"], exc)
+        if settings.get("region_forecasts", True):
+            try:
+                outlook_refresh(r["id"])
+            except Deferred:
+                put_off += 1
+            except Exception as exc:  # noqa: BLE001
+                log.warning("regionwatch: outlook %s: %s", r["id"], exc)
+        time.sleep(pause)
+    for r in _weather_order(regions):
+        _STATE["working"] = f"climate since {CLIMATE_FROM} for {r['name']}"
+        try:
+            climate_refresh(r["id"])
+        except Deferred:
+            put_off += 1
+            break
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: climate %s: %s", r["id"], exc)
+    if put_off:
+        log.info("regionwatch: %s weather asks left for later (Open-Meteo allowance %s a day)", put_off, _OM["budget"])
+    # 2. sample fields, within the round's time
+    stop_at = time.time() + 60 * (FIELDS_MINUTES if fields_minutes is None else fields_minutes)
     for r in regions:
+        if time.time() > stop_at:
+            break
         _STATE["working"] = f"checking land use under the sample fields in {r['name']}"
         try:
             land_check(r["id"])
@@ -1401,7 +1633,12 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
             except Exception as exc:  # noqa: BLE001
                 log.warning("regionwatch: picking %s: %s", r["id"], exc)
     ids = {r["id"] for r in regions}
-    for rid, f in due_samples():
+    bl = backlog()
+    every = check_every(settings, bl["share"])
+    _STATE["every_days"], _STATE["backlog"] = every, bl
+    for rid, f in due_samples(every):
+        if time.time() > stop_at:
+            break
         if rid not in ids:
             continue
         _STATE["working"] = f"reading {f['name']}"
@@ -1413,19 +1650,7 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
             data["error"] = str(exc)[:200]
             data["checked"] = datetime.now(UTC).isoformat(timespec="seconds")  # tried again next round, not straight away
             fieldwatch._readings_file(f["id"]).write_text(json.dumps(data), encoding="utf-8")
-    for r in regions:
-        _STATE["working"] = f"rain and soil moisture for {r['name']}"
-        try:
-            weather_refresh(r["id"])
-            climate_refresh(r["id"])
-        except Exception as exc:  # noqa: BLE001
-            log.warning("regionwatch: weather %s: %s", r["id"], exc)
-        if settings.get("region_forecasts", True):
-            try:
-                outlook_refresh(r["id"])
-            except Exception as exc:  # noqa: BLE001
-                log.warning("regionwatch: outlook %s: %s", r["id"], exc)
-        time.sleep(pause)
+    # 3. the slower downloads, each on its own clock
     if settings.get("region_forecasts", True):
         _STATE["working"] = "USDA production forecasts"
         try:
@@ -1468,7 +1693,7 @@ def run_now(settings: Callable[[], dict]) -> bool:
     return True
 
 
-def start(settings: Callable[[], dict], first_wait: float = 600, every: float = 6 * 3600) -> None:
+def start(settings: Callable[[], dict], first_wait: float = 600, every: float = ROUND_EVERY) -> None:
     """Works through the regions every few hours while the app runs."""
     def loop() -> None:
         time.sleep(first_wait)

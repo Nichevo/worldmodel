@@ -123,3 +123,48 @@ def test_factbook_smaller_faiths():
     got = people.factbook_religion("Baha'i 2%, Christian 90%, none 8% (2018 est.)", 2022)
     assert got["shares"]["other.bahai"] == 2
     assert people.classify_small("Jain", "other") == "other.jain" and people.classify_small("Jain", "folk") is None
+
+
+def test_a_faith_in_one_country_is_not_scanned(client):
+    """Sikhs are 1.7% in India and under 1% everywhere else here: every link would rest on India alone."""
+    d = client.get("/api/v1/religion/scan", params={"measure": "rel:other.sikh", **YEARS}).json()
+    assert d["tested"] == 0 and d["rows"] == [] and d["places"] < religion_scan.MIN_PLACES and "at least" in d["note"]
+
+
+def test_goes_only_when_most_of_the_link_goes():
+    base = {"grade": "unclear", "chance": False}
+    assert religion_scan._status({**base, "raw": 0.9, "after": 0.98}) == "unclear"   # as big, just less sure
+    assert religion_scan._status({**base, "raw": 0.6, "after": 0.1}) == "goes"
+    assert religion_scan._status({**base, "raw": 0.05, "after": 0.02}) == "none"
+
+
+def test_rests_on_a_few_countries():
+    import numpy as np
+
+    rng = np.random.default_rng(3)
+    n = 80
+    x = np.zeros(n)
+    x[:2] = [40.0, 35.0]                      # two countries with lots of the faith
+    y = rng.normal(0, 1, n)
+    y[:2] = [6.0, 5.5]                         # and high on the figure: the whole link
+    rows = [f"C{i}" for i in range(n)]
+    k = float(y.std()) / float(x.std())
+    b1 = religion_scan._fit(x, y, np.zeros((n, 0)))[0] / k
+    assert set(religion_scan._without(rows, x, y, np.zeros((n, 0)), k, b1)) >= {"C0"}
+    x2 = rng.normal(0, 1, n)
+    y2 = 0.7 * x2 + rng.normal(0, 0.5, n)      # a link spread over all countries stands without the far ones
+    k2 = float(y2.std()) / float(x2.std())
+    b2 = religion_scan._fit(x2, y2, np.zeros((n, 0)))[0] / k2
+    assert religion_scan._without(rows, x2, y2, np.zeros((n, 0)), k2, b2) is None
+
+
+def test_figures_that_cant_be_compared_are_left_out():
+    assert not religion_scan.comparable("Rent prices", "index, 2015 = 100")
+    assert not religion_scan.comparable("Trade balance (goods), monthly", "US$")
+    assert not religion_scan.comparable("GDP per capita (current LCU)", "LCU")
+    assert religion_scan.comparable("Average monthly earnings (PPP dollars)", "PPP $ a month")
+    assert religion_scan.comparable("Fossil fuel subsidies, share of GDP", "% of GDP")
+    assert religion_scan.near_factor("GNI per capita, Atlas method (current US$)") == "income"
+    assert religion_scan.near_factor("GDP per capita (annual % growth)") is None
+    assert religion_scan.near_factor("Average land temperature (Berkeley Earth)") == "temp"
+    assert religion_scan.near_factor("Average land temperature (Berkeley Earth)", ["income"]) is None
