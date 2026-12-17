@@ -17,7 +17,7 @@ import { useSettings } from "@/lib/settings";
 import { api, type PriceSeries } from "@/lib/api";
 import {
   CONF_LABEL, confClass, type CropOutlook, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, priceOutlook, type PriceOutlook, regionDetail, regionList,
-  type RegionPct, type RegionSignal, type RegionSummary, runRegions,
+  type AheadPoint, type LayeredYear, type RegionPct, type RegionSeason, type RegionSignal, type RegionSummary, runRegions, type UsdaForecast, type WeatherAhead,
   setWatchRule, watchRules, type WatchRule,
 } from "@/lib/watches";
 
@@ -29,6 +29,7 @@ const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "
 const UNDER: { id: string; label: string }[] = [{ id: "plain", label: "Plain map" }, { id: "photo", label: "Satellite photo" }, { id: "s2", label: "Satellite 10 m" }];
 const UNDER_KEY = "worldmodel-sat-under";
 const SAMPLE_LINE = "#ffd43b";
+const AHEAD_KEY = "wm.regions.forecasts";
 const TILES = { gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" };
 const GROUPS = ["New Zealand", "Australia", "North America", "Latin America", "Europe and the Black Sea", "Asia", "Africa"];
 
@@ -272,8 +273,9 @@ function SmallCharts({ rows }: { rows: { name: string; line: { day: string; diff
 
 // The whole set of regions at once: a few plain sentences, the counts, the typical region's greenness
 // against its usual over the last year (world, by continent or by crop), and tables by continent and crop.
-function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) => void }) {
-  const withOutlook = sm.by_crop.filter((cr) => cr.outlook && (cr.outlook.forecast || cr.outlook.lean !== "unknown"));
+function WorldSummary({ sm, onOpen, ahead = true }: { sm: RegionSummary; onOpen: (id: string) => void; ahead?: boolean }) {
+  const withOutlook = ahead ? sm.by_crop.filter((cr) => cr.outlook && (cr.outlook.forecast || cr.outlook.lean !== "unknown")) : [];
+  const hasUsda = ahead && sm.by_crop.some((cr) => cr.usda);
   const [by, setBy] = useState<"world" | "group" | "crop">("world");
   const [shape, setShape] = useState<"months" | "small">("months");
   const rows = useMemo(() => (by === "world" ? [{ name: "All regions", line: sm.line }]
@@ -355,13 +357,17 @@ function WorldSummary({ sm, onOpen }: { sm: RegionSummary; onOpen: (id: string) 
               {cell(g.usual, VERDICT_COLOUR.usual)}{cell(g.off_season, VERDICT_COLOUR.off_season)}{cell(g.waiting, "#868e96")}</tr>))}</tbody>
         </table></div>
         <div className="scroll" style={{ marginTop: 10 }}><table className="summary-table small">
-          <thead><tr><th>Crop</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th><th>Season against the price forecast</th><th>Browner or greener</th></tr></thead>
+          <thead><tr><th>Crop</th><th className="num">Regions</th><th className="num">Browner</th><th className="num">Greener</th><th className="num">Usual</th>{hasUsda && <th className="num" title="USDA's world production forecast for this marketing year against last year">USDA world crop</th>}
+            {ahead && <th>Season against the price forecast</th>}<th>Browner or greener</th></tr></thead>
           <tbody>{sm.by_crop.map((cr) => (
             <tr key={cr.crop}>
               <td><Link href={`/sectors/${cr.crop}`}>{cr.name}</Link></td><td className="num">{cr.n}</td>{cell(cr.browner, VERDICT_COLOUR.browner)}{cell(cr.greener, VERDICT_COLOUR.greener)}
               {cell(cr.usual, VERDICT_COLOUR.usual)}
-              <td title={cr.outlook?.note}>{cr.outlook ? <span style={{ color: LEAN[cr.outlook.lean][1], fontWeight: cr.outlook.lean === "above" || cr.outlook.lean === "below" ? 600 : undefined }}>
-                {LEAN[cr.outlook.lean][0]}</span> : "–"}</td>
+              {hasUsda && <td className="num" title={cr.usda ? `${cr.usda.commodity}, ${cr.usda.year}/${String(cr.usda.year + 1).slice(2)}: ${cr.usda.production?.toLocaleString()} ${cr.usda.unit}; ${cr.usda.vs_5yr_pct ?? "–"}% on the 5-year average` : undefined}
+                style={{ color: (cr.usda?.vs_last_pct ?? 0) <= -3 ? VERDICT_COLOUR.browner : (cr.usda?.vs_last_pct ?? 0) >= 3 ? VERDICT_COLOUR.greener : undefined }}>
+                {cr.usda?.vs_last_pct != null ? `${cr.usda.vs_last_pct > 0 ? "+" : ""}${cr.usda.vs_last_pct}% on last year` : "–"}</td>}
+              {ahead && <td title={cr.outlook?.note}>{cr.outlook ? <span style={{ color: LEAN[cr.outlook.lean][1], fontWeight: cr.outlook.lean === "above" || cr.outlook.lean === "below" ? 600 : undefined }}>
+                {LEAN[cr.outlook.lean][0]}</span> : "–"}</td>}
               <td>{cr.regions.filter((r) => r.verdict === "browner" || r.verdict === "greener").map((r, i) => <span key={r.id}>{i ? ", " : ""}
                 <button className="link" style={{ color: VERDICT_COLOUR[r.verdict ?? ""] }} onClick={() => onOpen(r.id)}>{r.name}</button></span>)}</td></tr>))}</tbody>
         </table></div>
@@ -410,6 +416,12 @@ function WhatThisShows({ count }: { count: number }) {
         <li><b>Off season</b>: fields are normally bare now (between harvest and the next crop, or winter), so nothing is judged.</li>
         <li><b>Not enough clear pictures yet</b>: clouds, or the region is still being read for the first time.</li>
       </ul>
+      <p><b>North and south:</b> each region says which half of the world it is in, its season now and when its fields are usually greenest. December is summer
+        in NZ, Australia, Brazil, Argentina and South Africa, and winter in North America, Europe and most of Asia; near the equator wet and dry seasons matter more than
+        summer and winter. Charts run by calendar month, so a southern crop peaks round the new year and a northern one mid-year. Every region is judged against its own
+        usual for the date, so &quot;browner than usual&quot; means the same thing in both halves, and the summary lines can mix them fairly.</p>
+      <p><b>Forecasts</b> (switch them off with Show forecasts): right of a chart, the usual range for the coming weeks and a rough guess of where greenness is heading;
+        beside it, forecast rain for the next 16 days; for an open region, the weather outlook for the coming months and USDA&apos;s production forecast for the country.</p>
       <p><b>The rain check</b> (second line) asks whether the weather backs it up, from rain in the last 60 days against 1991-2020 and topsoil moisture
         against the same weeks since 2015, at one point in the region:</p>
       <ul className="small" style={{ marginTop: 0 }}>
@@ -423,8 +435,21 @@ function WhatThisShows({ count }: { count: number }) {
     </details>);
 }
 
+// Greenness ahead: the usual range for the coming weeks (lighter grey) and the rough guess (dashed), joined to the last reading.
+function aheadSeries(ahead: AheadPoint[], line: { day: string; ndvi: number | null }[]): echarts.SeriesOption[] {
+  const last = [...line].reverse().find((p) => p.ndvi != null);
+  const guess = ahead.filter((a) => a.guess != null).map((a) => [a.day, a.guess]);
+  return [
+    { name: "Usual ahead, lower", type: "line", stack: "ahead", showSymbol: false, lineStyle: { opacity: 0 }, tooltip: { show: false }, data: ahead.map((a) => [a.day, a.low]) },
+    { name: "Usual range ahead", type: "line", stack: "ahead", showSymbol: false, lineStyle: { opacity: 0 }, areaStyle: { color: "#e9ecef", opacity: 0.9 },
+      data: ahead.map((a) => [a.day, a.high - a.low]) },
+    ...(guess.length ? [{ name: "Rough guess ahead", type: "line" as const, showSymbol: false, lineStyle: { type: "dashed" as const, width: 1.5, color: "#7048e8" },
+      itemStyle: { color: "#7048e8" }, data: [...(last ? [[last.day, last.ndvi]] : []), ...guess] }] : []),
+  ];
+}
+
 // The key figures beside a region's chart, each coloured by which way it points.
-function KeyPct({ p }: { p?: RegionPct }) {
+function KeyPct({ p, ahead = true }: { p?: RegionPct; ahead?: boolean }) {
   const sign = (v: number) => `${v > 0 ? "+" : ""}${v}%`;
   const rows: [string, string, string, string][] = [];
   if (p?.vs_usual != null) rows.push([sign(p.vs_usual), "greenness vs usual", p.vs_usual <= -10 ? VERDICT_COLOUR.browner : p.vs_usual >= 10 ? VERDICT_COLOUR.greener : "#343a40",
@@ -432,6 +457,8 @@ function KeyPct({ p }: { p?: RegionPct }) {
   if (p?.below != null) rows.push([`${p.below}%`, "fields well below", p.below >= 50 ? VERDICT_COLOUR.browner : "#343a40", "Share of sample fields 0.15 or more below their usual greenness"]);
   if (p?.above != null) rows.push([`${p.above}%`, "fields well above", p.above >= 50 ? VERDICT_COLOUR.greener : "#343a40", "Share of sample fields 0.15 or more above their usual greenness"]);
   if (p?.rain != null) rows.push([`${p.rain}%`, "rain, 60 days", p.rain < 60 ? VERDICT_COLOUR.browner : p.rain > 140 ? "#1c7ed6" : "#343a40", "Rain in the last 60 days against the 1991-2020 normal"]);
+  if (ahead && p?.rain_next != null) rows.push([`${p.rain_next}%`, "rain, next 16 days", p.rain_next < 60 ? VERDICT_COLOUR.browner : p.rain_next > 140 ? "#1c7ed6" : "#343a40",
+    "Forecast rain for the next 16 days (Open-Meteo) against the 1991-2020 normal for those days"]);
   if (!rows.length) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 78 }}>
@@ -440,7 +467,16 @@ function KeyPct({ p }: { p?: RegionPct }) {
     </div>);
 }
 
-function RegionChart({ r, height = 130 }: { r: RegionSignal; height?: number }) {
+// North or south, the season there now, and when its fields are usually greenest.
+const HEMI: Record<RegionSeason["hemisphere"], string> = { north: "Northern half", south: "Southern half", tropics: "Tropics" };
+function SeasonLine({ s }: { s?: RegionSeason }) {
+  if (!s) return null;
+  return <p className="small" style={{ margin: "0 0 2px", color: "#5c5f66" }} title="Seasons are the other way round south of the equator: December is summer in NZ and winter in the US.">
+    <span style={{ border: "1px solid #ced4da", borderRadius: 6, padding: "0 5px", fontSize: 11, marginRight: 4 }}>{HEMI[s.hemisphere]}</span>
+    {s.now} now{s.greenest ? <>, usually greenest {s.greenest}</> : null}</p>;
+}
+
+function RegionChart({ r, height = 130, ahead = false }: { r: RegionSignal; height?: number; ahead?: boolean }) {
   const option = useMemo(() => (): echarts.EChartsOption => ({
     grid: { left: 30, right: 6, top: 6, bottom: 18 },
     tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? v.toFixed(2) : "–") },
@@ -452,10 +488,75 @@ function RegionChart({ r, height = 130 }: { r: RegionSignal; height?: number }) 
       { name: "Usual range", type: "line", stack: "band", showSymbol: false, lineStyle: { opacity: 0 }, areaStyle: { color: "#ced4da", opacity: 0.7 },
         data: r.line.map((p) => [p.day, p.low != null && p.high != null ? p.high - p.low : null]) },
       { name: "This season", type: "line", connectNulls: true, symbolSize: 3, lineStyle: { width: 2, color: VERDICT_COLOUR[r.verdict ?? "usual"] ?? "#52514e" },
-        itemStyle: { color: VERDICT_COLOUR[r.verdict ?? "usual"] ?? "#52514e" }, data: r.line.map((p) => [p.day, p.ndvi]) },
+        itemStyle: { color: VERDICT_COLOUR[r.verdict ?? "usual"] ?? "#52514e" }, data: r.line.map((p) => [p.day, p.ndvi]),
+        markLine: ahead && r.ahead?.length ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#adb5bd", type: "dotted" as const },
+          data: [{ xAxis: new Date().toISOString().slice(0, 10) }] } : undefined },
+      ...(ahead && r.ahead?.length ? aheadSeries(r.ahead, r.line) : []),
     ],
-  }), [r]);
+  }), [r, ahead]);
   return <EChart option={option} height={height} label={`Greenness this season against usual, ${r.name}`} />;
+}
+
+// This year laid over the past years, January to December.
+const YEAR_COLOURS = ["#1c7ed6", "#e8590c", "#2b8a3e", "#ae3ec9"];
+function LayeredChart({ years, height = 220, name }: { years: LayeredYear[]; height?: number; name: string }) {
+  const option = useMemo(() => (): echarts.EChartsOption => ({
+    grid: { left: 34, right: 10, top: 28, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 10 } },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? v.toFixed(2) : "–") },
+    xAxis: { type: "time", min: "2001-01-01", max: "2001-12-31", axisLabel: { fontSize: 10, formatter: "{MMM}" } },
+    yAxis: { type: "value", min: 0, max: 1, splitNumber: 2, axisLabel: { fontSize: 10 } },
+    series: years.map((y, i) => ({ name: String(y.year), type: "line" as const, connectNulls: true, showSymbol: i === 0, symbolSize: 3,
+      color: YEAR_COLOURS[i % YEAR_COLOURS.length], lineStyle: { width: i === 0 ? 2.5 : 1.3, opacity: i === 0 ? 1 : 0.8, color: YEAR_COLOURS[i % YEAR_COLOURS.length] },
+      data: y.points.map((p) => [`2001-${p.day}`, p.ndvi]) })),
+  }), [years]);
+  return <EChart option={option} height={height} label={`Greenness by year, January to December, ${name}`} />;
+}
+
+// What is ahead for one region: the weather for the next 16 days and months, and USDA's production forecasts.
+function RegionForecasts({ w, usda, name, country }: { w?: WeatherAhead | null; usda?: UsdaForecast[]; name: string; country: string }) {
+  const days = w?.next?.daily ?? [];
+  const opt = useMemo(() => (): echarts.EChartsOption => ({
+    grid: { left: 36, right: 36, top: 24, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 10 } },
+    tooltip: { trigger: "axis" },
+    xAxis: { type: "category", data: days.map((d) => d.day.slice(5).replace("-", "/")), axisLabel: { fontSize: 10 } },
+    yAxis: [{ type: "value", name: "mm", nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } }, { type: "value", name: "°C", nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 }, scale: true }],
+    series: [{ name: "Rain", type: "bar", color: "#1c7ed6", data: days.map((d) => d.rain) },
+      { name: "Temperature", type: "line", yAxisIndex: 1, color: "#e8590c", symbolSize: 3, data: days.map((d) => d.temp) }],
+  }), [days]);
+  const sign = (v: number | null | undefined, unit = "%") => (v == null ? "–" : `${v > 0 ? "+" : ""}${v}${unit}`);
+  const fmt = (v: number | null) => (v == null ? "–" : v.toLocaleString(undefined, { maximumFractionDigits: v < 10 ? 2 : 0 }));
+  const monthName = (k: string) => new Date(`${k}-15`).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+  if (!w && !usda?.length) return <p className="small muted">No forecasts read for {name} yet: the weather outlook is read on the next round (daily), USDA&apos;s figures weekly.</p>;
+  return (
+    <div className="region-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))" }}>
+      {w && <div>
+        <h4>Weather ahead</h4>
+        {w.words && <p className="small">{w.words}</p>}
+        {days.length > 0 && <EChart option={opt} height={170} label={`Weather forecast for the next 16 days, ${name}`} />}
+        {w.months.length > 0 && <div className="scroll"><table className="summary-table small">
+          <thead><tr><th>Month</th><th className="num">Rain</th><th className="num">Usual</th><th className="num">% of usual</th><th className="num">Temperature against normal</th></tr></thead>
+          <tbody>{w.months.map((m) => <tr key={m.month}><td>{monthName(m.month)}</td><td className="num">{m.rain_mm ?? "–"} mm</td><td className="num">{m.usual_mm ?? "–"} mm</td>
+            <td className="num" style={{ color: m.rain_pct != null && m.rain_pct < 80 ? VERDICT_COLOUR.browner : m.rain_pct != null && m.rain_pct > 125 ? "#1c7ed6" : undefined }}>{m.rain_pct != null ? `${m.rain_pct}%` : "–"}</td>
+            <td className="num">{sign(m.temp_diff, " °C")}</td></tr>)}</tbody></table></div>}
+        <p className="caption">Next 16 days: Open-Meteo&apos;s forecast. Months: ECMWF&apos;s seasonal forecast (SEAS5, average of its runs) through Open-Meteo, against
+          {w.months.some((m) => m.own_normal) ? " the model's own normal for the month" : " the 1991-2020 normal at this point"}. Seasonal forecasts are a lean, not a promise: they are right
+          more often than chance, not every time.{w.error ? ` Not read: ${w.error}.` : ""}</p>
+      </div>}
+      {usda && usda.length > 0 && <div>
+        <h4>USDA production forecasts</h4>
+        <div className="scroll"><table className="summary-table small">
+          <thead><tr><th>Crop</th><th>Where</th><th className="num">Season</th><th className="num">Forecast</th><th className="num">On last year</th><th className="num">On 5-year average</th><th className="num">Yield</th></tr></thead>
+          <tbody>{usda.map((u) => <tr key={u.commodity} title={u.history.map((h) => `${h.year}: ${fmt(h.production)}`).join(" · ")}>
+            <td>{u.commodity}</td><td>{u.where === "EU" ? "European Union" : u.where === country ? "Whole country" : u.where}</td><td className="num">{u.year}/{String(u.year + 1).slice(2)}</td>
+            <td className="num">{fmt(u.production)} <span className="muted">{u.unit}</span></td>
+            <td className="num" style={{ color: (u.vs_last_pct ?? 0) <= -5 ? VERDICT_COLOUR.browner : (u.vs_last_pct ?? 0) >= 5 ? VERDICT_COLOUR.greener : undefined }}>{sign(u.vs_last_pct)}</td>
+            <td className="num">{sign(u.vs_5yr_pct)}</td>
+            <td className="num">{u.yield != null ? <>{fmt(u.yield)} <span className="muted">{u.yield_unit}</span>{u.yield_vs_last_pct != null ? ` (${sign(u.yield_vs_last_pct)})` : ""}</> : "–"}</td></tr>)}</tbody>
+        </table></div>
+        <p className="caption">USDA Foreign Agricultural Service, Production, Supply and Distribution (updated with each monthly WASDE report{usda[0]?.release ? `, latest ${usda[0].release}` : ""}).
+          For the whole country (or the EU), not just this region. Season is USDA&apos;s marketing year. Hover a row for the years before.</p>
+      </div>}
+    </div>);
 }
 
 export default function RegionsTab({ view, focus }: { view?: string | null; focus?: string | null }) {
@@ -470,6 +571,11 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [outlook, setOutlook] = useState<PriceOutlook | null>(null);
+  // Forecasts on or off (greenness ahead, weather ahead, USDA, price forecasts), remembered.
+  const [showAhead, setShowAhead] = useState(true);
+  useEffect(() => { try { setShowAhead(localStorage.getItem(AHEAD_KEY) !== "0"); } catch { /* private window */ } }, []);
+  const pickAhead = (v: boolean) => { setShowAhead(v); try { localStorage.setItem(AHEAD_KEY, v ? "1" : "0"); } catch { /* not kept */ } };
+  const [chartMode, setChartMode] = useState<"year" | "layered">("year");
   const load = () => regionList().then(setList).catch((e) => setErr(errText(e)));
   useEffect(() => {
     load();
@@ -561,8 +667,9 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
       onClick={() => setOpen(open === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(open === r.id ? null : r.id); } }}>
       <h4>{r.name}</h4>
       {r.grows && <p className="small muted" style={{ margin: "0 0 2px" }}>{r.grows}{r.irrigated ? " · watered" : ""}</p>}
+      <SeasonLine s={r.season} />
       {r.line.some((p) => p.ndvi != null) ? <>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}><div style={{ flex: 1, minWidth: 0 }}><RegionChart r={r} /></div><KeyPct p={r.pct} /></div>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}><div style={{ flex: 1, minWidth: 0 }}><RegionChart r={r} ahead={showAhead} /></div><KeyPct p={r.pct} ahead={showAhead} /></div>
         <p className="small" style={{ margin: "4px 0 0", color: VERDICT_COLOUR[r.verdict ?? ""] }}>
           {r.confidence && <span className={`chip-conf ${confClass(r.confidence)}`}>{CONF_LABEL[r.confidence]}</span>} <b>{r.label}</b></p>
       </> : <p className="small muted" style={{ minHeight: 100 }}>{waiting(r)}</p>}
@@ -572,7 +679,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   return (
     <>
       <WhatThisShows count={allRegions.length} />
-      {list?.summary && allRegions.length > 0 && <WorldSummary sm={list.summary} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
+      {list?.summary && allRegions.length > 0 && <WorldSummary sm={list.summary} ahead={showAhead} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
       {allRegions.length > 0 && <div className="card" style={{ position: "sticky", top: 58, zIndex: 5, padding: "8px 14px" }}>
         <div className="chips-row small" style={{ margin: 0, gap: 8, flexWrap: "wrap" }} role="group" aria-label="Filter the regions">
           <b>Show</b>
@@ -589,6 +696,8 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
           <select value={fWatered} onChange={(e) => setFWatered(e.target.value)} aria-label="Watered or rain-fed">
             <option value="">Watered or rain-fed</option><option value="yes">Mostly watered</option><option value="no">Mostly rain-fed</option></select>
           <input type="search" placeholder="Find a region…" value={fText} onChange={(e) => setFText(e.target.value)} style={{ width: 150 }} aria-label="Find a region" />
+          <label className="small" title="Greenness ahead on the charts, the weather outlook, USDA's production forecasts and price forecasts">
+            <input type="checkbox" checked={showAhead} onChange={(e) => pickAhead(e.target.checked)} /> Show forecasts</label>
           <span className="muted">{filtered ? `${regions.length} of ${allRegions.length} regions` : `${allRegions.length} regions`}</span>
           {filtered && <button className="link" onClick={() => { setFGroup(""); setFCountry(""); setFCrop(""); setFLook(""); setFWatered(""); setFText(""); }}>Show all</button>}
         </div>
@@ -626,7 +735,25 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
           <h3>{detail.name} <span className="muted small">{detail.samples.length} sample fields, {detail.fields_read} with clear pictures lately</span></h3>
           {detail.grows && <p className="small muted">Mostly {detail.grows.charAt(0).toLowerCase() + detail.grows.slice(1)}.{detail.irrigated ? " Most fields are watered, so greenness here says more about water supply than rain." : ""}</p>}
           <p className="small"><b>{detail.label}</b>{detail.check_words ? <> <span className={CHECK_CLASS[detail.check ?? ""] ?? ""}>{detail.check_words}</span></> : null}</p>
-          {detail.line.some((p) => p.ndvi != null) && <RegionChart r={detail} height={220} />}
+          <SeasonLine s={detail.season} />
+          {detail.line.some((p) => p.ndvi != null) && <>
+            <div className="chips-row small" style={{ margin: "4px 0" }}>
+              <div className="seg small" role="group" aria-label="Chart">
+                {([["year", "Last 12 months"], ["layered", "Years laid over each other"]] as const).map(([v, l]) =>
+                  <button key={v} className={chartMode === v ? "on" : ""} aria-pressed={chartMode === v} onClick={() => setChartMode(v)}>{l}</button>)}
+              </div>
+              {chartMode === "year" && showAhead && (detail.ahead?.length ?? 0) > 0 && <span className="muted">Right of the dotted line: the usual range ahead (light grey) and a rough guess (dashed purple).</span>}
+            </div>
+            {chartMode === "layered" && (detail.years?.length ?? 0) > 0
+              ? <><LayeredChart years={detail.years!} name={detail.name} />
+                <p className="caption">Each year&apos;s greenness from January to December (the typical sample field every ten days), this year in bold: the same months side by side, so a
+                  season can be set against last year&apos;s. The sample fields&apos; pictures go back about three years.
+                  {detail.season?.hemisphere === "south" ? " South of the equator the growing season runs over the new year." : ""}</p></>
+              : <RegionChart r={detail} height={220} ahead={showAhead} />}
+            {chartMode === "year" && showAhead && (detail.ahead?.length ?? 0) > 0 && <p className="caption">The guess starts from the usual range for each coming date and adds today&apos;s
+              gap to usual, taken to halve each month (most dry or wet spells ease). It shows the direction to watch, not a crop model; the weather ahead below says whether
+              rain is likely to help.</p>}
+          </>}
           {detail.weather && <p className="small">Rain in the last 60 days to {detail.weather.to}: {detail.weather.rain_mm} mm against {detail.weather.normal_mm ?? "–"} mm usual
             ({detail.weather.rain_pct ?? "–"}%){detail.weather.soil_words ? `; ${detail.weather.soil_words}` : ""}.</p>}
           {detail.note && <p className="small muted">{detail.note}</p>}
@@ -663,7 +790,11 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
             planted in trees or flooded is swapped for a new one, and its old readings are dropped. {detail.attribution}.</p>
         </div>)}
 
-      {detail && <Alongside d={detail} outlook={outlook} />}
+      {detail && showAhead && <div className="card">
+        <h3>What is ahead for {detail.name}</h3>
+        <RegionForecasts w={detail.weather_ahead} usda={detail.usda} name={detail.name} country={detail.country} />
+      </div>}
+      {detail && <Alongside d={detail} outlook={showAhead ? outlook : null} />}
 
       <div className="card" id="official-check">
         <h3>Built-up land against homes consented</h3>
