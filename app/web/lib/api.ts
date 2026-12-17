@@ -2099,6 +2099,8 @@ export type HistoricPlace = {
   links_count: number | null; img: string | null; cat: string | null; wiki: string | null; lng: number | null; lat: number | null;
   countries: string[]; visit: { label: string; tone: "ok" | "partly" | "no" | "unknown"; details: [string, string][] };
   osm: string | null; outline: string | null; has_outline: boolean; links: { label: string; href: string }[]; source: string | null;
+  // China's protected-site lists: the Chinese name, the list's number and kind, and the era it is listed under
+  zh?: string | null; list_code?: string | null; list_kind?: string | null; era?: string | null; era_en?: string | null;
 };
 export type HistoricPhoto = { file: string; thumb: string; page: string | null; year: number | null; date: string | null; by: string | null;
   licence: string | null; uploaded: string | null };

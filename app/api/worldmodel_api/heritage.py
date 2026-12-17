@@ -49,7 +49,11 @@ USER_AGENT = "worldmodel/0.1 (personal local tool; https://github.com/Nichevo/wo
 PHOTO_DAYS = 30
 THUMB = 480
 KIND_WORD = {"castle": "Castle", "fort": "Fort or fortress", "pa": "Pā (fortified village)", "palace": "Palace",
-             "house": "Manor or country house", "church": "Cathedral or church", "building": "Historic place"}
+             "house": "Manor or country house", "church": "Cathedral or church", "temple": "Temple, pagoda or shrine",
+             "tomb": "Tomb or burial ground", "carving": "Cave temple or stone carving", "site": "Ancient site or ruined city",
+             "modern": "Modern historic site", "building": "Historic place"}
+LIST_NAME = {"cn_national": "China: Major Historical and Cultural Site Protected at the National Level",
+             "cn_provincial": "China: protected at the provincial level"}
 _client: httpx.Client | None = None
 
 
@@ -77,6 +81,8 @@ def _map_props(p: dict, start: int | None = None) -> dict:
     out = {"kind": p.get("kind", "building"), "state": p.get("state", "standing"), "links": p.get("links", 0)}
     if built is None and start is not None:
         built, out["built_from"] = start, "osm"
+    elif built is not None and str(p.get("built_how") or "").startswith("start of the era"):
+        out["built_from"] = "era"  # China's list: the era's first year, an estimate
     for k, v in (("built", built), ("gone_y", p.get("gone_y")), ("ruin_y", p.get("ruin_y"))):
         if v is not None:
             out[k] = v
@@ -93,7 +99,8 @@ def places(q: Q, west: float, south: float, east: float, north: float, zoom: flo
                 LEFT JOIN {OSM_BY_WD} o ON o.wd = g.feature_id
                 WHERE g.layer_id = ? AND ({where}) AND g.north >= ? AND g.south <= ? AND coalesce(g.rank, 1) <= ?
                   AND (coalesce(TRY_CAST(json_extract(g.props, '$.links') AS INTEGER), 0) >= ?
-                       OR json_extract_string(g.props, '$.nz') IS NOT NULL)
+                       OR json_extract_string(g.props, '$.nz') IS NOT NULL
+                       OR json_extract_string(g.props, '$.list') IS NOT NULL)
                 ORDER BY g.rank, TRY_CAST(json_extract(g.props, '$.links') AS INTEGER) DESC NULLS LAST LIMIT {LIMIT}""",
             [PLACES, *params, max_rank, min_links])
     feats = []
@@ -218,7 +225,9 @@ def place(q: Q, ident: str) -> dict | None:
     p = p or {}
     built = []
     if p.get("built") is not None:
-        built.append({"year": p["built"], "source": "Wikidata", "how": p.get("built_how")})
+        era = p.get("era") if p.get("built_how", "").startswith("start of the era") else None
+        built.append({"year": p["built"], "source": "China's national list, estimated" if era else "Wikidata",
+                      "how": p.get("built_how"), **({"text": f"{p.get('era_en') or ''} ({era})".strip()} if era else {})})
     if o.get("start") is not None:
         built.append({"year": o["start"], "source": "OpenStreetMap", "how": "start date", "text": o.get("start_text")})
     state = p.get("state") or ("ruin" if o.get("ruin") else "standing")
@@ -240,7 +249,9 @@ def place(q: Q, ident: str) -> dict | None:
         "kind_word": KIND_WORD.get(p.get("kind") or o.get("kind") or "building"), "cls": p.get("cls"),
         "built": built, "state": state, "gone_y": p.get("gone_y"),
         "ruin_y": p.get("ruin_y") if p.get("ruin_y") != 9998 else None,
-        "desig": p.get("desig") or ([o["heritage"]] if o.get("heritage") else None), "nz": nz, "links_count": p.get("links"),
+        "desig": p.get("desig") or ([o["heritage"]] if o.get("heritage") else None) or ([LIST_NAME[p["list"]]] if p.get("list") in LIST_NAME else None),
+        "nz": nz, "links_count": p.get("links"), "zh": p.get("zh"), "list_code": p.get("code"), "list_kind": p.get("list_kind"),
+        "era": p.get("era"), "era_en": p.get("era_en"),
         "img": p.get("img"), "cat": p.get("cat"), "wiki": wiki, "lng": at[0] if at else None, "lat": at[1] if at else None,
         "countries": countries, "visit": visit(o, state),
         "osm": o.get("osm") or ({"w": "way/", "r": "relation/"}[p["osm"][0]] + p["osm"][1:] if p.get("osm") else None),

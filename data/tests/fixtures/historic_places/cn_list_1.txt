@@ -1,0 +1,39 @@
+'''第一批[[全国重点文物保护单位]]'''于1961年3月4日由[[中华人民共和国国务院]]公布，共180处。
+
+==革命遗址及革命纪念建筑物（33处）==
+{| class="wikitable"
+!style="width:60px" |序号
+!style="width:100px" |编号
+!style="width:300px" |名称
+!style="width:150px" |图片
+!style="width:200px" |时代
+!style="width:200px" |地址
+!style="width:300px" |备注
+|-
+| 1 || 1-0001-5-001 || [[三元里平英团遗址]]
+|[[File:Guangzhou Sanyuanli Pingyingtuan Yizhi 2014.01.30 13-38-58.jpg|150px]] || 1841年 || [[广东省]][[广州市]][[三元里 (廣州市)|三元里]]
+|
+|-
+| 8 || 1-0008-5-008 || [[北京大学红楼]]
+|[[File:Red Building of Peking University 20160822.jpg|150px]] ||  || 北京市东城区沙滩
+|
+|-
+| 10 || 1-0010-5-010 || [[中国社会主义青年团中央机关旧址]]
+|[[File:Zhongguo Shehuizhuyi Qingniantuan Zhongyangjiguan Jiuzhi.JPG|150px]] || 1920－1921年 || 上海市淮海路渔阳里
+|
+|}
+
+==古建筑及历史纪念建筑物（77处）==
+{| class="wikitable"
+!style="width:60px" |序号
+!style="width:100px" |编号
+!style="width:300px" |名称
+!style="width:150px" |图片
+!style="width:200px" |时代
+!style="width:200px" |地址
+!style="width:300px" |备注
+|-
+| 100 || 1-0100-3-001 || [[故宫]]
+|[[File:Forbidden City.jpg|150px]] || 明至清 || [[北京市]]
+|
+|}

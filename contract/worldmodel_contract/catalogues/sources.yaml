@@ -1936,15 +1936,15 @@
   definition: established
 
 - id: historic_places
-  name: Castles, forts, palaces, pā and the New Zealand Heritage List (Wikidata)
+  name: Castles, forts, palaces, pā, the New Zealand Heritage List and China's protected historic sites (Wikidata)
   short_name: Wikidata historic places
   publisher: Wikimedia Foundation and Wikidata contributors
   url: https://www.wikidata.org/
-  licence: CC0 1.0 (data); photos on Wikimedia Commons carry their own licences
+  licence: CC0 1.0 (data); eras of China's national list from Chinese Wikipedia (CC BY-SA 4.0); photos on Wikimedia Commons carry their own licences
   licence_url: https://creativecommons.org/publicdomain/zero/1.0/
   commercial_use: true
-  cadence: Live; fetched once every four weeks in five queries (castles, forts, palaces and houses, cathedrals, the NZ Heritage List)
-  attribution: "Wikidata (CC0); photos from Wikimedia Commons, credited on each."
+  cadence: Live; fetched once every four weeks in seven queries (castles, forts, palaces and houses, cathedrals, the NZ Heritage List, China's national and provincial lists of protected historic sites) and the 13 Chinese Wikipedia pages of the national list's batches (for each place's era)
+  attribution: "Wikidata (CC0); eras of China's national list from Chinese Wikipedia (CC BY-SA 4.0); photos from Wikimedia Commons, credited on each."
   status: active
   default_rank: 6
   standing: 2

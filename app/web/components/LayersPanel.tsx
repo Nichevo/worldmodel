@@ -1364,7 +1364,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     : { ok: true, why: "", source: "Natural Earth, about 1:10 million (a refresh loads it, about 85 MB once a year)" };
   if (m.id === "arctic_routes") return { ok: true, why: "", source: "Typed into the app from the routes' official descriptions (no download)" };
   if (m.id === "timezones") return { ok: true, why: "", source: "timezone-boundary-builder outlines (a refresh loads them); offsets and local times from your browser's time zone rules" };
-  if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
+  if (m.id === "historic_places") return { ok: true, why: "", source: "Wikidata places (castles, forts, palaces, pā, the NZ Heritage List, China's protected sites) for the area in view; photos from Wikimedia Commons when clicked (a refresh loads them)" };
   if (m.id === "historic_outlines") return { ok: true, why: "", source: "OpenStreetMap outlines from about a town's zoom (a refresh reads them, NZ first)" };
   if (LAYER_STYLE[m.id]?.fetch === "window") return { ok: true, why: "", source: "Read for the area in view (a refresh loads them)" };
   const info = have?.get(m.id);

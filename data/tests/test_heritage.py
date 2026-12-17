@@ -22,7 +22,11 @@ def _load(name):
 
 def test_queries():
     qs = dict(heritage_queries())
-    assert set(qs) == {"places_castles", "places_forts", "places_palaces", "places_cathedrals", "places_nz_list"}
+    assert set(qs) == {"places_castles", "places_forts", "places_palaces", "places_cathedrals", "places_nz_list",
+                       "places_cn_national", "places_cn_provincial"}
+    assert "wd:Q1188574" in qs["places_cn_national"] and "pq:P217 ?code" in qs["places_cn_national"]
+    assert "FILTER(?links" not in qs["places_cn_national"] and 'wikibase:language "en,zh-hans' in qs["places_cn_national"]
+    assert "wdt:P279 wd:Q21055986" in qs["places_cn_provincial"] and "FILTER NOT EXISTS" in qs["places_cn_provincial"]
     assert "wd:Q23413" in qs["places_castles"] and "FILTER(?links >= 3)" in qs["places_castles"]
     assert "wdt:P3728" in qs["places_nz_list"] and "FILTER(?links" not in qs["places_nz_list"]
     q = outline_query(170, -50, 10)
@@ -72,6 +76,7 @@ def test_group_too_big_is_asked_class_by_class(tmp_path, monkeypatch):
         dest.write_text(whole[:400] + "\njava.util.concurrent.TimeoutException" if big else whole, encoding="utf-8")
 
     monkeypatch.setattr(heritage.WikidataHeritage, "get", fake_get)
+    monkeypatch.setattr(heritage.WikidataHeritage, "_eras", lambda self, raw_dir: None)
     monkeypatch.setattr(heritage.time, "sleep", lambda s: None)
     con = heritage.WikidataHeritage.__new__(heritage.WikidataHeritage)
     con.download(tmp_path, "2026-11")
@@ -111,4 +116,43 @@ def test_built(tmp_path):
         CONNECTORS[src]().ingest(VintageStore(home), d)
     con = duckdb.connect(str(build(home).path), read_only=True)
     got = dict(con.execute("SELECT layer_id, count(*) FROM geo_features WHERE layer_id LIKE 'historic_%' GROUP BY 1").fetchall())
-    assert got == {"historic_places": 9, "historic_outlines": 4}
+    assert got == {"historic_places": 18, "historic_outlines": 4}
+    fc = json.loads(con.execute("SELECT props FROM geo_features WHERE feature_id = 'Q900101'").fetchone()[0])
+    assert fc["kind"] == "temple" and fc["built"] == 916 and fc["era_en"] == "Liao"  # the era read from the batch page
+
+
+def test_china_lists():
+    from worldmodel_data.connectors.heritage_cn import era_year, era_pages, eras, kind
+    assert era_year("辽至清") == (916, "Liao to Qing") and era_year("东汉") == (25, "Eastern Han")
+    assert era_year("公元前2000年") == (-2000, "2000 BC") and era_year("20世纪50年代") == (1950, "1950s")
+    assert era_year("新石器时代至商")[0] == -7000 and era_year("1920－1921年") == (1920, "1920–1921")
+    assert era_year("") == (None, None) and era_year("不详") == (None, None)
+    pages = dict(era_pages())
+    assert len(pages) == 13 and "cn_list_7_3" in pages and "action=raw" in pages["cn_list_1"]
+    got = eras(FIX / "historic_places")
+    assert got["1-0100-3-001"] == "明至清" and got["7-0719-3-017"].startswith("汉")
+    assert "1-0008-5-008" not in got  # no era given
+    assert got["2-0002-5-002"] == "1853至1864年" and got["4-0001-1-001"] == "更新世"  # a footnote dropped; cells over two lines
+    from worldmodel_data.connectors import heritage
+    parts = heritage.class_queries("cn_national")
+    assert len(parts) == 8 and 'FILTER(STRSTARTS(?code, "7-"))' in parts[6][1] and parts[6][0] == "places_cn_national__7"
+    assert kind("7-0703-3-001", "良乡多宝佛塔", {}, "building") == "temple"
+    assert kind("1-0150-1-010", "半坡遗址", {}, "building") == "site"
+    assert kind("1-0160-2-001", "秦始皇陵", {}, "building") == "tomb"
+    assert kind(None, "某县文庙", {}, "building") == "temple"
+    assert kind(None, None, {"Q12280": "bridge"}, "building") == "building"
+    bind = _load("historic_places/places_cn_national.json")["results"]["bindings"]
+    rows = {r[1]: r for r in place_rows(bind, cn_list="national", cn_eras=got)}
+    fc = rows["Q80962"][4]  # Wikidata's own year wins over the era
+    assert fc["kind"] == "palace" and fc["built"] == 1406 and fc["era"] == "明至清" and fc["list"] == "cn_national"
+    assert rows["Q80962"][3] == 1 and fc["code"] == "1-0100-3-001" and fc["zh"] == "故宫"
+    wall = rows["Q900102"]
+    assert wall[2] == "明北京城城墙遗存" and wall[4]["kind"] == "fort" and wall[4]["built"] == 1368 and wall[3] == 3
+    assert wall[4]["state"] == "ruin" and "zh" not in wall[4]  # a name only in Chinese is not given twice
+    assert rows["Q900103"][4]["kind"] == "modern" and rows["Q900103"][4]["built"] == 1841 and rows["Q900103"][3] == 2
+    assert rows["Q900105"][4]["kind"] == "site" and rows["Q900105"][4]["state"] == "ruin" and "built" not in rows["Q900105"][4]
+    assert rows["Q900106"][4]["kind"] == "tomb" and rows["Q900106"][4]["list_kind"] == "ancient tomb"
+    prov = {r[1]: r for r in place_rows(_load("historic_places/places_cn_provincial.json")["results"]["bindings"],
+                                        cn_list="provincial")}
+    assert prov["Q900201"][4]["kind"] == "temple" and prov["Q900201"][4]["list"] == "cn_provincial"
+    assert prov["Q900202"][4]["kind"] == "building" and "code" not in prov["Q900202"][4]
