@@ -28,6 +28,7 @@ from typing import Callable
 from worldmodel_contract import landuse as lu
 from worldmodel_contract import local
 
+from worldmodel_api import quiet
 from worldmodel_api import landuse as L
 
 log = logging.getLogger(__name__)
@@ -313,6 +314,7 @@ def start(settings: Callable[[], dict], first_wait: float = 180, every: float = 
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "NZ ready-made land use", "night")  # waits for a quiet moment in quiet hours (quiet.py)
             try:
                 if settings().get("landuse_nz_ready", True) and due():
                     start_build()

@@ -26,7 +26,7 @@ from pathlib import Path
 from worldmodel_contract import local
 from worldmodel_contract.thennow import in_nz
 
-from worldmodel_api import busy, darkships, fieldwatch, regionwatch
+from worldmodel_api import busy, darkships, fieldwatch, offload, regionwatch
 
 log = logging.getLogger(__name__)
 
@@ -467,10 +467,12 @@ def _crop_finds() -> list[dict]:
     return out
 
 
-POOL_KEEP = 600  # seconds: the Briefing and the Spotting menu count share one look at the watches
-# One look at a time, on a thread of its own (busy.Kept): calls that arrive meanwhile get the last look, or wait
-# a few seconds for the first one, rather than each holding a worker thread (eight at once froze the API).
-_POOL = busy.Kept("the watches' finds", stale_ok=lambda old, new: old is not None and old[0] == new[0] and old[2] == new[2])
+POOL_KEEP = 3600  # seconds: the longest the Briefing and the Spotting menu share one look at the watches
+# One look at a time, on a thread of its own (busy.Kept), worked out in the helper program beside the API (offload.py)
+# so it never holds up the pages. A look is worked out again when a watch round has found something new (forget()),
+# a mark is made, or after POOL_KEEP; calls that arrive meanwhile get the last look at once. It used to be worked out
+# from scratch every 10 minutes inside the API, and on the full data one look took from one to 25 minutes.
+_POOL = busy.Kept("the watches' finds", stale_ok=lambda old, new: old is not None and old[0] == new[0])
 _gen = [0]
 
 
@@ -478,7 +480,20 @@ def pool(today: date | None = None, now: float | None = None) -> list[dict]:
     today = today or date.today()
     now = now or time.time()
     key = (str(local.home()), today.isoformat(), _gen[0], int(now // POOL_KEEP))
-    return _POOL.get(key, lambda: _pool(today, now))
+    return _POOL.get(key, lambda: offload.run(pool_in_helper, today, now))
+
+
+def pool_in_helper(today: date, now: float) -> list[dict]:
+    """_pool, in the helper program: it has none of the API's start-up, so the ships' port finder is set here."""
+    try:
+        from worldmodel_api import journeys, live
+        from worldmodel_api.core import rows
+
+        if live.SHIPS.ports_fn is None:
+            live.SHIPS.ports_fn = lambda: journeys.ports(rows)
+    except Exception:  # noqa: BLE001 - the went-dark watch then skips the port check
+        pass
+    return _pool(today, now)
 
 
 def forget() -> None:

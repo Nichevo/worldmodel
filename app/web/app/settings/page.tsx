@@ -306,6 +306,18 @@ export default function SettingsPage() {
         <Toggle k="background_process" label="Heavy background work in a helper program"
           hint="Forecast scores, worked-out flight timetables and New Zealand's ready-made land use are worked out in a second Python program beside the API, so pages stay quick while they run (it uses a few hundred MB of memory while it works). Off: they run inside the API again, and pages can be slow while they do. Takes effect with the next job."
           on={s.background_process} set={(v) => save({ background_process: v })} />
+        <Toggle k="background_wait_idle" label="Background work waits until the app is idle"
+          hint="The watches' look, satellite rounds, scores and sweeps wait until nobody has clicked, typed or scrolled in the app for the minutes below, and step aside when you start again, so pages stay quick while you use them. A page left open on its own does not count as use. They still run within 3 hours on a busy day. Off: they run on their own timetables whatever you are doing, and pages can be slow while they do."
+          on={s.background_wait_idle} set={(v) => save({ background_wait_idle: v })} />
+        <NumberField k="background_idle_minutes" label="Idle after" unit="minutes" value={s.background_idle_minutes ?? 2} min={0} max={60} step={1}
+          note="How long without a click, key or scroll counts as idle." save={(v) => save({ background_idle_minutes: v })} />
+        <Toggle k="quiet_hours_on" label="Biggest rounds in quiet hours"
+          hint="Field, region, zone and project watches and the worked-out flight timetables run in the hours below (this PC's clock), when the app is idle. If the PC is off then, they run at the next idle moment after a day. Breaks: their finds can be up to a day old. Off: they run on their own timetables, when the app is idle."
+          on={s.quiet_hours_on} set={(v) => save({ quiet_hours_on: v })} />
+        <NumberField k="quiet_hours_from" label="Quiet hours from" unit=":00" value={s.quiet_hours_from ?? 1} min={0} max={23} step={1}
+          save={(v) => save({ quiet_hours_from: v })} />
+        <NumberField k="quiet_hours_to" label="Quiet hours until" unit=":00" value={s.quiet_hours_to ?? 6} min={0} max={23} step={1}
+          note="The same hour twice makes every hour quiet." save={(v) => save({ quiet_hours_to: v })} />
       </Sec>
 
       <Sec id="speed" title="Speed">

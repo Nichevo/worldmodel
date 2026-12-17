@@ -32,6 +32,7 @@ import threading
 import time
 import zipfile
 from datetime import UTC, date, datetime, timedelta
+from bisect import bisect_left, bisect_right
 from functools import lru_cache
 from pathlib import Path
 from statistics import median
@@ -40,6 +41,7 @@ from typing import Callable
 from worldmodel_contract import local
 from worldmodel_contract.spotting import KINDS
 
+from worldmodel_api import quiet
 from worldmodel_api import fieldwatch
 
 log = logging.getLogger(__name__)
@@ -543,14 +545,25 @@ def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
         if rec:
             per_field.append({"id": f["id"], "diff": sum(p["ndvi"] - p["usual"] for p in rec) / len(rec),
                               "usual": sum(p["usual"] for p in rec) / len(rec), "pictures": len(rec)})
-    # the line: ten-day steps over the last year
+    # the line: ten-day steps over the last year. Past readings are sorted by day of the year once, and this
+    # season's by day, so each step picks its readings straight away (scanning every reading for every step took
+    # most of the watches' look on the full sample: tens of millions of checks per pass).
+    by_doy: dict[int, list[float]] = {}
+    for dd, v in past_all:
+        by_doy.setdefault(_doy(dd), []).append(v)
+    now_sorted = sorted(((dd, v) for dd, v, _ in now_all), key=lambda t: t[0])
+    now_days = [dd for dd, _ in now_sorted]
+
+    def near(mid: date) -> list[float]:
+        return [v for a in fieldwatch._near_days(mid.timetuple().tm_yday, 12) for v in by_doy.get(a, ())]
+
     line = []
     start = cut.toordinal() // THIS_BIN
     for k in range(start, today.toordinal() // THIS_BIN + 1):
         a, b = date.fromordinal(k * THIS_BIN), date.fromordinal(k * THIS_BIN + THIS_BIN - 1)
-        vals = [v for dd, v, _ in now_all if a.isoformat() <= dd <= b.isoformat()]
+        vals = [v for _, v in now_sorted[bisect_left(now_days, a.isoformat()):bisect_right(now_days, b.isoformat())]]
         mid = a + timedelta(days=THIS_BIN // 2)
-        past = [v for dd, v in past_all if _near_doy(_doy(dd), mid.timetuple().tm_yday, 12)]
+        past = near(mid)
         line.append({"day": mid.isoformat(), "ndvi": round(median(vals), 3) if vals else None, "n": len(vals),
                      "low": round(_pct(past, 0.25), 3) if len(past) >= 4 else None,
                      "high": round(_pct(past, 0.75), 3) if len(past) >= 4 else None})
@@ -558,7 +571,7 @@ def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
     ahead = []
     for k in range(1, AHEAD_STEPS + 1):
         mid = today + timedelta(days=k * THIS_BIN)
-        past = [v for dd, v in past_all if _near_doy(_doy(dd), mid.timetuple().tm_yday, 12)]
+        past = near(mid)
         if len(past) >= 4:
             ahead.append({"day": mid.isoformat(), "low": round(_pct(past, 0.25), 3), "high": round(_pct(past, 0.75), 3)})
     out = {"id": rid, "name": r["name"], "country": r["country"], "box": r["box"], "fields": len(d.get("fields", [])),
@@ -1572,10 +1585,12 @@ def _weather_order(regions: list[dict]) -> list[dict]:
     return sorted(regions, key=lambda r: (0 if r.get("core") else 1, 0 if not _weather_file(r["id"]).exists() else 1))
 
 
-def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None = None) -> None:
+def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None = None,
+              step_aside: Callable[[], None] | None = None) -> None:
     """One round. Weather first (cheap once a region has its history, and kept within the day's Open-Meteo
     allowance), then picking sample fields and reading the due ones for at most FIELDS_MINUTES, then the
-    USDA, price-forecast and Stats NZ downloads. Whatever is left waits for the next round."""
+    USDA, price-forecast and Stats NZ downloads. Whatever is left waits for the next round. `step_aside` is
+    called before each region's fields (the timed rounds: it waits while someone uses the app, quiet.py)."""
     if not settings.get("watch_regions", True):
         return
     regions = active(settings)
@@ -1617,6 +1632,8 @@ def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None =
     # 2. sample fields, within the round's time
     stop_at = time.time() + 60 * (FIELDS_MINUTES if fields_minutes is None else fields_minutes)
     for r in regions:
+        if step_aside:
+            step_aside()
         if time.time() > stop_at:
             break
         _STATE["working"] = f"checking land use under the sample fields in {r['name']}"
@@ -1678,16 +1695,18 @@ def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None =
             growth_refresh()
 
 
-def run_now(settings: Callable[[], dict]) -> bool:
+def run_now(settings: Callable[[], dict], by_hand: bool = True) -> bool:
+    """A round on a thread of its own. A timed one (by_hand False) steps aside while someone uses the app."""
     if not _BUSY.acquire(blocking=False):
         return False
 
     def work() -> None:
         try:
-            work_once(settings())
+            work_once(settings(), step_aside=None if by_hand else (lambda: quiet.pause_if_busy(settings, "region signals")))
         finally:
             _STATE["working"] = None
             _BUSY.release()
+            fieldwatch._new_finds()
 
     threading.Thread(target=work, daemon=True, name="regionwatch").start()
     return True
@@ -1698,8 +1717,9 @@ def start(settings: Callable[[], dict], first_wait: float = 600, every: float = 
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "region signals", "night")  # waits for a quiet moment in quiet hours (quiet.py)
             try:
-                run_now(settings)
+                run_now(settings, by_hand=False)
             except Exception as exc:  # noqa: BLE001
                 log.warning("regionwatch: %s", exc)
             time.sleep(every)

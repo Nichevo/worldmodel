@@ -33,6 +33,7 @@ from pathlib import Path
 from worldmodel_contract import local
 from worldmodel_contract import projects as spec
 
+from worldmodel_api import quiet
 from worldmodel_api import zonewatch
 
 log = logging.getLogger(__name__)
@@ -902,6 +903,7 @@ def start(settings: Callable[[], dict], q: Rows, first_wait: float = 420, every:
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "projects being built", "night")  # waits for a quiet moment in quiet hours (quiet.py)
             s = settings()
             if s.get("projects_on", True) and _BUSY.acquire(blocking=False):
                 try:

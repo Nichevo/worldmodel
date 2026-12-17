@@ -579,6 +579,11 @@ SETTINGS: dict[str, object] = {
     "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
     "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
     "background_process": True,      # heavy background work (forecast scores, worked-out timetables, NZ land use) in a helper program beside the API
+    "background_wait_idle": True,    # background work (watches, scores, sweeps) waits until nobody has used the app for background_idle_minutes
+    "background_idle_minutes": 2,    # how long without a click, key or scroll in the app counts as idle
+    "quiet_hours_on": True,          # the biggest rounds (field, region, zone and project watches, worked-out timetables) run in quiet hours
+    "quiet_hours_from": 1,           # quiet hours start (hour of the day, this PC's clock)
+    "quiet_hours_to": 6,             # ... and end
     "web_dev_mode": False,           # off: start.bat serves a built (faster) web app, built by update.bat; on: the development server
     "find_data": True,               # Find data page: search Dateno's index of open datasets (needs DATENO_API_KEY); off hides the page and its links
     "data_console": False,           # off: no Data console page; on: read-only questions in SQL to the warehouse, from this PC only
@@ -647,7 +652,7 @@ RANGES = {"projects_per_month": (0, 1000), "projects_review_checks": (1, 48), "p
           "news_every_hours": (1, 720),
           "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
-          "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120),
+          "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120), "background_idle_minutes": (0, 60), "quiet_hours_from": (0, 23), "quiet_hours_to": (0, 23),
           "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 

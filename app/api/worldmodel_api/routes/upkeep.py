@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from fastapi import Body, HTTPException, Query, Request
 
 from worldmodel_contract import catalogue, local
-from worldmodel_api import busy, numbeo, relationships, userdata, wiki
+from worldmodel_api import busy, numbeo, offload, relationships, userdata, wiki
 from worldmodel_api import upkeep as upkeep_jobs
 from worldmodel_api import core
 from worldmodel_api.core import api, rows
@@ -27,13 +27,15 @@ def storage():
     import time
 
     key = (str(local.home()), json.dumps(local.load_settings(), sort_keys=True, default=str), int(time.time() // STORAGE_EVERY))
-    return _storage_kept.get(key, lambda: local.storage(max_age=STORAGE_EVERY))
+    return _storage_kept.get(key, lambda: offload.run(local.storage, max_age=STORAGE_EVERY))
 
 
 STORAGE_EVERY = 900  # seconds between counts of the data folder
 
 
-_storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[:2] == new[:2])
+# The last count is answered while a new one is made, also after a setting changed (it used to be thrown away then,
+# and 13 of 23 asks on a busy day answered "still working"). The count runs in the helper program (offload.py).
+_storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[0] == new[0])
 
 
 @api.get("/storage/expiring")
@@ -421,6 +423,24 @@ def todo_mark(key: str, change: dict = Body(...)):
     path.write_text(json.dumps(st, indent=1), encoding="utf-8")
     _forget_todo()
     return todo()
+
+
+@api.post("/activity")
+def activity():
+    """Someone is using the app (the web app says so at most every 30 seconds while there are clicks, keys or
+    scrolling): background work waits for a quiet moment (quiet.py, Settings > How the web app runs)."""
+    from worldmodel_api import quiet
+
+    quiet.note_use()
+    return {"ok": True}
+
+
+@api.get("/background")
+def background_state():
+    """Whether the app counts as idle, whether it is quiet hours, and which background work is waiting for its turn."""
+    from worldmodel_api import quiet
+
+    return quiet.state(local.load_settings())
 
 
 @api.get("/inbox")

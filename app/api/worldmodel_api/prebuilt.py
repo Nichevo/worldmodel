@@ -205,7 +205,7 @@ PAGES = [
     r"/cities/(largest|scores)", r"/land/cities", r"/crops/(levels|top|where/[^/]+|place/[^/]+)", r"/food/(leaders|podium)",
     r"/climate(/(enso|headlines|sea-ice|storms|policy))?", r"/economy/(currencies|markets)", r"/crises", r"/tourism",
     r"/energy/electricity-mix", r"/disease/(now|forecast-map)", r"/scorecard", r"/datasets", r"/alike/move",
-    r"/track-record(/compare)?", r"/religion/scan",
+    r"/track-record(/compare)?", r"/religion(/scan|/links(/(meta|grid|splits))?)?",
     r"/long(/(sizes|power/[^/]+|power/[^/]+/expansion|world|weapons|weapons/levels|weapons/forts|ruled|series|regions|events"
     r"|rulers|voyages|thenandnow|factors|cycle|arcs|stages|country/[^/]+))?",
     r"/layer-details(/country/[^/]+)?", r"/layer-details/(?P<layer>[a-z0-9_]+)(/(coverage|gaps|items))?",

@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from worldmodel_api import quiet
 from worldmodel_contract import local
 from worldmodel_contract.aerials import (ICEYE_ACQ, ICEYE_ATTRIBUTION, ICEYE_EVENT, ICEYE_LIST, ICEYE_QUICKLOOK_PIXELS, ICEYE_ROOT,
                                          MAXAR_ACQ, MAXAR_ATTRIBUTION, MAXAR_CATALOG, MAXAR_EVENT, MAXAR_MAXZOOM, MAXAR_MINZOOM,
@@ -339,6 +340,7 @@ def start(settings: Callable[[], dict], first_wait: float = 120, every: float = 
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "Maxar Open Data", "idle")  # waits for a quiet moment (quiet.py)
             try:
                 index(bool(settings().get("maxar_on", True)))
             except Exception as exc:  # noqa: BLE001
