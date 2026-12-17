@@ -57,6 +57,7 @@ SETTINGS: dict[str, object] = {
     "history_paused": False,
     "history_retention_days": 0,     # 0 keeps history forever
     "problem_banner": True,          # a banner on every page while a refresh problem is open
+    "todo_badge": "new",             # the number on the Data menu: "new" (To do items since you last opened To do), "all" or "off"
     "events_on_charts": True,        # dated events as lines and bands on line charts of up to three countries
     "profile_charts": "",            # indicator ids charted on country pages, in order ("" = the standard set)
     "profile_cards_hidden": "",      # country page cards switched off (debt, housing, cities...)
@@ -155,6 +156,7 @@ SETTINGS: dict[str, object] = {
     "history_map_rulers": True,      # ... with the rulers of the biggest states that year under the map
     "history_map_rulers_most": 6,    # ... this many states
     "history_map_places": True,      # ... with castles, forts, palaces, pā and historic places standing that year
+    "history_map_undated": False,    # ... and also the ones with no known building year (most of the NZ Heritage List), drawn faint
     "historic_places_fetch": True,   # refresh fetches castles, forts, palaces, China's protected sites, pā and the NZ Heritage List from Wikidata (monthly, about 70 MB)
     "historic_sites_fetch": True,    # refresh reads their outlines and visiting details from OpenStreetMap (Overpass, 10-degree squares, NZ first)
     "historic_min_links": 3,         # castles and palaces shown outside New Zealand: those with articles in at least this many Wikipedias
@@ -602,7 +604,7 @@ CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", 
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
            "start_page": ("briefing_after_refresh", "briefing", "map", "board"), "records_scope": ("key", "all"), "map_hexagons": ("auto", "on", "off"), "map_window": ("7d", "30d", "90d", "1y"),
-           "map_remember": ("always", "visit", "off"), "sure_marks": ("disagree", "all", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
+           "map_remember": ("always", "visit", "off"), "todo_badge": ("new", "all", "off"), "sure_marks": ("disagree", "all", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
            "schedule_often": ("weekly", "daily"), "schedule_day": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
            "schedule_time": tuple(f"{h:02d}:{m}" for h in range(24) for m in ("00", "30"))}
 # Free text settings (addresses and model names), kept to one line.

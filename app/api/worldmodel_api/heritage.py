@@ -90,7 +90,8 @@ def _map_props(p: dict, start: int | None = None) -> dict:
 
 
 def places(q: Q, west: float, south: float, east: float, north: float, zoom: float = 2, min_links: int = 3) -> dict:
-    """Historic places in a map window as GeoJSON points, the best known first."""
+    """Historic places in a map window as GeoJSON points, the best known first, and within a rank those
+    with a known building year first (so a past year's map, which shows only those, is not cut short by LIMIT)."""
     if not _has(q, "geo_features") or not q("SELECT 1 FROM geo_features WHERE layer_id = ? LIMIT 1", [PLACES]):
         return {"type": "FeatureCollection", "features": [], "loaded": False, "note": NOT_LOADED}
     max_rank = next(r for z, r in PLACE_ZOOM if zoom < z)
@@ -101,7 +102,8 @@ def places(q: Q, west: float, south: float, east: float, north: float, zoom: flo
                   AND (coalesce(TRY_CAST(json_extract(g.props, '$.links') AS INTEGER), 0) >= ?
                        OR json_extract_string(g.props, '$.nz') IS NOT NULL
                        OR json_extract_string(g.props, '$.list') IS NOT NULL)
-                ORDER BY g.rank, TRY_CAST(json_extract(g.props, '$.links') AS INTEGER) DESC NULLS LAST LIMIT {LIMIT}""",
+                ORDER BY g.rank, (json_extract(g.props, '$.built') IS NULL AND o.start IS NULL),
+                         TRY_CAST(json_extract(g.props, '$.links') AS INTEGER) DESC NULLS LAST LIMIT {LIMIT}""",
             [PLACES, *params, max_rank, min_links])
     feats = []
     for r in got:

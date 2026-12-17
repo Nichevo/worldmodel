@@ -394,6 +394,7 @@ export type Settings = {
   history_paused: boolean;
   history_retention_days: number;
   problem_banner: boolean;
+  todo_badge: "new" | "all" | "off"; // the number on the Data menu: new To do items since you last looked, all of them, or none
   events_on_charts: boolean;
   show_estimates: boolean; // our estimates where a source has none (lib/estimates.ts); off: sourced values only
   projections_on_charts: boolean; // projected years (dashed) on charts
@@ -817,6 +818,7 @@ export type Settings = {
   history_map_rulers: boolean; // rulers of the biggest states under the map
   history_map_rulers_most: number;
   history_map_places: boolean; // World-in-year maps show castles, forts, palaces, pā and historic places standing that year
+  history_map_undated: boolean; // ... and also those with no known building year, drawn faint (off: left out of past years)
   historic_places_fetch: boolean; // refresh fetches castles, forts, palaces, pā and the NZ Heritage List (Wikidata, monthly)
   historic_sites_fetch: boolean; // refresh reads their outlines and visiting details from OpenStreetMap (Overpass)
   historic_min_links: number; // castles and palaces outside NZ shown: those with articles in this many Wikipedias
@@ -2494,6 +2496,7 @@ export const api = {
   keys: () => get<ApiKey[]>("/keys"),
   setKey: (env: string, value: string) => send<{ env: string; set: boolean; file: string }>("PUT", `/keys/${env}`, { value }),
   todo: () => get<TodoList>("/todo"),
+  todoKeys: () => get<{ keys: string[] | null; working?: boolean }>("/todo/keys"),
   findStatus: () => get<FindStatus>("/find/status"),
   findSearch: (q: string, country: string | null, filters: string[], offset = 0, sort: "relevance" | "quality" = "relevance") => {
     const qs = new URLSearchParams({ q, offset: String(offset), sort });

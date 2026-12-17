@@ -234,6 +234,17 @@ export default function SettingsPage() {
         <Toggle k="problem_banner" label="Banner when a new refresh problem comes up"
           hint="Names a new failed check or download at the top of every page until you hide it or open Data status; after that it stays only in the Problems list there, and shows again only if it is fixed and later comes back. Off: no banner at all."
           on={s.problem_banner} set={(v) => save({ problem_banner: v })} />
+        <Field k="todo_badge" label="Number on the Data menu" hint={{
+          new: "Counts only To do items that came up since you last opened the To do page; opening it clears the number. The To do page still lists everything.",
+          all: "Counts everything on the To do list, on every page, until each item is dealt with, marked done or snoozed.",
+          off: "No number on the Data menu. Breaks: nothing tells you a new item needs you until you open To do.",
+        }[s.todo_badge ?? "new"]}>
+          <div className="seg" role="group" aria-label="Number on the Data menu">
+            {([["new", "New since I looked"], ["all", "Everything"], ["off", "Off"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.todo_badge ?? "new") === v ? "on" : ""} aria-pressed={(s.todo_badge ?? "new") === v} onClick={() => save({ todo_badge: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
       </Sec>
 
       <LookingAfter s={s} save={save} />
@@ -376,8 +387,10 @@ export default function SettingsPage() {
           on={s.history_map_rulers} set={(v) => save({ history_map_rulers: v })} />
         <NumberField k="history_map_rulers_most" label="Rulers strip: states" unit="states" value={s.history_map_rulers_most} min={1} max={30} step={1}
           note="The biggest states that year with a known ruler." save={(v) => save({ history_map_rulers_most: v })} />
-        <Toggle k="history_map_places" label="World in year maps: castles, forts, palaces, pā and historic places standing that year" hint="Coloured by kind, grey once a ruin, gone once demolished; places with no known building year show only on today's map (Map > Layers > Castles). Off: no castles on World in year maps; the Castles layer still works."
+        <Toggle k="history_map_places" label="World in year maps: castles, forts, palaces, pā and historic places standing that year" hint="Coloured by kind, grey once a ruin, gone once demolished; places with no known building year show only on today's map unless the next switch is on. Off: no castles on World in year maps; the Castles layer still works."
           on={s.history_map_places} set={(v) => save({ history_map_places: v })} />
+        <Toggle k="history_map_undated" label="... also places with no known building year, drawn faint" hint="Most of the New Zealand Heritage List and many other places have no known building year, so a past year's map cannot tell whether they stood then. Off (the default): they are left out of past years and the History here card counts them apart; they always show on today's map. Also in Map > Layers > History mode."
+          on={!!s.history_map_undated} set={(v) => save({ history_map_undated: v })} />
         <Toggle k="historic_places_fetch" label="Castles, forts, palaces, pā, the NZ Heritage List and China's protected sites (Wikidata)" hint="Seven Wikidata queries a month, one after another, about 70 MB in all (about 21,000 castles, forts, palaces and cathedrals in 3+ Wikipedias, every place on the New Zealand Heritage List and about 7,000 temples, tombs, ancient sites and other places on China's national and provincial lists), plus 13 Chinese Wikipedia pages for the eras China's places are listed under. Off: the Castles layer and World in year keep the last ones."
           on={s.historic_places_fetch} set={(v) => save({ historic_places_fetch: v })} />
         <Toggle k="historic_sites_fetch" label="Their outlines and visiting details (OpenStreetMap)" hint="Read through Overpass like the power plant grounds: 10-degree squares, ten seconds apart, at most 20 minutes a refresh, New Zealand first, until the world is read; then each square once a year. It stops at the first refusal and carries on next time. Off: no new outlines or opening hours; a clicked place may still read its own outline from OpenStreetMap."

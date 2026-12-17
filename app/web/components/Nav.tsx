@@ -175,6 +175,16 @@ function FavouriteStar({ path }: { path: string }) {
 // Pages that only change things, left out of the menus for view-only visitors.
 const CHANGES = new Set(["/settings", "/console", "/api-access", "/todo", "/web-sources", "/selfcheck"]);
 
+const SEEN_TODO = "worldmodel-todo-seen";
+
+function readSeenTodo(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_TODO) || "[]") as string[]); } catch { return new Set(); }
+}
+
+function writeSeenTodo(keys: string[]): void {
+  try { localStorage.setItem(SEEN_TODO, JSON.stringify(keys)); } catch { /* private window: the badge just shows again */ }
+}
+
 export default function Nav() {
   const path = usePathname();
   const router = useRouter();
@@ -193,15 +203,24 @@ export default function Nav() {
     return () => clearTimeout(t);
   }, [path]);
   useEffect(() => { if (open === "Mine") { setRecent(readRecent()); setSearch(window.location.search); } }, [open]);
-  // How many things on the To do list need you, shown on the Data menu: asked again on a page change
-  // at most once a minute (the list reads folders and the refresh log), and always on the To do page.
+  // The number on the Data menu (Settings > todo_badge): by default only To do items that came up since you
+  // last opened the To do page, so a long-standing list does not sit there on every page. The keys come from a
+  // kept list (never makes a page wait), asked again on a page change at most once a minute, and always on To do,
+  // which also marks every item there as seen.
   const [todo, setTodo] = useState(0);
   const todoAt = useRef(0);
+  const badge = s.todo_badge ?? "new";
   useEffect(() => {
+    if (badge === "off") { setTodo(0); return; }
     if (path !== "/todo" && Date.now() - todoAt.current < 60_000) return;
     todoAt.current = Date.now();
-    api.todo().then((d) => setTodo(d.count)).catch(() => {});
-  }, [path]);
+    api.todoKeys().then((d) => {
+      if (!d.keys) return;
+      if (path === "/todo") writeSeenTodo(d.keys);
+      const seen = readSeenTodo();
+      setTodo(badge === "all" ? d.keys.length : d.keys.filter((k) => !seen.has(k)).length);
+    }).catch(() => {});
+  }, [path, badge]);
   // New satellite finds this week that pass your quiet rules, as a small number on Spotting (asked once a session).
   const [finds, setFinds] = useState(0);
   useEffect(() => { if ((s.worth_a_look_count ?? 5) > 0) weekCount().then((d) => setFinds(d.count)).catch(() => {}); else setFinds(0); }, [s.worth_a_look_count]);
@@ -238,7 +257,7 @@ export default function Nav() {
           <div key={g.label} className={`nav-group${open === g.label ? " open" : ""}`}>
             <button className={`nav-group-btn${here ? " active" : ""}`} aria-expanded={open === g.label} title={g.hint}
               onClick={() => setOpen(open === g.label ? null : g.label)}>
-              {g.label}{g.label === "Data" && todo > 0 && <span className="badge" title={`${todo} things on the To do list`}>{todo}</span>}
+              {g.label}{g.label === "Data" && todo > 0 && <span className="badge" title={badge === "all" ? `${todo} things on the To do list` : `${todo} new on the To do list since you last opened it`}>{todo}</span>}
               {g.label === "Data" && problem && (
                 <span className="nav-alert" role="status"
                   title={`New refresh problem: ${problem.title}${problem.more ? ` and ${problem.more} more` : ""}. The app keeps the last good data; Data status lists them.`}

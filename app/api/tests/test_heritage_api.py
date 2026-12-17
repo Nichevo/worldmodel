@@ -78,6 +78,34 @@ def test_places_by_zoom_and_fame(client):
     assert [f["properties"]["name"] for f in otatara] == ["Ōtātara Pā"] and otatara[0]["properties"]["kind"] == "pa"
 
 
+def test_dated_places_kept_first_when_capped(monkeypatch):
+    # A past year's map shows only places with a known building year, so with more in view than LIMIT
+    # those must not be the ones cut: within a rank, dated (Wikidata or OpenStreetMap year) come first.
+    con = duckdb.connect()
+    con.execute("CREATE TABLE geo_features (layer_id TEXT, feature_id TEXT, name TEXT, rank INTEGER, props TEXT, geojson TEXT, "
+                "west DOUBLE, south DOUBLE, east DOUBLE, north DOUBLE)")
+    places = [("Q1", {"kind": "building", "state": "standing", "links": 50, "nz": "1"}),  # famous but no year anywhere
+              ("Q2", {"kind": "fort", "state": "standing", "links": 3, "built": 1840}),
+              ("Q3", {"kind": "pa", "state": "standing", "links": 3, "nz": "3"})]  # year only from OpenStreetMap
+    for fid, p in places:
+        con.execute("INSERT INTO geo_features VALUES ('historic_places', ?, ?, 3, ?, ?, 174, -41, 174, -41)",
+                    [fid, fid, json.dumps(p), json.dumps(PT(174, -41))])
+    con.execute("INSERT INTO geo_features VALUES ('historic_outlines', 'w3', 'Q3', 2, ?, ?, 174, -41, 174, -41)",
+                [json.dumps({"wd": "Q3", "start": 1820}), json.dumps(PT(174, -41))])
+
+    def q(sql, params=None):
+        cur = con.execute(sql, params or [])
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    monkeypatch.setattr(heritage, "LIMIT", 2)
+    got = heritage.places(q, 170, -45, 178, -38, zoom=6, min_links=3)
+    assert {f["properties"]["id"] for f in got["features"]} == {"Q2", "Q3"}
+    monkeypatch.setattr(heritage, "LIMIT", 5)
+    got = heritage.places(q, 170, -45, 178, -38, zoom=6, min_links=3)
+    assert [f["properties"]["id"] for f in got["features"]][-1] == "Q1"  # the undated still come, last
+
+
 def test_outlines(client):
     assert client.get("/api/v1/geo/historic_outlines", params={"zoom": 8}).json()["features"] == []  # not until zoomed in
     got = client.get("/api/v1/geo/historic_outlines", params={"west": 170, "south": -46, "east": 171, "north": -45, "zoom": 14}).json()

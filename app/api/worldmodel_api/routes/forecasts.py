@@ -772,6 +772,17 @@ def calls_health():
     return C.health(got["calls"], got["grades"], fs.kept(), fs.held(), fs.SCORES.state(), s)
 
 
+# Before /calls/{call_id}, which would otherwise catch /calls/you-vs.
+@api.get("/calls/you-vs")
+def calls_you_vs():
+    """Your own calls (made with Make a call on a chart, or typed in the log) against the app's, the experts' and the
+    AI's on the same question: who came closer, once the figure is out."""
+    from worldmodel_api import calls as C
+
+    got, _keys, _s = _calls()
+    return C.you_vs(got["calls"])
+
+
 @api.get("/calls/{call_id}")
 def calls_one(call_id: str = Path(..., pattern=r"^[mpcet][0-9a-f]{6,20}$")):
     """One call with its grade, reasons, outcome and note."""
@@ -936,13 +947,3 @@ def ai_forecast_pastcasts():
     from worldmodel_api import ai_forecast as AF
 
     return {"runs": AF.pastcasts()}
-
-
-@api.get("/calls/you-vs")
-def calls_you_vs():
-    """Your own calls (made with Make a call on a chart, or typed in the log) against the app's, the experts' and the
-    AI's on the same question: who came closer, once the figure is out."""
-    from worldmodel_api import calls as C
-
-    got, _keys, _s = _calls()
-    return C.you_vs(got["calls"])
