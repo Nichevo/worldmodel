@@ -48,6 +48,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from worldmodel_contract import local
 
+from worldmodel_api import quiet
 from worldmodel_api import flightlists
 
 log = logging.getLogger(__name__)
@@ -366,6 +367,7 @@ class Learner:
         def run():
             time.sleep(240)
             while True:
+                quiet.wait_turn(settings_fn, "worked-out timetables", "night")  # waits for a quiet moment in quiet hours (quiet.py)
                 s = settings_fn() or {}
                 try:
                     if s.get("inferred_schedules", True) and s.get("routes_flown", True):

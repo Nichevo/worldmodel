@@ -70,6 +70,7 @@ from worldmodel_contract import disease as D
 from worldmodel_contract import forecast as statforecast
 from worldmodel_contract import local
 
+from worldmodel_api import quiet
 from worldmodel_api import disease_forecast as DF
 from worldmodel_api import event_models as EM
 from worldmodel_api import forecast_checks as FC
@@ -1101,6 +1102,7 @@ def start(q: Q, build_id: Callable[[], str], version: Callable[[], str], setting
     def loop() -> None:
         time.sleep(90)
         while True:
+            quiet.wait_turn(settings, "forecast scores", "idle")  # waits for a quiet moment (quiet.py)
             try:
                 SCORES.kick()
             except Exception as exc:  # noqa: BLE001 - no warehouse yet, say

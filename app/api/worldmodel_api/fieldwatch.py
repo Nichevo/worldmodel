@@ -25,6 +25,7 @@ from pathlib import Path
 from statistics import median
 from typing import Callable
 
+from worldmodel_api import quiet
 from worldmodel_contract import local
 
 log = logging.getLogger(__name__)
@@ -266,8 +267,26 @@ def _doy(day: str) -> int:  # kept: the watches' look asked it over a million ti
 
 def usual(past: list[tuple[str, float]], day: str, window: int = 12) -> float | None:
     """The median greenness of the past years' readings within `window` days of the same time of year."""
-    d = _doy(day)
-    near = [v for p, v in past if min(abs(_doy(p) - d), 365 - abs(_doy(p) - d)) <= window]
+    return _usual_in(_by_doy(past), day, window)
+
+
+@lru_cache(maxsize=1024)
+def _near_days(b: int, window: int) -> tuple[int, ...]:
+    """Every day of the year (1-366) within `window` days of day b, the year wrapping round (as usual() counts)."""
+    return tuple(a for a in range(1, 367) if min(abs(a - b), 365 - abs(a - b)) <= window)
+
+
+def _by_doy(past: list[tuple[str, float]]) -> dict[int, list[float]]:
+    out: dict[int, list[float]] = {}
+    for p, v in past:
+        out.setdefault(_doy(p), []).append(v)
+    return out
+
+
+def _usual_in(by_doy: dict[int, list[float]], day: str, window: int = 12) -> float | None:
+    # Readings sorted by day of the year once per field: scanning every past reading for every day of this year
+    # was most of the watches' work (a few thousand days x a few thousand readings, per field, per look).
+    near = [v for a in _near_days(_doy(day), window) for v in by_doy.get(a, ())]
     return median(near) if len(near) >= 2 else None
 
 
@@ -279,7 +298,8 @@ def flags(rows: list[dict], today: date | None = None) -> dict:
     now = [(r["day"], r["ndvi"]) for r in ok if r["day"] >= cut]
     past = [(r["day"], r["ndvi"]) for r in ok if r["day"] < cut]
     cloudy = sum(1 for r in rows if r["day"] >= cut and r.get("ndvi") is None)
-    line = [{"day": d, "ndvi": v, "usual": (round(u, 3) if (u := usual(past, d)) is not None else None)} for d, v in now]
+    by_doy = _by_doy(past)
+    line = [{"day": d, "ndvi": v, "usual": (round(u, 3) if (u := _usual_in(by_doy, d)) is not None else None)} for d, v in now]
     years_past = len({d[:4] for d, _ in past})
     out: list[dict] = []
     recent = [p for p in line if p["day"] >= (today - timedelta(days=60)).isoformat()]
@@ -337,6 +357,16 @@ def due(f: dict, now: datetime | None = None, every_days: float = CHECK_DAYS) ->
     return now - datetime.fromisoformat(c) >= timedelta(days=every_days)
 
 
+def _new_finds() -> None:
+    """After a round: the watches' look (worthwatch) is worked out again at the next ask."""
+    try:
+        from worldmodel_api import worthwatch
+
+        worthwatch.forget()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def check_due(force_id: str | None = None, every_days: float = CHECK_DAYS) -> bool:
     """Starts reading the fields that are due (or one field now) in the background. False if already busy."""
     if not _BUSY.acquire(blocking=False):
@@ -346,6 +376,8 @@ def check_due(force_id: str | None = None, every_days: float = CHECK_DAYS) -> bo
     def work() -> None:
         try:
             for f in todo:
+                if not force_id:  # a timed round steps aside while someone uses the app (quiet.py); "Check now" does not
+                    quiet.pause_if_busy(local.load_settings, "field watch")
                 _STATE["working"] = f["name"]
                 try:
                     check_field(f)
@@ -357,6 +389,7 @@ def check_due(force_id: str | None = None, every_days: float = CHECK_DAYS) -> bo
         finally:
             _STATE["working"] = None
             _BUSY.release()
+            _new_finds()
 
     if not todo:
         _BUSY.release()
@@ -370,6 +403,7 @@ def start(settings: Callable[[], dict], first_wait: float = 300, every: float = 
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "field watch", "night")  # waits for a quiet moment in quiet hours (quiet.py)
             try:
                 s = settings()
                 if s.get("watch_fields", True) and fields():

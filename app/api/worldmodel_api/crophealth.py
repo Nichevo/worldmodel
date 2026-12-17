@@ -27,6 +27,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from worldmodel_api import quiet
 from worldmodel_contract import local
 
 log = logging.getLogger(__name__)
@@ -277,6 +278,7 @@ def start(settings: Callable[[], dict], first_wait: float = 1500, every: float =
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "crop health", "idle")  # waits for a quiet moment (quiet.py)
             if settings().get("watch_crop_health", True) and _BUSY.acquire(blocking=False):
                 try:
                     for sid, iso in due():

@@ -27,6 +27,7 @@ from pathlib import Path
 
 from worldmodel_contract import local
 
+from worldmodel_api import quiet
 from worldmodel_api import darkships
 
 log = logging.getLogger(__name__)
@@ -347,6 +348,7 @@ def start(settings: Callable[[], dict], first_wait: float = 1200, every: float =
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "ships meeting at sea", "idle")  # waits for a quiet moment (quiet.py)
             s = settings()
             if s.get("watch_meetings", True) and darkships.token() and _BUSY.acquire(blocking=False):
                 try:

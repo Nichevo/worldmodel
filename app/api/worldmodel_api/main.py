@@ -210,6 +210,10 @@ app = FastAPI(title="Worldmodel API", version=__version__, lifespan=lifespan, do
               description="The worldmodel app's API. **Public API** (/api/public/v1) is the stable part for scripts, "
                           "the Python client and AI assistants: switch it on in Settings > API access. The rest (/api/v1) "
                           "serves the app's own pages and may change.")
+# Posts that change nothing kept: "someone is using the app" (every 30 s while they are) and the page timings.
+NOT_WRITES = ("/api/v1/activity", "/api/v1/speed/report")
+
+
 class _AfterWrite:
     """Lists kept for a few seconds (core.AFTER_WRITE: the To do list) are worked out afresh after any
     change made through the API (a mark, a wish, a setting, a job started)."""
@@ -218,7 +222,8 @@ class _AfterWrite:
         self.inner = inner
 
     async def __call__(self, scope, receive, send):
-        write = scope["type"] == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS")
+        write = (scope["type"] == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS")
+                 and not scope.get("path", "").startswith(NOT_WRITES))
         try:
             await self.inner(scope, receive, send)
         finally:
@@ -232,7 +237,8 @@ app.add_middleware(_AfterWrite)
 VIEW_ONLY_READS = ("/api/v1/ratios", "/api/v1/forecast/values", "/api/v1/query/parse", "/api/v1/query/run",
                    "/api/v1/query/csv", "/api/v1/query/areas", "/api/v1/long/shapes", "/api/v1/spot/summary",
                    "/api/v1/space/orbit/approaches", "/api/v1/basemap/estimate", "/api/v1/spot/scans/estimate",
-                   "/api/v1/tiles/check", "/api/v1/ai/search", "/api/v1/ai/ask", "/api/v1/my-tables/preview")
+                   "/api/v1/tiles/check", "/api/v1/ai/search", "/api/v1/ai/ask", "/api/v1/my-tables/preview",
+                   "/api/v1/activity")
 # Pages others never see when view-only is on, even to read.
 VIEW_ONLY_HIDDEN = ("/api/v1/keys", "/api/v1/console", "/api/v1/api-access", "/api/v1/problem-report")
 

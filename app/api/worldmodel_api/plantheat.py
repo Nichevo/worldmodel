@@ -34,6 +34,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from worldmodel_api import quiet
 from worldmodel_contract import local
 
 log = logging.getLogger(__name__)
@@ -242,6 +243,7 @@ def start(settings: Callable[[], dict], q: Rows, first_wait: float = 900, every:
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "plant heat", "idle")  # waits for a quiet moment (quiet.py)
             if settings().get("watch_plant_heat", True) and _BUSY.acquire(blocking=False):
                 try:
                     read_today(q)

@@ -35,6 +35,7 @@ _progress_file: str | None = None  # in the helper: where the running job report
 _failed_at = 0.0  # when the helper last could not start or stopped: work inside the API for a while
 RETRY_AFTER = 3600
 ENABLED = True  # tests switch it off; the setting background_process does it in the app
+WORKERS = 2
 
 
 def _on() -> bool:
@@ -53,7 +54,8 @@ def _get_pool() -> cf.ProcessPoolExecutor:
     with _pool_lock:
         if _pool is None:
             # spawn everywhere (Windows has nothing else): a fresh Python, no copy of the API's threads
-            _pool = cf.ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+            # two workers: a long job (the watches' look, forecast scores) does not hold a short one (the folder count) up
+            _pool = cf.ProcessPoolExecutor(max_workers=WORKERS, mp_context=multiprocessing.get_context("spawn"))
         return _pool
 
 

@@ -759,6 +759,11 @@ export type Settings = {
   speed_slow_layer_s: number;
   speed_keep_days: number;
   background_process: boolean; // heavy background work in a helper program beside the API
+  background_wait_idle: boolean; // background work waits until the app has not been used for background_idle_minutes
+  background_idle_minutes: number;
+  quiet_hours_on: boolean; // the biggest rounds run in quiet hours (quiet_hours_from to quiet_hours_to, this PC's clock)
+  quiet_hours_from: number;
+  quiet_hours_to: number;
   web_dev_mode: boolean; // start.bat runs the development server instead of the built app
   find_data: boolean; // the Find data page and its links (Dateno search, needs DATENO_API_KEY)
   data_console: boolean; // read-only SQL questions to the warehouse, from this PC only

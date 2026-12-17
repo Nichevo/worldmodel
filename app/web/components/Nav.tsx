@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { useDensity } from "@/lib/density";
 import { freshProblems } from "@/components/Problems";
 import { saveSettings, useSettings, useViewOnly } from "@/lib/settings";
+import { useActivity } from "@/lib/activity";
 import { weekCount } from "@/lib/watches";
 
 // The menu in five groups. Each group opens a short list (Explore opens as a panel in columns);
@@ -186,6 +187,7 @@ function writeSeenTodo(keys: string[]): void {
 }
 
 export default function Nav() {
+  useActivity(); // background work waits while you use the app (quiet.py)
   const path = usePathname();
   const router = useRouter();
   const s = useSettings();

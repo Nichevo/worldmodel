@@ -48,6 +48,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from worldmodel_api import quiet
 from worldmodel_contract import local
 from worldmodel_contract.geo import km as km_between
 
@@ -1142,6 +1143,8 @@ def run_due(force: list[str] | None = None, rows=None, settings: dict | None = N
         todo = [z for z in zones(s) if (z["id"] in force if force else is_due(z))]
         _STATE["queue"] = [z["id"] for z in todo]
         for z in todo:
+            if not force:  # a timed round steps aside while someone uses the app (quiet.py); "Check now" does not
+                quiet.pause_if_busy(local.load_settings, "my zones")
             st0 = state(z)
             busy_since = st0.get("checking")
             if busy_since and datetime.now(UTC) - datetime.fromisoformat(busy_since) < timedelta(minutes=30):
@@ -1199,6 +1202,7 @@ def start(settings: Callable[[], dict], rows=None, first_wait: float = 240, ever
     def loop() -> None:
         time.sleep(first_wait)
         while True:
+            quiet.wait_turn(settings, "my zones", "night")  # waits for a quiet moment in quiet hours (quiet.py)
             try:
                 if settings().get("zones_on", True):
                     run_due(rows=rows)
