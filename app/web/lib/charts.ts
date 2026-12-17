@@ -12,6 +12,23 @@ import { EST_DOTS, estimatePattern, estimateRuns, EST_TAG } from "@/lib/estimate
 
 export type Named = { id: string; name: string };
 
+// Long year charts (1950-2100 and the like) get a zoom slider under the x axis, so a stretch can be looked at
+// closely; drag its ends, or reset it by dragging them back. Shorter charts are left as they are.
+export const SLIDER_YEARS = 40;
+
+export function withYearSlider(o: EChartsOption, years: [number, number] | null): EChartsOption {
+  if (!years || years[1] - years[0] < SLIDER_YEARS) return o;
+  return {
+    ...o,
+    grid: { ...(o.grid as object), bottom: 40 },
+    dataZoom: [
+      { type: "slider" as const, xAxisIndex: 0, filterMode: "none" as const, height: 18, bottom: 6, brushSelect: false,
+        labelFormatter: (v: number) => String(Math.round(v)), borderColor: cssVar("--border"), textStyle: { color: cssVar("--muted") } },
+      { type: "inside" as const, xAxisIndex: 0, filterMode: "none" as const, zoomOnMouseWheel: "shift" as const, moveOnMouseWheel: false },
+    ],
+  };
+}
+
 export function chrome(): EChartsOption {
   const ink2 = cssVar("--ink-2");
   const muted = cssVar("--muted");

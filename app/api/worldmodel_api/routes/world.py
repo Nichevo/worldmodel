@@ -1359,18 +1359,6 @@ def live_satellites(west: float, south: float, east: float, north: float, groups
     return satellites.SATS.now(want, west, south, east, north)
 
 
-@api.get("/space/passes")
-def space_passes(lat: float = Query(-36.85, ge=-90, le=90), lon: float = Query(174.76, ge=-180, le=180),
-                 days: float = Query(3, gt=0, le=10), min_elevation: float = Query(10, ge=0, le=80)):
-    """Passes of the ISS and Tiangong over a place in the next days (Auckland by default): rise and set
-    times (UTC), directions, highest point, and whether it can be seen (sunlit in a dark sky)."""
-    from worldmodel_api import satellites
-
-    if not local.load_settings().get("satellites_on", True):
-        return {"passes": [], "error": "Satellites are switched off in Settings > Map."}
-    return satellites.SATS.passes(lon, lat, days=days, min_el=min_elevation)
-
-
 @api.get("/advisories")
 def advisories_all():
     """Every country's travel advisory level from New Zealand, Australia, the UK and the US on one

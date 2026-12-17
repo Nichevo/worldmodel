@@ -93,3 +93,23 @@ def test_todo_is_kept_until_a_change(client, monkeypatch):
     client.put("/api/v1/settings", json={"sources_off": "emdat"})
     assert not any(i["source_id"] == "emdat" for i in client.get("/api/v1/todo").json()["items"])
     assert len(made) == 2
+
+
+def test_todo_keys_for_the_menu_badge(client):
+    """The menu's badge reads only keys, from a list kept off the request; a snoozed item drops out of them."""
+    import time
+
+    from worldmodel_api.routes import upkeep as routes_upkeep
+
+    routes_upkeep._forget_todo()
+    got = client.get("/api/v1/todo/keys").json()
+    for _ in range(50):  # the first list is worked out on a background thread
+        if got["keys"] is not None:
+            break
+        time.sleep(0.1)
+        got = client.get("/api/v1/todo/keys").json()
+    full = client.get("/api/v1/todo").json()
+    assert sorted(got["keys"]) == sorted(i["key"] for i in full["items"] if i["kind"] not in ("wish", "warning"))
+    key = got["keys"][0]
+    client.put(f"/api/v1/todo/{key}", json={"action": "snooze", "days": 7})
+    assert key not in client.get("/api/v1/todo/keys").json()["keys"]

@@ -394,6 +394,7 @@ export type Settings = {
   history_paused: boolean;
   history_retention_days: number;
   problem_banner: boolean;
+  todo_badge: "new" | "all" | "off"; // the number on the Data menu: new To do items since you last looked, all of them, or none
   events_on_charts: boolean;
   show_estimates: boolean; // our estimates where a source has none (lib/estimates.ts); off: sourced values only
   projections_on_charts: boolean; // projected years (dashed) on charts
@@ -2492,6 +2493,7 @@ export const api = {
   keys: () => get<ApiKey[]>("/keys"),
   setKey: (env: string, value: string) => send<{ env: string; set: boolean; file: string }>("PUT", `/keys/${env}`, { value }),
   todo: () => get<TodoList>("/todo"),
+  todoKeys: () => get<{ keys: string[] | null; working?: boolean }>("/todo/keys"),
   findStatus: () => get<FindStatus>("/find/status"),
   findSearch: (q: string, country: string | null, filters: string[], offset = 0, sort: "relevance" | "quality" = "relevance") => {
     const qs = new URLSearchParams({ q, offset: String(offset), sort });

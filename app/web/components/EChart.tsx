@@ -100,7 +100,7 @@ function ChartMenu({ chart, label, close, pin }: { chart: React.RefObject<echart
     <div className="echart-menu" role="menu" onMouseLeave={close}>
       <button role="menuitem" onClick={run(() => {
         const c = chart.current;
-        if (c) saveUrl(c.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: ink() }), `${name}.png`);
+        if (c) saveUrl(c.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: ink(), excludeComponents: ["dataZoom"] }), `${name}.png`);
       })}>Save as a picture (PNG)</button>
       <button role="menuitem" onClick={run(() => {
         const c = chart.current;

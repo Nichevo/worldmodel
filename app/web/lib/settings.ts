@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   history_paused: false,
   history_retention_days: 0,
   problem_banner: true,
+  todo_badge: "new",
   events_on_charts: true,
   show_estimates: true,
   projections_on_charts: true,

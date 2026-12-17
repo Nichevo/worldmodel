@@ -338,8 +338,12 @@ def _todo_cached() -> list[dict]:
         return [dict(i) for i in _TODO["items"]]
 
 
+_TODO_GEN = [0]  # moves on after any change, so the menu's kept count (todo_keys) is worked out again
+
+
 def _forget_todo() -> None:
     _TODO["items"] = None
+    _TODO_GEN[0] += 1
 
 
 core.AFTER_WRITE.append(_forget_todo)
@@ -365,6 +369,33 @@ def todo():
     # Datasets kept from Find data wait on a source being written, not on you, and warnings stop nothing:
     # listed, not counted on the menu.
     return {"items": shown, "count": sum(1 for i in shown if i["kind"] not in ("wish", "warning")), "hidden": hidden}
+
+
+_todo_badge = busy.Kept("the To do list", wait=2.0, stale_ok=lambda old, new: old is not None and old[0] == new[0])
+TODO_BADGE_EVERY = 300  # seconds: how old the menu's count may be (the To do page itself always reads the list afresh)
+
+
+@api.get("/todo/keys")
+def todo_keys():
+    """The keys of the To do items counted on the menu, for its badge. Never makes a page wait: the list is worked
+    out on a background thread at most every few minutes (and after any change), and meanwhile the last one is
+    answered; keys is null only before the first list is ready."""
+    import time as _t
+
+    key = (str(local.home()), _TODO_GEN[0], int(_t.time() // TODO_BADGE_EVERY))
+    try:
+        items = _todo_badge.get(key, _todo_cached)
+    except busy.StillWorking:
+        return {"keys": None, "working": True}
+    st = _todo_state()
+    today = date.today().isoformat()
+    keys = []
+    for it in items:
+        mark = st.get(it["key"]) or {}
+        if mark.get("done") == _sig(it) or (mark.get("snooze_until") or "") > today or it["kind"] in ("wish", "warning"):
+            continue
+        keys.append(it["key"])
+    return {"keys": keys}
 
 
 @api.put("/todo/{key:path}")

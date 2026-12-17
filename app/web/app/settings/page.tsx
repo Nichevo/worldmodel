@@ -234,6 +234,17 @@ export default function SettingsPage() {
         <Toggle k="problem_banner" label="Banner when a new refresh problem comes up"
           hint="Names a new failed check or download at the top of every page until you hide it or open Data status; after that it stays only in the Problems list there, and shows again only if it is fixed and later comes back. Off: no banner at all."
           on={s.problem_banner} set={(v) => save({ problem_banner: v })} />
+        <Field k="todo_badge" label="Number on the Data menu" hint={{
+          new: "Counts only To do items that came up since you last opened the To do page; opening it clears the number. The To do page still lists everything.",
+          all: "Counts everything on the To do list, on every page, until each item is dealt with, marked done or snoozed.",
+          off: "No number on the Data menu. Breaks: nothing tells you a new item needs you until you open To do.",
+        }[s.todo_badge ?? "new"]}>
+          <div className="seg" role="group" aria-label="Number on the Data menu">
+            {([["new", "New since I looked"], ["all", "Everything"], ["off", "Off"]] as const).map(([v, t]) => (
+              <button key={v} className={(s.todo_badge ?? "new") === v ? "on" : ""} aria-pressed={(s.todo_badge ?? "new") === v} onClick={() => save({ todo_badge: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
       </Sec>
 
       <LookingAfter s={s} save={save} />
