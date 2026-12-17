@@ -146,7 +146,10 @@ export type RegionWeather = { to: string; rain_mm: number; normal_mm: number | n
 export type RegionSignal = { id: string; name: string; country: string; box: number[]; fields: number; fields_read: number; line: RegionPoint[];
   note: string | null; verdict: "browner" | "greener" | "usual" | "off_season" | null; label: string | null; confidence: Confidence | null;
   diff: number | null; below: number; above: number; pictures: number; weather: RegionWeather | null;
-  check: "agrees" | "differs" | "unclear" | null; check_words: string | null; group?: string; grows?: string; irrigated?: boolean };
+  check: "agrees" | "differs" | "unclear" | null; check_words: string | null; group?: string; grows?: string; irrigated?: boolean;
+  country_name?: string; crops?: { id: string; name: string }[]; pct?: RegionPct; usual?: number };
+// Beside each chart: greenness against usual (%), share of sample fields well below / above usual, rain in the last 60 days against normal.
+export type RegionPct = { vs_usual: number | null; below: number | null; above: number | null; rain: number | null };
 export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;
   latest: { day: string; ndvi: number; usual: number | null } | null; clear: number };
 export type SummaryPoint = { day: string; diff: number; n: number; below: number };

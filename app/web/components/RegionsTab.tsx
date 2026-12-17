@@ -1,6 +1,6 @@
 "use client";
 
-// Satellite > Farming regions and checks: a dozen sample fields per farming region (NZ's eight and the
+// Satellite > Farming regions and checks: sample fields in each farming region (NZ's ten and the
 // world's big grain, oilseed, rice and pasture regions) rolled into one line against the usual range,
 // each checked against rain and soil moisture; built-up land in NZ growth areas against homes
 // consented; and how loud each watch is, from your checks. Opens with a plain "What this shows" key.
@@ -17,7 +17,7 @@ import { useSettings } from "@/lib/settings";
 import { api, type PriceSeries } from "@/lib/api";
 import {
   CONF_LABEL, confClass, type CropOutlook, dropSample, LEVEL_LABEL, officialCheck, type OfficialRow, priceOutlook, type PriceOutlook, regionDetail, regionList,
-  type RegionSignal, type RegionSummary, runRegions,
+  type RegionPct, type RegionSignal, type RegionSummary, runRegions,
   setWatchRule, watchRules, type WatchRule,
 } from "@/lib/watches";
 
@@ -29,6 +29,7 @@ const CHECK_CLASS: Record<string, string> = { agrees: "check-agrees", differs: "
 const UNDER: { id: string; label: string }[] = [{ id: "plain", label: "Plain map" }, { id: "photo", label: "Satellite photo" }, { id: "s2", label: "Satellite 10 m" }];
 const UNDER_KEY = "worldmodel-sat-under";
 const SAMPLE_LINE = "#ffd43b";
+const TILES = { gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" };
 const GROUPS = ["New Zealand", "Australia", "North America", "Latin America", "Europe and the Black Sea", "Asia", "Africa"];
 
 function Swatch({ colour, band }: { colour: string; band?: boolean }) {
@@ -45,7 +46,15 @@ const CROP_VIEWS: [CropView, string, string][] = [
   ["animals", "Main farm animal", "Each square coloured by the farm animal with most livestock units"],
   ["off", "Plain map", "Region boxes only"],
 ];
-function RegionsMap({ regions, open, onOpen }: { regions: RegionSignal[]; open: string | null; onOpen: (id: string) => void }) {
+function RegionsMap({ regions, open, onOpen, fit }: { regions: RegionSignal[]; open: string | null; onOpen: (id: string) => void; fit: boolean }) {
+  const mapRef = useRef<import("maplibre-gl").Map | null>(null);
+  const fitKey = fit ? regions.map((r) => r.id).join(",") : "";
+  useEffect(() => { // filtered: move the map onto the regions left
+    const m = mapRef.current;
+    if (!m || !fitKey || !regions.length) return;
+    const ws = regions.map((r) => r.box[0]), ss = regions.map((r) => r.box[1]), es = regions.map((r) => r.box[2]), ns = regions.map((r) => r.box[3]);
+    m.fitBounds([[Math.min(...ws), Math.min(...ss)], [Math.max(...es), Math.max(...ns)]], { padding: 60, duration: 600, maxZoom: 5 });
+  }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState<CropView>("crops");
   const choices = useFarmChoices(view !== "off");
   const opts: FarmOptions | null = view === "off" ? null : view === "grains" ? { mode: "pick", items: ["wheat", "maize", "rice", "soybeans"], shade: "share" }
@@ -67,8 +76,9 @@ function RegionsMap({ regions, open, onOpen }: { regions: RegionSignal[]; open: 
           {CROP_VIEWS.map(([v, l, t]) => <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} title={t} onClick={() => setView(v)}>{l}</button>)}
         </div>
       </div>
-      <div className="map-box" style={{ height: 380 }}>
+      <div className="map-box" style={{ height: "min(72vh, 640px)", aspectRatio: "auto", width: "100%" }}>
         <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} areas={areas} onArea={onOpen} raster={raster} hideScale
+          onMap={(m) => { mapRef.current = m; }}
           legend={key.map((k) => ({ ...k, shape: "dot" as const }))} />
       </div>
       <p className="caption">Boxes: the part of each region the sample squares are picked from, outlined
@@ -413,6 +423,23 @@ function WhatThisShows({ count }: { count: number }) {
     </details>);
 }
 
+// The key figures beside a region's chart, each coloured by which way it points.
+function KeyPct({ p }: { p?: RegionPct }) {
+  const sign = (v: number) => `${v > 0 ? "+" : ""}${v}%`;
+  const rows: [string, string, string, string][] = [];
+  if (p?.vs_usual != null) rows.push([sign(p.vs_usual), "greenness vs usual", p.vs_usual <= -10 ? VERDICT_COLOUR.browner : p.vs_usual >= 10 ? VERDICT_COLOUR.greener : "#343a40",
+    "The typical sample field's greenness over the last 45 days against its own usual for those dates"]);
+  if (p?.below != null) rows.push([`${p.below}%`, "fields well below", p.below >= 50 ? VERDICT_COLOUR.browner : "#343a40", "Share of sample fields 0.15 or more below their usual greenness"]);
+  if (p?.above != null) rows.push([`${p.above}%`, "fields well above", p.above >= 50 ? VERDICT_COLOUR.greener : "#343a40", "Share of sample fields 0.15 or more above their usual greenness"]);
+  if (p?.rain != null) rows.push([`${p.rain}%`, "rain, 60 days", p.rain < 60 ? VERDICT_COLOUR.browner : p.rain > 140 ? "#1c7ed6" : "#343a40", "Rain in the last 60 days against the 1991-2020 normal"]);
+  if (!rows.length) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 78 }}>
+      {rows.map(([v, l, c, t]) => <div key={l} title={t} style={{ lineHeight: 1.05 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, color: c }}>{v}</div><div className="muted" style={{ fontSize: 10 }}>{l}</div></div>)}
+    </div>);
+}
+
 function RegionChart({ r, height = 130 }: { r: RegionSignal; height?: number }) {
   const option = useMemo(() => (): echarts.EChartsOption => ({
     grid: { left: 30, right: 6, top: 6, bottom: 18 },
@@ -488,10 +515,36 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   };
   useEffect(() => { if (detail && map.current) fitRegion(map.current, detail); }, [detail]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = () => { setBusy("Starting…"); runRegions().then((d) => { setBusy(d.started ? null : "A round is already running."); load(); }).catch((e) => setBusy(errText(e))); };
-  const regions = list?.regions ?? [];
+  const allRegions = list?.regions ?? [];
   const groups = list?.groups ?? GROUPS;
-  const inGroup = (g: string) => regions.filter((r) => (r.group ?? (r.country === "NZL" ? "New Zealand" : "Elsewhere")) === g);
-  const others = regions.filter((r) => !groups.includes(r.group ?? (r.country === "NZL" ? "New Zealand" : "Elsewhere")));
+  const [fGroup, setFGroup] = useState(""), [fCountry, setFCountry] = useState(""), [fCrop, setFCrop] = useState(""), [fLook, setFLook] = useState(""), [fText, setFText] = useState("");
+  const [fWatered, setFWatered] = useState("");
+  const groupOf = (r: RegionSignal) => r.group ?? (r.country === "NZL" ? "New Zealand" : "Elsewhere");
+  const lookOf = (r: RegionSignal) => r.verdict ?? "waiting";
+  const cropChoices = useMemo(() => [...new Map(allRegions.flatMap((r) => r.crops ?? []).map((c) => [c.id, c.name])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [allRegions]);
+  const countryChoices = useMemo(() => [...new Map(allRegions.filter((r) => !fGroup || groupOf(r) === fGroup).map((r) => [r.country, r.country_name ?? r.country])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1])), [allRegions, fGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+  const regions = allRegions.filter((r) => (!fGroup || groupOf(r) === fGroup) && (!fCountry || r.country === fCountry)
+    && (!fCrop || (r.crops ?? []).some((c) => c.id === fCrop)) && (!fLook || lookOf(r) === fLook)
+    && (!fWatered || (fWatered === "yes") === !!r.irrigated)
+    && (!fText || `${r.name} ${r.grows ?? ""} ${r.country_name ?? ""}`.toLowerCase().includes(fText.toLowerCase())));
+  const filtered = regions.length !== allRegions.length;
+  const lookCount = (k: string) => allRegions.filter((r) => lookOf(r) === k).length;
+  const inGroup = (g: string) => regions.filter((r) => groupOf(r) === g);
+  const others = regions.filter((r) => !groups.includes(groupOf(r)));
+  // Inside a continent: a heading per country with more than one region, the rest together after them.
+  const byCountry = (rs: RegionSignal[]) => {
+    const m = new Map<string, RegionSignal[]>();
+    for (const r of rs) m.set(r.country, [...(m.get(r.country) ?? []), r]);
+    const many = [...m.values()].filter((v) => v.length > 1).sort((a, b) => b.length - a.length || (a[0].country_name ?? "").localeCompare(b[0].country_name ?? ""));
+    const single = [...m.values()].filter((v) => v.length === 1).flat();
+    return { many, single };
+  };
+  const tally = (rs: RegionSignal[]) => {
+    const b = rs.filter((r) => r.verdict === "browner").length, g = rs.filter((r) => r.verdict === "greener").length;
+    return <span className="muted small" style={{ fontWeight: 400 }}> {rs.length} region{rs.length === 1 ? "" : "s"}
+      {b ? <>, <span style={{ color: VERDICT_COLOUR.browner }}>{b} browner</span></> : null}{g ? <>, <span style={{ color: VERDICT_COLOUR.greener }}>{g} greener</span></> : null}</span>;
+  };
   const judged = regions.filter((r) => r.verdict === "browner" || r.verdict === "greener" || r.verdict === "usual");
   const names = (v: string) => regions.filter((r) => r.verdict === v).map((r) => r.name);
   // What a region with no chart yet is waiting for, in plain words.
@@ -509,7 +562,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
       <h4>{r.name}</h4>
       {r.grows && <p className="small muted" style={{ margin: "0 0 2px" }}>{r.grows}{r.irrigated ? " · watered" : ""}</p>}
       {r.line.some((p) => p.ndvi != null) ? <>
-        <RegionChart r={r} />
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}><div style={{ flex: 1, minWidth: 0 }}><RegionChart r={r} /></div><KeyPct p={r.pct} /></div>
         <p className="small" style={{ margin: "4px 0 0", color: VERDICT_COLOUR[r.verdict ?? ""] }}>
           {r.confidence && <span className={`chip-conf ${confClass(r.confidence)}`}>{CONF_LABEL[r.confidence]}</span>} <b>{r.label}</b></p>
       </> : <p className="small muted" style={{ minHeight: 100 }}>{waiting(r)}</p>}
@@ -518,9 +571,30 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
     </div>);
   return (
     <>
-      <WhatThisShows count={regions.length} />
-      {list?.summary && regions.length > 0 && <WorldSummary sm={list.summary} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
-      {regions.length > 0 && <RegionsMap regions={regions} open={open} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
+      <WhatThisShows count={allRegions.length} />
+      {list?.summary && allRegions.length > 0 && <WorldSummary sm={list.summary} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
+      {allRegions.length > 0 && <div className="card" style={{ position: "sticky", top: 58, zIndex: 5, padding: "8px 14px" }}>
+        <div className="chips-row small" style={{ margin: 0, gap: 8, flexWrap: "wrap" }} role="group" aria-label="Filter the regions">
+          <b>Show</b>
+          <select value={fGroup} onChange={(e) => { setFGroup(e.target.value); setFCountry(""); }} aria-label="Continent">
+            <option value="">Every continent</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</select>
+          <select value={fCountry} onChange={(e) => setFCountry(e.target.value)} aria-label="Country">
+            <option value="">Every country</option>{countryChoices.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
+          <select value={fCrop} onChange={(e) => setFCrop(e.target.value)} aria-label="Crop or farm product">
+            <option value="">Every crop</option>{cropChoices.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
+          <select value={fLook} onChange={(e) => setFLook(e.target.value)} aria-label="How it looks now">
+            <option value="">However it looks</option>
+            {([["browner", "Browner than usual"], ["greener", "Greener than usual"], ["usual", "Usual for the date"], ["off_season", "Off season"], ["waiting", "Still being read"]] as const)
+              .map(([k, l]) => <option key={k} value={k}>{l} ({lookCount(k)})</option>)}</select>
+          <select value={fWatered} onChange={(e) => setFWatered(e.target.value)} aria-label="Watered or rain-fed">
+            <option value="">Watered or rain-fed</option><option value="yes">Mostly watered</option><option value="no">Mostly rain-fed</option></select>
+          <input type="search" placeholder="Find a region…" value={fText} onChange={(e) => setFText(e.target.value)} style={{ width: 150 }} aria-label="Find a region" />
+          <span className="muted">{filtered ? `${regions.length} of ${allRegions.length} regions` : `${allRegions.length} regions`}</span>
+          {filtered && <button className="link" onClick={() => { setFGroup(""); setFCountry(""); setFCrop(""); setFLook(""); setFWatered(""); setFText(""); }}>Show all</button>}
+        </div>
+        <p className="caption" style={{ margin: "4px 0 0" }}>The filters apply to the map and the region charts below; the world summary above always counts every region.</p>
+      </div>}
+      {allRegions.length > 0 && <RegionsMap regions={regions} fit={filtered} open={open} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
       <div className="card">
         {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
@@ -529,9 +603,19 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
           {busy && <span className="muted">{busy}</span>}
         </div>
         {err && <p className="small error">{err}</p>}
+        {filtered && !regions.length && <p className="small muted">No region matches these filters.</p>}
         {[...groups, ...(others.length ? ["Elsewhere"] : [])].map((g) => {
           const rs = g === "Elsewhere" ? others : inGroup(g);
-          return rs.length ? <div key={g}><h3>{g === "New Zealand" ? "New Zealand farming regions" : g}</h3><div className="region-grid">{rs.map(tile)}</div></div> : null;
+          if (!rs.length) return null;
+          const { many, single } = byCountry(rs);
+          const split = many.length > 0 && (many.length > 1 || single.length > 0);
+          return <div key={g}><h3>{g === "New Zealand" ? "New Zealand farming regions" : g}{tally(rs)}</h3>
+            {!split ? <div className="region-grid" style={TILES}>{rs.map(tile)}</div> : <>
+              {many.map((cs) => <div key={cs[0].country}><h4 style={{ margin: "8px 0 4px" }}>{cs[0].country_name ?? cs[0].country}{tally(cs)}</h4>
+                <div className="region-grid" style={TILES}>{cs.map(tile)}</div></div>)}
+              {single.length > 0 && <div><h4 style={{ margin: "8px 0 4px" }}>Other countries{tally(single)}</h4><div className="region-grid" style={TILES}>{single.map(tile)}</div></div>}
+            </>}
+          </div>;
         })}
         {s.watch_regions_world === false && <p className="small muted">The other big farming regions round the world are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <p className="caption">Greenness (NDVI) from Sentinel-2; rain and soil moisture from Open-Meteo&apos;s historical weather (ERA5) at one point in the region. {list?.attribution ?? ""}.</p>
