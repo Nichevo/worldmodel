@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openSource } from "@/components/analysis/SourceCard";
 import EChart from "@/components/EChart";
 import { api, type EventRow, type Indicator, type SeriesRow } from "@/lib/api";
-import { barOption, lineOption, type Named } from "@/lib/charts";
+import { barOption, lineOption, withYearSlider, type Named } from "@/lib/charts";
 import { credits, fileName, saveUrl, sourcesOf, titledPng } from "@/lib/download";
 import { eventMarks, linkBands, withEventTooltip } from "@/lib/events";
 import { useRouter } from "next/navigation";
@@ -87,10 +87,11 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
     if (preds.length) o = { ...o, series: [...(o.series as object[]), ...predictionSeries(preds, new Map(entities.map((e) => [e.id, e.name])))] } as typeof o;
     const ns = noteSeries(notes, rows ?? [], px);
     if (ns) o = { ...o, series: [...(o.series as object[]), ns] } as typeof o;
+    if (!(kind === "bar" && entities.length === 1)) o = withYearSlider(o, years);
     if (!inView.length) return o;
     const shownNames = new Map(entities.map((e) => [e.id, e.name]));
     return withEventTooltip({ ...o, series: [...(o.series as object[]), eventMarks(inView, shownNames)] } as typeof o, inView, shownNames);
-  }, [rows, entities, indicator, kind, inView.length, parties, forecasts, settings.forecast_ranges, preds, notes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, entities, indicator, kind, inView.length, parties, forecasts, settings.forecast_ranges, preds, notes, years?.[0], years?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const chart = useRef<ECharts | null>(null);
   const router = useRouter();
   const entityIds = entities.map((e) => e.id);
@@ -117,7 +118,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
     const footer = await credits([...sourcesOf(indicator, rows ?? []), ...inView.map((e) => e.source_id),
       ...(parties.length ? ["wikidata"] : []),
       ...(forecasts ? [...forecasts.byEntity.values()].flatMap((f) => f.official.map((x) => x.source_id)) : [])]);
-    return titledPng(c.getDataURL({ type: "svg" }), c.getWidth(), c.getHeight(), title, years ? `${years[0]}–${years[1]}.` : "", footer);
+    return titledPng(c.getDataURL({ type: "svg", excludeComponents: ["dataZoom"] }), c.getWidth(), c.getHeight(), title, years ? `${years[0]}–${years[1]}.` : "", footer);
   };
   const savePicture = async () => {
     try {
