@@ -12,6 +12,7 @@ import CountryBands from "@/components/CountryBands";
 import ShareCircle, { addsUp } from "@/components/ShareCircle";
 import IndicatorMap from "@/components/IndicatorMap";
 import { QualityCard } from "@/components/Quality";
+import ReligionLinesCard from "@/components/religion/ReligionLinesCard";
 import { api, type Indicator, type IndicatorQuality, type Ranking, type Topic } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
@@ -177,6 +178,7 @@ export default function IndicatorPage() {
           </p>
         </section>
         {quality && <QualityCard key={id} id={id} q={quality} />}
+        <ReligionLinesCard key={`rel-${id}`} indicator={id} />
       </div>
     </div>
   );

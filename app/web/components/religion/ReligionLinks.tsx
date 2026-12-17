@@ -48,6 +48,8 @@ export default function ReligionLinks({ state, set }: { state: LinksState; set: 
   const [splits, setSplits] = useState<RelLinksSplits | null>(null);
   const [conf, setConf] = useState<RelConflicts | null>(null);
   const [other, setOther] = useState("");
+  const [cols, setCols] = useState<"quick" | "top">("quick");
+  const [topOuts, setTopOuts] = useState<string | null>(null);
   const account = state.account.join(",");
   useEffect(() => { api.religionLinksMeta().then(setMeta).catch((e) => setErr(String(e.message || e))); api.religionConflicts().then(setConf).catch(() => setConf(null)); }, []);
   useEffect(() => {
@@ -62,11 +64,23 @@ export default function ReligionLinks({ state, set }: { state: LinksState; set: 
     api.religionLinksSplits(state.measure, account, state.lo, state.hi).then((x) => live && setSplits(x)).catch(() => live && setSplits(null));
     return () => { live = false; };
   }, [state.measure, account, state.lo, state.hi]);
+  useEffect(() => { // "top seven" columns: the strongest links left for the chosen measure in Lines up with
+    if (cols !== "top") { setTopOuts(null); return; }
+    let live = true;
+    api.religionScan(state.measure, account).then((x) => {
+      if (!live) return;
+      const keep = x.rows.filter((r) => ["holds", "appears", "flips"].includes(r.status));
+      setTopOuts((keep.length >= 3 ? keep : x.rows).slice(0, 7).map((r) => r.id).join(","));
+    }).catch(() => live && setTopOuts(null));
+    return () => { live = false; };
+  }, [cols, state.measure, account]);
   useEffect(() => {
     let live = true;
-    api.religionLinksGrid(account, state.lo, state.hi).then((x) => live && setGrid(x)).catch(() => live && setGrid(null));
+    if (cols === "top" && !topOuts) return;
+    api.religionLinksGrid(account, state.lo, state.hi, cols === "top" ? topOuts ?? undefined : undefined)
+      .then((x) => live && setGrid(x)).catch(() => live && setGrid(null));
     return () => { live = false; };
-  }, [account, state.lo, state.hi]);
+  }, [account, state.lo, state.hi, cols, topOuts]);
 
   if (err && !d) return <p className="error">{err}</p>;
   if (!meta) return <p className="muted">Loading…</p>;
@@ -97,7 +111,7 @@ export default function ReligionLinks({ state, set }: { state: LinksState; set: 
       <Ladder d={d} />
       <Splits splits={splits} current={d} />
       <Dots d={d} />
-      <Grid grid={grid} state={state} set={set} />
+      <Grid grid={grid} state={state} set={set} cols={cols} setCols={setCols} />
       <Pairs d={d} />
       <Conflicts conf={conf} />
     </div>
@@ -240,7 +254,8 @@ function Dots({ d }: { d: RelLinks | null }) {
   );
 }
 
-function Grid({ grid, state, set }: { grid: RelLinksGrid | null; state: LinksState; set: (s: Partial<LinksState>) => void }) {
+function Grid({ grid, state, set, cols, setCols }: { grid: RelLinksGrid | null; state: LinksState; set: (s: Partial<LinksState>) => void;
+  cols: "quick" | "top"; setCols: (c: "quick" | "top") => void }) {
   if (!grid) return null;
   const cell = (m: string, o: string) => grid.cells.find((c) => c.measure === m && c.outcome === o);
   const bg = (v: number | null) => {
@@ -251,6 +266,10 @@ function Grid({ grid, state, set }: { grid: RelLinksGrid | null; state: LinksSta
   return (
     <div className="card">
       <div className="card-head"><h3>Every religion measure against every outcome</h3>
+        <div className="seg small" role="group" aria-label="Columns">
+          <button className={cols === "quick" ? "on" : ""} aria-pressed={cols === "quick"} onClick={() => setCols("quick")}>Quick list</button>
+          <button className={cols === "top" ? "on" : ""} aria-pressed={cols === "top"} onClick={() => setCols("top")}>Top 7 for the chosen measure</button>
+        </div>
         <CardAsk onAsk={() => openAsk({ title: "Religion measures against outcomes", parts: [{ key: "data", kind: "data", label: "Plain and after",
           text: grid.cells.filter((c) => c.raw !== null).map((c) => `${c.measure} vs ${c.outcome}: plain ${sign(c.raw)}, after ${sign(c.after)}${c.flag ? ` (${c.flag})` : ""}`).join("\n") }] })} /></div>
       <div style={{ overflowX: "auto" }}>

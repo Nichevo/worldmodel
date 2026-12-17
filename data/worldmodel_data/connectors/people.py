@@ -265,6 +265,14 @@ COW_COLUMNS = {"chrstgen": "christian", "islmgen": "muslim", "nonrelig": "none",
                "chrstcat": "christian.catholic", "chrstprot": "christian.protestant", "chrstorth": "christian.orthodox",
                "chrstang": "christian.anglican", "chrstothr": "christian.other",
                "islmsun": "muslim.sunni", "islmshi": "muslim.shia"}
+# Smaller faiths, kept as parts of the big group they are counted in (as branches are), so the
+# eight main groups still add up the same: Sikhs inside Other religions, Shinto inside Folk ...
+COW_SMALL = {"sikhgen": "other.sikh", "jaingen": "other.jain", "bahgen": "other.bahai", "zorogen": "other.zoroastrian",
+             "shntgen": "folk.shinto", "taogen": "folk.chinese", "confgen": "folk.chinese", "anmgen": "folk.traditional",
+             "judorth": "jewish.orthodox", "jdcons": "jewish.reform", "judcons": "jewish.reform", "judref": "jewish.reform"}
+SMALL_GROUPS = {"other.sikh": "Sikhs", "other.jain": "Jains", "other.bahai": "Baha'is", "other.zoroastrian": "Zoroastrians",
+                "folk.shinto": "Shinto", "folk.chinese": "Taoists and Confucians", "folk.traditional": "Traditional and tribal",
+                "jewish.orthodox": "Orthodox Jews", "jewish.reform": "Reform and Conservative Jews"}
 # Correlates of War state numbers -> entity ids (states since 1945).
 COW_STATES = {
     2: "USA", 20: "CAN", 31: "BHS", 40: "CUB", 41: "HTI", 42: "DOM", 51: "JAM", 52: "TTO", 53: "BRB", 54: "DMA",
@@ -312,7 +320,8 @@ def religion_indicators(source_id: str, series: str, note: str) -> list[dict]:
     return [
         indicator("rel_share", "Religion: share of people (%)",
                   "Share of the country's people in each religious group (rel=christian, muslim, none, hindu, buddhist, "
-                  "folk, jewish, other; christian.catholic and the like for branches).", "% of people", "society",
+                  "folk, jewish, other; christian.catholic and the like for branches; other.sikh, other.jain, other.bahai, "
+                  "other.zoroastrian, folk.shinto, folk.chinese, folk.traditional for smaller faiths).", "% of people", "society",
                   source_id, f"{series}:share", decimals=1, bounds=(0, 100), notes=note, breakdowns=["rel"]),
         indicator("rel_people", "Religion: number of people", "People in each religious group.", "people",
                   "society", source_id, f"{series}:people", decimals=0, notes=note, breakdowns=["rel"],
@@ -352,7 +361,9 @@ def _add_religion(rows: Rows, ent: str, year: int, people: dict[str, float], pop
 
 class COWReligion(_Yearly):
     source_id = "cow_religion"
-    stage_version = 3  # 2: West Germany's 1990 row left out (unified Germany has its own); 3: rel_diversity
+    stage_version = 4  # 2: West Germany's 1990 row left out (unified Germany has its own); 3: rel_diversity;
+    # 4: smaller faiths (Sikhs, Jains, Baha'is, Zoroastrians, Shinto, Taoists and Confucians, traditional) and
+    # Jewish branches as parts of their group
     frozen = True  # a closed dataset (1945-2010)
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -376,6 +387,10 @@ class COWReligion(_Yearly):
                     continue
                 people: dict[str, float] = defaultdict(float)
                 for c, g in COW_COLUMNS.items():
+                    v = num(r.get(c))
+                    if v is not None:
+                        people[g] += v
+                for c, g in COW_SMALL.items():
                     v = num(r.get(c))
                     if v is not None:
                         people[g] += v

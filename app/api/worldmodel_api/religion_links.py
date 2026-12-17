@@ -36,10 +36,21 @@ Q = Callable[..., list[dict]]
 
 REL_GROUPS = {"christian": "Christians", "muslim": "Muslims", "none": "No religion", "hindu": "Hindus",
               "buddhist": "Buddhists", "jewish": "Jews", "folk": "Folk religions"}
+# Smaller faiths (parts of a main group; Correlates of War to 2010, plus Factbook lines that name them).
+SMALL_GROUPS = {"other.sikh": "Sikhs", "other.jain": "Jains", "other.bahai": "Baha'is",
+                "other.zoroastrian": "Zoroastrians", "folk.shinto": "Shinto", "folk.chinese": "Taoists and Confucians",
+                "folk.traditional": "Traditional and tribal"}
+# A community of at least this share counts as "has one" (most countries have none of a small faith).
+PRESENT_AT = 0.5
+PRESENT = {"jewish": "Jewish", "other.sikh": "Sikh", "other.jain": "Jain", "other.bahai": "Baha'i",
+           "other.zoroastrian": "Zoroastrian", "folk.shinto": "Shinto", "folk.chinese": "Taoist or Confucian",
+           "folk.traditional": "traditional religion"}
 
 # id -> (label, unit, how it is read)
 MEASURES: dict[str, tuple[str, str]] = {
     **{f"rel:{g}": (f"{n} (% of people)" if g != "none" else "No religion (% of people)", "%") for g, n in REL_GROUPS.items()},
+    **{f"rel:{g}": (f"{n} (% of people)", "%") for g, n in SMALL_GROUPS.items()},
+    **{f"relp:{g}": (f"Has a {a} community ({PRESENT_AT}% or more)", "yes/no") for g, a in PRESENT.items()},
     "rel_diversity": ("Religious mix (0-1)", "index"),
     "rel_largest_share": ("Largest religion's share (%)", "%"),
     "wvs_religion_important": ("Religion very important (% saying so)", "%"),
@@ -63,7 +74,8 @@ OUTCOMES: dict[str, tuple[str, str]] = {
 }
 GRID_OUTCOMES = ("fighting_deaths_100k", "conflict_years", "vdem_electoral", "gdp_growth", "tfr", "women_in_parliament",
                  "homicide_rate")
-GRID_MEASURES = ("rel:christian", "rel:muslim", "rel:none", "rel:hindu", "rel:buddhist", "rel_diversity",
+GRID_MEASURES = ("rel:christian", "rel:muslim", "rel:none", "rel:hindu", "rel:buddhist", "rel:jewish", "rel:folk",
+                 "relp:other.sikh", "relp:other.bahai", "rel:folk.traditional", "rel_diversity",
                  "wvs_religion_important", "pew_gov_restrictions", "pew_social_hostilities")
 SPLIT_OUTCOMES = ("fighting_deaths_100k", "vdem_electoral", "tfr", "women_in_parliament", "homicide_rate")
 
@@ -160,7 +172,14 @@ def _religion(q: Q, group: str) -> dict[str, dict[int, float]]:
             old = out[r["e"]].get(int(r["y"]))
             if r["v"] is not None and (old is None or rank < old[0]):
                 out[r["e"]][int(r["y"])] = (rank, float(r["v"]))
-        return {e: {y: v for y, (_, v) in by.items()} for e, by in out.items()}
+        if "." in group:  # smaller faiths: Factbook lines that name them add later years (Pew has none)
+            from worldmodel_api.people import factbook_all
+
+            for e, pts in factbook_all(q).items():
+                for p in pts:
+                    if group in p["shares"] and int(p["year"]) not in out[e]:
+                        out[e][int(p["year"])] = (2, float(p["shares"][group]))
+        return {e: {y: v for y, (_, v) in by.items()} for e, by in out.items() if by}
     return _kept(q, f"rel:{group}", read)
 
 
@@ -190,6 +209,9 @@ def series_for(q: Q, ind: str) -> tuple[dict[str, dict[int, float]], dict]:
     """entity -> year -> value for a measure, outcome or factor id, with how it is shown."""
     if ind.startswith("rel:"):
         return _religion(q, ind[4:]), {"skew": False}
+    if ind.startswith("relp:"):
+        return ({e: {y: 1.0 if v >= PRESENT_AT else 0.0 for y, v in by.items()} for e, by in _religion(q, ind[5:]).items()},
+                {"skew": False})
     if ind == "fighting_deaths_100k":
         deaths = _yearly(q, "fighting_deaths")
         pop = _yearly(q, "pop_total")
@@ -538,7 +560,7 @@ def _name(q: Q, i: str) -> tuple[str, str]:
 
 
 def measure_is_group(name: str) -> bool:
-    return name.endswith("(% of people)") and name.split(" (")[0] in REL_GROUPS.values()
+    return name.endswith("(% of people)") and name.split(" (")[0] in (*REL_GROUPS.values(), *SMALL_GROUPS.values())
 
 
 def _reading(d: dict, mname: str, oname: str, factors: list[str]) -> str | None:
@@ -550,7 +572,9 @@ def _reading(d: dict, mname: str, oname: str, factors: list[str]) -> str | None:
     o = o[0].lower() + o[1:]
     m = mname.split(" (")[0]
     more = ("more people of no religion" if m == "No religion" else f"more {m}" if measure_is_group(mname)
-            else f"a higher {m[0].lower() + m[1:]}")
+            else m[4:] if m.startswith("Has a ") else f"a higher {m[0].lower() + m[1:]}")
+    if m.startswith("Has a "):
+        m = "Having" + m[3:]
     if plain["grade"] in ("none", "unclear", "too few"):
         first = f"Across countries, {m[0].lower() + m[1:]} and {o} hardly line up ({plain['b']:+.2f}, {plain['grade']})."
     else:
@@ -601,11 +625,13 @@ def meta() -> dict:
             "grid": {"measures": list(GRID_MEASURES), "outcomes": list(GRID_OUTCOMES)}, "split_outcomes": list(SPLIT_OUTCOMES)}
 
 
-def grid(q: Q, factors: list[str], lo: int, hi: int) -> dict:
-    """Every measure in the grid against every outcome: plain and after all the ticked factors."""
+def grid(q: Q, factors: list[str], lo: int, hi: int, outcomes: list[str] | None = None) -> dict:
+    """Every measure in the grid against every outcome (the quick list, or the ones asked for): plain and
+    after all the ticked factors."""
+    outs = list(outcomes or GRID_OUTCOMES)
     cells = []
     for m in GRID_MEASURES:
-        for o in GRID_OUTCOMES:
+        for o in outs:
             rows, x, y, blocks, _, _ = _frame(q, m, o, factors, lo, hi)
             n = len(rows)
             raw = adj = None
@@ -621,7 +647,7 @@ def grid(q: Q, factors: list[str], lo: int, hi: int) -> dict:
                     flag = "flips"
             cells.append({"measure": m, "outcome": o, "n": n, "raw": _r(raw), "after": _r(adj), "flag": flag})
     return {"measures": [{"id": m, "name": MEASURES[m][0]} for m in GRID_MEASURES],
-            "outcomes": [{"id": o, "name": OUTCOMES[o][0]} for o in GRID_OUTCOMES], "cells": cells,
+            "outcomes": [{"id": o, "name": _name(q, o)[0]} for o in outs], "cells": cells,
             "factors": [{"id": f, "name": FACTORS[f][0]} for f in factors], "lo": lo, "hi": hi}
 
 

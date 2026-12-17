@@ -324,6 +324,19 @@ studies:
     covers: 138 countries, 1960-1999
     caveat: Polarisation and the plain mix measure lead to different answers, so the measure chosen matters.
     updated: 2026-12-16
+  mccleary2006:
+    who: McCleary, R. M. and Barro, R. J.
+    year: 2006
+    title: Religion and economy
+    where: Journal of Economic Perspectives 20 (2), 49-72
+    kind: paper
+    url: https://doi.org/10.1257/jep.20.2.49
+    doi: 10.1257/jep.20.2.49
+    free: true
+    finding: Richer, more educated countries are on the whole less religious, but the link runs both ways and differs a lot by faith and by how religion is organised (state religions, regulation).
+    covers: Cross-country surveys and church attendance, about 60 countries
+    caveat: Religiousness is measured from surveys, which few poor countries had at the time.
+    updated: 2026-12-17
   toft2007:
     who: Toft, M. D.
     year: 2007
@@ -1710,6 +1723,15 @@ claims:
       - {id: fearon2003, says: supports, note: Mix of peoples no help once poverty and weak states are counted}
       - {id: montalvo2005, says: mixed, note: Polarisation, not mix, goes with civil war}
       - {id: basedau2016, says: supports, note: Demography alone did little; overlap with ethnic lines did more}
+  page.religion.scan:
+    claim: Religion lines up with many things across countries (children per woman, trust, laws on marriage, health), but a large part of most of those links goes with income, schooling and region rather than religion itself.
+    facts:
+      - Countries get less religious as they get richer and safer, so religion and income travel together and are hard to pull apart.
+      - Links that are left after income and region are most often about family life and values (fertility, gender roles, attitudes to sexuality).
+      - Testing hundreds of figures at once turns up some links by chance, so single surprising rows deserve a second look.
+    studies:
+      - {id: norris2004, says: supports, note: Feeling secure (wealth, health) makes societies less religious}
+      - {id: mccleary2006, says: mixed, note: Income and religiousness move both ways; faith and state rules matter}
   page.religion.conflicts:
     claim: A growing share of armed conflicts since the 1970s has been fought over religious claims, and such conflicts are harder to end with a deal.
     facts:

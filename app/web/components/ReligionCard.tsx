@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import EChart from "@/components/EChart";
 import ReligionFightingStrip from "@/components/religion/ReligionFightingStrip";
-import { api, type EntityReligion } from "@/lib/api";
+import { api, type EntityReligion, type RelPoint } from "@/lib/api";
 import { useSavePicture } from "@/lib/cards";
 import { cardLinesOption } from "@/lib/charts";
 import { religionLines, SOURCE_NOTE } from "@/lib/people";
@@ -25,6 +25,21 @@ export default function ReligionCard({ entity, name }: { entity: string; name: s
   const src = d?.sources.find((s) => s.id === pick) ?? d?.sources[0];
   const lines = useMemo(() => (src && d ? religionLines(src.points, d.groups) : []), [src, d]);
   const option = useCallback(() => cardLinesOption(lines, { unit: "%", decimals: 1, stack: true, max: 100 }), [lines]);
+  const small = useMemo(() => {
+    // The latest count that splits out smaller faiths (Pew does not): this source if it does, else the newest other.
+    if (!d?.small?.length) return null;
+    const ids = d.small.map((g) => g.id);
+    const has = (p: RelPoint) => !p.projected && ids.some((g) => (p.shares[g] ?? 0) > 0);
+    const pick = (s: EntityReligion["sources"][number]) => s.points.filter(has).at(-1);
+    const own = src ? pick(src) : undefined;
+    const other = d.sources.filter((s) => s !== src).map((s) => ({ s, p: pick(s) })).filter((x) => x.p)
+      .sort((a, b) => b.p!.year - a.p!.year)[0];
+    const got = own ? { s: src!, p: own } : other;
+    if (!got?.p) return null;
+    const items = d.small.filter((g) => (got.p!.shares[g.id] ?? 0) >= 0.05).sort((a, b) => got.p!.shares[b.id] - got.p!.shares[a.id])
+      .map((g) => `${g.name} ${got.p!.shares[g.id] < 1 ? got.p!.shares[g.id].toFixed(2) : got.p!.shares[g.id].toFixed(1)}%`);
+    return items.length ? { label: `${got.s.name}, ${got.p.year}`, items } : null;
+  }, [d, src]);
   if (!d || !src || !lines.length) return null;
   const title = `Religion: ${name} (${src.name})`;
   const note = SOURCE_NOTE[src.id] ?? src.name;
@@ -42,6 +57,7 @@ export default function ReligionCard({ entity, name }: { entity: string; name: s
         </div>
       )}
       <EChart option={option} height={260} label={title} onReady={onReady} />
+      {small && <p className="small"><span className="muted">Smaller groups ({small.label}):</span> {small.items.join(", ")}</p>}
       <ReligionFightingStrip entity={entity} />
       {src.id === "cia_factbook" && last?.text && <p className="small"><span className="muted">{last.edition} edition:</span> {last.text}</p>}
       <p className="caption">{note} Sources count religion differently (censuses ask, surveys sample, models estimate), so switch between them rather than comparing across. <Link href="/religion">Religion around the world</Link></p>

@@ -52,6 +52,12 @@ def test_cow_religion_shares_by_group_and_state(tmp_path):
     assert round(obs[("NZL", "rel_share", "rel=christian", 2010)], 1) == round(1850000 / 4370000 * 100, 1)
     assert round(obs[("NZL", "rel_none_share", "", 2010)], 1) == round(1600000 / 4370000 * 100, 1)
     assert obs[("NZL", "rel_people", "rel=christian.catholic", 1945)] == 230000
+    # smaller faiths are parts of their group: Sikhs inside Other religions, Taoists and Confucians inside Folk
+    assert obs[("NZL", "rel_people", "rel=other.sikh", 2010)] == 40000
+    assert obs[("NZL", "rel_people", "rel=folk.chinese", 2010)] == 4000
+    assert obs[("NZL", "rel_people", "rel=jewish.reform", 2010)] == 5000  # Conservative and Reform together
+    assert round(obs[("NZL", "rel_share", "rel=other.bahai", 2010)], 3) == round(5000 / 4370000 * 100, 3)
+    assert obs[("NZL", "rel_people", "rel=other", 2010)] == 100000 + 40000 + 5000 + 1000
     assert ("SUN", "rel_share", "rel=muslim", 1985) in obs and obs[("SUN", "rel_people", "rel=muslim.other", 1985)] == 0
     assert round(obs[("NZL", "rel_largest_share", "", 1945)]) == 95
     assert 0.05 < obs[("NZL", "rel_diversity", "", 1945)] < 0.15  # nearly all Christian

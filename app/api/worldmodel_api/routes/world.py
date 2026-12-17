@@ -16,7 +16,7 @@ from worldmodel_contract import relations as relterms
 from worldmodel_contract import sectors as sector_defs
 from worldmodel_api import climate, crises, heritage, look, markets, nature, osint, people, port_goods, ports, relationships, sectors, transport, userdata
 from worldmodel_api import regions as region_tools
-from worldmodel_api import religion_links
+from worldmodel_api import religion_links, religion_scan
 from worldmodel_api.core import _build_id, _has_cities, _has_table, api, rows, split
 from worldmodel_api.routes.indicators import _indicator_rows
 from worldmodel_api.routes.disease import events
@@ -1661,8 +1661,8 @@ def religion_page(year: int | None = None, group: str = "christian", since: int 
     """Each religion's share of the world over time by source (Correlates of War 1945-2010, Pew
     2010-2050 with projections), and a map year: each country's largest religion, the share of
     `group`, and its change since `since`."""
-    if group not in people.GROUP_IDS:
-        raise HTTPException(422, f"group must be one of {', '.join(people.GROUP_IDS)}")
+    if group not in people.GROUP_IDS and group not in people.SMALL_NAMES:
+        raise HTTPException(422, f"group must be one of {', '.join([*people.GROUP_IDS, *people.SMALL_NAMES])}")
     return people.religion(rows, year, group, since)
 
 
@@ -1705,9 +1705,39 @@ def religion_links_page(measure: str = "rel:muslim", outcome: str = "fighting_de
 
 @api.get("/religion/links/grid")
 def religion_links_grid(account: str | None = None, lo: int = Query(1990, ge=1900, le=2100),
-                        hi: int = Query(2023, ge=1900, le=2100)):
-    """Every religion measure against every outcome in the short list: plain and after the factors."""
-    return religion_links.grid(rows, _rel_factors(account), min(lo, hi), max(lo, hi))
+                        hi: int = Query(2023, ge=1900, le=2100), outcomes: str | None = None):
+    """Every religion measure against every outcome in the short list (or the figures in `outcomes`,
+    a comma list of up to 10): plain and after the factors."""
+    outs = [_rel_known(o, "outcome") for o in dict.fromkeys(o.strip() for o in (outcomes or "").split(",") if o.strip())]
+    if len(outs) > 10:
+        raise HTTPException(422, "outcomes: at most 10")
+    return religion_links.grid(rows, _rel_factors(account), min(lo, hi), max(lo, hi), outs or None)
+
+
+def _scan_years(lo: int | None, hi: int | None) -> tuple[int, int]:
+    dlo, dhi = religion_scan.default_years()
+    lo, hi = lo or dlo, hi or dhi
+    return min(lo, hi), max(lo, hi)
+
+
+@api.get("/religion/scan")
+def religion_scan_page(measure: str = "rel:none", account: str | None = None,
+                       lo: int | None = Query(None, ge=1900, le=2100), hi: int | None = Query(None, ge=1900, le=2100)):
+    """Lines up with: one religion measure against every switched-on figure that is a rate, share or
+    per-person value, each country averaged over lo-hi (default the last ten years), plain and with the
+    factors in `account` held level; graded, with a false discovery rate over the list, what each factor
+    alone takes away, and a check without the country furthest out on the measure."""
+    if measure not in religion_links.MEASURES:
+        raise HTTPException(404, f"no religion measure {measure}")
+    return religion_scan.scan(rows, measure, _rel_factors(account), *_scan_years(lo, hi))
+
+
+@api.get("/religion/scan/figure")
+def religion_scan_figure(indicator: str, account: str | None = None,
+                         lo: int | None = Query(None, ge=1900, le=2100), hi: int | None = Query(None, ge=1900, le=2100)):
+    """One figure against each religion measure (shares of the main groups, the religious mix, how
+    important religion is, Pew's scores), plain and after the factors: the card on figure pages."""
+    return religion_scan.figure(rows, _rel_known(indicator, "figure"), _rel_factors(account), *_scan_years(lo, hi))
 
 
 @api.get("/religion/links/splits")
