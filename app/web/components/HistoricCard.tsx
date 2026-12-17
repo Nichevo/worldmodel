@@ -46,6 +46,7 @@ export default function HistoricCard({ id, year, onOutline }: { id: string; year
       <p className="small" style={{ margin: "0 0 4px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <span style={{ color: colour }}><i className="dot" style={{ background: p.state === "ruin" ? HISTORIC_RUIN : colour }} /> {p.kind_word}</span>
         {p.cls && p.cls.toLowerCase() !== p.kind_word.toLowerCase() && <span className="muted">({p.cls})</span>}
+        {p.zh && <span lang="zh">{p.zh}</span>}
         <span className="spacer" />
         <span className="pill-tone" style={{ color: TONE[p.visit.tone], borderColor: TONE[p.visit.tone] }}>{p.visit.label}</span>
         <CardAsk onAsk={() => openAsk({ title: p.name, parts: [
@@ -88,6 +89,8 @@ export default function HistoricCard({ id, year, onOutline }: { id: string; year
         <dt>Now</dt><dd>{STATE_WORD[p.state]}{p.gone_y ? ` (${yl(p.gone_y)})` : ""}{p.ruin_y ? ` (a ruin from ${yl(p.ruin_y)})` : ""}</dd>
         {p.visit.details.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
         {p.desig?.length ? <><dt>Listed</dt><dd>{p.desig.join("; ")}{p.nz ? ` (no. ${p.nz})` : ""}</dd></> : p.nz ? <><dt>Listed</dt><dd>Heritage New Zealand List no. {p.nz}</dd></> : null}
+        {p.list_code && <><dt>List no.</dt><dd>{p.list_code}{p.list_kind ? <span className="muted"> ({p.list_kind})</span> : null}</dd></>}
+        {p.era && <><dt>Era listed</dt><dd>{p.era_en ? `${p.era_en} ` : ""}<span className="muted">({p.era})</span></dd></>}
       </dl>
       {p.visit.tone !== "unknown" && <p className="small muted" style={{ margin: "2px 0" }}>Visiting details are from OpenStreetMap; check the official site before you go.</p>}
       {intro && <p className="small">{intro.length > 500 ? `${intro.slice(0, 497)}…` : intro}</p>}

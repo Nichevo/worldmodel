@@ -157,7 +157,7 @@ SETTINGS: dict[str, object] = {
     "history_map_rulers_most": 6,    # ... this many states
     "history_map_places": True,      # ... with castles, forts, palaces, pā and historic places standing that year
     "history_map_undated": False,    # ... and also the ones with no known building year (most of the NZ Heritage List), drawn faint
-    "historic_places_fetch": True,   # refresh fetches castles, forts, palaces, pā and the NZ Heritage List from Wikidata (monthly, about 30 MB)
+    "historic_places_fetch": True,   # refresh fetches castles, forts, palaces, China's protected sites, pā and the NZ Heritage List from Wikidata (monthly, about 70 MB)
     "historic_sites_fetch": True,    # refresh reads their outlines and visiting details from OpenStreetMap (Overpass, 10-degree squares, NZ first)
     "historic_min_links": 3,         # castles and palaces shown outside New Zealand: those with articles in at least this many Wikipedias
     "historic_photos": True,         # a historic place's card fetches its dated photos from Wikimedia Commons when opened (kept 30 days)

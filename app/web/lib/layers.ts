@@ -304,7 +304,7 @@ export const LAYER_STYLE: Record<string, Style> = {
     }),
   },
   historic_places: {
-    legend: "Castle, fort, palace, pā or historic place, coloured by kind (grey: a ruin); click for photos and visiting",
+    legend: "Castle, fort, palace, temple, tomb, pā or historic place, coloured by kind (grey: a ruin); click for photos and visiting",
     swatch: () => HISTORIC_COLOURS.castle, dot: true, fetch: "window", click: "historic", filter: historicFilter,
     sortKey: ["coalesce", ["get", "links"], 0],
     paint: () => ({
@@ -1111,7 +1111,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   const more = "<br/><span class=\"muted\">Click for what depends on it</span>";
   if (layer === "historic_places" || layer === "historic_outlines") {
     const yr = (y: unknown) => (typeof y === "number" ? (y < 0 ? `${-y} BC` : y < 1000 ? `AD ${y}` : String(y)) : "");
-    const when = typeof p.built === "number" ? `built ${yr(p.built)}${p.built_from === "osm" ? " (OpenStreetMap)" : ""}` : "year built not known";
+    const when = typeof p.built === "number" ? `built ${p.built_from === "era" ? "about " : ""}${yr(p.built)}${p.built_from === "osm" ? " (OpenStreetMap)" : p.built_from === "era" ? " (era start)" : ""}` : "year built not known";
     const state = p.state === "gone" ? `gone${typeof p.gone_y === "number" ? ` ${yr(p.gone_y)}` : ""}`
       : p.state === "ruin" ? `a ruin${typeof p.ruin_y === "number" && p.ruin_y < 9000 ? ` from ${yr(p.ruin_y)}` : " today"}` : "";
     return `<b>${esc(p.name)}</b><br/>${esc(HISTORIC_WORDS[String(p.kind)] ?? "Historic place")} · ${when}${state ? ` · ${state}` : ""}`
@@ -1582,11 +1582,13 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
 // Castles, forts, palaces, pā and historic places: a colour per kind, grey once a ruin (in the
 // map's year when a World-in-year map sets one: the map's global state "year"; today otherwise).
 export const HISTORIC_COLOURS: Record<string, string> = {
-  castle: "#7b3fa0", fort: "#c0392b", pa: "#2f7d55", palace: "#c08a12", house: "#8d5b3e", church: "#3466a8", building: "#5f7380",
+  castle: "#7b3fa0", fort: "#c0392b", pa: "#2f7d55", palace: "#c08a12", house: "#8d5b3e", church: "#3466a8",
+  temple: "#e0702a", tomb: "#33415c", carving: "#13958a", site: "#a39a2e", modern: "#c2366e", building: "#5f7380",
 };
 export const HISTORIC_WORDS: Record<string, string> = {
   castle: "Castle", fort: "Fort or fortress", pa: "Pā", palace: "Palace", house: "Manor or country house", church: "Cathedral or church",
-  building: "Historic place",
+  temple: "Temple, pagoda or shrine", tomb: "Tomb or burial ground", carving: "Cave temple or stone carving",
+  site: "Ancient site or ruined city", modern: "Modern historic site", building: "Historic place",
 };
 export const HISTORIC_RUIN = "#9aa0a6";
 const YEAR = ["global-state", "year"];

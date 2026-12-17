@@ -34,6 +34,10 @@ def client(tmp_path, monkeypatch):
          "DEU", PT(8.5, 49.4)),
         ("historic_places", "Q900005", "Undated Fort", 3, {"kind": "fort", "state": "standing", "links": 3, "osm": "w5"}, "NZL", PT(174.8, -41.3)),
         ("historic_places", "Q900006", "Little Known", 3, {"kind": "castle", "state": "standing", "links": 1}, "FRA", PT(2.0, 48.0)),
+        ("historic_places", "Q900101", "Liangxiang Duobao Pagoda", 3,
+         {"kind": "temple", "built": 916, "built_how": "start of the era it is listed under", "state": "standing", "links": 0,
+          "list": "cn_national", "code": "7-0703-3-001", "zh": "良乡多宝佛塔", "era": "辽", "era_en": "Liao",
+          "list_kind": "ancient building"}, "CHN", PT(116.14, 39.73)),
         ("historic_outlines", "w288613442", "Larnach Castle", 2,
          {"kind": "house", "wd": "Q1759455", "start": 1871, "start_text": "1871", "hours": "Mo-Su 09:00-17:00", "charge": "37 USD/adult",
           "tourism": "attraction", "osm": "way/288613442", "nz": "2190"}, "", SQ(170.6268, -45.8620, 0.0004)),
@@ -63,11 +67,12 @@ def test_places_by_zoom_and_fame(client):
     near = client.get("/api/v1/geo/historic_places", params={"zoom": 6}).json()
     ids = [f["properties"]["id"] for f in near["features"]]
     assert "Q900006" not in ids  # one Wikipedia: under the 3 asked for in Settings
-    assert set(ids) == {"Q71279", "Q1759455", "Q900001", "Q900005"}
+    assert set(ids) == {"Q71279", "Q1759455", "Q900001", "Q900005", "Q900101"}  # China's list: shown whatever its Wikipedias
     by = {f["properties"]["id"]: f["properties"] for f in near["features"]}
     assert by["Q900005"]["built"] == 1846 and by["Q900005"]["built_from"] == "osm"  # Wikidata has no year: OpenStreetMap's
     assert by["Q1759455"]["built"] == 1874 and "built_from" not in by["Q1759455"]
     assert by["Q900001"]["ruin_y"] == 1648 and by["Q900001"]["state"] == "ruin"
+    assert by["Q900101"]["built"] == 916 and by["Q900101"]["built_from"] == "era" and by["Q900101"]["kind"] == "temple"
     nz = client.get("/api/v1/geo/historic_places", params={"west": 176, "south": -40, "east": 177, "north": -39, "zoom": 12}).json()
     otatara = [f for f in nz["features"] if f["properties"].get("osm_only")]
     assert [f["properties"]["name"] for f in otatara] == ["Ōtātara Pā"] and otatara[0]["properties"]["kind"] == "pa"
@@ -163,3 +168,11 @@ def test_osm_full_geometry():
                          {"type": "node", "id": 3, "lat": 1, "lon": 1}, {"type": "way", "id": 9, "nodes": [1, 2, 3, 1]}]}
     assert heritage.osm_full_geometry(body, "way", 9) == {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}
     assert heritage.osm_full_geometry(body, "way", 8) is None
+
+
+def test_china_list_card(client):
+    p = client.get("/api/v1/heritage/place/Q900101").json()
+    assert p["kind_word"] == "Temple, pagoda or shrine" and p["zh"] == "良乡多宝佛塔" and p["list_code"] == "7-0703-3-001"
+    assert p["built"] == [{"year": 916, "source": "China's national list, estimated", "how": "start of the era it is listed under",
+                           "text": "Liao (辽)"}]
+    assert p["desig"] == ["China: Major Historical and Cultural Site Protected at the National Level"] and p["era_en"] == "Liao"

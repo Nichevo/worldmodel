@@ -11,6 +11,11 @@ historic_places
     its OpenStreetMap way or relation and its Wikipedia and Wikivoyage pages. One query per
     group of kinds, a few seconds apart, monthly. Stored as the geo_features layer
     historic_places (points).
+    China (heritage_cn.py): every place of the national list of protected historic sites and of
+    the provincial lists that Wikidata maps, whatever its Wikipedias, with kinds of their own
+    (temples and pagodas, tombs, ancient sites, cave temples and carvings, modern historic sites)
+    and, where Wikidata gives no year, the start of the era the national list files it under, read
+    from the Chinese Wikipedia pages of the list's eight batches.
 osm_historic_sites
     OpenStreetMap: the outlines of castles, forts, palaces, manors, citadels, fortified
     archaeological sites (pā, hillforts) and New Zealand Heritage List places, with what the
@@ -33,6 +38,7 @@ from urllib.parse import quote, unquote
 import duckdb
 import httpx
 
+from worldmodel_data.connectors import heritage_cn as cn
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS
 from worldmodel_data.connectors.history import _point, wd_year
@@ -52,7 +58,7 @@ CLASS_KIND = {
     "Q879050": "house", "Q751876": "house", "Q16884952": "house", "Q4919932": "house", "Q1802963": "house",
     "Q2977": "church", "Q16970": "church",
 }
-KIND_ORDER = ("castle", "fort", "pa", "palace", "house", "church", "building")
+KIND_ORDER = ("castle", "fort", "pa", "palace", "house", "church", "temple", "tomb", "carving", "site", "modern", "building")
 # The groups asked for, one query each (castles alone take about 20 seconds)
 GROUPS = {
     "castles": ("Q23413", "Q17715832", "Q92026", "Q263274"),
@@ -99,12 +105,16 @@ NZ_SKIP = re.compile(r"midden|\bpit\b|pits\b|wāhi tapu|wahi tapu|cemetery|grave
 def heritage_queries() -> list[tuple[str, str]]:
     out = [(f"places_{g}", GROUP_QUERY % (" ".join(f"wd:{c}" for c in cls), MIN_LINKS)) for g, cls in GROUPS.items()]
     out.append(("places_nz_list", NZ_QUERY))
+    out += cn.queries(FIELDS)
     return out
 
 
 def class_queries(group: str) -> list[tuple[str, str]]:
     """One query per class of a group, for when the whole group runs past the query service's
-    60-second limit (palaces with manor houses and châteaux do)."""
+    60-second limit (palaces with manor houses and châteaux do); China's national list one batch
+    at a time."""
+    if group == "cn_national":
+        return cn.batch_queries(FIELDS)
     return [(f"places_{group}__{c}", GROUP_QUERY % (f"wd:{c}", MIN_LINKS)) for c in GROUPS.get(group, ())]
 
 
@@ -148,9 +158,12 @@ def _file(url: str | None) -> str | None:
     return unquote(url.rsplit("/Special:FilePath/", 1)[1])
 
 
-def place_rows(bindings: list[dict], nz_list: bool = False) -> list[tuple]:
+def place_rows(bindings: list[dict], nz_list: bool = False, cn_list: str | None = None,
+               cn_eras: dict[str, str] | None = None) -> list[tuple]:
     """geo_features rows (layer historic_places) from one query's answer: one per item, the
-    first of each field where Wikidata has several, every class it is filed under."""
+    first of each field where Wikidata has several, every class it is filed under. cn_list
+    ("national" or "provincial") for China's lists: their own kinds, and the era from cn_eras
+    (list number -> era text) as the year built where Wikidata has none."""
     items: dict[str, dict] = {}
     for b in bindings:
         q = _qid(_val(b, "e"))
@@ -166,8 +179,8 @@ def place_rows(bindings: list[dict], nz_list: bool = False) -> list[tuple]:
         d = _val(b, "desigLabel")
         if d and d not in it["desig"]:
             it["desig"].append(d)
-        for k in ("eLabel", "inc", "opened", "built", "gone", "img", "cat", "site", "osmw", "osmr", "nz", "coord", "iso3",
-                  "links", "article", "voyage"):
+        for k in ("eLabel", "zh", "code", "inc", "opened", "built", "gone", "img", "cat", "site", "osmw", "osmr", "nz", "coord",
+                  "iso3", "links", "article", "voyage"):
             v = _val(b, k)
             if v and k not in it:
                 it[k] = v
@@ -179,6 +192,9 @@ def place_rows(bindings: list[dict], nz_list: bool = False) -> list[tuple]:
         if lat is None:
             continue
         kind = _kind(it["classes"])
+        code = it.get("code") if cn_list and cn.CODE.match(it.get("code") or "") else None
+        if cn_list:
+            kind = cn.kind(code, it.get("zh"), it["classes"], kind or "building")
         if kind is None:
             continue
         built, how = None, None
@@ -187,8 +203,12 @@ def place_rows(bindings: list[dict], nz_list: bool = False) -> list[tuple]:
             if y is not None:
                 built, how = y, word
                 break
+        era_text = (cn_eras or {}).get(code or "") if cn_list else None
+        era_y, era_en = cn.era_year(era_text)
+        if built is None and era_y is not None:
+            built, how = era_y, "start of the era it is listed under"
         gone = wd_year(it.get("gone"))[0]
-        ruin = bool(it["cons"] & RUINOUS or set(it["classes"]) & RUIN_CLASSES)
+        ruin = bool(it["cons"] & RUINOUS or set(it["classes"]) & RUIN_CLASSES) or (bool(cn_list) and cn.is_ruin(code, it.get("zh")))
         state = "gone" if it["cons"] & DEMOLISHED else "ruin" if ruin else "gone" if gone is not None else "standing"
         if gone is not None and built is not None and gone < built:
             gone = None
@@ -201,8 +221,12 @@ def place_rows(bindings: list[dict], nz_list: bool = False) -> list[tuple]:
             "img": _file(it.get("img")), "cat": it.get("cat"), "site": it.get("site"),
             "osm": f"w{it['osmw']}" if it.get("osmw") else f"r{it['osmr']}" if it.get("osmr") else None,
             "nz": nz, "desig": it["desig"][:2] or None, "links": links, "wiki": it.get("article"), "voyage": it.get("voyage"),
+            "list": f"cn_{cn_list}" if cn_list else None, "code": code,
+            "zh": it["zh"] if cn_list and it.get("zh") and it["zh"] != it["eLabel"] else None,
+            "era": era_text, "era_en": era_en if era_text else None,
+            "list_kind": cn.LIST_WORD.get(code.split("-")[2]) if code else None,
         }
-        rank = 1 if links >= 20 else 2 if links >= 8 or nz_list or nz else 3
+        rank = (1 if links >= 20 else 2 if links >= 8 or nz_list or nz or (cn_list == "national" and links >= 2) else 3)
         rows.append(("historic_places", q, it["eLabel"], rank, {k: v for k, v in props.items() if v is not None},
                      [it.get("iso3")], {"type": "Point", "coordinates": [round(lon, 6), round(lat, 6)]}))
     return rows
@@ -221,7 +245,7 @@ class WikidataHeritage(Connector):
     source_id = "historic_places"
     switch = "historic_places_fetch"
     fetch_every_days = 28
-    fetch_version = 2  # 2: a group that runs out of time is asked class by class (palaces were missing)
+    fetch_version = 3  # 2: a group that runs out of time is asked class by class (palaces were missing); 3: China's lists
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -245,6 +269,18 @@ class WikidataHeritage(Connector):
             return False
         return True
 
+    def _eras(self, raw_dir: Path) -> None:
+        """The Chinese Wikipedia pages of the national list's batches (for each place's era); a
+        page that fails keeps last month's copy, and its places keep no year."""
+        for stem, url in cn.era_pages():
+            path = raw_dir / f"{stem}.txt"
+            try:
+                self.get(url, path)
+            except (ConnectorError, httpx.HTTPError) as exc:
+                log.warning("historic_places: China list page %s failed (%s); eras from the last copy", stem, exc)
+            finally:
+                time.sleep(1)
+
     def download(self, raw_dir: Path, release: str) -> str:
         got = 0
         for old in raw_dir.glob("places_*__*.json"):  # one-class answers from an earlier month
@@ -258,20 +294,27 @@ class WikidataHeritage(Connector):
                 got += self._ask(part, pq, raw_dir)
         if not got:
             raise ConnectorError("historic_places: every query failed; the query service may be busy, try again later")
+        self._eras(raw_dir)
         return ENDPOINT
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         rows: dict[str, tuple] = {}
+        cn_eras = cn.eras(raw_dir)
         for path in sorted(raw_dir.glob("places_*.json")):
             if (bindings := _bindings(path)) is not None:
-                for r in place_rows(bindings, nz_list=path.stem == "places_nz_list"):
+                cn_list = path.stem.removeprefix("places_cn_").split("__")[0] if path.stem.startswith("places_cn_") else None
+                for r in place_rows(bindings, nz_list=path.stem == "places_nz_list", cn_list=cn_list, cn_eras=cn_eras):
                     old = rows.get(r[1])
-                    # Found twice (a castle on the NZ list): the better kind, the lower rank
+                    # Found twice (a castle on the NZ list, a palace on China's): the better kind, the
+                    # lower rank, and what either answer knows (the list's number and era too)
                     if old is None:
                         rows[r[1]] = r
                         continue
-                    best = r if KIND_ORDER.index(r[4]["kind"]) < KIND_ORDER.index(old[4]["kind"]) else old
-                    rows[r[1]] = (*best[:3], min(r[3], old[3]), *best[4:])
+                    best, other = (r, old) if KIND_ORDER.index(r[4]["kind"]) < KIND_ORDER.index(old[4]["kind"]) else (old, r)
+                    props = {**other[4], **best[4]}
+                    if best[4].get("built") is None and other[4].get("built") is not None:
+                        props["built"], props["built_how"] = other[4]["built"], other[4].get("built_how")
+                    rows[r[1]] = (*best[:3], min(r[3], old[3]), props, *best[5:])
         if not rows:
             raise ConnectorError(f"historic_places: nothing read from {raw_dir}")
         log.info("historic_places: %s places (%s)", len(rows),
