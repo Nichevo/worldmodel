@@ -61,6 +61,7 @@ export function useHistoryHere(box: number[] | null, year: number, on: boolean, 
     if (!on || !box) return;
     let live = true;
     setLoading(true);
+    setError(null);
     const t = setTimeout(() => {
       const key = `${box.join(",")}|${year}|${win}|${kinds}`;
       if (!hereCache.has(key)) {

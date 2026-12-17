@@ -44,19 +44,24 @@ export function useWorldIn(on: boolean, y: number) {
   useEffect(() => {
     if (!on) { setAreas(null); return; }
     let live = true;
-    if (!years.has(y)) {
-      if (years.size > 40) years.clear();
-      const p = worldIn(y);
-      p.catch(() => years.delete(y));
-      years.set(y, p);
-    }
-    years.get(y)!.then((feats) => {
+    const show = () => years.get(y)!.then((feats) => {
       if (!live) return;
       setAreas({ key: `world:${y}`, count: feats.length, data: { type: "FeatureCollection", features: feats.map((f) => ({
         type: "Feature", geometry: f.geometry, properties: { ...f.properties, color: hueColor(f.properties.hue as number), opacity: 0.7,
           label: `${f.properties.label}<br/><span style="opacity:.7">World in ${yl(y)} (Cliopatria)</span>` } })) } });
     }).catch(() => live && setAreas(null));
-    return () => { live = false; };
+    // A year not asked for yet is asked a moment after the year stops changing: dragging the year
+    // bar passes through many years, and asking for each one piled up calls the API had to answer.
+    const t = setTimeout(() => {
+      if (!years.has(y)) {
+        if (years.size > 40) years.clear();
+        const p = worldIn(y);
+        p.catch(() => years.delete(y));
+        years.set(y, p);
+      }
+      show();
+    }, years.has(y) ? 0 : 200);
+    return () => { live = false; clearTimeout(t); };
   }, [on, y]);
   return areas;
 }
