@@ -1937,11 +1937,12 @@ export type MapEvents = { start: string; end: string; events: MapEvent[]; watch:
 export type RelGroup = { id: string; name: string };
 export type RelPoint = { year: number; projected: boolean; shares: Record<string, number>; edition?: number; text?: string; people?: number };
 export type Religion = {
-  groups: RelGroup[]; sources: { id: string; name: string }[]; years: number[]; world: Record<string, RelPoint[]>;
+  groups: RelGroup[]; small?: (RelGroup & { inside: string })[]; sources: { id: string; name: string }[]; years: number[]; world: Record<string, RelPoint[]>;
   map: { year: number | null; group: string; since: number | null;
-    rows: { entity_id: string; source: string; largest: string; largest_share: number; share: number; change?: number }[] };
+    rows: { entity_id: string; source: string; largest: string | null; largest_share: number | null; share: number | null; change?: number;
+      share_year?: number | null; share_source?: string | null }[] };
 };
-export type EntityReligion = { entity_id: string; groups: RelGroup[]; sources: { id: string; name: string; points: RelPoint[] }[] };
+export type EntityReligion = { entity_id: string; groups: RelGroup[]; small?: RelGroup[]; sources: { id: string; name: string; points: RelPoint[] }[] };
 export type RelLinkStep = { key: string; label: string; b: number | null; lo: number | null; hi: number | null; n: number; grade: string; steps?: number };
 export type RelLinkSplit = { parts: { key: string; label: string; share: number }[]; shared: number; unexplained: number; religion_alone: number };
 export type RelLinkDot = { entity_id: string; x: number; y: number; rx: number; ry: number; region: string | null };
@@ -1960,6 +1961,19 @@ export type RelLinksGrid = {
   measures: { id: string; name: string }[]; outcomes: { id: string; name: string }[];
   cells: { measure: string; outcome: string; n: number; raw: number | null; after: number | null; flag: string | null }[];
   factors: { id: string; name: string }[]; lo: number; hi: number;
+};
+export type RelScanRow = {
+  id: string; name: string; unit: string; area: string; n: number; raw: number | null; after: number | null; lo: number | null; hi: number | null;
+  grade: string; q: number | null; chance: boolean; status: "holds" | "goes" | "appears" | "flips" | "chance" | "none"; depends: string | null;
+  logged: boolean; only: Record<string, number | null>; reading: string;
+};
+export type RelScan = {
+  measure: { id: string; name: string; unit: string }; lo: number; hi: number; factors: { id: string; name: string }[];
+  tested: number; countries: number; counts: Record<string, number>; areas: string[]; rows: RelScanRow[];
+};
+export type RelScanFigure = {
+  indicator: { id: string; name: string; unit: string }; lo: number; hi: number; factors: { id: string; name: string }[];
+  rows: { measure: string; name: string; n: number; raw: number | null; after: number | null; lo: number | null; hi: number | null; grade: string; status: string; logged: boolean }[];
 };
 export type RelLinksSplits = { measure: string; rows: ({ outcome: string; name: string; n: number } & RelLinkSplit)[] };
 export type RelConflicts = { years: { year: number; conflicts: number; claims: number; identity: number }[]; claims: Record<string, number> };
@@ -2362,7 +2376,10 @@ export const api = {
   religionLinksMeta: () => get<RelLinksMeta>("/religion/links/meta"),
   religionLinks: (measure: string, outcome: string, account: string, lo: number, hi: number) =>
     get<RelLinks>("/religion/links", { measure, outcome, account, lo, hi }),
-  religionLinksGrid: (account: string, lo: number, hi: number) => get<RelLinksGrid>("/religion/links/grid", { account, lo, hi }),
+  religionLinksGrid: (account: string, lo: number, hi: number, outcomes?: string) =>
+    get<RelLinksGrid>("/religion/links/grid", { account, lo, hi, outcomes }),
+  religionScan: (measure: string, account: string, lo?: number, hi?: number) => get<RelScan>("/religion/scan", { measure, account, lo, hi }),
+  religionScanFigure: (indicator: string, account?: string) => get<RelScanFigure>("/religion/scan/figure", { indicator, account }),
   religionLinksSplits: (measure: string, account: string, lo: number, hi: number) =>
     get<RelLinksSplits>("/religion/links/splits", { measure, account, lo, hi }),
   religionConflicts: () => get<RelConflicts>("/religion/conflicts"),

@@ -42,7 +42,7 @@ PREBUILD = [
     "/api/v1/climate/storms", "/api/v1/climate/policy",
     "/api/v1/economy/currencies", "/api/v1/economy/markets", "/api/v1/crises", "/api/v1/tourism",
     "/api/v1/energy/electricity-mix", "/api/v1/disease/now", "/api/v1/disease/forecast-map", "/api/v1/datasets",
-    "/api/v1/alike/move", "/api/v1/track-record",
+    "/api/v1/alike/move", "/api/v1/track-record", "/api/v1/religion/scan",
     "/api/v1/long", "/api/v1/long/sizes", "/api/v1/long/weapons", "/api/v1/long/ruled", "/api/v1/long/regions",
     "/api/v1/long/thenandnow", "/api/v1/long/factors", "/api/v1/long/cycle", "/api/v1/long/arcs", "/api/v1/long/stages",
     "/api/v1/layer-details",

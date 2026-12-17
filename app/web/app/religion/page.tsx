@@ -8,6 +8,7 @@ import Flag from "@/components/Flag";
 import WorldMap, { type Scale } from "@/components/WorldMap";
 import ReligionCountry from "@/components/ReligionTop";
 import ReligionLinks, { type LinksState } from "@/components/religion/ReligionLinks";
+import ReligionScan from "@/components/religion/ReligionScan";
 import { api, type Religion } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
 import { cardLinesOption } from "@/lib/charts";
@@ -18,7 +19,7 @@ import { people, relColor, religionLines, SOURCE_NOTE } from "@/lib/people";
 // compares a religion measure with fighting, democracy and more, before and after income,
 // temperature and region are taken into account (components/religion/ReligionLinks.tsx).
 type Mode = "largest" | "share" | "change";
-type Tab = "map" | "links";
+type Tab = "map" | "scan" | "links";
 const DEFAULT_ACCOUNT = ["income", "temp", "region"];
 
 function ReligionPage() {
@@ -32,11 +33,14 @@ function ReligionPage() {
   const [group, setGroup] = useState(params.get("group") || "none");
   const [year, setYear] = useState<number | undefined>(params.get("year") ? +params.get("year")! : undefined);
   const [since, setSince] = useState<number | undefined>(params.get("since") ? +params.get("since")! : undefined);
-  const [tab, setTab] = useState<Tab>(params.get("tab") === "links" ? "links" : "map");
+  const [tab, setTab] = useState<Tab>(params.get("tab") === "links" ? "links" : params.get("tab") === "scan" ? "scan" : "map");
   const [links, setLinks] = useState<LinksState>({
     measure: params.get("measure") || "rel:muslim", outcome: params.get("outcome") || "fighting_deaths_100k",
     account: params.has("account") ? (params.get("account") ?? "").split(",").filter(Boolean) : DEFAULT_ACCOUNT,
     lo: params.get("lo") ? +params.get("lo")! : 1990, hi: params.get("hi") ? +params.get("hi")! : 2023 });
+  useEffect(() => { // smaller groups have no change map (counted until 2010 only): use the group they are part of
+    if (mode === "change" && group.includes(".")) setGroup(group.split(".")[0]);
+  }, [mode, group]);
   useEffect(() => {
     if (tab !== "map") return;
     let live = true;
@@ -47,6 +51,7 @@ function ReligionPage() {
   useEffect(() => {
     const q = tab === "links"
       ? new URLSearchParams({ tab, measure: links.measure, outcome: links.outcome, account: links.account.join(","), lo: String(links.lo), hi: String(links.hi) })
+      : tab === "scan" ? new URLSearchParams({ tab, measure: links.measure, account: links.account.join(",") })
       : new URLSearchParams({ mode, group, ...(year ? { year: String(year) } : {}), ...(since ? { since: String(since) } : {}) });
     router.replace(`/religion?${q}`, { scroll: false });
   }, [mode, group, year, since, tab, links]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,20 +63,26 @@ function ReligionPage() {
       <div className="title-row">
         <h1>Religion</h1>
         <span className="muted small">{tab === "map" ? "Each religion's share of the world over time, and by country"
+          : tab === "scan" ? "One religion measure against every figure, before and after income, temperature and region"
           : "Religion against fighting, democracy and more, before and after other things are taken into account"}</span>
       </div>
       <div className="seg" role="tablist" aria-label="Religion views" style={{ width: "max-content", maxWidth: "100%" }}>
-        {([["map", "Map and shares"], ["links", "Links"]] as [Tab, string][]).map(([t, label]) => (
+        {([["map", "Map and shares"], ["scan", "Lines up with"], ["links", "Links"]] as [Tab, string][]).map(([t, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{label}</button>))}
       </div>
     </>
   );
+  if (tab === "scan") {
+    return <div className="grid">{tabs}<ReligionScan state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))}
+      openLinks={(outcome, lo, hi) => { setLinks((s) => ({ ...s, outcome, lo, hi })); setTab("links"); window.scrollTo(0, 0); }} /></div>;
+  }
   if (tab === "links") {
     return <div className="grid">{tabs}<ReligionLinks state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))} /></div>;
   }
   if (error) return <div className="grid">{tabs}<p className="error">{error}</p></div>;
   if (!d) return <div className="grid">{tabs}<p className="muted">Loading…</p></div>;
-  const names = Object.fromEntries(d.groups.map((g) => [g.id, g.name]));
+  const names: Record<string, string> = Object.fromEntries([...d.groups, ...(d.small ?? [])].map((g) => [g.id, g.name]));
+  const isSmall = group.includes(".");
   if (!d.sources.length) {
     return (
       <div className="grid">
@@ -85,11 +96,11 @@ function ReligionPage() {
   const order = d.groups.map((g) => g.id);
   const rows = d.map.rows;
   const values = rows.map((r) => ({ entity_id: r.entity_id, status: "E",
-    value: mode === "largest" ? order.indexOf(r.largest) : mode === "share" ? r.share : r.change ?? null }))
+    value: mode === "largest" ? (r.largest ? order.indexOf(r.largest) : null) : mode === "share" ? r.share : r.change ?? null }))
     .filter((v) => v.value !== null) as { entity_id: string; value: number; status: string }[];
   const scale: Scale | undefined = mode === "largest" ? { breaks: order.slice(1).map((_, i) => i + 0.5), colors: order.map(relColor) } : undefined;
   const latest = d.world[source?.id ?? ""]?.filter((p) => !p.projected).at(-1);
-  const sorted = [...rows].sort((a, b) => mode === "change" ? (b.change ?? -1e9) - (a.change ?? -1e9) : b.share - a.share);
+  const sorted = [...rows].sort((a, b) => mode === "change" ? (b.change ?? -1e9) - (a.change ?? -1e9) : (b.share ?? -1) - (a.share ?? -1));
   return (
     <div className="grid">
       {tabs}
@@ -113,7 +124,13 @@ function ReligionPage() {
           </div>
           {mode !== "largest" && (
             <label>Religion <select value={group} onChange={(e) => setGroup(e.target.value)}>
-              {d.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+              <optgroup label="Main groups">{d.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</optgroup>
+              {mode === "share" && !!d.small?.length && (
+                <>
+                  <optgroup label="Smaller groups">{d.small.filter((g) => !g.id.startsWith("jewish.")).map((g) => <option key={g.id} value={g.id}>{g.name} (in {g.inside})</option>)}</optgroup>
+                  <optgroup label="Branches">{d.small.filter((g) => g.id.startsWith("jewish.")).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</optgroup>
+                </>
+              )}</select></label>
           )}
           {mode === "change" && (
             <label>since <select value={since ?? 1990} onChange={(e) => setSince(+e.target.value)}>
@@ -132,19 +149,22 @@ function ReligionPage() {
             onPick={(iso3) => router.push(`/entity/${iso3}#religion`)} />
         </div>
         <p className="caption">{mode === "largest" ? "Each country's largest religious group" : mode === "share" ? `${names[group]}: share of each country's people`
-          : `${names[group]}: change in share since ${since ?? 1990}, in percentage points`}, {d.map.year}. Best source each country has that year (Pew, then Correlates of War).</p>
+          : `${names[group]}: change in share since ${since ?? 1990}, in percentage points`}, {d.map.year}. {isSmall && mode === "share"
+            ? "Pew does not count smaller groups, so each country shows its latest count at or before this year: Correlates of War (to 2010) or a CIA Factbook line that names the group (the table gives the year)."
+            : "Best source each country has that year (Pew, then Correlates of War)."}</p>
       </div>
       <div className="card">
         <h3>{mode === "largest" ? `${names[group]} by country` : mode === "share" ? `${names[group]} by country` : `Biggest changes: ${names[group]}`}, {d.map.year}</h3>
         <table className="small">
-          <thead><tr><th>Country</th><th>{names[group]}</th>{mode === "change" && <th>Change</th>}<th>Largest</th></tr></thead>
+          <thead><tr><th>Country</th><th>{names[group]}</th>{isSmall && mode === "share" && <th>Counted</th>}{mode === "change" && <th>Change</th>}<th>Largest</th></tr></thead>
           <tbody>
             {sorted.slice(0, 30).map((r) => (
               <tr key={r.entity_id}>
                 <td><Link href={`/entity/${r.entity_id}#religion`}><Flag id={r.entity_id} />{nameOf(r.entity_id)}</Link></td>
-                <td>{r.share.toFixed(1)}%</td>
+                <td>{r.share === null ? "–" : `${r.share.toFixed(r.share < 1 ? 2 : 1)}%`}</td>
+                {isSmall && mode === "share" && <td className="muted">{r.share_year ?? "–"}{r.share_source === "cia_factbook" ? " (Factbook)" : r.share_source === "cow_religion" ? " (CoW)" : ""}</td>}
                 {mode === "change" && <td>{r.change !== undefined ? `${r.change > 0 ? "+" : ""}${r.change.toFixed(1)}` : "–"}</td>}
-                <td><i className="dot" style={{ background: relColor(r.largest) }} /> {names[r.largest]} {r.largest_share.toFixed(0)}%</td>
+                <td>{r.largest ? <><i className="dot" style={{ background: relColor(r.largest) }} /> {names[r.largest]} {(r.largest_share ?? 0).toFixed(0)}%</> : "–"}</td>
               </tr>
             ))}
           </tbody>

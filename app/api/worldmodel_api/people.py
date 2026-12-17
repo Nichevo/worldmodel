@@ -18,6 +18,14 @@ Q = Callable[[str, list], list[dict]]
 GROUPS = [("christian", "Christians"), ("muslim", "Muslims"), ("none", "No religion"), ("hindu", "Hindus"),
           ("buddhist", "Buddhists"), ("folk", "Folk religions"), ("jewish", "Jews"), ("other", "Other religions")]
 GROUP_IDS = [g for g, _ in GROUPS]
+# Smaller faiths and Jewish branches: parts of a main group (Sikhs are inside Other religions), so the
+# eight main groups still add up to 100. Correlates of War counts them (to 2010); the Factbook's
+# line adds later years where a country lists them. Pew does not split them out.
+SMALL = [("other.sikh", "Sikhs"), ("other.jain", "Jains"), ("other.bahai", "Baha'is"),
+         ("other.zoroastrian", "Zoroastrians"), ("folk.shinto", "Shinto"), ("folk.chinese", "Taoists and Confucians"),
+         ("folk.traditional", "Traditional and tribal")]
+BRANCHES = [("jewish.orthodox", "Orthodox Jews"), ("jewish.reform", "Reform and Conservative Jews")]
+SMALL_NAMES = dict(SMALL + BRANCHES)
 SOURCE_NAMES = {"pew_religion": "Pew Research Center", "cow_religion": "Correlates of War", "cia_factbook": "CIA Factbook"}
 SOURCE_ORDER = ("pew_religion", "cow_religion")
 
@@ -37,6 +45,23 @@ _KEYWORDS = (
     ("folk", ("folk", "indigenous", "animis", "traditional", "shinto", "taois", "confucian", "ethnic religion",
               "spiritis", "voodoo", "vodou", "shaman", "ancestral")),
 )
+
+
+# Words in a Factbook item -> a smaller faith (checked after the main group is found).
+_SMALL_WORDS = (
+    ("other.sikh", r"\bsikh"), ("other.jain", r"\bjain"), ("other.bahai", r"\bbah[aá]'?[ií]|\bbahai"),
+    ("other.zoroastrian", r"zoroastr|\bparsi"), ("folk.shinto", r"\bshinto"), ("folk.chinese", r"tao(is|ism)|confucian"),
+    ("folk.traditional", r"indigenous|animis|traditional|tribal|ethnic religion|ancestral|shaman"),
+)
+
+
+def classify_small(name: str, group: str | None) -> str | None:
+    """The smaller faith an item names, if its main group is the one that faith is counted in."""
+    s = name.lower()
+    for sub, pat in _SMALL_WORDS:
+        if sub.split(".")[0] == group and re.search(pat, s):
+            return sub
+    return None
 
 
 def _top_items(text: str) -> list[str]:
@@ -92,7 +117,10 @@ def factbook_religion(text: str, edition: int) -> dict | None:
         g = classify(name)
         if g:
             shares[g] += float(m.group(1))
-    total = sum(shares.values())
+            sub = classify_small(name, g)
+            if sub:
+                shares[sub] += float(m.group(1))
+    total = sum(v for g, v in shares.items() if "." not in g)
     if total < 50 or total > 115:
         return None
     return {"edition": edition, "year": year or edition, "shares": {g: round(v, 2) for g, v in shares.items()}}
@@ -109,6 +137,25 @@ def factbook_series(q: Q, entity: str) -> list[dict]:
             got["text"] = r["content"]
             by_year[got["year"]] = got
     return [by_year[y] for y in sorted(by_year)]
+
+
+def factbook_all(q: Q) -> dict[str, list[dict]]:
+    """Every country's Factbook points (as factbook_series), read once per build."""
+    from worldmodel_api.religion_links import _kept
+
+    def read():
+        try:
+            rows = q("""SELECT entity_id AS e, edition, content FROM texts WHERE source_id = 'cia_factbook'
+                        AND lower(field_key) LIKE '%religion%' ORDER BY edition""", [])
+        except Exception:  # noqa: BLE001 - no texts table
+            return {}
+        by: dict[str, dict[int, dict]] = defaultdict(dict)
+        for r in rows:
+            got = factbook_religion(r["content"] or "", int(r["edition"]))
+            if got:
+                by[r["e"]][got["year"]] = got
+        return {e: [d[y] for y in sorted(d)] for e, d in by.items()}
+    return _kept(q, "factbook_religion", read)
 
 
 def _rel_rows(q: Q, entity: str | None = None) -> list[dict]:
@@ -191,10 +238,39 @@ def religion(q: Q, year: int | None = None, group: str = "christian", since: int
         if since and e in then:
             r["change"] = round(top.get(group, 0.0) - then[e][1]["shares"].get(group, 0.0), 2)
         rows.append(r)
-    rows.sort(key=lambda r: -r["share"])
-    return {"groups": [{"id": g, "name": n} for g, n in GROUPS], "sources": [{"id": s, "name": SOURCE_NAMES.get(s, s)}
+    if "." in group:
+        rows = _small_rows(q, data, group, year, rows)
+    rows.sort(key=lambda r: -(r["share"] if r["share"] is not None else -1))
+    return {"groups": [{"id": g, "name": n} for g, n in GROUPS],
+            "small": [{"id": g, "name": n, "inside": dict(GROUPS)[g.split(".")[0]]} for g, n in SMALL + BRANCHES],
+            "sources": [{"id": s, "name": SOURCE_NAMES.get(s, s)}
             for s in sources], "years": years_all, "world": world,
             "map": {"year": year, "group": group, "since": since, "rows": rows}}
+
+
+def _small_rows(q: Q, data: dict, group: str, year: int | None, rows: list[dict]) -> list[dict]:
+    """A smaller faith's share on the map: the latest count at or before the map year that splits it
+    out (Correlates of War to 2010, or a Factbook line that names it), with the year it is from."""
+    best: dict[str, tuple[int, float, str]] = {}
+    for (s, e, y), d in data.items():
+        if group in d["shares"] and not d["projected"] and (year is None or y <= year):
+            if e not in best or y > best[e][0]:
+                best[e] = (y, d["shares"][group], s)
+    for e, pts in factbook_all(q).items():
+        for p in pts:
+            if group in p["shares"] and (year is None or p["year"] <= year) and (e not in best or p["year"] > best[e][0]):
+                best[e] = (p["year"], p["shares"][group], "cia_factbook")
+    out = []
+    for r in rows:  # every country keeps its largest group (for the other map modes); no count, no share
+        r = {k: v for k, v in r.items() if k != "change"}
+        got = best.pop(r["entity_id"], None)
+        r.update(share=round(got[1], 2) if got else None, share_year=got[0] if got else None,
+                 share_source=got[2] if got else None)
+        out.append(r)
+    for e, (y, v, s) in best.items():  # counted, but with no main-group figures for the map year
+        out.append({"entity_id": e, "source": s, "largest": None, "largest_share": None, "share": round(v, 2),
+                    "share_year": y, "share_source": s})
+    return out
 
 
 def religion_country(q: Q, entity: str) -> dict:
@@ -208,6 +284,7 @@ def religion_country(q: Q, entity: str) -> dict:
         by_source["cia_factbook"] = [{"year": p["year"], "projected": False, "shares": p["shares"], "edition": p["edition"],
                                       "text": p["text"]} for p in fb]
     return {"entity_id": entity, "groups": [{"id": g, "name": n} for g, n in GROUPS],
+            "small": [{"id": g, "name": n} for g, n in SMALL + BRANCHES],
             "sources": [{"id": s, "name": SOURCE_NAMES.get(s, s), "points": pts} for s, pts in by_source.items()]}
 
 
