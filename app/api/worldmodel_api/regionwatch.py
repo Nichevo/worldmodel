@@ -46,6 +46,9 @@ log = logging.getLogger(__name__)
 
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+FORECAST = "https://api.open-meteo.com/v1/forecast"
+SEASONAL = "https://seasonal-api.open-meteo.com/v1/seasonal"
+OUTLOOK_EVERY = 86400     # the weather outlook is asked again once a day
 STATSNZ_RELEASE = "https://www.stats.govt.nz/information-releases/building-consents-issued-{month}-{year}/"
 STATSNZ_SITE = "https://www.stats.govt.nz"
 SAMPLES = 20              # sample fields per region (setting region_samples, 8 to 40)
@@ -63,6 +66,8 @@ RECENT_DAYS = 45          # the verdict looks at this many days back
 OFF_DIFF = 0.15           # a field this far from its usual greenness counts as off
 OFF_SEASON = 0.3          # usual greenness under this: off season, not judged
 RAIN_DAYS, SOIL_DAYS = 60, 14
+AHEAD_STEPS = 6           # greenness ahead: six ten-day steps (about two months)
+GAP_HALF_DAYS = 30        # the gap to usual is taken to halve every this many days (a rough rule, said so on the page)
 NORMAL_YEARS = (1991, 2020)
 SOIL_FROM = 2015
 WEATHER_EVERY = 6 * 86400
@@ -536,9 +541,17 @@ def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
         line.append({"day": mid.isoformat(), "ndvi": round(median(vals), 3) if vals else None, "n": len(vals),
                      "low": round(_pct(past, 0.25), 3) if len(past) >= 4 else None,
                      "high": round(_pct(past, 0.75), 3) if len(past) >= 4 else None})
+    # the usual range for the next weeks, from the same past years
+    ahead = []
+    for k in range(1, AHEAD_STEPS + 1):
+        mid = today + timedelta(days=k * THIS_BIN)
+        past = [v for dd, v in past_all if _near_doy(_doy(dd), mid.timetuple().tm_yday, 12)]
+        if len(past) >= 4:
+            ahead.append({"day": mid.isoformat(), "low": round(_pct(past, 0.25), 3), "high": round(_pct(past, 0.75), 3)})
     out = {"id": rid, "name": r["name"], "country": r["country"], "box": r["box"], "fields": len(d.get("fields", [])),
            "fields_read": len(per_field), "line": line, "note": d.get("note"), "verdict": None, "label": None, "confidence": None,
            "diff": None, "below": 0, "above": 0, "pictures": sum(p["pictures"] for p in per_field)}
+    out["ahead"] = greenness_ahead(ahead, None, today)
     if len(per_field) < 4:
         out["label"] = "Not enough clear pictures yet" if d.get("fields") else "Sample fields not picked yet"
         return out
@@ -548,6 +561,7 @@ def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
     above = sum(1 for p in per_field if p["diff"] >= OFF_DIFF)
     n = len(per_field)
     out.update(diff=round(diff, 3), below=below, above=above, usual=round(usual, 3))
+    out["ahead"] = greenness_ahead(ahead, diff, today)
     if usual < OFF_SEASON:
         out.update(verdict="off_season", label="Off season: fields bare as usual, not judged")
         return out
@@ -563,6 +577,71 @@ def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
     else:
         out.update(verdict="usual", label="Usual for the date" if abs(diff) < 0.08 else
                    ("A little below usual" if diff < 0 else "A little greener than usual"))
+    return out
+
+
+MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def season(r: dict, line: list[dict] | None = None, today: date | None = None) -> dict:
+    """Which half of the world a region is in, its season now, and when its fields are usually greenest
+    (from the usual range over the last year), so northern and southern regions read the right way round."""
+    today = today or date.today()
+    lat = r["point"][1]
+    hemi = "tropics" if abs(lat) < 23.5 else "north" if lat > 0 else "south"
+    m = today.month
+    north = {12: "Winter", 1: "Winter", 2: "Winter", 3: "Spring", 4: "Spring", 5: "Spring", 6: "Summer", 7: "Summer", 8: "Summer",
+             9: "Autumn", 10: "Autumn", 11: "Autumn"}[m]
+    flip = {"Winter": "Summer", "Summer": "Winter", "Spring": "Autumn", "Autumn": "Spring"}
+    now = north if lat >= 0 else flip[north]
+    if hemi == "tropics":
+        now = f"{now} (tropics: wet and dry seasons matter more)"
+    greenest = None
+    mids = [((p["low"] + p["high"]) / 2, p["day"]) for p in (line or []) if p.get("low") is not None and p.get("high") is not None]
+    if len(mids) >= 12:
+        top = max(v for v, _ in mids)
+        months = {int(d[5:7]) for v, d in mids if v >= top * 0.9}
+        run = next((st for st in range(1, 13) if {(st - 1 + i) % 12 + 1 for i in range(len(months))} == months), None)
+        if run is not None:  # one run of months, also across the new year (Dec-Feb)
+            last = (run - 1 + len(months) - 1) % 12 + 1
+            greenest = MONTH_ABBR[run - 1] if len(months) == 1 else f"{MONTH_ABBR[run - 1]}-{MONTH_ABBR[last - 1]}"
+        else:
+            greenest = ", ".join(MONTH_ABBR[k - 1] for k in sorted(months))
+    return {"hemisphere": hemi, "now": now, "greenest": greenest}
+
+
+def years_layered(rid: str, readings_of=None, years: int = 4) -> list[dict]:
+    """Each calendar year's greenness, January to December in ten-day steps (the typical sample field per step),
+    for this year and the past ones the sample fields have pictures for: to lay this year over last year."""
+    readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
+    d = samples().get(rid) or {}
+    per: dict[int, dict[int, list[float]]] = {}
+    for f in d.get("fields", []):
+        fl = fieldwatch.flags(list((readings_of(f["id"]) or {}).get("rows", {}).values()))
+        for day, v in [(p["day"], p["ndvi"]) for p in fl["line"] + fl["past"]]:
+            if v is None:
+                continue
+            k = min(36, (_doy(day) - 1) // THIS_BIN)
+            per.setdefault(int(day[:4]), {}).setdefault(k, []).append(v)
+    out = []
+    for yr in sorted(per)[-years:][::-1]:
+        pts = [{"step": k, "day": (date(2001, 1, 1) + timedelta(days=k * THIS_BIN + THIS_BIN // 2)).strftime("%m-%d"),
+                "ndvi": round(median(v), 3), "n": len(v)} for k, v in sorted(per[yr].items())]
+        if len(pts) >= 3:
+            out.append({"year": yr, "points": pts})
+    return out
+
+
+def greenness_ahead(ahead: list[dict], gap: float | None, today: date) -> list[dict]:
+    """Where a region's greenness is likely heading: the usual range for each coming ten-day step, and a rough
+    guess that starts from the middle of that range plus today's gap to usual, the gap halving every month
+    (dry or wet spells usually ease). It is a guide to the direction, not a forecast model."""
+    out = []
+    for a in ahead:
+        mid = (a["low"] + a["high"]) / 2
+        days = (date.fromisoformat(a["day"]) - today).days
+        guess = mid + (gap or 0) * 0.5 ** (days / GAP_HALF_DAYS) if gap is not None else None
+        out.append({**a, "guess": round(max(0.0, min(1.0, guess)), 3) if guess is not None else None})
     return out
 
 
@@ -722,6 +801,146 @@ def rain_months(rid: str, data: dict | None = None, months: int = 12) -> list[di
     return out[::-1]
 
 
+# ----------------------------------------------------------------------------- weather ahead
+def outlook_refresh(rid: str, get: Get | None = None, force: bool = False) -> dict:
+    """The next 16 days (Open-Meteo forecast) and the next months (ECMWF SEAS5 ensemble mean through Open-Meteo's
+    seasonal API) at the region's weather point, plus daily mean temperature 1991-2020 for the normal (asked once)."""
+    get = get or _get
+    r = region(rid)
+    lon, lat = r["point"]
+    f = _weather_file(rid)
+    data = _read(f, {})
+    ah = data.get("ahead") or {}
+    if not force and ah.get("fetched") and time.time() - datetime.fromisoformat(ah["fetched"]).timestamp() < OUTLOOK_EVERY:
+        return data
+    if "normal_temp" not in data:
+        dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "temperature_2m_mean", get)
+        data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
+    out = {"fetched": datetime.now(UTC).isoformat(timespec="seconds")}
+    rr = get(FORECAST, {"latitude": lat, "longitude": lon, "daily": "precipitation_sum,temperature_2m_mean", "forecast_days": 16, "timezone": "GMT"})
+    if getattr(rr, "status_code", 0) == 200:
+        d = rr.json().get("daily") or {}
+        out["days"] = {"time": d.get("time") or [], "rain": d.get("precipitation_sum") or [], "temp": d.get("temperature_2m_mean") or []}
+    else:
+        out["days_error"] = f"Open-Meteo forecast answered {getattr(rr, 'status_code', '?')}"
+    asks = ["temperature_2m_mean,precipitation_sum,temperature_2m_anomaly,precipitation_anomaly", "temperature_2m_mean,precipitation_sum"]
+    for monthly in asks:  # the anomaly names are tried first; without them the months are set against ERA5's normals
+        rr = get(SEASONAL, {"latitude": lat, "longitude": lon, "monthly": monthly, "models": "ecmwf_seas5_ensemble_mean"})
+        if getattr(rr, "status_code", 0) == 200:
+            out["months"] = _seasonal_months(rr.json().get("monthly") or {})
+            out.pop("months_error", None)
+            break
+        out["months_error"] = f"Open-Meteo seasonal answered {getattr(rr, 'status_code', '?')}"
+    data["ahead"] = out
+    _write(f, data)
+    return data
+
+
+def _seasonal_months(m: dict) -> list[dict]:
+    """Open-Meteo's monthly block -> [{month, rain, temp, rain_anom, temp_anom}]; keys may carry a model suffix
+    (precipitation_sum_ecmwf_seas5_ensemble_mean), and several of one kind are averaged."""
+    times = [str(t)[:7] for t in m.get("time") or []]
+
+    def pick(prefix: str, skip: str = "") -> list:
+        cols = [v for k, v in m.items() if k.startswith(prefix) and (not skip or skip not in k) and isinstance(v, list)]
+        out = []
+        for i in range(len(times)):
+            vals = [c[i] for c in cols if i < len(c) and c[i] is not None]
+            out.append(sum(vals) / len(vals) if vals else None)
+        return out
+
+    rain, temp = pick("precipitation_sum"), pick("temperature_2m_mean")
+    ranom, tanom = pick("precipitation_anomaly"), pick("temperature_2m_anomaly")
+    return [{"month": t, "rain": rain[i], "temp": temp[i], "rain_anom": ranom[i], "temp_anom": tanom[i]} for i, t in enumerate(times)]
+
+
+def weather_ahead(rid: str, data: dict | None = None, today: date | None = None) -> dict | None:
+    """The outlook in plain figures: rain in the next 16 days against the 1991-2020 normal for those days, the
+    temperature against normal, and each coming month's rain (% of normal) and temperature (°C against normal)."""
+    data = data if data is not None else _read(_weather_file(rid), {})
+    ah = data.get("ahead")
+    if not ah:
+        return None
+    normal = _series(data["normal"], "rain") if data.get("normal") else {}
+    ntemp = _series(data["normal_temp"], "temp") if data.get("normal_temp") else {}
+
+    def same_days(series: dict, days: list[date], agg) -> float | None:
+        per = []
+        for yr in range(NORMAL_YEARS[0], NORMAL_YEARS[1] + 1):
+            vals = []
+            for d in days:
+                try:
+                    dd = d.replace(year=yr)
+                except ValueError:
+                    continue
+                if dd in series:
+                    vals.append(series[dd])
+            if len(vals) >= len(days) * 0.8:
+                per.append(agg(vals) * (len(days) / len(vals) if agg is sum else 1))
+        return sum(per) / len(per) if per else None
+
+    out: dict = {"fetched": ah.get("fetched"), "error": "; ".join(x for x in (ah.get("days_error"), ah.get("months_error")) if x) or None}
+    dd = ah.get("days") or {}
+    days = [date.fromisoformat(t) for t in dd.get("time") or []]
+    rain = [v for v in dd.get("rain") or [] if v is not None]
+    temps = [v for v in dd.get("temp") or [] if v is not None]
+    if days and rain:
+        usual = same_days(normal, days, sum) if normal else None
+        mean_t = sum(temps) / len(temps) if temps else None
+        usual_t = same_days(ntemp, days, lambda v: sum(v) / len(v)) if ntemp else None
+        out["next"] = {"from": days[0].isoformat(), "to": days[-1].isoformat(), "days": len(days), "rain_mm": round(sum(rain)),
+                       "usual_mm": round(usual) if usual is not None else None,
+                       "rain_pct": round(sum(rain) / usual * 100) if usual else None,
+                       "temp": round(mean_t, 1) if mean_t is not None else None,
+                       "temp_diff": round(mean_t - usual_t, 1) if mean_t is not None and usual_t is not None else None,
+                       "daily": [{"day": t.isoformat(), "rain": r, "temp": tt} for t, r, tt in zip(days, dd.get("rain") or [], dd.get("temp") or [], strict=False)]}
+    months = []
+    this_month = (today or date.today()).strftime("%Y-%m")
+    for m in ah.get("months") or []:
+        if m["month"] < this_month:
+            continue
+        y, mo = int(m["month"][:4]), int(m["month"][5:7])
+        nm = {}
+        for d, v in normal.items():
+            if d.month == mo:
+                nm[d.year] = nm.get(d.year, 0.0) + v
+        usual = (sum(nm.values()) / len(nm)) if nm else None
+        if m.get("rain_anom") is not None and m.get("rain") is not None:
+            usual = m["rain"] - m["rain_anom"]  # the model's own normal: fairer than ERA5's
+        tvals = [v for d, v in ntemp.items() if d.month == mo]
+        temp_diff = m.get("temp_anom")
+        if temp_diff is None and m.get("temp") is not None and tvals:
+            temp_diff = m["temp"] - sum(tvals) / len(tvals)
+        months.append({"month": m["month"], "rain_mm": round(m["rain"]) if m.get("rain") is not None else None,
+                       "usual_mm": round(usual) if usual is not None else None,
+                       "rain_pct": round(m["rain"] / usual * 100) if usual and m.get("rain") is not None else None,
+                       "temp_diff": round(temp_diff, 1) if temp_diff is not None else None,
+                       "own_normal": m.get("rain_anom") is not None})
+    out["months"] = months[:6]
+    out["words"] = ahead_words(out)
+    return out
+
+
+def ahead_words(o: dict) -> str:
+    bits = []
+    n = o.get("next")
+    if n and n.get("rain_pct") is not None:
+        how = "much drier than" if n["rain_pct"] < 50 else "drier than" if n["rain_pct"] < 80 else "wetter than" if n["rain_pct"] > 125 else "about"
+        bits.append(f"Next {n['days']} days: {n['rain_mm']} mm of rain expected, {how} usual ({n['rain_pct']}%)"
+                    + (f", {abs(n['temp_diff'])} °C {'warmer' if n['temp_diff'] > 0 else 'cooler'} than normal" if n.get("temp_diff") not in (None, 0) else "") + ".")
+    ms = [m for m in o.get("months") or [] if m.get("rain_pct") is not None][:3]
+    if ms:
+        dry = [m for m in ms if m["rain_pct"] < 80]
+        wet = [m for m in ms if m["rain_pct"] > 125]
+        if len(dry) >= 2:
+            bits.append("The seasonal outlook leans dry for the coming months.")
+        elif len(wet) >= 2:
+            bits.append("The seasonal outlook leans wet for the coming months.")
+        else:
+            bits.append("The seasonal outlook shows no strong lean in rain for the coming months.")
+    return " ".join(bits)
+
+
 # ----------------------------------------------------------------------------- climate since 1950
 CLIMATE_FROM = 1950
 CLIMATE_BASE = (1951, 1980)
@@ -823,8 +1042,9 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
         sig = signal(r["id"], today)
         w = weather_check(r["id"])
         rows.append({**sig, "group": r["group"], "grows": r["grows"], "irrigated": r["id"] in IRRIGATED,
-                     "country_name": country_name(r["country"]), "crops": [{"id": c, "name": crop_name(c)} for c in sathome.REGION_SECTORS.get(r["id"], ())],
-                     "pct": key_pct(sig, w), "weather": w, **judge_against_rain(sig, w)})
+                     "country_name": country_name(r["country"]), "season": season(r, sig.get("line"), today), "crops": [{"id": c, "name": crop_name(c)} for c in sathome.REGION_SECTORS.get(r["id"], ())],
+                     "pct": {**key_pct(sig, w), "rain_next": ((weather_ahead(r["id"], today=today) or {}).get("next") or {}).get("rain_pct")},
+                     "weather": w, **judge_against_rain(sig, w)})
     summary = world_summary(rows)
     try:  # each crop's long-term price forecasts, and which way the season leans against them
         from worldmodel_api import priceoutlook
@@ -834,6 +1054,15 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
             c["outlook"] = priceoutlook.relate(c, o)
     except Exception as exc:  # noqa: BLE001 - the summary stands without it
         log.warning("regionwatch: price outlook: %s", exc)
+    try:  # USDA's world production forecast per crop
+        from worldmodel_api import usdapsd
+
+        psd = usdapsd._read()
+        for c in summary["by_crop"]:
+            c["usda"] = usdapsd.world(c["crop"], psd)
+        summary["usda"] = usdapsd.state()
+    except Exception as exc:  # noqa: BLE001 - the summary stands without it
+        log.warning("regionwatch: usda summary: %s", exc)
     return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "attribution": ATTRIBUTION}
 
 
@@ -957,7 +1186,19 @@ def detail(rid: str) -> dict:
     r = region(rid)
     return {**sig, "group": r["group"], "grows": r["grows"], "irrigated": rid in IRRIGATED, "weather": w, **judge_against_rain(sig, w),
             "samples": fields, "swaps": d.get("swaps", [])[::-1], "rain_months": rain_months(rid), "climate": climate(rid),
+            "weather_ahead": weather_ahead(rid), "years": years_layered(rid), "season": season(r, sig.get("line")),
+            "usda": _usda(rid, r),
             "attribution": ATTRIBUTION}
+
+
+def _usda(rid: str, r: dict) -> list[dict]:
+    try:
+        from worldmodel_api import sathome, usdapsd
+
+        return usdapsd.for_region(r["country"], list(sathome.REGION_SECTORS.get(rid, ())))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("regionwatch: usda %s: %s", rid, exc)
+        return []
 
 
 # ----------------------------------------------------------------------------- homes consented (Stats NZ)
@@ -1166,7 +1407,20 @@ def work_once(settings: dict, pause: float = 0.3) -> None:
             climate_refresh(r["id"])
         except Exception as exc:  # noqa: BLE001
             log.warning("regionwatch: weather %s: %s", r["id"], exc)
+        if settings.get("region_forecasts", True):
+            try:
+                outlook_refresh(r["id"])
+            except Exception as exc:  # noqa: BLE001
+                log.warning("regionwatch: outlook %s: %s", r["id"], exc)
         time.sleep(pause)
+    if settings.get("region_forecasts", True):
+        _STATE["working"] = "USDA production forecasts"
+        try:
+            from worldmodel_api import usdapsd
+
+            usdapsd.refresh()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("regionwatch: usda: %s", exc)
     if settings.get("price_outlook_fetch", True):
         _STATE["working"] = "long-term price forecasts (OECD-FAO)"
         try:

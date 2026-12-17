@@ -223,6 +223,7 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_regions: true,
   watch_regions_world: true,
   price_outlook_fetch: true,
+  region_forecasts: true,
   region_samples: 20,
   watch_consents: true,
   watch_plant_heat: true,
