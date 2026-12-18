@@ -1,0 +1,26 @@
+# How far each country's longest-range missile reaches, for the map's "Ties from a country" layer
+# (Missile reach): one ring per country, drawn from its capital (real launch sites differ, and missiles
+# at sea can be fired from anywhere they sail). Ranges are the public estimates of CSIS Missile Threat
+# (missilethreat.csis.org) and the Federation of American Scientists; claimed ranges are marked.
+#   kind: icbm | slbm | irbm | mrbm | srbm | cruise; nuclear: true when it can carry a nuclear warhead
+
+checked_until: 2026-12
+
+reach:
+  - {entity: RUS, missile: "R-36M2 Voyevoda (SS-18)", range_km: 11000, kind: icbm, nuclear: true}
+  - {entity: USA, missile: "LGM-30G Minuteman III", range_km: 13000, kind: icbm, nuclear: true}
+  - {entity: CHN, missile: "DF-41", range_km: 12000, kind: icbm, nuclear: true}
+  - {entity: PRK, missile: "Hwasong-18", range_km: 15000, kind: icbm, nuclear: true, claimed: true}
+  - {entity: GBR, missile: "Trident II D5 (from submarines)", range_km: 12000, kind: slbm, nuclear: true}
+  - {entity: FRA, missile: "M51 (from submarines)", range_km: 8000, kind: slbm, nuclear: true}
+  - {entity: IND, missile: "Agni-V", range_km: 5000, kind: icbm, nuclear: true}
+  - {entity: ISR, missile: "Jericho III", range_km: 4800, kind: irbm, nuclear: true, claimed: true}
+  - {entity: PAK, missile: "Shaheen-III", range_km: 2750, kind: mrbm, nuclear: true}
+  - {entity: IRN, missile: "Khorramshahr", range_km: 2000, kind: mrbm}
+  - {entity: SAU, missile: "DF-3A (CSS-2)", range_km: 2500, kind: irbm}
+  - {entity: KOR, missile: "Hyunmoo-5", range_km: 3000, kind: irbm, claimed: true}
+  - {entity: UKR, missile: "FP-5 Flamingo", range_km: 3000, kind: cruise, claimed: true}
+  - {entity: JPN, missile: "Tomahawk", range_km: 1600, kind: cruise}
+  - {entity: AUS, missile: "Tomahawk", range_km: 1600, kind: cruise}
+  - {entity: TWN, missile: "Yun Feng", range_km: 1500, kind: cruise, claimed: true}
+  - {entity: TUR, missile: "Tayfun", range_km: 800, kind: srbm, claimed: true}

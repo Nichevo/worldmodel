@@ -1,0 +1,811 @@
+# Current wars and armed conflicts, for Wars > Current wars (worldmodel_contract.osint.conflicts).
+#
+# Typed in by hand. The figures on each war's page (deaths, events, displaced, which way it is heading)
+# come from the app's own data (UCDP, ACLED, UNHCR, CrisisWatch); this file only says what the war is
+# and who is on which side. Each entry:
+#
+#   id, name, kind      kind: interstate | civil | insurgency | asymmetric | gangs
+#   began               when this phase began (the page counts days and deaths from here)
+#   region              for grouping the list
+#   countries           where the fighting is: located events in these countries are counted for it
+#   area                optional box {west, south, east, north} when the country has more than one war
+#                       (events outside it are left to the other war)
+#   note                a line on what it is about (no running commentary: that dates fast)
+#   sides               two sides (a third where it matters): name, entity (a country's id when the side
+#                       is a state), backers
+#   backers             who: a country or group id (or a name), how: arms | intel | money | troops |
+#                       alongside (fights beside it) | staging (lets it use its land), alleged: true when
+#                       reported but denied or not proven
+#   others              also involved (mediators, peacekeepers, third armed groups): {who, role}
+#   tracker             the War trackers entry (wars.yaml) for this war, when there is one
+#   links               where to read more
+#
+# Keep backer lines to what is widely reported; mark the rest alleged. Checked against public reporting
+# (Wikipedia's articles, Crisis Group, ACLED) in December 2026.
+
+checked_until: 2026-12
+
+kinds:
+  interstate: War between states
+  civil: Civil war
+  insurgency: Insurgency
+  asymmetric: State against an armed group
+  gangs: Gang and cartel war
+
+conflicts:
+  - id: russia-ukraine
+    name: Russia's war on Ukraine
+    kind: interstate
+    region: Europe
+    began: 2022-02-24
+    countries: [UKR, RUS]
+    note: Russia's full-scale invasion, after its seizure of Crimea and part of the Donbas in 2014. Russia holds about a fifth of Ukraine.
+    tracker: russia_ukraine
+    sides:
+      - name: Russia
+        entity: RUS
+        backers:
+          - {who: BLR, how: [staging]}
+          - {who: IRN, how: [arms]}
+          - {who: PRK, how: [arms, troops]}
+      - name: Ukraine
+        entity: UKR
+        backers:
+          - {who: USA, how: [arms, intel]}
+          - {who: GBR, how: [arms, intel]}
+          - {who: DEU, how: [arms, money]}
+          - {who: POL, how: [arms, staging]}
+          - {who: eu, how: [arms, money]}
+          - {who: NLD, how: [arms]}
+          - {who: DNK, how: [arms]}
+          - {who: SWE, how: [arms]}
+          - {who: NOR, how: [arms, money]}
+          - {who: CAN, how: [arms]}
+          - {who: FRA, how: [arms]}
+    links:
+      - {title: "Russian invasion of Ukraine (Wikipedia)", url: "https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine"}
+
+  - id: sudan
+    name: Sudan civil war
+    kind: civil
+    region: Africa
+    began: 2023-04-15
+    countries: [SDN]
+    note: The army and the Rapid Support Forces (RSF) fighting for control of the state; the RSF holds most of Darfur and Kordofan.
+    sides:
+      - name: Sudanese Armed Forces
+        entity: SDN
+        backers:
+          - {who: EGY, how: [arms, troops], alleged: true}
+          - {who: TUR, how: [arms], alleged: true}
+          - {who: IRN, how: [arms], alleged: true}
+          - {who: ERI, how: [troops], alleged: true}
+          - {who: "Joint Darfur forces", how: [alongside]}
+      - name: Rapid Support Forces (RSF)
+        backers:
+          - {who: ARE, how: [arms, money], alleged: true}
+          - {who: "Libyan National Army (Haftar)", how: [arms, staging], alleged: true}
+          - {who: TCD, how: [staging], alleged: true}
+          - {who: "SPLM-North (al-Hilu)", how: [alongside]}
+    others:
+      - {who: SAU, role: mediator}
+      - {who: USA, role: mediator}
+    links:
+      - {title: "Sudanese civil war (2023–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Sudanese_civil_war_(2023%E2%80%93present)"}
+
+  - id: ethiopia
+    name: "Ethiopia: Amhara, Oromia and Tigray fighting"
+    kind: civil
+    region: Africa
+    began: 2023-08-01
+    countries: [ETH]
+    area: {west: 33, south: 3.5, east: 43.5, north: 15}
+    note: The federal army against Fano militias in Amhara and the Oromo Liberation Army in Oromia, with tension again in Tigray.
+    sides:
+      - name: Ethiopian government
+        entity: ETH
+        backers:
+          - {who: ARE, how: [arms], alleged: true}
+          - {who: TUR, how: [arms], alleged: true}
+      - name: Fano, OLA and other armed groups
+        backers:
+          - {who: ERI, how: [arms], alleged: true}
+    links:
+      - {title: "Fano insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/Fano_insurgency"}
+      - {title: "OLA insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/OLA_insurgency"}
+
+  - id: ethiopia-eritrea
+    name: Ethiopia–Eritrea war
+    kind: interstate
+    region: Africa
+    began: 2026-10-07
+    countries: [ERI, ETH]
+    area: {west: 36, south: 12, east: 43.5, north: 18.1}
+    note: Fighting between Ethiopia and Eritrea along their border, after years of tension over Ethiopia's wish for a Red Sea port.
+    sides:
+      - name: Ethiopia
+        entity: ETH
+        backers: []
+      - name: Eritrea
+        entity: ERI
+        backers:
+          - {who: "Tigray armed factions", how: [alongside], alleged: true}
+    links:
+      - {title: "Eritrea–Ethiopia relations (Wikipedia)", url: "https://en.wikipedia.org/wiki/Eritrea%E2%80%93Ethiopia_relations"}
+
+  - id: yemen
+    name: Yemen war
+    kind: civil
+    region: Middle East
+    began: 2014-09-21
+    countries: [YEM]
+    note: The Houthis (Ansar Allah), who hold Sanaa and the north-west, against the government and its Saudi-led backers; Houthi attacks on Red Sea shipping and on Israel.
+    sides:
+      - name: Houthis (Ansar Allah)
+        backers:
+          - {who: IRN, how: [arms, money]}
+      - name: Yemeni government and allies
+        entity: YEM
+        backers:
+          - {who: SAU, how: [troops, arms, money]}
+          - {who: ARE, how: [arms, money]}
+    others:
+      - {who: USA, role: "air strikes on the Houthis at times"}
+      - {who: ISR, role: "air strikes on the Houthis at times"}
+      - {who: OMN, role: mediator}
+    links:
+      - {title: "Yemeni civil war (2014–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Yemeni_civil_war_(2014%E2%80%93present)"}
+
+  - id: gaza
+    name: Israel and Hamas (Gaza) and the West Bank
+    kind: asymmetric
+    region: Middle East
+    began: 2023-10-07
+    countries: [PSE, ISR]
+    note: The war that began with Hamas's attack of 7 October 2023; a ceasefire from October 2025 with Israel holding much of Gaza and violence continuing in the West Bank.
+    sides:
+      - name: Israel
+        entity: ISR
+        backers:
+          - {who: USA, how: [arms, intel]}
+          - {who: DEU, how: [arms]}
+      - name: Hamas and allies
+        backers:
+          - {who: "Palestinian Islamic Jihad", how: [alongside]}
+          - {who: IRN, how: [arms, money]}
+    others:
+      - {who: EGY, role: mediator}
+      - {who: QAT, role: mediator}
+      - {who: TUR, role: mediator}
+    links:
+      - {title: "Gaza war (Wikipedia)", url: "https://en.wikipedia.org/wiki/Gaza_war"}
+
+  - id: israel-hezbollah
+    name: Israel–Hezbollah war
+    kind: asymmetric
+    region: Middle East
+    began: 2026-03-02
+    countries: [LBN, ISR]
+    area: {west: 34.8, south: 32.4, east: 36.7, north: 34.7}
+    note: Renewed war between Israel and Hezbollah in Lebanon in 2026, after the 2023–24 fighting and the November 2024 ceasefire.
+    sides:
+      - name: Israel
+        entity: ISR
+        backers:
+          - {who: USA, how: [arms]}
+      - name: Hezbollah
+        backers:
+          - {who: IRN, how: [arms, money]}
+    links:
+      - {title: "Israel–Hezbollah conflict (Wikipedia)", url: "https://en.wikipedia.org/wiki/Israel%E2%80%93Hezbollah_conflict"}
+
+  - id: iran
+    name: War with Iran
+    kind: interstate
+    region: Middle East
+    began: 2026-02-28
+    countries: [IRN]
+    note: United States and Israeli strikes on Iran and Iran's missile and drone attacks on Israel and on US bases in the Gulf, from February 2026, after the June 2025 twelve-day war.
+    sides:
+      - name: United States and Israel
+        entity: USA
+        backers:
+          - {who: ISR, how: [alongside]}
+      - name: Iran
+        entity: IRN
+        backers:
+          - {who: "Hezbollah", how: [alongside]}
+          - {who: "Houthis", how: [alongside]}
+          - {who: "Iraqi militias (Kataib Hezbollah and others)", how: [alongside]}
+          - {who: RUS, how: [intel, arms], alleged: true}
+          - {who: CHN, how: [intel, arms], alleged: true}
+    links:
+      - {title: "Iran–Israel war (Wikipedia)", url: "https://en.wikipedia.org/wiki/Iran%E2%80%93Israel_war"}
+
+  - id: syria
+    name: "Syria after Assad"
+    kind: insurgency
+    region: Middle East
+    began: 2024-12-08
+    countries: [SYR]
+    note: The new government in Damascus against Druze militias in Sweida, Alawite insurgents on the coast and Islamic State cells, with Israeli strikes and an uneasy deal with the Kurdish-led SDF.
+    sides:
+      - name: Syrian government
+        entity: SYR
+        backers:
+          - {who: TUR, how: [arms, troops]}
+      - name: Druze militias and other armed groups
+        backers:
+          - {who: ISR, how: [troops, arms], alleged: true}
+    others:
+      - {who: "Islamic State", role: "insurgent cells"}
+      - {who: "Syrian Democratic Forces", role: "Kurdish-led, holds the north-east"}
+      - {who: USA, role: "troops in the north-east"}
+    links:
+      - {title: "Syrian conflict (2024–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Syrian_conflict_(2024%E2%80%93present)"}
+
+  - id: iraq-is
+    name: "Iraq: Islamic State insurgency"
+    kind: insurgency
+    region: Middle East
+    began: 2017-12-09
+    countries: [IRQ]
+    note: Low-level Islamic State attacks in the north and west after its defeat as a territorial state in 2017.
+    sides:
+      - name: Iraqi government
+        entity: IRQ
+        backers:
+          - {who: USA, how: [troops, intel]}
+      - name: Islamic State
+        backers: []
+    links:
+      - {title: "Islamic State insurgency in Iraq (2017–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Islamic_State_insurgency_in_Iraq_(2017%E2%80%93present)"}
+
+  - id: iran-insurgency
+    name: "Iran: Baloch and Kurdish insurgencies"
+    kind: insurgency
+    region: Middle East
+    began: 2022-09-30
+    countries: [IRN]
+    area: {west: 44, south: 25, east: 63.4, north: 39.8}
+    note: Baloch militants in Sistan and Baluchestan and Kurdish groups in the north-west against Iran's government.
+    sides:
+      - name: Iranian government
+        entity: IRN
+        backers: []
+      - name: Jaish al-Adl and Kurdish armed groups
+        backers: []
+    links:
+      - {title: "Sistan and Baluchestan insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/Sistan_and_Baluchestan_insurgency"}
+
+  - id: afghanistan-pakistan
+    name: Afghanistan–Pakistan border war
+    kind: interstate
+    region: Asia
+    began: 2025-10-11
+    countries: [AFG, PAK]
+    area: {west: 66, south: 29, east: 72, north: 36}
+    note: Pakistani strikes inside Afghanistan and border clashes, over the Pakistani Taliban (TTP) who Pakistan says shelter there.
+    sides:
+      - name: Pakistan
+        entity: PAK
+        backers: []
+      - name: Taliban government
+        entity: AFG
+        backers:
+          - {who: "Tehrik-i-Taliban Pakistan (TTP)", how: [alongside], alleged: true}
+    others:
+      - {who: QAT, role: mediator}
+      - {who: TUR, role: mediator}
+    links:
+      - {title: "Afghanistan–Pakistan conflict (Wikipedia)", url: "https://en.wikipedia.org/wiki/Afghanistan%E2%80%93Pakistan_border_skirmishes"}
+
+  - id: pakistan-ttp
+    name: "Pakistan: Pakistani Taliban (TTP) insurgency"
+    kind: insurgency
+    region: Asia
+    began: 2022-11-28
+    countries: [PAK]
+    area: {west: 69, south: 30.5, east: 75, north: 37}
+    note: The TTP's campaign in Khyber Pakhtunkhwa since it ended its ceasefire in November 2022.
+    sides:
+      - name: Pakistani government
+        entity: PAK
+        backers: []
+      - name: Tehrik-i-Taliban Pakistan (TTP)
+        backers:
+          - {who: AFG, how: [staging], alleged: true}
+    links:
+      - {title: "Insurgency in Khyber Pakhtunkhwa (Wikipedia)", url: "https://en.wikipedia.org/wiki/Insurgency_in_Khyber_Pakhtunkhwa"}
+
+  - id: balochistan
+    name: "Pakistan: Balochistan insurgency"
+    kind: insurgency
+    region: Asia
+    began: 2024-08-26
+    countries: [PAK]
+    area: {west: 60.8, south: 24.5, east: 70, north: 31.5}
+    note: Baloch separatists, above all the Balochistan Liberation Army, attacking the army, Chinese-funded projects and settlers.
+    sides:
+      - name: Pakistani government
+        entity: PAK
+        backers:
+          - {who: CHN, how: [money]}
+      - name: Baloch separatists (BLA, BLF)
+        backers:
+          - {who: IND, how: [money, arms], alleged: true}
+    links:
+      - {title: "Insurgency in Balochistan (Wikipedia)", url: "https://en.wikipedia.org/wiki/Insurgency_in_Balochistan"}
+
+  - id: afghanistan
+    name: "Afghanistan: Taliban against armed opponents"
+    kind: insurgency
+    region: Asia
+    began: 2021-08-15
+    countries: [AFG]
+    area: {west: 60.5, south: 33.5, east: 75, north: 38.5}
+    note: Small resistance fronts (NRF, AFF) and Islamic State–Khorasan against the Taliban government.
+    sides:
+      - name: Taliban government
+        entity: AFG
+        backers: []
+      - name: National Resistance Front, Afghanistan Freedom Front and others
+        backers: []
+    others:
+      - {who: "Islamic State–Khorasan", role: "fights the Taliban separately"}
+    links:
+      - {title: "Republican insurgency in Afghanistan (Wikipedia)", url: "https://en.wikipedia.org/wiki/Republican_insurgency_in_Afghanistan"}
+
+  - id: kashmir
+    name: Kashmir conflict
+    kind: insurgency
+    region: Asia
+    began: 2019-08-05
+    countries: [IND]
+    area: {west: 73.3, south: 32.2, east: 80.5, north: 37.1}
+    note: Militants against Indian forces in Jammu and Kashmir since India ended the region's special status in 2019; the 2025 India–Pakistan clashes followed an attack at Pahalgam.
+    sides:
+      - name: India
+        entity: IND
+        backers: []
+      - name: Kashmiri militant groups
+        backers:
+          - {who: PAK, how: [arms, money, staging], alleged: true}
+    links:
+      - {title: "Insurgency in Jammu and Kashmir (Wikipedia)", url: "https://en.wikipedia.org/wiki/Insurgency_in_Jammu_and_Kashmir"}
+
+  - id: naxal
+    name: "India: Maoist (Naxalite) insurgency"
+    kind: insurgency
+    region: Asia
+    began: 2024-01-01
+    countries: [IND]
+    area: {west: 78, south: 17, east: 87.5, north: 25.5}
+    note: The Communist Party of India (Maoist) in the forests of Chhattisgarh and nearby states, much weakened by a government push to end it by March 2026.
+    sides:
+      - name: Indian government
+        entity: IND
+        backers: []
+      - name: CPI (Maoist)
+        backers: []
+    links:
+      - {title: "Naxalite–Maoist insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/Naxalite%E2%80%93Maoist_insurgency"}
+
+  - id: myanmar
+    name: Myanmar civil war
+    kind: civil
+    region: Asia
+    began: 2021-02-01
+    countries: [MMR]
+    note: The military junta, in power since its February 2021 coup, against ethnic armed groups and the People's Defence Forces; the resistance holds much of the borderlands.
+    sides:
+      - name: Military junta
+        entity: MMR
+        backers:
+          - {who: CHN, how: [arms]}
+          - {who: RUS, how: [arms]}
+      - name: Resistance (NUG, PDFs and ethnic armed groups)
+        backers:
+          - {who: "Arakan Army", how: [alongside]}
+          - {who: "Kachin Independence Army", how: [alongside]}
+          - {who: "Karen National Union", how: [alongside]}
+    others:
+      - {who: CHN, role: "brokered ceasefires in the north"}
+    links:
+      - {title: "Myanmar civil war (2021–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Myanmar_civil_war_(2021%E2%80%93present)"}
+
+  - id: thailand-cambodia
+    name: Thailand–Cambodia border war
+    kind: interstate
+    region: Asia
+    began: 2025-07-24
+    countries: [THA, KHM]
+    area: {west: 102.3, south: 13.3, east: 105.7, north: 14.8}
+    note: Fighting over disputed temples and land on the border, with ceasefires brokered by Malaysia, the United States and China.
+    sides:
+      - name: Thailand
+        entity: THA
+        backers: []
+      - name: Cambodia
+        entity: KHM
+        backers: []
+    others:
+      - {who: MYS, role: "mediator (ASEAN chair 2025)"}
+      - {who: USA, role: mediator}
+      - {who: CHN, role: mediator}
+    links:
+      - {title: "2025 Cambodian–Thai border conflict (Wikipedia)", url: "https://en.wikipedia.org/wiki/2025_Cambodian%E2%80%93Thai_border_conflict"}
+
+  - id: patani
+    name: "Thailand: Patani insurgency"
+    kind: insurgency
+    region: Asia
+    began: 2004-01-04
+    countries: [THA]
+    area: {west: 100.5, south: 5.5, east: 102.2, north: 7.2}
+    note: Malay Muslim separatists, mainly the BRN, in Thailand's three southern border provinces.
+    sides:
+      - name: Thai government
+        entity: THA
+        backers: []
+      - name: BRN and other separatists
+        backers: []
+    others:
+      - {who: MYS, role: "hosts the peace talks"}
+    links:
+      - {title: "South Thailand insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/South_Thailand_insurgency"}
+
+  - id: philippines
+    name: "Philippines: communist and Islamist insurgencies"
+    kind: insurgency
+    region: Asia
+    began: 2017-11-23
+    countries: [PHL]
+    note: The New People's Army, much weakened, and Islamic State-linked cells in Mindanao.
+    sides:
+      - name: Philippine government
+        entity: PHL
+        backers:
+          - {who: USA, how: [intel, troops]}
+      - name: New People's Army and IS-linked groups
+        backers: []
+    links:
+      - {title: "New People's Army rebellion (Wikipedia)", url: "https://en.wikipedia.org/wiki/New_People%27s_Army_rebellion"}
+
+  - id: papua
+    name: "Indonesia: West Papua insurgency"
+    kind: insurgency
+    region: Asia
+    began: 2018-12-02
+    countries: [IDN]
+    area: {west: 129, south: -9.5, east: 141.1, north: 0.5}
+    note: The West Papua National Liberation Army (TPNPB-OPM) against Indonesian forces in the highlands.
+    sides:
+      - name: Indonesian government
+        entity: IDN
+        backers: []
+      - name: TPNPB-OPM
+        backers: []
+    links:
+      - {title: "Papua conflict (Wikipedia)", url: "https://en.wikipedia.org/wiki/Papua_conflict"}
+
+  - id: drc-east
+    name: "DR Congo: M23 / AFC war in the east"
+    kind: civil
+    region: Africa
+    began: 2021-11-07
+    countries: [COD]
+    area: {west: 26.5, south: -5, east: 30.8, north: 0.4}
+    note: The Rwanda-backed M23 rebels and their Congo River Alliance hold Goma and Bukavu; peace deals signed in Washington and Doha in 2025 have not ended the fighting.
+    sides:
+      - name: Congolese army and Wazalendo militias
+        entity: COD
+        backers:
+          - {who: BDI, how: [troops]}
+          - {who: "FDLR", how: [alongside], alleged: true}
+      - name: M23 / Congo River Alliance (AFC)
+        backers:
+          - {who: RWA, how: [troops, arms]}
+          - {who: UGA, how: [staging], alleged: true}
+    others:
+      - {who: USA, role: mediator}
+      - {who: QAT, role: mediator}
+    links:
+      - {title: "M23 campaign (2022–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/M23_campaign_(2022%E2%80%93present)"}
+
+  - id: drc-ituri
+    name: "DR Congo: ADF and Ituri militias"
+    kind: insurgency
+    region: Africa
+    began: 2021-11-30
+    countries: [COD]
+    area: {west: 28, south: 0.4, east: 31.5, north: 3.8}
+    note: The Allied Democratic Forces (Islamic State's Central Africa branch) and CODECO militias in Ituri and northern North Kivu.
+    sides:
+      - name: Congolese army
+        entity: COD
+        backers:
+          - {who: UGA, how: [troops]}
+      - name: ADF (IS Central Africa) and CODECO
+        backers: []
+    others:
+      - {who: "UN mission (MONUSCO)", role: peacekeepers}
+    links:
+      - {title: "Allied Democratic Forces insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/Allied_Democratic_Forces_insurgency"}
+
+  - id: south-sudan
+    name: "South Sudan: government against SPLA-IO"
+    kind: civil
+    region: Africa
+    began: 2025-03-04
+    countries: [SSD]
+    note: Renewed fighting between President Kiir's forces and the opposition SPLA-IO after the arrest of First Vice-President Machar in 2025.
+    sides:
+      - name: Government (SSPDF)
+        entity: SSD
+        backers:
+          - {who: UGA, how: [troops]}
+      - name: SPLA-IO and the White Army
+        backers: []
+    links:
+      - {title: "South Sudanese conflict (2025–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/2025_South_Sudan_conflict"}
+
+  - id: car
+    name: Central African Republic civil war
+    kind: civil
+    region: Africa
+    began: 2020-12-15
+    countries: [CAF]
+    note: Armed groups against the government, which is backed by Russian forces (Wagner, now Africa Corps) and Rwandan troops.
+    sides:
+      - name: Government
+        entity: CAF
+        backers:
+          - {who: RUS, how: [troops]}
+          - {who: RWA, how: [troops]}
+      - name: Armed groups (CPC and others)
+        backers: []
+    others:
+      - {who: "UN mission (MINUSCA)", role: peacekeepers}
+    links:
+      - {title: "Central African Republic Civil War (Wikipedia)", url: "https://en.wikipedia.org/wiki/Central_African_Republic_Civil_War"}
+
+  - id: somalia
+    name: "Somalia: al-Shabaab insurgency"
+    kind: insurgency
+    region: Africa
+    began: 2022-08-01
+    countries: [SOM]
+    note: Al-Shabaab against the federal government and African Union troops; Islamic State–Somalia in Puntland.
+    sides:
+      - name: Somali government and African Union forces
+        entity: SOM
+        backers:
+          - {who: african-union, how: [troops]}
+          - {who: USA, how: [troops, intel]}
+          - {who: TUR, how: [arms, troops]}
+          - {who: EGY, how: [troops]}
+          - {who: ETH, how: [troops]}
+      - name: Al-Shabaab
+        backers: []
+    links:
+      - {title: "Somali Civil War (2009–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Somali_Civil_War_(2009%E2%80%93present)"}
+
+  - id: mozambique
+    name: "Mozambique: Cabo Delgado insurgency"
+    kind: insurgency
+    region: Africa
+    began: 2017-10-05
+    countries: [MOZ]
+    note: Islamic State–Mozambique in the gas-rich north, held back by Rwandan troops.
+    sides:
+      - name: Mozambique
+        entity: MOZ
+        backers:
+          - {who: RWA, how: [troops]}
+      - name: Islamic State–Mozambique
+        backers: []
+    links:
+      - {title: "Insurgency in Cabo Delgado (Wikipedia)", url: "https://en.wikipedia.org/wiki/Insurgency_in_Cabo_Delgado"}
+
+  - id: nigeria-northwest
+    name: "Nigeria: bandits in the north-west and Middle Belt violence"
+    kind: insurgency
+    region: Africa
+    began: 2021-01-01
+    countries: [NGA]
+    area: {west: 2.6, south: 6.5, east: 11.5, north: 13.9}
+    note: Kidnap-for-ransom gangs in the north-west and farmer-herder killings in the Middle Belt; the Lakurawa group on the Niger border.
+    sides:
+      - name: Nigerian government
+        entity: NGA
+        backers:
+          - {who: USA, how: [intel]}
+      - name: Bandit gangs
+        backers: []
+    links:
+      - {title: "Bandit conflict in Nigeria (Wikipedia)", url: "https://en.wikipedia.org/wiki/Bandit_conflict_in_Nigeria"}
+
+  - id: lake-chad
+    name: "Lake Chad: Boko Haram and ISWAP"
+    kind: insurgency
+    region: Africa
+    began: 2021-05-19
+    countries: [NGA, CMR, TCD, NER]
+    area: {west: 11.5, south: 9.5, east: 15.8, north: 14.5}
+    note: Islamic State West Africa Province and Boko Haram around Lake Chad, against Nigeria and its neighbours.
+    sides:
+      - name: Nigeria and its neighbours
+        entity: NGA
+        backers:
+          - {who: CMR, how: [troops]}
+          - {who: TCD, how: [troops]}
+          - {who: NER, how: [troops]}
+      - name: ISWAP and Boko Haram
+        backers: []
+    links:
+      - {title: "Boko Haram insurgency (Wikipedia)", url: "https://en.wikipedia.org/wiki/Boko_Haram_insurgency"}
+
+  - id: cameroon
+    name: "Cameroon: Anglophone crisis"
+    kind: insurgency
+    region: Africa
+    began: 2017-10-01
+    countries: [CMR]
+    area: {west: 8.4, south: 3.9, east: 11.2, north: 7.3}
+    note: Separatists fighting for an English-speaking state ("Ambazonia") in the North-West and South-West regions.
+    sides:
+      - name: Cameroonian government
+        entity: CMR
+        backers: []
+      - name: Ambazonian separatists
+        backers: []
+    links:
+      - {title: "Anglophone Crisis (Wikipedia)", url: "https://en.wikipedia.org/wiki/Anglophone_Crisis"}
+
+  - id: mali
+    name: "Mali: jihadist and separatist insurgencies"
+    kind: insurgency
+    region: Africa
+    began: 2023-08-01
+    countries: [MLI]
+    note: JNIM (al-Qaeda's Sahel branch), Islamic State Sahel and Tuareg separatists against the junta, which uses Russian forces; JNIM blockaded fuel to Bamako in 2025.
+    sides:
+      - name: Malian junta
+        entity: MLI
+        backers:
+          - {who: RUS, how: [troops, arms]}
+          - {who: TUR, how: [arms]}
+          - {who: aes, how: [troops]}
+      - name: JNIM and Tuareg separatists (FLA)
+        backers: []
+    others:
+      - {who: "Islamic State Sahel", role: "fights both"}
+    links:
+      - {title: "Mali War (Wikipedia)", url: "https://en.wikipedia.org/wiki/Mali_War"}
+
+  - id: burkina
+    name: "Burkina Faso: jihadist insurgency"
+    kind: insurgency
+    region: Africa
+    began: 2022-09-30
+    countries: [BFA]
+    note: JNIM and Islamic State Sahel control or contest much of the country; the junta relies on civilian militias (VDP).
+    sides:
+      - name: Burkinabe junta and VDP militias
+        entity: BFA
+        backers:
+          - {who: RUS, how: [troops]}
+          - {who: TUR, how: [arms]}
+      - name: JNIM
+        backers: []
+    others:
+      - {who: "Islamic State Sahel", role: "fights both"}
+    links:
+      - {title: "Jihadist insurgency in Burkina Faso (Wikipedia)", url: "https://en.wikipedia.org/wiki/Jihadist_insurgency_in_Burkina_Faso"}
+
+  - id: niger
+    name: "Niger: jihadist insurgency"
+    kind: insurgency
+    region: Africa
+    began: 2023-07-26
+    countries: [NER]
+    area: {west: 0.1, south: 11.6, east: 9, north: 18}
+    note: Islamic State Sahel and JNIM in the west since the 2023 coup; Western troops have left.
+    sides:
+      - name: Nigerien junta
+        entity: NER
+        backers:
+          - {who: RUS, how: [troops]}
+          - {who: TUR, how: [arms]}
+      - name: Islamic State Sahel
+        backers: []
+    links:
+      - {title: "Insurgency in the Maghreb and Sahel (Wikipedia)", url: "https://en.wikipedia.org/wiki/Islamist_insurgency_in_the_Sahel"}
+
+  - id: coastal-west-africa
+    name: "Benin and Togo: jihadist spillover"
+    kind: insurgency
+    region: Africa
+    began: 2021-12-01
+    countries: [BEN, TGO]
+    note: JNIM attacks in the northern borderlands of Benin and Togo, spreading south from Burkina Faso.
+    sides:
+      - name: Benin and Togo
+        entity: BEN
+        backers:
+          - {who: TGO, how: [alongside]}
+      - name: JNIM
+        backers: []
+    links:
+      - {title: "Jihadist insurgency in Benin (Wikipedia)", url: "https://en.wikipedia.org/wiki/Jihadist_insurgency_in_Benin"}
+
+  - id: colombia
+    name: "Colombia: armed groups"
+    kind: insurgency
+    region: Americas
+    began: 2025-01-16
+    countries: [COL]
+    note: The ELN, FARC dissident factions and the Gulf Clan fighting the state and each other, worst in Catatumbo since January 2025.
+    sides:
+      - name: Colombian government
+        entity: COL
+        backers: []
+      - name: ELN, FARC dissidents and the Gulf Clan
+        backers: []
+    links:
+      - {title: "Colombian conflict (Wikipedia)", url: "https://en.wikipedia.org/wiki/Colombian_conflict"}
+
+  - id: mexico
+    name: "Mexico: cartel wars"
+    kind: gangs
+    region: Americas
+    began: 2024-09-09
+    countries: [MEX]
+    note: Cartels fighting the state and each other, including the split inside the Sinaloa cartel since September 2024.
+    sides:
+      - name: Mexican state
+        entity: MEX
+        backers:
+          - {who: USA, how: [intel]}
+      - name: Cartels (Sinaloa factions, CJNG and others)
+        backers: []
+    links:
+      - {title: "Mexican drug war (Wikipedia)", url: "https://en.wikipedia.org/wiki/Mexican_drug_war"}
+
+  - id: haiti
+    name: "Haiti: gang war"
+    kind: gangs
+    region: Americas
+    began: 2024-02-29
+    countries: [HTI]
+    note: The Viv Ansanm gang coalition holds most of Port-au-Prince; a UN-backed Gang Suppression Force replaced the Kenya-led mission.
+    sides:
+      - name: Haitian police and the international force
+        entity: HTI
+        backers:
+          - {who: KEN, how: [troops]}
+          - {who: USA, how: [money, arms]}
+          - {who: "Private contractors (Vectus Global)", how: [alongside]}
+      - name: Viv Ansanm gang coalition
+        backers: []
+    links:
+      - {title: "Haitian crisis (2018–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Haitian_crisis_(2018%E2%80%93present)"}
+
+  - id: ecuador
+    name: "Ecuador: gang war"
+    kind: gangs
+    region: Americas
+    began: 2024-01-09
+    countries: [ECU]
+    note: The state's "internal armed conflict" against drug gangs such as Los Choneros and Los Lobos, which work with Mexican cartels.
+    sides:
+      - name: Ecuadorian state
+        entity: ECU
+        backers:
+          - {who: USA, how: [intel]}
+      - name: Drug gangs (Los Choneros, Los Lobos and others)
+        backers:
+          - {who: "Mexican cartels", how: [money, arms], alleged: true}
+    links:
+      - {title: "Ecuadorian conflict (2024–present) (Wikipedia)", url: "https://en.wikipedia.org/wiki/Ecuadorian_conflict_(2024%E2%80%93present)"}

@@ -149,6 +149,9 @@ SETTINGS: dict[str, object] = {
     "map_history_year": 1700,
     "map_month": "",                 # the month the Map's alliances, borders of the time and sea ice show ("YYYY-MM"; "" = the latest)
     "map_blocs": "nato",             # the groups the Map's Alliances and blocs layer shows (first filled, the rest outlined)
+    "map_ties_entity": "NZL",        # the country the Map's "Lines from a country" layer starts from
+    "map_ties_kind": "allies",       # ... and what it draws: fighting, allies, rivals, buys, sells, bases or missiles
+    "map_tour": True,                # the main map offers a tour of today's stories and the current wars
     "map_style_default": "light",    # the style new map panels open with: "light" (the app's own), "deep" (Deep Water) or "signal"        # the year the Map's "World in year" layer shows (it has its own slider)
     "history_map_groups": "war,built,belief,city",  # what the World-in-year maps mark: war, built, belief, city, disaster
     "history_map_window": 25,        # ... from this many years either side of the year shown
@@ -602,6 +605,7 @@ CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", 
            "base_map": ("online", "local", "plain"), "bigevents_pager": ("green", "yellow", "orange", "red"), "bigevents_gdacs": ("orange", "red"),
            "map_key": ("card", "below"),
            "map_style_default": ("light", "deep", "signal"),
+           "map_ties_kind": ("fighting", "allies", "rivals", "buys", "sells", "bases", "missiles"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
            "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "roads_world": ("major", "all"),
            "map_worldview": ("default", "arg", "bdg", "bra", "chn", "deu", "egy", "esp", "fra", "gbr", "grc", "idn", "ind", "iso", "isr", "ita", "jpn",
@@ -617,7 +621,7 @@ TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reli
          "world_dataverse_email", "world_dataverse_institution", "world_dataverse_position", "world_dataverse_purpose",
          "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model"}
 URLS = {"ollama_url", "searxng_url"}
-IDS = {"profile_average", "start_board"}
+IDS = {"profile_average", "start_board", "map_ties_entity"}
 IDLISTS = {"projects_first", "history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_blocs"}  # comma-separated ids, order kept
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
 MONTHS = {"map_month"}  # "YYYY-MM" or ""

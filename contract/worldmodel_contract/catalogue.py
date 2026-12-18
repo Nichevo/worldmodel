@@ -452,6 +452,20 @@ def congestion() -> dict:
     return _yaml("congestion.yaml")
 
 
+@lru_cache
+def groups() -> dict:
+    """What each group of countries is (groups.yaml): its kind, whether an attack on one binds the
+    others, how it decides, who leads it. Members are in memberships.csv."""
+    data = _yaml("groups.yaml") or {}
+    return {"kinds": dict(data.get("kinds") or {}), "groups": dict(data.get("groups") or {}),
+            "checked_until": data.get("checked_until")}
+
+
+def group_roles() -> list[dict[str, str | None]]:
+    """Observers, partners, candidates, associates and the suspended of each group (group_roles.csv)."""
+    return [_none_if_blank(r) for r in _csv("group_roles.csv")]
+
+
 def history_powers() -> dict[str, dict]:
     """Every power and dynasty by id, the dynasties-only ones too (group china)."""
     h = history()
@@ -520,6 +534,18 @@ def validate() -> list[str]:
             problems.append(f"memberships: unknown member {m['member_id']}")
         if m["valid_from"] and m["valid_to"] and m["valid_from"] > m["valid_to"]:
             problems.append(f"memberships: {m['group_id']}/{m['member_id']} ends before it starts")
+
+    for r in group_roles():
+        if r["group_id"] not in ents or not ents[r["group_id"]].is_group:
+            problems.append(f"group_roles: {r['group_id']} is not a group entity")
+        if r["entity_id"] not in ents:
+            problems.append(f"group_roles: unknown entity {r['entity_id']}")
+    gfacts = groups()
+    for gid, g in gfacts["groups"].items():
+        if gid not in ents:
+            problems.append(f"groups.yaml: unknown group {gid}")
+        if g.get("kind") not in gfacts["kinds"]:
+            problems.append(f"groups.yaml: {gid} has unknown kind {g.get('kind')}")
 
     for s in successions():
         for k in ("predecessor_id", "successor_id"):

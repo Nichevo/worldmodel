@@ -74,6 +74,8 @@ import { useGovernments } from "@/lib/parties";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { logHistory } from "@/lib/history";
 import LeadersCard from "@/components/analysis/LeadersCard";
+import GroupCard from "@/components/groups/GroupCard";
+import VotesStrip from "@/components/VotesStrip";
 import { eventsText, type AskPart } from "@/lib/ai";
 
 const CHARTS: { id: string; kind?: "line" | "bar" }[] = [
@@ -294,6 +296,8 @@ export default function EntityPage() {
       {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("latest") < 0 && <LatestOn entity={entity.entity_id} name={entity.short_name} />}
       {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("coming") < 0 && <EntityComingUp entity={entity.entity_id} name={entity.short_name} />}
 
+      {top && !isGroup && show("votes_strip") && <VotesStrip entity={entity.entity_id} />}
+
       {top && <CountryAbout entity={entity.entity_id} />}
 
       {top && profile.length > 0 && (
@@ -303,6 +307,8 @@ export default function EntityPage() {
       )}
 
       {tab === "overview" && cards.filter((c) => OVERVIEW_CARDS.includes(c.key) && c.on && show(c.key)).map((c) => <div key={c.key} id={`card-${c.key}`}>{c.el}</div>)}
+
+      {top && isGroup && <GroupCard group={entity.entity_id} />}
 
       {top && isGroup && entity.members.length > 0 && (
         <div className="card">

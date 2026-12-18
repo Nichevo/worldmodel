@@ -816,6 +816,9 @@ export type Settings = {
   map_history_year: number; // the year the Map's "World in year" layer shows
   map_month: string; // the month the Map's alliances, borders of the time and sea ice show ("YYYY-MM"; "" = the latest)
   map_blocs: string; // the groups the Alliances and blocs layer shows, comma-separated (first filled, the rest outlined)
+  map_ties_entity: string; // the country the "Lines from a country" layer starts from
+  map_ties_kind: string; // ... and what it draws: fighting, allies, rivals, buys, sells, bases, missiles
+  map_tour: boolean; // the main map offers a tour of today's stories and the wars
   map_style_default: "light" | "deep" | "signal"; // the style new map panels open with (lib/mapStyle)
   history_map_groups: string; // what the World-in-year maps mark: war, built, belief, city, disaster (comma list)
   history_map_window: number; // ... from this many years either side

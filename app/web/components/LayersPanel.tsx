@@ -37,6 +37,8 @@ import { forecastFields, hasWaves, hasWeather, OPACITY as WX_OPACITY, useRadar, 
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
 import { useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
 import { ALLIANCES_LETTER, useAlliances } from "@/lib/alliances";
+import { TIES_LETTER, useTies } from "@/lib/ties";
+import TiesPick from "@/components/TiesPick";
 import { monthLabel, useMapMonth } from "@/lib/mapMonth";
 import { setAside } from "@/lib/historyMode";
 import { YearEventTools } from "@/components/long/YearEvents";
@@ -64,6 +66,14 @@ let cwLatest: Promise<CrisisWatchMonth> | null = null;
 const eventsCache = new Map<string, Promise<MapEvents>>();
 
 // Several markers in one country spread round its centre, so they don't sit on each other.
+// The missile reach rings of "Lines from a country" put in with the other areas (alliances or the world in a year).
+function withRings<A extends { key: string; data: GeoJSON.FeatureCollection; count: number }>(areas: A | null, rings: GeoJSON.Feature[]): A | null {
+  if (!rings.length) return areas;
+  const key = `${areas?.key ?? ""}|rings:${rings.map((r) => `${r.properties?.label}@${(r.geometry as GeoJSON.Polygon).coordinates[0]?.[0]}`).join(",")}`;
+  return { ...(areas ?? {}), key, count: (areas?.count ?? 0) + rings.length,
+    data: { type: "FeatureCollection", features: [...(areas?.data.features ?? []), ...rings] } } as A;
+}
+
 function spread(c: [number, number], i: number): [number, number] {
   if (i === 0) return c;
   const ring = Math.ceil(Math.sqrt(i));
@@ -118,6 +128,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const { month } = useMapMonth();
   const allies = useAlliances(on(ALLIANCES_LETTER), (st.map_blocs || "nato").split(",").filter(Boolean),
     month, st.map_layer_opacity?.[ALLIANCES_LETTER] ?? PICTURE_OPACITY[ALLIANCES_LETTER]);
+  const ties = useTies(on(TIES_LETTER), st.map_ties_entity || "NZL", st.map_ties_kind || "allies");
   const past = useYearEvents(on("y"), pastYear);
   const pastLabels = useSettings().history_map_labels ?? 10;
   useEffect(() => {
@@ -289,6 +300,10 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         legend.push({ label: GROUP_LABEL[g], color: kindColor(Object.keys(KIND_GROUP).find((k) => KIND_GROUP[k] === g)!), shape: "dot" });
       }
     }
+    if (ties) {
+      legend.push(...ties.legend);
+      all.ties = ties.count;
+    }
     if (allies) {
       legend.push(...allies.legend);
       all.alliances = allies.count;
@@ -378,9 +393,9 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     // How solid each picture layer is: your own choice from the Layers panel, else the layer's usual.
     const fades = st.map_layer_opacity ?? {};
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
-    return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: allies?.areas ?? world, rasters: shown,
+    return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [allies, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -419,7 +434,7 @@ const MADE_SWATCH: Record<string, () => string> = {
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c", sea_floor: () => "#1f5f9e", depth_lines: () => "#4a4a4a",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
   wx_pressure: () => "#283040", wx_radar: () => "#1fa34a", wx_satellite: () => "#d0d8e0",
-  map_landuse: () => "#f2c14e", map_schools: () => "#ae3ec9", map_fun: () => "#f76707", map_rail: () => "#1971c2", sector_routes: () => cssVar("--accent") || cssVar("--series-1"), road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
+  map_landuse: () => "#f2c14e", map_schools: () => "#ae3ec9", map_fun: () => "#f76707", map_rail: () => "#1971c2", ties: () => "#1c7ed6", sector_routes: () => cssVar("--accent") || cssVar("--series-1"), road_traffic: () => "#e03131", wx_windlines: () => "#1c263a", wx_waves: () => "#3278d2", wx_swell: () => "#6e50c8",
 };
 
 // A layer's colour, as its dot and swatch show it.
@@ -800,6 +815,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {panel.layers.includes(FARM_LETTER) && (
             <Fold title="Crops and animals: what to show" open={find.startsWith("Crops") || !panel.fa}>
               <FarmPick token={panel.fa} onChange={(fa) => dispatch({ type: "panel", id: panel.id, patch: { fa } })} />
+            </Fold>
+          )}
+          {panel.layers.includes(TIES_LETTER) && (
+            <Fold title="Lines from a country: which country, and what" open={find.startsWith("Lines from")}>
+              <TiesPick />
             </Fold>
           )}
           {panel.layers.includes(ALLIANCES_LETTER) && (
@@ -1289,6 +1309,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
     if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
     if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
+    if (m.id === "ties") return { ok: true, why: "", source: "Worked out from the app's own lists: current wars and their backers, group memberships, bases abroad and missile ranges (typed in from public sources), plus BACI trade and OpenSanctions counts" };
     if (m.id === "alliances") return { ok: true, why: "", source: "Who belonged when: the app's membership list (typed in from the groups' own pages); shapes from Borders of the time when loaded, else today's countries" };
     if (m.id === "cartogram") return { ok: true, why: "", source: "Worked out here from the figure picked below it (people by default)" };
     if (m.id === "smoke") return { ok: true, why: "", source: "NASA GIBS, read from the internet" };

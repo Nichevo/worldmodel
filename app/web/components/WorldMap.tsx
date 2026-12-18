@@ -216,7 +216,9 @@ export type MapOutline = { entity: string; color: string; label: string };
 // text: a name written beside the mark (keep to a few marks, or the map gets crowded).
 export type MapMark = { key: string; lng: number; lat: number; color: string; hollow?: boolean; r?: number; opacity?: number; label: string; href?: string; text?: string };
 
-export type MapLine = { from: string; to: string; value: number; text?: string };
+// fromAt/toAt place an end at a point (a base, a capital) instead of the country's centre; color and
+// dash draw it in its own colour (dashed for "claimed" or "theirs here").
+export type MapLine = { from: string; to: string; value: number; text?: string; fromAt?: [number, number]; toAt?: [number, number]; color?: string; dash?: boolean; width?: number };
 
 export type MapPoint = { id: string; name: string; lng: number; lat: number; size: number; text?: string; capital?: boolean; color?: string };
 
@@ -629,11 +631,11 @@ export default function WorldMap({
 
     // The overlay feature under the pointer, if any (a few pixels' slack for thin lines and small dots).
     const overlayAt = (pt: maplibregl.Point) => {
-      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "marks", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
+      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "lines-dash", "marks", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
-      if (f && ["ov-lines", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
+      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
     // The city dot under the pointer, if any: its city id.
@@ -1685,28 +1687,34 @@ export default function WorldMap({
   }, [pointsKey, fitPoints, pointsTop]);
 
   // Routes between countries: curved lines from each exporter to its buyer, wider for more.
-  const linesKey = lines ? lines.map((l) => `${l.from}>${l.to}:${l.value}`).join(",") : null;
+  const linesKey = lines ? lines.map((l) => `${l.from}>${l.to}:${l.value}:${l.color ?? ""}:${l.dash ? 1 : 0}:${l.fromAt ?? ""}:${l.toAt ?? ""}:${l.width ?? ""}`).join(",") : null;
   useEffect(() => {
     const m = map.current;
     if (!m || linesKey === null) return;
     let live = true;
     const apply = () => countryCentres().then((c) => {
       if (!live || !map.current) return;
-      const ls = (lines ?? []).filter((l) => c[l.from] && c[l.to]);
+      const end = (iso: string, at?: [number, number]) => at ?? c[iso];
+      const ls = (lines ?? []).filter((l) => end(l.from, l.fromAt) && end(l.to, l.toAt));
       const top = Math.max(1, ...ls.map((l) => l.value));
       const data: GeoJSON.FeatureCollection = {
         type: "FeatureCollection",
         features: [...ls].sort((a, b) => a.value - b.value).map((l) => ({
-          type: "Feature", geometry: { type: "LineString", coordinates: arc(c[l.from], c[l.to]) },
-          properties: { w: 0.8 + 7 * Math.sqrt(l.value / top), label: l.text ?? "" },
+          type: "Feature", geometry: { type: "LineString", coordinates: arc(end(l.from, l.fromAt), end(l.to, l.toAt)) },
+          properties: { w: l.width ?? 0.8 + 7 * Math.sqrt(l.value / top), label: l.text ?? "", dash: !!l.dash, ...(l.color ? { color: l.color } : {}) },
         })),
       };
       const src = m.getSource("ov-lines") as GeoJSONSource | undefined;
       if (src) src.setData(data);
       else {
+        const accent = cssVar("--accent") || cssVar("--series-1");
+        const color = ["coalesce", ["get", "color"], accent] as unknown as ExpressionSpecification;
         m.addSource("ov-lines", { type: "geojson", data });
-        m.addLayer({ id: "ov-lines", type: "line", source: "ov-lines", layout: { "line-cap": "round" }, paint: {
-          "line-color": cssVar("--accent") || cssVar("--series-1"), "line-opacity": 0.55, "line-width": ["get", "w"],
+        m.addLayer({ id: "ov-lines", type: "line", source: "ov-lines", filter: ["!", ["get", "dash"]], layout: { "line-cap": "round" }, paint: {
+          "line-color": color, "line-opacity": 0.6, "line-width": ["get", "w"],
+        } }, m.getLayer("hover") ? "hover" : undefined);
+        m.addLayer({ id: "ov-lines-dash", type: "line", source: "ov-lines", filter: ["get", "dash"], paint: {
+          "line-color": color, "line-opacity": 0.6, "line-width": ["get", "w"], "line-dasharray": [2, 1.5],
         } }, m.getLayer("hover") ? "hover" : undefined);
       }
     });

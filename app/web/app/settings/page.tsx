@@ -1801,6 +1801,8 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
           ))}
         </div>
       </Field>
+      <Toggle k="map_tour" label="Map tour button" hint="A small Tour button at the top of the main map: it flies round today's most-reported stories or the current wars, 12 seconds each, with pause, back and next. Off: no button."
+        on={s.map_tour !== false} set={(v) => save({ map_tour: v })} />
       <Field k="sharp_outside_nz" label="Satellite (sharp) outside New Zealand" hint="In New Zealand the sharp background is LINZ's aerial photos (needs the free LINZ_BASEMAPS_API_KEY: Data status > Keys you can add). Elsewhere: Esri World Imagery, about 0.5 m, shown straight from Esri for looking only (its terms do not allow saving it or giving it to AI), or the 10 m Sentinel-2 picture.">
         <div className="seg" role="group" aria-label="Sharp pictures outside New Zealand">
           {([["esri", "Esri World Imagery"], ["eox", "Stay at 10 m"]] as const).map(([v, t]) => (

@@ -3141,3 +3141,12 @@ tr.on td { background: var(--surface-2, #8881); }
 /* Religion > Links: factor chips that switch on and off */
 button.chip { cursor: pointer; background: var(--surface); color: var(--ink-2); }
 button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 600; border-color: var(--ink-2); }
+
+/* The main map's tour (components/MapTour): a pill to start, then a card at the top middle. */
+.map-tour { position: absolute; z-index: 500; top: 10px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 140px));
+  background: var(--surface); color: var(--ink); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); padding: 8px 12px;
+  display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.map-tour.shut { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 8px; opacity: .85; }
+.map-tour-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.map-tour-bar { height: 2px; background: var(--accent); margin-top: 6px; transform-origin: left; animation: map-tour-run linear forwards; }
+@keyframes map-tour-run { from { transform: scaleX(0); } to { transform: scaleX(1); } }
