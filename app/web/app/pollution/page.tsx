@@ -8,7 +8,7 @@ import CountryChoice from "@/components/CountryChoice";
 import IndicatorSet from "@/components/IndicatorSet";
 import NatureEvents from "@/components/NatureEvents";
 import PollutionCard from "@/components/PollutionCard";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { RankedCard, useKeys } from "@/components/PageLook";
 import { api, type NatureEvent, type PollutionPage } from "@/lib/api";
 import { logHistory } from "@/lib/history";

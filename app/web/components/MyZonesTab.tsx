@@ -7,7 +7,7 @@
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { type Drawn, type DrawMode, useZoneDraw } from "@/components/ZoneDraw";
 import { useSettings } from "@/lib/settings";
 import type { Settings } from "@/lib/api";

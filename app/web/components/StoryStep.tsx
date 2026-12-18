@@ -9,7 +9,7 @@ import ElectricityMap from "@/components/ElectricityMap";
 import EnergyFlowCard from "@/components/EnergyFlowCard";
 import LargestCities from "@/components/LargestCities";
 import SeaIceCard from "@/components/SeaIceCard";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, get, type Indicator, type MapRange, type Ranking, type RankingRow, type SeriesRow } from "@/lib/api";
 import { chrome, linesOption } from "@/lib/charts";
 import { cssVar } from "@/lib/colors";

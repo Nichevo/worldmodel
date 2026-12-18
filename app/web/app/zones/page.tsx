@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
-import WorldMap, { type MapPoint } from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
+import type { MapPoint } from "@/components/WorldMap";
 import { api, get, type BeyondOther, type Indicator, type Ranking, type Zone } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 

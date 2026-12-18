@@ -5,7 +5,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { Frame, notLoaded, type Props } from "@/components/story/Frame";
 import { PressuresBody } from "@/components/wars/PressuresCard";
 import { pressuresApi, scoreColor, times } from "@/lib/pressures";

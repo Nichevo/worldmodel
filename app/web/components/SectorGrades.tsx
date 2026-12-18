@@ -8,7 +8,7 @@
 import { useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Help from "@/components/Help";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { useCss } from "@/lib/colors";
 import type { MaterialGrade as Grade, GradeAxis, GradePlant, SectorGrades as Grades } from "@/lib/api";

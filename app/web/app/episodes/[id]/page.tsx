@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { useSavePicture } from "@/lib/cards";
 import { type Episode, type EpisodeChart, cyclesApi, episodeOption, fmt1 } from "@/lib/cycles";

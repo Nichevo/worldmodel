@@ -12,7 +12,7 @@ import LandCompare from "@/components/LandCompare";
 import LandYears from "@/components/land/LandYears";
 import FoodLeaders from "@/components/land/FoodLeaders";
 import TopCrops from "@/components/land/TopCrops";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import {

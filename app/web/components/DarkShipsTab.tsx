@@ -7,7 +7,8 @@
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import WorldMap, { type MapMark } from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
+import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
 import {
   CONF_LABEL, type Confidence, confClass, type Mark, radarSpots, type RadarSpot, setWatchMark, type Silence, watchMarks, type WatchRate, wentDark,

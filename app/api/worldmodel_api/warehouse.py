@@ -55,6 +55,36 @@ def resolve(setting: str | None = None) -> Path:
     raise WarehouseError(f"no warehouse found: set WORLDMODEL_WAREHOUSE, run the pipeline, or restore {SAMPLE}")
 
 
+def db_threads() -> int:
+    """The setting db_threads (Settings > How the web app runs > Speed): CPU threads DuckDB may use for
+    the API's reads, 0 for every core. WORLDMODEL_DB_THREADS overrides it (tests, trying values)."""
+    env = os.environ.get("WORLDMODEL_DB_THREADS")
+    if env:
+        return max(0, int(env))
+    from worldmodel_contract import local
+    try:
+        return max(0, int(local.load_settings().get("db_threads", 4)))
+    except (TypeError, ValueError, OSError):
+        return 4
+
+
+def _set_threads(o: "Opened") -> None:
+    """Keep the connection's thread count at the setting. On a 32-thread PC (Dec 2026) DuckDB's default of
+    every core made each small read of series take about 0.6 s inside the API, mostly waiting on the other
+    threads and on Windows' memory lock; with 4 the same read took 17 ms outside the API, against 85 ms."""
+    want = db_threads()
+    if o.meta.get("_threads") == str(want):
+        return
+    cur = o.con.cursor()
+    try:
+        cur.execute("RESET threads" if want == 0 else f"SET threads = {int(want)}")
+    except duckdb.Error:
+        pass  # keep DuckDB's own number rather than fail every call
+    finally:
+        cur.close()
+    o.meta["_threads"] = str(want)
+
+
 class Warehouse:
     """One read-only connection, reopened when the live build changes."""
 
@@ -95,6 +125,7 @@ class Warehouse:
                 # (another thread) would fail with "connection closed". It closes itself once
                 # nothing uses it any more.
                 self._opened = o = self._open(path)
+            _set_threads(o)
             return o
 
     def has_filled(self) -> bool:

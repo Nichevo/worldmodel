@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
-import RegionMap from "@/components/RegionMap";
 import { api, type Regions } from "@/lib/api";
 import { useSavePicture } from "@/lib/cards";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { formatValue } from "@/lib/format";
 import { short } from "@/lib/sectors";
+
+// The map library loads only when a country has region outlines to draw.
+const RegionMapLazy = lazy(() => import("@/components/RegionMap"));
+const RegionMap = (p: React.ComponentProps<typeof RegionMapLazy>) => <Suspense fallback={<div className="map-wrap" aria-busy="true" />}><RegionMapLazy {...p} /></Suspense>;
 
 // The regions inside a country or state (New Zealand's 16 regions, the US states, a state's
 // counties): one figure at a time on a map of their outlines, as bars for a year or lines over

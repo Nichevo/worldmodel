@@ -16,7 +16,7 @@ from fastapi.responses import Response
 
 from worldmodel_contract import catalogue, cohort, energy_flow, sector_measures
 from worldmodel_contract import forecast as statforecast
-from worldmodel_contract.queries import SeriesQuery, divergence_sql, forecast_pairs_sql, series_sql
+from worldmodel_contract.queries import SeriesQuery, divergence_sql, forecast_pairs_sql, series_many_sql, series_sql
 from worldmodel_api import core, grid, learn, userdata
 from worldmodel_api import public as public_api
 from worldmodel_api.core import api, cursor, rows, split
@@ -107,9 +107,22 @@ def series_many(indicators: str = Query(..., description="Comma-separated indica
     """Several indicators for the same entities in one call ({indicator: rows}), so a page of
     charts makes one request instead of dozens. Unknown indicators come back empty."""
     ids = split(indicators)[:60]
-    known = {r["indicator_id"] for r in rows("SELECT indicator_id FROM indicators WHERE indicator_id IN (SELECT unnest(?))", [ids])}
-    known |= {i for i in ids if core.indicator_known(i) and i not in known and i.startswith("sec__")}
-    return {i: (_series(i, entities, None, start, end, None, "", "central", True, None) if i in known else []) for i in ids}
+    freq = {r["indicator_id"]: r["frequency"] for r in
+            rows("SELECT indicator_id, frequency FROM indicators WHERE indicator_id IN (SELECT unnest(?))", [ids])}
+    sector = {i for i in ids if i not in freq and i.startswith("sec__") and core.indicator_known(i)}
+    # Yearly stored figures in one query (each query on series costs about half a second on the full data
+    # however few rows it gives, so a country page's 30 charts took 10 s). Monthly and quarterly ones fill
+    # gaps from other sources, and sector figures are worked out: those go one at a time as before.
+    plain = [i for i in ids if i in freq and freq[i] not in ("M", "Q") and not sector_measures.is_measure(i)]
+    out: dict[str, list] = {i: [] for i in ids}
+    if plain:
+        sql, params = series_many_sql(plain, split(entities), start, end)
+        for r in rows(sql, params):
+            out[r["indicator_id"]].append(r)
+    for i in ids:
+        if (i in freq and i not in plain) or i in sector:
+            out[i] = _series(i, entities, None, start, end, None, "", "central", True, None)
+    return out
 
 
 @api.get("/map")

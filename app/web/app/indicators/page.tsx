@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
 import Ratios from "@/components/Ratios";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { QualityBadge, QualityCard, SCORE_ORDER, SCORE_TEXT } from "@/components/Quality";
 import { api, GRADE_TEXT, type Grade, type Indicator, type QualityList, type QualityScore } from "@/lib/api";
 import { DIVERGING } from "@/lib/colors";

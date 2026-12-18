@@ -11,7 +11,7 @@ import EChart from "@/components/EChart";
 import IndicatorSet from "@/components/IndicatorSet";
 import NatureEvents from "@/components/NatureEvents";
 import TransportCard, { AccidentList } from "@/components/TransportCard";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { RoutesTable } from "@/components/Routes";
 import CongestionView from "@/components/Congestion";
 import BusiestAirports from "@/components/BusiestAirports";

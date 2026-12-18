@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { fmtMeasure } from "@/components/MilitaryCard";
 import { entityVar } from "@/lib/look";
 import { osintApi, type Military } from "@/lib/osint";

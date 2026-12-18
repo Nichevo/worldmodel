@@ -10,7 +10,7 @@ import StorageBanner from "@/components/StorageBanner";
 import PastCopyBanner from "@/components/PastCopyBanner";
 import CommandPalette from "@/components/CommandPalette";
 import TourBar from "@/components/TourBar";
-import HistoryHost from "@/components/HistoryPopup";
+import HistoryHost from "@/components/HistoryHostLazy";
 import { PlaceDialogsHost } from "@/components/whatsnew/Dialogs";
 import SpeedWatch from "@/components/SpeedWatch";
 import { WidthHost } from "@/components/PageWidth";

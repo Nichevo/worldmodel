@@ -9,7 +9,8 @@ import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import WorldMap, { type MapMark } from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
+import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
 import {
   addProject, answerProject, type CollectionLog, gb, KEY, LIFE_LABEL, type Life, type Pic, type Project, projectAction, projectCheckFile, projectDetail,

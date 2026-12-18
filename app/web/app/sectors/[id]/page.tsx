@@ -15,7 +15,7 @@ import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import FuelBalance from "@/components/FuelBalance";
 import Help from "@/components/Help";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, type SectorDetail, type SectorMeasure, type SectorStage } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { amount, concentrationOption, hhiText, money, pricesOption, rankingBars, routesSankey, yearLines } from "@/lib/sectors";

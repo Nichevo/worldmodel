@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Help from "@/components/Help";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, type CityRow } from "@/lib/api";
 import { cityPoints, cityPopulation, growth, people } from "@/lib/cities";
 
