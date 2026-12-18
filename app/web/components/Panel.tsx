@@ -19,6 +19,7 @@ import { useSwipe } from "@/lib/swipe";
 import { DETAIL_LAYERS, detailsHref } from "@/lib/layerDetails";
 import WeatherOverlay from "@/components/WeatherOverlay";
 import NewsPanel from "@/components/NewsPanel";
+import MapTour from "@/components/MapTour";
 import { hasWeather } from "@/lib/weather";
 import type * as maplibregl from "maplibre-gl";
 import WorldMap, { makeScale, type Overlay, type Scale, type Spark } from "@/components/WorldMap";
@@ -859,8 +860,9 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         historyYear={marks.historyYear}
         outlines={marks.outlines}
         marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
-        lines={routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
-          text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? undefined}
+        lines={routes || marks.lines ? [...(routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
+          text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? []),
+          ...(marks.lines ?? [])] : undefined}
         legend={legend}
         areas={thenOn ? thenAreas : marks.areas}
         raster={mainRasters}
@@ -889,6 +891,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         onNow={onNow} />}
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
+      {!thenOn && panelSettings.map_tour !== false && <MapTour map={mapObj} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}
       {farmOn && !wxOn && farmPoint && <FarmCard point={farmPoint} onClose={() => setFarmPoint(null)} />}
       {layersPanel?.(marks.counts)}

@@ -1,0 +1,75 @@
+# What each group of countries is, for its card on the group's page and the Groups list.
+# Who belongs when is in memberships.csv; observers, partners, candidates and the suspended in
+# group_roles.csv. The shares of the world's people and economy are worked out from the app's own figures.
+#
+#   kind      defence (an attack on one binds the others) | security (works together, no binding promise)
+#             | intelligence | union (members pool powers in common bodies and law) | economic (trade or money)
+#             | regional (a region's general body) | political (talks and common positions) | commodity
+#   defence   whether an attack on one binds the others, in a line
+#   decides   how it takes decisions
+#   leads     who leads it, and since when (checked at checked_until)
+#   hq, founded, site
+
+checked_until: 2026-12
+
+kinds:
+  defence: Defence alliance
+  security: Security partnership
+  intelligence: Intelligence alliance
+  union: Union
+  economic: Economic bloc
+  regional: Regional body
+  political: Political group
+  commodity: Producers' group
+
+groups:
+  nato: {kind: defence, founded: 1949, hq: Brussels, defence: "Yes: Article 5, an armed attack on one is an attack on all.", decides: "Consensus in the North Atlantic Council.", leads: "Secretary General Mark Rutte (since October 2024)", site: "https://www.nato.int"}
+  csto: {kind: defence, founded: 1992, hq: Moscow, defence: "Yes: Article 4 of the Collective Security Treaty.", decides: "Consensus of the Collective Security Council.", site: "https://odkb-csto.org"}
+  anzus: {kind: defence, founded: 1951, defence: "Each will act to meet a common danger (Article IV); the US suspended its promise to New Zealand in 1986.", decides: "Treaty partners; Australia and the US meet each year (AUSMIN).", site: "https://www.dfat.gov.au/international-relations/security/anzus"}
+  aukus: {kind: security, founded: 2021, defence: "No: submarines (Pillar 1) and advanced technology (Pillar 2), no defence promise.", decides: "The three governments."}
+  quad: {kind: security, founded: 2007, defence: "No.", decides: "Leaders' and foreign ministers' meetings."}
+  five-eyes: {kind: intelligence, founded: 1946, defence: "No: they share signals intelligence.", decides: "Agreements between the five agencies."}
+  jef: {kind: security, founded: 2014, hq: "Northwood, UK", defence: "No: a force that can act together quickly, under UK lead.", decides: "The ten defence ministers.", site: "https://jefnations.org"}
+  bucharest-nine: {kind: security, founded: 2015, defence: "No (all are covered by NATO's Article 5).", decides: "Presidents' meetings."}
+  aes: {kind: defence, founded: 2023, hq: Bamako, defence: "Yes: an attack on one is an attack on all (Liptako-Gourma Charter, 2023).", decides: "Heads of state; a confederation since July 2024."}
+  warsaw-pact: {kind: defence, founded: 1955, hq: Moscow, defence: "Yes, until it ended in 1991.", decides: "Led by the Soviet Union."}
+  eu: {kind: union, founded: 1958, hq: Brussels, defence: "A mutual-assistance clause (Article 42.7), weaker than NATO's.", decides: "Qualified majority for most laws; unanimity for foreign policy, tax and new members.", leads: "Commission President Ursula von der Leyen; Council President António Costa", site: "https://european-union.europa.eu"}
+  euro-area: {kind: economic, founded: 1999, hq: Frankfurt, defence: "No.", decides: "The European Central Bank sets one interest rate.", site: "https://www.ecb.europa.eu"}
+  african-union: {kind: regional, founded: 2002, hq: "Addis Ababa", defence: "Can intervene in grave cases (Article 4h); no binding defence promise.", decides: "Consensus, else two-thirds of the Assembly.", site: "https://au.int"}
+  ecowas: {kind: economic, founded: 1975, hq: Abuja, defence: "A protocol on mutual defence (1981) and a standby force.", decides: "Heads of state, by consensus.", site: "https://ecowas.int"}
+  sadc: {kind: economic, founded: 1992, hq: Gaborone, defence: "A mutual defence pact (2003).", decides: "Consensus of the summit.", site: "https://www.sadc.int"}
+  eac: {kind: economic, founded: 2000, hq: Arusha, defence: "No.", decides: "Consensus of the summit.", site: "https://www.eac.int"}
+  igad: {kind: regional, founded: 1996, hq: Djibouti, defence: "No.", decides: "Assembly of heads of state.", site: "https://igad.int"}
+  asean: {kind: regional, founded: 1967, hq: Jakarta, defence: "No: it keeps out of members' affairs.", decides: "Consensus.", site: "https://asean.org"}
+  sco: {kind: security, founded: 2001, hq: Beijing, defence: "No: security talks and exercises, no defence promise.", decides: "Consensus.", site: "https://eng.sectsco.org"}
+  brics: {kind: political, founded: 2009, defence: "No.", decides: "Consensus of the leaders' summit; its New Development Bank lends."}
+  g7: {kind: political, founded: 1975, defence: "No.", decides: "Leaders' summit; the chair rotates each year."}
+  g20: {kind: political, founded: 1999, defence: "No.", decides: "Leaders' summit; the chair rotates each year."}
+  oecd: {kind: economic, founded: 1961, hq: Paris, defence: "No.", decides: "Consensus of the Council.", leads: "Secretary-General Mathias Cormann (since 2021)", site: "https://www.oecd.org"}
+  gcc: {kind: regional, founded: 1981, hq: Riyadh, defence: "A joint defence pact (2000) and the Peninsula Shield Force.", decides: "Consensus of the Supreme Council.", site: "https://www.gcc-sg.org"}
+  arab-league: {kind: regional, founded: 1945, hq: Cairo, defence: "A joint defence treaty (1950), rarely used.", decides: "Decisions bind only those who vote for them.", site: "http://www.leagueofarabstates.net"}
+  commonwealth: {kind: political, founded: 1949, hq: London, defence: "No.", decides: "Heads of government meeting every two years.", site: "https://thecommonwealth.org"}
+  pif: {kind: regional, founded: 1971, hq: Suva, defence: "No (the Boe Declaration of 2018 on shared security does not bind).", decides: "Consensus of the leaders' yearly meeting.", site: "https://forumsec.org"}
+  pacific-islands: {kind: regional, founded: 1971, defence: "No.", decides: "This app's own group: the Pacific Islands Forum without Australia and New Zealand."}
+  apec: {kind: economic, founded: 1989, hq: Singapore, defence: "No.", decides: "Non-binding, by consensus.", site: "https://www.apec.org"}
+  cptpp: {kind: economic, founded: 2018, defence: "No.", decides: "A free trade agreement run by its commission; the UK joined in December 2024."}
+  rcep: {kind: economic, founded: 2022, defence: "No.", decides: "A free trade agreement run by its joint committee.", site: "https://rcepsec.org"}
+  efta: {kind: economic, founded: 1960, hq: Geneva, defence: "No.", decides: "Consensus of the Council.", site: "https://www.efta.int"}
+  usmca: {kind: economic, founded: 2020, defence: "No.", decides: "A free trade agreement; its joint review is due in 2026."}
+  nafta: {kind: economic, founded: 1994, defence: "No.", decides: "Replaced by the USMCA in 2020."}
+  mercosur: {kind: economic, founded: 1991, hq: Montevideo, defence: "No.", decides: "Consensus of the Common Market Council.", site: "https://www.mercosur.int"}
+  eaeu: {kind: economic, founded: 2015, hq: Moscow, defence: "No.", decides: "The Supreme Eurasian Economic Council, by consensus.", site: "https://eaeunion.org"}
+  cis: {kind: regional, founded: 1991, hq: Minsk, defence: "No (the CSTO is separate).", decides: "Consensus; members can opt out of any decision."}
+  turkic-states: {kind: political, founded: 2009, hq: Istanbul, defence: "No.", decides: "Heads of state.", site: "https://www.turkicstates.org"}
+  oas: {kind: regional, founded: 1948, hq: "Washington, DC", defence: "The Rio Treaty (1947) is a separate defence pact for some members.", decides: "One vote each; most decisions by majority.", site: "https://www.oas.org"}
+  celac: {kind: political, founded: 2011, defence: "No.", decides: "Consensus; no permanent secretariat."}
+  caricom: {kind: economic, founded: 1973, hq: Georgetown, defence: "No (a separate Regional Security System covers some).", decides: "Conference of heads of government.", site: "https://caricom.org"}
+  council-of-europe: {kind: political, founded: 1949, hq: Strasbourg, defence: "No.", decides: "Committee of Ministers; the European Court of Human Rights rules on members.", site: "https://www.coe.int"}
+  osce: {kind: security, founded: 1975, hq: Vienna, defence: "No: talks, election monitors and field missions.", decides: "Consensus of all 57.", site: "https://www.osce.org"}
+  oic: {kind: political, founded: 1969, hq: Jeddah, defence: "No.", decides: "Summits and foreign ministers' councils.", site: "https://www.oic-oci.org"}
+  arctic-council: {kind: regional, founded: 1996, hq: "Tromsø", defence: "No: military security is kept out of it.", decides: "Consensus of the eight states.", site: "https://arctic-council.org"}
+  opec: {kind: commodity, founded: 1960, hq: Vienna, defence: "No.", decides: "Ministerial conference, by unanimity.", site: "https://www.opec.org"}
+  opec-plus: {kind: commodity, founded: 2016, hq: Vienna, defence: "No.", decides: "OPEC with Russia and the others, under the Declaration of Cooperation; Saudi Arabia and Russia lead."}
+  unsc: {kind: political, founded: 1946, hq: New York, defence: "Can order force under Chapter VII.", decides: "Nine of fifteen votes, with no veto from the five permanent members."}
+  abraham-accords: {kind: political, founded: 2020, defence: "No: normal ties with Israel.", decides: "Separate agreements with Israel, brokered by the US."}
+  antarctic-treaty: {kind: political, founded: 1959, hq: "Buenos Aires", defence: "No: Antarctica is kept for peace and science.", decides: "Consensus of the Consultative Parties.", site: "https://www.ats.aq"}

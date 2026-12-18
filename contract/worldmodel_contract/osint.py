@@ -54,6 +54,40 @@ def war(war_id: str) -> dict | None:
     return next((w for w in wars() if w["id"] == war_id), None)
 
 
+@lru_cache
+def conflicts_file() -> dict:
+    """Current wars and armed conflicts (conflicts.yaml): what each is, where the fighting is and who
+    backs whom. Figures come from the app's data, not from this file."""
+    return yaml.safe_load((CATALOGUES / "conflicts.yaml").read_text(encoding="utf-8")) or {}
+
+
+def conflicts() -> list[dict]:
+    return list(conflicts_file().get("conflicts") or [])
+
+
+def conflict(conflict_id: str) -> dict | None:
+    return next((c for c in conflicts() if c["id"] == conflict_id), None)
+
+
+# How a backer helps a side, in words.
+BACKING = {"arms": "arms", "intel": "intelligence", "money": "money", "troops": "troops", "alongside": "fights alongside",
+           "staging": "lets it use its land"}
+
+
+@lru_cache
+def foreign_bases() -> list[dict]:
+    """Well-known military bases a country keeps in another (foreign_bases.yaml)."""
+    data = yaml.safe_load((CATALOGUES / "foreign_bases.yaml").read_text(encoding="utf-8")) or {}
+    return list(data.get("bases") or [])
+
+
+@lru_cache
+def missile_reach() -> list[dict]:
+    """Each country's longest-range missile and how far it reaches (missile_reach.yaml)."""
+    data = yaml.safe_load((CATALOGUES / "missile_reach.yaml").read_text(encoding="utf-8")) or {}
+    return list(data.get("reach") or [])
+
+
 # Oryx's equipment categories, in its own words, with a short id each.
 LOSS_CATEGORIES: dict[str, str] = {
     "tanks": "Tanks", "afv": "Armoured fighting vehicles", "ifv": "Infantry fighting vehicles",

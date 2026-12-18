@@ -390,3 +390,78 @@ def research_library():
     research_check.start_if_due(bool(s.get("research_check", True)))
     k = research_check.kept()
     return {**research.library(k), "note": (k or {}).get("note"), "off": False}
+
+
+# ----------------------------------------------------------------------------- current wars, ties, groups
+_CONFLICTS = None
+
+
+def _conflicts_kept():
+    global _CONFLICTS
+    if _CONFLICTS is None:
+        from worldmodel_api import busy
+        _CONFLICTS = busy.Kept("current wars", wait=60)
+    return _CONFLICTS
+
+
+@api.get("/conflicts")
+def conflicts_list():
+    """Current wars (contract conflicts.yaml): kind, days running, deaths recorded since each began (UCDP and ACLED apart)
+    and which way it is heading (the last four weeks of events and deaths against the four before, and CrisisWatch)."""
+    from datetime import date
+
+    from worldmodel_api import conflicts
+    return _conflicts_kept().get((_build_id(), date.today().isoformat()), lambda: conflicts.listing(rows))
+
+
+@api.get("/conflicts/of/{entity_id}")
+def conflicts_of(entity_id: str):
+    """The current wars a country is a side in, backs a side of, or has on its land."""
+    from worldmodel_api import conflicts
+    return {"entity": entity_id.upper(), "wars": conflicts.of_country(rows, entity_id.upper())}
+
+
+@api.get("/conflicts/{conflict_id}")
+def conflict_one(conflict_id: str):
+    """One current war: sides and backers, deaths by month, where the fighting is, displaced, which way it is heading."""
+    from worldmodel_api import conflicts
+    got = conflicts.detail(rows, conflict_id)
+    if got is None:
+        raise HTTPException(404, f"no current war {conflict_id}")
+    return got
+
+
+@api.get("/ties")
+def ties_get(entity: str = "NZL", kind: str = "allies"):
+    """Ties from a country for the map: lines to who it fights, its allies, rivals, trade partners and bases abroad,
+    and its missiles' reach (kinds in /ties/kinds)."""
+    from worldmodel_api import ties
+    try:
+        return ties.ties(rows, entity.upper(), kind)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@api.get("/ties/kinds")
+def ties_kinds():
+    from worldmodel_api import ties
+    return {"kinds": [{"id": k, **v} for k, v in ties.KINDS.items()]}
+
+
+@api.get("/groups")
+def groups_list():
+    """Every group of countries with members: its kind, members today, observers, partners and candidates,
+    and its share of the world's people and economy."""
+    from worldmodel_api import groups
+    return groups.listing(rows)
+
+
+@api.get("/groups/{group_id}")
+def group_one(group_id: str):
+    """One group's card: what it is, whether an attack on one binds the others, how it decides, who leads it,
+    members today, other roles and its shares of the world."""
+    from worldmodel_api import groups
+    got = groups.card(rows, group_id)
+    if got is None:
+        raise HTTPException(404, f"no group {group_id}")
+    return got
