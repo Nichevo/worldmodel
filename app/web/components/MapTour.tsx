@@ -9,6 +9,7 @@ import type * as maplibregl from "maplibre-gl";
 import { api } from "@/lib/api";
 import { countryCentres } from "@/lib/geo";
 import { geo, HEADING_COLOR, big } from "@/lib/geopol";
+import { saveSettings } from "@/lib/settings";
 
 type Stop = { key: string; title: string; text: string; when?: string; href?: string; hrefText?: string; color?: string;
   at?: [number, number]; box?: [[number, number], [number, number]] };
@@ -90,6 +91,8 @@ export default function MapTour({ map }: { map: maplibregl.Map | null }) {
         <span className="small muted">Tour:</span>
         <button className="small" onClick={() => setKind("stories")} title="Fly round today's most-reported stories, 12 seconds each">Today&apos;s stories</button>
         <button className="small" onClick={() => setKind("wars")} title="Fly round the current wars, deadliest first, 12 seconds each">Wars</button>
+        <button className="small" onClick={() => saveSettings({ map_tour: false }).catch(() => undefined)} aria-label="Hide the tour bar"
+          title="Hide the Tour bar (no tours of today's stories or the wars). Bring it back in Layers > Map look or Settings > Maps.">✕</button>
       </div>
     );
   }

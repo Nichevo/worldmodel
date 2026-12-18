@@ -673,6 +673,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             <label className="small"><input type="checkbox" checked={s.globe_space} onChange={(e) => saveSettings({ globe_space: e.target.checked }).catch(() => undefined)} /> Space look (dark sky, blue glow and land)</label>
             <label className="small"><input type="checkbox" checked={s.globe_grid} onChange={(e) => saveSettings({ globe_grid: e.target.checked }).catch(() => undefined)} /> Grid lines</label>
           </>)}
+          <label className="small" title="Off: no Tour bar on the main map, so no flying round today's stories or the wars. Also in Settings > Maps."><input type="checkbox" checked={s.map_tour !== false} onChange={(e) => saveSettings({ map_tour: e.target.checked }).catch(() => undefined)} /> Tour bar (today&apos;s stories, wars) on the main map</label>
         </div>
       </div>
 
