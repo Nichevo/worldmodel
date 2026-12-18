@@ -80,6 +80,14 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "ne_roads": ("Main roads", [(3.5, 1), (5, 2), (99, 3)], 8000),
     "ne_ferries": ("Ferry routes", [(99, 1)], 400),
     "ne_islands": ("Small islands", [(99, 1)], 4000),
+    # First peoples (connectors/first_peoples.py): land handed over 1784-1894 (every cession at every zoom),
+    # Native Land Digital's territories, languages and treaties, and today's reservations and reserves
+    # (rank 1: 1,000 km² and more, from the world map; 2: the rest, from a region's zoom).
+    "land_cessions": ("Native land handed over", [(99, 1)], 2000),
+    "native_territories": ("Traditional territories", [(99, 1)], 3000),
+    "native_languages": ("Indigenous languages", [(99, 1)], 3000),
+    "native_treaties": ("Treaties with Indigenous nations", [(99, 1)], 2000),
+    "native_lands": ("Reservations and reserves", [(4, 1), (99, 2)], 5000),
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {
@@ -94,7 +102,12 @@ NOT_LOADED = {
     "field_outlines": "none loaded yet: a refresh reads Norway's (Sodir) and the UK's (NSTA) field outlines (Settings > Oil and gas fields)",
     "mine_outlines": "none loaded yet: a refresh reads the mining polygons (Maus et al.) and keeps their outlines",
     "industry_sites": "none loaded yet: a refresh reads them from OpenStreetMap, New Zealand and Australia first (the whole world over a few monthly refreshes)",
+    "land_cessions": "none loaded yet: a refresh reads Royce's land cessions from the US Forest Service (Settings > Long history: First peoples)",
+    "native_lands": "none loaded yet: a refresh reads US reservations (Census) and Canada's reserves (Settings > Long history: First peoples)",
 }
+for _id in ("native_territories", "native_languages", "native_treaties"):
+    NOT_LOADED[_id] = ("none loaded yet: add a free Native Land Digital key (NATIVE_LAND_API_KEY) in Settings > Keys, then refresh; "
+                       "or save its three GeoJSON files into var\\manual\\native_land and run load.bat native_land")
 for _id in ("ne_disputed", "ne_subunits", "ne_lat_lines", "ne_land_names", "ne_sea_names", "ne_peaks", "ne_lakes", "ne_ice",
             "ne_reefs", "ne_playas", "ne_roads", "ne_ferries", "ne_islands"):
     NOT_LOADED[_id] = ("none loaded yet: a refresh downloads Natural Earth's extra map sets (about 85 MB; "
@@ -144,7 +157,8 @@ def _spans(west: float, east: float) -> list[tuple[float, float]]:
     return [(w, e)] if w <= e else [(w, 180.0), (-180.0, e)]
 
 
-SIMPLIFY = {"rivers", "timezones", "ne_roads", "ne_lakes", "ne_ice", "ne_subunits", "ne_disputed", "ne_reefs"}
+SIMPLIFY = {"rivers", "timezones", "ne_roads", "ne_lakes", "ne_ice", "ne_subunits", "ne_disputed", "ne_reefs",
+            "land_cessions", "native_territories", "native_languages", "native_treaties", "native_lands"}
 
 
 def simplified(geom: dict, tol: float) -> dict:

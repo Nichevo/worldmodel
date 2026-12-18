@@ -171,7 +171,7 @@ def expansion(q: Q, pid: str, most: int = 24) -> dict:
     return {"type": "FeatureCollection", "features": feats}
 
 
-def world(q: Q, year: int, geometry: bool = True, idx: dict | None = None) -> dict:
+def world(q: Q, year: int, geometry: bool = True, idx: dict | None = None, nations: bool = False) -> dict:
     """Every state alive in a year (the parts, not the composites), named by the empire
     they belong to, for the World-in-year map. Without geometry, only the properties (the
     map asks for the shapes it does not have yet with shapes())."""
@@ -193,7 +193,55 @@ def world(q: Q, year: int, geometry: bool = True, idx: dict | None = None) -> di
             "label": f"<b>{strip(r['name'])}</b>" + (f"<br/>part of {whole}" if whole != strip(r["name"]) else "")
                      + f"<br/>{year_label(r['from_year'])} to {year_label(r['to_year'])} with these borders"
                      + f"<br/>{(r['area_km2'] or 0) / 1e6:.2f} million km²" + ruler}})
+    if nations:
+        feats += nation_features(q, year, geometry)
     return {"type": "FeatureCollection", "features": feats, "year": year}
+
+
+# ----------------------------------------------------------------------------- typed-in nations
+NATION = "fp:"  # key prefix of the typed-in North American nations (first_peoples.yaml)
+
+
+def nation_features(q: Q, year: int, geometry: bool = False) -> list[dict]:
+    """The typed-in nations alive in a year, shaped like world()'s states. `approx` marks them, so
+    the map draws them paler: their borders were never fixed lines."""
+    fp = catalogue.first_peoples()
+    out = []
+    for n in fp["nations"]:
+        if not n["from"] <= year <= n["to"]:
+            continue
+        fam = fp["families"][n["family"]]["name"]
+        out.append({"type": "Feature", "geometry": nation_shape(q, n) if geometry else None, "properties": {
+            "key": NATION + n["id"], "name": n["name"], "whole": n["name"], "hue": _hue(n["name"]), "approx": True,
+            "label": f"<b>{_esc(n['name'])}</b><br/>about {year_label(n['from'])} to {year_label(n['to'])}"
+                     f"<br/>{_esc(fam)} languages; most food from {n['food']}"
+                     f"<br/><span style=\"opacity:.7\">Typed in; the area is approximate</span>"}})
+    return out
+
+
+def nation_shape(q: Q, n: dict) -> dict:
+    """A typed-in nation's area: the biggest Native Land Digital territory whose name holds one of
+    its names, else a circle around its place."""
+    for m in n.get("match") or []:
+        try:
+            got = q("""SELECT geojson FROM geo_features WHERE layer_id = 'native_territories' AND lower(name) LIKE ?
+                       ORDER BY TRY_CAST(json_extract_string(props, '$.km2') AS DOUBLE) DESC NULLS LAST LIMIT 1""",
+                    [f"%{m.lower()}%"])
+        except Exception:  # noqa: BLE001 - a warehouse without geo_features
+            got = []
+        if got:
+            return json.loads(got[0]["geojson"])
+    return circle(n["lon"], n["lat"], n["radius_km"])
+
+
+def circle(lon: float, lat: float, km: float, points: int = 48) -> dict:
+    ring = []
+    for i in range(points + 1):
+        a = 2 * math.pi * (i % points) / points
+        dlat = km / 111.32 * math.sin(a)
+        dlon = km / (111.32 * max(0.2, math.cos(math.radians(lat)))) * math.cos(a)
+        ring.append([round(lon + dlon, 3), round(lat + dlat, 3)])
+    return {"type": "Polygon", "coordinates": [ring]}
 
 
 def _esc(t: str) -> str:
@@ -204,8 +252,13 @@ def shapes(q: Q, keys: list[str]) -> dict[str, dict]:
     """Geometries by polity key."""
     if not keys:
         return {}
-    return {r["polity_key"]: json.loads(r["geojson"]) for r in q(
-        "SELECT polity_key, geojson FROM polities WHERE polity_key IN (SELECT unnest(?))", [keys])}
+    typed = {n["id"]: n for n in catalogue.first_peoples()["nations"]}
+    out = {k: nation_shape(q, typed[k[len(NATION):]]) for k in keys if k.startswith(NATION) and k[len(NATION):] in typed}
+    rest = [k for k in keys if not k.startswith(NATION)]
+    if rest:
+        out.update({r["polity_key"]: json.loads(r["geojson"]) for r in q(
+            "SELECT polity_key, geojson FROM polities WHERE polity_key IN (SELECT unnest(?))", [rest])})
+    return out
 
 
 def _hue(name: str) -> int:
@@ -378,6 +431,18 @@ def typed_beginnings(start: int | None = None, end: int | None = None, kinds: li
                     "size_unit": None, "links": None, "url": f"https://en.wikipedia.org/wiki/{b['wiki']}" if b.get("wiki") else None,
                     "source_id": "typed_in", "about": bool(b.get("about")), "note": b.get("note"),
                     "wikidata": b.get("wikidata")})
+    # First peoples of North America (first_peoples.yaml): treaties, battles, massacres and removals typed in
+    for e in catalogue.first_peoples()["events"]:
+        y, last = int(e["year"]), int(e["end_year"])
+        if (start is not None and last < start) or (end is not None and y > end) or (kinds and e["kind"] not in kinds):
+            continue
+        if bbox and not (bbox[0] <= e["lon"] <= bbox[2] and bbox[1] <= e["lat"] <= bbox[3]):
+            continue
+        out.append({"event_id": f"fp:{e['id']}", "kind": e["kind"], "title": e["title"], "year": y,
+                    "end_year": last if last != y else None, "month": None, "day": None, "lat": e["lat"], "lon": e["lon"],
+                    "place": e.get("place"), "entity_id": None, "region": None, "deaths": e.get("deaths"), "size": None,
+                    "size_unit": None, "links": None, "url": f"https://en.wikipedia.org/wiki/{e['wiki']}" if e.get("wiki") else None,
+                    "source_id": "typed_in", "about": False, "note": None, "wikidata": None})
     return out
 
 

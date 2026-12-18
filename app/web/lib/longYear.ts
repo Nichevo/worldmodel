@@ -47,8 +47,8 @@ export function useWorldIn(on: boolean, y: number) {
     const show = () => years.get(y)!.then((feats) => {
       if (!live) return;
       setAreas({ key: `world:${y}`, count: feats.length, data: { type: "FeatureCollection", features: feats.map((f) => ({
-        type: "Feature", geometry: f.geometry, properties: { ...f.properties, color: hueColor(f.properties.hue as number), opacity: 0.7,
-          label: `${f.properties.label}<br/><span style="opacity:.7">World in ${yl(y)} (Cliopatria)</span>` } })) } });
+        type: "Feature", geometry: f.geometry, properties: { ...f.properties, color: hueColor(f.properties.hue as number), opacity: f.properties.approx ? 0.35 : 0.7,
+          label: `${f.properties.label}<br/><span style="opacity:.7">World in ${yl(y)} (${f.properties.approx ? "typed in" : "Cliopatria"})</span>` } })) } });
     }).catch(() => live && setAreas(null));
     // A year not asked for yet is asked a moment after the year stops changing: dragging the year
     // bar passes through many years, and asking for each one piled up calls the API had to answer.

@@ -1392,6 +1392,12 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     : { ok: true, why: "", source: "GEBCO gazetteer of undersea feature names (a refresh loads it, about 2 MB)" };
   if (m.id === "borders_then") return s.borders_then_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
     : { ok: true, why: "", source: "CShapes 2.0 (ETH Zurich, GIGA; CC BY-NC-SA), about 26 MB once a year (a refresh loads it)" };
+  if (m.id === "land_cessions") return s.first_peoples_fetch === false ? { ok: false, why: "Switched off in Settings > Long history", source: "" }
+    : { ok: true, why: "", source: "US Forest Service map of tribal lands ceded to the United States (Royce, 1899; public domain); follows the year in Then mode (a refresh loads it)" };
+  if (m.id === "native_territories" || m.id === "native_languages" || m.id === "native_treaties") return s.native_land_fetch === false ? { ok: false, why: "Switched off in Settings > Long history", source: "" }
+    : { ok: true, why: "", source: "Native Land Digital (needs a free NATIVE_LAND_API_KEY, pasted in Settings > Keys; not legal boundaries; a refresh loads it)" };
+  if (m.id === "native_lands") return s.first_peoples_fetch === false ? { ok: false, why: "Switched off in Settings > Long history", source: "" }
+    : { ok: true, why: "", source: "US Census TIGER 2020 reservations and trust lands (income and poverty with a CENSUS_API_KEY) and Canada's reserves (Natural Resources Canada)" };
   if (m.id === "sea_ice") return s.sea_ice_map_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks", source: "" }
     : { ok: true, why: "", source: "NSIDC Sea Ice Index monthly outlines (a refresh loads them: about 2,300 small files the first time, then two a month)" };
   if (m.id.startsWith("ne_")) return s.natural_earth_fetch === false ? { ok: false, why: "Switched off in Settings > Transport, tourism and networks (Natural Earth extras)", source: "" }

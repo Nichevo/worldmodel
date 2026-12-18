@@ -312,6 +312,54 @@ def weapons() -> dict:
             "battles": battles, "aotearoa": aot}
 
 
+FP_FOODS = ("farming", "hunting", "fishing", "gathering", "herding")
+FP_KINDS = ("war", "battle", "siege", "revolution", "treaty", "massacre", "removal", "epidemic", "famine", "built", "city")
+
+
+@lru_cache
+def first_peoples() -> dict:
+    """First peoples of North America (first_peoples.yaml): {families: {id: {name, color}}, nations:
+    [{id, name, from, to, lat, lon, radius_km, family, food, match, wiki, note}], events: [{id, kind,
+    title, year, end_year, lat, lon, place, deaths, wiki}], population: {estimates, census, source},
+    shares: [{entity, people, year, count, any, total, url, share, share_any}]}."""
+    data = _yaml("first_peoples.yaml") or {}
+    fams = {k: dict(v) for k, v in (data.get("families") or {}).items()}
+    nations = []
+    for n in data.get("nations", []):
+        n = dict(n)
+        if n.get("family") not in fams:
+            raise ValueError(f"first_peoples.yaml: nation {n['id']} has unknown family {n.get('family')}")
+        if n.get("food") not in FP_FOODS:
+            raise ValueError(f"first_peoples.yaml: nation {n['id']} has unknown food {n.get('food')}")
+        if int(n["from"]) > int(n["to"]):
+            raise ValueError(f"first_peoples.yaml: nation {n['id']} ends before it starts")
+        n["match"] = [str(m) for m in n.get("match") or []]
+        n["radius_km"] = float(n.get("radius_km") or 100)
+        nations.append(n)
+    events = []
+    for e in data.get("events", []):
+        e = dict(e)
+        if e["kind"] not in FP_KINDS:
+            raise ValueError(f"first_peoples.yaml: event {e['id']} has unknown kind {e['kind']}")
+        e["end_year"] = int(e.get("end_year") or e["year"])
+        events.append(e)
+    ids = [x["id"] for x in nations + events]
+    if len(ids) != len(set(ids)):
+        raise ValueError("first_peoples.yaml: ids must be unique")
+    pop = dict(data.get("population") or {})
+    shares = []
+    for s in data.get("shares", []):
+        s = dict(s)
+        s["share"] = round(100 * s["count"] / s["total"], 2)
+        if s.get("any"):
+            s["share_any"] = round(100 * s["any"] / s["total"], 2)
+        shares.append(s)
+    return {"families": fams, "nations": sorted(nations, key=lambda n: n["from"]), "events": events,
+            "population": {"estimates": list(pop.get("estimates") or []), "census": list(pop.get("census") or []),
+                           "source": pop.get("source", "")},
+            "shares": shares}
+
+
 @lru_cache
 def port_labour() -> dict:
     """Port strikes and port labour agreements typed in from news (port_labour.yaml): {kinds,

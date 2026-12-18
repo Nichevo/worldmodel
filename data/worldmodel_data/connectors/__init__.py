@@ -10,6 +10,7 @@ from worldmodel_data.connectors.naturalearth import NaturalEarth
 from worldmodel_data.connectors.seas import MarineRegionsEEZ, VatsimAirspace
 from worldmodel_data.connectors.timezones import TimezoneBoundaries
 from worldmodel_data.connectors.borders_then import CShapes
+from worldmodel_data.connectors.first_peoples import CANativeLands, DPlaceEA, NativeLand, TribalCessions, USNativeLands
 from worldmodel_data.connectors.sea_ice_map import NSIDCIceEdges
 from worldmodel_data.connectors.conflict_events import ACLED, UCDPGED, UCDPCandidate
 from worldmodel_data.connectors.wars import DeepState, KielUkraine, Oryx, UAClaimedLosses
@@ -93,7 +94,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     Coups, UCDPConflicts, EMDAT, BIS, OECD, DallasFedIHPD, IMFGDD, NZPropertySales, ABSDwellings, MyTables, UNIMS, UNHCR, Wittgenstein, UNDPHDR,
     IDEATurnout, PlatesBird, GEMFaults, GVPVolcanoes, USGSEarthquakes, OECDEO, WorldBankGEP, EurostatAI, AnthropicAEI,
     MicrosoftAIDiffusion, RBNZ, NZCorrections, MBIEEnergy, USCensusVoting, NZElectionTurnout,
-    GeoNames, UNWUP, WhereNext, ILOEarnings, ILOHours, WalkFreeGSI, WIDGender, RemoteLifeWork, NatixisGRI, Numbeo, WHOAirQuality, TomTomTraffic, MarineRegionsEEZ, VatsimAirspace, GEBCOGazetteer, NaturalEarth, TimezoneBoundaries, CShapes, NSIDCIceEdges,
+    GeoNames, UNWUP, WhereNext, ILOEarnings, ILOHours, WalkFreeGSI, WIDGender, RemoteLifeWork, NatixisGRI, Numbeo, WHOAirQuality, TomTomTraffic, MarineRegionsEEZ, VatsimAirspace, GEBCOGazetteer, NaturalEarth, TimezoneBoundaries, CShapes, TribalCessions, NativeLand, DPlaceEA, USNativeLands, CANativeLands, NSIDCIceEdges,
     UCDPGED, UCDPCandidate, ACLED, Oryx, UAClaimedLosses, DeepState, KielUkraine, PredictionArchive, IODA, CloudflareRadar, KeepItOn,
     OpenSanctions, GlobalFirepower, SIPRIArms, WikidataPlaces,
     UNGAVotes, UNVetoes, GlobalSanctions, IMFMona, WTODisputes, UNTreaties, CrisisWatch, NSIDCSeaIce, CelesTrakSatcat,

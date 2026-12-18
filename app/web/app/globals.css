@@ -2179,6 +2179,8 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .hist-sw.ring { border-radius: 50%; border: 2px solid; background: transparent; }
 .hist-life { width: 100%; height: 8px; display: block; }
 .hist-track { fill: var(--grid); }
+.hist-list { margin: 4px 0 8px; padding-left: 16px; font-size: 12px; }
+.hist-list li { margin: 2px 0; }
 .hist-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .hist-chart { width: 100%; height: auto; display: block; }
 .hist-axis { font-size: 9px; fill: var(--muted); }
@@ -3141,6 +3143,18 @@ tr.on td { background: var(--surface-2, #8881); }
 /* Religion > Links: factor chips that switch on and off */
 button.chip { cursor: pointer; background: var(--surface); color: var(--ink-2); }
 button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 600; border-color: var(--ink-2); }
+
+/* First peoples card and story parts */
+.fp-shares { display: grid; gap: 6px; margin: 4px 0 8px; }
+.fp-row { display: grid; grid-template-columns: 150px 1fr 190px; gap: 8px; align-items: center; }
+.fp-row.on .fp-name a { font-weight: 700; }
+.fp-bar { position: relative; height: 14px; background: var(--surface-2, rgba(0,0,0,.04)); border-radius: 2px; }
+.fp-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; }
+.fp-bar i.any { opacity: 0.35; }
+.fp-chart { display: block; width: 100%; max-width: 640px; height: auto; }
+.fp-axis { font-size: 10px; fill: var(--ink-2, #555); }
+.fp-grid { stroke: var(--border, #ddd); stroke-width: 0.6; }
+@media (max-width: 600px) { .fp-row { grid-template-columns: 1fr; } }
 
 /* The main map's tour (components/MapTour): a pill to start, then a card at the top middle. */
 .map-tour { position: absolute; z-index: 500; top: 10px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 140px));

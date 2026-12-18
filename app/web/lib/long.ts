@@ -20,7 +20,7 @@ export function axisYear(y: number): string {
 
 export type KindGroup = "war" | "disaster" | "plague" | "built" | "belief" | "city";
 export const KIND_GROUP: Record<string, KindGroup> = {
-  war: "war", battle: "war", siege: "war", revolution: "war", treaty: "war",
+  war: "war", battle: "war", siege: "war", revolution: "war", treaty: "war", massacre: "war", removal: "war",
   epidemic: "plague", famine: "plague", earthquake: "disaster", volcano: "disaster", tsunami: "disaster",
   built: "built", city: "city", religion: "belief", writing: "belief", language: "belief",
 };
@@ -67,7 +67,7 @@ export function interp(points: [number, number | null][], year: number): number 
 export const KIND_WORD: Record<string, string> = {
   war: "War", battle: "Battle", siege: "Siege", revolution: "Revolution", treaty: "Treaty", epidemic: "Epidemic", famine: "Famine",
   earthquake: "Earthquake", volcano: "Eruption", tsunami: "Tsunami", built: "Built", city: "City founded", religion: "Religion begins",
-  writing: "Writing begins", language: "Language",
+  writing: "Writing begins", language: "Language", massacre: "Massacre", removal: "Forced removal",
 };
 
 export function eventLine(e: LongEvent): string {

@@ -361,6 +361,35 @@ def more_here(box: tuple[float, float, float, float], year: int, ents: list[dict
                          "events": [ev for ev in aot.get("events", []) if abs(ev["year"] - year) <= 40][:8]} if aot else None}
 
 
+# ----------------------------------------------------------------------------- land and treaties
+def land_here(q: Q, box: tuple[float, float, float, float], year: int) -> dict:
+    """First peoples' land in view: the US land cessions signed by that year (Royce), the most recent
+    first, with the area handed over by decade, and the typed-in nations alive that year."""
+    fp = catalogue.first_peoples()
+    nations = [{"id": n["id"], "name": n["name"], "from": n["from"], "to": n["to"], "note": n.get("note"), "wiki": n.get("wiki"),
+                "family": fp["families"][n["family"]]["name"], "food": n["food"]}
+               for n in fp["nations"] if n["from"] <= year <= n["to"] and _in_box(n["lon"], n["lat"], box)]
+    where, params = _box_overlap(*box)
+    got = _safe(q, f"""SELECT feature_id, name, props FROM geo_features WHERE layer_id = 'land_cessions' AND {where}""", params)
+    if not got and not _safe(q, "SELECT 1 FROM geo_features WHERE layer_id = 'land_cessions' LIMIT 1"):
+        return {"loaded": False, "nations": nations}
+    rows = []
+    for r in got:
+        p = json.loads(r["props"] or "{}")
+        if isinstance(p.get("year"), int):
+            rows.append({"id": r["feature_id"], "name": r["name"], "year": p["year"], "date": p.get("date"), "tribes": p.get("tribes"),
+                         "states": p.get("states"), "km2": p.get("km2") or 0, "treaty": p.get("treaty") or None})
+    done = [r for r in rows if r["year"] <= year]
+    decades: dict[int, float] = defaultdict(float)
+    for r in done:
+        decades[r["year"] // 10 * 10] += r["km2"]
+    return {"loaded": True, "nations": nations, "in_view": len(rows), "signed": len(done), "km2": round(sum(r["km2"] for r in done)),
+            "km2_all": round(sum(r["km2"] for r in rows)), "first": min((r["year"] for r in rows), default=None),
+            "last": max((r["year"] for r in rows), default=None),
+            "decades": [{"decade": d, "km2": round(v)} for d, v in sorted(decades.items())],
+            "latest": sorted(done, key=lambda r: (-r["year"], -r["km2"]))[:12]}
+
+
 # ----------------------------------------------------------------------------- all together
 def here(q: Q, has: Has, west: float, south: float, east: float, north: float, year: int, win: int = 25,
          kinds: list[str] | None = None, min_links: int = 5, idx: dict | None = None, levels: dict | None = None,
@@ -390,4 +419,5 @@ def here(q: Q, has: Has, west: float, south: float, east: float, north: float, y
         "events": [{k: x.get(k) for k in ("event_id", "kind", "title", "year", "when", "lat", "lon", "place", "url", "links", "deaths")}
                    for x in ev],
         "more": more_here(box, year, ents),
+        "land": land_here(q, box, year) if has("geo_features") else {"loaded": False, "nations": []},
     }

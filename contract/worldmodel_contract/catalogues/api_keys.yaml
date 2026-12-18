@@ -475,3 +475,13 @@
     1930s on the Spotting page's Then and now tab, and the New Zealand aerial photo scans.
   limits: Free; CC BY 4.0 pictures. Read only while you look, scan or save an area.
   status: active
+
+- source: native_land
+  name: Native Land Digital API
+  env: [NATIVE_LAND_API_KEY]
+  needs_key: true
+  signup: https://native-land.ca/api-docs/
+  how: Make a free account on native-land.ca, tick the box on the API tab, and copy the key shown there.
+  unlocks: Traditional territories, languages and treaties of Indigenous peoples on the Map (Then mode), and the outlines of the typed-in North American nations on World in year.
+  limits: Free; asks that the full downloads are not called often. The app reads the three files once a month.
+  status: active

@@ -15,7 +15,8 @@ import { LEVEL_COLORS, SESHAT_WORDS, useWeaponLevels, useWeapons } from "@/lib/w
 export const THEN_LETTER = "y";
 // Layers that belong with the past or last through it: the past itself, castles and their
 // outlines, World Heritage and most-visited places, and the lie of the land.
-export const PAST_LETTERS = "yÇçHVpfvRBkÜÝß"; // also alliances, borders of the time and sea ice, which follow the Then year
+// ýþÿµ¶: first peoples' land handed over, territories, languages, treaties and peoples (D-PLACE)
+export const PAST_LETTERS = "yÇçHVpfvRBkÜÝßýþÿµ¶"; // also alliances, borders of the time and sea ice, which follow the Then year
 
 export const isThen = (letters: string) => letters.includes(THEN_LETTER);
 

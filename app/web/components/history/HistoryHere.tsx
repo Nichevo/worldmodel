@@ -15,7 +15,7 @@ import { LEVEL_COLORS } from "@/lib/weapons";
 
 const TABS = [
   ["overview", "Overview"], ["rulers", "Who ruled"], ["weapons", "Weapons"], ["forts", "Castles and forts"], ["visit", "Visit today"],
-  ["faith", "Faith"], ["people", "People"], ["events", "Events"], ["more", "Read more"],
+  ["land", "Land and treaties"], ["faith", "Faith"], ["people", "People"], ["events", "Events"], ["more", "Read more"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const wiki = (t: string | null | undefined) => (t ? (t.startsWith("http") ? t : `https://en.wikipedia.org/wiki/${t}`) : null);
@@ -64,6 +64,7 @@ export default function HistoryHere({ here, loading, error, year, map }: {
         {here && tab === "weapons" && <Weapons h={here} fly={fly} />}
         {here && tab === "forts" && <Forts h={here} fly={fly} />}
         {here && tab === "visit" && <Visit h={here} fly={fly} />}
+        {here && tab === "land" && <Land h={here} />}
         {here && tab === "faith" && <Faith h={here} />}
         {here && tab === "people" && <People h={here} />}
         {here && tab === "events" && <Events h={here} fly={fly} />}
@@ -198,6 +199,76 @@ function Weapons({ h, fly }: { h: LongHere; fly: Fly }) {
         </div>
       ) : <p className="small muted">None in view within 150 years of {yl(h.year)}.</p>}
       <p className="small">Colour states by <b>Weapons then</b> on the toolbar to see them on the map. <Link href="/long?tab=weapons">The Weapons timeline</Link></p>
+    </>
+  );
+}
+
+// First peoples' land in view: the typed-in nations alive in the year, and the US land cessions
+// (Royce) signed by then, by decade, newest first.
+function Land({ h }: { h: LongHere }) {
+  const l = h.land;
+  if (!l) return <p className="small">This needs the newer API: run update.bat.</p>;
+  const ds = l.decades ?? [];
+  const most = Math.max(1, ...ds.map((d) => d.km2));
+  const bw = ds.length ? 300 / ds.length : 300;
+  return (
+    <>
+      <h4>Nations here in {yl(h.year)}</h4>
+      {l.nations.length ? (
+        <ul className="hist-list">
+          {l.nations.map((n) => (
+            <li key={n.id}>
+              {wiki(n.wiki) ? <a href={wiki(n.wiki)!} target="_blank" rel="noreferrer"><b>{n.name}</b></a> : <b>{n.name}</b>}
+              {" "}<span className="muted">{yl(n.from)} to {n.to >= 2000 ? "today" : yl(n.to)} · {n.family} · {n.food}</span>
+              {n.note && <div className="small">{n.note}</div>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="small muted">None of the 20 nations typed into the app lived in view then. Native Land Digital&apos;s territories layer shows many more.</p>}
+      {!l.loaded ? (
+        <p className="small">No land cessions loaded yet: a refresh fetches the US Forest Service map (<Link href="/settings#long-history">Settings &gt; Long history</Link>).</p>
+      ) : !l.in_view ? (
+        <p className="small muted">No US land cessions in view: they cover the United States only, 1784 to 1894.</p>
+      ) : (
+        <>
+          <div className="hist-tiles">
+            <Tile k={`Cessions signed by ${yl(h.year)}`} v={`${(l.signed ?? 0).toLocaleString("en")} of ${(l.in_view ?? 0).toLocaleString("en")}`} />
+            <Tile k="Land handed over by then" v={`${compact(l.km2 ?? 0)} km²`} />
+            <Tile k="All cessions in view" v={`${compact(l.km2_all ?? 0)} km², ${l.first}-${l.last}`} />
+          </div>
+          {ds.length > 1 && (
+            <div>
+              <h4>Land handed over in view, by decade</h4>
+              <svg className="hist-chart" viewBox="0 0 300 92" role="img" aria-label="Land handed over by decade">
+                {ds.map((d, i) => (
+                  <rect key={d.decade} x={i * bw + 0.5} y={78 - (d.km2 / most) * 70} width={Math.max(1, bw - 1)} height={(d.km2 / most) * 70}
+                    fill="#b5651d" opacity={d.decade <= h.year ? 1 : 0.35}>
+                    <title>{`${d.decade}s: ${d.km2.toLocaleString("en")} km²`}</title>
+                  </rect>
+                ))}
+                <text x={0} y={90} className="hist-axis">{ds[0].decade}s</text>
+                <text x={300} y={90} className="hist-axis" textAnchor="end">{ds[ds.length - 1].decade}s</text>
+              </svg>
+              <p className="small muted">Strong bars: signed by the year shown.</p>
+            </div>
+          )}
+          {!!l.latest?.length && (
+            <>
+              <h4>Most recent by then</h4>
+              <ul className="hist-list">
+                {l.latest.map((c) => (
+                  <li key={c.id}>
+                    <b>{c.date ?? c.year}</b> {c.tribes ?? c.name} <span className="muted">· {c.km2.toLocaleString("en")} km²{c.states ? ` · ${c.states}` : ""}</span>
+                    {c.treaty && /^https?:/.test(c.treaty) && <> · <a href={c.treaty} target="_blank" rel="noreferrer">treaty</a></>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      <p className="small muted">Royce&apos;s map (1899) of land ceded to the United States; many treaties were signed under pressure or broken.
+        Turn on the map layer &quot;Native land handed over&quot; to see them. <Link href="/stories/first-peoples">The story of North America&apos;s first peoples</Link></p>
     </>
   );
 }
