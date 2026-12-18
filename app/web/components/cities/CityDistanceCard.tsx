@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
-import WorldMap, { type MapPath, type MapPoint } from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
+import type { MapPath, MapPoint } from "@/components/WorldMap";
 import { openAsk } from "@/lib/ai";
 import { api, type CityDistances, type CityLeg, type CityRow } from "@/lib/api";
 import { people } from "@/lib/cities";

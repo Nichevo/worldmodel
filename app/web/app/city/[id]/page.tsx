@@ -12,7 +12,7 @@ import AskButton from "@/components/AskButton";
 import { Picture } from "@/components/CountryAbout";
 import EChart from "@/components/EChart";
 import NumbeoPrices from "@/components/NumbeoPrices";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, type CityDetail, type CitySeries, type Wikipedia } from "@/lib/api";
 import { cityPoints, cityPopulation, people } from "@/lib/cities";
 import { cssVar, seriesColor } from "@/lib/colors";

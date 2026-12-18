@@ -7,7 +7,7 @@ import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import IndicatorSet from "@/components/IndicatorSet";
 import TourismCard from "@/components/TourismCard";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { RecoveryCard, useKeys } from "@/components/PageLook";
 import { api, type TourismPage } from "@/lib/api";
 import { compact } from "@/lib/format";

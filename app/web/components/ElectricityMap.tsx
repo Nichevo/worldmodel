@@ -4,7 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CardAsk from "@/components/CardAsk";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
 import { countryCentres } from "@/lib/geo";

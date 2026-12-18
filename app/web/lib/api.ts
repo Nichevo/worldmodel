@@ -758,6 +758,7 @@ export type Settings = {
   speed_slow_page_s: number;
   speed_slow_layer_s: number;
   speed_keep_days: number;
+  db_threads: number; // CPU threads for the API's warehouse reads (0 = every core)
   background_process: boolean; // heavy background work in a helper program beside the API
   background_wait_idle: boolean; // background work waits until the app has not been used for background_idle_minutes
   background_idle_minutes: number;

@@ -23,3 +23,6 @@ app/web/next-env.d.ts
 app/web/public/maplibre/
 .env.example.mine
 app/web/public/flags/
+
+# OpenSky API client file some downloads leave in the app folder (holds a client secret)
+openskycredentials.json

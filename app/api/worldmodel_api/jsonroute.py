@@ -5,9 +5,10 @@ FastAPI runs a plain (def) call on a worker thread, but then turns what it retur
 that also takes every new request. A big answer (the indicator list, the refresh log, a map layer)
 held it for a second or more, and with several at once even /health waited: the API looked frozen.
 
-JSONRoute wraps each plain call so the JSON is made on its own worker thread, with json.dumps in C
-(jsonable_encoder only for the odd value json does not know, such as a date), and hands back the
-finished bytes. Calls that return a Response, async calls and calls with their own response class
+JSONRoute wraps each plain call so the JSON is made on its own worker thread, with orjson (a
+library written in Rust, several times quicker than json.dumps on big answers; jsonable_encoder only
+for the odd value it does not know) and hands back the finished bytes. json.dumps stays as the
+fallback for anything orjson refuses (an integer past 64 bits, a key it cannot write). Calls that return a Response, async calls and calls with their own response class
 or status are left as they were.
 """
 
@@ -18,6 +19,11 @@ import inspect
 import json
 import math
 from typing import Any
+
+try:
+    import orjson
+except ImportError:  # not installed yet (update.bat adds it): json.dumps does it all
+    orjson = None
 
 from fastapi import Response
 from fastapi.datastructures import DefaultPlaceholder
@@ -42,9 +48,17 @@ def _finite(data: Any) -> Any:
     return data
 
 
+_ORJSON_OPTS = (orjson.OPT_NON_STR_KEYS | orjson.OPT_SERIALIZE_NUMPY) if orjson else 0
+
+
 def encode(content: Any) -> bytes:
     """JSON bytes as FastAPI's own response would hold them (compact, UTF-8). A value that is not a
     number (NaN, infinity) becomes null rather than failing the whole answer."""
+    if orjson is not None:
+        try:
+            return orjson.dumps(content, default=_default, option=_ORJSON_OPTS)
+        except (TypeError, orjson.JSONEncodeError):
+            pass  # json.dumps below, as before
     try:
         text = json.dumps(content, ensure_ascii=False, allow_nan=False, separators=(",", ":"), default=_default)
     except ValueError:  # NaN or infinity somewhere

@@ -7,7 +7,7 @@ import type { ECharts, EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import Search from "@/components/Search";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import BigEventsTab from "@/components/BigEventsTab";
 import { MilestoneForm } from "@/components/Timeline";
 import { api, type Around, type EventKind, type EventRow, type Milestone } from "@/lib/api";

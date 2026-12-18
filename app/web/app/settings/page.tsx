@@ -339,6 +339,9 @@ export default function SettingsPage() {
           note="From ticking it to the map having drawn it." save={(v) => save({ speed_slow_layer_s: v })} />
         <NumberField k="speed_keep_days" label="Keep timings for" unit="days" value={s.speed_keep_days} min={1} max={365} step={1}
           note="Older days are removed; the 20 newest sweeps and 30 newest looks inside are kept." save={(v) => save({ speed_keep_days: v })} />
+        <NumberField k="db_threads" label="Threads for each warehouse read" unit="threads" value={s.db_threads} min={0} max={256} step={1}
+          note="How many CPU threads the app's data reads may use. A few (4) keeps the many small reads a page makes quick: with every core (0) each one spent most of its time waiting for the others, about 0.6 s per chart on this PC. Higher can make the few big scans (indicator years, the Scorecard) quicker but every chart slower. Takes effect within a few seconds."
+          save={(v) => save({ db_threads: v })} />
       </Sec>
 
       <MapDetail s={s} save={save} />

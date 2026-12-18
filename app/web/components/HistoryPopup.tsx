@@ -27,7 +27,8 @@ export type HistoryAsk = {
   good?: string | null; // which way is better: "up", "down" or a target ("2"), drawn as a target line
 };
 
-const EVENT = "wm-history";
+export const HISTORY_EVENT = "wm-history";
+const EVENT = HISTORY_EVENT;
 
 export function openHistory(ask: HistoryAsk) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<HistoryAsk>(EVENT, { detail: ask }));
@@ -61,7 +62,7 @@ function yearBefore(p: string): string {
 
 type Mode = "level" | "year";
 
-function Popup({ ask, onClose }: { ask: HistoryAsk; onClose: () => void }) {
+export function Popup({ ask, onClose }: { ask: HistoryAsk; onClose: () => void }) {
   const [ind, setInd] = useState<Indicator | null | undefined>(undefined);
   const [range, setRange] = useState<number | null>(10);
   const [others, setOthers] = useState<string[]>([]);

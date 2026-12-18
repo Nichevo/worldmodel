@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import ZonesCard, { PATHS } from "@/components/ZonesCard";
 import { api, type ZonesInfo } from "@/lib/api";
 import { zoneTiles } from "@/lib/climate";

@@ -8,7 +8,7 @@ import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import Tile from "@/components/Tile";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import CurrentWars from "@/components/wars/CurrentWars";
 import Pressures from "@/components/wars/Pressures";
 import { compact } from "@/lib/format";

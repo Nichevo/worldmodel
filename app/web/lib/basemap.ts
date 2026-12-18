@@ -35,7 +35,8 @@ const LOCAL_FONTS = "/api/v1/basemap/fonts/{fontstack}/{range}.pbf";
 // Every label on our maps uses this font: both OpenFreeMap and the local fonts have it. A label
 // layer that names no font asks for MapLibre's default "Open Sans Regular,Arial Unicode MS
 // Regular", which neither has (a 404 for every glyph range).
-export const LABEL_FONT = ["Noto Sans Regular"];
+import { LABEL_FONT } from "@/lib/mapfont";
+export { LABEL_FONT };
 const FONT = LABEL_FONT;
 export const DETAIL_PREFIX = "bm-";
 

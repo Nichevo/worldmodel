@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import LargestCities from "@/components/LargestCities";
 import CityStress from "@/components/cities/CityStress";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, type CityRow, type Entity } from "@/lib/api";
 import { cityPoints, cityPopulation, growth, people } from "@/lib/cities";
 import { logHistory } from "@/lib/history";

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Flag from "@/components/Flag";
 import ResearchNote from "@/components/ResearchNote";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { PressuresBody } from "@/components/wars/PressuresCard";
 import { openAsk } from "@/lib/ai";
 import { pressuresApi, scoreColor, times, type CheckRow, type PressureCheck, type PressureMap, type PressuresMeta } from "@/lib/pressures";

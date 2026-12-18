@@ -9,7 +9,7 @@ import CrowdTopics from "@/components/CrowdTopics";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
 import PunditsTab from "@/components/PunditsTab";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { logHistory } from "@/lib/history";
 import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, METACULUS_HIDDEN, pct } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";

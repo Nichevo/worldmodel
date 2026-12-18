@@ -6,7 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, type EntityLanguages, type Languages } from "@/lib/api";
 import CardAsk from "@/components/CardAsk";
 import { useKeys } from "@/components/PageLook";

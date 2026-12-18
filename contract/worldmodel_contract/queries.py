@@ -104,6 +104,34 @@ def series_sql(q: SeriesQuery) -> tuple[str, list]:
     return sql, params
 
 
+def series_many_sql(indicator_ids: list[str], entity_ids: list[str], start: int | None = None,
+                    end: int | None = None) -> tuple[str, list]:
+    """The same rows as series_sql gives each indicator on its own (rank-1 source, no breakdown,
+    central variant, projections in), for several stored indicators in one query, ordered by
+    indicator and then as series_sql orders them. Sector figures (sector_measures) are not
+    stored rows: ask series_sql for those. One query instead of one per indicator: on the full
+    data every query on series costs about the same however few rows it returns."""
+    marks = ", ".join("?" * len(indicator_ids))
+    params: list = [*indicator_ids, *indicator_ids]
+    where = [f"s.indicator_id IN ({marks})", "s.breakdown = ''", "s.variant = 'central'"]
+    if entity_ids:
+        where.append(f"s.entity_id IN ({', '.join('?' * len(entity_ids))})")
+        params.extend(entity_ids)
+    if start is not None:
+        where.append("s.period_start >= make_date(?, 1, 1)")
+        params.append(start)
+    if end is not None:
+        where.append("s.period_start <= make_date(?, 12, 31)")
+        params.append(end)
+    sql = (f"SELECT s.entity_id, s.indicator_id, {period_label('s.')} AS period, "
+           "s.period_start, s.freq, s.breakdown, s.variant, s.source_id, s.vintage, s.value, s.status, "
+           "s.is_aggregate, s.coverage, s.how, s.members_estimated "
+           f"FROM series s JOIN (SELECT indicator_id, arg_min(source_id, rank) AS source_id FROM indicator_sources "
+           f"WHERE indicator_id IN ({marks}) GROUP BY 1) b ON b.indicator_id = s.indicator_id AND b.source_id = s.source_id "
+           f"WHERE {' AND '.join(where)} ORDER BY s.indicator_id, s.entity_id, s.breakdown, s.variant, s.period_start")
+    return sql, params
+
+
 def stream_query(stream: dict) -> SeriesQuery:
     """Turn a streams.yaml entry into a SeriesQuery."""
     return SeriesQuery(

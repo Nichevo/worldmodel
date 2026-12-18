@@ -7,7 +7,7 @@ import CountryChoice from "@/components/CountryChoice";
 import IndicatorSet from "@/components/IndicatorSet";
 import NatureCard from "@/components/NatureCard";
 import NatureEvents from "@/components/NatureEvents";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { RankedCard, TargetTiles, useKeys } from "@/components/PageLook";
 import { api, type NaturePage } from "@/lib/api";
 import { cssVar } from "@/lib/colors";

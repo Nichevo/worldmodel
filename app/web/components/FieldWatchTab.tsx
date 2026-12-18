@@ -9,7 +9,7 @@ import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { useSettings } from "@/lib/settings";
 import {
   addField, checkField, CONF_LABEL, confClass, type FieldDetail, fieldDetail, fieldList, type FieldRow, type Mark, removeField, renameField, setWatchMark, watchMarks,

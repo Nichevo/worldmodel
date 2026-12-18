@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { EventDetail, heldBy, RulersStrip, YearEventList, YearEventTools } from "@/components/long/YearEvents";
 import type { LongEvent, LongOverview } from "@/lib/api";
 import { openAsk } from "@/lib/ai";

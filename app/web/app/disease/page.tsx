@@ -9,7 +9,7 @@ import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import ResearchNote from "@/components/ResearchNote";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import {
   type Causes, causesOption, FORECAST_MEASURES, type ForecastMap, type ForecastView, type Compare, compareOption, diseaseApi, type Notifiable, notifiableOption, sparkPoints, fmt, heatOption, KEY, KEY_NAMES, LEVEL_TONE, type Long, longOption, type Measure, type Measures,

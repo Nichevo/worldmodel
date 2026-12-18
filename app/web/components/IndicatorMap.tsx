@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { api, type Indicator, type Ranking } from "@/lib/api";
 
 // A world map of one indicator in one year (by default its main year); clicking a

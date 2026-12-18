@@ -4,7 +4,7 @@
 // "protocol" MapLibre asks, so they are sharp at every zoom and labelled by the map itself.
 import * as maplibregl from "maplibre-gl";
 import mlcontour from "maplibre-contour";
-import { LABEL_FONT } from "@/lib/basemap";
+import { LABEL_FONT } from "@/lib/mapfont";
 
 const DEM_MAXZOOM = 9; // sea depths in the height tiles are about 1.8 km apart: no gain from closer tiles
 export const DEPTH_LINE_MAXZOOM = 12;

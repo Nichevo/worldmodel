@@ -12,7 +12,7 @@
 
 import type { ExpressionSpecification, LayerSpecification, Map as MlMap, SymbolLayerSpecification } from "maplibre-gl";
 import type { Settings } from "@/lib/api";
-import { LABEL_FONT } from "@/lib/basemap";
+import { LABEL_FONT } from "@/lib/mapfont";
 import { cssVar } from "@/lib/colors";
 import { resolveImages } from "@/lib/mapIcons";
 

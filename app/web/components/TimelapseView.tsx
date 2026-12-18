@@ -7,7 +7,7 @@ import type * as maplibregl from "maplibre-gl";
 import type { EChartsOption } from "echarts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import EChart from "@/components/EChart";
-import WorldMap from "@/components/WorldMap";
+import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { deleteTimelapse, frameUrl, makeTimelapse, type Timelapse, TIMELAPSE_PLACES, timelapses } from "@/lib/thennow";
