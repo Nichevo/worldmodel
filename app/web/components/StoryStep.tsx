@@ -20,6 +20,7 @@ import { fmtOf, type CityData, type CountData, type RankData, type SeriesData, t
 import { BubblesStep, ScoresStep, StatesStep, TrackStep, WarStep } from "@/components/story/MoreSteps";
 import { EventsStep, LayerStep, MonthlyStep } from "@/components/story/ExtraSteps";
 import LandCompare from "@/components/LandCompare";
+import { FirstPeoplesView } from "@/components/FirstPeoples";
 import { ThenNowStep } from "@/components/story/CountrySteps";
 import { FiguresStep, TimelineStep, WhatIfStep } from "@/components/story/TypedSteps";
 import { PressuresStep } from "@/components/story/PressureSteps";
@@ -50,6 +51,7 @@ export default function StoryStep(p: Props) {
   if (s.kind === "pressures") return <PressuresStep {...p} step={s} />;
   return <Frame {...p} sentence={s.say} data="">{s.view === "seaice" ? <SeaIceCard /> : s.view === "electricity" ? <ElectricityMap />
     : s.view === "landcompare" ? <LandCompare initial={s.with ?? ["NZL", "AUS"]} />
+    : s.view === "firstpeoples" ? <FirstPeoplesView part={s.part ?? "shares"} />
     : s.view === "energyflow" ? <EnergyFlowCard entity={s.entity ?? "NZL"} name={s.entity === "NZL" || !s.entity ? "New Zealand" : s.entity} /> : <LargestCities />}</Frame>;
 }
 

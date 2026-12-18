@@ -1,0 +1,136 @@
+# First peoples of North America: what the app types in itself, beside the sources it reads
+# (tribal_cessions, native_land, dplace_ea, us_native_lands, ca_native_lands; see sources.yaml).
+#
+# nations: about 20 nations and confederacies shown on the World in year map next to Cliopatria's
+#   states, between `from` and `to` (the years it held its land as its own; most still exist today).
+#   Each is drawn with the outline of the first Native Land Digital territory whose name holds one of
+#   `match` (paler than Cliopatria's states, as the borders were never fixed lines), else as a circle
+#   of `radius_km` around lat/lon. Years are rough; `note` says what they rest on.
+# families: language family colours for the nations.
+# events: dots for the World in year map and History here (kind: one of the history event kinds).
+# population: estimates of Native people north of Mexico before 1890 (low and high), then US census
+#   counts (alone: Native American as the only race; any: alone or with another race, from 2000).
+# shares: first peoples' share of the population in four countries' latest censuses.
+# All figures should be checked against the linked sources when they are changed.
+
+families:
+  algonquian: {name: Algonquian, color: "#2f6f9f"}
+  iroquoian: {name: Iroquoian, color: "#b5482b"}
+  muskogean: {name: Muskogean, color: "#d9932b"}
+  siouan: {name: Siouan, color: "#7a4fa0"}
+  uto_aztecan: {name: Uto-Aztecan, color: "#c0577e"}
+  athabaskan: {name: Athabaskan (Na-Dene), color: "#3f8f5a"}
+  pueblo: {name: Pueblo languages, color: "#8a6a3a"}
+  sahaptian: {name: Sahaptian, color: "#4d8a8a"}
+  salishan: {name: Salishan, color: "#5a6fbf"}
+  eskaleut: {name: Eskimo-Aleut, color: "#6c8ea8"}
+  unknown: {name: Not known, color: "#8a8a8a"}
+
+nations:
+  - {id: cahokia, name: "Mississippians at Cahokia", from: 1050, to: 1350, lat: 38.66, lon: -90.06, radius_km: 160, family: unknown, food: farming,
+     match: [], wiki: Cahokia,
+     note: "The biggest town north of Mexico, with Monks Mound and perhaps 10,000 to 20,000 people at its height around 1100; left by about 1350. The language spoken there is not known."}
+  - {id: powhatan, name: "Powhatan Confederacy (Tsenacommacah)", from: 1570, to: 1677, lat: 37.4, lon: -76.9, radius_km: 120, family: algonquian, food: farming,
+     match: [Powhatan], wiki: Powhatan_Confederacy,
+     note: "About 30 Algonquian peoples paying tribute to Wahunsenacah (Chief Powhatan) when the English landed at Jamestown in 1607; broken by the Anglo-Powhatan Wars and the 1677 Treaty of Middle Plantation."}
+  - {id: wampanoag, name: Wampanoag, from: 1600, to: 1676, lat: 41.7, lon: -70.9, radius_km: 70, family: algonquian, food: farming,
+     match: [Wampanoag], wiki: Wampanoag,
+     note: "The people who met the Pilgrims in 1620. Epidemics from 1616 killed most of them; King Philip's War (1675-76) ended their independence."}
+  - {id: muscogee, name: "Muscogee (Creek) Confederacy", from: 1700, to: 1832, lat: 32.6, lon: -85.8, radius_km: 220, family: muskogean, food: farming,
+     match: [Muscogee, Mvskoke, Creek], wiki: Muscogee,
+     note: "Towns along the rivers of Alabama and Georgia; lost half its land after the Creek War (1813-14) and the rest by the 1832 Treaty of Cusseta, then removed to Indian Territory."}
+  - {id: cherokee, name: Cherokee Nation, from: 1700, to: 1838, lat: 35.3, lon: -84.0, radius_km: 220, family: iroquoian, food: farming,
+     match: [Cherokee, ᏣᎳᎩ], wiki: Cherokee_Nation_(1794–1907),
+     note: "Adopted a written constitution (1827) and Sequoyah's syllabary; removed west on the Trail of Tears in 1838-39 after the Treaty of New Echota."}
+  - {id: choctaw, name: Choctaw, from: 1700, to: 1831, lat: 32.6, lon: -89.5, radius_km: 200, family: muskogean, food: farming,
+     match: [Choctaw], wiki: Choctaw,
+     note: "The first nation removed under the 1830 Indian Removal Act, by the Treaty of Dancing Rabbit Creek."}
+  - {id: chickasaw, name: Chickasaw, from: 1700, to: 1837, lat: 34.3, lon: -88.7, radius_km: 130, family: muskogean, food: farming,
+     match: [Chickasaw], wiki: Chickasaw,
+     note: "Allies of the British against the French; sold their last land in Mississippi in 1832 and moved west from 1837."}
+  - {id: shawnee, name: "Shawnee and Tecumseh's Confederacy", from: 1750, to: 1813, lat: 39.5, lon: -83.5, radius_km: 180, family: algonquian, food: farming,
+     match: [Shawnee], wiki: Tecumseh%27s_confederacy,
+     note: "Fought to hold the Ohio country; Tecumseh's alliance of many nations ended with his death at the Battle of the Thames in 1813."}
+  - {id: ojibwe, name: "Anishinaabe (Ojibwe)", from: 1640, to: 1854, lat: 47.0, lon: -89.0, radius_km: 350, family: algonquian, food: gathering,
+     match: [Anishinaabe, Ojibwe, Ojibwa, Chippewa], wiki: Ojibwe,
+     note: "Around the upper Great Lakes, living by wild rice, fishing and the fur trade; ceded most of their land in treaties from 1785 to 1867 on both sides of the border."}
+  - {id: cree, name: Cree, from: 1670, to: 1876, lat: 54.5, lon: -102.0, radius_km: 600, family: algonquian, food: hunting,
+     match: [Cree, Nehiyaw, Néhiyawak], wiki: Cree,
+     note: "Across the forests and plains of Canada, key partners of the Hudson's Bay Company from 1670; signed the numbered treaties (Treaty 6 in 1876)."}
+  - {id: blackfoot, name: "Blackfoot Confederacy (Niitsitapi)", from: 1730, to: 1877, lat: 49.0, lon: -112.5, radius_km: 300, family: algonquian, food: hunting,
+     match: [Blackfoot, Niitsitapi, Siksika], wiki: Blackfoot_Confederacy,
+     note: "Bison hunters of the northern plains on horseback from about 1730; Treaty 7 (1877) in Canada and reservations in Montana."}
+  - {id: lakota, name: "Lakota (Oceti Sakowin)", from: 1750, to: 1877, lat: 44.0, lon: -101.5, radius_km: 400, family: siouan, food: hunting,
+     match: [Lakota, Oceti Sakowin, Sioux], wiki: Lakota_people,
+     note: "Spread west onto the plains with horses; the Fort Laramie treaties (1851, 1868) recognised the Great Sioux Reservation, taken back in 1877 after gold was found in the Black Hills."}
+  - {id: cheyenne, name: Cheyenne, from: 1780, to: 1877, lat: 40.5, lon: -102.5, radius_km: 250, family: algonquian, food: hunting,
+     match: [Cheyenne, Tsitsistas], wiki: Cheyenne,
+     note: "Allies of the Lakota on the central plains; victims of the Sand Creek massacre (1864)."}
+  - {id: comanche, name: "Comanche (Comanchería)", from: 1750, to: 1875, lat: 33.5, lon: -100.5, radius_km: 450, family: uto_aztecan, food: hunting,
+     match: [Comanche, Nʉmʉnʉʉ, Numunuu], wiki: Comanche,
+     note: "The strongest power of the southern plains for a century, trading horses and raiding deep into Mexico; ended by the Red River War (1874-75)."}
+  - {id: apache, name: Apache, from: 1600, to: 1886, lat: 33.0, lon: -108.5, radius_km: 350, family: athabaskan, food: hunting,
+     match: [Apache, Ndé, Chiricahua], wiki: Apache,
+     note: "Many independent bands across the Southwest that fought Spain, Mexico and the US; Geronimo's surrender in 1886 ended the Apache Wars."}
+  - {id: navajo, name: "Diné (Navajo)", from: 1600, to: 1864, lat: 36.3, lon: -109.5, radius_km: 220, family: athabaskan, food: farming,
+     match: [Diné, Navajo], wiki: Navajo,
+     note: "Farmers and sheep herders between the four sacred mountains; marched to Bosque Redondo on the Long Walk (1864), allowed home by the 1868 treaty. The Navajo Nation is now the largest reservation."}
+  - {id: pueblos, name: "Pueblos after the Pueblo Revolt", from: 1680, to: 1692, lat: 35.5, lon: -106.3, radius_km: 150, family: pueblo, food: farming,
+     match: [Pueblo, Tewa, Keres, Tiwa], wiki: Pueblo_Revolt,
+     note: "The Pueblo peoples drove the Spanish out of New Mexico in 1680 and stayed free until the reconquest of 1692."}
+  - {id: nez_perce, name: "Nez Perce (Nimiipuu)", from: 1750, to: 1877, lat: 45.8, lon: -116.5, radius_km: 200, family: sahaptian, food: fishing,
+     match: [Nez Perce, Nimiipuu], wiki: Nez_Perce,
+     note: "Salmon fishers and horse breeders of the Columbia plateau who helped Lewis and Clark; Chief Joseph's band surrendered in 1877 after a 1,900 km retreat."}
+  - {id: coast_salish, name: Coast Salish, from: 1700, to: 1855, lat: 48.3, lon: -123.0, radius_km: 180, family: salishan, food: fishing,
+     match: [Coast Salish, Lummi, Squamish, Duwamish, Suquamish], wiki: Coast_Salish,
+     note: "Salmon peoples of Puget Sound and the Fraser River; most land on the US side ceded by the Treaty of Point Elliott (1855)."}
+  - {id: inuit, name: Inuit, from: 1200, to: 1900, lat: 66.0, lon: -95.0, radius_km: 900, family: eskaleut, food: hunting,
+     match: [Inuit], wiki: Inuit,
+     note: "The Thule people crossed the Arctic from Alaska from about 1200 and are the ancestors of today's Inuit; Nunavut became their own territory in 1999."}
+
+events:
+  - {id: fp-new-england-epidemic, kind: epidemic, title: "Epidemic kills most of New England's coastal peoples", year: 1616, end_year: 1619, lat: 42.0, lon: -70.6, place: "New England coast", deaths: null, wiki: 1616_New_England_infection}
+  - {id: fp-pequot-massacre, kind: massacre, title: "Mystic massacre (Pequot War)", year: 1637, lat: 41.38, lon: -71.97, place: "Mystic, Connecticut", deaths: 500, wiki: Mystic_massacre}
+  - {id: fp-king-philips-war, kind: war, title: "King Philip's War", year: 1675, end_year: 1676, lat: 41.7, lon: -71.2, place: "New England", deaths: null, wiki: King_Philip%27s_War}
+  - {id: fp-pueblo-revolt, kind: revolution, title: "Pueblo Revolt", year: 1680, lat: 35.69, lon: -105.94, place: "Santa Fe, New Mexico", wiki: Pueblo_Revolt}
+  - {id: fp-plains-smallpox, kind: epidemic, title: "Smallpox epidemic across the plains and west", year: 1775, end_year: 1782, lat: 45.0, lon: -100.0, place: "Great Plains", wiki: 1775%E2%80%931782_North_American_smallpox_epidemic}
+  - {id: fp-greenville, kind: treaty, title: "Treaty of Greenville", year: 1795, lat: 40.1, lon: -84.63, place: "Greenville, Ohio", wiki: Treaty_of_Greenville}
+  - {id: fp-tippecanoe, kind: battle, title: "Battle of Tippecanoe", year: 1811, lat: 40.5, lon: -86.85, place: "Indiana", wiki: Battle_of_Tippecanoe}
+  - {id: fp-horseshoe-bend, kind: battle, title: "Battle of Horseshoe Bend", year: 1814, lat: 32.97, lon: -85.74, place: "Alabama", wiki: Battle_of_Horseshoe_Bend}
+  - {id: fp-removal-act, kind: treaty, title: "Indian Removal Act", year: 1830, lat: 38.89, lon: -77.01, place: "Washington", wiki: Indian_Removal_Act}
+  - {id: fp-trail-of-tears, kind: removal, title: "Trail of Tears (Cherokee removal)", year: 1838, end_year: 1839, lat: 35.17, lon: -84.88, place: "From the Southeast to Indian Territory", deaths: 4000, wiki: Trail_of_Tears}
+  - {id: fp-fort-laramie-1851, kind: treaty, title: "Treaty of Fort Laramie", year: 1851, lat: 42.2, lon: -104.56, place: "Fort Laramie, Wyoming", wiki: Treaty_of_Fort_Laramie_(1851)}
+  - {id: fp-dakota-war, kind: war, title: "Dakota War", year: 1862, lat: 44.55, lon: -95.0, place: "Minnesota", wiki: Dakota_War_of_1862}
+  - {id: fp-long-walk, kind: removal, title: "Long Walk of the Navajo", year: 1864, end_year: 1866, lat: 34.4, lon: -104.2, place: "To Bosque Redondo, New Mexico", wiki: Long_Walk_of_the_Navajo}
+  - {id: fp-sand-creek, kind: massacre, title: "Sand Creek massacre", year: 1864, lat: 38.55, lon: -102.52, place: "Colorado", deaths: 150, wiki: Sand_Creek_massacre}
+  - {id: fp-fort-laramie-1868, kind: treaty, title: "Treaty of Fort Laramie (Great Sioux Reservation)", year: 1868, lat: 42.21, lon: -104.55, place: "Fort Laramie, Wyoming", wiki: Treaty_of_Fort_Laramie_(1868)}
+  - {id: fp-numbered-treaties, kind: treaty, title: "Canada's numbered treaties begin (Treaty 1)", year: 1871, lat: 50.15, lon: -96.87, place: "Lower Fort Garry, Manitoba", wiki: Numbered_Treaties}
+  - {id: fp-little-bighorn, kind: battle, title: "Battle of the Little Bighorn", year: 1876, lat: 45.57, lon: -107.43, place: "Montana", deaths: 300, wiki: Battle_of_the_Little_Bighorn}
+  - {id: fp-dawes-act, kind: treaty, title: "Dawes Act breaks reservations into plots", year: 1887, lat: 38.89, lon: -77.01, place: "Washington", wiki: Dawes_Act}
+  - {id: fp-wounded-knee, kind: massacre, title: "Wounded Knee massacre", year: 1890, lat: 43.14, lon: -102.36, place: "Pine Ridge, South Dakota", deaths: 250, wiki: Wounded_Knee_massacre}
+  - {id: fp-citizenship-act, kind: treaty, title: "Indian Citizenship Act", year: 1924, lat: 38.89, lon: -77.01, place: "Washington", wiki: Indian_Citizenship_Act}
+  - {id: fp-nunavut, kind: treaty, title: "Nunavut becomes an Inuit-run territory", year: 1999, lat: 63.75, lon: -68.52, place: "Iqaluit", wiki: Nunavut}
+
+population:
+  estimates:  # North America north of Mexico, before the census counts
+    - {year: 1492, low: 2000000, high: 18000000, note: "Ubelaker's 1.9 million to Dobyns' 18 million; Thornton's often-used middle figure is about 7 million.", wiki: Population_history_of_Indigenous_peoples_of_the_Americas}
+    - {year: 1800, low: 500000, high: 700000, note: "About 600,000 in the area of today's United States (Thornton).", wiki: Population_history_of_Indigenous_peoples_of_the_Americas}
+  census:  # United States, counted by the Census Bureau
+    - {year: 1890, alone: 248253}
+    - {year: 1900, alone: 237196}
+    - {year: 1910, alone: 265683}
+    - {year: 1930, alone: 332397}
+    - {year: 1960, alone: 523591}
+    - {year: 1970, alone: 792730}
+    - {year: 1980, alone: 1420400}
+    - {year: 1990, alone: 1959234}
+    - {year: 2000, alone: 2475956, any: 4119301}
+    - {year: 2010, alone: 2932248, any: 5220579}
+    - {year: 2020, alone: 3727135, any: 9666058}
+  source: "US Census Bureau counts of American Indians and Alaska Natives (from 2000 also those who gave it with another race); estimates before 1890 from the scholars named."
+
+shares:
+  - {entity: NZL, people: "Māori", year: 2023, count: 887493, total: 4993923, url: "https://www.stats.govt.nz/tools/2023-census-ethnic-group-summaries/maori"}
+  - {entity: CAN, people: "First Nations, Métis and Inuit", year: 2021, count: 1807250, total: 36328480, url: "https://www12.statcan.gc.ca/census-recensement/2021/as-sa/fogs-spg/page.cfm?topic=1&lang=E&dguid=2021A000011124"}
+  - {entity: AUS, people: "Aboriginal and Torres Strait Islander", year: 2021, count: 812728, total: 25422788, url: "https://www.abs.gov.au/statistics/people/aboriginal-and-torres-strait-islander-peoples/aboriginal-and-torres-strait-islander-people-census/latest-release"}
+  - {entity: USA, people: "American Indian and Alaska Native", year: 2020, count: 3727135, any: 9666058, total: 331449281, url: "https://www.census.gov/library/stories/2023/10/2020-census-dhc-a-aian-population.html"}

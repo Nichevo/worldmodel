@@ -3564,6 +3564,106 @@
     get: https://icr.ethz.ch/data/cshapes/
     what: "If the download fails, save CShapes-2.0.geojson (about 26 MB) from the CShapes page here."
 
+- id: tribal_cessions
+  name: Tribal Lands Ceded to the United States (Royce's land cessions 1784-1894)
+  short_name: US land cessions
+  publisher: US Forest Service (from Charles Royce's 1899 maps for the Bureau of American Ethnology)
+  url: https://catalog.data.gov/dataset/tribal-lands-ceded-to-the-united-states-feature-layer
+  licence: CC0 1.0 (public domain)
+  licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: true
+  cadence: Fixed historical record; checked once a year
+  attribution: "USDA Forest Service, Tribal Lands Ceded to the United States, from C. C. Royce, Indian Land Cessions in the United States (1899)."
+  status: active
+  default_rank: 1
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["*.geojson", "*.json"]
+    get: https://catalog.data.gov/dataset/tribal-lands-ceded-to-the-united-states-feature-layer
+    what: "If the map service fails: on the data.gov page, download the GeoJSON and save it here."
+
+- id: native_land
+  name: Native Land Digital, traditional territories, languages and treaties
+  short_name: Native Land
+  publisher: Native Land Digital (Canada)
+  url: https://native-land.ca
+  licence: CC0 (credit to Native Land Digital asked; their Data Sovereignty Treaty limits use to non-commercial, educational and research)
+  licence_url: https://api-docs.native-land.ca/about-and-disclaimers
+  commercial_use: false
+  cadence: Updated weekly; read once a month
+  attribution: "Native Land Digital, native-land.ca. Not official or legal boundaries of any Indigenous nation."
+  status: active
+  default_rank: 2
+  standing: 3
+  definition: exploratory
+  manual:
+    by_hand: false
+    files: ["territories*.json", "languages*.json", "treaties*.json", "*.geojson"]
+    get: https://api-docs.native-land.ca/full-geojsons
+    what: "Needs a free key (NATIVE_LAND_API_KEY). Or save the three full GeoJSON downloads (territories, languages, treaties) here, named territories.json, languages.json and treaties.json."
+
+- id: dplace_ea
+  name: D-PLACE Ethnographic Atlas (societies, food, settlement and rule)
+  short_name: Ethnographic Atlas
+  publisher: D-PLACE (Max Planck Institute for Evolutionary Anthropology), from G. P. Murdock's Ethnographic Atlas
+  url: https://d-place.org
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: New releases every few years; read once a year
+  attribution: "Kirby et al. (2016), D-PLACE: A Global Database of Cultural, Linguistic and Environmental Diversity; Murdock's Ethnographic Atlas, CLDF release on GitHub."
+  status: active
+  default_rank: 3
+  standing: 3
+  definition: established
+  manual:
+    by_hand: false
+    files: ["societies.csv", "data.csv", "codes.csv"]
+    get: https://github.com/D-PLACE/dplace-dataset-ea/tree/master/cldf
+    what: "If the download fails: save societies.csv, data.csv and codes.csv from the cldf folder here."
+
+- id: us_native_lands
+  name: US American Indian reservations and trust lands (Census TIGERweb, 2020 census; ACS figures)
+  short_name: US reservations
+  publisher: US Census Bureau
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/AIANNHA/MapServer
+  licence: Public domain (US government work)
+  licence_url: https://www.census.gov/about/policies/open-gov/open-data.html
+  commercial_use: true
+  cadence: Boundaries yearly; read once a year
+  attribution: "US Census Bureau, TIGERweb American Indian, Alaska Native and Native Hawaiian Areas (2020 census) and American Community Survey 5-year estimates."
+  status: active
+  default_rank: 1
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["tiger_*.geojson"]
+    get: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/AIANNHA/MapServer
+    what: "Read from the Census map service; income and poverty for each area need CENSUS_API_KEY."
+
+- id: ca_native_lands
+  name: Aboriginal Lands of Canada Legislative Boundaries (reserves and settlement lands)
+  short_name: Canada reserves
+  publisher: Natural Resources Canada (Canada Lands Survey System)
+  url: https://open.canada.ca/data/en/dataset/522b07b9-78e2-4819-b736-ad9208eb1067
+  licence: Open Government Licence - Canada
+  licence_url: https://open.canada.ca/en/open-government-licence-canada
+  commercial_use: true
+  cadence: Updated as surveys change; read once a year
+  attribution: "Contains information licensed under the Open Government Licence - Canada (Natural Resources Canada, Aboriginal Lands of Canada Legislative Boundaries)."
+  status: active
+  default_rank: 1
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["*.geojson", "*.json"]
+    get: https://open.canada.ca/data/en/dataset/522b07b9-78e2-4819-b736-ad9208eb1067
+    what: "If the map service fails: download the GeoJSON (or convert the shapefile to GeoJSON) and save it here."
+
 - id: nsidc_ice_edges
   name: Sea Ice Index monthly ice outlines and 1981-2010 middle ice edge (NSIDC G02135)
   short_name: Sea ice outlines

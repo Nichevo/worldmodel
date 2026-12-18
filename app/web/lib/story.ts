@@ -102,7 +102,8 @@ export type Step =
   | { kind: "pressures"; view: "check" | "country" | "map" | "watch"; entity?: string; measure?: string; where?: string; side?: "yes" | "no";
       month?: string; pick?: string[]; say: (d: PressureStepData) => string }
   // One of the app's own views (sea ice circle, electricity map, largest cities), with a fixed sentence.
-  | { kind: "view"; view: "seaice" | "electricity" | "cities" | "energyflow" | "landcompare"; entity?: string; with?: string[]; say: string }
+  | { kind: "view"; view: "seaice" | "electricity" | "cities" | "energyflow" | "landcompare" | "firstpeoples"; entity?: string; with?: string[];
+      part?: import("@/components/FirstPeoples").FirstPeoplesPart; say: string }
   // Dated milestones typed into the story (drug approvals), along a line of years, with a fixed sentence.
   | { kind: "timeline"; items: { year: number; label: string; note?: string; url?: string }[]; say: string }
   // Figures typed into the story (trial results), as bars, each with a note and a link; a fixed sentence.

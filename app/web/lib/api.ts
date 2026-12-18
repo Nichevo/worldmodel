@@ -823,6 +823,9 @@ export type Settings = {
   history_map_rulers: boolean; // rulers of the biggest states under the map
   history_map_rulers_most: number;
   history_map_places: boolean; // World-in-year maps show castles, forts, palaces, pā and historic places standing that year
+  history_map_nations: boolean; // World-in-year maps show the typed-in North American nations (first_peoples.yaml)
+  first_peoples_fetch: boolean; // refresh reads US land cessions, D-PLACE peoples, US reservations and Canada's reserves
+  native_land_fetch: boolean; // refresh reads Native Land Digital territories, languages and treaties (needs NATIVE_LAND_API_KEY)
   history_map_undated: boolean; // ... and also those with no known building year, drawn faint (off: left out of past years)
   historic_places_fetch: boolean; // refresh fetches castles, forts, palaces, pā and the NZ Heritage List (Wikidata, monthly)
   historic_sites_fetch: boolean; // refresh reads their outlines and visiting details from OpenStreetMap (Overpass)
@@ -964,6 +967,24 @@ export type LongHere = {
     voyages: { id: string; name: string; who: string | null; from: number; to: number }[];
     inventions: { id: string; name: string; year: number; place: string | null; wiki: string | null }[];
     aotearoa: { intro: string; links: { label: string; href: string }[]; events: { year: number; title: string; what?: string; wiki?: string }[] } | null };
+  land?: HereLand; // first peoples' land in view (absent from older APIs)
+};
+export type HereLand = { loaded: boolean; nations: { id: string; name: string; from: number; to: number; note: string | null; wiki: string | null;
+    family: string; food: string }[];
+  in_view?: number; signed?: number; km2?: number; km2_all?: number; first?: number | null; last?: number | null;
+  decades?: { decade: number; km2: number }[];
+  latest?: { id: string; name: string; year: number; date: string | null; tribes: string | null; states: string | null; km2: number; treaty: string | null }[] };
+// First peoples of North America (/first-peoples): the typed-in lists and the US land handed over by decade.
+export type FirstPeoples = {
+  families: Record<string, { name: string; color: string }>;
+  nations: { id: string; name: string; from: number; to: number; lat: number; lon: number; radius_km: number; family: string; food: string;
+    wiki: string | null; note: string | null }[];
+  events: { id: string; kind: string; title: string; year: number; end_year: number; lat: number; lon: number; place: string | null;
+    deaths: number | null; wiki: string | null }[];
+  population: { estimates: { year: number; low: number; high: number; note: string; wiki?: string }[];
+    census: { year: number; alone: number; any?: number }[]; source: string };
+  shares: { entity: string; people: string; year: number; count: number; any?: number; total: number; url: string; share: number; share_any?: number }[];
+  decades: { decade: number; n: number; km2: number }[]; cessions: number; cession_km2: number; loaded: Record<string, number>;
 };
 export type LongStateRulers = { state: string; area_km2: number; hue: number; rulers: LongRuler[] };
 export type LongVoyage = { id: string; name: string; who: string; power: string | null; wikipedia: string;
@@ -2564,6 +2585,7 @@ export const api = {
   longShape: (key: string) => get<GeoFeature>(`/long/shape/${encodeURIComponent(key)}`),
   longExpansion: (id: string) => get<GeoCollection>(`/long/power/${encodeURIComponent(id)}/expansion`),
   longWorld: (year: number, geometry = true) => get<GeoCollection>("/long/world", { year, geometry: geometry ? undefined : "false" }),
+  firstPeoples: () => get<FirstPeoples>("/first-peoples"),
   longShapes: (keys: string[]) => send<Record<string, GeoJSON.Geometry>>("POST", "/long/shapes", { keys }),
   longRuled: (step = 10) => get<LongRuled>("/long/ruled", { step }),
   longSeries: (entities: string[], series: string[], start?: number, end?: number) =>

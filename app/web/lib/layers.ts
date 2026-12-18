@@ -445,6 +445,45 @@ export const LAYER_STYLE: Record<string, Style> = {
   },
   // ---- Natural Earth extras (connector natural_earth). Names sit at label points the API adds (props.at_label);
   // WorldMap adds each layer's names, dashed lines and outlines beside the layer drawn here.
+  // First peoples (connectors/first_peoples.py). Land handed over: in Then mode only cessions signed by the
+  // year shown, those of the last ten years brighter; on today's map every cession, darker the earlier.
+  land_cessions: {
+    legend: "Native land handed over to the US, by treaty or law (Royce); in Then mode those signed by the year shown, the last ten years brighter",
+    swatch: () => "#b5482b", fill: true, fetch: "window", click: "here",
+    filter: () => ["case", ["==", ["typeof", YEAR], "number"], ["<=", ["coalesce", ["get", "year"], 9999], YEAR], true],
+    paint: () => ({
+      "fill-color": ["case", ["==", ["typeof", YEAR], "number"],
+        ["case", ["<", ["-", YEAR, ["coalesce", ["get", "year"], 0]], 10], "#e8835f", "#9c3a22"],
+        ["interpolate", ["linear"], ["coalesce", ["get", "year"], 1850], 1784, "#5c1f12", 1830, "#9c3a22", 1860, "#d9653f", 1894, "#f4b183"]],
+      "fill-opacity": 0.55, "fill-outline-color": "#5c1f12" }) as unknown as FillLayerSpecification["paint"],
+  },
+  native_territories: {
+    legend: "Traditional territory of an Indigenous people (Native Land Digital; overlaps where lands were shared; not legal boundaries)",
+    swatch: () => "#2f6f9f", fill: true, fetch: "window", click: "here",
+    paint: () => ({ "fill-color": ["case", ["==", ["coalesce", ["get", "color"], ""], ""], "#2f6f9f", ["get", "color"]],
+      "fill-opacity": 0.16, "fill-outline-color": ["case", ["==", ["coalesce", ["get", "color"], ""], ""], "#2f6f9f", ["get", "color"]] }) as FillLayerSpecification["paint"],
+  },
+  native_languages: {
+    legend: "Where an Indigenous language was spoken (Native Land Digital)", swatch: () => "#7a4fa0", fill: true, fetch: "window", click: "here",
+    paint: () => ({ "fill-color": ["case", ["==", ["coalesce", ["get", "color"], ""], ""], "#7a4fa0", ["get", "color"]],
+      "fill-opacity": 0.14, "fill-outline-color": "#7a4fa0" }) as FillLayerSpecification["paint"],
+  },
+  native_treaties: {
+    legend: "Area covered by a treaty with Indigenous nations (Native Land Digital)", swatch: () => "#d9932b", fill: true, fetch: "window", click: "here",
+    paint: () => ({ "fill-color": "#d9932b", "fill-opacity": 0.14, "fill-outline-color": "#8a5a12" }) as FillLayerSpecification["paint"],
+  },
+  dplace_societies: {
+    legend: "A people as recorded, mostly 1850-1950 (D-PLACE): farming amber, hunting red, fishing blue, gathering green, herding brown, mixed grey",
+    swatch: () => FOOD_COLOURS.farming, dot: true, click: "here",
+    paint: () => ({ "circle-color": ["match", ["get", "food"], ...Object.entries(FOOD_COLOURS).flat(), "#adb5bd"] as unknown as ExpressionSpecification,
+      "circle-radius": zoomWidth(3, 7), "circle-opacity": 0.9, "circle-stroke-color": cssVar("--surface"), "circle-stroke-width": 0.7 }),
+  },
+  native_lands: {
+    legend: "Reservation, trust land or reserve today (US Census; Natural Resources Canada); the big ones zoomed out, the rest closer in",
+    swatch: () => "#1f6f78", fill: true, fetch: "window", click: "here",
+    paint: () => ({ "fill-color": ["match", ["get", "country"], "CAN", "#2a9d8f", "#1f6f78"], "fill-opacity": 0.45,
+      "fill-outline-color": "#0f3f45" }) as FillLayerSpecification["paint"],
+  },
   ne_disputed: {
     legend: "Disputed area (hatched; dashed: disputed border line)", swatch: () => "#c92a2a", fill: true, fetch: "window", click: "feature",
     filter: () => ["==", ["geometry-type"], "Polygon"],
@@ -1106,9 +1145,23 @@ function neLabel(layer: string, p: Record<string, unknown>, esc: (v: unknown) =>
   return `<b>${esc(p.name)}</b>${src}`;
 }
 
+export const NATIVE_LAND_KIND: Record<string, string> = {
+  reservation: "Reservation", "trust land": "Off-reservation trust land", "state reservation": "State reservation",
+  "Oklahoma tribal area": "Oklahoma tribal area", reserve: "Reserve", settlement: "Settlement",
+};
+
 export function layerLabel(layer: string, p: Record<string, unknown>): string {
   const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const more = "<br/><span class=\"muted\">Click for what depends on it</span>";
+  if (layer === "land_cessions") return `<b>${esc(p.tribes || "Land handed over")}</b><br/>Signed away ${esc(p.date || p.year)}${p.states ? ` · now ${esc(p.states)}` : ""}${typeof p.km2 === "number" ? ` · ${num(p.km2)} km²` : ""}`
+    + "<br/><span class=\"muted\">Click for the treaty and the nations today</span>";
+  if (layer === "native_territories" || layer === "native_languages" || layer === "native_treaties")
+    return `<b>${esc(p.name)}</b><br/>${layer === "native_territories" ? "Territory" : layer === "native_languages" ? "Language area" : "Treaty area"} (Native Land Digital)`
+      + "<br/><span class=\"muted\">Not legal or official boundaries</span>";
+  if (layer === "dplace_societies") return `<b>${esc(p.name)}</b>${p.year ? ` <span class="muted">(as described about ${esc(p.year)})</span>` : ""}<br/>${esc(p.food_words || "Food not recorded")}`
+    + `${p.settled ? `<br/>${esc(p.settled)}` : ""}<br/><span class="muted">D-PLACE Ethnographic Atlas · click for more</span>`;
+  if (layer === "native_lands") return `<b>${esc(p.name)}</b><br/>${esc(NATIVE_LAND_KIND[String(p.kind)] ?? p.kind ?? "")}${typeof p.km2 === "number" ? ` · ${num(p.km2)} km²` : ""}`
+    + `${typeof p.people === "number" ? `<br/>${num(p.people)} people (2020)` : ""}`;
   if (layer === "historic_places" || layer === "historic_outlines") {
     const yr = (y: unknown) => (typeof y === "number" ? (y < 0 ? `${-y} BC` : y < 1000 ? `AD ${y}` : String(y)) : "");
     const when = typeof p.built === "number" ? `built ${p.built_from === "era" ? "about " : ""}${yr(p.built)}${p.built_from === "osm" ? " (OpenStreetMap)" : p.built_from === "era" ? " (era start)" : ""}` : "year built not known";
@@ -1352,6 +1405,44 @@ const compass = (deg: number) => ["north", "north-east", "east", "south-east", "
 export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: number; lat: number }):
   { title: string; lines: string[]; links: { label: string; href: string; hint: string }[];
     image?: { src: string; big?: string; href?: string; caption?: string }; radio?: { id: string; name: string; stream: string; hls?: boolean; homepage?: string | null; codec?: string | null; bitrate?: number | null } } {
+  if (layer === "land_cessions") {
+    const links = (Array.isArray(p.links) ? (p.links as string[]) : []).filter((u) => /^https?:/.test(u));
+    return { title: String(p.tribes || "Land handed over"),
+      lines: [`Signed away ${p.date || p.year}${Number(p.dates) > 1 ? ` (first of ${p.dates} dates for this piece)` : ""}`,
+        p.states ? `Now in ${p.states}` : "", typeof p.km2 === "number" ? `${num(p.km2)} km²` : "",
+        p.today ? `Nations today: ${p.today}` : "", `Royce cession number ${p.num}`,
+        "From the US Forest Service map of tribal lands ceded to the United States (Royce, 1899). Many were signed under pressure or never honoured."].filter(Boolean),
+      links: [
+        ...(p.treaty && /^https?:/.test(String(p.treaty)) ? [{ label: "The treaty (Kappler)", hint: "Full text of the treaty", href: String(p.treaty) }] : []),
+        ...(p.royce && /^https?:/.test(String(p.royce)) ? [{ label: "Royce's map and schedule", hint: "Library of Congress scan", href: String(p.royce) }] : []),
+        ...links.filter((u) => u !== p.treaty && u !== p.royce).slice(0, 2).map((u) => ({ label: "More about this cession", hint: u, href: u })),
+        { label: "First peoples of North America", hint: "The story, with land handed over by decade", href: "/stories/first-peoples" }] };
+  }
+  if (layer === "native_territories" || layer === "native_languages" || layer === "native_treaties") {
+    const what = layer === "native_territories" ? "Territory" : layer === "native_languages" ? "Language area" : "Treaty area";
+    const dir = layer === "native_territories" ? "territories" : layer === "native_languages" ? "languages" : "treaties";
+    return { title: String(p.name ?? what),
+      lines: [`${what} drawn by Native Land Digital${typeof p.km2 === "number" ? `, about ${num(p.km2)} km²` : ""}.`,
+        "These maps are not legal or official boundaries; nations' own views of their lands differ and overlap."],
+      links: [{ label: "On native-land.ca", hint: "Their page, with sources and links to the nation", href: String(p.url || (p.slug ? `https://native-land.ca/maps/${dir}/${p.slug}` : "")) }].filter((l) => /^https?:/.test(l.href)) };
+  }
+  if (layer === "dplace_societies") {
+    return { title: String(p.name ?? "Society"),
+      lines: [p.food_words ? `Food: ${p.food_words}` : "", p.settled ? `Settlement: ${p.settled}` : "", p.biggest ? `Biggest communities: ${p.biggest}` : "",
+        p.levels ? `Levels of rule above the local community: ${p.levels}` : "", p.year ? `As described about ${p.year}${p.region ? `, ${p.region}` : ""}` : "",
+        "From the Ethnographic Atlas in D-PLACE (CC BY): how anthropologists recorded each society, mostly 1850-1950."].filter(Boolean),
+      links: p.id ? [{ label: "On D-PLACE", hint: "All the coded facts, with sources", href: `https://d-place.org/society/${encodeURIComponent(String(p.id))}` }] : [] };
+  }
+  if (layer === "native_lands") {
+    return { title: String(p.name ?? "Native land"),
+      lines: [`${NATIVE_LAND_KIND[String(p.kind)] ?? p.kind ?? ""}${p.country === "CAN" ? " (Canada)" : " (United States)"}${typeof p.km2 === "number" ? `, ${num(p.km2)} km²` : ""}`,
+        typeof p.people === "number" ? `${num(p.people)} people live here (2020 census)` : "",
+        typeof p.native_share === "number" ? `${p.native_share}% Native American or Alaska Native` : "",
+        typeof p.income === "number" ? `Median household income $${num(p.income)}` : "", typeof p.poverty === "number" ? `${p.poverty}% below the poverty line` : ""].filter(Boolean),
+      links: [
+        ...(p.url && /^https?:/.test(String(p.url)) ? [{ label: "Government page", hint: "Indigenous Services Canada", href: String(p.url) }] : []),
+        { label: "First peoples card", hint: "Population, shares and land over time", href: `/entity/${p.country === "CAN" ? "CAN" : "USA"}` }] };
+  }
   if (layer === "street_photos") {
     const when = p.taken ? new Date(String(p.taken)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
     return { title: `Street photo${when ? `, ${when}` : ""}`,
@@ -1592,6 +1683,8 @@ export const HISTORIC_WORDS: Record<string, string> = {
 };
 export const HISTORIC_RUIN = "#9aa0a6";
 const YEAR = ["global-state", "year"];
+// D-PLACE: where most of a people's food came from (dplace_societies).
+export const FOOD_COLOURS: Record<string, string> = { farming: "#d9932b", hunting: "#b5482b", fishing: "#2a7fa8", gathering: "#5e8a3a", herding: "#8a6a3a", mixed: "#868e96" };
 export function historicColour(): ExpressionSpecification {
   return ["case",
     ["all", ["has", "ruin_y"], ["<=", ["get", "ruin_y"], ["coalesce", YEAR, 9999]]], HISTORIC_RUIN,

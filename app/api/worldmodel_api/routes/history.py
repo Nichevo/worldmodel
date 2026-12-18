@@ -84,7 +84,8 @@ def long_world(year: int = Query(..., ge=longhistory.FIRST_YEAR, le=longhistory.
     if not _lh_has("polities"):
         return {"type": "FeatureCollection", "features": [], "year": year}
     idx = _lh_rulers() if _lh_has("history_rulers") else None
-    data = json.dumps(longhistory.world(rows, year, geometry, idx), separators=(",", ":"))
+    nations = userdata.settings().get("history_map_nations", True) is not False
+    data = json.dumps(longhistory.world(rows, year, geometry, idx, nations), separators=(",", ":"))
     return Response(data, media_type="application/json")
 
 
@@ -385,3 +386,28 @@ def long_country(entity_id: str):
         links = int(userdata.settings().get("history_event_min_links", 5))
         out["events"] = longhistory.events(rows, None, None, None, links, None, None, entity_id, 30)
     return out
+
+
+# ----------------------------------------------------------------------------- first peoples
+@api.get("/first-peoples")
+def first_peoples():
+    """First peoples of North America: the typed-in nations, events, population (estimates and US
+    census counts) and four countries' shares, with the US land handed over by decade (Royce's
+    cessions) and how many of each first-peoples layer are loaded."""
+    def build():
+        fp = catalogue.first_peoples()
+        out = {**fp, "decades": [], "cessions": 0, "cession_km2": 0, "loaded": {}}
+        if not _has_table("geo_features"):
+            return out
+        counts = {r["layer_id"]: r["n"] for r in rows(
+            """SELECT layer_id, count(*) AS n FROM geo_features WHERE layer_id IN
+               ('land_cessions', 'native_territories', 'native_languages', 'native_treaties', 'native_lands') GROUP BY 1""", [])}
+        out["loaded"] = counts
+        dec = rows("""SELECT TRY_CAST(json_extract(props, '$.year') AS INTEGER) // 10 * 10 AS decade, count(*) AS n,
+                             sum(TRY_CAST(json_extract(props, '$.km2') AS DOUBLE)) AS km2
+                      FROM geo_features WHERE layer_id = 'land_cessions' GROUP BY 1 HAVING decade IS NOT NULL ORDER BY 1""", [])
+        out["decades"] = [{"decade": d["decade"], "n": d["n"], "km2": round(d["km2"] or 0)} for d in dec]
+        out["cessions"] = sum(d["n"] for d in dec)
+        out["cession_km2"] = sum(d["km2"] for d in out["decades"])
+        return out
+    return _lh(("first_peoples",), build)

@@ -156,6 +156,7 @@ SETTINGS: dict[str, object] = {
     "history_map_rulers": True,      # ... with the rulers of the biggest states that year under the map
     "history_map_rulers_most": 6,    # ... this many states
     "history_map_places": True,      # ... with castles, forts, palaces, pā and historic places standing that year
+    "history_map_nations": True,     # ... with about 20 typed-in North American nations (Comanche, Cherokee, Lakota...) beside Cliopatria's states
     "history_map_undated": False,    # ... and also the ones with no known building year (most of the NZ Heritage List), drawn faint
     "historic_places_fetch": True,   # refresh fetches castles, forts, palaces, China's protected sites, pā and the NZ Heritage List from Wikidata (monthly, about 70 MB)
     "historic_sites_fetch": True,    # refresh reads their outlines and visiting details from OpenStreetMap (Overpass, 10-degree squares, NZ first)
@@ -228,6 +229,8 @@ SETTINGS: dict[str, object] = {
     "undersea_names_fetch": True,        # GEBCO gazetteer of undersea feature names (seamounts, ridges, trenches; about 2 MB twice a year)
     "timezones_fetch": True,             # time zone outlines (timezone-boundary-builder, about 50 MB twice a year)
     "borders_then_fetch": True,          # CShapes 2.0 country borders 1886-2019 (about 26 MB once a year)
+    "first_peoples_fetch": True,         # First peoples: US land cessions 1784-1894, D-PLACE peoples, US reservations and Canada's reserves (about 40 MB once a year)
+    "native_land_fetch": True,           # Native Land Digital territories, languages and treaties (needs NATIVE_LAND_API_KEY; about 60 MB a month)
     "sea_ice_map_fetch": True,           # NSIDC monthly sea ice outlines (about 2,300 small files once, then two a month)
     "power_fetch": True,                 # WRI power plants (a 10 MB file twice a year) and gridfinder power lines (700 MB once), EIA refineries (a few MB every three months)
     "power_sites_fetch": True,           # power plant grounds from OpenStreetMap (Overpass, 40 squares a month, ten seconds apart)
@@ -594,7 +597,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),

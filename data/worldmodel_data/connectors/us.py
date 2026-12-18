@@ -238,6 +238,8 @@ ACS_MEASURES = {
     "usreg_median_age": (["B01002_001E"], "v"),
     "usreg_born_abroad_share": (["B05002_013E", "B05002_001E"], "share"),
     "usreg_other_language_share": (["B16001_002E", "B16001_001E"], "rest"),
+    "usreg_native_share": (["B02001_004E", "B02001_001E"], "share"),
+    "usreg_native_any_share": (["B02010_001E", "B01003_001E"], "share"),
 }
 
 
@@ -342,6 +344,12 @@ class USACS(USConnector):
             _ind("usreg_other_language_share", "Speak another language at home (US states and counties)", f"Share of people 5 "
                  f"and over who speak a language other than English at home. Census {s}, B16001.", "%", "population", src,
                  "B16001", bounds=(0, 100)),
+            _ind("usreg_native_share", "American Indian and Alaska Native people (US states and counties)", f"Share of people "
+                 f"who gave American Indian or Alaska Native as their only race. Census {s}, B02001.", "%", "population", src,
+                 "B02001", bounds=(0, 100)),
+            _ind("usreg_native_any_share", "American Indian and Alaska Native, alone or with another race (US states and counties)",
+                 f"Share of people who gave American Indian or Alaska Native as their race, alone or with others. Census {s}, "
+                 f"B02010 over B01003.", "%", "population", src, "B02010", bounds=(0, 100)),
         ]
         return rows.stage(con, self.source_id, vintage)
 
