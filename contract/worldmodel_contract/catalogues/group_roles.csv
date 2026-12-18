@@ -1,0 +1,50 @@
+group_id,entity_id,role,valid_from,valid_to,note,source
+eu,ALB,candidate,2014-06-27,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,BIH,candidate,2022-12-15,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,GEO,candidate,2023-12-14,,Accession talks on hold since 2024.,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,MDA,candidate,2022-06-23,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,MNE,candidate,2010-12-17,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,MKD,candidate,2005-12-17,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,SRB,candidate,2012-03-01,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,TUR,candidate,1999-12-11,,Talks frozen since 2018.,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,UKR,candidate,2022-06-23,,,https://enlargement.ec.europa.eu/enlargement-policy_en
+eu,XKX,candidate,,,Potential candidate (applied 2022).,https://enlargement.ec.europa.eu/enlargement-policy_en
+nato,AUS,partner,,,Indo-Pacific partner.,https://www.nato.int/cps/en/natohq/topics_183254.htm
+nato,JPN,partner,,,Indo-Pacific partner.,https://www.nato.int/cps/en/natohq/topics_183254.htm
+nato,KOR,partner,,,Indo-Pacific partner.,https://www.nato.int/cps/en/natohq/topics_183254.htm
+nato,NZL,partner,,,Indo-Pacific partner.,https://www.nato.int/cps/en/natohq/topics_183254.htm
+nato,UKR,partner,,,Enhanced opportunities partner; membership promised one day (2008 and 2023 summits).,https://www.nato.int/cps/en/natohq/topics_37750.htm
+nato,BIH,candidate,2010-04-22,,Membership Action Plan.,https://www.nato.int/cps/en/natohq/topics_49127.htm
+nato,GEO,candidate,,,Promised membership one day (2008 Bucharest summit).,https://www.nato.int/cps/en/natohq/topics_38988.htm
+brics,BLR,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,BOL,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,CUB,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,KAZ,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,MYS,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,THA,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,UGA,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,UZB,partner,2025-01-01,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,NGA,partner,2025-01-17,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,VNM,partner,2025-06-13,,BRICS partner country.,https://en.wikipedia.org/wiki/BRICS
+brics,SAU,invited,2024-01-01,,Invited to join in 2023; has not confirmed.,https://en.wikipedia.org/wiki/BRICS
+sco,MNG,observer,2004-06-17,,,https://en.wikipedia.org/wiki/Shanghai_Cooperation_Organisation
+sco,AFG,observer,2012-06-07,,Not invited since the Taliban took over in 2021.,https://en.wikipedia.org/wiki/Shanghai_Cooperation_Organisation
+eaeu,UZB,observer,2020-12-11,,,https://eaeunion.org/
+eaeu,CUB,observer,2020-12-11,,,https://eaeunion.org/
+turkic-states,HUN,observer,2018-09-03,,,https://www.turkicstates.org/
+turkic-states,TKM,observer,2021-11-12,,,https://www.turkicstates.org/
+cis,TKM,associate,2005-08-26,,Associate member since 2005.,https://en.wikipedia.org/wiki/Commonwealth_of_Independent_States
+cis,MDA,leaving,2025-01-01,,Moldova has been ending its CIS agreements one by one.,https://en.wikipedia.org/wiki/Commonwealth_of_Independent_States
+oas,CUB,not taking part,2009-06-03,,Exclusion lifted in 2009; Cuba has not returned.,https://www.oas.org/en/member_states/
+african-union,MLI,suspended,2021-06-01,,Suspended after the coups.,https://au.int/
+african-union,BFA,suspended,2022-01-31,,Suspended after the coups.,https://au.int/
+african-union,NER,suspended,2023-08-22,,Suspended after the coup.,https://au.int/
+african-union,SDN,suspended,2021-10-27,,Suspended after the coup.,https://au.int/
+pif,TKL,associate,,,Associate member.,https://forumsec.org/
+pif,WLF,associate,,,Associate member.,https://forumsec.org/
+asean,PNG,observer,1976-01-01,,,https://asean.org/
+caricom,AIA,associate,,,Associate member.,https://caricom.org/member-states-and-associate-members/
+caricom,BMU,associate,,,Associate member.,https://caricom.org/member-states-and-associate-members/
+caricom,VGB,associate,,,Associate member.,https://caricom.org/member-states-and-associate-members/
+caricom,CYM,associate,,,Associate member.,https://caricom.org/member-states-and-associate-members/
+caricom,TCA,associate,,,Associate member.,https://caricom.org/member-states-and-associate-members/

@@ -317,15 +317,15 @@ space,Outer space,Space,zone,,,,,,Outer space|Earth orbit|satellites,"Space beyo
 high_seas,High seas,High seas,zone,,,,,,International waters|open ocean|areas beyond national jurisdiction,"Ocean beyond any country's 200-nautical-mile exclusive economic zone: about two-thirds of the ocean."
 RVN,South Vietnam,South Vietnam,historical_country,RVN,,,1955-10-26,1976-07-02,Republic of Vietnam|State of Vietnam,"The Republic of Vietnam, in the south until the country was reunited in 1976."
 un,United Nations,UN,organisation,,,,1945-10-24,,UN|UN Security Council,"The United Nations; sanctions it imposes are those of the Security Council."
-african-union,African Union,African Union,organisation,,,,2002-07-09,,AU,"The union of African states that replaced the Organisation of African Unity in 2002."
+african-union,African Union,African Union,bloc,,,,2002-07-09,,AU,All 55 African states including the Sahrawi Republic (Western Sahara). Morocco rejoined in 2017. Members suspended after coups are listed in the group's card.
 oau,Organisation of African Unity,OAU,organisation,,,,1963-05-25,2002-07-09,Organization of African Unity,"The body of African states from 1963 until the African Union replaced it in 2002."
 arab-league,League of Arab States,Arab League,bloc,,,,1945-03-22,,Arab League,"The League of Arab States, founded in Cairo in 1945."
-ecowas,Economic Community of West African States,ECOWAS,organisation,,,,1975-05-28,,ECOWAS,"The economic community of fifteen West African states."
-eaeu,Eurasian Economic Union,Eurasian Economic Union,organisation,,,,2015-01-01,,EEU|EAEU,"The economic union of Russia, Belarus, Kazakhstan, Armenia and Kyrgyzstan."
+ecowas,Economic Community of West African States,ECOWAS,bloc,,,,1975-05-28,,ECOWAS,"West Africa's economic community. Mali, Burkina Faso and Niger left on 29 January 2025; Mauritania left in 2000."
+eaeu,Eurasian Economic Union,Eurasian Economic Union,bloc,,,,2015-01-01,,EEU|EAEU,The Russian-led single market of five former Soviet states.
 comecon,Council for Mutual Economic Assistance,Comecon,organisation,,,,1949-01-25,1991-06-28,CMEA|COMECON,"The Soviet-led economic bloc of the communist states, 1949 to 1991."
 cocom,Coordinating Committee for Multilateral Export Controls,CoCom,organisation,,,,1949-11-22,1994-03-31,COCOM,"Western countries' committee that controlled exports to communist states, 1949 to 1994."
 commonwealth,Commonwealth of Nations,Commonwealth,group,,,,1949-04-26,,The Commonwealth,"The association of the United Kingdom and most of its former territories."
-oas,Organization of American States,OAS,organisation,,,,1948-04-30,,OAS,"The body of the states of the Americas."
+oas,Organization of American States,OAS,group,,,,1948-04-30,,OAS,The Americas' political body. Nicaragua left in November 2023 and Venezuela in 2019 (contested); Cuba is a member but does not take part.
 al-qaeda,Al-Qaeda,Al-Qaeda,armed_group,,,,1988-08-11,,al-Qaida|Al Qaeda,"An armed Islamist network; under UN and national sanctions since 1999."
 taliban,Taliban,Taliban,armed_group,,,,1994-01-01,,Islamic Emirate of Afghanistan,"The Afghan Islamist movement that ruled Afghanistan in 1996 to 2001 and again since 2021."
 isil,Islamic State (ISIL),ISIL,armed_group,,,,1999-01-01,,ISIS|Islamic State|Daesh|IS,"The armed Islamist group that held territory in Iraq and Syria in 2014 to 2019."
@@ -336,14 +336,14 @@ wto,World Trade Organization,WTO,organisation,,,,1995-01-01,,GATT|World Trade Or
 who,World Health Organization,WHO,organisation,,,,1948-04-07,,World Health Organisation,"The UN agency for health."
 icc,International Criminal Court,ICC,organisation,,,,2002-07-01,,Rome Statute,"The court that tries people for genocide, war crimes and crimes against humanity."
 icj,International Court of Justice,ICJ,organisation,,,,1945-06-26,,World Court,"The UN's court for disputes between countries."
-pif,Pacific Islands Forum,Pacific Islands Forum,organisation,,,,1971-08-05,,PIF|South Pacific Forum,"The body of Pacific states, including New Zealand and Australia."
+pif,Pacific Islands Forum,Pacific Islands Forum,group,,,,1971-08-05,,PIF|South Pacific Forum,"The Pacific's political body: 18 members, Australia and New Zealand included (French Polynesia and New Caledonia full members from 2016)."
 pacific-islands,Pacific Islands,Pacific Islands,group,,,,,,Pacific Island countries|Pacific Island states|PICs,"The 14 island members of the Pacific Islands Forum (Australia and New Zealand left out, so they can be compared with it)."
-apec,Asia-Pacific Economic Cooperation,APEC,organisation,,,,1989-11-06,,APEC,"The forum of 21 Pacific Rim economies."
-council-of-europe,Council of Europe,Council of Europe,organisation,,,,1949-05-05,,CoE,"Europe's human rights body, home of the European Court of Human Rights."
-osce,Organization for Security and Co-operation in Europe,OSCE,organisation,,,,1975-08-01,,CSCE,"The security body of Europe, North America and Central Asia (CSCE until 1995)."
-sadc,Southern African Development Community,SADC,organisation,,,,1992-08-17,,SADC,"The economic community of sixteen southern African states."
+apec,Asia-Pacific Economic Cooperation,APEC,group,,,,1989-11-06,,APEC,21 Pacific Rim economies (Hong Kong and Taiwan as economies).
+council-of-europe,Council of Europe,Council of Europe,group,,,,1949-05-05,,CoE,"Europe's human rights body (the European Court of Human Rights), 46 members. Russia was expelled on 16 March 2022."
+osce,Organization for Security and Co-operation in Europe,OSCE,group,,,,1975-08-01,,CSCE,"The 57 states of Europe, Central Asia and North America, for security talks and election watching."
+sadc,Southern African Development Community,SADC,bloc,,,,1992-08-17,,SADC,"Southern Africa's development community, 16 members."
 eccas,Economic Community of Central African States,ECCAS,organisation,,,,1983-10-18,,ECCAS,"The economic community of central African states."
-oic,Organisation of Islamic Cooperation,OIC,organisation,,,,1969-09-25,,Organisation of the Islamic Conference,"The body of 57 states with large Muslim populations."
+oic,Organisation of Islamic Cooperation,OIC,group,,,,1969-09-25,,Organisation of the Islamic Conference,The 57 member states of the Organisation of Islamic Cooperation.
 oapec,Organization of Arab Petroleum Exporting Countries,OAPEC,organisation,,,,1968-01-09,,OAPEC,"The Arab oil exporters' body behind the 1973 oil embargo."
 oecs,Organisation of Eastern Caribbean States,OECS,organisation,,,,1981-06-18,,OECS,"The body of small eastern Caribbean states."
 unasur,Union of South American Nations,UNASUR,organisation,,,,2008-05-23,,UNASUR|Unasur,"The union of South American states."
@@ -3580,3 +3580,19 @@ US-09160,"Northwest Hills Planning Region, Connecticut","Northwest Hills Plannin
 US-09170,"South Central Connecticut Planning Region, Connecticut","South Central Connecticut Planning Region, CT",subnational,,,,,,South Central Connecticut Planning Region,"South Central Connecticut Planning Region, a planning region of Connecticut (FIPS 09170)."
 US-09180,"Southeastern Connecticut Planning Region, Connecticut","Southeastern Connecticut Planning Region, CT",subnational,,,,,,Southeastern Connecticut Planning Region,"Southeastern Connecticut Planning Region, a planning region of Connecticut (FIPS 09180)."
 US-09190,"Western Connecticut Planning Region, Connecticut","Western Connecticut Planning Region, CT",subnational,,,,,,Western Connecticut Planning Region,"Western Connecticut Planning Region, a planning region of Connecticut (FIPS 09190)."
+five-eyes,Five Eyes,Five Eyes,alliance,,,,1946-03-05,,FVEY|UKUSA Agreement,"The intelligence alliance of Australia, Canada, New Zealand, the United Kingdom and the United States, from the 1946 UKUSA Agreement (Canada joined 1948, Australia and New Zealand 1956)."
+jef,Joint Expeditionary Force,JEF,alliance,,,,2014-09-05,,JEF,"A UK-led force of ten northern European countries that can act together quickly, short of NATO's Article 5."
+bucharest-nine,Bucharest Nine,B9,group,,,,2015-11-04,,B9,"NATO's eastern flank states, who meet to coordinate on defence since 2015."
+aes,Alliance of Sahel States,AES,alliance,,,,2023-09-16,,AES|Confederation of Sahel States,"The mutual-defence pact of the juntas of Mali, Burkina Faso and Niger (Liptako-Gourma Charter, 16 September 2023), a confederation from July 2024; they left ECOWAS in January 2025."
+eac,East African Community,EAC,bloc,,,,2000-07-07,,,"East Africa's customs union and common market; South Sudan joined 2016, DR Congo 2022, Somalia 2024."
+igad,Intergovernmental Authority on Development,IGAD,bloc,,,,1996-03-21,,,The Horn of Africa's regional body.
+celac,Community of Latin American and Caribbean States,CELAC,group,,,,2011-12-03,,,"All 33 states of Latin America and the Caribbean, without the United States and Canada."
+caricom,Caribbean Community,CARICOM,bloc,,,,1973-08-01,,,"The Caribbean Community and Common Market, 15 members (Montserrat is a British territory)."
+cis,Commonwealth of Independent States,CIS,group,,,,1991-12-08,,СНГ,The loose union of former Soviet states. Georgia left in 2009 and Ukraine stopped taking part in 2018; Turkmenistan is an associate.
+turkic-states,Organization of Turkic States,Turkic States,group,,,,2009-10-03,,OTS|Turkic Council,Turkey and the Turkic-speaking states of Central Asia and the Caucasus.
+arctic-council,Arctic Council,Arctic Council,group,,,,1996-09-19,,,The eight Arctic states; Indigenous peoples' groups take part too.
+rcep,Regional Comprehensive Economic Partnership,RCEP,bloc,,,,2022-01-01,,RCEP,"The trade agreement of ASEAN with Australia, China, Japan, South Korea and New Zealand, in force from 2022 (later for some)."
+efta,European Free Trade Association,EFTA,bloc,,,,1960-05-03,,,"Iceland, Liechtenstein, Norway and Switzerland: free trade outside the EU."
+opec-plus,OPEC+,OPEC+,group,,,,2016-12-10,,OPEC Plus|Declaration of Cooperation,"OPEC's members and the other oil producers that join its output deals (Declaration of Cooperation, December 2016)."
+unsc,UN Security Council,UN Security Council,group,,,,1946-01-17,,UNSC|Security Council,The five permanent members and the ten elected for two years; the elected seats here are those of 2025 to 2027.
+abraham-accords,Abraham Accords,Abraham Accords,group,,,,2020-09-15,,,The states that normalised relations with Israel under the US-brokered accords from 2020.

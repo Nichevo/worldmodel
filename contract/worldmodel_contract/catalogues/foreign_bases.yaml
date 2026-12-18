@@ -1,0 +1,74 @@
+# Well-known military bases a country keeps in another country, for the map's "Ties from a country"
+# layer (Bases abroad). Typed in from public sources; the Military bases map layer (Wikidata) has many
+# more but rarely says whose a base is. Places are approximate (the base's middle).
+#   owner, host: country ids; kind: air | naval | army | joint | listening; shared: true when the host
+#   or others use it too; note: anything to know (status doubtful, access only).
+
+checked_until: 2026-12
+
+bases:
+  # United States
+  - {owner: USA, host: DEU, name: Ramstein Air Base, lat: 49.437, lon: 7.600, kind: air}
+  - {owner: USA, host: DEU, name: "US Army Garrison Grafenwöhr", lat: 49.698, lon: 11.940, kind: army}
+  - {owner: USA, host: ITA, name: Aviano Air Base, lat: 46.031, lon: 12.597, kind: air}
+  - {owner: USA, host: ITA, name: "Naval Support Activity Naples", lat: 40.884, lon: 14.290, kind: naval}
+  - {owner: USA, host: ESP, name: Naval Station Rota, lat: 36.645, lon: -6.350, kind: naval, shared: true}
+  - {owner: USA, host: GBR, name: RAF Lakenheath, lat: 52.409, lon: 0.561, kind: air}
+  - {owner: USA, host: TUR, name: Incirlik Air Base, lat: 37.002, lon: 35.426, kind: air, shared: true}
+  - {owner: USA, host: GRC, name: Naval Support Activity Souda Bay, lat: 35.533, lon: 24.150, kind: naval, shared: true}
+  - {owner: USA, host: POL, name: "Aegis Ashore Redzikowo", lat: 54.479, lon: 17.100, kind: joint}
+  - {owner: USA, host: ROU, name: "Mihail Kogălniceanu Air Base", lat: 44.362, lon: 28.488, kind: air, shared: true}
+  - {owner: USA, host: PRT, name: Lajes Field, lat: 38.762, lon: -27.091, kind: air, shared: true}
+  - {owner: USA, host: GRL, name: Pituffik Space Base, lat: 76.531, lon: -68.703, kind: air}
+  - {owner: USA, host: CUB, name: Guantanamo Bay Naval Base, lat: 19.906, lon: -75.097, kind: naval, note: "Leased since 1903; Cuba wants it back."}
+  - {owner: USA, host: JPN, name: Kadena Air Base, lat: 26.356, lon: 127.768, kind: air}
+  - {owner: USA, host: JPN, name: "Fleet Activities Yokosuka", lat: 35.290, lon: 139.665, kind: naval}
+  - {owner: USA, host: KOR, name: Camp Humphreys, lat: 36.963, lon: 127.031, kind: army}
+  - {owner: USA, host: QAT, name: Al Udeid Air Base, lat: 25.117, lon: 51.315, kind: air, shared: true}
+  - {owner: USA, host: BHR, name: "Naval Support Activity Bahrain (Fifth Fleet)", lat: 26.207, lon: 50.609, kind: naval}
+  - {owner: USA, host: KWT, name: Camp Arifjan, lat: 28.930, lon: 48.100, kind: army}
+  - {owner: USA, host: ARE, name: Al Dhafra Air Base, lat: 24.248, lon: 54.547, kind: air, shared: true}
+  - {owner: USA, host: DJI, name: Camp Lemonnier, lat: 11.547, lon: 43.159, kind: joint}
+  - {owner: USA, host: IOT, name: Diego Garcia, lat: -7.313, lon: 72.411, kind: joint, shared: true, note: "UK territory; the 2025 treaty hands the Chagos to Mauritius with the base leased back."}
+  - {owner: USA, host: AUS, name: "Marine Rotational Force–Darwin", lat: -12.415, lon: 130.877, kind: army, shared: true, note: "Rotational, not a US base."}
+  - {owner: USA, host: AUS, name: "Pine Gap (joint facility)", lat: -23.799, lon: 133.737, kind: listening, shared: true}
+  - {owner: USA, host: HND, name: Soto Cano Air Base, lat: 14.382, lon: -87.621, kind: air, shared: true}
+  # United Kingdom
+  - {owner: GBR, host: CYP, name: "RAF Akrotiri (Sovereign Base Area)", lat: 34.590, lon: 32.988, kind: air}
+  - {owner: GBR, host: FLK, name: Mount Pleasant, lat: -51.823, lon: -58.447, kind: joint}
+  - {owner: GBR, host: GIB, name: Gibraltar, lat: 36.140, lon: -5.353, kind: naval}
+  - {owner: GBR, host: IOT, name: Diego Garcia, lat: -7.313, lon: 72.411, kind: joint, shared: true}
+  - {owner: GBR, host: BHR, name: HMS Jufair, lat: 26.205, lon: 50.612, kind: naval}
+  - {owner: GBR, host: OMN, name: "UK Joint Logistics Support Base Duqm", lat: 19.670, lon: 57.700, kind: naval, shared: true}
+  - {owner: GBR, host: KEN, name: British Army Training Unit Kenya, lat: 0.033, lon: 37.073, kind: army}
+  - {owner: GBR, host: BRN, name: "British Forces Brunei", lat: 4.587, lon: 114.198, kind: army}
+  - {owner: GBR, host: EST, name: "Tapa (NATO forward land forces)", lat: 59.262, lon: 25.958, kind: army, shared: true}
+  # France
+  - {owner: FRA, host: DJI, name: French forces in Djibouti, lat: 11.548, lon: 43.152, kind: joint}
+  - {owner: FRA, host: ARE, name: French forces in the UAE (Abu Dhabi), lat: 24.524, lon: 54.398, kind: joint}
+  - {owner: FRA, host: JOR, name: "Prince Hassan Air Base (H5)", lat: 32.160, lon: 37.150, kind: air, shared: true}
+  # Russia
+  - {owner: RUS, host: SYR, name: Tartus naval base, lat: 34.910, lon: 35.873, kind: naval, note: "Its future uncertain since Assad fell in December 2024."}
+  - {owner: RUS, host: SYR, name: Hmeimim Air Base, lat: 35.401, lon: 35.949, kind: air, note: "Its future uncertain since Assad fell in December 2024."}
+  - {owner: RUS, host: ARM, name: 102nd Military Base (Gyumri), lat: 40.790, lon: 43.847, kind: army}
+  - {owner: RUS, host: TJK, name: 201st Military Base (Dushanbe), lat: 38.560, lon: 68.780, kind: army}
+  - {owner: RUS, host: KGZ, name: Kant Air Base, lat: 42.853, lon: 74.846, kind: air}
+  - {owner: RUS, host: MDA, name: "Operational Group of Russian Forces (Transnistria)", lat: 46.840, lon: 29.630, kind: army, note: "In the breakaway region of Transnistria, against Moldova's wishes."}
+  - {owner: RUS, host: GEO, name: "7th Military Base (Gudauta, Abkhazia)", lat: 43.105, lon: 40.623, kind: army, note: "In breakaway Abkhazia, against Georgia's wishes."}
+  - {owner: RUS, host: GEO, name: "4th Military Base (Tskhinvali, South Ossetia)", lat: 42.227, lon: 43.970, kind: army, note: "In breakaway South Ossetia, against Georgia's wishes."}
+  # China
+  - {owner: CHN, host: DJI, name: PLA Support Base Djibouti, lat: 11.590, lon: 43.060, kind: naval}
+  - {owner: CHN, host: KHM, name: Ream Naval Base, lat: 10.505, lon: 103.632, kind: naval, shared: true, note: "Cambodian base rebuilt with Chinese money; Chinese warships based there since 2024."}
+  # Turkey
+  - {owner: TUR, host: QAT, name: "Khalid bin Walid base (Qatar–Turkey Combined Joint Force)", lat: 25.200, lon: 51.430, kind: army}
+  - {owner: TUR, host: SOM, name: Camp TURKSOM (Mogadishu), lat: 2.010, lon: 45.300, kind: army}
+  - {owner: TUR, host: CYP, name: "Turkish forces in Northern Cyprus", lat: 35.200, lon: 33.360, kind: army, note: "In the north, recognised only by Turkey."}
+  - {owner: TUR, host: IRQ, name: "Bashiqa base", lat: 36.450, lon: 43.350, kind: army, note: "Iraq objects to it."}
+  - {owner: TUR, host: LBY, name: "Al-Watiya Air Base", lat: 32.475, lon: 11.898, kind: air, shared: true}
+  # Others
+  - {owner: JPN, host: DJI, name: "Japan Self-Defense Forces Base Djibouti", lat: 11.548, lon: 43.140, kind: joint}
+  - {owner: ITA, host: DJI, name: "Base Militare Nazionale di Supporto", lat: 11.560, lon: 43.140, kind: joint}
+  - {owner: IND, host: MUS, name: "Agaléga airstrip and jetty", lat: -10.430, lon: 56.660, kind: joint, shared: true, note: "Built by India; Mauritius says it stays Mauritian."}
+  - {owner: AUS, host: MYS, name: "RMAF Butterworth (Australian access)", lat: 5.466, lon: 100.391, kind: air, shared: true}
+  - {owner: DEU, host: LTU, name: "45th Panzer Brigade (Rūdninkai)", lat: 54.390, lon: 25.050, kind: army, note: "Germany's first brigade based abroad, building up to 2027."}
+  - {owner: ARE, host: SOM, name: "Berbera (Somaliland)", lat: 10.389, lon: 44.941, kind: joint, note: "In Somaliland, which declared independence in 1991."}
