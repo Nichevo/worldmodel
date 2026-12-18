@@ -64,7 +64,7 @@ export default function MapTour({ map }: { map: maplibregl.Map | null }) {
   useEffect(() => {
     if (!map || !here) return;
     flying.current = true;
-    if (here.box) map.fitBounds(here.box, { padding: 80, maxZoom: 6, duration: 2500 });
+    if (here.box) map.fitBounds(here.box, { padding: 80, maxZoom: 5, duration: 2500 });
     else if (here.at) map.flyTo({ center: here.at, zoom: 4.5, duration: 2500 });
     const t = setTimeout(() => { flying.current = false; }, 2700);
     return () => clearTimeout(t);
@@ -98,7 +98,7 @@ export default function MapTour({ map }: { map: maplibregl.Map | null }) {
     <div className="map-tour" onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <div className="map-tour-head small">
         <b>{kind === "wars" ? "Current wars" : "Today's stories"}</b>{n ? ` ${i + 1} of ${n}` : ""}
-        <span className="row" style={{ gap: 4 }}>
+        <span style={{ display: "flex", gap: 4 }}>
           <button className="small" disabled={!n} onClick={() => setI((x) => (x - 1 + n) % n)} aria-label="Back">‹</button>
           <button className="small" disabled={!n} onClick={() => setPaused(!paused)}>{paused ? "Play" : "Pause"}</button>
           <button className="small" disabled={!n} onClick={() => setI((x) => (x + 1) % n)} aria-label="Next">›</button>

@@ -220,7 +220,7 @@ def of_country(rows: Rows, entity: str) -> list[dict]:
             for b in s.get("backers") or []:
                 if b["who"] == entity and not role:
                     how = ", ".join(osint.BACKING.get(h, h) for h in b.get("how") or [])
-                    role = f"backs {s['name']}{f' ({how})' if how else ''}{' (alleged)' if b.get('alleged') else ''}"
+                    role = f"backs {s['name']}{f': {how}' if how else ''}{', alleged' if b.get('alleged') else ''}"
         if role:
             out.append({"id": c["id"], "name": c["name"], "role": role})
     return out

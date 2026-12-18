@@ -21,9 +21,9 @@ export function ShareBars({ shares, wide = 160 }: { shares: GroupShares; wide?: 
       {rows.map(([k, label, color]) => {
         const s = shares[k]!;
         return (
-          <div key={k} className="row" style={{ gap: 6, alignItems: "center" }} title={`${label}: ${(s.share * 100).toFixed(1)}% of the world in ${s.year}`}>
-            <span style={{ width: 62 }}>{label}</span>
-            <span style={{ width: wide, height: 8, background: "var(--rule, #e5e5e5)", borderRadius: 4, overflow: "hidden" }}>
+          <div key={k} style={{ display: "flex", gap: 6, alignItems: "center", whiteSpace: "nowrap" }} title={`${label}: ${(s.share * 100).toFixed(1)}% of the world in ${s.year}`}>
+            <span style={{ width: 62, display: "inline-block" }}>{label}</span>
+            <span style={{ display: "inline-block", flex: "none", width: wide, height: 8, background: "var(--rule, #e5e5e5)", borderRadius: 4, overflow: "hidden" }}>
               <span style={{ display: "block", width: `${Math.min(100, s.share * 100)}%`, height: "100%", background: color }} />
             </span>
             <b>{(s.share * 100).toFixed(s.share < 0.1 ? 1 : 0)}%</b>

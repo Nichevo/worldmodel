@@ -32,7 +32,7 @@ export function useTies(on: boolean, entity: string, kind: string): TiesLayer | 
       if (!live) return;
       const lines: MapLine[] = t.items.map((i) => ({
         from: t.entity, to: i.to, value: Math.max(1, i.value || 1), color: i.color, dash: i.dash,
-        fromAt: i.from, toAt: i.to_at,
+        fromAt: i.from, toAt: i.to_at, width: t.kind === "buys" || t.kind === "sells" ? undefined : 2.2,
         text: `<b>${esc(t.name)} → ${esc(i.name)}</b>${i.place ? `, ${esc(i.place)}` : ""}<br/>${esc(i.label)}`,
       }));
       const areas: GeoJSON.Feature[] = t.rings.map((r, n) => ({

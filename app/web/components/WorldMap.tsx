@@ -218,7 +218,7 @@ export type MapMark = { key: string; lng: number; lat: number; color: string; ho
 
 // fromAt/toAt place an end at a point (a base, a capital) instead of the country's centre; color and
 // dash draw it in its own colour (dashed for "claimed" or "theirs here").
-export type MapLine = { from: string; to: string; value: number; text?: string; fromAt?: [number, number]; toAt?: [number, number]; color?: string; dash?: boolean };
+export type MapLine = { from: string; to: string; value: number; text?: string; fromAt?: [number, number]; toAt?: [number, number]; color?: string; dash?: boolean; width?: number };
 
 export type MapPoint = { id: string; name: string; lng: number; lat: number; size: number; text?: string; capital?: boolean; color?: string };
 
@@ -1687,7 +1687,7 @@ export default function WorldMap({
   }, [pointsKey, fitPoints, pointsTop]);
 
   // Routes between countries: curved lines from each exporter to its buyer, wider for more.
-  const linesKey = lines ? lines.map((l) => `${l.from}>${l.to}:${l.value}:${l.color ?? ""}:${l.dash ? 1 : 0}:${l.fromAt ?? ""}:${l.toAt ?? ""}`).join(",") : null;
+  const linesKey = lines ? lines.map((l) => `${l.from}>${l.to}:${l.value}:${l.color ?? ""}:${l.dash ? 1 : 0}:${l.fromAt ?? ""}:${l.toAt ?? ""}:${l.width ?? ""}`).join(",") : null;
   useEffect(() => {
     const m = map.current;
     if (!m || linesKey === null) return;
@@ -1701,7 +1701,7 @@ export default function WorldMap({
         type: "FeatureCollection",
         features: [...ls].sort((a, b) => a.value - b.value).map((l) => ({
           type: "Feature", geometry: { type: "LineString", coordinates: arc(end(l.from, l.fromAt), end(l.to, l.toAt)) },
-          properties: { w: 0.8 + 7 * Math.sqrt(l.value / top), label: l.text ?? "", dash: !!l.dash, ...(l.color ? { color: l.color } : {}) },
+          properties: { w: l.width ?? 0.8 + 7 * Math.sqrt(l.value / top), label: l.text ?? "", dash: !!l.dash, ...(l.color ? { color: l.color } : {}) },
         })),
       };
       const src = m.getSource("ov-lines") as GeoJSONSource | undefined;

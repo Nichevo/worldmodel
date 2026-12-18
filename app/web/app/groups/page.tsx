@@ -52,7 +52,7 @@ function GroupsPage() {
                 <td>{g.kind_label}</td>
                 <td>{g.founded ?? ""}</td>
                 <td style={{ textAlign: "right" }}>{g.members}</td>
-                <td>{Object.entries(g.roles).map(([r, n]) => `${n} ${(ROLE_LABEL[r] ?? r).toLowerCase()}`).join(", ")}</td>
+                <td>{Object.entries(g.roles).map(([r, n]) => { const w = (ROLE_LABEL[r] ?? r).toLowerCase(); return `${n} ${n === 1 ? w.replace(/s$/, "").replace(/members /, "member ") : w}`; }).join(", ")}</td>
                 <td><ShareBars shares={g.shares} wide={120} /></td>
               </tr>
             ))}
