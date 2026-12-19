@@ -232,7 +232,10 @@ def watched_geometry(p: dict) -> tuple[dict, list[dict]]:
             if max(wk, hk) > MAX_BOX_KM:  # very big outline: a box round its middle
                 b = _square((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, MAX_BOX_KM)
             return zonewatch.box_shape([round(v, 5) for v in b]), []
-    km = spec.box_km(p["kind"], p.get("size"), p.get("sub"))
+    try:
+        km = float(p.get("box_km") or 0) or spec.box_km(p["kind"], p.get("size"), p.get("sub"))
+    except (TypeError, ValueError):
+        km = spec.box_km(p["kind"], p.get("size"), p.get("sub"))
     return zonewatch.box_shape(_square(p["lon"], p["lat"], km)), []
 
 
@@ -270,8 +273,8 @@ def _first_order(settings: dict) -> list[str]:
 
 
 def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[str], near: list[tuple[str, float, float]]) -> list[dict]:
-    """Candidates that may be added, in the order they would be: the first countries in their
-    order, then the rest of the world, biggest (over its size rule) first."""
+    """Candidates that may be added, in the order they would be: the hand-typed big plants, then the
+    first countries in their order, then the rest of the world, biggest (over its size rule) first."""
     first = _first_order(settings)
     kinds = settings.get("projects_kinds") or {}
     rules = settings.get("projects_rules") or {}
@@ -288,7 +291,7 @@ def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[s
         if not spec.passes(p["kind"], p.get("size"), country, rules):
             continue
         out.append(p)
-    out.sort(key=lambda p: (first.index(p["country"]) if p.get("country") in first else len(first),
+    out.sort(key=lambda p: (not p.get("first"), first.index(p["country"]) if p.get("country") in first else len(first),
                             -spec.bigness(p["kind"], p.get("size"), p.get("country"), rules), p["name"]))
     return out
 
@@ -312,7 +315,7 @@ def allowed(settings: dict, started: str | None, added_auto: int, now: datetime)
 
 def _new_record(c: dict, by: str, now: datetime) -> dict:
     p = {k: c.get(k) for k in ("name", "kind", "size", "unit", "country", "lon", "lat", "sources", "url", "owner", "sub", "expected",
-                               "begun", "opened", "osm", "on", "what", "approx") if c.get(k) not in (None, "", [])}
+                               "begun", "opened", "osm", "on", "what", "approx", "box_km") if c.get(k) not in (None, "", [])}
     p.update(id=hid(c["id"]), src=c["id"], added=now.isoformat(timespec="seconds"), by=by, life="building", stage="listed",
              stages=[{"stage": "listed", "day": now.date().isoformat(), "why": f"On {', '.join(c.get('sources') or [c.get('source') or 'a list'])} as being built"}],
              checks=0, list_status=c.get("status") or "building")

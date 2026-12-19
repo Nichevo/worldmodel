@@ -44,7 +44,8 @@ SOURCES: list[tuple[str, str, str | None, str | None, float]] = [
 ]
 STOP = {"the", "of", "and", "project", "phase", "stage", "plant", "power", "station", "solar", "wind", "farm", "park", "unit", "new",
         "construction", "site", "i", "ii", "iii", "1", "2", "3", "4"}
-KEEP = ("name", "sub", "owner", "url", "expected", "begun", "opened", "state", "approx", "value_nzd", "on", "pieces", "what", "osm", "height_m", "seats")
+KEEP = ("name", "sub", "owner", "url", "expected", "begun", "opened", "state", "approx", "value_nzd", "on", "pieces", "what", "osm", "height_m", "seats",
+        "first", "box_km")
 
 
 def similar(a: str, b: str) -> bool:
@@ -182,7 +183,9 @@ def prepare(con: duckdb.DuckDBPyConnection, cache: StepCache = OFF, this_year: i
     has_geo = bool(con.execute("SELECT 1 FROM information_schema.tables WHERE table_schema = 'src' AND table_name = 'raw_geo_features'").fetchall())
     geo_sql = """SELECT feature_id, name, props, geojson, countries FROM src.raw_geo_features WHERE layer_id = ?
                  QUALIFY row_number() OVER (PARTITION BY feature_id ORDER BY vintage DESC) = 1"""
-    ck = key(STEP, rows_hash(con, latest, ids), rows_hash(con, geo_sql, [spec.SITES]) if has_geo else "", str(this_year))
+    typed = spec.typed_factories()
+    ck = key(STEP, rows_hash(con, latest, ids), rows_hash(con, geo_sql, [spec.SITES]) if has_geo else "", str(this_year),
+             json.dumps(typed, sort_keys=True))
     proj = [i for i in ids if i.startswith("proj_")]
     pm = ", ".join("?" * len(proj))
     if cache.load(con, STEP, ck, {"layer": "src.raw_layers"}, first=[(f"DELETE FROM src.raw_layers WHERE layer_id IN ({pm})", proj)]):
@@ -194,6 +197,10 @@ def prepare(con: duckdb.DuckDBPyConnection, cache: StepCache = OFF, this_year: i
     con.execute(f"DELETE FROM src.raw_layers WHERE layer_id IN ({pm})", proj)
     lists: list[tuple[str, list[dict]]] = []
     base = None
+    # the hand-typed big plants come first, so they name and place the project where a list shares it
+    rows = [r for r in (row_of("proj_typed", spec.TYPED, "factory", None, 1.0, f, this_year) for f in typed) if r]
+    if rows:
+        lists.append((spec.TYPED, rows))
     for layer, short, kind, size_field, scale in SOURCES:
         if layer == spec.SITES:
             feats = []

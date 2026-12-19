@@ -142,6 +142,30 @@ def box_km(kind: str, size: float | None = None, sub: str | None = None) -> floa
     return base
 
 
+# ----------------------------------------------------------------------------- typed-in plants
+TYPED = "Typed in"  # the short name of the hand-typed list on a project's card
+
+
+def typed_factories() -> list[dict]:
+    """The big chip, battery and car plants typed in by hand (catalogues/big_factories.yaml), as
+    GeoJSON point features of kind 'factory', status 'building', marked first (picked before the
+    rest of the queue) and approx (the place is the middle of the site, to a couple of km)."""
+    from worldmodel_contract import catalogue
+
+    out = []
+    for r in (catalogue._yaml("big_factories.yaml") or {}).get("factories", []) or []:
+        try:
+            lon, lat = float(r["lon"]), float(r["lat"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        props = {"id": f"typed:{r['id']}", "name": r["name"], "kind": "factory", "status": "building", "country": r.get("c"),
+                 "sub": r.get("sub"), "owner": r.get("owner"), "begun": r.get("begun"), "expected": r.get("expected"),
+                 "what": r.get("what"), "url": r.get("url"), "approx": True, "first": True, "box_km": r.get("km")}
+        out.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                    "properties": {k: v for k, v in props.items() if v not in (None, "")}})
+    return out
+
+
 # ----------------------------------------------------------------------------- status words
 def status_of(text) -> str | None:
     """A list's status words as building, finished, cancelled or None (planned, unknown)."""
