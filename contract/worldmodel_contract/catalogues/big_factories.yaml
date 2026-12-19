@@ -1,0 +1,40 @@
+# Big chip, battery and car plants being built, typed in by hand so they are always on the
+# "Projects being built" layer (no free list names them) and are picked before the rest of the
+# queue. Places are approximate (the middle of the site, to within a couple of km), so each is
+# watched as a wider box (km, the side of the square). Checked against company pages and news,
+# December 2026. Take a plant out once it has opened and its review is done.
+#   id, name, sub chips|batteries|cars, c (ISO3), lat, lon, km, owner, begun, expected (first
+#   output), what (one line for the card), url
+factories:
+  # Chips
+  - {id: micron_clay, name: "Micron New York megafab (Clay)", sub: chips, c: USA, lat: 43.197, lon: -76.157, km: 5, owner: Micron,
+     begun: 2026, expected: 2030, what: "Four memory chip fabs over about 20 years, up to US$100 billion; ground broken January 2026",
+     url: "https://dec.ny.gov/environmental-protection/facilities-in-your-neighborhood/micron"}
+  - {id: micron_boise, name: "Micron Idaho fabs ID1 and ID2 (Boise)", sub: chips, c: USA, lat: 43.527, lon: -116.143, km: 3, owner: Micron,
+     begun: 2022, expected: 2027, what: "Two memory chip fabs beside Micron's head office; first wafers mid-2027, second fab late 2028",
+     url: "https://www.micron.com/boise"}
+  - {id: tsmc_arizona, name: "TSMC Arizona fabs 2 to 6 (Phoenix)", sub: chips, c: USA, lat: 33.78, lon: -112.16, km: 5, owner: TSMC,
+     begun: 2021, expected: 2027, what: "Fab 1 runs since 2025; fab 2 built, fab 3 going up, fabs 4 to 6 to follow; US$165 billion in all",
+     url: "https://en.wikipedia.org/wiki/TSMC_Arizona"}
+  - {id: intel_ohio, name: "Intel Ohio One (New Albany)", sub: chips, c: USA, lat: 40.095, lon: -82.727, km: 5, owner: Intel,
+     begun: 2022, expected: 2030, what: "Two leading-edge chip fabs; first now due 2030 to 2031",
+     url: "https://newsroom.intel.com/corporate/ohio-one-construction-timeline-update"}
+  - {id: samsung_taylor, name: "Samsung Taylor fab (Texas)", sub: chips, c: USA, lat: 30.553, lon: -97.394, km: 5, owner: Samsung,
+     begun: 2022, expected: 2026, what: "Leading-edge foundry fab; trial output late 2026, mass output 2027; a second fab to start",
+     url: "https://semiconductor.samsung.com/sas/company/taylor"}
+  - {id: tsmc_kumamoto2, name: "TSMC Kumamoto fab 2 (JASM, Kikuchi)", sub: chips, c: JPN, lat: 32.877, lon: 130.797, km: 3, owner: "TSMC, Sony, Denso, Toyota",
+     begun: 2025, expected: 2027, what: "Second fab beside the one opened in 2024"}
+  - {id: esmc_dresden, name: "ESMC fab (TSMC, Dresden)", sub: chips, c: DEU, lat: 51.13, lon: 13.73, km: 3, owner: "TSMC, Bosch, Infineon, NXP",
+     begun: 2024, expected: 2027, what: "Chips for cars and industry, about EUR 10 billion"}
+  - {id: rapidus_chitose, name: "Rapidus IIM-1 (Chitose)", sub: chips, c: JPN, lat: 42.81, lon: 141.68, km: 3, owner: Rapidus,
+     begun: 2023, expected: 2027, what: "Japan's 2 nm chip fab; pilot line since 2025"}
+  # Batteries
+  - {id: agratas_somerset, name: "Agratas gigafactory (Somerset)", sub: batteries, c: GBR, lat: 51.17, lon: -2.95, km: 3, owner: "Tata (Agratas)",
+     begun: 2025, expected: 2027, what: "Car battery cells for Jaguar Land Rover and Tata, about GBP 4 billion"}
+  - {id: catl_debrecen, name: "CATL Debrecen battery plant", sub: batteries, c: HUN, lat: 47.48, lon: 21.68, km: 4, owner: CATL,
+     begun: 2023, expected: 2026, what: "Europe's biggest battery plant plan, up to 100 GWh a year, about EUR 7 billion"}
+  # Cars
+  - {id: blueoval_city, name: "BlueOval City (Stanton, Tennessee)", sub: cars, c: USA, lat: 35.44, lon: -89.42, km: 5, owner: Ford,
+     begun: 2022, expected: 2027, what: "Ford's electric truck plant on a 6 square mile site; start pushed back"}
+  - {id: rivian_georgia, name: "Rivian Georgia plant (Stanton Springs)", sub: cars, c: USA, lat: 33.63, lon: -83.62, km: 5, owner: Rivian,
+     begun: 2026, expected: 2028, what: "Electric car plant, about US$5 billion; ground broken 2026"}

@@ -10,7 +10,7 @@ export type ProjectRow = {
   id: string; name: string; kind: string; size?: number; unit?: string; country?: string; lon: number; lat: number; sources?: string[];
   added: string; by: "auto" | "you"; life: Life; stage: StageId; moved?: string; checks?: number; last_check?: string; begun?: number | string;
   expected?: number | string; end?: string; ended?: string; url?: string; error?: string; next: string | null; start_sharp: boolean; end_sharp: boolean;
-  question: boolean; worked?: number | null;
+  question: boolean; worked?: number | null; owner?: string; what?: string; approx?: boolean;
 };
 export type ProjectList = { projects: ProjectRow[]; working: string | null; folder: string; started: string | null; waiting: number | null;
   kinds: Record<string, KindInfo>; stages: { id: StageId; label: string; what: string }[]; lives: Record<Life, string>; ends: Record<string, string>; attribution: string };

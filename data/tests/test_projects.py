@@ -237,7 +237,9 @@ def test_merge_step_in_build():
                 "source_id VARCHAR, vintage VARCHAR, geojson VARCHAR)")
     con.execute("CREATE TABLE src.raw_geo_features (layer_id VARCHAR, feature_id VARCHAR, name VARCHAR, props VARCHAR, countries VARCHAR, "
                 "geojson VARCHAR, vintage VARCHAR)")
-    assert merge_step.prepare(con, this_year=2026) == 0
+    typed = len(spec.typed_factories())
+    assert merge_step.prepare(con, this_year=2026) == typed  # the hand-typed plants are always there
+    con.execute("DELETE FROM src.raw_layers")
     fc = json.dumps({"type": "FeatureCollection", "features": [_feat(175.4, -41.2, id="gem:L2", name="Kiwi Wind", status="building",
                                                                      size=30, country="NZL")]})
     con.execute("INSERT INTO src.raw_layers VALUES ('proj_gem_power', 'x', '', 'point', 1, 'gem_power', '2026-09', ?)", [fc])
@@ -245,10 +247,27 @@ def test_merge_step_in_build():
     con.execute("INSERT INTO src.raw_geo_features VALUES ('construction_sites', 'r1', 'Northern Link', ?, 'NZL', ?, '2026-12-01')",
                 [json.dumps({"kind": "road", "size": 6.0, "status": "building", "osm": "way/1"}), json.dumps(road)])
     n = merge_step.prepare(con, this_year=2026)
-    assert n == 2
+    assert n == 2 + typed
     got = con.execute("SELECT layer_id, feature_count FROM src.raw_layers").fetchall()
-    assert got == [("projects_building", 2)]  # the proj_ list went, the one layer stayed
+    assert got == [("projects_building", 2 + typed)]  # the proj_ list went, the one layer stayed
     feats = json.loads(con.execute("SELECT geojson FROM src.raw_layers").fetchone()[0])["features"]
     road_f = next(f for f in feats if f["properties"]["kind"] == "road")
     assert json.loads(road_f["properties"]["shape"])["type"] == "LineString"
     assert road_f["properties"]["id"] == "osm:way/1" and road_f["properties"]["country"] == "NZL"
+
+
+def test_typed_factories():
+    feats = spec.typed_factories()
+    assert len(feats) >= 10
+    ids = [f["properties"]["id"] for f in feats]
+    assert len(ids) == len(set(ids))
+    for f in feats:
+        p, (lon, lat) = f["properties"], f["geometry"]["coordinates"]
+        assert p["kind"] == "factory" and p["status"] == "building" and p["first"] and p["approx"]
+        assert p["sub"] in ("chips", "batteries", "cars") and len(p["country"]) == 3
+        assert -180 <= lon <= 180 and -60 <= lat <= 75 and 1 <= p["box_km"] <= 8
+    clay = next(f for f in feats if f["properties"]["id"] == "typed:micron_clay")
+    lon, lat = clay["geometry"]["coordinates"]
+    assert abs(lat - 43.2) < 0.05 and abs(lon + 76.16) < 0.05  # Clay, New York
+    rows = [merge_step.row_of("proj_typed", spec.TYPED, "factory", None, 1.0, f, 2026) for f in feats]
+    assert all(r and r["first"] and r["source"] == spec.TYPED for r in rows)

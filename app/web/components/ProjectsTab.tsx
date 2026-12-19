@@ -169,6 +169,8 @@ function ProjectCard({ id, list, onChanged, onClose }: { id: string; list: Proje
         {p.life === "review" && p.review_left != null ? ` · ${p.review_left} more checks before it is kept as history` : ""}
         {" · "}from {(p.sources ?? []).join(", ")}{p.begun ? ` · work began ${p.begun}` : ""}{p.expected ? ` · expected ${p.expected}` : ""}
         {p.url && <> · <a href={p.url} target="_blank" rel="noreferrer">more about it</a></>}</p>
+      {(p.what || p.owner || p.approx) && <p className="small" style={{ margin: "0 0 8px" }}>{p.owner ? `${p.owner}. ` : ""}{p.what ?? ""}
+        {p.approx && <span className="muted">{p.what || p.owner ? " · " : ""}the place is approximate (to within a couple of km)</span>}</p>}
       <Ladder stages={list.stages} now={p.stage} />
       {p.end_note && <p className="small" style={{ marginTop: 8 }}><b>End note:</b> {p.end_note}</p>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>

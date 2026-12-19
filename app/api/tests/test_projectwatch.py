@@ -92,6 +92,17 @@ def test_pick_order_nz_first_then_biggest():
     assert got == []
 
 
+def test_typed_plants_jump_the_queue():
+    fab = _feat("t", "Micron New York megafab", "factory", -76.157, 43.197, None, "USA")
+    fab["properties"].update(first=True, box_km=5, approx=True)
+    feats = [_feat("b", "Kiwi Wind", "power", 175, -41, 30, "NZL"), _feat("d", "Texas Solar", "power", -100, 31, 400, "USA"), fab]
+    got = pw.pick_order(pw.candidates(_rows(feats)), dict(SETTINGS), set(), set(), [])
+    assert [p["name"] for p in got] == ["Micron New York megafab", "Kiwi Wind", "Texas Solar"]
+    geom, _ = pw.watched_geometry(got[0])
+    b = zonewatch.bbox(geom)
+    assert 4.5 < (b[3] - b[1]) * 111 < 5.5  # the wider box typed for the site
+
+
 def test_watched_shapes():
     road = {"type": "LineString", "coordinates": [[174.70, -36.70], [174.72, -36.60]]}  # about 11 km
     secs = pw.sections(road)
