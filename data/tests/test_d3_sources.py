@@ -115,7 +115,8 @@ def test_turnout(con):
 def test_map_layers(con):
     layers = {r[0]: r for r in con.execute(
         "SELECT layer_id, kind, feature_count, geojson, source_id FROM layers").fetchall()}
-    assert set(layers) == {"plate_boundaries", "active_faults", "volcanoes", "earthquakes"}
+    # projects_building is always there: the hand-typed big plants (catalogues/big_factories.yaml)
+    assert set(layers) == {"plate_boundaries", "active_faults", "volcanoes", "earthquakes", "projects_building"}
     plates = json.loads(layers["plate_boundaries"][3])
     assert plates["type"] == "FeatureCollection" and len(plates["features"]) == layers["plate_boundaries"][2] == 12
     assert plates["features"][0]["properties"]["name"].startswith("Plate boundary")
