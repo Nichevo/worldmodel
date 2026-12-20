@@ -282,18 +282,105 @@ def parse_gdacs(body: dict) -> list[dict]:
                     "name": p.get("name") or p.get("eventname") or p.get("htmldescription"), "alert": (p.get("alertlevel") or "").lower(),
                     "country": p.get("country"), "iso3": p.get("iso3"), "when": (p.get("fromdate") or "")[:16], "to": (p.get("todate") or "")[:16],
                     "lon": g["coordinates"][0], "lat": g["coordinates"][1], "severity": (p.get("severitydata") or {}).get("severitytext"),
-                    "page": (p.get("url") or {}).get("report")})
+                    "page": (p.get("url") or {}).get("report"), "event_id": p.get("eventid"), "episode": p.get("episodeid"),
+                    "event_name": p.get("eventname")})
     return out
 
 
-def gdacs_recent(days: int = 90, get: Get | None = None, now: float | None = None) -> dict:
+def gdacs_recent(days: int = 90, get: Get | None = None, now: float | None = None, levels: str = "orange;red",
+                 kinds: str = "EQ;TC;FL;VO;WF;DR") -> dict:
+    """GDACS events of the last days. levels "green;orange;red" also lists the small ones (a cyclone that
+    only brushes a few islands is green), kinds narrows the list so the small ones do not crowd it out."""
     today = datetime.fromtimestamp(now or time.time(), UTC).date()
 
     def make() -> dict:
-        body = _json(GDACS_SEARCH, {"eventlist": "EQ;TC;FL;VO;WF;DR", "alertlevel": "orange;red",
+        body = _json(GDACS_SEARCH, {"eventlist": kinds, "alertlevel": levels,
                                     "fromDate": str(today - timedelta(days=days)), "toDate": str(today)}, get)
         return {"rows": parse_gdacs(body), "fetched": datetime.now(UTC).strftime("%Y-%m-%d %H:%M")}
-    return _GDACS.get(f"{days}-{today}", make, now)
+    key = f"{days}-{today}" if (levels, kinds) == ("orange;red", "EQ;TC;FL;VO;WF;DR") else f"{days}-{kinds}-{levels}-{today}"
+    return _GDACS.get(key, make, now)
+
+
+GDACS_GEOMETRY = "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry"
+_STORM = _Kept("gdacs_storm", 3 * 3600)
+STORM_CATEGORY = {  # GDACS's track labels (Saffir-Simpson style, from JTWC/NHC)
+    "TD": "Tropical depression", "TS": "Tropical storm", "HU": "Cyclone (hurricane strength)", "H1": "Category 1", "H2": "Category 2",
+    "H3": "Category 3", "H4": "Category 4", "H5": "Category 5", "STY": "Super typhoon", "TY": "Typhoon", "EX": "Extratropical", "LO": "Low",
+}
+
+
+def _unwrap(coords: list) -> list:
+    """Longitudes made continuous along a line or ring, so a storm crossing 180 degrees is not drawn round the world."""
+    out, prev = [], None
+    for x, y, *_ in coords:
+        if prev is not None:
+            while x - prev > 180:
+                x -= 360
+            while prev - x > 180:
+                x += 360
+        out.append([round(x, 3), round(y, 3)])
+        prev = x
+    return out
+
+
+def _thin(ring: list, most: int = 120) -> list:
+    """A ring with at most about this many points (GDACS's circles have hundreds)."""
+    if len(ring) <= most:
+        return ring
+    step = len(ring) / most
+    out = [ring[int(i * step)] for i in range(most)]
+    return out + [ring[0]]
+
+
+def parse_storm(body: dict) -> dict:
+    """A cyclone's GDACS geometry as four plain sets: the track (past and forecast lines with the strength),
+    the track points (time), the forecast cone, and the areas the winds reached (60, 90, 120 km/h)."""
+    track, points, cone, wind = [], [], [], []
+    about: dict = {}
+    for f in (body or {}).get("features") or []:
+        p, g = f.get("properties") or {}, f.get("geometry") or {}
+        cls, label, gt = str(p.get("Class") or ""), str(p.get("polygonlabel") or ""), g.get("type")
+        if not about:
+            about = {"name": p.get("name"), "source": p.get("source"), "from": p.get("fromdate"), "to": p.get("todate"),
+                     "severity": (p.get("severitydata") or {}).get("severitytext"), "alert": (p.get("alertlevel") or "").lower() or None,
+                     "page": (p.get("url") or {}).get("report"), "modified": p.get("datemodified")}
+        if gt == "LineString" and cls.startswith("Line_"):
+            track.append({"type": "Feature", "properties": {"cat": label, "cat_name": STORM_CATEGORY.get(label, label), "forecast": bool(p.get("forecast"))},
+                          "geometry": {"type": "LineString", "coordinates": _unwrap(g["coordinates"])}})
+        elif gt == "Polygon" and p.get("featuretype") == "PointRadii":
+            ring = g["coordinates"][0] if g.get("coordinates") else []
+            if not ring:
+                continue
+            ring = _unwrap(ring)
+            x = sum(q[0] for q in ring) / len(ring)
+            y = sum(q[1] for q in ring) / len(ring)
+            points.append({"type": "Feature", "properties": {"label": label.replace(" UTC", ""), "key": p.get("key")},
+                           "geometry": {"type": "Point", "coordinates": [round(x, 3), round(y, 3)]}})
+        elif gt == "Polygon" and cls == "Poly_Cones":
+            cone.append({"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [_thin(_unwrap(r), 400) for r in g["coordinates"]]}})
+        elif gt in ("Polygon", "MultiPolygon") and cls in ("Poly_Green", "Poly_Orange", "Poly_Red") and not p.get("featuretype"):
+            level = cls.split("_")[1].lower()
+            polys = g["coordinates"] if gt == "MultiPolygon" else [g["coordinates"]]
+            wind.append({"type": "Feature", "properties": {"level": level, "label": label},
+                         "geometry": {"type": "MultiPolygon", "coordinates": [[_thin(_unwrap(r), 400) for r in poly] for poly in polys]}})
+    # draw order: weakest wind first so the strongest sits on top
+    wind.sort(key=lambda f: ["green", "orange", "red"].index(f["properties"]["level"]))
+    points.sort(key=lambda f: str(f["properties"].get("key") or ""))
+    fc = lambda feats: {"type": "FeatureCollection", "features": feats}  # noqa: E731
+    return {**about, "track": fc(track), "points": fc(points), "cone": fc(cone) if cone else None, "wind": fc(wind)}
+
+
+def gdacs_storm(event_id: int | str, episode: int | str, get: Get | None = None) -> dict:
+    """A cyclone's track, forecast cone and wind areas from GDACS (from JTWC or NOAA's hurricane centre), kept 3 hours."""
+    if not str(event_id).isdigit() or not str(episode).isdigit():
+        raise ValueError("bad GDACS event")
+
+    def make() -> dict:
+        body = _json(GDACS_GEOMETRY, {"eventtype": "TC", "eventid": str(event_id), "episodeid": str(episode)}, get)
+        got = parse_storm(body)
+        got["fetched"] = datetime.now(UTC).strftime("%Y-%m-%d %H:%M")
+        return got
+    return _STORM.get(f"{event_id}-{episode}", make)
 
 
 GDACS_KIND = {"EQ": "Earthquake", "TC": "Tropical cyclone", "FL": "Flood", "VO": "Volcano", "WF": "Wildfire", "DR": "Drought"}

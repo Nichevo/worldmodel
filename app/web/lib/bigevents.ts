@@ -31,9 +31,18 @@ export type NewsHit = { key: string; source: string; outlet: string | null; date
 export type SavedPic = { file: string; side: "before" | "after"; id: string; when: string; label: string; km: number };
 export type Waiting = { what: string; done: boolean; when?: string | null; due?: string | null; note?: string };
 export type Past = { count: number; deaths: number; first: number | null; worst: { year: number | null; title: string; deaths: number | null; size: number | null; km: number }[] };
+// A cyclone's path from GDACS (from JTWC or NOAA's hurricane centre): the track (past and forecast), its points in time,
+// the forecast cone and the areas its winds reached.
+export type Storm = {
+  name?: string; source?: string; from?: string; to?: string; severity?: string; alert?: string | null; page?: string; modified?: string; fetched?: string;
+  track: GeoJSON.FeatureCollection; points: GeoJSON.FeatureCollection; cone: GeoJSON.FeatureCollection | null; wind: GeoJSON.FeatureCollection;
+};
+export const STORM_WIND: { level: string; colour: string; label: string }[] = [
+  { level: "green", colour: "#2f9e44", label: "60 km/h winds" }, { level: "orange", colour: "#f08c00", label: "90 km/h" }, { level: "red", colour: "#c92a2a", label: "120 km/h" },
+];
 export type Snapshot = {
   at: string; notes: string[]; official: Official; geonet?: { felt?: number; page?: string; mmi?: number | null };
-  gdacs?: { alert?: string; severity?: string; page?: string; name?: string };
+  gdacs?: { alert?: string; severity?: string; page?: string; name?: string; when?: string; to?: string }; storm?: Storm | null;
   news: NewsHit[]; ems?: { code: string; name: string; when: string; page: string }[]; pictures?: EventPicture[]; pair?: [string, string] | null;
   saved_pics?: SavedPic[]; maxar_pair?: [string, string] | null; inside?: Inside; past?: Past | null; gdp?: { usd: number; year: number } | null; so_what: string[];
   waiting: Waiting[]; links: { label: string; url: string }[]; changes: string[];
