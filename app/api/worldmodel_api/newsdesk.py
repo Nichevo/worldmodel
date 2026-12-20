@@ -157,6 +157,37 @@ def about(settings: dict, entity_id: str, limit: int = 10) -> dict:
     return out
 
 
+EVENT_FIELDS = ("what", "place", "day", "kind", "countries", "reports")
+
+
+def map_stories(settings: dict, locate, min_outlets: int = 2) -> dict:
+    """Every story in the summary that names a country, each with where to draw it (the main map's Newsdesk layer).
+
+    locate(story) -> {"name", "lat", "lon", "how"} or None; "how" says whether it is a town its events name
+    or the country's middle. Stories come most important first; each country's own list is in `countries`."""
+    got = summary(settings)
+    pkg = got["pkg"]
+    out = {"ok": pkg is not None, "error": got["error"], "made_at": pkg.get("made_at") if pkg else None,
+           "home": _home(pkg, got["url"]), "stories": [], "countries": {}}
+    if not pkg:
+        return out
+    order = [str(i) for i in pkg.get("top_stories") or []] + list(pkg["stories"])
+    seen: set[str] = set()
+    for sid in order:
+        st = _story(pkg, sid)
+        if sid in seen or not st or not st.get("countries") or (st.get("outlets") or 0) < min_outlets:
+            continue
+        seen.add(sid)
+        d = story_out(pkg, st, got["url"])
+        d["events"] = [{k: e.get(k) for k in EVENT_FIELDS} for e in (st.get("events") or []) if isinstance(e, dict)][:3]
+        d["at"] = locate(d)
+        out["stories"].append(d)
+    out["stories"].sort(key=lambda d: -(d.get("score") or 0))
+    for c, ids in (pkg.get("countries") or {}).items():
+        out["countries"][c] = [str(i) for i in ids if str(i) in seen]
+    return out
+
+
 def _home(pkg: dict | None, url: str) -> str | None:
     if url.startswith(("http://", "https://")):
         return url.rstrip("/")
