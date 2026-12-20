@@ -8,6 +8,7 @@ import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
 import WorldMap from "@/components/WorldMapLazy";
+import LidarCard from "@/components/LidarCard";
 import { type Drawn, type DrawMode, useZoneDraw } from "@/components/ZoneDraw";
 import { useSettings } from "@/lib/settings";
 import type { Settings } from "@/lib/api";
@@ -20,7 +21,7 @@ import {
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const COLOURS = ["#2563eb", "#d9480f", "#2b8a3e", "#862e9c", "#c2255c", "#0b7285", "#5c940d", "#495057"];
-const DEFAULT_CHECKS: ZoneChecks = { pictures: true, shares: true, patches: true, finds: true, linz: true, maxar: true, radar: true, ai: false };
+const DEFAULT_CHECKS: ZoneChecks = { pictures: true, shares: true, patches: true, finds: true, linz: true, lidar: true, maxar: true, radar: true, ai: false };
 const km2Of = (g: Drawn["geometry"]) => ringsOf(g).reduce((a, r) => a + areaKm2(r), 0);
 // What shows under and over the drawing map (kept in this browser): a photo to draw round, and map details.
 const BACKGROUNDS: [Settings["map_look"], string, string][] = [
@@ -180,6 +181,7 @@ function CheckReport({ zone, checks, day, setDay, marks, onMark, onCheck, onEdit
             <li key={i}>{x.confidence && <span className={`chip-conf ${confClass(x.confidence as "high")}`}>{CONF_LABEL[x.confidence as "high"] ?? x.confidence}</span>} {x.text}
               {x.when ? <span className="muted"> · {x.when}</span> : null}{x.open ? <> · <Link href={x.open}>open</Link></> : null}</li>))}</ul></>)}
           {!!c.linz_new?.length && (<p className="small">New aerial photos cover it: {c.linz_new.map((s) => `${s.title} (${s.years})`).join("; ")}. <Link href={`/spotting?tab=thennow&lon=${zone.centre[0].toFixed(5)}&lat=${zone.centre[1].toFixed(5)}&z=15`}>See it in Then and now</Link>.</p>)}
+          {!!c.lidar_new?.length && (<p className="small">New laser survey over the zone: {c.lidar_new.map((s) => `${s.title} (${s.years})`).join("; ")}. Its trees, ground and changes are on the laser card below.</p>)}
           {!!c.maxar_new?.length && (<><h4>Maxar/Vantor sharp pictures and ICEYE radar over the zone</h4><ul className="small">{c.maxar_new.map((m) => (
             <li key={m.id}>{m.when} · {m.sat}{m.event ? ` (${m.event})` : ""}{m.new ? <b> · new release</b> : null} · <Link href={`/spotting?tab=thennow&lon=${m.lon}&lat=${m.lat}&z=15&pick=${encodeURIComponent(m.id)}`}>see it in Then and now</Link></li>))}</ul></>)}
           {c.ai && (c.ai.words ? <p className="small"><b>Local AI note</b> ({c.ai.model}): {c.ai.words}</p> : c.ai.error ? <p className="small muted">Local AI note failed: {c.ai.error}</p> : null)}
@@ -331,6 +333,7 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
         onCheck={() => checkZone(zone.id).then(load).catch((e) => setErr(errText(e)))}
         onEdit={() => startEdit(zone)} onEditShape={() => startShape(zone)}
         onRemove={() => removeZone(zone.id).then((r) => { setOpen(null); setNote(r.note); load(); }).catch((e) => setErr(errText(e)))} />}
+      {zone && zone.checks?.lidar !== false && s.lidar_on !== false && s.lidar_zones !== false && <LidarCard kind="zone" id={zone.id} name={zone.name} />}
 
       <div className="card">
         <div className="chips-row small" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>

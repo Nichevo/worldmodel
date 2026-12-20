@@ -862,6 +862,12 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-outline-color": ["coalesce", ["get", "colour"], "#868e96"] as unknown as ExpressionSpecification }),
   },
   // ---- the app's own watches as map layers (Layouts menu starters use them)
+  lidar_coverage: {
+    legend: "Laser surveys (NZ) by the year flown: orange before 2014, amber 2014-17, green 2018-21, blue 2022-25, purple 2026 on; darker where flown more than once", swatch: () => "#1971c2", fill: true,
+    fetch: "live", every: 86400, click: "here",
+    paint: () => ({ "fill-color": ["step", ["coalesce", ["get", "year"], 0], "#e8590c", 2014, "#f59f00", 2018, "#0ca678", 2022, "#1971c2", 2026, "#5f3dc4"] as unknown as ExpressionSpecification,
+      "fill-opacity": 0.14, "fill-outline-color": "#1971c2" }),
+  },
   my_zones: {
     legend: "Your watched zones: orange something changed at the last check, green no change, blue too cloudy, grey not checked yet", swatch: () => "#e8590c", fill: true,
     fetch: "live", every: 1800, click: "here",
@@ -1068,6 +1074,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "building_changes" ? `/watch/land/layer?${q}`
     : id === "watched_fields" ? "/watch/fields-layer"
     : id === "my_zones" ? "/watch/zones-geojson"
+    : id === "lidar_coverage" ? "/lidar/coverage"
     : id === "projects_building" ? "/watch/projects-geojson"
     : id === "maxar_pictures" ? "/watch/maxar-layer"
     : id === "big_events" ? "/bigevents/layer"
@@ -1256,6 +1263,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
   if (layer === "building_changes") return `<b>${esc(p.label)}</b> (${esc(p.confidence)})<br/>${esc(p.ha)} ha, since ${esc(p.year)}${p.was ? `, was ${esc(p.was)}` : ""}`;
   if (layer === "projects_building") return `<b>${esc(p.name)}</b><br/>${esc(STAGE_WORDS[String(p.stage)] ?? p.stage)}${p.life === "history" ? " (finished, history)" : ""}`;
+  if (layer === "lidar_coverage") return `<b>${esc(p.title)}</b><br/>${esc(p.years)}${p.trees ? ", trees and ground" : ", bare ground only"}`;
   if (layer === "my_zones") return `<b>${esc(p.name)}</b><br/>${esc(p.summary || (p.state === "cloudy" ? "Too cloudy at the last check" : ""))}${p.day ? `<br/><span class="muted">Last check ${esc(p.day)}</span>` : ""}`;
   if (layer === "maxar_pictures") return `<b>${esc(p.title)}</b>${p.new ? " (new)" : ""}<br/>${esc(p.pictures)} Maxar pictures${p.last ? `, ${p.first && p.first !== p.last ? `${esc(p.first)} to ` : ""}${esc(p.last)}` : ""}`;
   if (layer === "big_events") return `<b>${esc(p.name)}</b><br/>${esc(p.kind_name)}${typeof p.mag === "number" ? ` M${p.mag.toFixed(1)}` : ""}${p.time ? `, ${esc(String(p.time).slice(0, 10))}` : ""}${p.live ? "" : " (closed)"}<br/><span class="muted">Click for the event screen</span>`;
@@ -1497,6 +1505,12 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         typeof p.size === "number" ? `${num(p.size, 0)} ${p.unit ?? ""}` : "", p.country ? String(p.country) : "", p.added ? `Watched since ${String(p.added).slice(0, 10)}` : ""].filter(Boolean),
       links: [{ label: "The project's card", hint: "Start and end pictures, stages and checks", href: `/spotting?tab=projects&project=${encodeURIComponent(String(p.id ?? ""))}` },
         { label: "Then and now pictures", hint: "Slide between years of pictures here", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=15` }] };
+  }
+  if (layer === "lidar_coverage") {
+    return { title: String(p.title ?? "Laser survey"),
+      lines: [`Flown ${p.years ?? "?"}${p.trees ? ": bare ground and the top of the trees and buildings" : ": bare ground only"}`, p.who ? `Paid for by ${p.who}` : "",
+        "Other surveys may cover this spot too: the link lists them all."].filter(Boolean),
+      links: [{ label: "Laser surveys here", hint: "Every survey here, and a button to watch a 5 km zone with its laser card", href: `/spotting?tab=lidar&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}` }] };
   }
   if (layer === "my_zones") {
     const state = { changed: "Something changed at the last check", same: "No change at the last check", cloudy: "Too cloudy at the last check", new: "Not checked yet" }[String(p.state)] ?? "";

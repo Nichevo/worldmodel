@@ -207,7 +207,7 @@ export type MapKey = {
 const NE_NAME_COLOUR: Record<string, string> = {
   ne_disputed: "#a61e1e", ne_subunits: "#6b4f2a", ne_lakes: "#1d5f8a", ne_ice: "#3f6f95", ne_playas: "#7a6233",
 };
-export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; over?: boolean; opacity?: number; letter?: string; contours?: boolean };
+export type RasterTiles = { tiles: string; attribution: string; maxzoom?: number; minzoom?: number; over?: boolean; opacity?: number; letter?: string; contours?: boolean };
 
 // curve: draw each leg along the great circle (the shortest way over the globe) rather than straight on the map.
 export type MapPath = { key: string; color: string; label: string; stops: { lng: number; lat: number; label: string }[]; curve?: boolean };
@@ -1062,7 +1062,7 @@ export default function WorldMap({
           fresh.push(id);
           continue;
         }
-        m.addSource(id, { type: "raster", tiles: [r.tiles], tileSize: 256, maxzoom: r.maxzoom ?? 7, attribution: r.attribution });
+        m.addSource(id, { type: "raster", tiles: [r.tiles], tileSize: 256, maxzoom: r.maxzoom ?? 7, ...(r.minzoom ? { minzoom: r.minzoom } : {}), attribution: r.attribution });
         m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": r.opacity ?? 0.95, "raster-fade-duration": 0 } },
           r.over && m.getLayer("line") ? "line" : "fill");
         fresh.push(id);

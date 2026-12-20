@@ -23,6 +23,8 @@ Each check (timetable: every new picture, daily, weekly, fortnightly or monthly)
   finds     what the other watches, quakes and fighting records found inside the zone since then.
   LINZ      a new LINZ aerial survey covering the zone (New Zealand), or a new year of another country's
             national aerial photos (Netherlands, France, Switzerland, Spain...).
+  lidar     New Zealand: a new LINZ laser survey over the zone is worked out (trees, ground, buildings and the changes
+            since the survey before; lidar.py) and named in the report.
   Maxar     Maxar Open Data pictures (30-50 cm, released for big disasters) over the zone: all of them at the
             first check, then each new release.
   radar     when three checks running were cloudy, a Sentinel-1 radar picture (sees through cloud).
@@ -72,8 +74,8 @@ CLOUDY_RUN = 3            # cloudy checks in a row before a radar picture is add
 EVERY = {"picture": 0, "daily": 1, "weekly": 7, "fortnightly": 14, "monthly": 30}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 KINDS = ("box", "shape", "circle", "outline", "file")
-CHECKS = ("pictures", "shares", "patches", "finds", "linz", "maxar", "radar", "ai")
-DEFAULT_CHECKS = {"pictures": True, "shares": True, "patches": True, "finds": True, "linz": True, "maxar": True, "radar": True, "ai": False}
+CHECKS = ("pictures", "shares", "patches", "finds", "linz", "lidar", "maxar", "radar", "ai")
+DEFAULT_CHECKS = {"pictures": True, "shares": True, "patches": True, "finds": True, "linz": True, "lidar": True, "maxar": True, "radar": True, "ai": False}
 ALERTS = ("high", "all", "none")
 CHANGE = {1: ("green_to_bare", "green to bare", "#c2410c"), 2: ("bare_to_green", "bare to green", "#15803d"),
           3: ("water_new", "new water", "#1d4ed8"), 4: ("water_gone", "water gone", "#a16207")}
@@ -1001,6 +1003,15 @@ def check_zone(z: dict, get: Get | None = None, post: Post | None = None, now: d
         new = _linz_new(z, st) + _aerials_new(z, st)
         if new:
             out["linz_new"] = new
+    if on.get("lidar", True):
+        try:
+            from worldmodel_api import lidar
+
+            lid = lidar.zone_check(z)
+            if lid:
+                out["lidar_new"] = lid
+        except Exception as exc:  # noqa: BLE001 - the laser card says what is wrong
+            log.info("zones: lidar: %s", exc)
     if on.get("maxar", True):
         mx = _maxar_new(z, st)
         if mx:
@@ -1089,6 +1100,8 @@ def report_html(z: dict, c: dict) -> str:
                    f"<span class='m'>{p['lat']:.4f}, {p['lon']:.4f}</span></li>" for p in c.get("patches") or [])
     finds = "".join(f"<li>{e(str(x.get('text')))}{' · ' + e(str(x['when'])[:10]) if x.get('when') else ''}</li>" for x in c.get("finds") or [])
     linz = "".join(f"<li>New aerial photos: {e(x['title'])}</li>" for x in c.get("linz_new") or [])
+    linz += "".join(f"<li>New laser survey: {e(x['title'])} ({e(x['years'])}), being worked out for the zone's laser card</li>"
+                    for x in c.get("lidar_new") or [])
     linz += "".join(f"<li>{e(x.get('who') or 'Maxar')} {'radar' if x.get('radar') else 'sharp'} picture {e(x['when'])} ({e(x['sat'])}, {e(x['event'] or '')})</li>"
                     for x in c.get("maxar_new") or [])
     ai = c.get("ai") or {}

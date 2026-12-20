@@ -23,6 +23,7 @@ import DarkShipsTab from "@/components/DarkShipsTab";
 import EventsTab from "@/components/EventsTab";
 import FieldWatchTab from "@/components/FieldWatchTab";
 import MyZonesTab from "@/components/MyZonesTab";
+import LidarTab from "@/components/LidarTab";
 import ProjectsTab from "@/components/ProjectsTab";
 import RegionsTab from "@/components/RegionsTab";
 import LandWatchTab from "@/components/LandWatchTab";
@@ -35,9 +36,9 @@ import { placeDates, type Survey } from "@/lib/thennow";
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
 // then the tools: compare two dates, change maps, events and ships, your local AI, things you watch.
 
-type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract" | "zones" | "projects";
+type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract" | "zones" | "projects" | "lidar";
 const TABS: [Tab, string][] = [["home", "What changed?"], ["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land cover changes"], ["water", "Water gained and lost"],
-  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["meetings", "Meetings and fishing"], ["land", "New buildings and bare ground"], ["zones", "My zones"], ["projects", "Projects being built"], ["fields", "My fields"],
+  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["meetings", "Meetings and fishing"], ["land", "New buildings and bare ground"], ["zones", "My zones"], ["lidar", "Laser surveys (NZ)"], ["projects", "Projects being built"], ["fields", "My fields"],
   ["regions", "Farming regions and checks"], ["lights", "Night lights"], ["extract", "Flares and mines"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
@@ -51,7 +52,7 @@ const GROUPS: { id: string; label: string; tabs: Tab[]; hint: string }[] = [
   { id: "maps", label: "Change maps", tabs: ["change", "water", "land"], hint: "Land, water and buildings that changed, worked out from the yearly maps" },
   { id: "news", label: "Events and ships", tabs: ["events", "darkships", "meetings"], hint: "Disasters with what is inside them, possible dark ships, ships meeting at sea and fishing" },
   { id: "ai", label: "Ask your local AI", tabs: ["ask", "scans"], hint: "Ask about one picture, or scan an area square by square" },
-  { id: "watch", label: "Things I watch", tabs: ["zones", "projects", "fields", "regions", "lights", "extract"], hint: "Your zones, projects being built and fields, the farming regions, night lights, gas flares and mines, and how loud each watch is" },
+  { id: "watch", label: "Things I watch", tabs: ["zones", "lidar", "projects", "fields", "regions", "lights", "extract"], hint: "Your zones, New Zealand's laser surveys, projects being built and fields, the farming regions, night lights, gas flares and mines, and how loud each watch is" },
 ];
 const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? GROUPS[0];
 const INTRO: Record<Tab, string> = {
@@ -71,6 +72,7 @@ const INTRO: Record<Tab, string> = {
   extract: "Gas flares and mines seen from space. Flaring by country and at every big flare comes from the World Bank's Global Gas Flaring Tracker (VIIRS, yearly); whether each big flare is burning now comes from NASA FIRMS hot spots, read once a day. Mine activity reads the bare ground in and around the biggest mines, New Zealand's and those in your places, from Esri's yearly 10 m land cover since 2017, and says which are growing or shrinking. Map layers Ø (gas flares) and Ù (mines) show the same.",
   projects: "Big projects being built (power stations, mines, factories, motorways, bridges, tunnels, new suburbs, tall towers, stadiums and more) are taken a few at a time from the project lists (Global Energy Monitor, EIA-860M, the UK's REPD, Te Waihanga's pipeline, Wikidata and OpenStreetMap), New Zealand first and then the biggest, and each is checked every month from the clearest Sentinel-2 picture. The bare-or-built share and Esri's yearly land cover move it up the stage ladder (listed, ground broken, spreading, structures up, settling, lights on). The start picture is the sharpest from before work began; the end picture the sharpest after it looks finished. A finished project gets a review period and is then kept as history with no more checks.",
   zones: "Draw zones round places you care about (a box, a free shape, a circle, an outline the map shows, or a KML/GeoJSON file) and each is checked on its own timetable from the clearest new Sentinel-2 picture: green, water and bare-or-built shares against the last check and the same weeks of three past years, changed patches of 1 ha or more with how sure and why, and finds inside (fires, floods, quakes, new LINZ aerial surveys). Every check keeps its pictures and a report you can open or print.",
+  lidar: "New Zealand's laser (LiDAR) surveys from LINZ, mostly paid for by councils: each is a 1 m map of the bare ground and of the top of everything on it. From them the app works out tree height and canopy, scrub, hedges, likely buildings and roofs, steepness, low ground near the sea and shaded ground that shows old earthworks; and between one survey and the next, trees cut and grown, possible slips, digging, fill and river gravel, and new buildings. Your zones in New Zealand get this on their own card; here is everything available, the main cities ready-made, and a button to watch any surveyed place.",
   fields: "Add fields (click the middle of one on the map) and the app reads how green each is in every clear Sentinel-2 picture, this year against the same weeks of the three years before, and flags fields that look bare, greener than usual, or suddenly cut or harvested. Read again every few days while the app runs. Map layer Ð shows your fields.",
 };
 const ha = (v: number) => (v >= 1e5 ? `${Math.round(v / 100).toLocaleString()} km²` : `${Math.round(v).toLocaleString()} ha`);
@@ -761,6 +763,7 @@ function SpottingView() {
       {tab === "darkships" && <DarkShipsTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "land" && <LandWatchTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "zones" && <MyZonesTab focus={params.get("zone")} />}
+      {tab === "lidar" && <LidarTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "projects" && <ProjectsTab />}
       {tab === "fields" && <FieldWatchTab focus={params.get("field")} />}
       {tab === "regions" && <RegionsTab view={params.get("view")} focus={params.get("region")} />}

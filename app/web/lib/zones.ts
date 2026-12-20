@@ -5,7 +5,7 @@ import { get, send } from "@/lib/api";
 
 export type ZoneGeometry = { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
 export type ZoneEvery = "picture" | "daily" | "weekly" | "fortnightly" | "monthly";
-export type ZoneChecks = { pictures: boolean; shares: boolean; patches: boolean; finds: boolean; linz: boolean; maxar: boolean; radar: boolean; ai: boolean };
+export type ZoneChecks = { pictures: boolean; shares: boolean; patches: boolean; finds: boolean; linz: boolean; lidar: boolean; maxar: boolean; radar: boolean; ai: boolean };
 export type ZoneAlert = "high" | "all" | "none";
 export type ZoneKind = "box" | "shape" | "circle" | "outline" | "file";
 export type CheckBrief = { day: string; picture_day: string | null; summary: string | null; confidence: "high" | "medium" | "low" | null; cloudy: boolean };
@@ -27,6 +27,7 @@ export type ZoneCheck = {
   changed_share?: number; widespread?: string; patches: Patch[];
   finds?: { kind: string; text: string; confidence?: string | null; when?: string | null; open?: string | null }[];
   linz_new?: { title: string; years: string; layer: string }[];
+  lidar_new?: { title: string; years: string }[];
   maxar_new?: { id: string; when: string; sat: string; event: string | null; new: boolean; lon: number; lat: number }[];
   ai?: { model?: string; changed?: boolean; words?: string; error?: string };
   confidence: "high" | "medium" | "low" | null; summary: string;
@@ -38,7 +39,7 @@ export const EVERY_LABEL: Record<ZoneEvery, string> = { picture: "Every new pict
 export const CHECK_LABEL: [keyof ZoneChecks, string][] = [
   ["pictures", "Save a picture each check (true colour + plant health)"], ["shares", "Green, water and bare-or-built share"],
   ["patches", "Changed patches (1 ha or more)"], ["finds", "Finds inside: fires, floods, quakes, ships, fighting"],
-  ["linz", "New aerial photos cover it (LINZ in NZ, national photos elsewhere)"], ["maxar", "Maxar/Vantor sharp disaster pictures or ICEYE radar pictures cover it (all at first, then new releases)"], ["radar", "Radar when cloudy 3 checks running"], ["ai", "Local AI note on what changed"]];
+  ["linz", "New aerial photos cover it (LINZ in NZ, national photos elsewhere)"], ["lidar", "Laser surveys (NZ): trees, ground, buildings and changes between surveys, worked out again when LINZ adds one"], ["maxar", "Maxar/Vantor sharp disaster pictures or ICEYE radar pictures cover it (all at first, then new releases)"], ["radar", "Radar when cloudy 3 checks running"], ["ai", "Local AI note on what changed"]];
 export const ALERT_LABEL: Record<ZoneAlert, string> = { high: "High confidence changes only (Briefing)", all: "Every possible change (Briefing)", none: "Never (just keep the reports)" };
 export const DAY_LABEL: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 export const CHANGE_COLOUR: Record<string, string> = { green_to_bare: "#c2410c", bare_to_green: "#15803d", water_new: "#1d4ed8", water_gone: "#a16207" };

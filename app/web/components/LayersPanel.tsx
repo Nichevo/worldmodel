@@ -42,6 +42,7 @@ import { TIES_LETTER, useTies } from "@/lib/ties";
 import TiesPick from "@/components/TiesPick";
 import { monthLabel, useMapMonth } from "@/lib/mapMonth";
 import { setAside } from "@/lib/historyMode";
+import { LIDAR_ATTRIBUTION, LIDAR_MINZOOM, type LidarLook, lidarTiles } from "@/lib/lidar";
 import { YearEventTools } from "@/components/long/YearEvents";
 import {
   LAYER_GROUPS, MAP_LAYERS, NO_INDICATOR, QUICK_SETS, WINDOWS, wholeYear, windowDates, type Action, type LayerDef, type Panel as PanelState,
@@ -381,6 +382,14 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         attribution: "Tree height: NASA GEDI (GIBS)", maxzoom: 7, over: true, opacity: 0.8 });
       legend.push({ label: "Tree height (darker green: taller, up to 40 m+)", color: "#1b5e20", shape: "dot" });
     }
+    // New Zealand's laser surveys (LINZ): tiles cut by the API from the height files, zoom 12 and closer.
+    for (const [letter, look, key] of [["Ā", "trees", "Tree height from the laser surveys (pale under 2 m to dark green over 30 m)"], ["ā", "relief", "Shaded bare ground from the laser surveys"],
+      ["Ă", "trees_change", "Trees cut (red) and grown (blue) since the survey before"], ["ă", "ground_change", "Ground that fell (red) or rose (blue) 0.5 m or more since the survey before"]] as [string, LidarLook, string][]) {
+      if (!on(letter) || st.lidar_on === false) continue;
+      const when = on("y") ? String(pastYear) : st.lidar_map_year ?? "newest";
+      rasters.push({ letter, tiles: lidarTiles(look, when), attribution: LIDAR_ATTRIBUTION, maxzoom: 18, minzoom: LIDAR_MINZOOM, over: true, opacity: PICTURE_OPACITY[letter] });
+      legend.push({ label: `${key}${when === "newest" ? "" : `, survey nearest ${when}`}; zoom in to see it`, color: look === "trees" ? "#469646" : look === "relief" ? "#9e9e9e" : look === "trees_change" ? "#cd2828" : "#1971c2", shape: "dot" });
+    }
     if (on("<")) {
       rasters.push({ letter: "<", tiles: `${typeof location !== "undefined" ? location.origin : ""}/api/v1/congestion/traffic-tiles/{z}/{x}/{y}.png`, attribution: "Live traffic: TomTom",
         maxzoom: 18, over: true, opacity: 0.9 });
@@ -444,7 +453,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null, newsdesk: ndOn ? nd : null };
-  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -477,7 +486,7 @@ const LOOKS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landc
 const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "your_notes", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events", "building_changes", "watched_fields"]);
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
-  climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
+  climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20", lidar_trees: () => "#469646", lidar_relief: () => "#9e9e9e", lidar_tree_change: () => "#cd2828", lidar_ground_change: () => "#1971c2",
   newsdesk: () => cssVar("--div-neg-3"), crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", stress_now: () => "#f76707", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
   history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e", cartogram: () => "#b5891b",
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c", sea_floor: () => "#1f5f9e", depth_lines: () => "#4a4a4a",
@@ -491,7 +500,7 @@ const MADE_SWATCH: Record<string, () => string> = {
 // with the rasters.push calls in useMapMarks and weatherRasters in lib/weather.
 export const PICTURE_OPACITY: Record<string, number> = {
   [ALLIANCES_LETTER]: 0.55, // the Alliances and blocs fill
-  k: 0.75, x: 0.7, Q: 0.7, X: 0.8, "<": 0.9, "Ò": 0.9, "Ó": 0.85, "8": 0.9, "9": 0.9, ":": 0.9, "@": 0.85, "À": 0.95, "Õ": 0.8,
+  k: 0.75, x: 0.7, Q: 0.7, X: 0.8, "Ā": 0.85, "ā": 0.9, "Ă": 0.9, "ă": 0.9, "<": 0.9, "Ò": 0.9, "Ó": 0.85, "8": 0.9, "9": 0.9, ":": 0.9, "@": 0.85, "À": 0.95, "Õ": 0.8,
   ...Object.fromEntries(Object.entries(WX_LETTERS).filter(([, f]) => f in WX_OPACITY).map(([l, f]) => [l, WX_OPACITY[f as keyof typeof WX_OPACITY]])),
 };
 
@@ -664,6 +673,13 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {DETAIL_LAYERS.has(m.id) && <Link className="small lp-details" href={detailsHref(m.id)} title={`${m.label}: counts by country, sizes and every item`}>Details</Link>}
         </span>
         {tools && <span className="lp-row-tools">
+          {checked && ["lidar_trees", "lidar_relief", "lidar_tree_change", "lidar_ground_change"].includes(m.id) && (
+            <select className="small" value={s.lidar_map_year ?? "newest"} aria-label="Laser survey year" title="Which survey: the newest at each place, or the one nearest a year (the Then year bar wins while it is on)"
+              onChange={(e) => saveSettings({ lidar_map_year: e.target.value }).catch(() => undefined)}>
+              <option value="newest">Newest survey</option>
+              {Array.from({ length: 2027 - 2005 + 1 }, (_, k) => String(2027 - k)).map((y) => <option key={y} value={y}>Nearest {y}</option>)}
+            </select>
+          )}
           {checked && m.id === "sea_floor" && (
             <select className="small" value={s.sea_floor_style ?? "colour"} aria-label="Sea floor look" title="Colours by depth, or grey shading that shows the shapes most plainly"
               onChange={(e) => saveSettings({ sea_floor_style: e.target.value as "colour" | "grey" }).catch(() => undefined)}>
@@ -1385,6 +1401,8 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     if (m.id === "smoke") return { ok: true, why: "", source: "NASA GIBS, read from the internet" };
     if (m.id === "marine_heat") return { ok: true, why: "", source: "NASA GIBS (GHRSST MUR), read from the internet" };
     if (m.id === "tree_height") return { ok: true, why: "", source: "NASA GIBS (GEDI), read from the internet" };
+    if (m.id.startsWith("lidar_")) return s.lidar_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
+      : { ok: true, why: "", source: m.id === "lidar_coverage" ? "LINZ's list of laser surveys and their outlines, read monthly (no key)" : "Cut here from LINZ's laser height files as you look, zoom 12 and closer; kept once cut (no key)" };
     if (m.id === "land_change") return { ok: true, why: "", source: "Worked out here from the land cover maps (Esri or ESA), read from the internet; kept once worked out" };
     if (m.id === "water_change") return { ok: true, why: "", source: "EC JRC Global Surface Water, read from the internet" };
     if (m.id === "sea_floor") return { ok: true, why: "", source: "GEBCO's map service (the latest GEBCO grid), read from the internet, no key" };

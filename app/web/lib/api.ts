@@ -609,6 +609,10 @@ export type Settings = {
   zones_radar: boolean; // radar picture after three cloudy checks
   aerials_on: boolean; // national aerial photos + NAIP in Then and now
   maxar_on: boolean; // Maxar Open Data: daily check for new releases, pictures in Then and now, Big events, zones
+  lidar_on: boolean; // Laser surveys (NZ, LINZ): list read monthly, map layers, the Laser surveys tab
+  lidar_zones: boolean; // zones in New Zealand get a laser card
+  lidar_places: boolean; // main NZ cities worked out without being asked
+  lidar_map_year: string; // laser map layers: "newest" or the survey nearest a year
   bigevents_on: boolean; // Big events: big quakes and disasters open as events and are checked on a timetable
   bigevents_quake_min: number; // quakes this big anywhere open as events
   bigevents_quake_near_min: number; // smaller quakes open when near New Zealand or Australia
