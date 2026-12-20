@@ -9,11 +9,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
-import EventMap from "@/components/EventMap";
+import { EventMapWithWeather } from "@/components/EventWeather";
 import { InsideCard } from "@/components/EventsTab";
 import ThenNow from "@/components/ThenNow";
 import {
-  ALERT_COLOUR, type BigEvent, type Bin, checkEvent, type CheckRow, eventChecks, eventOne, eventPic, eventReport, KIND_COLOUR, MMI_COLOUR,
+  ALERT_COLOUR, type BigEvent, STORM_WIND, type Storm, type Bin, checkEvent, type CheckRow, eventChecks, eventOne, eventPic, eventReport, KIND_COLOUR, MMI_COLOUR,
   rangeText, seenEvent, setEventStatus, type Snapshot, watchEventZone, whenText,
 } from "@/lib/bigevents";
 import { useEntityNames } from "@/lib/flags";
@@ -127,8 +127,10 @@ function EventScreen() {
         <>
           <div className="event-grid">
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>{ev.kind === "EQ" ? "Where it shook" : "Where it is"}</h3>
-              {ev.lon != null && ev.lat != null ? <EventMap ev={ev} snap={now} /> : <p className="small muted">No place yet.</p>}
+              <h3 style={{ marginTop: 0 }}>{ev.kind === "EQ" ? "Where it shook" : now.storm ? "The storm's path" : "Where it is"}</h3>
+              {ev.lon != null && ev.lat != null ? <EventMapWithWeather ev={ev} snap={now} />
+                : <p className="small muted">No place yet.{ev.kind === "TC" ? " The storm's path shows once GDACS's record of it is matched (each check looks again)." : ""}</p>}
+              {now.storm && <StormKey storm={now.storm} />}
               <p className="caption">{off.shaking ? "USGS ShakeMap lines of equal shaking (colours by level); " : ""}{off.aftershocks?.length ? `${off.aftershocks.length} ${off.aftershocks.length === 1 ? "aftershock" : "aftershocks"} of magnitude 4+ as circles; ` : ""}the star is the {ev.kind === "EQ" ? "epicentre" : "event's point"}.</p>
               {off.shaking && <ShakeKey />}
             </div>
@@ -318,5 +320,27 @@ function Pictures({ ev, snap }: { ev: BigEvent; snap: Snapshot }) {
         </details>)}
       <p className="caption">Newest clear Sentinel-2 picture after, clearest in the weeks before (else radar); drag the line to swipe. Dates are the pictures&apos; own.</p>
     </>
+  );
+}
+
+// What the storm's lines and areas mean, and where they come from.
+function StormKey({ storm }: { storm: Storm }) {
+  const cats = [...new Set(storm.track.features.filter((f) => !f.properties?.forecast).map((f) => String(f.properties?.cat_name ?? "")))].filter(Boolean);
+  const ahead = storm.track.features.some((f) => f.properties?.forecast);
+  return (
+    <div className="small" style={{ marginTop: 6 }}>
+      <div className="chips-row" style={{ alignItems: "center", gap: "4px 12px" }}>
+        <span><svg width="26" height="8" aria-hidden><line x1="1" y1="4" x2="25" y2="4" stroke="#1d4ed8" strokeWidth="2.5" /></svg> track</span>
+        {ahead && <span><svg width="26" height="8" aria-hidden><line x1="1" y1="4" x2="25" y2="4" stroke="#1d4ed8" strokeWidth="2.2" strokeDasharray="4 3" /></svg> forecast</span>}
+        {storm.cone && <span><svg width="16" height="12" aria-hidden><rect x="1" y="1" width="14" height="10" fill="#fff" stroke="#334" strokeDasharray="3 2" /></svg> where it may go</span>}
+        {STORM_WIND.filter((w) => storm.wind.features.some((f) => f.properties?.level === w.level)).map((w) => (
+          <span key={w.level}><svg width="16" height="12" aria-hidden><rect x="1" y="1" width="14" height="10" fill={w.colour} fillOpacity="0.3" stroke={w.colour} /></svg> {w.label}</span>))}
+      </div>
+      <p className="caption" style={{ margin: "4px 0 0" }}>
+        {storm.name}{storm.severity ? `: ${storm.severity}` : ""}{cats.length ? `; reached ${cats.join(", ").toLowerCase()}` : ""}. Track points every 12 hours (UTC);
+        coloured areas are where winds reached that speed. GDACS{storm.source ? ` from ${storm.source}` : ""}{storm.modified ? `, updated ${storm.modified.slice(0, 16).replace("T", " ")} UTC` : ""}.
+        {storm.page && <> <a href={storm.page} target="_blank" rel="noreferrer">GDACS report ↗</a></>}
+      </p>
+    </div>
   );
 }

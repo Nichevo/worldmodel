@@ -822,7 +822,7 @@ def from_news(key: str, get: Get | None = None, now: datetime | None = None, giv
     kind = kind_of_text(item.get("headline") or "") or kind_of_text(text) or "OT"
     ents = list(item.get("entities") or [])
     day = (item.get("date") or _iso(now or _now()))[:10]
-    c = _record_for(kind, ents, day, get)
+    c = _record_for(kind, ents, day, get, item.get("headline"))
     if c is None:
         c = {"kind": kind, "name": item.get("headline")[:120], "lon": None, "lat": None, "time": None, "size": {},
              "sources": {}, "country": ents[0] if ents else None}
@@ -832,7 +832,39 @@ def from_news(key: str, get: Get | None = None, now: datetime | None = None, giv
     return ev
 
 
-def _record_for(kind: str, countries: list[str], day: str, get: Get | None = None) -> dict | None:
+GDACS_KINDS = ("TC", "FL", "VO", "WF", "DR")
+
+
+def _storm_word(name: str | None) -> str | None:
+    """A GDACS event's own name ('YANI' of 'YANI-26'), when it is a real name and not a number."""
+    w = (name or "").split("-")[0].strip()
+    return w if len(w) >= 3 and w.isalpha() else None
+
+
+def _gdacs_hits(rows: list[dict], kind: str, countries: list[str], d0, headline: str | None = None) -> list[dict]:
+    """GDACS events of the kind in the countries round the day; or, for a named storm the headline names, wherever it is
+    (a storm out at sea often has no country)."""
+    out = []
+    for r in rows:
+        g = from_gdacs([r])
+        if not g:
+            continue
+        g = g[0]
+        if not (g["kind"] == kind or kind == "OT"):
+            continue
+        word = _storm_word(r.get("event_name"))
+        named = bool(word and headline and re.search(rf"\b{re.escape(word)}\b", headline, re.I))
+        close = abs(((_ts(g["time"]) or d0) - d0).total_seconds()) <= 4 * 86400
+        to = _ts(r.get("to"))
+        lasting = to is not None and (_ts(g["time"]) or d0) - timedelta(days=1) <= d0 <= to + timedelta(days=2)
+        if named and (close or lasting):
+            out.insert(0, g)
+        elif g.get("country") in countries and (close or lasting):
+            out.append(g)
+    return out
+
+
+def _record_for(kind: str, countries: list[str], day: str, get: Get | None = None, headline: str | None = None) -> dict | None:
     """The official record for a kind of event in some countries round a day: USGS for quakes, GDACS for the rest."""
     try:
         if kind in ("EQ", "TS"):
@@ -849,9 +881,11 @@ def _record_for(kind: str, countries: list[str], day: str, get: Get | None = Non
         from worldmodel_api import disasters
 
         d0 = _ts(day + "T00:00:00Z")
-        rows_ = (disasters.gdacs_recent(30).get("rows") or [])
-        hits = [g for g in from_gdacs(rows_) if (g["kind"] == kind or kind == "OT") and g.get("country") in countries
-                and abs(((_ts(g["time"]) or d0) - d0).total_seconds()) <= 4 * 86400]
+        hits = _gdacs_hits(disasters.gdacs_recent(30).get("rows") or [], kind, countries, d0, headline)
+        if not hits and kind in GDACS_KINDS:
+            # small ones too (a cyclone that only brushes a few islands is green), of this kind only
+            rows_ = disasters.gdacs_recent(30, levels="green;orange;red", kinds=kind).get("rows") or []
+            hits = _gdacs_hits(rows_, kind, countries, d0, headline)
         return hits[0] if hits else None
     except Exception as exc:  # noqa: BLE001 - waits for the record
         log.info("bigevents: record for news: %s", exc)
@@ -1070,7 +1104,7 @@ def check(eid: str, rows: Rows | None = None, get: Get | None = None, now: datet
         # a waiting event looks for its record again
         if ev.get("lon") is None and ev.get("words"):
             w = ev["words"]
-            c = _record_for(w.get("kind") or ev["kind"], w.get("countries") or [], w.get("day") or ev["opened"][:10], get)
+            c = _record_for(w.get("kind") or ev["kind"], w.get("countries") or [], w.get("day") or ev["opened"][:10], get, w.get("headline"))
             if c:
                 for k, v in (c.get("sources") or {}).items():
                     ev["sources"].setdefault(k, v)
@@ -1110,12 +1144,25 @@ def check(eid: str, rows: Rows | None = None, get: Get | None = None, now: datet
                 from worldmodel_api import disasters
 
                 g = next((r for r in disasters.gdacs_recent(90).get("rows") or [] if str(r.get("id")) == str(src["gdacs"])), None)
+                gk = str(src["gdacs"])[:2]
+                if g is None and gk in GDACS_KINDS:  # a green one is only in the fuller list
+                    g = next((r for r in disasters.gdacs_recent(90, levels="green;orange;red", kinds=gk).get("rows") or []
+                              if str(r.get("id")) == str(src["gdacs"])), None)
                 if g:
-                    snap["gdacs"] = {k: g.get(k) for k in ("alert", "severity", "about", "page", "name", "when", "country", "iso3")}
+                    snap["gdacs"] = {k: g.get(k) for k in ("alert", "severity", "about", "page", "name", "when", "to", "country", "iso3")}
                     if not off:
                         off = {"source": "gdacs", "alert": g.get("alert"), "page": g.get("page")}
+                    if g.get("kind") == "TC" and g.get("event_id") is not None and g.get("episode") is not None:
+                        try:
+                            snap["storm"] = disasters.gdacs_storm(g["event_id"], g["episode"])
+                        except Exception as exc:  # noqa: BLE001
+                            snap["notes"].append(f"The storm's track could not be read from GDACS ({exc}); the last one stays.")
+                            if prev.get("storm"):
+                                snap["storm"] = prev["storm"]
             except Exception as exc:  # noqa: BLE001
                 snap["notes"].append(f"GDACS could not be read ({exc}).")
+                if prev.get("storm"):
+                    snap["storm"] = prev["storm"]
         snap["official"] = off
         if cfg.get("news_search", True):
             snap["notes"] += search_news(ev, get, now)
