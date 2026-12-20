@@ -9,6 +9,7 @@ import { compact } from "@/lib/format";
 import { type CentreDetail, land, linesOption } from "@/lib/land";
 import { LAND_COVER } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
+import { type LidarPlace, lidarPlaces } from "@/lib/lidar";
 
 // A city's urban centre (GHSL): people and built-up land since 1975, its outline, and what
 // covers it (trees, grass, built-up) from the land cover pictures, with an estimated tree count.
@@ -25,6 +26,13 @@ export default function CityLandCard({ cityId, name }: { cityId: string; name: s
   const [err, setErr] = useState<string | null>(null);
   const settings = useSettings();
   const load = useCallback(() => land.city(cityId).then(setC).catch(() => setC(null)), [cityId]);
+  const [laser, setLaser] = useState<LidarPlace | null>(null);
+  useEffect(() => { // New Zealand's main cities: canopy from the laser surveys of the middle (Satellite > Laser surveys)
+    setLaser(null);
+    if (settings.lidar_on === false) return;
+    const first = name.toLowerCase().split(/[\s,(]/)[0];
+    lidarPlaces().then((d) => setLaser(d.places.find((p) => p.name.toLowerCase().startsWith(first)) ?? null)).catch(() => undefined);
+  }, [name, settings.lidar_on]);
   useEffect(() => { setC(null); load(); }, [load]);
   const chart = useCallback(() => linesOption([
     { label: "People", pts: Object.entries(c?.pop ?? {}).map(([y, v]) => [+y, v]) },
@@ -72,6 +80,14 @@ export default function CityLandCard({ cityId, name }: { cityId: string; name: s
           )}
         </div>
       </div>
+      {laser && (c.country === "NZL" || !c.country) && (
+        <p className="small" style={{ marginTop: 8 }}>
+          <b>Laser surveys of {laser.name}</b>{laser.newest
+            ? <> ({laser.newest.years}, 1 m): trees over 5 m cover <b>{((laser.newest.trees_share ?? 0) * 100).toFixed(1)}%</b>, anything over 2 m {((laser.newest.canopy_share ?? 0) * 100).toFixed(1)}%
+              {laser.newest.buildings != null ? <>, {laser.newest.buildings.toLocaleString()} likely buildings</> : null}{laser.years.length > 1 ? <>; surveys {laser.years.join(", ")}</> : null}. </>
+            : <>: {laser.available ?? "some"} surveys available, not worked out yet. </>}
+          <Link href="/spotting?tab=lidar">Trees, ground and changes</Link>
+        </p>)}
     </section>
   );
 }

@@ -384,6 +384,10 @@ SETTINGS: dict[str, object] = {
     "zones_radar": True,                 # a radar picture (through cloud) after three cloudy checks running
     "aerials_on": True,                  # Then and now: national aerial photos (NL, FR, CH, AT, ES, US) and NAIP
     "maxar_on": True,                    # Maxar Open Data: read daily for new releases, shown in Then and now, events and zones
+    "lidar_on": True,                    # Laser surveys (NZ, LINZ): list read monthly, map layers and the Laser surveys tab
+    "lidar_zones": True,                 # zones in New Zealand get a laser card (worked out once, again when LINZ adds a survey)
+    "lidar_places": True,                # the main NZ cities' middles worked out without being asked, when the app is quiet
+    "lidar_map_year": "newest",          # laser map layers: the newest survey or the one nearest a year (the Then year bar wins)
     "bigevents_on": True,                # Big events: new quakes, cyclones, floods, fires and eruptions are gathered into an event screen and checked again (hourly for a day, 6-hourly to a week, daily to 30 days)
     "bigevents_quake_min": 6.0,          # a quake anywhere this big or bigger opens an event on its own
     "bigevents_quake_near_min": 5.0,     # ... or this big within bigevents_near_km of New Zealand or Australia
@@ -617,7 +621,7 @@ CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", 
            "map_style_default": ("light", "deep", "signal"),
            "map_ties_kind": ("fighting", "allies", "rivals", "buys", "sells", "bases", "missiles"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
-           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "roads_world": ("major", "all"),
+           "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "lidar_map_year": ("newest",) + tuple(str(y) for y in range(2027, 2004, -1)), "roads_world": ("major", "all"),
            "map_worldview": ("default", "arg", "bdg", "bra", "chn", "deu", "egy", "esp", "fra", "gbr", "grc", "idn", "ind", "iso", "isr", "ita", "jpn",
                              "kor", "mar", "nep", "nld", "pak", "pol", "prt", "pse", "rus", "sau", "swe", "tur", "twn", "ukr", "usa", "vnm"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),

@@ -170,6 +170,12 @@ async def lifespan(_app: FastAPI):
         maxar.start(local.load_settings)
     except Exception:  # noqa: BLE001 - Then and now says what is wrong
         pass
+    try:  # laser surveys of New Zealand: LINZ's list read monthly, ready-made city places worked out (Settings > Satellite)
+        from worldmodel_api import lidar
+
+        lidar.start(local.load_settings)
+    except Exception:  # noqa: BLE001 - the Laser surveys tab says what is wrong
+        pass
     try:  # big events: new quakes, cyclones, floods... gathered and checked on a slowing timetable (Settings > Big events)
         from worldmodel_api import bigevents
 
