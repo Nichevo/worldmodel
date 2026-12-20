@@ -3,7 +3,7 @@ cone and wind areas; a green storm found for a news item by its name; the track 
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from worldmodel_api import bigevents, disasters
 
@@ -104,3 +104,51 @@ def test_gdacs_storm_asks_geometry(tmp_path, monkeypatch):
     assert got["track"]["features"] and got["fetched"]
     assert datetime.now(UTC)  # kept answer is read back without asking again
     assert disasters.gdacs_storm(1001356, 11, lambda u, p: (_ for _ in ()).throw(AssertionError("asked again")))["name"]
+
+
+def test_headline_places():
+    assert bigevents.headline_places("Crews to monitor site of extinguished Swannanoa wildfire") == ["Swannanoa"]
+    assert bigevents.headline_places("Eyrewell Forest fire now contained") == ["Eyrewell Forest"]
+    assert "Cook Islands" not in bigevents.headline_places("Tropical Cyclone Yani enters Cook Islands waters")
+    assert bigevents.headline_places("'Bad day': Fire crews battle large forest fire as high temperatures loom") == []
+
+
+def test_news_only_fire_is_placed_from_its_headline(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    monkeypatch.setattr(disasters, "gdacs_recent", lambda *a, **k: {"rows": []})
+    monkeypatch.setattr(bigevents, "country_of", lambda lon, lat: "NZL" if lon > 160 else "USA")
+    monkeypatch.setattr(bigevents, "_country_names", lambda iso3s: {"NZL": "New Zealand"})
+    monkeypatch.setattr(bigevents, "search_news", lambda *a, **k: [])
+    monkeypatch.setattr(bigevents, "match_news", lambda ev: [])
+    monkeypatch.setattr(bigevents, "_ems_near", lambda ev: [])
+    asked = []
+
+    class R:
+        status_code = 200
+
+        def __init__(self, body):
+            self.body = body
+
+        def json(self):
+            return self.body
+
+    def get(url, params=None, headers=None):
+        if url == bigevents.NOMINATIM:
+            asked.append(params["q"])
+            # a namesake in the United States first, then the Canterbury one
+            return R([{"lon": "-82.4", "lat": "35.6", "display_name": "Swannanoa, North Carolina"},
+                      {"lon": "172.4", "lat": "-43.37", "display_name": "Swannanoa, Waimakariri District, Canterbury, New Zealand", "addresstype": "village"}])
+        return R({"features": []})
+    now = datetime(2026, 12, 15, 5, 0, tzinfo=UTC)
+    item = {"headline": "Crews to monitor site of extinguished Swannanoa wildfire", "date": "2026-12-12", "entities": ["NZL"]}
+    ev = bigevents.from_news("gone:fire", get=get, now=now, given=item)
+    assert ev["kind"] == "WF" and ev["lon"] is None
+    got = bigevents.check(ev["id"], get=get, now=now, with_pictures=False)
+    assert asked == ["Swannanoa, New Zealand"]
+    assert got["status"] == "open" and (got["lon"], got["lat"]) == (172.4, -43.37)
+    assert got["guessed"]["name"] == "Swannanoa" and got["time"]
+    assert any("as the headline names it" in n for n in got["now"]["notes"])
+    # later checks still look for the official record, and do not search the place again
+    got = bigevents.check(ev["id"], get=get, now=now + timedelta(hours=6), with_pictures=False)
+    assert asked == ["Swannanoa, New Zealand"] and got["guessed"]
+    # switched off: no search

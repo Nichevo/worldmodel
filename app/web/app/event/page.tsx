@@ -131,6 +131,8 @@ function EventScreen() {
               {ev.lon != null && ev.lat != null ? <EventMapWithWeather ev={ev} snap={now} />
                 : <p className="small muted">No place yet.{ev.kind === "TC" ? " The storm's path shows once GDACS's record of it is matched (each check looks again)." : ""}</p>}
               {now.storm && <StormKey storm={now.storm} />}
+              {ev.guessed && <p className="caption warn-text" style={{ margin: "4px 0 0" }}>Placed at {ev.guessed.name}, the place the headline names
+                ({ev.guessed.found}, found by OpenStreetMap). This is not an official point; the official record replaces it if one turns up.</p>}
               <p className="caption">{off.shaking ? "USGS ShakeMap lines of equal shaking (colours by level); " : ""}{off.aftershocks?.length ? `${off.aftershocks.length} ${off.aftershocks.length === 1 ? "aftershock" : "aftershocks"} of magnitude 4+ as circles; ` : ""}the star is the {ev.kind === "EQ" ? "epicentre" : "event's point"}.</p>
               {off.shaking && <ShakeKey />}
             </div>
