@@ -59,12 +59,68 @@ def _pattern(ws: list[str]) -> re.Pattern | None:
     return re.compile(r"\b(" + "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in alts) + r")\b", re.I)
 
 
-def matched(text: str, ws: list[str]) -> list[str]:
-    """The watch words found in a piece of text, each once, in the order of the list."""
+# Watch words that news also uses in a figurative or sporting sense ("a recruitment coup", "pitch invasion",
+# "flood of signings", "character assassination"). An occurrence inside one of these phrases never counts, and in
+# a sport story these words count only when the text also reads as real unrest (troops, army, government...).
+FIGURATIVE = re.compile(
+    r"\b(?:(?:recruitment|recruiting|signing|transfer|major|massive|big|huge|real|stunning|coaching|marketing|pr|"
+    r"publicity|public relations|diplomatic|commercial|ratings|box[- ]office|fashion|design|style|retail|tactical|"
+    r"selection|scouting|boardroom|branding|media)\s+coup|coup\s+(?:de\s+(?:gr[aâ]ce|th[eé][aâ]tre|de\s+foudre|"
+    r"de\s+ma[iî]tre|d'?oeil)|for\s+(?:the\s+)?(?:club|team|side|franchise|network|label|brand))|"
+    r"pitch\s+invasion|field\s+invasion|court\s+invasion|stage\s+invasion|home\s+invasion|"
+    r"character\s+assassination|(?:try|goal|run|trophy|title|medal|win|points?|rain|news)\s+famine|"
+    r"(?:flood|tsunami|riot|eruption|outbreak|massacre|blockade)\s+of\s+(?:colou?rs?|emotions?|support|"
+    r"signings?|offers|goals|tries|runs|praise|tributes|messages|applications|complaints|orders|interest|"
+    r"injuries|wickets|laughter|anger|joy|cheers|boos|criticism|fans)|by\s+default|default\s+(?:setting|option|"
+    r"choice|mode|browser|app)|hostage\s+to\s+fortune|held\s+hostage\s+by\s+(?:the\s+)?(?:weather|injur\w*|form)|"
+    r"(?:coach|captain|manager|chairman|ceo|chief executive|host|presenter|editor)\s+resigns)\b",
+    re.I)
+# Words that sport (and other light) stories borrow: these need a sign of real unrest to count there.
+SPORT_PRONE = {"coup", "invasion", "massacre", "blockade", "hostage", "uprising", "riot", "riots", "resigns",
+               "default", "sanctions", "assassination", "assassinated", "famine", "outbreak", "protest", "protests",
+               "airstrike", "air strike", "ceasefire", "martial law", "state of emergency"}
+SPORT_CUES = re.compile(
+    r"\b(?:nrl|afl|nfl|nba|mlb|nhl|epl|a-league|super rugby|rugby|league|football|soccer|cricket|netball|tennis|golf|"
+    r"basketball|baseball|hockey|surfing|cycling|athletics|olympics?|world cup|premiership|grand final|"
+    r"season|club|clubs|squad|coach|captain|striker|winger|halfback|five-eighth|centre|prop|fullback|batter|bowler|"
+    r"wicket|innings|test match|fixture|derby|playoffs?|semi-final|quarter-final|match|matches|game|tournament|"
+    r"championship|title|medal|signing|signs|re-sign|re-signs|re-signed|contract|transfer|recruitment|"
+    r"premiers?|referee|umpire|try|tries|goal|goals|scored|teammates?|fans)\b", re.I)
+REAL_UNREST = re.compile(
+    r"\b(?:troops|soldiers|military|army|junta|general|generals|president|prime minister|government|parliament|"
+    r"rebels?|militia|gunmen|police|curfew|tanks|killed|dead|deaths|casualties|state television|martial)\b", re.I)
+
+
+def looks_like_sport(text: str, topic: str = "", url: str | None = None) -> bool:
+    """A sport story: topic says so, the link sits under /sport, or the text has three or more sport words."""
+    if "sport" in (topic or "").lower():
+        return True
+    if url and re.search(r"/sports?(?:/|-|$)|//sports?\.", url, re.I):
+        return True
+    return len({m.group(0).lower() for m in SPORT_CUES.finditer(text or "")}) >= 3
+
+
+def matched(text: str, ws: list[str], *, topic: str = "", url: str | None = None) -> list[str]:
+    """The watch words found in a piece of text, each once, in the order of the list.
+    Figurative uses ("recruitment coup", "pitch invasion") never count; in a sport story the words in
+    SPORT_PRONE count only when the text also names real unrest (troops, army, government...)."""
     p = _pattern(ws)
     if not p:
         return []
-    found = {" ".join(m.group(1).lower().split()) for m in p.finditer(text or "")}
+    text = text or ""
+    skip = [(m.start(), m.end()) for m in FIGURATIVE.finditer(text)]
+    sporty = None
+    found: set[str] = set()
+    for m in p.finditer(text):
+        if any(a <= m.start() < b for a, b in skip):
+            continue
+        w = " ".join(m.group(1).lower().split())
+        if w in SPORT_PRONE:
+            if sporty is None:
+                sporty = looks_like_sport(text, topic, url) and not REAL_UNREST.search(text)
+            if sporty:
+                continue
+        found.add(w)
     return [w for w in ws if w in found]
 
 
@@ -103,7 +159,7 @@ def watch_hits(items: list[dict], ws: list[str], since: str, *, until: str | Non
         if not day or day < since[:10] or (until and day > until[:10]):
             continue
         text = f"{it.get('headline', '')} {it.get('detail', '')}"
-        hit = matched(text, ws)
+        hit = matched(text, ws, topic=it.get("topic") or "", url=it.get("url"))
         ents = it.get("entities") or []
         if not hit or not ents:
             continue
