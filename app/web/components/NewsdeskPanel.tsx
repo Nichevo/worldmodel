@@ -11,7 +11,7 @@ import AskButton from "@/components/AskButton";
 import type { NewsdeskMap, NewsdeskMapStory } from "@/lib/api";
 import { whenText } from "@/lib/bigevents";
 import { useEntityNames } from "@/lib/flags";
-import { storyTheme, themeColor, themeLabel } from "@/lib/newsdeskMap";
+import { ND_THEMES, storyTheme, themeColor, themeLabel } from "@/lib/newsdeskMap";
 
 const SIDES: [string, string, string][] = [["left", "Left", "--series-1"], ["centre", "Centre", "--muted"], ["right", "Right", "--div-neg-3"]];
 
@@ -47,7 +47,33 @@ export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap
   }, [first, country, data, byId]);
   const [idx, setIdx] = useState(0);
   useEffect(() => setIdx(0), [id]);
-  const go = (d: number) => setIdx((i) => (i + d + list.length) % Math.max(1, list.length));
+  // Filters for the list beside the story: words, theme, and order (as listed, newest, most outlets).
+  const [q, setQ] = useState("");
+  const [themeF, setThemeF] = useState("");
+  const [sort, setSort] = useState<"listed" | "new" | "outlets">("listed");
+  const themes = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const x of list) { const t = storyTheme(x) ?? "other"; n.set(t, (n.get(t) ?? 0) + 1); }
+    return ND_THEMES.filter((t) => n.has(t.id)).map((t) => [t.id, n.get(t.id)!] as [string, number]);
+  }, [list]);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const out = list.map((_, i) => i).filter((i) => {
+      const x = list[i];
+      if (themeF && (storyTheme(x) ?? "other") !== themeF) return false;
+      const text = `${x.title} ${(x.events ?? []).map((e) => `${e.what} ${e.place ?? ""}`).join(" ")}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+    if (sort === "new") out.sort((a, b) => (list[b].last_seen ?? "").localeCompare(list[a].last_seen ?? ""));
+    if (sort === "outlets") out.sort((a, b) => (list[b].outlets ?? 0) - (list[a].outlets ?? 0));
+    return out;
+  }, [list, q, themeF, sort]);
+  const filtered = q !== "" || themeF !== "";
+  const pos = shown.indexOf(Math.min(idx, list.length - 1));
+  const go = (d: number) => {
+    if (!shown.length) return;
+    setIdx(pos < 0 ? shown[d > 0 ? 0 : shown.length - 1] : shown[(pos + d + shown.length) % shown.length]);
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -85,9 +111,9 @@ export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap
             {st.market_moving && <span className="news-chip" title="Newsdesk found market words or listed companies in this story">markets</span>}
           </div>
           <div className="news-nav">
-            <span className="small muted">{idx + 1} of {list.length}</span>
-            <button onClick={() => go(-1)} disabled={list.length < 2} aria-label="Previous story" title="Previous (←)">‹</button>
-            <button onClick={() => go(1)} disabled={list.length < 2} aria-label="Next story" title="Next (→)">›</button>
+            <span className="small muted">{pos < 0 ? "Hidden by filters" : `${pos + 1} of ${shown.length}${filtered ? " shown" : ""}`}</span>
+            <button onClick={() => go(-1)} disabled={shown.length < (pos < 0 ? 1 : 2)} aria-label="Previous story" title="Previous (←)">‹</button>
+            <button onClick={() => go(1)} disabled={shown.length < (pos < 0 ? 1 : 2)} aria-label="Next story" title="Next (→)">›</button>
             <button className="close-x" onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
           </div>
         </div>
@@ -134,8 +160,33 @@ export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap
       <aside className="news-more">
         <h3>More about {cname}</h3>
         <p className="small muted" style={{ margin: "0 0 6px" }}>Newsdesk, last three days</p>
+        {list.length > 3 && (
+          <div className="news-filters" role="search">
+            <input type="search" value={q} placeholder="Filter by words…" aria-label="Filter by words" onChange={(e) => setQ(e.target.value)} />
+            {themes.length > 1 && (
+              <select value={themeF} onChange={(e) => setThemeF(e.target.value)} aria-label="Theme">
+                <option value="">All themes</option>
+                {themes.map(([t, n]) => <option key={t} value={t}>{themeLabel(t)} ({n})</option>)}
+              </select>
+            )}
+            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Order">
+              <option value="listed">This story first</option>
+              <option value="new">Newest first</option>
+              <option value="outlets">Most outlets first</option>
+            </select>
+            {filtered && (
+              <span className="news-filter-note small muted">
+                {shown.length} of {list.length} shown
+                <button onClick={() => { setQ(""); setThemeF(""); }}>Clear</button>
+              </span>
+            )}
+          </div>
+        )}
+        <div className="news-more-list">
+        {filtered && !shown.length && <p className="small muted">Nothing matches these filters.</p>}
         <ol>
-          {list.map((x, i) => {
+          {shown.map((i) => {
+            const x = list[i];
             const t = storyTheme(x) ?? "other";
             const w = whenText(x.last_seen);
             return (
@@ -151,6 +202,7 @@ export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap
             );
           })}
         </ol>
+        </div>
       </aside>
     </div>
   );

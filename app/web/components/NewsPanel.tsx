@@ -30,6 +30,44 @@ function previewOf(url: string): Promise<NewsPreview> {
 
 const same = (a: NewsArticle, b: NewsArticle) => (!!a.url && a.url === b.url) || a.headline === b.headline;
 
+const stamp = (a: NewsArticle) => {
+  const t = a.time ? Date.parse(a.time) : NaN;
+  return Number.isNaN(t) ? Date.parse(`${a.date}T12:00:00Z`) : t;
+};
+const DAY = 86_400_000;
+
+export type NewsFilter = { q: string; outlet: string; kind: string; within: string; sort: "found" | "new" | "old" };
+export const NO_FILTER: NewsFilter = { q: "", outlet: "", kind: "", within: "", sort: "found" };
+
+// Which items of the list show beside the article, in what order (positions in the list).
+export function filterArticles(list: NewsArticle[], f: NewsFilter): number[] {
+  const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const latest = Math.max(...list.map(stamp).filter((t) => !Number.isNaN(t)));
+  const out: number[] = [];
+  list.forEach((x, i) => {
+    if (f.outlet && (x.outlet ?? "") !== f.outlet) return;
+    if (f.kind && (x.source ?? "") !== f.kind) return;
+    if (f.within && Number.isFinite(latest) && !(stamp(x) >= latest - Number(f.within) * DAY)) return;
+    if (words.length) {
+      const text = `${x.headline} ${x.detail ?? ""} ${x.outlet ?? ""}`.toLowerCase();
+      if (!words.every((w) => text.includes(w))) return;
+    }
+    out.push(i);
+  });
+  if (f.sort !== "found") {
+    const dir = f.sort === "new" ? -1 : 1;
+    out.sort((a, b) => dir * ((stamp(list[a]) || 0) - (stamp(list[b]) || 0)));
+  }
+  return out;
+}
+
+// Choices for a drop-down: each value found in the list with its count, most common first.
+function counted(vals: (string | null | undefined)[]): [string, number][] {
+  const m = new Map<string, number>();
+  for (const v of vals) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
 // The article behind a map mark, then the other reports merged into it, then the rest of the country's news.
 export function articlesFor(hit: WatchHit, more: NewsArticle[]): NewsArticle[] {
   const first: NewsArticle = {
@@ -69,6 +107,7 @@ export default function NewsPanel({ hit, start, end, onClose }: {
   const [idx, setIdx] = useState(0);
   const [pv, setPv] = useState<Record<string, NewsPreview>>({});
   const [badImg, setBadImg] = useState<Record<string, true>>({});
+  const [f, setF] = useState<NewsFilter>(NO_FILTER);
 
   useEffect(() => {
     let live = true;
@@ -92,7 +131,17 @@ export default function NewsPanel({ hit, start, end, onClose }: {
     return () => { live = false; };
   }, [a.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = (d: number) => setIdx((i) => (i + d + list.length) % list.length);
+  const shown = useMemo(() => filterArticles(list, f), [list, f]);
+  const outlets = useMemo(() => counted(list.map((x) => x.outlet)), [list]);
+  const kinds = useMemo(() => counted(list.map((x) => x.source)), [list]);
+  const filtered = f.q !== "" || f.outlet !== "" || f.kind !== "" || f.within !== "";
+  const pos = shown.indexOf(Math.min(idx, list.length - 1));
+  // The arrows step through the list as filtered and sorted; from an article the filters hide, they go to the first or last shown.
+  const go = (d: number) => {
+    if (!shown.length) return;
+    setIdx(pos < 0 ? shown[d > 0 ? 0 : shown.length - 1] : shown[(pos + d + shown.length) % shown.length]);
+  };
+  const setFilter = (part: Partial<NewsFilter>) => setF((o) => ({ ...o, ...part }));
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -142,9 +191,10 @@ export default function NewsPanel({ hit, start, end, onClose }: {
               {hit.confirmed ? `Confirmed: ${hit.confirmed_by ?? "a dataset has it"}` : "Not yet confirmed"}</span>}
           </div>
           <div className="news-nav">
-            <span className="small muted">{idx + 1} of {list.length}{more === null ? "…" : ""}</span>
-            <button onClick={() => go(-1)} disabled={list.length < 2} aria-label="Previous article" title="Previous (←)">‹</button>
-            <button onClick={() => go(1)} disabled={list.length < 2} aria-label="Next article" title="Next (→)">›</button>
+            <span className="small muted" title={filtered ? `${list.length} in all before filtering` : undefined}>
+              {pos < 0 ? "Hidden by filters" : `${pos + 1} of ${shown.length}${filtered ? " shown" : ""}`}{more === null ? "…" : ""}</span>
+            <button onClick={() => go(-1)} disabled={shown.length < (pos < 0 ? 1 : 2)} aria-label="Previous article" title="Previous (←)">‹</button>
+            <button onClick={() => go(1)} disabled={shown.length < (pos < 0 ? 1 : 2)} aria-label="Next article" title="Next (→)">›</button>
             <button className="close-x" onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
           </div>
         </div>
@@ -196,8 +246,48 @@ export default function NewsPanel({ hit, start, end, onClose }: {
         <h3>More about {country}</h3>
         <p className="small muted" style={{ margin: "0 0 6px" }}>{start} to {end}</p>
         {moreError && <p className="error small">{moreError}</p>}
+        {list.length > 3 && (
+          <div className="news-filters" role="search">
+            <input type="search" value={f.q} placeholder="Filter by words…" aria-label="Filter by words"
+              onChange={(e) => setFilter({ q: e.target.value })} />
+            {outlets.length > 1 && (
+              <select value={f.outlet} onChange={(e) => setFilter({ outlet: e.target.value })} aria-label="Outlet">
+                <option value="">All outlets</option>
+                {outlets.map(([o, n]) => <option key={o} value={o}>{o} ({n})</option>)}
+              </select>
+            )}
+            {kinds.length > 1 && (
+              <select value={f.kind} onChange={(e) => setFilter({ kind: e.target.value })} aria-label="Found by">
+                <option value="">All ways found</option>
+                {kinds.map(([k, n]) => <option key={k} value={k}>{SOURCE_KIND[k] ?? k} ({n})</option>)}
+              </select>
+            )}
+            <select value={f.within} onChange={(e) => setFilter({ within: e.target.value })} aria-label="How recent"
+              title="Counted back from the newest item in the list">
+              <option value="">Whole window</option>
+              <option value="1">Newest day</option>
+              <option value="3">Newest 3 days</option>
+              <option value="7">Newest week</option>
+              <option value="30">Newest month</option>
+            </select>
+            <select value={f.sort} onChange={(e) => setFilter({ sort: e.target.value as NewsFilter["sort"] })} aria-label="Order">
+              <option value="found">This item first</option>
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+            </select>
+            {filtered && (
+              <span className="news-filter-note small muted">
+                {shown.length} of {list.length} shown
+                <button onClick={() => setF((o) => ({ ...NO_FILTER, sort: o.sort }))}>Clear</button>
+              </span>
+            )}
+          </div>
+        )}
+        <div className="news-more-list">
+        {filtered && !shown.length && <p className="small muted">Nothing matches these filters.</p>}
         <ol>
-          {list.map((x, i) => {
+          {shown.map((i) => {
+            const x = list[i];
             const im = picOf(x);
             const w = when(x);
             return (
@@ -214,6 +304,7 @@ export default function NewsPanel({ hit, start, end, onClose }: {
             );
           })}
         </ol>
+        </div>
       </aside>
     </div>
   );

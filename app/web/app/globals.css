@@ -1855,12 +1855,13 @@ table.skill-models { margin: 0; }
 /* The map's news panel: a news item opened large, with the country's other news beside it */
 .news-panel {
   position: fixed; z-index: 60; left: 50%; top: 72px; transform: translateX(-50%);
-  width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 96px);
-  display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0;
+  width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 96px); min-height: min(560px, calc(100vh - 96px));
+  /* A one-line flex row (not a grid) so both columns are held to the panel's height and scroll on their own. */
+  display: flex; align-items: stretch;
   background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.28); overflow: hidden; cursor: default;
 }
-.news-main { padding: 14px 18px; overflow-y: auto; min-width: 0; }
+.news-main { flex: 1 1 auto; padding: 14px 18px; overflow-y: auto; min-width: 0; min-height: 0; }
 .news-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .news-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .news-chip {
@@ -1888,7 +1889,17 @@ a.news-chip { color: var(--accent); }
 .news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.8rem; color: var(--muted); }
 .news-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .news-open { background: var(--accent); color: #fff; border-radius: 6px; padding: 4px 12px; font-size: 0.85rem; text-decoration: none; }
-.news-more { border-left: 1px solid var(--border); background: var(--surface-2); padding: 14px 12px; overflow-y: auto; min-height: 0; }
+.news-more {
+  flex: 0 0 310px; display: flex; flex-direction: column; min-height: 0;
+  border-left: 1px solid var(--border); background: var(--surface-2); padding: 14px 12px 0;
+}
+.news-more-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.news-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.news-filters input, .news-filters select { font-size: 0.78rem; padding: 2px 4px; min-width: 0; }
+.news-filters input { flex: 1 1 100%; }
+.news-filters select { flex: 1 1 45%; }
+.news-filters .news-filter-note { flex: 1 1 100%; display: flex; justify-content: space-between; gap: 6px; }
+.news-filters .news-filter-note button { font-size: 0.75rem; padding: 0 6px; }
 .news-more h3 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
 .news-more ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .news-more li button {
@@ -1904,9 +1915,10 @@ a.news-chip { color: var(--accent); }
 .news-more-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .news-more-head { font-size: 0.82rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 760px) {
-  .news-panel { grid-template-columns: 1fr; top: 56px; overflow-y: auto; }
+  .news-panel { flex-direction: column; top: 56px; overflow-y: auto; min-height: 0; }
   .news-main { overflow: visible; }
-  .news-more { border-left: 0; border-top: 1px solid var(--border); overflow: visible; }
+  .news-more { flex: none; border-left: 0; border-top: 1px solid var(--border); }
+  .news-more-list { overflow: visible; }
   .news-body { grid-template-columns: 1fr; }
 }
 

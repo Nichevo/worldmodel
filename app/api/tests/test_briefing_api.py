@@ -24,6 +24,21 @@ def test_matched_words_whole_words_and_phrases():
     assert briefing.matched("Protests spread", WORDS) == ["protests"]
 
 
+def test_matched_skips_figurative_and_sport_uses():
+    ws = ["coup", "invasion", "resigns", "protest", "earthquake"]
+    rugby = ("Best heads to Eels and Turbo brothers re-sign with Manly. Parramatta has pulled off a major recruitment "
+             "coup with New South Wales centre Bradman Best to join the club from Newcastle in 2028.")
+    assert briefing.matched(rugby, ws) == []
+    assert briefing.matched("Pitch invasion mars derby", ws) == []
+    assert briefing.matched("Coach resigns after the season", ws) == []
+    assert briefing.matched("Fans protest club owner after league match", ws) == []
+    # a coup in a sport story with no unrest words is skipped; the same word with troops still counts
+    assert briefing.matched("Club stages boardroom coup", ws, topic="Sport") == []
+    assert briefing.matched("Army coup: soldiers seize state television", ws) == ["coup"]
+    assert briefing.matched("Prime minister resigns", ws) == ["resigns"]
+    assert briefing.matched("Earthquake stops test match", ws, url="https://x.com/sport/1") == ["earthquake"]
+
+
 def test_watch_hits_merge_outlets_place_and_confirm():
     items = [
         _news("a", "2026-11-05", "Coup in Niamey as soldiers seize power", ["NER"], "BBC World", 0.5),
