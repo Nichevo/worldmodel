@@ -168,7 +168,7 @@ def settings_of(s: dict | None = None) -> dict:
             "pager": str(s.get("bigevents_pager", "yellow")), "gdacs": str(s.get("bigevents_gdacs", "orange")),
             "geonet_min": float(s.get("bigevents_geonet_min", 5.0)), "backfill_days": int(s.get("bigevents_backfill_days", 14)),
             "keep_days": int(s.get("bigevents_keep_days", CLOSE_DAYS)), "pictures": bool(s.get("bigevents_pictures", True)),
-            "news_search": bool(s.get("bigevents_news_search", True))}
+            "news_search": bool(s.get("bigevents_news_search", True)), "guess_place": bool(s.get("bigevents_guess_place", True))}
 
 
 # ============================================================================= where: countries
@@ -834,6 +834,84 @@ def from_news(key: str, get: Get | None = None, now: datetime | None = None, giv
 
 GDACS_KINDS = ("TC", "FL", "VO", "WF", "DR")
 
+# ---------------------------------------------------------------------------- a place from the headline
+# Words that start with a capital in headlines but are not places.
+NOT_PLACES = {w.lower() for w in """
+A An The And Or Of In On At To For From By With As After Before Over Under Near Into About Up Down Out Off New Old More Most Many Some
+Fire Fires Wildfire Wildfires Bushfire Bushfires Blaze Forest-fire Scrub Scrubfire Cyclone Cyclones Tropical Storm Storms Typhoon Hurricane Flood Floods Flooding
+Quake Quakes Earthquake Earthquakes Eruption Volcano Tsunami Drought Landslide Heatwave Heat Rain Snow Wind Winds Evacuation Evacuations Emergency
+Crews Crew Firefighters Fenz Police Residents People Locals Officials Council Government Minister Ministers Mayor Army Defence Civil Rescue Search
+Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December
+RNZ BBC AP Reuters News Update Live Watch Breaking Photos Video Pray Bad Day Report Reports Warning Warnings Alert Alerts Red Orange Yellow Green
+North South East West Northern Southern Eastern Western Central Upper Lower Island Islands Region Regional District City Town
+""".split()}
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+
+
+def headline_places(headline: str) -> list[str]:
+    """Names in a headline that may be places: runs of capitalised words, the ones inside the headline before
+    the first word (which is capitalised anyway), longest first within each."""
+    words = re.findall(r"[A-Za-z\u00C0-\u024F\u0100-\u017F'\u2019.-]+", headline or "")
+    runs: list[tuple[int, str]] = []
+    cur: list[str] = []
+    start = 0
+    for i, w in enumerate(words + ["x"]):
+        w2 = w.strip("'\u2019.-")
+        cap = bool(w2) and w2[0].isupper() and w2.lower() not in NOT_PLACES and not w2.isupper()
+        if cap:
+            if not cur:
+                start = i
+            cur.append(w2)
+        elif cur:
+            runs.append((start, " ".join(cur)))
+            cur = []
+    out = [r for i, r in runs if i > 0] + [r for i, r in runs if i == 0]
+    seen, uniq = set(), []
+    for r in out:
+        if r.lower() not in seen and len(r) >= 3:
+            seen.add(r.lower())
+            uniq.append(r)
+    return uniq[:4]
+
+
+def guess_place(headlines: list[str], countries: list[str], get: Get | None = None, names: dict[str, str] | None = None) -> dict | None:
+    """A point for an event that only the news has named: the first headline place OpenStreetMap finds inside
+    the event's country. Only the place words are sent, at most one search a second."""
+    get = get or _http_get
+    names = names or {}
+    country_names = {v.lower() for v in names.values() if v}
+    tried: set[str] = set()
+    for h in headlines:
+        for q in headline_places(h):
+            if q.lower() in tried or q.lower() in country_names:
+                continue
+            tried.add(q.lower())
+            if len(tried) > 5:
+                return None
+            try:
+                from worldmodel_api import thennow
+
+                with thennow._osm_lock:  # Nominatim asks for at most one search a second
+                    wait = 1.0 - (time.monotonic() - thennow._osm_last[0])
+                    if wait > 0:
+                        time.sleep(wait)
+                    thennow._osm_last[0] = time.monotonic()
+                    hits = _json(get, NOMINATIM, {"q": f"{q}, {names[countries[0]]}" if countries and names.get(countries[0]) else q,
+                                                  "format": "jsonv2", "limit": 5}) or []
+            except Exception as exc:  # noqa: BLE001 - no place this time; the next check tries again
+                log.info("bigevents: place search %s: %s", q, exc)
+                return None
+            for hit in hits:
+                try:
+                    lon, lat = float(hit["lon"]), float(hit["lat"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if countries and country_of(lon, lat) not in countries:
+                    continue
+                return {"lon": round(lon, 5), "lat": round(lat, 5), "name": q, "found": (hit.get("display_name") or q)[:160],
+                        "type": hit.get("addresstype") or hit.get("type"), "headline": h}
+    return None
+
 
 def _storm_word(name: str | None) -> str | None:
     """A GDACS event's own name ('YANI' of 'YANI-26'), when it is a real name and not a number."""
@@ -862,6 +940,28 @@ def _gdacs_hits(rows: list[dict], kind: str, countries: list[str], d0, headline:
         elif g.get("country") in countries and (close or lasting):
             out.append(g)
     return out
+
+
+def _country_names(iso3s: list[str]) -> dict[str, str]:
+    """Short names of countries, to add to a place search ("Swannanoa, New Zealand")."""
+    if not iso3s:
+        return {}
+    try:
+        from worldmodel_api.core import rows
+
+        qs = ",".join("?" * len(iso3s))
+        return {r["id"]: r["n"] for r in rows(f"SELECT entity_id AS id, short_name AS n FROM entities WHERE entity_id IN ({qs})", iso3s) if r.get("n")}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _news_time(prev: dict, w: dict) -> str | None:
+    """When the news item that opened the event came out."""
+    for n in prev.get("news") or []:
+        if n.get("opened_it") and (n.get("time") or n.get("date")):
+            t = n.get("time") or n.get("date") + "T00:00Z"
+            return _iso(_ts(t.replace("Z", ":00Z") if re.match(r".*T\d\d:\d\dZ$", t) else t))
+    return None
 
 
 def _record_for(kind: str, countries: list[str], day: str, get: Get | None = None, headline: str | None = None) -> dict | None:
@@ -1101,18 +1201,32 @@ def check(eid: str, rows: Rows | None = None, get: Get | None = None, now: datet
     try:
         prev = ev.get("now") or {}
         snap: dict = {"at": _iso(now), "notes": []}
-        # a waiting event looks for its record again
-        if ev.get("lon") is None and ev.get("words"):
+        # a waiting event (or one placed only from its headline) looks for its record again
+        if (ev.get("lon") is None or ev.get("guessed")) and ev.get("words"):
             w = ev["words"]
             c = _record_for(w.get("kind") or ev["kind"], w.get("countries") or [], w.get("day") or ev["opened"][:10], get, w.get("headline"))
             if c:
                 for k, v in (c.get("sources") or {}).items():
                     ev["sources"].setdefault(k, v)
+                ev.pop("guessed", None)
                 ev.update(lon=c["lon"], lat=c["lat"], time=c["time"], size=c.get("size") or {}, page=c.get("page"),
                           place=c.get("name"), name=_title(c), status="open", country=ev.get("country") or c.get("country")
                           or country_of(c["lon"], c["lat"]))
+            elif ev.get("guessed"):
+                snap["notes"].append(f"No official record found yet; the place is {ev['guessed']['name']} as the headline names it "
+                                     "(found by OpenStreetMap), not an official point.")
             else:
-                snap["notes"].append("No official record found yet; the news is all there is for now.")
+                g = None
+                if cfg.get("guess_place", True):
+                    heads = [w.get("headline") or ""] + [n.get("headline") or "" for n in prev.get("news") or [] if n.get("headline") != w.get("headline")]
+                    g = guess_place([h for h in heads if h][:4], w.get("countries") or [], get, _country_names(w.get("countries") or []))
+                if g:
+                    ev.update(lon=g["lon"], lat=g["lat"], guessed=g, status="open",
+                              time=ev.get("time") or _news_time(prev, w) or (w.get("day") and w["day"] + "T00:00:00Z"))
+                    snap["notes"].append(f"No official record found yet; placed at {g['name']} as the headline names it "
+                                         "(found by OpenStreetMap), not an official point.")
+                else:
+                    snap["notes"].append("No official record found yet; the news is all there is for now.")
         src = ev.get("sources") or {}
         off: dict = {}
         if src.get("usgs"):

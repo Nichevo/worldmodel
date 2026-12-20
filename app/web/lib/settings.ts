@@ -263,6 +263,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bigevents_keep_days: 30,
   bigevents_pictures: true,
   bigevents_news_search: true,
+  bigevents_guess_place: true,
   bigevents_notify: false,
   timetables_on: true,
   timetables_hidden: true,

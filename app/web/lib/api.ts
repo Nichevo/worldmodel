@@ -618,6 +618,7 @@ export type Settings = {
   bigevents_keep_days: number; // events are checked for this many days, then closed (kept)
   bigevents_pictures: boolean; // each check looks for satellite pictures before and after
   bigevents_news_search: boolean; // each event searches GDELT and Google News for its own news
+  bigevents_guess_place: boolean; // a news-only event is placed at the town its headline names (OpenStreetMap)
   bigevents_notify: boolean; // browser notice when a new event opens
   timetables_on: boolean; // the refresh task wakes hourly and runs only what is due
   timetables_hidden: boolean; // the hourly task runs without a window

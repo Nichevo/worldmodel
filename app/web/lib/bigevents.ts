@@ -55,7 +55,8 @@ export type EventRow = {
   deaths_likely: Range | null; alert: string | null; news: number; pictures: number;
 };
 export type BigEvent = EventRow & { place: string | null; sources: Record<string, string>; now?: Snapshot; at?: string; working: boolean; folder: string;
-  words?: { kind: string; countries: string[]; day: string; headline: string } };
+  words?: { kind: string; countries: string[]; day: string; headline: string };
+  guessed?: { name: string; found: string; type?: string | null; headline: string } };
 export type FromNews = { key: string; kind: Kind; kind_name: string; headline: string; outlet: string | null; date: string; time?: string | null;
   url?: string | null; countries: string[] };
 export type Overview = { open: EventRow[]; past: EventRow[]; from_news: FromNews[]; working: Record<string, string>; last_look: string | null;
