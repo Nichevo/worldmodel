@@ -891,6 +891,9 @@ export type Settings = {
   news_watch_words: string; // comma-separated words that put a news item on the map
   news_watch_outlets: number; // outlets needed before a reported item shows on the map
   news_previews: boolean; // opening a news item on the map reads its article's page once for a picture and summary
+  newsdesk_on: boolean; // Briefing Top stories and country In the news from Newsdesk, the separate news app
+  newsdesk_url: string; // Newsdesk's address (its summary file is read when it does not answer)
+  newsdesk_folder: string; // blank: a Newsdesk folder beside the worldmodel folder
   world_dataverse_fetch: boolean; // refresh downloads WORLD Policy's files from Harvard Dataverse
   world_dataverse_name: string;
   world_dataverse_email: string;
@@ -1100,6 +1103,13 @@ export type CrisisWatchMonth = {
   months: string[]; month: string | null;
   rows: { entity_id: string; name: string; subkind: string; title: string; detail: string | null; place: string | null; url: string | null; score: number }[];
 };
+// Newsdesk (the separate news app): stories from its summary package.
+export type NewsdeskStory = { id: number; title: string; started_at: string | null; first_seen: string | null; last_seen: string | null;
+  articles: number | null; outlets: number | null; languages: number | null; score: number | null;
+  leaning: { lean?: Record<string, number>; est?: Record<string, number> } | null; themes: string[] | null; countries: string[] | null; entities: string[] | null;
+  market_moving: boolean | null; outlet_names: string[] | null; link: string | null };
+export type NewsdeskStories = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
+  entity?: string; stories: NewsdeskStory[] };
 // Travel advisories from four governments on one 1-4 scale (0: no level given).
 export type AdvisoryRow = { level: number; words: string | null; parts: boolean | null; updated: string | null; url: string | null };
 export type AdvisoryRegister = { id: "nz" | "au" | "gb" | "us"; name: string; short: string; url: string; read: string | null; count: number; error: string | null };
@@ -2409,6 +2419,8 @@ export const api = {
   deleteRatio: (id: string) => send<{ deleted: string }>("DELETE", `/ratios/${id}`),
   voting: (entity: string, compare?: string) => get<Voting>(`/entities/${encodeURIComponent(entity)}/voting`, { compare }),
   crisiswatch: (month?: string) => get<CrisisWatchMonth>("/crisiswatch", { month }),
+  newsdeskTop: (limit = 8) => get<NewsdeskStories>(`/newsdesk/top?limit=${limit}`),
+  newsdeskAbout: (entity: string, limit = 8) => get<NewsdeskStories>(`/newsdesk/about/${encodeURIComponent(entity)}?limit=${limit}`),
   advisories: () => get<AdvisoryWorld>("/advisories"),
   advisory: (entity: string) => get<AdvisoryCountry>(`/advisories/${encodeURIComponent(entity)}`),
   emergencies: (days = 7) => get<{ on: boolean; checks_on: boolean; days: number; codes: Record<string, string>; rows: PlaneEmergency[];

@@ -542,6 +542,9 @@ SETTINGS: dict[str, object] = {
                         "tsunami,eruption,famine,outbreak",  # news naming one of these words is put on the map, hollow until a dataset confirms it
     "news_watch_outlets": 1,         # how many outlets must report it before a watch-word item shows on the map
     "news_previews": True,           # opening a news item on the map reads that article's page once for its picture and summary
+    "newsdesk_on": True,             # Briefing Top stories + country In the news from Newsdesk (the separate news app), when it is installed
+    "newsdesk_url": "http://127.0.0.1:8020",  # Newsdesk's address; its summary file is read when it does not answer
+    "newsdesk_folder": "",           # blank: a Newsdesk folder beside the worldmodel folder
     # WORLD Policy Analysis Center on Harvard Dataverse: its guestbook asks who is downloading
     "world_dataverse_fetch": True,   # refresh downloads WORLD's data files every 90 days once the guestbook is filled in
     "world_dataverse_name": "",      # the guestbook answers, sent with each download (kept on this PC only)
@@ -624,8 +627,9 @@ CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", 
 # Free text settings (addresses and model names), kept to one line.
 TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reliefweb_app", "world_dataverse_name",
          "world_dataverse_email", "world_dataverse_institution", "world_dataverse_position", "world_dataverse_purpose",
-         "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model"}
-URLS = {"ollama_url", "searxng_url"}
+         "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model",
+         "newsdesk_url", "newsdesk_folder"}
+URLS = {"ollama_url", "searxng_url", "newsdesk_url"}
 IDS = {"profile_average", "start_board", "map_ties_entity"}
 IDLISTS = {"projects_first", "history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_blocs"}  # comma-separated ids, order kept
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300

@@ -1569,6 +1569,14 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         save={(v) => save({ news_watch_outlets: v })} />
       <Toggle k="news_previews" label="Read article pages for pictures" hint="Opening a news item on the map reads that one article's page once (and keeps it) for the picture and summary it offers link previews. Off: the news panel shows only what the feeds gave, so items from Wikipedia and some feeds have no picture and a short summary."
         on={s.news_previews} set={(v) => save({ news_previews: v })} />
+      <Toggle k="newsdesk_on" label="Newsdesk stories" hint="Newsdesk is the separate news app (collects many outlets and languages and groups them into stories). On: the Briefing shows its Top stories and each country page its In the news card. Off: neither card shows; nothing else changes."
+        on={s.newsdesk_on} set={(v) => save({ newsdesk_on: v })} />
+      <TextField k="newsdesk_url" label="Newsdesk address" value={s.newsdesk_url} placeholder="http://127.0.0.1:8020"
+        note="Where Newsdesk answers. When it does not, its summary file is read from the folder below."
+        save={(v) => save({ newsdesk_url: v })} />
+      <TextField k="newsdesk_folder" label="Newsdesk folder" value={s.newsdesk_folder} placeholder="blank: a Newsdesk folder beside the worldmodel folder"
+        note="worldmodel also writes its groups (EU, NATO, ASEAN ...) to var\in\names.json there, so Newsdesk can tag stories about them."
+        save={(v) => save({ newsdesk_folder: v })} />
       <p className="caption">News is fetched when the Briefing or Discover &gt; News is opened (Settings &gt; Discover: sources and how often).</p>
     </Sec>
   );
