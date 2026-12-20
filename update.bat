@@ -2,7 +2,9 @@
 rem Bring this copy up to date: the latest code from GitHub, then any new Python
 rem and web packages. Downloaded data in var\ is never touched; if the new code
 rem reads a newer warehouse format, the warehouse is rebuilt from that data (no
-rem download). Run from this folder (PowerShell: .\update.bat), with the app stopped.
+rem download). Run from this folder (PowerShell: .\update.bat). A refresh that is still
+rem running (refresh.bat, the scheduled one or the app's Refresh button) and the app itself
+rem are stopped first, because Windows will not let pip replace a program that is running.
 rem It waits for a key at the end so the messages stay on screen.
 rem git pull may rewrite this file while cmd is still reading it, so run from a
 rem copy in %TEMP% and keep the original untouched while it runs.
@@ -31,6 +33,11 @@ git diff --quiet -- .env.example 2>nul || (
 git checkout -q main || goto :fail
 git pull --ff-only origin main || goto :fail
 git diff --quiet %BEFORE% HEAD -- environment.yml || set ENVCHANGED=1
+call :stoprunning
+rem A failed install leaves folders named ~... in site-packages ("Ignoring invalid distribution
+rem ~~rldmodel-data") and *.deleteme files in Scripts; they are leftovers, so clear them.
+for /d %%d in ("%CONDA_PREFIX%\Lib\site-packages\~*") do rd /s /q "%%d" 2>nul
+del /q "%CONDA_PREFIX%\Scripts\*.deleteme" 2>nul
 echo Installing Python packages...
 python -m pip install -q -e contract -e "data[test]" -e "app/api[test]" -e "client[mcp,test]" || goto :fail
 echo Installing web packages...
@@ -47,6 +54,7 @@ echo.
 echo Up to date:
 git log -1 --format="  %%h %%s (%%cr)"
 if defined ENVCHANGED echo NOTE: environment.yml changed; run setup.bat once before starting.
+if defined STOPPEDREFRESH echo NOTE: a refresh was stopped to let the update in; run refresh.bat to finish it.
 if defined UPGRADEFAILED goto :notbuilt
 echo Start the app with: start.bat
 call :hold
@@ -66,6 +74,36 @@ echo.
 echo Update stopped; see the message above. Nothing in var\ was changed.
 call :hold
 exit /b 1
+
+:stoprunning
+rem Stop a refresh that is still running, and the app (start.bat starts it again). A stopped
+rem refresh leaves the live build as it was; run refresh.bat later to finish it.
+tasklist /fi "imagename eq worldmodel-data.exe" /nh 2>nul | findstr /i "worldmodel-data.exe" >nul
+if not errorlevel 1 (
+  echo Stopping a refresh ^(or other data job^) that is still running...
+  taskkill /im worldmodel-data.exe /t /f >nul 2>nul
+  set "STOPPEDREFRESH=1"
+  set "STOPPED=1"
+)
+tasklist /fi "imagename eq worldmodel-api.exe" /nh 2>nul | findstr /i "worldmodel-api.exe" >nul
+if not errorlevel 1 (
+  echo Stopping the app; start it again with start.bat when the update is done...
+  taskkill /im worldmodel-api.exe /t /f >nul 2>nul
+  set "STOPPED=1"
+)
+call :freeport 3030
+if not defined STOPPED exit /b 0
+rem Give Windows a moment to let go of the program files.
+"%SystemRoot%\System32\timeout.exe" /t 3 /nobreak >nul
+exit /b 0
+
+rem Stop the web app if it is still listening (node only; anything else is left alone).
+:freeport
+for /f "tokens=5" %%i in ('netstat -ano ^| findstr /r /c:":%1  *[^ ]*  *LISTENING"') do (
+  tasklist /fi "pid eq %%i" /nh 2>nul | findstr /i "node.exe" >nul
+  if not errorlevel 1 taskkill /pid %%i /t /f >nul 2>nul
+)
+exit /b 0
 
 :hold
 rem Keep the window open so the messages can be read (setup.bat sets WM_NO_PAUSE when it calls this).
