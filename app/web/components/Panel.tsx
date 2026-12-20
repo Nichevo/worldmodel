@@ -19,6 +19,8 @@ import { useSwipe } from "@/lib/swipe";
 import { DETAIL_LAYERS, detailsHref } from "@/lib/layerDetails";
 import WeatherOverlay from "@/components/WeatherOverlay";
 import NewsPanel from "@/components/NewsPanel";
+import NewsdeskPanel from "@/components/NewsdeskPanel";
+import { NEWSDESK_LETTER } from "@/lib/newsdeskMap";
 import MapTour from "@/components/MapTour";
 import { hasWeather } from "@/lib/weather";
 import type * as maplibregl from "maplibre-gl";
@@ -795,6 +797,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   // A news mark opens the news panel (other marks open their link as before).
   const [newsKey, setNewsKey] = useState<string | null>(null);
   const newsHit = newsKey ? marks.watch.find((h) => h.key === newsKey) ?? null : null;
+  const [ndId, setNdId] = useState<number | null>(null);
   const [shade, setShade] = useState<MixShade>(null);
   useEffect(() => { if (!mixOn) setShade(null); }, [mixOn]);
   const shaded = mixOn && !!shade;
@@ -859,7 +862,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         layerFilter={marks.filters}
         historyYear={marks.historyYear}
         outlines={marks.outlines}
-        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
+        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") || letters.includes(NEWSDESK_LETTER) ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
         lines={routes || marks.lines ? [...(routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? []),
           ...(marks.lines ?? [])] : undefined}
@@ -867,7 +870,12 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         areas={thenOn ? thenAreas : marks.areas}
         raster={mainRasters}
         onPoint={wxOn ? setWxPoint : farmOn ? setFarmPoint : null}
-        onMark={(k) => { if (!marks.watch.some((h) => h.key === k)) return false; setNewsKey(k); }}
+        onMark={(k) => {
+          if (k.startsWith("nd:") && marks.newsdesk) { setNewsKey(null); setNdId(+k.slice(3)); return; }
+          if (!marks.watch.some((h) => h.key === k)) return false;
+          setNdId(null);
+          setNewsKey(k);
+        }}
         cartogram={carto.layer}
         spikes={panel.sp ? { layers: MAP_LAYERS.filter((m) => panel.sp.includes(m.letter) && letters.includes(m.letter) && !!SPIKES[m.id]).map((m) => m.id),
           country: panel.sp.includes(COUNTRY_SPIKE_LETTER) && !!indicator && !shaded } : null}
@@ -890,6 +898,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
       {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
         onNow={onNow} />}
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
+      {ndId != null && marks.newsdesk && <NewsdeskPanel data={marks.newsdesk} id={ndId} onClose={() => setNdId(null)} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
       {!thenOn && panelSettings.map_tour !== false && <MapTour map={mapObj} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}

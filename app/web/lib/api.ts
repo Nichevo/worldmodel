@@ -504,6 +504,8 @@ export type Settings = {
   basemap_limit_gb: number;
   places_fetch: boolean; // refresh fetches metro and rail, universities and companies
   map_hospital_beds: number; // the Hospitals map layer shows hospitals with at least this many beds
+  map_newsdesk_min: number; // the Newsdesk stories map layer shows stories with at least this Newsdesk score (0-100)
+  map_newsdesk_hidden: string; // Newsdesk themes the map layer leaves out, comma separated
   map_quake_min: number; // the Earthquakes map layer shows quakes of at least this magnitude
   map_hospitals_unsized: boolean; // ... and well-known hospitals with no bed count
   map_hospitals_all: boolean; // the Hospitals layer shows every hospital from every list (the two above apply when off)
@@ -1110,6 +1112,12 @@ export type NewsdeskStory = { id: number; title: string; started_at: string | nu
   market_moving: boolean | null; outlet_names: string[] | null; link: string | null };
 export type NewsdeskStories = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
   entity?: string; stories: NewsdeskStory[] };
+// The main map's Newsdesk layer: each story with what happened (up to 3 events) and where it is drawn.
+export type NewsdeskEvent = { what: string | null; place: string | null; day: string | null; kind: string | null; countries: string[] | null; reports: number | null };
+export type NewsdeskMapStory = NewsdeskStory & { events: NewsdeskEvent[];
+  at: { name: string | null; lat: number | null; lon: number | null; how: "town" | "city" | "country"; country: string | null; said: string | null } | null };
+export type NewsdeskMap = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
+  stories: NewsdeskMapStory[]; countries: Record<string, string[]> };
 // Travel advisories from four governments on one 1-4 scale (0: no level given).
 export type AdvisoryRow = { level: number; words: string | null; parts: boolean | null; updated: string | null; url: string | null };
 export type AdvisoryRegister = { id: "nz" | "au" | "gb" | "us"; name: string; short: string; url: string; read: string | null; count: number; error: string | null };
@@ -2420,6 +2428,7 @@ export const api = {
   voting: (entity: string, compare?: string) => get<Voting>(`/entities/${encodeURIComponent(entity)}/voting`, { compare }),
   crisiswatch: (month?: string) => get<CrisisWatchMonth>("/crisiswatch", { month }),
   newsdeskTop: (limit = 8) => get<NewsdeskStories>(`/newsdesk/top?limit=${limit}`),
+  newsdeskMap: () => get<NewsdeskMap>("/newsdesk/map"),
   newsdeskAbout: (entity: string, limit = 8) => get<NewsdeskStories>(`/newsdesk/about/${encodeURIComponent(entity)}?limit=${limit}`),
   advisories: () => get<AdvisoryWorld>("/advisories"),
   advisory: (entity: string) => get<AdvisoryCountry>(`/advisories/${encodeURIComponent(entity)}`),

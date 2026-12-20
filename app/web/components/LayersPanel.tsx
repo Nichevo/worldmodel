@@ -6,10 +6,11 @@ import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
 import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
-import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type Settings } from "@/lib/api";
+import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskMap, type Settings } from "@/lib/api";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER } from "@/lib/farm";
+import { hoursAgo, ND_THEMES, NEWSDESK_LETTER, newsdeskMap, storyTheme, themeColor, themeLabel } from "@/lib/newsdeskMap";
 import FarmPick from "@/components/FarmPick";
 import BlocPick from "@/components/BlocPick";
 import { MAP_STYLES, panelStyle } from "@/lib/mapStyle";
@@ -118,6 +119,8 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     return () => { live = false; clearInterval(t); };
   }, [on("Á")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ev, setEv] = useState<MapEvents | null>(null);
+  const [nd, setNd] = useState<NewsdeskMap | null>(null);
+  const [ndFailed, setNdFailed] = useState<string | null>(null);
   const [centres, setCentres] = useState<Record<string, [number, number]> | null>(null);
   const [counts, setCounts] = useState<LayerCounts>({});
   const pastYear = useMapYear();
@@ -149,6 +152,17 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     countryCentres().then((c) => live && setCentres(c)).catch(() => {});
     return () => { live = false; };
   }, [start, end, on("e"), on("n")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Newsdesk stories: read when the layer is on, again every 5 minutes.
+  useEffect(() => {
+    if (!on(NEWSDESK_LETTER)) return;
+    let live = true;
+    const read = (force = false) => newsdeskMap(force).then((d) => { if (live) { setNd(d); setNdFailed(null); } })
+      .catch((e) => live && setNdFailed(String(e?.message || e)));
+    read();
+    countryCentres().then((c) => live && setCentres(c)).catch(() => {});
+    const t = setInterval(() => read(true), 300_000);
+    return () => { live = false; clearInterval(t); };
+  }, [on(NEWSDESK_LETTER)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Counts in the window for earthquakes and storms, from their layers.
   useEffect(() => {
     let live = true;
@@ -249,6 +263,33 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
             + "<br/><span class=\"muted\">Click for the story, its picture and more news from there</span>" });
       }
     }
+    const ndOn = on(NEWSDESK_LETTER) && !!nd?.ok;
+    const ndHidden = (st.map_newsdesk_hidden ?? "").split(",").filter(Boolean);
+    const ndMin = st.map_newsdesk_min ?? 0;
+    const ndThemes = new Set<string>();
+    let ndShown = 0, ndOnTown = 0;
+    if (ndOn) {
+      for (const s of nd!.stories) {
+        if ((s.score ?? 0) < ndMin) continue;
+        const theme = storyTheme(s, ndHidden);
+        if (!theme) continue;
+        const where = s.at;
+        const p: [number, number] | null = where?.lat != null && where?.lon != null ? [where.lon, where.lat]
+          : where?.country ? at(where.country) : null;
+        if (!p) continue;
+        ndShown += 1;
+        if (where?.how !== "country") ndOnTown += 1;
+        ndThemes.add(theme);
+        const age = hoursAgo(s.last_seen);
+        const what = s.events?.[0]?.what;
+        marks.push({ key: `nd:${s.id}`, lng: p[0], lat: p[1], color: themeColor(theme), hollow: where?.how === "country",
+          r: 4 + Math.min(100, Math.max(0, s.score ?? 0)) / 100 * 8, opacity: age == null ? 0.8 : Math.max(0.35, 1 - age / 96),
+          label: `<b>${esc(s.title)}</b>${what ? `<br/>${esc(what)}` : ""}`
+            + `<br/>${s.outlets ?? 0} outlets · ${s.languages ?? 0} languages · score ${Math.round(s.score ?? 0)}${age != null ? ` · last ${age < 1 ? "under an hour" : `${Math.round(age)} h`} ago` : ""}`
+            + `<br/>${where?.how === "country" ? "No town named: at the country's middle" : `At ${esc(where?.name)}${where?.said && where.said !== where.name ? ` ("${esc(where.said)}")` : ""}`}`
+            + "<br/><span class=\"muted\">Click for what happened, who carries it and more from there</span>" });
+      }
+    }
     const filters: Record<string, unknown[] | null> = {
       earthquakes: ["all", [">=", ["to-string", ["get", "date"]], start], ["<=", ["to-string", ["get", "date"]], `${end}~`],
         [">=", ["coalesce", ["get", "mag"], 0], quakeMin]],
@@ -284,6 +325,10 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       for (const g of groups) legend.push({ label: GROUP_NAME[g] ?? g, color: color(g), shape: "dot" });
     }
     if (on("n") && ev?.watch.length) legend.push({ label: "Reported in the news (hollow until confirmed)", color: color("news"), shape: "ring" });
+    if (ndOn) {
+      for (const t of ND_THEMES) if (ndThemes.has(t.id)) legend.push({ label: `Newsdesk: ${themeLabel(t.id).toLowerCase()}`, color: themeColor(t.id), shape: "dot" });
+      if (ndShown > ndOnTown) legend.push({ label: "Newsdesk: no town named (country's middle)", color: cssVar("--muted") || "#888", shape: "ring" });
+    }
     const all: LayerCounts = { ...counts };
     if (stressW) all.stress_now = `${stressW.countries.filter((r) => r.score >= 7).length} at 7 or more, ${stressW.countries.filter((r) => r.together).length} jumping together`;
     if (adv) {
@@ -292,6 +337,10 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     }
     if (cw?.month) all.crisiswatch = `${cw.rows.filter((r) => r.subkind !== "unchanged").length} changed, ${cw.month}`;
     if (ev) { all.events = `${ev.events.length} in window`; all.news = `${ev.watch.length} in window`; }
+    if (on(NEWSDESK_LETTER)) {
+      all.newsdesk = ndFailed ? `could not be read (${ndFailed})` : !nd ? "reading Newsdesk…" : !nd.ok ? (nd.error ?? "Newsdesk has no summary yet")
+        : `${ndShown} stories, ${ndOnTown} on a town${nd.stories.length > ndShown ? `; ${nd.stories.length - ndShown} hidden by the score or themes below` : ""}`;
+    }
     if (world) {
       all.history_world = `${world.count} states, ${past.events.length} events within ${past.window} years of ${yl(pastYear)}`;
       legend.push({ label: `States and empires in ${yl(pastYear)} (one colour per empire)`, color: cssVar("--series-4"), shape: "dot" });
@@ -394,8 +443,8 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const fades = st.map_layer_opacity ?? {};
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
-      watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null };
-  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin]); // eslint-disable-line react-hooks/exhaustive-deps
+      watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null, newsdesk: ndOn ? nd : null };
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -429,7 +478,7 @@ const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure"
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20",
-  crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", stress_now: () => "#f76707", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
+  newsdesk: () => cssVar("--div-neg-3"), crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", stress_now: () => "#f76707", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
   history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e", cartogram: () => "#b5891b",
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c", sea_floor: () => "#1f5f9e", depth_lines: () => "#4a4a4a",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
@@ -858,6 +907,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {panel.layers.includes("h") && <Fold title="Hospitals: lists and kinds shown"><HospitalPick /></Fold>}
           {panel.layers.includes("q") && <Fold title="Earthquakes: size and lists"><QuakePick selection={selection} names={names} from={from} to={to} /></Fold>}
           {panel.layers.includes("-") && <Fold title="Cameras: kinds shown"><CameraKinds /></Fold>}
+          {panel.layers.includes(NEWSDESK_LETTER) && <Fold title="Newsdesk stories: score and themes"><NewsdeskPick /></Fold>}
 
           <Fold title="Quick sets">
           <div className="lp-section">
@@ -955,6 +1005,25 @@ function HospitalPick() {
   );
 }
 
+// Newsdesk stories: the lowest Newsdesk score shown and the themes shown, on every map (saved in Settings).
+const ND_MINS = [0, 20, 40, 60];
+function NewsdeskPick() {
+  const min = useSettings().map_newsdesk_min ?? 0;
+  return (
+    <div className="lp-section">
+      <div className="lp-label">Newsdesk stories: lowest score shown</div>
+      <div className="seg" role="group" aria-label="Lowest Newsdesk score shown">
+        {ND_MINS.map((m) => <button key={m} className={min === m ? "on" : ""} aria-pressed={min === m}
+          onClick={() => saveSettings({ map_newsdesk_min: m }).catch(() => undefined)}>{m === 0 ? "All" : `${m}+`}</button>)}
+      </div>
+      <p className="caption">Newsdesk's 0-100 score: how many outlets, countries, languages and sides carry a story, how fast it grows and how long it lasts.</p>
+      <div className="lp-label">Themes shown</div>
+      <KindChips setting="map_newsdesk_hidden" groups={ND_THEMES.map((t) => ({ id: t.id, label: t.label, color: themeColor(t.id) }))} />
+      <p className="caption">A story with several themes takes the colour of its first theme shown, and hides only when all its themes are hidden.</p>
+    </div>
+  );
+}
+
 // Earthquakes: the smallest magnitude shown on every map (saved in Settings), and for each selected
 // country its quakes in the time window, biggest or newest first, with the full list on the layer's page.
 const QUAKE_MINS = [3, 4.5, 5, 6, 7];
@@ -1020,7 +1089,7 @@ function hiddenFilter(hidden?: string): unknown[] | null {
 // Coloured chips for a layer's kinds; clicking one hides or shows that kind on the map (kept in settings).
 // One setting can hold several rows of chips (the Cameras layer's kinds and owners): each row
 // changes only its own ids.
-type ChipSetting = "map_ships_hidden" | "map_planes_hidden" | "map_cameras_hidden" | "map_landuse_hidden";
+type ChipSetting = "map_ships_hidden" | "map_planes_hidden" | "map_cameras_hidden" | "map_landuse_hidden" | "map_newsdesk_hidden";
 function KindChips({ groups, setting, caption = true }: { groups: { id: string; label: string; color?: string; title?: string }[]; setting: ChipSetting; caption?: boolean }) {
   const all = (useSettings()[setting] ?? "").split(",").filter(Boolean);
   const mine = new Set(groups.map((g) => g.id));

@@ -89,3 +89,31 @@ def test_names_written_only_when_changed(tmp_path):
     eu = got["entities"][0]
     assert eu["id"] == "group:EUU" and eu["kind"] == "group" and eu["names"]["*"] == ["EU", "EU27"]
     assert newsdesk.write_names(s, groups) == "unchanged"
+
+
+def test_map_stories_placed_on_a_town_its_events_name(tmp_path, monkeypatch):
+    from worldmodel_api.routes import newsdesk as route
+    _fresh(monkeypatch)
+    monkeypatch.setattr(newsdesk.httpx, "get", _no_answer)
+    pkg = json.loads(json.dumps(PKG))
+    pkg["stories"]["1"]["events"] = [{"what": "Drone strike on a power station", "place": "near Kharkiv, Ukraine",
+                                      "day": "2026-12-19", "kind": "attack", "countries": ["UKR"], "reports": 6}]
+    pkg["stories"]["3"] = {"id": 3, "title": "Floods hit Auckland suburbs", "outlets": 3, "score": 40.0, "countries": ["NZL"]}
+    pkg["stories"]["4"] = {"id": 4, "title": "One outlet only", "outlets": 1, "score": 90.0, "countries": ["NZL"]}
+    s = {"newsdesk_url": "", "newsdesk_folder": str(_folder(tmp_path, pkg))}
+    towns = {"UKR": [("Kyiv", "Kyiv", 50.45, 30.52, 2.9e6), ("Kharkiv", "Kharkiv", 49.99, 36.23, 1.4e6)],
+             "NZL": [("Auckland", "Auckland", -36.85, 174.76, 1.6e6)]}
+    monkeypatch.setattr(route, "_towns", lambda cs: {c: towns[c] for c in cs if c in towns})
+    got = newsdesk.map_stories(s, route.locator(list(pkg["stories"].values())))
+    by = {x["id"]: x for x in got["stories"]}
+    assert [x["id"] for x in got["stories"]] == [2, 1, 3]                       # by score; 1-outlet story left out
+    assert by[1]["at"]["how"] == "town" and by[1]["at"]["name"] == "Kharkiv" and by[1]["events"][0]["kind"] == "attack"
+    assert by[3]["at"]["how"] == "city" and by[3]["at"]["name"] == "Auckland"   # a big city named in the headline
+    assert by[2]["at"] == {"name": None, "lat": None, "lon": None, "how": "country", "country": "NZL", "said": None}
+    assert got["countries"]["NZL"] == ["2"]
+
+
+def test_clean_place():
+    from worldmodel_api.routes.newsdesk import _clean_place
+    assert _clean_place("near Gaza City") == ["gaza city"]
+    assert _clean_place("Kharkiv, Ukraine") == ["kharkiv", "ukraine", "kharkiv, ukraine"]
