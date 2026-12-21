@@ -234,8 +234,9 @@ function LogCard({ log }: { log: CollectionLog }) {
         {log.due_now ? `${log.due_now} due, checked two at a time each round. ` : "Nothing due. "}
         <QuietRoundWords r={log.round} what="Check rounds" />
         {log.next ? `Next check ${when(log.next)}. ` : ""}
-        {log.ramp_end && log.started ? `Started ${log.started.slice(0, 10)}; the slow start ends ${log.ramp_end}. ` : "Not started yet: the first 10 come in the first week. "}
-        {log.may_add_now ? `${log.may_add_now} more may be added now (a few each 15 minutes). ` : ""}
+        {log.ramp_end && log.started ? `Started ${log.started.slice(0, 10)}; the slow start ends ${log.ramp_end}. ` : "Not started yet: the first 10 come on the first day, then a few a day. "}
+        {log.may_add_now ? `${log.may_add_now} more may be added now (a few each 15 minutes). `
+          : log.on && !log.paused && log.next_add && log.waiting_to_add ? `Next added ${when(log.next_add)} (a few a day under the slow start). ` : ""}
         {log.waiting_to_add != null ? `${log.waiting_to_add.toLocaleString()} listed projects wait their turn. ` : ""}
         Kept: {gb(log.bytes)}{warn ? <b className="warn-text"> (over your {log.warn_gb} GB warning)</b> : ""}.
         {log.disk_full && <b className="warn-text"> The drive is nearly full: checks wait.</b>}
