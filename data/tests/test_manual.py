@@ -157,7 +157,7 @@ def test_verify_lists_the_pages_with_person_checks():
     assert all(t.source in CONNECTORS for t in ts)
     assert [t.save_as for t in ts if t.key == "crisiswatch"] == ["october-2026.html", "september-2026.html"]
     assert [t.key for t in ts if t.pdf_archive] == ["crisiswatch_pdf"]
-    assert sum(t.download for t in ts) == 4  # the RBNZ tables
+    assert sum(t.download for t in ts) == 5  # the RBNZ tables (B2 monthly and daily close, B20, ...)
     assert verify.CHECK_WORDS.search("<title>Just a moment...</title>") and not verify.CHECK_WORDS.search("<h1>Vetoes</h1>")
 
 
