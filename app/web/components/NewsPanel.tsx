@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import NewsStats, { KIND_LABEL } from "@/components/NewsStats";
 import { api, type NewsArticle, type NewsPreview, type WatchHit } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
 import { useRouter } from "next/navigation";
@@ -36,17 +37,19 @@ const stamp = (a: NewsArticle) => {
 };
 const DAY = 86_400_000;
 
-export type NewsFilter = { q: string; outlet: string; kind: string; within: string; sort: "found" | "new" | "old" };
-export const NO_FILTER: NewsFilter = { q: "", outlet: "", kind: "", within: "", sort: "found" };
+// kind: how the app found it (source); type: kind of news (war and attacks, politics...) from the numbers card.
+export type NewsFilter = { q: string; outlet: string; kind: string; within: string; sort: "found" | "new" | "old"; type?: string };
+export const NO_FILTER: NewsFilter = { q: "", outlet: "", kind: "", within: "", sort: "found", type: "" };
 
 // Which items of the list show beside the article, in what order (positions in the list).
-export function filterArticles(list: NewsArticle[], f: NewsFilter): number[] {
+export function filterArticles(list: NewsArticle[], f: NewsFilter, typeOf: Record<string, string> = {}): number[] {
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
   const latest = Math.max(...list.map(stamp).filter((t) => !Number.isNaN(t)));
   const out: number[] = [];
   list.forEach((x, i) => {
     if (f.outlet && (x.outlet ?? "") !== f.outlet) return;
     if (f.kind && (x.source ?? "") !== f.kind) return;
+    if (f.type && typeOf[x.key] !== f.type) return;
     if (f.within && Number.isFinite(latest) && !(stamp(x) >= latest - Number(f.within) * DAY)) return;
     if (words.length) {
       const text = `${x.headline} ${x.detail ?? ""} ${x.outlet ?? ""}`.toLowerCase();
@@ -108,6 +111,7 @@ export default function NewsPanel({ hit, start, end, onClose }: {
   const [pv, setPv] = useState<Record<string, NewsPreview>>({});
   const [badImg, setBadImg] = useState<Record<string, true>>({});
   const [f, setF] = useState<NewsFilter>(NO_FILTER);
+  const [typeOf, setTypeOf] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let live = true;
@@ -131,10 +135,11 @@ export default function NewsPanel({ hit, start, end, onClose }: {
     return () => { live = false; };
   }, [a.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = useMemo(() => filterArticles(list, f), [list, f]);
+  const shown = useMemo(() => filterArticles(list, f, typeOf), [list, f, typeOf]);
   const outlets = useMemo(() => counted(list.map((x) => x.outlet)), [list]);
   const kinds = useMemo(() => counted(list.map((x) => x.source)), [list]);
-  const filtered = f.q !== "" || f.outlet !== "" || f.kind !== "" || f.within !== "";
+  const types = useMemo(() => counted(list.map((x) => typeOf[x.key])), [list, typeOf]);
+  const filtered = f.q !== "" || f.outlet !== "" || f.kind !== "" || f.within !== "" || !!f.type;
   const pos = shown.indexOf(Math.min(idx, list.length - 1));
   // The arrows step through the list as filtered and sorted; from an article the filters hide, they go to the first or last shown.
   const go = (d: number) => {
@@ -241,6 +246,8 @@ export default function NewsPanel({ hit, start, end, onClose }: {
             </div>
           </div>
         </div>
+        <NewsStats entity={hit.entity_id} start={start} end={end} type={f.type ?? ""}
+          setType={(k) => setFilter({ type: k })} onStats={(st) => setTypeOf(st.by_key)} />
       </div>
       <aside className="news-more">
         <h3>More about {country}</h3>
@@ -260,6 +267,12 @@ export default function NewsPanel({ hit, start, end, onClose }: {
               <select value={f.kind} onChange={(e) => setFilter({ kind: e.target.value })} aria-label="Found by">
                 <option value="">All ways found</option>
                 {kinds.map(([k, n]) => <option key={k} value={k}>{SOURCE_KIND[k] ?? k} ({n})</option>)}
+              </select>
+            )}
+            {types.length > 1 && (
+              <select value={f.type ?? ""} onChange={(e) => setFilter({ type: e.target.value })} aria-label="Kind of news">
+                <option value="">All kinds of news</option>
+                {types.map(([k, n]) => <option key={k} value={k}>{KIND_LABEL[k] ?? k} ({n})</option>)}
               </select>
             )}
             <select value={f.within} onChange={(e) => setFilter({ within: e.target.value })} aria-label="How recent"

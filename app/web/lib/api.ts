@@ -1986,6 +1986,16 @@ export type NewsArticle = {
   key: string; source: string | null; outlet: string | null; date: string; time?: string | null; headline: string;
   detail?: string | null; url: string | null; topic?: string | null; image?: string | null; tone?: Tone; entities?: string[];
 };
+// A country's news in numbers over the map's window (GET /news/stats), for the news panel's numbers card.
+export type NewsStats = {
+  entity: string; start: string; end: string; total: number; world_total: number;
+  before: number | null; before_start: string; before_end: string;
+  kinds: { key: string; label: string }[]; mine: Record<string, number>; world: Record<string, number>;
+  tone: { bad: number; neutral: number; good: number }; step: "day" | "week";
+  series: { date: string; n: number; trouble: number }[];
+  outlets: { name: string; n: number }[]; n_outlets: number; found_by: { source: string; n: number }[];
+  with: { entity: string; n: number }[]; rank: number | null; countries: number; by_key: Record<string, string>;
+};
 // What an article's own page offers for link previews (read once when opened on the map).
 export type NewsPreview = { url: string; title?: string; description?: string; image?: string; site?: string; published?: string;
   error?: string; note?: string; off?: boolean };
@@ -2257,6 +2267,7 @@ export const api = {
   newsPreview: (url: string) => get<NewsPreview>("/news/preview", { url }),
   newsAbout: (entity: string, start: string, end: string) =>
     get<{ entity: string; items: NewsArticle[] }>("/news/about", { entity, start, end }),
+  newsStats: (entity: string, start: string, end: string) => get<NewsStats>("/news/stats", { entity, start, end }),
   discover: (o: { tab?: DiscoverTab; category?: string; kind?: string; tone?: string; entity?: string; tag?: string; q?: string;
     sort?: string; new?: string; since?: string; until?: string; limit?: number; offset?: number } = {}) => get<DiscoverFeed>("/discover", o),
   discoverMark: (key: string, change: { rating?: number; tags?: string[]; tone?: Tone | null }) =>
