@@ -5,8 +5,8 @@ Sentinel-2 pictures on its own timetable, the way My zones are (zonewatch.check_
 looking), with a stage ladder, a start picture and an end picture.
 
 How the list grows: a slow start (RAMP_FIRST in the first week, then RAMP_WEEKLY a week for
-RAMP_WEEKS weeks), then the monthly rate (setting projects_per_month); New Zealand first, then the
-other first countries, then the rest of the world biggest first. Nothing is ever deleted: a
+RAMP_WEEKS weeks, a few each day), then the monthly rate (setting projects_per_month, also a
+little each day); New Zealand first, then the other first countries, then the rest of the world biggest first. Nothing is ever deleted: a
 finished project gets a review period (projects_review_checks more checks, then an end note) and is
 then kept as history, with no more picture checks. Its end picture keeps being looked for in the
 picture catalogues (no downloads) for END_SEARCH_MONTHS.
@@ -296,6 +296,20 @@ def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[s
     return out
 
 
+def _quota(per_month: int, days: int) -> int:
+    """How many may have been added in all by this day: RAMP_FIRST on the first day, then from day 7
+    RAMP_WEEKLY a week for RAMP_WEEKS weeks, then the monthly rate, each handed out a little every day
+    so something is added most days rather than a week's worth at once."""
+    quota = spec.RAMP_FIRST
+    ramp_days = spec.RAMP_WEEKS * 7
+    if days >= 7:
+        quota += spec.RAMP_WEEKLY * min(ramp_days, days - 6) // 7
+    ramp_end = 7 + ramp_days
+    if days >= ramp_end:
+        quota += per_month * (days - ramp_end + 1) // 30
+    return quota
+
+
 def allowed(settings: dict, started: str | None, added_auto: int, now: datetime) -> int:
     """How many more may be added now under the slow start and the monthly rate."""
     if settings.get("projects_paused") or not settings.get("projects_on", True):
@@ -304,13 +318,18 @@ def allowed(settings: dict, started: str | None, added_auto: int, now: datetime)
     if per_month <= 0:
         return 0
     days = 0 if not started else max(0, (now - datetime.fromisoformat(started)).days)
-    quota = spec.RAMP_FIRST
-    if days >= 7:
-        quota += spec.RAMP_WEEKLY * min(spec.RAMP_WEEKS, (days - 7) // 7 + 1)
-    ramp_end = 7 * (spec.RAMP_WEEKS + 1)
-    if days >= ramp_end:
-        quota += per_month * ((days - ramp_end) // 30 + 1)
-    return max(0, quota - added_auto)
+    return max(0, _quota(per_month, days) - added_auto)
+
+
+def next_add(settings: dict, started: str | None, added_auto: int, now: datetime) -> str | None:
+    """When the next project may be added: now when one may be now, None when adding is stopped."""
+    if not started or allowed(settings, started, added_auto, now) > 0:
+        return now.isoformat(timespec="minutes")
+    t0 = datetime.fromisoformat(started)
+    for d in range(max(0, (now - t0).days) + 1, 400):
+        if allowed(settings, started, added_auto, t0 + timedelta(days=d)) > 0:
+            return (t0 + timedelta(days=d)).isoformat(timespec="minutes")
+    return None
 
 
 def _new_record(c: dict, by: str, now: datetime) -> dict:
@@ -1059,6 +1078,7 @@ def collection_log(settings: dict | None = None, now: datetime | None = None, da
     return {"days": list(by_day.values()), "recent": rows[-60:][::-1], "due_now": len(due_now), "next": nexts[0] if nexts else None,
             "working": _STATE["working"], "started": d.get("started"), "ramp_end": ramp_end,
             "may_add_now": allowed(s, d.get("started"), auto, now) if d.get("started") else spec.RAMP_FIRST,
+            "next_add": next_add(s, d.get("started"), auto, now),
             "waiting_to_add": d.get("waiting"), "paused": bool(s.get("projects_paused")), "on": bool(s.get("projects_on", True)),
             "disk_full": disk_full(), "bytes": kept_bytes(), "warn_gb": s.get("projects_warn_gb", 10)}
 
