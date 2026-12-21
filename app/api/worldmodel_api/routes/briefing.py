@@ -9,7 +9,7 @@ from fastapi import Body, HTTPException, Query
 
 from worldmodel_contract import crowd as crowd_terms
 from worldmodel_contract import discover, local
-from worldmodel_api import ai, briefing, core, crowd, highlights, news, predictions, userdata
+from worldmodel_api import ai, briefing, core, crowd, highlights, news, news_stats, predictions, userdata
 from worldmodel_api.core import _build_id, _has_cities, _has_table, api, cursor, rows
 from worldmodel_api.routes.events import EVENT_COLUMNS
 from worldmodel_api.routes.conflict import crisiswatch
@@ -243,6 +243,16 @@ def news_about(entity: str = Query(..., min_length=2, max_length=12),
                limit: int = Query(40, ge=1, le=200)):
     """News kept that names a country between two days, newest first: the map news panel's "More articles"."""
     return {"entity": entity, "start": start, "end": end, "items": news.about(entity, start, end, limit)}
+
+
+@api.get("/news/stats")
+def news_stats_(entity: str = Query(..., min_length=2, max_length=12),
+                start: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"), end: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$")):
+    """A country's news in numbers between two days, for the map news panel: kinds of news against the
+    world's mix, day by day, tone, outlets, how found, countries named with it and its rank by count."""
+    if start > end:
+        raise HTTPException(422, "start is after end")
+    return news_stats.stats(entity, start, end)
 
 
 @api.post("/discover-rescan")
