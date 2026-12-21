@@ -7,7 +7,7 @@ import pytest
 from worldmodel_data.build import build
 from worldmodel_data.config import Paths
 from worldmodel_data.connectors import CONNECTORS
-from worldmodel_data.connectors.econ_monthly import gem_scale, period_start, yoy
+from worldmodel_data.connectors.econ_monthly import chain_index, gem_scale, period_start, yoy
 from worldmodel_data.vintage_store import VintageStore
 
 H = ("STRUCTURE,STRUCTURE_ID,STRUCTURE_NAME,ACTION,REF_AREA,Reference area,FREQ,Frequency of observation,MEASURE,Measure,"
@@ -40,6 +40,12 @@ KEI = H + "".join([
     kei("EA20", "M", "IRLT", "Long-term interest rates", "PA", "_Z", "_Z", "_Z", "2026-10", 3.1),
     kei("XYZ", "M", "IRLT", "Long-term interest rates", "PA", "_Z", "_Z", "_Z", "2026-10", 3.1),  # not a place
     kei("USA", "M", "HOURS", "Hours worked", "H", "_Z", "Y", "_Z", "2026-10", 34.0),  # not a figure we keep
+    # share prices: only changes are published; the index is chained from the change on the month
+    kei("AUS", "M", "SHARE", "Share prices", "GR", "_Z", "_Z", "G1", "2026-08", 0.0),
+    kei("AUS", "M", "SHARE", "Share prices", "GR", "_Z", "_Z", "G1", "2026-09", 10.0),
+    kei("AUS", "M", "SHARE", "Share prices", "GR", "_Z", "_Z", "G1", "2026-10", -5.0),
+    kei("AUS", "M", "SHARE", "Share prices", "GR", "_Z", "_Z", "GY", "2026-10", 12.5),
+    kei("AUS", "Q", "SHARE", "Share prices", "GR", "_Z", "_Z", "G1", "2026-Q3", 4.0),  # monthly wins
 ])
 
 CONF = ("STRUCTURE,STRUCTURE_ID,STRUCTURE_NAME,ACTION,REF_AREA,Reference area,FREQ,Frequency,MEASURE,Measure,UNIT_MEASURE,Unit,"
@@ -64,6 +70,10 @@ def test_periods_and_growth():
     assert period_start("2026") is None and period_start("2026M13") is None
     from datetime import date
     assert yoy({date(2025, 3, 1): 100, date(2026, 3, 1): 103}, "M") == {date(2026, 3, 1): 3.0}
+    # chained from the latest unbroken run; the base year averages 100
+    got = chain_index({date(2014, 12, 1): 50.0, date(2015, 6, 1): 0.0, date(2015, 7, 1): 10.0}, "M")
+    assert got == {date(2015, 6, 1): 95.238, date(2015, 7, 1): 104.762}
+    assert chain_index({}, "M") == {}
     assert gem_scale("Exports Merchandise, Customs, current US$, millions, seas. adj.") == 1e6
 
 
@@ -108,6 +118,10 @@ def test_kei(con):
     assert vals(con, "m_bond_10y", "eu") == [("2026-10", "M", 3.1)]
     assert vals(con, "m_bci", "NZL") == [("2026-10", "M", 101.2)]
     assert vals(con, "m_cci", "NZL") == [("2026-10", "M", 98.4)]
+    # share price index from the monthly changes, the first year of the run = 100 on average
+    assert vals(con, "m_share_prices", "AUS") == [("2026-08", "M", 95.39), ("2026-09", "M", 104.928),
+                                                    ("2026-10", "M", 99.682)]
+    assert vals(con, "m_share_prices_yoy", "AUS") == [("2026-10", "M", 12.5)]
 
 
 def test_gem(con):

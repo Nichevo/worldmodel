@@ -148,6 +148,7 @@ def test_built(con):
     assert vals(con, "covid_wastewater", "NZ-AUK")[-1][2] == 2193781
     layer = json.loads(con.execute("SELECT geojson FROM layers WHERE layer_id = 'nz_wastewater'").fetchone()[0])
     assert {f["properties"]["name"] for f in layer["features"]} == {"Auckland Central", "Wellington (Moa Point)"}
+    # the file repeats weeks (copies and a revised value): one row each, the last one kept
     assert vals(con, "ili_rate_per_100k", "IRL") == [(date(2026, 11, 2), "D", 14), (date(2026, 11, 9), "D", 11.2)]
     assert vals(con, "dengue_cases", "AUS")[-1] == (date(2025, 1, 1), "A", 205)  # months added up where no yearly figure
     assert vals(con, "dengue_cases", "AUS")[0] == (date(2013, 1, 1), "A", 1841)

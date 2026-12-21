@@ -69,6 +69,9 @@ FIGURES: dict[str, tuple[str, str, str, int, tuple[float, float]]] = {
                    "average.", "%", 2, (-10, 200)),
     "m_share_prices_yoy": ("Share prices, on a year ago", "The main share price index against a year before.", "%", 1,
                            (-99, 5000)),
+    "m_share_prices": ("Share prices (index)", "The main share price index, 2015 = 100. The OECD publishes only its "
+                       "changes, so the level is built by chaining the change on each month (or quarter).",
+                       "index, 2015 = 100", 1, (0, 1e7)),
     "m_permits_yoy": ("Building permits, on a year ago", "Permits issued for new homes against a year before.", "%", 1,
                       (-99, 5000)),
     "m_car_regs_yoy": ("New car registrations, on a year ago", "New passenger cars registered against a year before.",
@@ -118,6 +121,34 @@ def _back(d: date, freq: str) -> date:
     months = 12 if freq == "M" else 12  # a year back either way; quarters start on the same months
     y, m = divmod(d.year * 12 + d.month - 1 - months, 12)
     return date(y, m + 1, 1)
+
+
+def _next(d: date, freq: str) -> date:
+    y, m = divmod(d.year * 12 + d.month - 1 + (1 if freq == "M" else 3), 12)
+    return date(y, m + 1, 1)
+
+
+def chain_index(changes: dict[date, float], freq: str, base_year: int = 2015) -> dict[date, float]:
+    """An index from changes on the period before (per cent), over the latest unbroken run of
+    periods, set so the average of base_year is 100 (or the run's first year, if it starts later)."""
+    if not changes:
+        return {}
+    ds = sorted(changes)
+    start = 0
+    for i in range(1, len(ds)):
+        if ds[i] != _next(ds[i - 1], freq):
+            start = i  # a gap: a chain cannot cross it, so keep the run after it
+    run = ds[start:]
+    level, out = 100.0, {}
+    for d in run:
+        level *= 1 + changes[d] / 100
+        if level <= 0:
+            return {}
+        out[d] = level
+    year = base_year if any(d.year == base_year for d in out) else run[0].year
+    base = [v for d, v in out.items() if d.year == year]
+    k = 100 / (sum(base) / len(base))
+    return {d: round(v * k, 3) for d, v in out.items()}
 
 
 def yoy(levels: dict[date, float], freq: str) -> dict[date, float]:
@@ -203,6 +234,7 @@ def kei_rows(data: list[dict], out: DatedRows) -> int:
     # (figure, area, freq) -> kind ('g' published growth / 'l' level) -> variant rank -> {date: value}
     got: dict[tuple, dict[str, dict[tuple, dict[date, float]]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(dict)))
     kinds: dict[str, str] = {}
+    share_moves: dict[tuple[str, str], dict[date, float]] = defaultdict(dict)  # (area, freq) -> change on the period
     for r in data:
         rule = _rule_for(code(r[measure]), r.get(mlab, "") if mlab else "")
         if not rule:
@@ -213,6 +245,9 @@ def kei_rows(data: list[dict], out: DatedRows) -> int:
         if not a or not ps or v is None:
             continue
         t = code(r[trans]).upper() if trans else ""
+        if fid == "m_share_prices_yoy" and t == "G1":
+            share_moves[(a, ps[1])][ps[0]] = v
+            continue
         if t in GROWTH_YEAR:
             k = "g"
         elif t in LEVEL or (kind == "level" and t not in ("G1", "GP", "GO1")):
@@ -238,6 +273,13 @@ def kei_rows(data: list[dict], out: DatedRows) -> int:
                 vals.update(by["g"][min(by["g"])])  # published growth where there is one
         for d, v in vals.items():
             out.add("iso3", a, fid, d, round(v, 4), freq=f)
+            n += 1
+    have_m = {a for (a, f) in share_moves if f == "M"}
+    for (a, f), moves in share_moves.items():
+        if f == "A" or (f == "Q" and a in have_m):
+            continue
+        for d, v in chain_index(moves, f).items():
+            out.add("iso3", a, "m_share_prices", d, v, freq=f)
             n += 1
     return n
 
@@ -269,6 +311,7 @@ def conf_rows(data: list[dict], out: DatedRows) -> int:
 
 class OECDKEI(Connector):
     source_id = "oecd_kei"
+    stage_version = 2  # 2: m_share_prices, a share price index chained from the monthly changes
     switch = "econ_monthly_fetch"
     fetch_every_days = 7
 

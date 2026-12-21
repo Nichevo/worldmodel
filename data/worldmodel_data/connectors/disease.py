@@ -594,7 +594,9 @@ ERVISS = "https://raw.githubusercontent.com/EU-ECDC/Respiratory_viruses_weekly_d
 
 
 def erviss_rows(text: str) -> DatedRows:
-    rows = DatedRows()
+    """Weekly totals. Since December 2026 the file repeats some weeks, mostly as exact copies and
+    sometimes with a second (revised) value; the row further down the file is kept."""
+    got: dict[tuple[str, str, date], float | None] = {}
     for r in csv.DictReader(io.StringIO(text)):
         if (r.get("age") or "").strip().lower() != "total":
             continue
@@ -608,12 +610,16 @@ def erviss_rows(text: str) -> DatedRows:
             d = date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1)
         except ValueError:
             continue
-        rows.add("iso3", ent, ind, d, num(r.get("value")))
+        got[(ent, ind, d)] = num(r.get("value"))
+    rows = DatedRows()
+    for (ent, ind, d), v in got.items():
+        rows.add("iso3", ent, ind, d, v)
     return rows
 
 
 class ECDCERVISS(Connector):
     source_id = "ecdc_erviss"
+    stage_version = 2  # 2: one value per country, figure and week (the file started repeating weeks)
     switch = SWITCH
     fetch_every_days = 3
 
