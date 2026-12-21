@@ -42,13 +42,24 @@ def _sub_year(indicator: str) -> bool:
 
 def _fill_from_other_sources(q: SeriesQuery, got: list[dict]) -> list[dict]:
     """Monthly figures come from several sources that each cover some countries (the OECD's 45,
-    the World Bank's 150): a country the first-ranked source lacks takes its rows from the next."""
-    have = {r["entity_id"] for r in got}
+    the World Bank's 150): a country the first-ranked source lacks takes its rows from the next.
+    Where the first source stopped (the OECD's Japanese CPI ends in 2021), the next one's later
+    rows carry the country on, after the last period the first one has."""
+    last: dict[str, str] = {}
+    for r in got:
+        p = str(r["period_start"])
+        if p > last.get(r["entity_id"], ""):
+            last[r["entity_id"]] = p
     for s in rows("SELECT source_id FROM indicator_sources WHERE indicator_id = ? ORDER BY rank", [q.indicator_id])[1:]:
         sql, params = series_sql(dataclasses.replace(q, source_id=s["source_id"]))
-        more = [r for r in rows(sql, params) if r["entity_id"] not in have]
-        have |= {r["entity_id"] for r in more}
+        more = [r for r in rows(sql, params)
+                if r["entity_id"] not in last or str(r["period_start"]) > last[r["entity_id"]]]
+        for r in more:
+            p = str(r["period_start"])
+            if p > last.get(r["entity_id"], ""):
+                last[r["entity_id"]] = p
         got += more
+    got.sort(key=lambda r: (r["entity_id"], r.get("breakdown") or "", r.get("variant") or "", str(r["period_start"])))
     return got
 
 

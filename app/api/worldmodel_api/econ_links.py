@@ -37,6 +37,7 @@ from worldmodel_api import markets as mk
 Rows = Callable[..., list[dict]]
 SPARK_DAYS = 366
 INDEX_MONTHS = 60
+TRACK_PERIODS = 24  # releases the calendar's track record looks back over
 
 
 # --------------------------------------------------------------------------------- helpers
@@ -408,6 +409,9 @@ def calendar_values(q: Rows, items: list[dict], today: date | None = None) -> li
     """Adds to each release with an indicator its actual figure (once out), the one before, the
     app's forecast (the GDP nowcast where there is one) and the surprise (actual less forecast)."""
     today = today or date.today()
+    for r in items:
+        r.setdefault("worldmodel_forecast", None)
+        r.setdefault("worldmodel_track_record", None)
     figs = {f["calendar"]: f for f in economy.figures() if f.get("calendar")}
     want = [r for r in items if r.get("indicator") in figs]
     if not want:
@@ -443,7 +447,29 @@ def calendar_values(q: Rows, items: list[dict], today: date | None = None) -> li
         if info["actual"] and info.get("forecast"):
             info["surprise"] = round(info["actual"]["value"] - info["forecast"]["value"], 3)
         r["figure"] = {"id": fig["id"], "label": fig["label"], **info}
+        # Stable fields for other apps (a market-watching app's calendar shows them as its own column).
+        r["worldmodel_forecast"] = info["forecast"]["value"] if info.get("forecast") else None
+        r["worldmodel_track_record"] = None if r.get("expected") else track_record(prior, hold)
     return items
+
+
+def track_record(vals: list[float], hold: bool = False, periods: int = TRACK_PERIODS) -> dict | None:
+    """How the calendar's forecast rule would have done over the last `periods` releases: the average
+    miss, the plain guess's (no change) average miss, and how often the rule was the closer of the two."""
+    if hold:
+        return None
+    misses, plain, closer = [], [], 0
+    for i in range(max(4, len(vals) - periods), len(vals)):
+        f = forecast(vals[:i])
+        if f is None:
+            continue
+        misses.append(abs(vals[i] - f))
+        plain.append(abs(vals[i] - vals[i - 1]))
+        closer += misses[-1] <= plain[-1]
+    if len(misses) < 6:
+        return None
+    return {"periods": len(misses), "mean_miss": round(sum(misses) / len(misses), 3),
+            "no_change_mean_miss": round(sum(plain) / len(plain), 3), "closer_share": round(closer / len(misses), 3)}
 
 
 # ---------------------------------------------------------------------------------- alerts
