@@ -1382,6 +1382,26 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       <Sec id="projects" title="Projects being built">
         <ProjectsBoard s={s} save={save} />
       </Sec>
+      <Sec id="shipyards" title="Shipyards">
+      <p className="small ink-2" style={{ marginTop: 0 }}>
+        <Link href="/sectors?tab=shipyards">Sectors &gt; Shipyards</Link>, map layer Ş Shipyards and <Link href="/spotting?tab=shipyards">Satellite &gt; Things I watch &gt; Shipyards</Link>.
+      </p>
+      <Toggle k="shipyards_fetch" label="Shipyard figures" hint="A refresh reads ships built and broken up by country (UNCTAD), and the monthly yard output of the US (FRED, needs FRED_API_KEY), Europe (Eurostat) and China (statistics bureau). Off: Sectors > Shipyards shows only what is stored."
+        on={s.shipyards_fetch} set={(v) => save({ shipyards_fetch: v })} />
+      <Toggle k="shipyards_osm_fetch" label="Shipyard outlines from OpenStreetMap" hint="A refresh reads shipyard grounds square by square through Overpass (about a year between reads). Off: only the hand-typed big yards are on the map and watched."
+        on={s.shipyards_osm_fetch} set={(v) => save({ shipyards_osm_fetch: v })} />
+      <NumberField k="shipyards_osm_min_ha" label="Watch OpenStreetMap yards from" unit="ha" value={s.shipyards_osm_min_ha} min={1} max={10000} step={10}
+        note="Smaller makes the list longer (each yard keeps about 0.5 MB a check). New Zealand and Australian yards are watched at any size." save={(v) => save({ shipyards_osm_min_ha: v })} />
+      <Toggle k="shipyards_watch" label="Count hulls afloat from radar" hint="Checks each yard from the newest Sentinel-1 radar picture while the app runs (Planetary Computer, no key). Off: no checks; what is kept stays, and the map layer shows no counts."
+        on={s.shipyards_watch} set={(v) => save({ shipyards_watch: v })} />
+      <Field k="shipyards_every" label="Check each yard" hint="Monthly keeps about 0.5 MB a yard a month; fortnightly sees launches sooner and keeps twice as much.">
+        <select value={s.shipyards_every} onChange={(e) => save({ shipyards_every: e.target.value as Settings["shipyards_every"] })} aria-label="Check each yard">
+          <option value="monthly">Monthly</option><option value="fortnightly">Fortnightly</option>
+        </select>
+      </Field>
+      <Toggle k="shipyards_new_ships" label="New ships first heard in a yard" hint="Once a day, looks in the ships this app saved for ones whose first signal came from inside a yard. Off: the yard cards show no new ships."
+        on={s.shipyards_new_ships} set={(v) => save({ shipyards_new_ships: v })} />
+      </Sec>
       <Sec id="sat-watches" title="Satellite watches">
       <p className="small ink-2" style={{ marginTop: 0 }}>
         Satellite &gt; Dark ships, Disasters and events, New buildings and bare ground and My fields, and map layers Ë Radar ship spots, Ì Ships gone silent, Î Oil slicks,

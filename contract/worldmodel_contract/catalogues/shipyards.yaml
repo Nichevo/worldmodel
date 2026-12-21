@@ -1,0 +1,121 @@
+# Big shipyards, typed in by hand so the Shipyards map layer and the satellite watch always have
+# them, whatever OpenStreetMap holds. Places are the middle of the yard to within a kilometre or two;
+# where an OpenStreetMap shipyard outline lies within near_km of a typed yard, the watch box is that
+# outline's box instead (so a rough place here does no harm). km is the side of the watch square
+# used when no outline is found.
+#   id, name, c (ISO3), lat, lon, km, owner, builds (one line), navy (true: builds warships),
+#   docks (dry docks and building docks, where known)
+near_km: 4
+yards:
+  # China
+  - {id: jiangnan, name: "Jiangnan Shipyard (Changxing Island)", c: CHN, lat: 31.36, lon: 121.77, km: 5, owner: CSSC,
+     builds: "LNG and container ships, navy (carrier Fujian, destroyers)", navy: true}
+  - {id: hudong, name: "Hudong-Zhonghua Shipbuilding (Shanghai)", c: CHN, lat: 31.26, lon: 121.55, km: 4, owner: CSSC,
+     builds: "LNG carriers, navy (Type 075 and 076 assault ships)", navy: true}
+  - {id: sws, name: "Shanghai Waigaoqiao Shipbuilding", c: CHN, lat: 31.36, lon: 121.60, km: 4, owner: CSSC,
+     builds: "Bulk carriers, tankers, container ships, cruise ships"}
+  - {id: dsic, name: "Dalian Shipbuilding Industry", c: CHN, lat: 38.93, lon: 121.65, km: 5, owner: CSSC,
+     builds: "Tankers, container ships, navy (carriers, destroyers)", navy: true}
+  - {id: gsi, name: "CSSC Guangzhou Shipyard International (Longxue)", c: CHN, lat: 22.70, lon: 113.63, km: 5, owner: CSSC,
+     builds: "Tankers, ro-ro and car carriers, navy support ships", navy: true}
+  - {id: yangzijiang, name: "Yangzijiang Shipbuilding (Jingjiang)", c: CHN, lat: 31.98, lon: 120.27, km: 6, owner: Yangzijiang,
+     builds: "Container ships, bulk carriers, LNG carriers"}
+  - {id: bohai, name: "Bohai Shipbuilding Heavy Industry (Huludao)", c: CHN, lat: 40.71, lon: 120.98, km: 4, owner: CSSC,
+     builds: "Submarines (nuclear), tankers", navy: true}
+  - {id: beihai, name: "Qingdao Beihai Shipbuilding", c: CHN, lat: 35.96, lon: 120.19, km: 6, owner: CSSC,
+     builds: "Bulk carriers, ore carriers"}
+  # Korea
+  - {id: hhi_ulsan, name: "HD Hyundai Heavy Industries (Ulsan)", c: KOR, lat: 35.505, lon: 129.43, km: 5, owner: HD Hyundai,
+     builds: "Container ships, LNG carriers, tankers, navy", navy: true, docks: 10}
+  - {id: mipo, name: "HD Hyundai Mipo (Ulsan)", c: KOR, lat: 35.48, lon: 129.40, km: 3, owner: HD Hyundai,
+     builds: "Medium tankers, container ships, gas carriers"}
+  - {id: samho, name: "HD Hyundai Samho (Yeongam)", c: KOR, lat: 34.74, lon: 126.45, km: 4, owner: HD Hyundai,
+     builds: "Container ships, LNG carriers, tankers"}
+  - {id: shi_geoje, name: "Samsung Heavy Industries (Geoje)", c: KOR, lat: 34.885, lon: 128.62, km: 4, owner: Samsung,
+     builds: "LNG carriers, container ships, offshore"}
+  - {id: hanwha_okpo, name: "Hanwha Ocean (Okpo, Geoje)", c: KOR, lat: 34.89, lon: 128.70, km: 4, owner: Hanwha,
+     builds: "LNG carriers, tankers, submarines and frigates", navy: true}
+  # Japan
+  - {id: imabari_marugame, name: "Imabari Shipbuilding (Marugame)", c: JPN, lat: 34.30, lon: 133.79, km: 4, owner: Imabari,
+     builds: "Bulk carriers, container ships"}
+  - {id: jmu_kure, name: "Japan Marine United (Kure)", c: JPN, lat: 34.24, lon: 132.55, km: 4, owner: Japan Marine United,
+     builds: "Bulk carriers, tankers, navy", navy: true}
+  - {id: mhi_nagasaki, name: "Mitsubishi Heavy Industries (Nagasaki)", c: JPN, lat: 32.73, lon: 129.85, km: 4, owner: Mitsubishi,
+     builds: "Navy frigates, LNG and special ships", navy: true}
+  - {id: khi_kobe, name: "Kawasaki Heavy Industries (Kobe)", c: JPN, lat: 34.67, lon: 135.18, km: 3, owner: Kawasaki,
+     builds: "Submarines, LNG and LPG carriers", navy: true}
+  - {id: oshima, name: "Oshima Shipbuilding (Saikai)", c: JPN, lat: 33.03, lon: 129.63, km: 5, owner: Oshima,
+     builds: "Bulk carriers"}
+  # Taiwan, South-East and South Asia
+  - {id: csbc, name: "CSBC Corporation (Kaohsiung)", c: TWN, lat: 22.57, lon: 120.33, km: 4, owner: CSBC,
+     builds: "Container ships, navy (submarines)", navy: true}
+  - {id: subic, name: "HD Hyundai Philippines (Subic Bay)", c: PHL, lat: 14.77, lon: 120.24, km: 6, owner: HD Hyundai,
+     builds: "Container ships, tankers"}
+  - {id: seatrium_tuas, name: "Seatrium (Tuas, Singapore)", c: SGP, lat: 1.27, lon: 103.63, km: 6, owner: Seatrium,
+     builds: "Offshore platforms and rigs, repair"}
+  - {id: cochin, name: "Cochin Shipyard (Kochi)", c: IND, lat: 9.95, lon: 76.27, km: 3, owner: Cochin Shipyard,
+     builds: "Navy (carrier Vikrant), ferries, small cargo ships", navy: true}
+  - {id: mazagon, name: "Mazagon Dock (Mumbai)", c: IND, lat: 18.96, lon: 72.84, km: 3, owner: Mazagon Dock,
+     builds: "Navy destroyers, frigates, submarines", navy: true}
+  # Europe and Russia
+  - {id: meyer_papenburg, name: "Meyer Werft (Papenburg)", c: DEU, lat: 53.09, lon: 7.38, km: 3, owner: Meyer,
+     builds: "Cruise ships (built under cover)"}
+  - {id: tkms_kiel, name: "TKMS (Kiel)", c: DEU, lat: 54.33, lon: 10.15, km: 3, owner: thyssenkrupp,
+     builds: "Submarines, frigates", navy: true}
+  - {id: meyer_turku, name: "Meyer Turku", c: FIN, lat: 60.43, lon: 22.23, km: 3, owner: Meyer,
+     builds: "Cruise ships"}
+  - {id: monfalcone, name: "Fincantieri (Monfalcone)", c: ITA, lat: 45.79, lon: 13.55, km: 3, owner: Fincantieri,
+     builds: "Cruise ships"}
+  - {id: marghera, name: "Fincantieri (Marghera, Venice)", c: ITA, lat: 45.45, lon: 12.25, km: 3, owner: Fincantieri,
+     builds: "Cruise ships"}
+  - {id: saint_nazaire, name: "Chantiers de l'Atlantique (Saint-Nazaire)", c: FRA, lat: 47.28, lon: -2.21, km: 4, owner: Chantiers de l'Atlantique,
+     builds: "Cruise ships, navy support ships", navy: true}
+  - {id: cherbourg, name: "Naval Group (Cherbourg)", c: FRA, lat: 49.65, lon: -1.63, km: 3, owner: Naval Group,
+     builds: "Submarines (nuclear and conventional)", navy: true}
+  - {id: ferrol, name: "Navantia (Ferrol)", c: ESP, lat: 43.48, lon: -8.24, km: 4, owner: Navantia,
+     builds: "Frigates, assault ships", navy: true}
+  - {id: galati, name: "Damen Shipyards (Galați)", c: ROU, lat: 45.44, lon: 28.05, km: 3, owner: Damen,
+     builds: "Navy and offshore ships, hulls for Dutch yards", navy: true}
+  - {id: tuzla, name: "Tuzla shipyards (Istanbul)", c: TUR, lat: 40.83, lon: 29.30, km: 5, owner: "Many yards",
+     builds: "Chemical tankers, ferries, navy, repair", navy: true}
+  - {id: barrow, name: "BAE Systems (Barrow-in-Furness)", c: GBR, lat: 54.11, lon: -3.23, km: 3, owner: BAE Systems,
+     builds: "Nuclear submarines (Dreadnought, Astute)", navy: true}
+  - {id: govan, name: "BAE Systems (Govan, Glasgow)", c: GBR, lat: 55.865, lon: -4.31, km: 3, owner: BAE Systems,
+     builds: "Type 26 frigates", navy: true}
+  - {id: sevmash, name: "Sevmash (Severodvinsk)", c: RUS, lat: 64.58, lon: 39.82, km: 5, owner: United Shipbuilding Corporation,
+     builds: "Nuclear submarines", navy: true}
+  - {id: zvezda, name: "Zvezda (Bolshoy Kamen)", c: RUS, lat: 43.11, lon: 132.35, km: 5, owner: Rosneft,
+     builds: "Ice-class tankers and LNG carriers"}
+  - {id: admiralty, name: "Admiralty Shipyards (St Petersburg)", c: RUS, lat: 59.93, lon: 30.28, km: 3, owner: United Shipbuilding Corporation,
+     builds: "Submarines, icebreakers", navy: true}
+  # United States
+  - {id: newport_news, name: "Newport News Shipbuilding", c: USA, lat: 36.99, lon: -76.44, km: 4, owner: HII,
+     builds: "Aircraft carriers, nuclear submarines", navy: true}
+  - {id: ingalls, name: "Ingalls Shipbuilding (Pascagoula)", c: USA, lat: 30.35, lon: -88.56, km: 4, owner: HII,
+     builds: "Destroyers, assault ships", navy: true}
+  - {id: bath, name: "Bath Iron Works", c: USA, lat: 43.91, lon: -69.81, km: 3, owner: General Dynamics,
+     builds: "Destroyers", navy: true}
+  - {id: electric_boat, name: "Electric Boat (Groton)", c: USA, lat: 41.35, lon: -72.08, km: 3, owner: General Dynamics,
+     builds: "Nuclear submarines", navy: true}
+  - {id: nassco, name: "NASSCO (San Diego)", c: USA, lat: 32.69, lon: -117.15, km: 3, owner: General Dynamics,
+     builds: "Navy supply ships, tankers", navy: true}
+  - {id: philly, name: "Philly Shipyard (Philadelphia)", c: USA, lat: 39.89, lon: -75.18, km: 3, owner: Hanwha,
+     builds: "Container ships, training ships"}
+  # Australia and New Zealand
+  - {id: osborne, name: "Osborne Naval Shipyard (Adelaide)", c: AUS, lat: -34.80, lon: 138.51, km: 3, owner: Australian Government,
+     builds: "Frigates; nuclear submarines planned (AUKUS)", navy: true}
+  - {id: henderson, name: "Austal and Henderson yards (Perth)", c: AUS, lat: -32.17, lon: 115.77, km: 4, owner: Austal and others,
+     builds: "Patrol boats, ferries, navy landing craft", navy: true}
+  - {id: devonport_nz, name: "Devonport Naval Base dockyard (Auckland)", c: NZL, lat: -36.83, lon: 174.79, km: 2, owner: Babcock (for the Navy),
+     builds: "Navy repair and refits", navy: true}
+
+# China's own shipbuilding figures (Ministry of Industry and Information Technology), million
+# deadweight tonnes and China's share of the world, typed from each yearly release. Add each new
+# release (mid-January) here.
+china_miit:
+  - {year: 2023, completed: 42.32, completed_share: 50.2, ordered: 71.20, ordered_share: 66.6, on_order: 139.39, on_order_share: 55.0,
+     url: "https://www.seatrade-maritime.com/shipyards/china-cements-position-as-world-s-top-shipbuilder-in-2023"}
+  - {year: 2024, completed: 48.18, completed_share: 55.7, ordered: 113.05, ordered_share: 74.1, on_order: 208.72, on_order_share: 63.1,
+     url: "https://www.hellenicshippingnews.com/china-leads-three-shipbuilding-indicators-for-15th-year/"}
+  - {year: 2025, completed: 53.69, completed_share: 56.1, ordered: 107.82, ordered_share: 69.0, on_order: 274.42, on_order_share: 66.8,
+     url: "https://www.hellenicshippingnews.com/chinas-three-key-shipbuilding-indicators-lead-world-in-2025/"}

@@ -78,6 +78,7 @@ from worldmodel_data.connectors.plants import GEMCementPlants, GEMSteelPlants, O
 from worldmodel_data.connectors.power import Gridfinder, OSMPowerSites, WRIPowerPlants
 from worldmodel_data.connectors.projects import EIA860M, GEMChemicals, GEMPower, NZInfraPipeline, OSMConstruction, UKREPD, WikidataProjects
 from worldmodel_data.connectors.refining import EIARefineries
+from worldmodel_data.connectors.shipyards import EurostatShipbuilding, FREDShipbuilding, NBSTransportEquipment, OSMShipyards, UNCTADShips
 from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
 from worldmodel_data.connectors.weapons import SeshatMilitary
 from worldmodel_data.connectors.port_weather import PortWeather
@@ -118,6 +119,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     WHOFluNet, NZWastewater, UKHSA, DelphiFluView, CDCNHSN, CDCNNDSS, ECDCERVISS, OWIDCovid, WHOGHODisease, OpenDengue,
     HMDSTMF, WHODON, NZNotifiable, WHOGHONcd, NHSGLP1, WeightCurated, CyclesCurated,
     HealthsitesOSM, OvertureHospitals, NationalHospitals, HospitalCounts, ERA5Drought, SPEIBase, WFPPrices, EPR,
-    GEMPower, GEMChemicals, EIA860M, UKREPD, NZInfraPipeline, WikidataProjects, OSMConstruction)}
+    GEMPower, GEMChemicals, EIA860M, UKREPD, NZInfraPipeline, WikidataProjects, OSMConstruction,
+    UNCTADShips, FREDShipbuilding, EurostatShipbuilding, NBSTransportEquipment, OSMShipyards)}
 
 __all__ = ["CONNECTORS", "Connector", "ConnectorError"]

@@ -604,6 +604,12 @@ export type Settings = {
   projects_warn_gb: number; // warn when kept pictures pass this many GB
   projects_fetch: boolean; // refresh reads the project lists
   projects_osm_fetch: boolean; // refresh reads roads, rail, sites and towers being built from OpenStreetMap
+  shipyards_fetch: boolean; // refresh reads ships built (UNCTAD) and the monthly yard output figures
+  shipyards_osm_fetch: boolean; // refresh reads shipyard outlines from OpenStreetMap
+  shipyards_osm_min_ha: number; // OpenStreetMap yards at least this big are watched (any size in NZ and Australia)
+  shipyards_watch: boolean; // Shipyards: hulls afloat counted from radar while the app runs
+  shipyards_every: "monthly" | "fortnightly"; // how often each yard is checked
+  shipyards_new_ships: boolean; // look for new ships first heard in a yard (ship store)
   zones_on: boolean; // My zones: drawn zones are checked from satellite pictures on their own timetables
   zones_full_km: number; // zones up to this wide get 10 m pictures
   zones_radar: boolean; // radar picture after three cloudy checks

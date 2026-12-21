@@ -4763,3 +4763,83 @@
   default_rank: 5
   standing: 3
   definition: exploratory
+
+- id: unctad_ships
+  name: UNCTAD ships built and ships recycled, by country (gross tons and share of world)
+  short_name: UNCTAD ships built
+  publisher: UN Trade and Development (UNCTAD), from Clarksons Research
+  url: https://unctadstat.unctad.org/datacentre/dataviewer/US.ShipBuilding
+  licence: Free to use with attribution (UNCTADstat terms)
+  licence_url: https://unctadstat.unctad.org/EN/Terms.html
+  commercial_use: true
+  cadence: Yearly, from 2014; read monthly
+  attribution: "UNCTADstat, Ships built by economy (US.ShipBuilding) and Ship recycling by economy (US.ShipScrapping), from Clarksons Research."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    get: https://unctadstat.unctad.org/datacentre/dataviewer/US.ShipBuilding
+    what: "If the refresh is refused, open the Facts JSON for US.ShipBuilding and US.ShipScrapping in a browser and save each here as US.ShipBuilding.json and US.ShipScrapping.json."
+    files: ["US.ShipBuilding*.json", "US.ShipScrapping*.json"]
+
+- id: fred_shipbuilding
+  name: US ship and boat building output (Federal Reserve industrial production, from FRED)
+  short_name: FRED US shipbuilding output
+  publisher: Federal Reserve Board, via FRED (Federal Reserve Bank of St. Louis)
+  url: https://fred.stlouisfed.org/series/IPG3366S
+  licence: Public domain (US government data)
+  licence_url: https://fred.stlouisfed.org/legal/
+  commercial_use: true
+  cadence: Monthly; needs FRED_API_KEY
+  attribution: "Board of Governors of the Federal Reserve System, Industrial Production: Ship and boat building (IPG3366S), via FRED."
+  status: active
+  default_rank: 3
+  standing: 5
+  definition: established
+
+- id: eurostat_shipbuilding
+  name: Europe ship and boat building production index (Eurostat sts_inpr_m, NACE C30.1)
+  short_name: Eurostat shipbuilding output
+  publisher: Eurostat
+  url: https://ec.europa.eu/eurostat/databrowser/view/sts_inpr_m/default/table
+  licence: CC BY 4.0
+  licence_url: https://ec.europa.eu/eurostat/about-us/policies/copyright
+  commercial_use: true
+  cadence: Monthly, seasonally and calendar adjusted, 2021=100
+  attribution: "Eurostat, Production in industry - monthly data (sts_inpr_m), NACE C30.1, CC BY 4.0."
+  status: active
+  default_rank: 3
+  standing: 4
+  definition: established
+
+- id: nbs_transport_equipment
+  name: China monthly output growth of railway, ship, aerospace and other transport equipment (NBS press releases)
+  short_name: China transport equipment output
+  publisher: National Bureau of Statistics of China
+  url: https://www.stats.gov.cn/english/PressRelease/
+  licence: Free to use with attribution (NBS)
+  licence_url: https://www.stats.gov.cn/english/
+  commercial_use: false
+  cadence: Monthly, from the English industrial production release; ships are not shown on their own
+  attribution: "National Bureau of Statistics of China, Industrial Production Operation (monthly press release)."
+  status: active
+  default_rank: 4
+  standing: 3
+  definition: exploratory
+
+- id: osm_shipyards
+  name: Shipyard grounds (OpenStreetMap industrial=shipyard outlines)
+  short_name: OSM shipyards
+  publisher: OpenStreetMap contributors
+  url: https://wiki.openstreetmap.org/wiki/Tag:industrial%3Dshipyard
+  licence: ODbL 1.0
+  licence_url: https://www.openstreetmap.org/copyright
+  commercial_use: true
+  cadence: Read through Overpass in 10-degree squares like the power plant grounds; each square again after 330 days
+  attribution: "© OpenStreetMap contributors (ODbL)."
+  status: active
+  default_rank: 5
+  standing: 3
+  definition: exploratory

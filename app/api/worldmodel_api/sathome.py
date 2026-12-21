@@ -139,6 +139,7 @@ KINDS: dict[str, tuple[str, tuple[str, ...]]] = {
     "disaster": ("Disasters and spills", ("event", "slick")),
     "plant": ("Plants and lights", ("heat", "lights")),
     "project": ("Projects being built", ("project",)),
+    "yard": ("Shipyards", ("yard",)),
     "zone": ("My zones", ("zone",)),
 }
 KIND_OF = {w: k for k, (_label, ws) in KINDS.items() for w in ws}
@@ -149,7 +150,8 @@ SOURCE: dict[str, tuple[str, str]] = {
     "official": ("sat", "Yearly land map from satellite pictures, against homes consented"),
     "field": ("sat", "Satellite pictures (Sentinel-2)"), "region": ("sat", "Satellite pictures (Sentinel-2), 12 sample fields"),
     "crop": ("sat", "Satellite index (NOAA vegetation health)"), "zone": ("sat", "Satellite pictures of your zone"),
-    "project": ("sat", "Satellite pictures of the project"), "heat": ("sat", "Heat seen by satellite (NASA FIRMS)"),
+    "project": ("sat", "Satellite pictures of the project"),
+    "yard": ("sat", "Radar satellite picture of the yard (Sentinel-1)"), "heat": ("sat", "Heat seen by satellite (NASA FIRMS)"),
     "lights": ("sat", "Night-light satellite pictures (NASA Black Marble)"), "radar": ("sat", "Radar satellite picture (Sentinel-1, via Global Fishing Watch)"),
     "slick": ("sat", "Radar satellite picture (Sentinel-1, via Cerulean)"), "event": ("report", "Disaster alert (GDACS or Copernicus)"),
     "dark": ("ais", "Ship tracking (AIS position reports), not a picture"), "meet": ("ais", "Ship tracking (AIS, via Global Fishing Watch), not a picture"),

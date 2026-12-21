@@ -421,6 +421,12 @@ SETTINGS: dict[str, object] = {
     "projects_warn_gb": 10.0,            # warn when the projects' kept pictures pass this many GB (0: never)
     "projects_fetch": True,              # refresh reads the project lists (EIA-860M, UK REPD, Wikidata; GEM and Te Waihanga when saved)
     "projects_osm_fetch": True,          # refresh reads roads, rail, bridges, tunnels, big sites and towers being built from OpenStreetMap (Overpass)
+    "shipyards_fetch": True,             # refresh reads shipbuilding figures: UNCTAD ships built and broken up by country, and the monthly output indexes (US, Europe, China)
+    "shipyards_osm_fetch": True,         # refresh reads shipyard outlines from OpenStreetMap (Overpass, like the power plant grounds; each square again after a year)
+    "shipyards_osm_min_ha": 50,          # OpenStreetMap shipyards at least this big join the watched yards (New Zealand and Australia: any size)
+    "shipyards_watch": True,             # each yard checked from radar pictures while the app runs (hulls afloat in the yard, pictures kept)
+    "shipyards_every": "monthly",        # how often each yard is checked: "monthly" or "fortnightly"
+    "shipyards_new_ships": True,         # ships first heard of inside a yard (from the ships the app collects) listed as possibly new from it
     # Then and now (Satellite page): sharper pictures and pictures from the past (contract thennow.py)
     "sharp_outside_nz": "esri",          # "Satellite (sharp)" background outside New Zealand: "esri" (Esri World Imagery, for looking only) or "eox" (stay at 10 m)
     "sharp_save_maxzoom": 15,            # saved copies of LINZ aerial photos stop at this zoom (15 is about 5 m; closer is read online)
@@ -615,7 +621,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"projects_every": ("monthly", "weekly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"projects_every": ("monthly", "weekly"), "shipyards_every": ("monthly", "fortnightly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -657,7 +663,7 @@ BETTER = {"discover_better"}  # indicator id -> "higher" | "lower" | "neither", 
 PROFILES = {"profile_saved"}  # name -> {"charts": idlist, "hidden": idlist}, at most 30
 WIDTHS = {"page_widths"}  # page key -> "narrow" | "wide" | "whole", at most 300
 FAVOURITES = {"favourites"}  # [{"name": up to 80 characters, "href": a path in the app, up to 500}], at most 60
-RANGES = {"projects_per_month": (0, 1000), "projects_review_checks": (1, 48), "projects_warn_gb": (0, 10_000), "disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "inferred_asks_day": (0, 2000), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
+RANGES = {"projects_per_month": (0, 1000), "shipyards_osm_min_ha": (1, 10_000), "projects_review_checks": (1, 48), "projects_warn_gb": (0, 10_000), "disk_limit_gb": (1, 10_000), "storage_warn_pct": (10, 99), "storage_critical_pct": (11, 100), "drive_free_warn_gb": (0, 10_000), "expiry_warn_days": (0, 90), "ships_world_every_hours": (0, 168), "ships_keep_days": (1, 3650), "ships_quiet_days": (0, 60), "openwaters_every_minutes": (2, 120), "openwaters_history_per_day": (0, 1440), "openwaters_history_days": (1, 365), "schedules_keep_days": (7, 800), "services_keep_days": (90, 3650), "routes_keep_days": (14, 3650), "inferred_asks_day": (0, 2000), "planes_keep_days": (1, 3650), "flight_lookups_month": (0, 100_000), "trains_keep_days": (1, 3650), "weather_days": (1, 10), "pictures_limit_gb": (0.1, 1_000), "basemap_limit_gb": (0.1, 5_000),
           "basemap_world_zoom": (4, 15), "port_weather_ports": (0, 400), "basemap_region_zoom": (8, 15), "numbeo_daily": (0, 200),
           "wikipedia_countries_daily": (0, 500), "wikipedia_cities_daily": (0, 500), "wikipedia_empires_daily": (0, 500),
           "history_event_min_links": (5, 200), "historic_min_links": (1, 200), "map_history_year": (-3400, 2024),
