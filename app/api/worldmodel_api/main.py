@@ -59,8 +59,19 @@ def _tiles_starter() -> None:
         pass
 
 
+API_THREADS = 120
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:  # more threads for page calls: most of a call's time is spent waiting (a lock, a kept answer being worked out,
+        # a site), and with the default 40 a few dozen waiting calls left even instant ones (a country's wars, read from
+        # a file) queueing for ten seconds and more. Waiting threads cost next to nothing.
+        import anyio.to_thread
+
+        anyio.to_thread.current_default_thread_limiter().total_tokens = API_THREADS
+    except Exception:  # noqa: BLE001 - the default then
+        pass
     background = wiki.Background(wiki_targets)
     background.start()
     try:  # ships saved in the background while the app runs (Settings > Transport: Collect ships)

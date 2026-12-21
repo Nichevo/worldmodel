@@ -136,7 +136,9 @@ def place_in(text: str, cities: list[tuple[str, float, float]]) -> dict | None:
     low = f" {(text or '').lower()} "
     for name, lat, lon in cities:
         n = name.lower()
-        if len(n) >= 4 and re.search(rf"(?<![a-z]){re.escape(n)}(?![a-z])", low):
+        # the plain substring test first: a regex per city was most of the Newsdesk map's 30 s (hundreds of stories
+        # against hundreds of big cities each)
+        if len(n) >= 4 and n in low and re.search(rf"(?<![a-z]){re.escape(n)}(?![a-z])", low):
             return {"name": name, "lat": lat, "lon": lon}
     return None
 

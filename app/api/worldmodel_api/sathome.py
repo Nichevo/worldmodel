@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 import os
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 
@@ -221,8 +222,28 @@ def age(f: dict, now: datetime) -> str | None:
 
 
 # ----------------------------------------------------------------------------- places near a find
+_NEAR: OrderedDict = OrderedDict()  # (build, lon, lat, km) -> places near, the last NEAR_KEPT kept
+NEAR_KEPT = 3000
+
+
+def _build(q: Rows) -> str:
+    """The build answers from the warehouse's own rows() are kept for; "none" (nothing kept) for any other q."""
+    try:
+        from worldmodel_api import core
+
+        return core._build_id() if q is core.rows else "none"
+    except Exception:  # noqa: BLE001 - no warehouse yet
+        return "none"
+
+
 def near(q: Rows, lon: float, lat: float, km: float) -> list[dict]:
-    """Items of the map's place layers within km, nearest first, one row per item."""
+    """Items of the map's place layers within km, nearest first, one row per item. Kept per build: the home page
+    asks for every find on each call (some 300 queries, and as many table checks, a call before they were kept)."""
+    build = _build(q)
+    key = (build, round(lon, 4), round(lat, 4), km)
+    hit = _NEAR.get(key) if build != "none" else None
+    if hit is not None:
+        return list(hit)
     try:
         if not q("SELECT 1 FROM information_schema.tables WHERE table_name = 'layer_items'", []):
             return []
@@ -240,7 +261,12 @@ def near(q: Rows, lon: float, lat: float, km: float) -> list[dict]:
         r["km"] = round(math.hypot((r["lat"] - lat) * 111.32, (r["lon"] - lon) * 111.32 * math.cos(math.radians(lat))), 1)
         if r["km"] <= km:
             out.append(r)
-    return sorted(out, key=lambda r: r["km"])
+    out.sort(key=lambda r: r["km"])
+    if build != "none":
+        _NEAR[key] = out
+    while len(_NEAR) > NEAR_KEPT:
+        _NEAR.popitem(last=False)
+    return list(out)
 
 
 def _near_sectors(items: list[dict]) -> list[str]:

@@ -8,7 +8,7 @@ import re
 
 from worldmodel_api import newsdesk, userdata
 from worldmodel_api.briefing import place_in
-from worldmodel_api.core import _build_id, _has_cities, api, cursor, rows
+from worldmodel_api.core import _build_id, _has_cities, api, cursor
 
 GROUP_TYPES = ("bloc", "alliance", "group")
 _names: dict = {"key": None, "result": None}
@@ -55,16 +55,27 @@ def newsdesk_about(entity_id: str, limit: int = Query(8, ge=1, le=20)):
     return newsdesk.about(s, entity_id[:40], limit)
 
 
+_TOWNS: dict = {"build": None, "by": {}}  # country -> its towns, kept for the build (the map asks again on every new summary)
+
+
 def _towns(countries: list[str]) -> dict[str, list[tuple[str, str, float, float, float]]]:
-    """Towns of 1,000 people or more in these countries, biggest first: (name, ascii name, lat, lon, people)."""
+    """Towns of 1,000 people or more in these countries, biggest first: (name, ascii name, lat, lon, people).
+    Only countries not asked about before in this build are read from the warehouse."""
     if not countries or not _has_cities():
         return {}
-    out: dict[str, list[tuple]] = {}
-    for r in rows("""SELECT country_id, name, coalesce(ascii_name, name) AS ascii, lat, lon, coalesce(population, 0) AS pop
-            FROM cities WHERE population >= 1000 AND country_id IN (SELECT unnest(?)) ORDER BY population DESC""",
-                  [sorted(set(countries))]):
-        out.setdefault(r["country_id"], []).append((r["name"], r["ascii"], r["lat"], r["lon"], r["pop"]))
-    return out
+    build = _build_id()
+    if _TOWNS["build"] != build:
+        _TOWNS.update(build=build, by={})
+    by: dict[str, list[tuple]] = _TOWNS["by"]
+    missing = sorted(set(countries) - set(by))
+    if missing:
+        got: dict[str, list[tuple]] = {c: [] for c in missing}
+        for c, n, a, lat, lon, pop in cursor().execute(
+                """SELECT country_id, name, coalesce(ascii_name, name), lat, lon, coalesce(population, 0) FROM cities
+                   WHERE population >= 1000 AND country_id IN (SELECT unnest(?)) ORDER BY population DESC""", [missing]).fetchall():
+            got[c].append((n, a, lat, lon, pop))
+        by.update(got)
+    return {c: by[c] for c in countries if by.get(c)}
 
 
 def _clean_place(p: str) -> list[str]:
@@ -124,7 +135,7 @@ def newsdesk_map():
         return _map["out"]
     stories = list((pkg or {}).get("stories", {}).values())
     try:
-        locate = locator([x for x in stories if isinstance(x, dict)])
+        locate = locator([x for x in stories if isinstance(x, dict) and x.get("countries") and (x.get("outlets") or 0) >= 2])
     except Exception:  # no build yet: every story at its country
         locate = lambda st: {"name": None, "lat": None, "lon": None, "how": "country",  # noqa: E731
                              "country": (st.get("countries") or [None])[0], "said": None}

@@ -233,6 +233,7 @@ def test_disk_usage_and_old_reports_worked_out_once_when_asked_together(tmp_path
     (tmp_path / "warehouse" / "reports").mkdir(parents=True)
     (tmp_path / "raw").mkdir()
     (tmp_path / "raw" / "a.bin").write_bytes(b"x" * 10)
+    (tmp_path / "warehouse" / "reports" / "20261101T000000Z.md").write_text("# r\n\nok\n")
     walks, reads = [], []
     real_walk, real_read = local._disk_usage, local._read_reports
 
@@ -241,10 +242,10 @@ def test_disk_usage_and_old_reports_worked_out_once_when_asked_together(tmp_path
         time.sleep(0.2)
         return real_walk(root)
 
-    def read(root):
+    def read(root, only=None):
         reads.append(1)
         time.sleep(0.2)
-        return real_read(root)
+        return real_read(root, only)
 
     monkeypatch.setattr(local, "_disk_usage", walk)
     monkeypatch.setattr(local, "_read_reports", read)
@@ -261,6 +262,9 @@ def test_disk_usage_and_old_reports_worked_out_once_when_asked_together(tmp_path
     (tmp_path / "warehouse" / "reports" / "20261201T000000Z.md").write_text("# r\n\nok\n")
     local._from_reports(tmp_path)
     assert len(reads) == 2
+    # reports the log already holds are not read at all
+    local._from_reports(tmp_path, {"20261101T000000Z", "20261201T000000Z"})
+    assert len(reads) == 2 and local._from_reports(tmp_path, {"20261101T000000Z", "20261201T000000Z"}) == []
 
 
 def test_a_source_waiting_for_a_busy_site_is_not_a_problem(tmp_path):

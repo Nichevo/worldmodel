@@ -198,3 +198,21 @@ def test_over_time_counts_each_country_for_its_part_in_view(tmp_path, monkeypatc
         core.warehouse = Warehouse(str(SAMPLE))
         for cache in (farm._meta, farm._bands, farm._tiles, farm._views, farm._times, farm._totals):
             cache.clear()
+
+
+def test_view_reads_its_bands_in_one_query(client):
+    """A view over every item asks the warehouse for its bands once, not once per item and band (the Satellite
+    home page's event cards each read a view)."""
+    asked = []
+
+    def q(sql, params):
+        asked.append(sql)
+        return core.rows(sql, params)
+
+    first = farm.view(q, "b1", -60, -35, -40, -15)
+    grid_reads = [s for s in asked if "SELECT" in s and "grid FROM farm_grids" in s]
+    assert len(grid_reads) == 1, grid_reads
+    farm._views.clear()
+    assert farm.view(q, "b1", -60, -35, -40, -15) == first  # read again from the kept bands
+    assert len([s for s in asked if "grid FROM farm_grids" in s]) == 1
+    assert {c["id"] for c in first["crops"]} >= {"coffee", "maize"}
