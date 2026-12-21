@@ -191,7 +191,7 @@
   limits: Free key.
   status: optional, not used yet
 
-- source: fred
+- source: fred_markets
   name: FRED API (St. Louis Fed)
   env: [FRED_API_KEY]
   needs_key: true
