@@ -242,6 +242,16 @@ def release_calendar() -> list[dict]:
 
 
 @lru_cache
+def market_symbols() -> dict:
+    """Market symbols (Yahoo style) matched to the app's figures, for other apps on the PC
+    (market_symbols.yaml): symbols, data_countries, data_figures, related, bundle_pairs."""
+    data = _yaml("market_symbols.yaml") or {}
+    return {"symbols": data.get("symbols") or {}, "data_countries": data.get("data_countries") or {},
+            "data_figures": data.get("data_figures") or {}, "related": data.get("related") or [],
+            "bundle_pairs": data.get("bundle_pairs") or []}
+
+
+@lru_cache
 def inventions() -> dict:
     """Inventions over time (inventions.yaml): categories with their default related series,
     names of the long-run series used, and each invention with its year (negative for BC),

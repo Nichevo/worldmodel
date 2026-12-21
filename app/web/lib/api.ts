@@ -730,6 +730,7 @@ export type Settings = {
   refresh_alongside: boolean; // slow sites fetched in lanes of their own during a refresh
   build_reuse: boolean; // skip a rebuild when nothing new came in; reuse unchanged build steps
   warm_after_build: boolean; // the slowest pages worked out once after each new build
+  marketmonitor_file: boolean; // var/out/marketmonitor.json written after each new build, for other apps
   prebuilt_keep: boolean; // slow answers that only change with a build kept on disk, read back after a restart
   prebuilt_stale: boolean; // while a new build's copy is made, show the last one marked as the past copy
   profile_tab: "overview" | "everything"; // the tab a country page opens on

@@ -16,6 +16,11 @@ rbnz
     in the files becomes its own indicator (rbnz_<series id>), averaged over each
     year; a few headline series get friendly ids and are switched on in the menus,
     the rest are listed on the Indicators page switched off.
+
+    The main rates are also kept as they are published (RBNZ_DATED): month by month
+    (rbnz_<name>_m, the month's close; B20 mortgage rates the month's figure) and, from
+    B2 daily close, day by day (rbnz_<name>_d): the OCR, 90-day bills, government bonds
+    and swaps at 2, 5 and 10 years, and new mortgage rates.
 """
 
 from __future__ import annotations
@@ -30,13 +35,31 @@ import duckdb
 
 from worldmodel_contract.energy_flow import FUEL_GROUP, RENEWABLE, SECTOR, SECTOR_IDS, SUPPLY_SIGN
 from worldmodel_data.connectors.base import Connector, ConnectorError
+from worldmodel_data.connectors.markets import DatedRows
 from worldmodel_data.connectors.tabular import Rows, indicator, key, num, xlsx_rows, xlsx_sheet_names
 
 log = logging.getLogger(__name__)
 
 RBNZ_FILES = {  # file name (without .xlsx) -> table code
-    "hb1-monthly": "b1", "hb2-monthly-close": "b2", "hb3": "b3", "hb20": "b20",
+    "hb1-monthly": "b1", "hb2-monthly-close": "b2", "hb2-daily-close": "b2", "hb3": "b3", "hb20": "b20",
 }
+# The rates kept month by month and day by day: (table, pattern on "group series" in lower case,
+# name part of the id, plain name, unit).
+RBNZ_DATED = [
+    ("B2", r"cash rate.*official cash rate", "ocr", "Official cash rate (OCR)", "%"),
+    ("B2", r"bank bill.*\b90 days", "bill_90d", "90-day bank bill rate", "%"),
+    ("B2", r"government bo.*\b1 year", "govt_bond_1y", "1-year government bond yield", "%"),
+    ("B2", r"government bo.*\b2 year", "govt_bond_2y", "2-year government bond yield", "%"),
+    ("B2", r"government bo.*\b5 year", "govt_bond_5y", "5-year government bond yield", "%"),
+    ("B2", r"government bo.*\b10 year", "govt_bond_10y", "10-year government bond yield", "%"),
+    ("B2", r"swap.*\b2 year", "swap_2y", "2-year swap rate", "%"),
+    ("B2", r"swap.*\b5 year", "swap_5y", "5-year swap rate", "%"),
+    ("B2", r"swap.*\b10 year", "swap_10y", "10-year swap rate", "%"),
+    ("B20", r"mortg.*floating", "mortgage_floating", "Floating mortgage rate, new customers", "%"),
+    ("B20", r"mortg.*\b1 year", "mortgage_1y", "1-year fixed mortgage rate, new customers", "%"),
+    ("B20", r"mortg.*\b2 years?", "mortgage_2y", "2-year fixed mortgage rate, new customers", "%"),
+    ("B20", r"mortg.*\b5 years?", "mortgage_5y", "5-year fixed mortgage rate, new customers", "%"),
+]
 RBNZ_URL = "https://www.rbnz.govt.nz/-/media/project/sites/rbnz/files/statistics/series/{letter}/{code}/{name}.xlsx"
 RBNZ_PAGE = "https://www.rbnz.govt.nz/statistics"
 # Headline series: a pattern on "group series" (lower case) -> (indicator id, name, description).
@@ -116,8 +139,31 @@ def read_rbnz(path: Path) -> list[dict]:
     return meta
 
 
+def rbnz_dated(s: dict, table: str) -> tuple | None:
+    """The RBNZ_DATED rate a series is, if any."""
+    text = f"{s['group']} {s['name']}".lower()
+    return next((d for d in RBNZ_DATED if d[0] == table and re.search(d[1], text)), None)
+
+
+def month_closes(points: list[tuple[date, float]]) -> dict[date, float]:
+    """The last value in each month, on the month's first day."""
+    out: dict[date, tuple[date, float]] = {}
+    for d, v in points:
+        m = d.replace(day=1)
+        if m not in out or d >= out[m][0]:
+            out[m] = (d, v)
+    return {m: v for m, (_, v) in out.items()}
+
+
+def is_daily(points: list[tuple[date, float]]) -> bool:
+    """More than one value in some month: a daily (or weekly) series."""
+    months = {(d.year, d.month) for d, _ in points}
+    return len(points) > len(months) * 1.5
+
+
 class RBNZ(Connector):
     source_id = "rbnz"
+    stage_version = 2  # 2: the main rates also month by month and day by day (RBNZ_DATED)
     pack = "nz"
     fetch_every_days = 7
     keeps_files = True  # history files loaded by hand (B2 daily 1985-2017) stay when the current ones are refetched
@@ -159,6 +205,9 @@ class RBNZ(Connector):
         files.sort(key=lambda p: (0 if any(p.stem.lower() == n for n in RBNZ_FILES) else 1, p.name))
         yearly: dict[str, dict[int, float]] = {}
         listed: dict[str, dict] = {}
+        monthly: dict[str, dict[date, float]] = {}  # rbnz_<name>_m: published monthly files first, then daily closes
+        daily: dict[str, dict[date, float]] = {}
+        dated_meta: dict[str, tuple] = {}
         for p in files:
             try:
                 series = read_rbnz(p)
@@ -174,6 +223,17 @@ class RBNZ(Connector):
                 if head and head[1] in used:
                     head = None
                 ind = head[1] if head else "rbnz_" + re.sub(r"[^a-z0-9]+", "_", s["id"].lower()).strip("_")
+                dated = rbnz_dated(s, table)
+                if dated:
+                    pts = s["points"]
+                    if is_daily(pts):
+                        into_d = daily.setdefault(dated[2], {})
+                        for d, v in pts:
+                            into_d.setdefault(d, v)
+                    into_m = monthly.setdefault(dated[2], {})
+                    for m, v in month_closes(pts).items():
+                        into_m.setdefault(m, v)
+                    dated_meta[dated[2]] = dated
                 if ind in used:
                     continue
                 used.add(ind)
@@ -194,8 +254,26 @@ class RBNZ(Connector):
                 rows.add("iso3", "NZL", ind, y, v)
         if not len(rows):
             raise ConnectorError("rbnz: no series read; are these RBNZ statistics spreadsheets (B1, B2, B3, B20)?")
+        dated_rows = DatedRows()
+        for part, (table, _, _, name, unit) in dated_meta.items():
+            for freq, got, suffix, how in (("M", monthly, "_m", "month by month (the month's close"
+                                            + ("" if table == "B2" else ", or the month's figure") + ")"),
+                                           ("D", daily, "_d", "day by day (B2 daily close)")):
+                pts = got.get(part)
+                if not pts:
+                    continue
+                ind = f"rbnz_{part}{suffix}"
+                for d, v in pts.items():
+                    dated_rows.add("iso3", "NZL", ind, d, v, freq=freq)
+                listed[ind] = indicator(ind, f"{name} (NZ, {'daily' if freq == 'D' else 'monthly'})",
+                                        f"New Zealand {name[0].lower() + name[1:]}, {how}. Reserve Bank of New Zealand "
+                                        f"table {table}.", unit, "finance", self.source_id, f"{table}:{part}{suffix}",
+                                        decimals=2, frequency=freq, default_on=True)
         self.listed_indicators = list(listed.values())
-        return rows.stage(con, self.source_id, vintage)
+        sql = rows.stage(con, self.source_id, vintage)
+        if len(dated_rows):
+            sql += " UNION ALL " + dated_rows.stage(con, self.source_id, vintage)
+        return sql
 
 
 def rbnz_table(stem: str) -> str:

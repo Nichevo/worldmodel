@@ -172,10 +172,10 @@ sets:
 # tried in order, daily first), invert: true to show 1 / value (a currency quoted in US dollars).
 markets:
   - name: 10-year bond yields
-    note: "Daily for the US (Treasury, via FRED); monthly for the rest (OECD)."
+    note: "Daily for the US (Treasury, via FRED) and New Zealand (RBNZ); monthly for the rest (OECD)."
     change: pt
     rows:
-      - {label: New Zealand, entity: NZL, use: [m_bond_10y]}
+      - {label: New Zealand, entity: NZL, use: [rbnz_govt_bond_10y_d, m_bond_10y]}
       - {label: Australia, entity: AUS, use: [m_bond_10y]}
       - {label: United Kingdom, entity: GBR, use: [m_bond_10y]}
       - {label: United States, entity: USA, use: [mk_bond_10y_d, m_bond_10y]}

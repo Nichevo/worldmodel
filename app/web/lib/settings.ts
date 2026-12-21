@@ -375,6 +375,7 @@ export const DEFAULT_SETTINGS: Settings = {
   refresh_alongside: true,
   build_reuse: true,
   warm_after_build: true,
+  marketmonitor_file: true,
   prebuilt_keep: true,
   prebuilt_stale: true,
   profile_tab: "overview",

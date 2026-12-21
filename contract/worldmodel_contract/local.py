@@ -568,6 +568,7 @@ SETTINGS: dict[str, object] = {
     "refresh_alongside": True,       # slow, polite sites (Metaculus, Polymarket, Global Firepower, NSIDC, IODA, Overpass...) fetched in lanes of their own during a refresh, one request at a time per site
     "build_reuse": True,             # skip a rebuild when nothing new came in; reuse build steps whose inputs are unchanged
     "warm_after_build": True,        # the slowest pages worked out once a minute after each new build
+    "marketmonitor_file": True,      # var/out/marketmonitor.json written after each new build and once a day, for other apps
     "prebuilt_keep": True,           # slow answers that only change with a build kept on disk (var/prebuilt), read back after a restart
     "prebuilt_stale": True,          # while a new build's copy is made, show the last one with a note saying it is the past copy
     "schedule_on": True,             # Windows runs refresh.bat on its own (update.bat makes the task)

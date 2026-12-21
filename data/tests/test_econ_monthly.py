@@ -31,7 +31,8 @@ KEI = H + "".join([
     # unemployment: seasonally adjusted wins over not adjusted; a renamed code found by its label
     kei("USA", "M", "UNRATE_X", "Unemployment rate", "PT_LF", "_Z", "N", "_Z", "2026-10", 4.6),
     kei("USA", "M", "UNRATE_X", "Unemployment rate", "PT_LF", "_Z", "Y", "_Z", "2026-10", 4.4),
-    # unemployment: NZ quarterly and monthly -> monthly only
+    # unemployment: NZ quarterly and monthly -> monthly from its first month, quarters before it
+    kei("NZL", "Q", "UNEMP", "Unemployment rate", "PT_LF", "_Z", "Y", "_Z", "2026-Q2", 5.4),
     kei("NZL", "Q", "UNEMP", "Unemployment rate", "PT_LF", "_Z", "Y", "_Z", "2026-Q3", 5.3),
     kei("NZL", "M", "UNEMP", "Unemployment rate", "PT_LF", "_Z", "Y", "_Z", "2026-09", 5.2),
     # industrial production: total industry wins over manufacturing
@@ -113,7 +114,7 @@ def test_kei(con):
     assert vals(con, "m_cpi_yoy", "USA", "oecd_kei") == [("2026-09", "M", 2.9), ("2026-10", "M", 2.8)]
     assert vals(con, "m_cpi_yoy", "NZL") == [("2026-07", "Q", 2.6)]
     assert vals(con, "m_unemployment", "USA") == [("2026-10", "M", 4.4)]
-    assert vals(con, "m_unemployment", "NZL") == [("2026-09", "M", 5.2)]
+    assert vals(con, "m_unemployment", "NZL") == [("2026-04", "Q", 5.4), ("2026-09", "M", 5.2)]
     assert vals(con, "m_ip_yoy", "DEU") == [("2026-09", "M", -1.5)]
     assert vals(con, "m_bond_10y", "eu") == [("2026-10", "M", 3.1)]
     assert vals(con, "m_bci", "NZL") == [("2026-10", "M", 101.2)]

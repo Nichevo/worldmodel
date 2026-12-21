@@ -72,7 +72,12 @@ def test_rbnz_series(files, tmp_path):
     assert v("rbnz_mortgage_floating") == pytest.approx(8.6) and v("rbnz_mortgage_2y") == pytest.approx(6.9)
     assert v("rbnz_nzd_usd") == pytest.approx(0.6) and v("rbnz_twi") == pytest.approx(70)
     on = dict(con.execute("SELECT indicator_id, default_on FROM indicators WHERE indicator_id LIKE 'rbnz%'").fetchall())
-    assert on["rbnz_ocr"] is True and len(on) == 6
+    assert on["rbnz_ocr"] is True and len(on) == 10
+    # the main rates also month by month (the month's close), on the month's first day
+    m = con.execute("SELECT strftime(period_start, '%Y-%m'), freq, value FROM series WHERE entity_id = 'NZL' AND "
+                    "indicator_id = 'rbnz_ocr_m' ORDER BY period_start").fetchall()
+    assert len(m) == 12 and m[0] == ("2024-01", "M", 5.5) and m[-1] == ("2024-12", "M", 4.25)
+    assert {"rbnz_govt_bond_10y_m", "rbnz_mortgage_floating_m", "rbnz_mortgage_2y_m"} <= set(on)
 
 
 def test_corrections_quarterly_pages(tmp_path):
@@ -119,6 +124,12 @@ def test_rbnz_real_file_and_history(tmp_path):
     assert ocr[2017] == pytest.approx(1.75) and ocr[2018] == pytest.approx(1.75)  # 2018 from the current file, not the 9.0
     assert min(ocr) == 2017 and max(ocr) == 2026
     assert con.execute("SELECT count(*) FROM indicators WHERE indicator_id = 'rbnz_inm_ms61_nzzc'").fetchone()[0] == 1
+    # day by day from a daily file; the month's close from it where no monthly file has the month
+    d = con.execute("SELECT count(*), min(period_start), max(freq) FROM series WHERE indicator_id = 'rbnz_ocr_d'").fetchone()
+    assert d[0] == 21 and str(d[1]) == "2017-01-02" and d[2] == "D"
+    mo = dict(con.execute("SELECT strftime(period_start, '%Y-%m'), value FROM series WHERE indicator_id = 'rbnz_ocr_m'").fetchall())
+    assert mo["2017-01"] == pytest.approx(1.75) and mo["2018-01"] == pytest.approx(1.75)  # 2018 from the current file
+    assert {"rbnz_swap_2y_m", "rbnz_govt_bond_5y_m"} <= {r[0] for r in con.execute("SELECT indicator_id FROM indicators").fetchall()}
 
 
 def test_mbie_energy_balance_and_flow(tmp_path):

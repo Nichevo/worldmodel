@@ -1,0 +1,96 @@
+# Market symbols (Yahoo Finance style, as other apps on this PC use them) matched to the app's
+# figures, for GET /api/v1/marketmonitor/symbol/{symbol}.
+#
+# Currency pairs need no entry: XXXYYY=X (YYY per XXX) and XXX=X (XXX per US dollar) are worked
+# out from fx_usd_d for both currencies.
+#
+# Each symbol: kind (index, rate, commodity, crypto, bank, data), label, entity (whose figure it
+# is; world for prices), use (indicator ids tried in order, daily first: the first one with
+# data is the main series), change (pct or pt: how changes are shown), price (a World Bank Pink
+# Sheet id without price_, for "who this price matters to"), related_to (entities whose
+# related figures are added).
+#
+# An id may carry its kind in front (index:^GSPC, bank:RBNZ); it is matched without it, and
+# upper and lower case are the same.
+
+symbols:
+  # ------------------------------------------------------------------ share indices
+  "^GSPC": {kind: index, label: S&P 500, entity: USA, use: [mk_sp500]}
+  "^IXIC": {kind: index, label: Nasdaq Composite, entity: USA, use: [mk_nasdaq]}
+  "^N225": {kind: index, label: Nikkei 225, entity: JPN, use: [mk_nikkei]}
+  "^NZ50": {kind: index, label: NZX 50 (monthly OECD share price index), entity: NZL, use: [m_share_prices]}
+  "^AXJO": {kind: index, label: ASX 200 (monthly OECD share price index), entity: AUS, use: [m_share_prices]}
+  "^AORD": {kind: index, label: All Ordinaries (monthly OECD share price index), entity: AUS, use: [m_share_prices]}
+  "^FTSE": {kind: index, label: FTSE 100 (monthly OECD share price index), entity: GBR, use: [m_share_prices]}
+  "^GDAXI": {kind: index, label: DAX (monthly OECD share price index), entity: DEU, use: [m_share_prices]}
+  "^FCHI": {kind: index, label: CAC 40 (monthly OECD share price index), entity: FRA, use: [m_share_prices]}
+  "^GSPTSE": {kind: index, label: S&P/TSX (monthly OECD share price index), entity: CAN, use: [m_share_prices]}
+  "^HSI": {kind: index, label: Hang Seng (China's monthly share price index), entity: CHN, use: [m_share_prices]}
+  "000001.SS": {kind: index, label: Shanghai Composite (monthly share price index), entity: CHN, use: [m_share_prices]}
+
+  # ------------------------------------------------------------------ interest rates
+  "^TNX": {kind: rate, label: US 10-year Treasury yield, entity: USA, use: [mk_bond_10y_d, m_bond_10y], change: pt}
+  "^IRX": {kind: rate, label: US 3-month rate, entity: USA, use: [m_rate_3m], change: pt}
+
+  # ------------------------------------------------------------------ commodities
+  "BZ=F": {kind: commodity, label: Brent oil, entity: world, use: [mk_brent, price_crude_brent, price_crude_oil], price: crude_oil}
+  "CL=F": {kind: commodity, label: WTI oil, entity: world, use: [mk_wti, price_crude_wti], price: crude_oil}
+  "NG=F": {kind: commodity, label: Natural gas (US Henry Hub), entity: world, use: [price_natural_gas_us], price: natural_gas_us}
+  "GC=F": {kind: commodity, label: Gold, entity: world, use: [price_gold], price: gold}
+  "SI=F": {kind: commodity, label: Silver, entity: world, use: [price_silver], price: silver}
+  "PL=F": {kind: commodity, label: Platinum, entity: world, use: [price_platinum], price: platinum}
+  "HG=F": {kind: commodity, label: Copper, entity: world, use: [price_copper], price: copper}
+  "ALI=F": {kind: commodity, label: Aluminium, entity: world, use: [price_aluminium], price: aluminium}
+  "ZW=F": {kind: commodity, label: Wheat, entity: world, use: [price_wheat], price: wheat}
+  "ZC=F": {kind: commodity, label: Maize (corn), entity: world, use: [price_maize], price: maize}
+  "ZS=F": {kind: commodity, label: Soybeans, entity: world, use: [price_soybeans], price: soybeans}
+  "ZR=F": {kind: commodity, label: Rice, entity: world, use: [price_rice], price: rice}
+  "KC=F": {kind: commodity, label: Coffee, entity: world, use: [price_coffee], price: coffee}
+  "CC=F": {kind: commodity, label: Cocoa, entity: world, use: [price_cocoa], price: cocoa}
+  "SB=F": {kind: commodity, label: Sugar, entity: world, use: [price_sugar], price: sugar}
+  "CT=F": {kind: commodity, label: Cotton, entity: world, use: [price_cotton], price: cotton}
+  "LE=F": {kind: commodity, label: Beef (live cattle), entity: world, use: [price_beef], price: beef}
+  "TIO=F": {kind: commodity, label: Iron ore, entity: world, use: [price_iron_ore], price: iron_ore}
+  "MTF=F": {kind: commodity, label: Coal (Australian), entity: world, use: [price_coal_au], price: coal_au}
+
+  # ------------------------------------------------------------------ crypto
+  "BTC-USD": {kind: crypto, label: Bitcoin (US$), entity: world, use: [mk_bitcoin]}
+  "ETH-USD": {kind: crypto, label: Ether (US$), entity: world, use: [mk_ether]}
+
+  # ------------------------------------------------------------------ central banks (bank:<id>)
+  "RBNZ": {kind: bank, label: Reserve Bank of New Zealand (OCR), entity: NZL, use: [rbnz_ocr_d, rbnz_ocr_m, bis_policy_rate_m], change: pt}
+  "FED": {kind: bank, label: Federal Reserve (policy rate), entity: USA, use: [bis_policy_rate_m], change: pt}
+  "RBA": {kind: bank, label: Reserve Bank of Australia (cash rate), entity: AUS, use: [bis_policy_rate_m], change: pt}
+  "ECB": {kind: bank, label: European Central Bank (policy rate), entity: eu, use: [bis_policy_rate_m], change: pt, related_to: [eu, DEU]}
+  "BOE": {kind: bank, label: Bank of England (Bank Rate), entity: GBR, use: [bis_policy_rate_m], change: pt}
+  "BOJ": {kind: bank, label: Bank of Japan (policy rate), entity: JPN, use: [bis_policy_rate_m], change: pt}
+  "BOC": {kind: bank, label: Bank of Canada (policy rate), entity: CAN, use: [bis_policy_rate_m], change: pt}
+  "PBOC": {kind: bank, label: People's Bank of China (policy rate), entity: CHN, use: [bis_policy_rate_m], change: pt}
+  "SNB": {kind: bank, label: Swiss National Bank (policy rate), entity: CHE, use: [bis_policy_rate_m], change: pt}
+
+# data:<country>-<figure>, such as data:NZ-CPI. Countries by two-letter code; figures as below.
+data_countries: {NZ: NZL, US: USA, AU: AUS, GB: GBR, UK: GBR, EU: eu, EA: eu, DE: DEU, JP: JPN, CN: CHN, CA: CAN, FR: FRA, CH: CHE}
+data_figures:
+  CPI: {label: Inflation (CPI on a year ago), use: [m_cpi_yoy], change: pt}
+  CORE: {label: Core inflation (on a year ago), use: [m_core_cpi_yoy], change: pt}
+  GDP: {label: GDP growth (on the quarter), use: [gdp_growth_q], change: pt}
+  JOBS: {label: Unemployment rate, use: [m_unemployment], change: pt}
+  UNEMPLOYMENT: {label: Unemployment rate, use: [m_unemployment], change: pt}
+  PAYROLLS: {label: Payrolls (US), use: [us_payrolls], change: pct}
+  RETAIL: {label: Retail sales on a year ago, use: [m_retail_yoy], change: pt}
+  HOUSE: {label: House prices, use: [bis_house_price_nominal], change: pct}
+  RATE: {label: Policy rate, use: [rbnz_ocr_m, bis_policy_rate_m], change: pt}
+
+# The figures added under "related" for a country, in this order (the first id with data is used).
+related:
+  - {label: Policy rate, use: [rbnz_ocr_d, bis_policy_rate_m]}
+  - {label: 2-year government bond yield, use: [rbnz_govt_bond_2y_d]}
+  - {label: 10-year government bond yield, use: [mk_bond_10y_d, rbnz_govt_bond_10y_d, m_bond_10y]}
+  - {label: Inflation (CPI on a year ago), use: [m_cpi_yoy]}
+  - {label: Unemployment rate, use: [m_unemployment]}
+  - {label: GDP growth (on the quarter), use: [gdp_growth_q]}
+  - {label: Real trade-weighted exchange rate, use: [bis_eer_real_m]}
+  - {label: Share prices on a year ago, use: [m_share_prices_yoy]}
+
+# Currency pairs also written to the daily file var/out/marketmonitor.json (with every symbol above).
+bundle_pairs: [NZDUSD=X, AUDUSD=X, EURUSD=X, GBPUSD=X, JPY=X, CNY=X, CAD=X, CHF=X, NZDAUD=X, NZDEUR=X, NZDGBP=X, NZDJPY=X]

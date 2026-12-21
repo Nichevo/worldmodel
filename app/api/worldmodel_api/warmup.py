@@ -181,7 +181,7 @@ def warm_once(app, paths=None) -> dict[str, float]:
 
 def start(app, build_id, settings) -> threading.Thread:
     def loop() -> None:
-        seen = None
+        seen = made = None
         while True:
             try:
                 bid = build_id()
@@ -205,6 +205,12 @@ def start(app, build_id, settings) -> threading.Thread:
                             if speed.recording():  # and every call timed, kept on the Speed page's Sweeps tab
                                 speed.run_sweep(app, how="weekly")
                     seen = (bid, date.today())
+                if (bid, date.today()) != made and settings().get("marketmonitor_file", True):
+                    from worldmodel_api import core, marketmonitor
+
+                    made = (bid, date.today())  # once a build and day, even if it fails
+                    n = marketmonitor.write_bundle(core.rows, bid)  # var/out/marketmonitor.json, for other apps
+                    log.info("market symbols file: %d symbols for build %s", n, bid)
             except Exception as exc:  # noqa: BLE001 - try again on the next look
                 log.debug("warm-up: %s", exc)
             time.sleep(30)

@@ -2230,6 +2230,26 @@ def economy_matters(price_id: str):
     return out
 
 
+@api.get("/marketmonitor/symbols")
+def marketmonitor_symbols():
+    """The market symbols matched to the app's figures (market_symbols.yaml). Currency pairs such as NZDUSD=X
+    work without being listed."""
+    from worldmodel_api import marketmonitor
+    return {"symbols": marketmonitor.symbols()}
+
+
+@api.get("/marketmonitor/symbol/{symbol}")
+def marketmonitor_symbol(symbol: str, days: int = Query(366, ge=7, le=3660, description="How far back the points go")):
+    """What the app knows about one market symbol (Yahoo style: NZDUSD=X, ^GSPC, GC=F, BTC-USD, bank:RBNZ,
+    data:NZ-CPI): the figure with its month and year change and points, related country figures, who a
+    commodity matters to, the app's 30-day range with how often such ranges held, and the next releases."""
+    from worldmodel_api import marketmonitor
+    out = marketmonitor.symbol(rows, symbol, days=days)
+    if out is None:
+        raise HTTPException(404, f"{symbol} is not matched to any figure (add it to market_symbols.yaml)")
+    return out
+
+
 @api.get("/economy/alerts")
 def economy_alerts():
     """The figures you asked to hear about, and those with a new period this week."""

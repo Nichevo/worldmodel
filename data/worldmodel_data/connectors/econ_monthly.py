@@ -259,10 +259,8 @@ def kei_rows(data: list[dict], out: DatedRows) -> int:
                 code(r[unit]).upper() if unit else "")
         got[(fid, a, ps[1])][k][rank][ps[0]] = v
     n = 0
-    have_m = {(fid, a) for (fid, a, f) in got if f == "M"}
+    made: dict[tuple, dict[date, float]] = {}
     for (fid, a, f), by in got.items():
-        if f == "Q" and (fid, a) in have_m:
-            continue  # monthly wins where a country has both
         if kinds[fid] == "level":
             if not by.get("l"):
                 continue
@@ -271,7 +269,14 @@ def kei_rows(data: list[dict], out: DatedRows) -> int:
             vals = dict(yoy(by["l"][min(by["l"])], f)) if by.get("l") else {}
             if by.get("g"):
                 vals.update(by["g"][min(by["g"])])  # published growth where there is one
+        made[(fid, a, f)] = vals
+    # monthly wins from its first month; quarters stay before it (Australia's CPI went monthly in 2025)
+    first_m = {(fid, a): min(vals) for (fid, a, f), vals in made.items() if f == "M" and vals}
+    for (fid, a, f), vals in made.items():
+        cut = first_m.get((fid, a)) if f == "Q" else None
         for d, v in vals.items():
+            if cut and _next(d, "Q") > cut:
+                continue
             out.add("iso3", a, fid, d, round(v, 4), freq=f)
             n += 1
     have_m = {a for (a, f) in share_moves if f == "M"}
@@ -311,7 +316,7 @@ def conf_rows(data: list[dict], out: DatedRows) -> int:
 
 class OECDKEI(Connector):
     source_id = "oecd_kei"
-    stage_version = 2  # 2: m_share_prices, a share price index chained from the monthly changes
+    stage_version = 3  # 2: m_share_prices chained from the monthly changes; 3: quarters kept before monthly figures start
     switch = "econ_monthly_fetch"
     fetch_every_days = 7
 
