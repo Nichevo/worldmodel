@@ -33,8 +33,8 @@ export default function ProjectsBoard({ s, save }: { s: Settings; save: (p: Part
   return (
     <>
       <p className="small ink-2" style={{ marginTop: 0 }}>Big projects being built are taken a few at a time from the project lists and checked from satellite pictures
-        (<Link href="/spotting?tab=projects">Satellite &gt; Things I watch &gt; Projects being built</Link>). The list grows slowly: 10 in the first week, 20 a week for four weeks,
-        then the number a month below. Nothing is ever deleted.</p>
+        (<Link href="/spotting?tab=projects">Satellite &gt; Things I watch &gt; Projects being built</Link>). The list grows slowly: 10 on the first day, then 80 more spread over the next five weeks (a few a day),
+        then the number a month below, also a little each day. The hand-typed big chip, battery and car plants come in straight away. Nothing is ever deleted.</p>
       <SettingRow k="projects_on" label="Watch projects being built" hint="Adds projects and checks each one from the clearest new Sentinel-2 picture while the app runs (Planetary Computer, no key). Off: nothing is added or checked; what is kept stays." off={!s.projects_on}>
         <label className="switch"><input type="checkbox" checked={s.projects_on} onChange={(e) => save({ projects_on: e.target.checked })} /><span>{s.projects_on ? "On" : "Off"}</span></label>
       </SettingRow>

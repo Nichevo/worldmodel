@@ -76,7 +76,8 @@ DEFAULTS = {
     "projects_osm_fetch": True,    # a refresh reads roads, rail, sites and towers being built from OpenStreetMap
 }
 EVERY_DAYS = {"monthly": 30, "weekly": 7}
-# The slow start: this many in the first week, then this many a week for four weeks, then the monthly rate.
+# The slow start: this many on the first day, then RAMP_WEEKLY x RAMP_WEEKS spread a little a day over
+# the next five weeks, then the monthly rate. The hand-typed big plants come in outside it.
 RAMP_FIRST = 10
 RAMP_WEEKLY = 20
 RAMP_WEEKS = 4

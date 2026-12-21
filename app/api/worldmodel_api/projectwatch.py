@@ -39,6 +39,7 @@ from worldmodel_api import zonewatch
 log = logging.getLogger(__name__)
 
 PER_RUN_CHECKS = 2       # picture checks in one 15-minute look
+TYPED_PER_RUN = 4  # hand-typed plants added a look (their first checks follow, two a look)
 PER_RUN_ADDS = 3         # projects added in one look (the day's adds are spread out)
 SECTION_KM = 2.0         # a road or rail line is watched as boxes this wide along it
 MOST_SECTIONS = 12
@@ -297,14 +298,11 @@ def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[s
 
 
 def _quota(per_month: int, days: int) -> int:
-    """How many may have been added in all by this day: RAMP_FIRST on the first day, then from day 7
-    RAMP_WEEKLY a week for RAMP_WEEKS weeks, then the monthly rate, each handed out a little every day
-    so something is added most days rather than a week's worth at once."""
-    quota = spec.RAMP_FIRST
-    ramp_days = spec.RAMP_WEEKS * 7
-    if days >= 7:
-        quota += spec.RAMP_WEEKLY * min(ramp_days, days - 6) // 7
-    ramp_end = 7 + ramp_days
+    """How many may have been added in all by this day: RAMP_FIRST on the first day, then the slow
+    start's RAMP_WEEKLY x RAMP_WEEKS spread evenly over its five weeks, then the monthly rate, each
+    handed out a little every day so something is added most days rather than a week's worth at once."""
+    ramp_end = 7 * (spec.RAMP_WEEKS + 1)
+    quota = spec.RAMP_FIRST + spec.RAMP_WEEKLY * spec.RAMP_WEEKS * min(days, ramp_end) // ramp_end
     if days >= ramp_end:
         quota += per_month * (days - ramp_end + 1) // 30
     return quota
@@ -356,15 +354,21 @@ def add_some(q: Rows, settings: dict, now: datetime | None = None, most: int = P
         d.setdefault("started", now.isoformat(timespec="seconds"))
         auto = sum(1 for p in d["projects"].values() if p.get("by") == "auto")
         n = min(most, allowed(settings, d["started"], auto, now))
-        if n <= 0:
-            _save(d)
-            return []
+        stopped = settings.get("projects_paused") or not settings.get("projects_on", True)
         have = {p["src"] for p in d["projects"].values()}
         near = [(p["kind"], p["lon"], p["lat"]) for p in d["projects"].values()]
-        order = pick_order(candidates(q), settings, have, set(d["removed"]), near)
+        order = pick_order(candidates(q), settings, have, set(d["removed"]), near) if (n > 0 or not stopped) else []
+        # the hand-typed big plants (catalogues/big_factories.yaml) come in at once, outside the slow start
+        typed = [] if stopped else [c for c in order if c.get("first")][:TYPED_PER_RUN]
+        pick = typed + [c for c in order if not c.get("first")][:max(0, n)]
+        if not pick:
+            if order:
+                d["waiting"] = len(order)
+            _save(d)
+            return []
         got = []
-        for c in order[:n]:
-            p = _new_record(c, "auto", now)
+        for c in pick:
+            p = _new_record(c, "you" if c.get("first") else "auto", now)
             d["projects"][p["id"]] = p
             got.append(p)
         d["last_add"] = now.isoformat(timespec="seconds")

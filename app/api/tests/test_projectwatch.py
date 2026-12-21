@@ -73,12 +73,12 @@ def test_allowed_follows_the_slow_start():
     t0 = datetime(2026, 12, 1, tzinfo=UTC)
     s = dict(SETTINGS)
     assert pw.allowed(s, t0.isoformat(), 0, t0) == 10
-    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=3)) == 0
-    assert pw.next_add(s, t0.isoformat(), 10, t0 + timedelta(days=3)) == (t0 + timedelta(days=7)).isoformat(timespec="minutes")
-    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=7)) == 2  # then a few a day, not a week's worth at once
-    assert pw.allowed(s, t0.isoformat(), 12, t0 + timedelta(days=8)) == 3
-    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=13)) == 20  # 20 a week
-    assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=34)) == 0  # 10 + 4 x 20 by the end of the ramp
+    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(hours=20)) == 0
+    assert pw.next_add(s, t0.isoformat(), 10, t0 + timedelta(hours=20)) == (t0 + timedelta(days=1)).isoformat(timespec="minutes")
+    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=1)) == 2  # then a few a day, from the second day
+    assert pw.allowed(s, t0.isoformat(), 12, t0 + timedelta(days=5)) == 9
+    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=14)) == 32
+    assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=34)) == 0  # 10 + 4 x 20 by the end of the slow start
     assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=35)) == 1  # then the monthly rate, a little a day
     assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=64)) == 40
     assert pw.allowed({**s, "projects_paused": True}, t0.isoformat(), 0, t0) == 0
@@ -95,6 +95,25 @@ def test_pick_order_nz_first_then_biggest():
     assert [p["name"] for p in got] == ["Kiwi Wind", "Texas Solar", "Big Indian Solar"]
     got = pw.pick_order(cands, {**SETTINGS, "projects_kinds": {"power": False}}, set(), set(), [])
     assert got == []
+
+
+def test_typed_plants_come_in_outside_the_slow_start(home):
+    t0 = datetime(2026, 12, 1, tzinfo=UTC)
+    fabs = []
+    for i in range(6):
+        f = _feat(f"typed:f{i}", f"Fab {i}", "factory", -76 + i, 43, None, "USA")
+        f["properties"].update(first=True, box_km=5)
+        fabs.append(f)
+    feats = [_feat("b", "Kiwi Wind", "power", 175, -41, 30, "NZL"), *fabs]
+    q = _rows(feats)
+    s = dict(SETTINGS)
+    got = pw.add_some(q, s, t0 + timedelta(hours=1), most=0)  # no room in the slow start: the typed ones still come
+    assert [p["name"] for p in got] == ["Fab 0", "Fab 1", "Fab 2", "Fab 3"] and all(p["by"] == "you" for p in got)
+    got = pw.add_some(q, s, t0 + timedelta(hours=2), most=0)
+    assert [p["name"] for p in got] == ["Fab 4", "Fab 5"]
+    assert pw.add_some(q, {**s, "projects_paused": True}, t0 + timedelta(hours=3)) == []
+    got = pw.add_some(q, s, t0 + timedelta(hours=3))
+    assert [p["name"] for p in got] == ["Kiwi Wind"]  # the slow start's own, which typed ones did not use up
 
 
 def test_typed_plants_jump_the_queue():
