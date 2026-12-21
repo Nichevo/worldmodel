@@ -14,6 +14,8 @@ import { chrome } from "@/lib/charts";
 import { compact } from "@/lib/format";
 import { big, geo, HEADING_COLOR, SIDE_COLORS, type Heading, type WarProfile, type WarSummary } from "@/lib/geopol";
 import { cssVar } from "@/lib/colors";
+import { api, type NewsdeskUpdate } from "@/lib/api";
+import WarUpdates, { countUpdates, UpdateCounts } from "@/components/wars/WarUpdates";
 
 // Wars > Current wars: every war in the contract's conflicts.yaml, with days running, deaths recorded since it began
 // (UCDP and ACLED apart), which way it is heading (our own figures: four weeks against the four before) and, for one
@@ -125,6 +127,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
         <h3 style={{ marginTop: 0 }}>Which way it is heading</h3>
         <HeadingBar h={w.heading} />
       </div>
+      <WarUpdates war={id} names={Object.fromEntries(w.countries.map((c, i) => [c, w.country_names[i]]))} />
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Sides and backers</h3>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(3, w.sides.length)}, minmax(0, 1fr))`, gap: 12 }}>
@@ -191,7 +194,10 @@ export default function CurrentWars() {
   const [region, setRegion] = useState("");
   const [kind, setKind] = useState("");
   const [sort, setSort] = useState<"deaths" | "heading" | "days">("deaths");
+  const [updates, setUpdates] = useState<NewsdeskUpdate[] | null>(null);
   useEffect(() => { geo.wars().then((d) => setList(d.conflicts)).catch((e) => setErr(String(e.message || e))); }, []);
+  // Newsdesk's war updates (unchecked Telegram posts, last 24 hours), counted per war by its countries.
+  useEffect(() => { api.newsdeskUpdates({ limit: 300 }).then((d) => setUpdates(d.ok && !d.off ? d.updates : null)).catch(() => setUpdates(null)); }, []);
   const go = (c: string | null) => router.replace(c ? `/wars?c=${c}` : "/wars", { scroll: false });
   if (pick) return <Profile id={pick} onBack={() => go(null)} />;
   if (err) return <p className="error">{err}</p>;
@@ -220,7 +226,7 @@ export default function CurrentWars() {
       </div>
       <div style={{ overflowX: "auto" }}>
         <table className="summary-table">
-          <thead><tr><th>War</th><th>Kind</th><th>Where</th><th className="num">Days</th><th className="num" title="The larger of UCDP's and ACLED's count for the last 12 months">Deaths, last 12 months</th><th>Heading</th><th>Sides</th></tr></thead>
+          <thead><tr><th>War</th><th>Kind</th><th>Where</th><th className="num">Days</th><th className="num" title="The larger of UCDP's and ACLED's count for the last 12 months">Deaths, last 12 months</th><th>Heading</th>{updates && <th title="Newsdesk's war updates naming the war's countries: unchecked Telegram posts of the last 24 hours (▲ escalation, ▼ calming)">News, 24 h</th>}<th>Sides</th></tr></thead>
           <tbody>{shown.map((w) => (
             <tr key={w.id}>
               <td><button className="link" style={{ textAlign: "left" }} onClick={() => go(w.id)}>{w.name}</button></td>
@@ -229,12 +235,14 @@ export default function CurrentWars() {
               <td className="num">{w.days.toLocaleString()}</td>
               <td className="num">{last12(w) ? last12(w).toLocaleString() : <span className="muted">–</span>}</td>
               <td><HeadingChip h={w.heading} /></td>
+              {updates && <td><UpdateCounts n={countUpdates(updates, w.countries)} /></td>}
               <td className="small">{w.sides.map((s) => s.name).join(" vs ")}</td>
             </tr>))}</tbody>
         </table>
       </div>
       <p className="caption">What each war is and who backs whom is typed into the app; deaths, events and the heading are worked out from UCDP and ACLED
-        (four weeks against the four before), beside CrisisWatch on each war&apos;s page. Countries with more than one war count only events inside that war&apos;s area.</p>
+        (four weeks against the four before), beside CrisisWatch on each war&apos;s page. Countries with more than one war count only events inside that war&apos;s area.
+        {updates && <> News, 24 h: Newsdesk&apos;s war updates (unchecked Telegram posts) naming the war&apos;s countries, so a country with two wars counts its posts in both.</>}</p>
     </div>
   );
 }

@@ -901,6 +901,9 @@ export type Settings = {
   newsdesk_on: boolean; // Briefing Top stories and country In the news from Newsdesk, the separate news app
   newsdesk_url: string; // Newsdesk's address (its summary file is read when it does not answer)
   newsdesk_folder: string; // blank: a Newsdesk folder beside the worldmodel folder
+  newsdesk_week: boolean; // Briefing > Week shows Newsdesk's weekly report
+  newsdesk_forecasts: boolean; // Predictions lists and scores Newsdesk's storyline chances
+  newsdesk_war_updates: boolean; // Wars and the Fighting map layer show Newsdesk's war updates (unchecked Telegram posts)
   world_dataverse_fetch: boolean; // refresh downloads WORLD Policy's files from Harvard Dataverse
   world_dataverse_name: string;
   world_dataverse_email: string;
@@ -1123,6 +1126,14 @@ export type NewsdeskMapStory = NewsdeskStory & { events: NewsdeskEvent[];
   at: { name: string | null; lat: number | null; lon: number | null; how: "town" | "city" | "country"; country: string | null; said: string | null } | null };
 export type NewsdeskMap = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
   stories: NewsdeskMapStory[]; countries: Record<string, string[]> };
+// Newsdesk's war updates: posts of the last 24 hours from public Telegram channels, in English where translated,
+// tagged by country and kind. Unchecked posts. With placed, where each is drawn (a big city it names, else its country).
+export type WarUpdateKind = "escalation" | "calming" | "development";
+export type NewsdeskUpdate = { id: number; at: string | null; channel: string | null; text: string | null; original: string | null;
+  language: string | null; countries: string[]; kind: WarUpdateKind; url: string | null;
+  where?: { name: string | null; lat: number | null; lon: number | null; how: "town" | "city" | "country"; country: string | null; said: string | null } };
+export type NewsdeskUpdates = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
+  countries?: string[]; updates: NewsdeskUpdate[] };
 // Travel advisories from four governments on one 1-4 scale (0: no level given).
 export type AdvisoryRow = { level: number; words: string | null; parts: boolean | null; updated: string | null; url: string | null };
 export type AdvisoryRegister = { id: "nz" | "au" | "gb" | "us"; name: string; short: string; url: string; read: string | null; count: number; error: string | null };
@@ -2445,6 +2456,8 @@ export const api = {
   crisiswatch: (month?: string) => get<CrisisWatchMonth>("/crisiswatch", { month }),
   newsdeskTop: (limit = 8) => get<NewsdeskStories>(`/newsdesk/top?limit=${limit}`),
   newsdeskMap: () => get<NewsdeskMap>("/newsdesk/map"),
+  newsdeskUpdates: (q: { countries?: string[]; war?: string; placed?: boolean; limit?: number } = {}) => get<NewsdeskUpdates>("/newsdesk/updates", {
+    countries: q.countries?.join(",") || undefined, war: q.war, placed: q.placed ? "true" : undefined, limit: q.limit }),
   newsdeskAbout: (entity: string, limit = 8) => get<NewsdeskStories>(`/newsdesk/about/${encodeURIComponent(entity)}?limit=${limit}`),
   advisories: () => get<AdvisoryWorld>("/advisories"),
   advisory: (entity: string) => get<AdvisoryCountry>(`/advisories/${encodeURIComponent(entity)}`),

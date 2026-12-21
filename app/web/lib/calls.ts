@@ -14,8 +14,8 @@ export type Member = {
   left_out: string | null; call_id: string | null;
 };
 export type Call = {
-  id: string; src: "model" | "log" | "crowd" | "expert" | "team"; family: string; measure: string | null; group: string; entity: string | null;
-  who_kind: "app" | "crowd" | "expert" | "you" | "team" | "ai"; who: string; question: string; topic: string; kind: "chance" | "number" | "date";
+  id: string; src: "model" | "log" | "crowd" | "expert" | "team" | "newsdesk"; family: string; measure: string | null; group: string; entity: string | null;
+  who_kind: "app" | "crowd" | "expert" | "you" | "team" | "ai" | "news"; who: string; question: string; topic: string; kind: "chance" | "number" | "date";
   value: number | string; lo: number | null; hi: number | null; unit: string | null; decimals?: number | null;
   usual: number | null; usual_label: string; made: string; due: string | null; origin?: string; target?: string; horizon?: number;
   why: string[]; href: string; actual: number | boolean | string | null; result?: "right" | "wrong"; surprise?: number;

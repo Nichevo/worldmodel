@@ -7,12 +7,18 @@ port). worldmodel reads only that package, never Newsdesk's database:
 * summary(): the package, from Newsdesk's address (a quick call), else the file in its folder,
   kept for a minute. None when Newsdesk is not installed or has written nothing yet.
 * The Briefing's "Top stories" card and each country's "In the news" card use it.
+* week(): Newsdesk's weekly report, short, for the Briefing's Week digest (kept with the digest).
+* war_updates(): the newest war posts from the Telegram channels Newsdesk reads (unchecked), matched to
+  worldmodel's wars by country (Wars page, the Fighting map layer).
+* sync_forecasts() / forecast_set(): Newsdesk's storyline chances (escalate, calm, end in 30 and 90 days) and every
+  one already scored, kept in <data>/forecasts/newsdesk.json so the Predictions record lists and scores them
+  (calls.newsdesk_calls) even while Newsdesk is closed.
 * write_names(): worldmodel's groups (EU, NATO, ASEAN ...) with their short names go to
   Newsdesk's var/in/names.json, so Newsdesk can tag stories about them. Written only when
   the list changes.
 
 Settings > Briefing: newsdesk_on, newsdesk_url, newsdesk_folder (blank: a Newsdesk folder
-beside the worldmodel folder).
+beside the worldmodel folder), newsdesk_week, newsdesk_forecasts, newsdesk_war_updates.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import json
 import logging
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -103,10 +110,13 @@ def _story(pkg: dict, sid) -> dict | None:
 
 def _link(pkg: dict, st: dict, url: str) -> str | None:
     """The story's page in Newsdesk, at the address set here (the package's own may be 127.0.0.1)."""
-    link = st.get("link")
+    return fix_link(st.get("link"), str(pkg.get("api") or ""), url)
+
+
+def fix_link(link, own: str, url: str) -> str | None:
+    """A Newsdesk link moved to the address set here."""
     if not isinstance(link, str):
         return None
-    own = str(pkg.get("api") or "")
     if url and own and link.startswith(own):
         link = url.rstrip("/") + link[len(own):]
     return link if link.startswith(("http://", "https://")) else None
@@ -225,3 +235,164 @@ def write_names(settings: dict, groups: list[tuple], root: Path | None = None) -
     except OSError as exc:
         log.warning("Newsdesk names not written: %s", exc)
         return f"not written ({exc})"
+
+
+# ----------------------------------------------------------------------------- the weekly report (Week digest)
+def short_week(body: dict | None, own: str, url: str) -> dict | None:
+    """Newsdesk's weekly report cut to what the Week digest shows (the same fields as its summary's `week`)."""
+    if not isinstance(body, dict) or not body.get("week"):
+        return None
+    base = url.rstrip("/") if url.startswith(("http://", "https://")) else own.rstrip("/")
+
+    def link(x: dict, path: str) -> str | None:
+        return fix_link(x.get("link"), own, url) or (f"{base}{path}" if base else None)
+
+    ai = body.get("ai") if isinstance(body.get("ai"), dict) else None
+    return {"week": body["week"], "from": body.get("from"), "to": body.get("to"), "made_at": body.get("made_at"),
+            "totals": body.get("totals") or {},
+            "top": [{"id": t.get("id"), "title": t.get("title"), "outlets": t.get("outlets"), "countries": t.get("countries") or [],
+                     "link": link(t, f"/story/{t.get('id')}")} for t in (body.get("top") or [])[:8] if isinstance(t, dict)],
+            "rising": [{"id": r.get("id"), "title": r.get("title"), "this_week": r.get("this_week"), "last_week": r.get("last_week"),
+                        "link": f"{base}/storyline/{r.get('id')}" if base else None} for r in (body.get("rising") or [])[:5] if isinstance(r, dict)],
+            "quiet": [{"id": r.get("id"), "title": r.get("title"), "link": f"{base}/storyline/{r.get('id')}" if base else None}
+                      for r in (body.get("quiet") or [])[:5] if isinstance(r, dict)],
+            "ai": {"overview": ai.get("overview"), "points": ai.get("points") or [], "model": ai.get("model")} if ai else None,
+            "link": link(body, f"/week/{body['week']}")}
+
+
+def week(settings: dict, wid: str | None = None) -> dict | None:
+    """Newsdesk's report for a week (2026-W51): the summary's when it is that week, else asked of Newsdesk's
+    /api/week. None when Newsdesk has none for it (or is off, or not running for a past week)."""
+    if not settings.get("newsdesk_on", True) or not settings.get("newsdesk_week", True):
+        return None
+    got = summary(settings)
+    pkg = got["pkg"] or {}
+    own, url = str(pkg.get("api") or ""), got["url"]
+    have = pkg.get("week") if isinstance(pkg.get("week"), dict) else None
+    if have and (wid is None or have.get("week") == wid):
+        return short_week(have, own, url)
+    if not wid or not url:
+        return None
+    try:
+        r = httpx.get(url.rstrip("/") + "/api/week", params={"week": wid}, timeout=TIMEOUT * 2)
+        if r.status_code != 200:
+            return None
+        body = r.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    if not isinstance(body, dict) or body.get("week") != wid:
+        return None
+    return short_week(body, own or url, url)
+
+
+# ----------------------------------------------------------------------------- war updates (Wars, Fighting layer)
+UPDATE_KINDS = ("escalation", "calming", "development")
+UPDATE_FIELDS = ("id", "at", "channel", "text", "original", "language", "countries", "kind", "url")
+
+
+def war_updates(settings: dict, countries: list[str] | None = None, limit: int = 100) -> dict:
+    """The summary's war updates (Telegram posts of the last 24 hours, unchecked), newest first, optionally only
+    those naming one of the countries."""
+    out = {"ok": False, "off": False, "error": None, "made_at": None, "home": None, "updates": []}
+    if not settings.get("newsdesk_on", True) or not settings.get("newsdesk_war_updates", True):
+        return {**out, "off": True, "error": "Newsdesk war updates are off (Settings > Briefing)."}
+    got = summary(settings)
+    pkg = got["pkg"]
+    out.update(ok=pkg is not None, error=got["error"], made_at=pkg.get("made_at") if pkg else None, home=_home(pkg, got["url"]))
+    if not pkg:
+        return out
+    want = {c.upper() for c in countries} if countries else None
+    for u in pkg.get("war_updates") or []:
+        if not isinstance(u, dict) or u.get("kind") not in UPDATE_KINDS:
+            continue
+        cs = [str(c) for c in u.get("countries") or []]
+        if want is not None and not want.intersection(cs):
+            continue
+        d = {k: u.get(k) for k in UPDATE_FIELDS}
+        d["countries"] = cs
+        if not str(d.get("url") or "").startswith(("http://", "https://")):
+            d["url"] = None
+        out["updates"].append(d)
+        if len(out["updates"]) >= limit:
+            break
+    return out
+
+
+# ----------------------------------------------------------------------------- storyline forecasts (Predictions)
+FORECAST_KINDS = ("escalate", "calm", "end")
+HORIZONS = (30, 90)
+SETTLED_EVERY = 6 * 3600   # seconds between asks for the scored forecasts
+SETTLED_YEARS = 3          # scored forecasts this far back are kept
+_tried: dict = {"at": None}
+
+
+def forecasts_file(root: Path | None = None) -> Path:
+    return (root or local.home()) / "forecasts" / "newsdesk.json"
+
+
+def forecast_set(root: Path | None = None) -> dict:
+    """What is kept: {"open": [newest set per storyline], "settled": [...], "backtest": {kind_h: {cases, skill}},
+    "method"}."""
+    try:
+        d = json.loads(forecasts_file(root).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _open_rows(pkg: dict, url: str) -> list[dict]:
+    own = str(pkg.get("api") or "")
+    out = []
+    for f in (pkg.get("forecasts") or {}).values():
+        if not isinstance(f, dict) or not isinstance(f.get("chances"), dict):
+            continue
+        out.append({"storyline": f.get("id"), "title": f.get("title"), "countries": [str(c) for c in f.get("countries") or []],
+                    "made_at": f.get("made_at"), "as_of": f.get("as_of"), "cell": f.get("cell"), "method": f.get("method"),
+                    "link": fix_link(f.get("link"), own, url), "chances": {
+                        k: {"chance": v.get("chance"), "base": v.get("base"), "cases": v.get("cases")}
+                        for k, v in f["chances"].items() if isinstance(v, dict) and isinstance(v.get("chance"), (int, float))}})
+    out.sort(key=lambda r: (str(r["storyline"]), str(r["made_at"])))
+    return out
+
+
+def sync_forecasts(settings: dict, root: Path | None = None, now: float | None = None) -> str:
+    """Keep Newsdesk's newest chances (from its summary) and, every few hours when Newsdesk answers, every scored
+    forecast and its back-test. The file is written only when something changed, so the Predictions list is
+    worked out again only then. Returns what happened."""
+    if not settings.get("newsdesk_on", True) or not settings.get("newsdesk_forecasts", True):
+        return "off"
+    got = summary(settings, root)
+    pkg = got["pkg"]
+    have = forecast_set(root)
+    new = dict(have)
+    if pkg is not None and "forecasts" in pkg:
+        new["open"] = _open_rows(pkg, got["url"])
+    url = got["url"]
+    now = time.monotonic() if now is None else now
+    if url and (_tried["at"] is None or now - _tried["at"] > SETTLED_EVERY):
+        _tried["at"] = now
+        since = (datetime.now(timezone.utc) - timedelta(days=365 * SETTLED_YEARS)).date().isoformat()
+        try:
+            r = httpx.get(url.rstrip("/") + "/api/forecasts/settled", params={"since": since, "limit": 10000}, timeout=TIMEOUT * 3)
+            if r.status_code == 200 and isinstance(r.json(), list):
+                new["settled"] = [x for x in r.json() if isinstance(x, dict) and x.get("outcome") in (0, 1)]
+            b = httpx.get(url.rstrip("/") + "/api/forecasts", timeout=TIMEOUT * 3)
+            if b.status_code == 200 and isinstance(b.json(), dict):
+                body = b.json()
+                res = (body.get("backtest") or {}).get("results") or {}
+                new["backtest"] = {k: {"cases": v.get("cases"), "skill": v.get("skill")} for k, v in res.items() if isinstance(v, dict)}
+                new["method"] = body.get("method")
+        except (httpx.HTTPError, ValueError) as exc:
+            log.info("Newsdesk forecasts not read: %s", exc)
+    if new == have:
+        return "unchanged"
+    p = forecasts_file(root)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(new, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
+        return "written"
+    except OSError as exc:
+        log.warning("Newsdesk forecasts not kept: %s", exc)
+        return f"not kept ({exc})"

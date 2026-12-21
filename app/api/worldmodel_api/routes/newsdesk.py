@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import Query
+from fastapi import HTTPException, Query
 
 import re
 
@@ -143,3 +143,57 @@ def newsdesk_status():
     return {"on": bool(s.get("newsdesk_on", True)), "url": got["url"], "folder": got["folder"], "from": got["from"],
             "error": got["error"], "made_at": pkg.get("made_at"), "version": pkg.get("newsdesk_version"),
             "stories": len(pkg.get("stories") or {}), "names": _send_names(s) if got["pkg"] else None}
+
+
+_upd: dict = {"key": None, "out": None}
+
+
+@api.get("/newsdesk/updates")
+def newsdesk_updates(countries: str = Query("", description="ISO3 codes, comma-separated; blank: every update"),
+                     war: str = Query("", description="a current war's id (contract conflicts.yaml): its countries"),
+                     placed: bool = Query(False, description="add where to draw each one (the Fighting map layer)"),
+                     limit: int = Query(100, ge=1, le=300)):
+    """Newsdesk's war updates: posts of the last 24 hours from the public Telegram channels it reads, in English where
+    translated, tagged escalation, calming or development. Unchecked posts, never counted as events."""
+    s = userdata.settings()
+    want = [c.strip().upper() for c in countries.split(",") if re.fullmatch(r"[A-Za-z]{3}", c.strip())]
+    if war:
+        from worldmodel_contract import osint
+        got = osint.conflict(war[:60])
+        if got is None:
+            raise HTTPException(404, f"no current war {war[:60]}")
+        want += list(got.get("countries") or [])
+    out = newsdesk.war_updates(s, want or None, limit)
+    if want:
+        out["countries"] = sorted(set(want))
+    if placed and out["updates"]:
+        key = (out["made_at"], _build_id(), tuple(want), limit)
+        if _upd["key"] == key:
+            return _upd["out"]
+        try:
+            locate = locator([{"countries": u["countries"]} for u in out["updates"]])
+            for u in out["updates"]:
+                u["where"] = locate({"countries": u["countries"], "title": u["text"] or ""})
+        except Exception:  # no build yet: drawn at each country's middle
+            for u in out["updates"]:
+                u["where"] = {"name": None, "lat": None, "lon": None, "how": "country", "country": (u["countries"] or [None])[0], "said": None}
+        _upd.update(key=key, out=out)
+    return out
+
+
+@api.get("/newsdesk/week")
+def newsdesk_week(week: str | None = Query(None, pattern=r"^\d{4}-W\d{2}$", description="2026-W51; default Newsdesk's latest")):
+    """Newsdesk's weekly report, short: totals, top stories, rising and quiet storylines, its write-up, a link."""
+    s = userdata.settings()
+    got = newsdesk.week(s, week)
+    return {"ok": got is not None, "week": got}
+
+
+@api.get("/newsdesk/forecasts")
+def newsdesk_forecasts():
+    """Newsdesk's newest storyline chances and how many of its forecasts are scored (kept by the Predictions list)."""
+    s = userdata.settings()
+    state = newsdesk.sync_forecasts(s)
+    d = newsdesk.forecast_set()
+    return {"state": state, "open": d.get("open") or [], "settled": len(d.get("settled") or []),
+            "backtest": d.get("backtest") or {}, "method": d.get("method")}

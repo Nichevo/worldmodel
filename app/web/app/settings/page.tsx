@@ -1575,8 +1575,14 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         save={(v) => save({ news_watch_outlets: v })} />
       <Toggle k="news_previews" label="Read article pages for pictures" hint="Opening a news item on the map reads that one article's page once (and keeps it) for the picture and summary it offers link previews. Off: the news panel shows only what the feeds gave, so items from Wikipedia and some feeds have no picture and a short summary."
         on={s.news_previews} set={(v) => save({ news_previews: v })} />
-      <Toggle k="newsdesk_on" label="Newsdesk stories" hint="Newsdesk is the separate news app (collects many outlets and languages and groups them into stories). On: the Briefing shows its Top stories and each country page its In the news card. Off: neither card shows; nothing else changes."
+      <Toggle k="newsdesk_on" label="Newsdesk stories" hint="Newsdesk is the separate news app (collects many outlets and languages and groups them into stories). On: the Briefing shows its Top stories and each country page its In the news card. Off: nothing from Newsdesk shows: neither card, nor its weekly report, forecasts, war updates or map layer below."
         on={s.newsdesk_on} set={(v) => save({ newsdesk_on: v })} />
+      <Toggle k="newsdesk_week" label="Newsdesk's weekly report in the Week digest" hint="On: Briefing > Week shows Newsdesk's write-up of the week (its top stories, storylines rising and gone quiet, its local model's overview), and keeps it with the digest. Off: the Week digest leaves it out; a digest already kept keeps it."
+        on={s.newsdesk_week} set={(v) => save({ newsdesk_week: v })} />
+      <Toggle k="newsdesk_forecasts" label="Newsdesk's forecasts in Predictions" hint="On: Newsdesk's storyline chances (escalates, calms down or ends within 30 and 90 days) show in Predictions > Coming up, and every one Newsdesk has scored shows in Look back and the Track record, graded against its base rate. Off: Predictions leaves them out."
+        on={s.newsdesk_forecasts} set={(v) => save({ newsdesk_forecasts: v })} />
+      <Toggle k="newsdesk_war_updates" label="Newsdesk's war updates on Wars and the map" hint="On: each war's page lists Newsdesk's war updates of the last 24 hours (unchecked Telegram posts, translated, tagged escalation, calming or development), the Current wars list counts them, and the Fighting and unrest map layer draws them. Off: none of these show."
+        on={s.newsdesk_war_updates} set={(v) => save({ newsdesk_war_updates: v })} />
       <TextField k="newsdesk_url" label="Newsdesk address" value={s.newsdesk_url} placeholder="http://127.0.0.1:8020"
         note="Where Newsdesk answers. When it does not, its summary file is read from the folder below."
         save={(v) => save({ newsdesk_url: v })} />

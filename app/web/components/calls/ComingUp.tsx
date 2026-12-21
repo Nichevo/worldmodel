@@ -25,7 +25,7 @@ export function PlacePicker({ place, setPlace }: { place: string; setPlace: (p: 
   );
 }
 
-export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["team", "Team calls"], ["ai", "AI (local)"], ["you", "You"]];
+export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["team", "Team calls"], ["ai", "AI (local)"], ["news", "Newsdesk"], ["you", "You"]];
 
 export default function ComingUp() {
   const [place, setPlace] = useState("key");
