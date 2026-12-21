@@ -163,7 +163,9 @@ export type LayeredYear = { year: number; label?: string; points: { step: number
 // How the rough guess ahead would have done in this region's own past: cases, how often closer than the usual alone, typical misses.
 export type GuessCheck = { cases: number; better_pct: number | null; miss_guess: number | null; miss_usual: number | null; show: boolean };
 // How fast the rounds are going: re-read gap now (days), fields still waiting for a first reading, Open-Meteo use today.
-export type RegionPace = { every_days?: number | null; backlog?: { fields: number; unread: number; share: number } | null; weather_used: number;
+// When a big background round (run in quiet hours, quiet.py) last started, and whether it is waiting for its turn now.
+export type QuietRound = { last: string | null; waiting: boolean; quiet_on: boolean; quiet_from: number; quiet_to: number; cap_hours: number };
+export type RegionPace = { round?: QuietRound; every_days?: number | null; backlog?: { fields: number; unread: number; share: number } | null; weather_used: number;
   weather_budget: number; weather_stopped: boolean };
 // Beside each chart: greenness against usual (%), share of sample fields well below / above usual, rain in the last 60 days against normal.
 export type RegionPct = { vs_usual: number | null; below: number | null; above: number | null; rain: number | null; rain_next?: number | null };

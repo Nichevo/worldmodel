@@ -1060,6 +1060,7 @@ def collection_log(settings: dict | None = None, now: datetime | None = None, da
             "working": _STATE["working"], "started": d.get("started"), "ramp_end": ramp_end,
             "may_add_now": allowed(s, d.get("started"), auto, now) if d.get("started") else spec.RAMP_FIRST,
             "waiting_to_add": d.get("waiting"), "paused": bool(s.get("projects_paused")), "on": bool(s.get("projects_on", True)),
+            "round": quiet.round_words(s, "projects being built"),
             "disk_full": disk_full(), "bytes": kept_bytes(), "warn_gb": s.get("projects_warn_gb", 10)}
 
 

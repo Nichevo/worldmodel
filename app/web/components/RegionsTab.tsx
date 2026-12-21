@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
+import QuietRoundWords from "@/components/QuietRoundWords";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { ATTRIBUTION, ESRI_ATTRIBUTION, ESRI_NOW, tileUrl } from "@/lib/maplook";
@@ -735,7 +736,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
         {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
           <button onClick={run} disabled={!!list?.working || s.watch_regions === false}>Run a round now</button>
-          <span className="muted">{list?.working ? `Working: ${list.working}…` : "Rounds run every two hours while the app is open."} <PaceWords p={list?.pace} /></span>
+          <span className="muted">{list?.working ? `Working: ${list.working}… ` : <QuietRoundWords r={list?.pace?.round} />}<PaceWords p={list?.pace} /></span>
           {busy && <span className="muted">{busy}</span>}
         </div>
         {err && <p className="small error">{err}</p>}

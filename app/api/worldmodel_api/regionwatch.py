@@ -1246,6 +1246,12 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
     use = om_use()
     pace = {"every_days": _STATE.get("every_days"), "backlog": _STATE.get("backlog"), "weather_used": round(use["used"]),
             "weather_budget": _OM["budget"], "weather_stopped": bool(use.get("stopped"))}
+    try:
+        from worldmodel_api import quiet
+
+        pace["round"] = quiet.round_words(settings if settings is not None else local.load_settings(), "region signals")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("regionwatch: round words: %s", exc)
     return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "pace": pace,
             "attribution": ATTRIBUTION}
 
