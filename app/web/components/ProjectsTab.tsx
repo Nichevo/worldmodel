@@ -373,7 +373,7 @@ export default function ProjectsTab() {
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Projects</h3>
-        {!rows.length ? <p className="small muted">None yet. The first 10 are taken in the first week (New Zealand first), once the lists are read: run refresh.bat (and load.bat gem_power for Global Energy Monitor&apos;s power tracker).</p> : (
+        {!rows.length ? <p className="small muted">None yet. The first 10 are taken on the first day (the hand-typed big plants, then New Zealand first), once the lists are read: run refresh.bat (and load.bat gem_power for Global Energy Monitor&apos;s power tracker).</p> : (
           <div className="scroll"><table className="summary-table small">
             <thead><tr><th>Project</th><th>Kind</th><th className="num">Size</th><th>Where</th><th>Stage</th><th>Life</th><th>Pictures</th><th>Added</th><th>Next check</th></tr></thead>
             <tbody>{shown.slice(0, 500).map((r) => (
