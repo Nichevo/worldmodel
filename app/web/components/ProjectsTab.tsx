@@ -5,6 +5,7 @@
 // list (kept in the address, and as saved filters in this browser), a map that follows it, the collection
 // log (so you can see it working), and each project's card with its start and end pictures and stage ladder.
 
+import QuietRoundWords from "@/components/QuietRoundWords";
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -230,7 +231,8 @@ function LogCard({ log }: { log: CollectionLog }) {
       <p className="small">
         {!log.on ? <b>The watch is switched off. </b> : log.paused ? <b>Adding is paused (checks go on). </b> : null}
         {log.working ? `Checking ${log.working} now. ` : ""}
-        {log.due_now ? `${log.due_now} due, checked two at a time every 15 minutes. ` : "Nothing due. "}
+        {log.due_now ? `${log.due_now} due, checked two at a time each round. ` : "Nothing due. "}
+        <QuietRoundWords r={log.round} what="Check rounds" />
         {log.next ? `Next check ${when(log.next)}. ` : ""}
         {log.ramp_end && log.started ? `Started ${log.started.slice(0, 10)}; the slow start ends ${log.ramp_end}. ` : "Not started yet: the first 10 come on the first day, then a few a day. "}
         {log.may_add_now ? `${log.may_add_now} more may be added now (a few each 15 minutes). `
