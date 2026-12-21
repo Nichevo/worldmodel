@@ -191,14 +191,15 @@
   limits: Free key.
   status: optional, not used yet
 
-- source: fred
+- source: fred_markets
   name: FRED API (St. Louis Fed)
   env: [FRED_API_KEY]
   needs_key: true
-  signup: https://fred.stlouisfed.org/docs/api/api_key.html
-  unlocks: US interest rates, markets and money figures (optional).
-  limits: About 120 requests a minute.
-  status: optional, not used yet
+  signup: https://fredaccount.stlouisfed.org/apikeys
+  how: Make a free FRED account, then Request API Key on the API Keys page (a line on what it is for, such as "personal research"); the key shows at once.
+  unlocks: Everything read from FRED - daily US 10-year yield, S&P 500, Nasdaq, Nikkei, Brent and WTI (fred_markets), Fed H.10 exchange rates (fed_h10), the yield curve and GDPNow (fred_cycle), US payrolls, claims and housing (fred_us), state unemployment (us_unemployment). Since December 2026 FRED refuses these downloads without a key; until one is added the last downloaded figures are kept.
+  limits: Free; about 120 requests a minute (the app waits 0.6 s between calls). About 90 calls a day.
+  status: active
 
 - source: assistant
   name: Local AI (Ollama)

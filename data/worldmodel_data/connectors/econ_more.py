@@ -32,7 +32,7 @@ eurostat_labour
     ownership rate (ilc_lvho02, yearly), EU and neighbouring countries.
 
 fred_us
-    FRED (fredgraph.csv, keyless), United States: payrolls, jobless claims, job openings, housing
+    FRED (the FRED API with FRED_API_KEY, else fredgraph.csv), United States: payrolls, jobless claims, job openings, housing
     starts and permits, factory orders, capacity use, corporate profits, consumer credit, saving,
     disposable income, spending, inflation expectations, the Fed's balance sheet, M2, petrol
     prices; and Bitcoin and Ether prices (Coinbase, daily).
@@ -79,6 +79,7 @@ from pathlib import Path
 
 import duckdb
 
+from worldmodel_data.connectors import fred
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.econ_monthly import _area, _find, period_start, yoy
 from worldmodel_data.connectors.housing import code, read_csv
@@ -704,8 +705,10 @@ class FREDUS(Connector):
         ok, errors = [], []
         for sid in FRED_US:
             try:
-                self.get(FRED.format(id=sid), raw_dir / f"{sid}.csv", timeout=60)
+                why = fred.fetch_or_keep(self, sid, raw_dir / f"{sid}.csv", timeout=60)
                 ok.append(sid)
+                if why:
+                    errors.append(f"{sid}: {why}")
             except ConnectorError as exc:
                 errors.append(f"{sid}: {exc}")
         if not ok:

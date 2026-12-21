@@ -7,7 +7,7 @@ ecb_fx
 
 fed_h10
     US Federal Reserve H.10 noon buying rates in New York, daily since 1971, read from
-    FRED (fredgraph.csv, one series per currency). Adds the years before 1999 and
+    FRED (the FRED API with FRED_API_KEY, else fredgraph.csv; one series per currency). Adds the years before 1999 and
     currencies the ECB does not list (New Taiwan dollar, Sri Lanka rupee).
 
 gie_agsi
@@ -22,7 +22,7 @@ eia
     gasoline, distillate and jet fuel stocks. Free key EIA_API_KEY.
 
 fred_markets
-    Daily market figures from FRED (fredgraph.csv, keyless): the US 10-year Treasury yield,
+    Daily market figures from FRED (the FRED API with FRED_API_KEY, else fredgraph.csv): the US 10-year Treasury yield,
     the S&P 500, Nasdaq Composite and Nikkei 225 share indexes, and Brent and WTI crude oil
     spot prices. The Markets tab shows them beside the OECD's monthly yields and share prices.
 
@@ -46,6 +46,7 @@ from pathlib import Path
 import duckdb
 
 from worldmodel_contract import catalogue
+from worldmodel_data.connectors import fred
 from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
 from worldmodel_data.connectors.tabular import indicator, num
 
@@ -202,8 +203,10 @@ class FedH10(Connector):
         got, failed = [], []
         for sid in H10:
             try:
-                self.get(FRED_URL.format(id=sid), raw_dir / f"{sid}.csv")
+                why = fred.fetch_or_keep(self, sid, raw_dir / f"{sid}.csv")
                 got.append(sid)
+                if why:
+                    failed.append(f"{sid} ({why})")
             except ConnectorError as exc:
                 failed.append(f"{sid} ({exc})")
             time.sleep(0.5)
@@ -320,8 +323,10 @@ class FredMarkets(Connector):
         got, failed = [], []
         for sid in MARKETS:
             try:
-                self.get(FRED_URL.format(id=sid), raw_dir / f"{sid}.csv")
+                why = fred.fetch_or_keep(self, sid, raw_dir / f"{sid}.csv")
                 got.append(sid)
+                if why:
+                    failed.append(f"{sid} ({why})")
             except ConnectorError as exc:
                 failed.append(f"{sid} ({exc})")
             time.sleep(0.5)

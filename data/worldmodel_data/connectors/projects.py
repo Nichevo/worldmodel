@@ -280,10 +280,35 @@ class GEMChemicals(_GEMProjects):
 
 
 # ============================================================================= EIA-860M
+def eia_links(page: str) -> list[str]:
+    """The monthly generator spreadsheets named on EIA's page, newest (first listed) first."""
+    found = re.findall(r'href="([^"]*xls/[a-z]+_generator(?:20\d\d)\.xlsx)"', page, re.IGNORECASE)
+    return [urljoin(EIA_PAGE, u) for u in dict.fromkeys(found)]
+
+
 def eia_link(page: str) -> str | None:
     """The newest monthly generator spreadsheet named on EIA's page."""
-    m = re.search(r'href="([^"]*xls/[a-z]+_generator(20\d\d)\.xlsx)"', page, re.IGNORECASE)
-    return urljoin(EIA_PAGE, m.group(1)) if m else None
+    got = eia_links(page)
+    return got[0] if got else None
+
+
+def is_xlsx(path: Path) -> bool:
+    """An .xlsx is a zip file (starts PK); a refusal or an error page is not."""
+    try:
+        with path.open("rb") as f:
+            return f.read(2) == b"PK"
+    except OSError:
+        return False
+
+
+def what_came(path: Path) -> str:
+    """A short description of a file that should have been a spreadsheet."""
+    try:
+        head = path.read_bytes()[:3000].decode("utf-8", errors="replace")
+    except OSError:
+        return "nothing"
+    t = re.search(r"<title>(.*?)</title>", head, re.IGNORECASE | re.DOTALL)
+    return f"a web page ({t.group(1).strip()[:80]})" if t else f"{path.stat().st_size:,} bytes that are not a spreadsheet"
 
 
 def read_eia(path: Path, this_year: int | None = None) -> list[dict]:
@@ -353,17 +378,24 @@ class EIA860M(Connector):
     def download(self, raw_dir: Path, release: str) -> str:
         page = raw_dir / "eia860m_page.html"
         self.get(EIA_PAGE, page, cached=False)
-        url = eia_link(page.read_text(encoding="utf-8", errors="replace"))
-        if not url:
+        urls = eia_links(page.read_text(encoding="utf-8", errors="replace"))
+        if not urls:
             raise ConnectorError(f"eia_860m: no monthly generator spreadsheet named on {EIA_PAGE} (has the page changed?)")
-        for old in raw_dir.glob("*_generator*.xlsx"):
-            if old.name != url.rsplit("/", 1)[-1]:
-                old.unlink()
-        self.get(url, raw_dir / url.rsplit("/", 1)[-1])
-        return url
+        tried = []
+        for url in urls[:3]:  # the newest month is sometimes listed before its file is up
+            dest = raw_dir / url.rsplit("/", 1)[-1]
+            self.get(url, dest, cached=False)
+            if is_xlsx(dest):
+                for old in raw_dir.glob("*_generator*.xlsx"):
+                    if old.name != dest.name:
+                        old.unlink()
+                return url
+            tried.append(f"{dest.name}: {what_came(dest)}")
+            dest.unlink(missing_ok=True)
+        raise ConnectorError("eia_860m: EIA sent no spreadsheet (" + "; ".join(tried) + ")")
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
-        files = sorted(raw_dir.glob("*generator*.xlsx"))
+        files = sorted(f for f in raw_dir.glob("*generator*.xlsx") if is_xlsx(f))
         if not files:
             raise ConnectorError(f"eia_860m: no generator spreadsheet in {raw_dir}")
         got = read_eia(files[-1])
