@@ -6,7 +6,8 @@ import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
 import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
-import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskMap, type Settings } from "@/lib/api";
+import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskMap, type NewsdeskUpdates, type Settings } from "@/lib/api";
+import { UPDATE_KINDS, updateColor } from "@/components/wars/WarUpdates";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER } from "@/lib/farm";
@@ -122,6 +123,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const [ev, setEv] = useState<MapEvents | null>(null);
   const [nd, setNd] = useState<NewsdeskMap | null>(null);
   const [ndFailed, setNdFailed] = useState<string | null>(null);
+  const [wu, setWu] = useState<NewsdeskUpdates | null>(null);
   const [centres, setCentres] = useState<Record<string, [number, number]> | null>(null);
   const [counts, setCounts] = useState<LayerCounts>({});
   const pastYear = useMapYear();
@@ -164,6 +166,17 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const t = setInterval(() => read(true), 300_000);
     return () => { live = false; clearInterval(t); };
   }, [on(NEWSDESK_LETTER)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Newsdesk's war updates (unchecked Telegram posts, last 24 hours) on the Fighting layer: read when it is on, again
+  // every 5 minutes; nothing when Newsdesk is off, not installed or the setting is off.
+  useEffect(() => {
+    if (!on("3") || st.newsdesk_war_updates === false) { setWu(null); return; }
+    let live = true;
+    const read = () => api.newsdeskUpdates({ placed: true, limit: 300 }).then((d) => live && setWu(d.ok && !d.off ? d : null)).catch(() => live && setWu(null));
+    read();
+    countryCentres().then((c) => live && setCentres(c)).catch(() => {});
+    const t = setInterval(read, 300_000);
+    return () => { live = false; clearInterval(t); };
+  }, [on("3"), st.newsdesk_war_updates]); // eslint-disable-line react-hooks/exhaustive-deps
   // Counts in the window for earthquakes and storms, from their layers.
   useEffect(() => {
     let live = true;
@@ -291,6 +304,29 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
             + "<br/><span class=\"muted\">Click for what happened, who carries it and more from there</span>" });
       }
     }
+    const wuKinds = new Set<string>();
+    let wuShown = 0, wuOnCity = 0;
+    if (on("3") && wu) {
+      const n: Record<string, number> = {};  // posts already drawn at a spot: the next ones are nudged round it
+      for (const u of wu.updates) {
+        const w = u.where;
+        const p: [number, number] | null = w?.lat != null && w?.lon != null ? [w.lon, w.lat] : w?.country ? at(w.country) : null;
+        if (!p) continue;
+        const spot = `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
+        const i = n[spot] = (n[spot] ?? -1) + 1;
+        const ang = i * 2.4, rr = i ? 0.25 * Math.sqrt(i) : 0;
+        wuShown += 1;
+        if (w?.how !== "country") wuOnCity += 1;
+        wuKinds.add(u.kind);
+        const age = hoursAgo(u.at);
+        marks.push({ key: `wu:${u.id}`, lng: p[0] + rr * Math.cos(ang), lat: p[1] + rr * Math.sin(ang), color: updateColor(u.kind), hollow: w?.how === "country", r: 4,
+          opacity: age == null ? 0.8 : Math.max(0.4, 1 - age / 30), href: u.url ?? undefined,
+          label: `<b>${esc(u.text ?? "")}</b>${u.original ? `<br/><span class="muted">${esc(u.original)}</span>` : ""}`
+            + `<br/>${esc(u.channel ?? "Telegram")} · ${esc(u.kind)}${age != null ? ` · ${age < 1 ? "under an hour" : `${Math.round(age)} h`} ago` : ""}`
+            + `<br/>${w?.how === "country" ? "No big city named: at the country's middle" : `At ${esc(w?.name)}`}`
+            + "<br/><span class=\"muted\">Unchecked Telegram post via Newsdesk, not counted as an event. Click to open the post</span>" });
+      }
+    }
     const filters: Record<string, unknown[] | null> = {
       earthquakes: ["all", [">=", ["to-string", ["get", "date"]], start], ["<=", ["to-string", ["get", "date"]], `${end}~`],
         [">=", ["coalesce", ["get", "mag"], 0], quakeMin]],
@@ -329,6 +365,10 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     if (ndOn) {
       for (const t of ND_THEMES) if (ndThemes.has(t.id)) legend.push({ label: `Newsdesk: ${themeLabel(t.id).toLowerCase()}`, color: themeColor(t.id), shape: "dot" });
       if (ndShown > ndOnTown) legend.push({ label: "Newsdesk: no town named (country's middle)", color: cssVar("--muted") || "#888", shape: "ring" });
+    }
+    if (wuShown) {
+      for (const k of UPDATE_KINDS) if (wuKinds.has(k.id)) legend.push({ label: `War update (unchecked): ${k.label.toLowerCase()}`, color: k.color, shape: "dot" });
+      if (wuShown > wuOnCity) legend.push({ label: "War update with no big city named (country's middle)", color: cssVar("--muted") || "#888", shape: "ring" });
     }
     const all: LayerCounts = { ...counts };
     if (stressW) all.stress_now = `${stressW.countries.filter((r) => r.score >= 7).length} at 7 or more, ${stressW.countries.filter((r) => r.together).length} jumping together`;
@@ -453,7 +493,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null, newsdesk: ndOn ? nd : null };
-  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, wu]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {

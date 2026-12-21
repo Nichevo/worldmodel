@@ -11,6 +11,9 @@ Where they come from
     crowd   Polymarket, Metaculus and Manifold yes/no questions on your key countries or that you
             follow: open ones for Coming up, resolved ones (their chance 7 days before closing) for
             Look back
+    newsdesk  Newsdesk's storyline chances (escalate, calm, end within 30 and 90 days, from GDELT), the newest
+            set per storyline for Coming up and every one Newsdesk has scored for Look back and the record
+            (newsdesk.py keeps them in <data>/forecasts/newsdesk.json)
 
 Each call has
     the question in words, the call (a chance, or a number with its 80% range), the usual (the simple
@@ -72,7 +75,8 @@ LANES = (("48h", "Next 48 hours", 2), ("week", "This week", 7), ("month", "This 
 TOPICS = {"economics": "Economy", "people": "People", "science": "Health and science", "geopolitics": "Conflict and geopolitics",
           "politics": "Politics", "climate": "Climate and nature", "other": "Other"}
 PEOPLE = {"pop_total", "life_expectancy", "tfr", "net_migration", "pop_growth", "median_age", "urban_pct"}
-WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd", "team": "Team call", "ai": "AI (local)"}
+WHO_KIND = {"you": "You", "expert": "Expert", "app": "The app", "crowd": "Crowd", "team": "Team call", "ai": "AI (local)",
+            "news": "Newsdesk"}
 FAMILY_WHO = {"disease": "App · flu and RSV model", "stat": "App · yearly forecast", "nowcast": "App · nowcast",
               "recession": "App · recession odds", "fighting": "App · fighting model", "fighting_start": "App · fighting starts model", "protest_wave": "App · protest wave model", "currency_crash": "App · currency crash model", "coup": "App · coup risk model",
               "aftershock": "App · aftershock model", "fires": "App · fire model", "price": "App · price model",
@@ -468,6 +472,66 @@ def crowd_calls(q: Q, keys: list[str], follow: list[str], today: date, score_day
     return out
 
 
+# Newsdesk's storyline forecasts. What each outcome means (Newsdesk's forecast.py, method gdelt-base-v1).
+ND_VERB = {"escalate": "escalates", "calm": "calms down", "end": "ends"}
+ND_MEANS = {"escalate": "the share of its countries' GDELT events that are force is at least 1.25 times the 30 days before",
+            "calm": "that share falls to 0.8 times the 30 days before or less",
+            "end": "violent events in the horizon's last 30 days are a third of the 30 days before or fewer"}
+
+
+def _nd_backtest(bt: dict) -> tuple[int, float | None]:
+    rs = [v for v in (bt or {}).values() if isinstance(v, dict) and v.get("cases") and v.get("skill") is not None]
+    n = sum(int(v["cases"]) for v in rs)
+    return n, (sum(v["skill"] * v["cases"] for v in rs) / n if n else None)
+
+
+def newsdesk_calls(keys: list[str], today: date, kept: dict | None = None) -> list[dict]:
+    """Newsdesk's storyline chances as calls: the newest set per storyline (open) and every scored one."""
+    from worldmodel_api import newsdesk as ND
+    from worldmodel_api import userdata
+
+    s = userdata.settings()
+    if not s.get("newsdesk_on", True) or not s.get("newsdesk_forecasts", True):
+        return []
+    d = ND.forecast_set() if kept is None else kept
+    bt = _nd_backtest(d.get("backtest") or {})
+    method = d.get("method") or "gdelt-base-v1"
+    out: dict[str, dict] = {}
+
+    def one(line, title, countries, made_at, kind, h, chance, base, cases, link, outcome=None):
+        made = _d(made_at)
+        if made is None or kind not in ND_VERB or not isfinite(chance):
+            return
+        cs = [c for c in countries or [] if c]
+        c = {"id": "n" + cid(line, str(made_at)[:19], kind, h), "src": "newsdesk", "family": "newsdesk", "measure": f"{kind}_{h}",
+             "group": "newsdesk", "entity": next((e for e in cs if e in keys), cs[0] if cs else None), "who_kind": "news",
+             "who": "Newsdesk", "model": "newsdesk", "question": f"{title or 'Storyline'}: {ND_VERB[kind]} within {h} days",
+             "topic": "geopolitics", "kind": "chance", "value": float(chance), "lo": None, "hi": None, "unit": None,
+             "usual": float(base) if isfinite(base) else None, "usual_label": "base rate", "made": made.isoformat(),
+             "due": (made + timedelta(days=int(h))).isoformat(), "horizon": int(h), "storyline": line, "countries": cs,
+             "why": [f"Newsdesk ({method}): how often this followed in {int(cases or 0):,} past cases with the same trend and level "
+                     f"of fighting in GDELT's events" + (f"; base rate {round(100 * base)}%" if isfinite(base) else ""),
+                     f"{ND_VERB[kind].capitalize()} means {ND_MEANS[kind]}."],
+             "href": link or "/predictions?tab=coming", "actual": None if outcome is None else bool(outcome),
+             "target": None, "backtest": bt}
+        out[c["id"]] = settle(c)
+
+    for f in d.get("settled") or []:
+        one(f.get("storyline"), f.get("title"), f.get("countries"), f.get("made_at"), f.get("kind"), f.get("horizon_days"),
+            f.get("chance"), f.get("base"), f.get("cases"), None, f.get("outcome"))
+    for f in d.get("open") or []:
+        for k, v in (f.get("chances") or {}).items():
+            kind, _, h = str(k).partition("_")
+            if not h.isdigit():
+                continue
+            cid_ = "n" + cid(f.get("storyline"), str(f.get("made_at"))[:19], kind, int(h))
+            if cid_ in out:  # already scored
+                continue
+            one(f.get("storyline"), f.get("title"), f.get("countries"), f.get("made_at"), kind, int(h),
+                v.get("chance"), v.get("base"), v.get("cases"), f.get("link"))
+    return list(out.values())
+
+
 EXPERTS = ("imf_weo", "oecd_eo", "wb_gep")
 EXPERT_FIGURES = ("gdp_growth", "inflation", "unemployment", "govt_debt_gdp", "gdp_per_capita_usd")
 EXPERT_YEARS = 8  # past releases this far back are scored for the record
@@ -616,7 +680,7 @@ def grades(calls: list[dict], done: dict | None = None) -> dict[str, dict]:
     out = {}
     for g, cs in by.items():
         settled = sorted([c for c in cs if c.get("result")], key=lambda c: (c.get("due") or "", c["id"]))
-        model = cs[0]["src"] in ("model", "team")
+        model = cs[0]["src"] in ("model", "team", "newsdesk")  # scored against their own simple guess
         if model and cs[0]["family"] in RANGE_ONLY:
             skill = _skill_range(settled)
         elif cs[0]["src"] == "expert":
@@ -628,8 +692,8 @@ def grades(calls: list[dict], done: dict | None = None) -> dict[str, dict]:
             if skill is None and settled:  # number and date calls: right four times in five or more counts as skill
                 skill = sum(c["result"] == "right" for c in settled) / len(settled) - 0.6
         n, src = len(settled), "record"
-        if model and n < MIN_GRADED and done:
-            bn, bs = _backtest(done, cs[0]["family"], cs[0]["measure"])
+        if model and n < MIN_GRADED and (done or cs[0].get("backtest")):
+            bn, bs = cs[0].get("backtest") or _backtest(done, cs[0]["family"], cs[0]["measure"])
             if bn >= MIN_GRADED:
                 n, skill, src = bn, bs, "back-test"
         key = grade_of(n, skill)
@@ -806,6 +870,8 @@ def everything(q: Q, version: str, names: dict[str, str], keys: list[str], follo
     calls += crowd_calls(q, keys, follow, today)
     busy.step("experts' forecasts")
     calls += expert_calls(q, keys, names, today, experts_everywhere)
+    busy.step("Newsdesk's forecasts")
+    calls += newsdesk_calls(keys, today)
     busy.step("matching answers")
     link_answers(calls)
     if teams_on:
@@ -900,7 +966,7 @@ def lane(due: str | None, today: date) -> str:
 
 
 WORLD = (None, "world")
-ELSEWHERE = {"fighting": 3, "coup": 3, "crisis": 3, "quake": 2, "port": 2, "crop": 2}  # with Key countries: the most notable calls elsewhere from these models
+ELSEWHERE = {"fighting": 3, "coup": 3, "crisis": 3, "quake": 2, "port": 2, "crop": 2, "newsdesk": 3}  # with Key countries: the most notable calls elsewhere from these models
 CROWD_ELSEWHERE = 2  # with Key countries: the most worth a look crowd questions elsewhere, per topic
 SURE = 0.03          # crowd chances this near 0 or 1 are hidden ...
 SURE_MOVED = 0.05    # ... unless they moved this much in a week
@@ -1035,7 +1101,7 @@ def coming(calls: list[dict], *, place: str, keys: list[str], topic: str | None,
         if topic and c["topic"] != topic or who and c["who_kind"] != who:
             continue
         if not _place_ok(c, place, keys):
-            if place == "key" and c["src"] == "model" and c["family"] in ELSEWHERE:
+            if place == "key" and c["src"] in ("model", "newsdesk") and c["family"] in ELSEWHERE:
                 elsewhere[c["family"]].append(c)
             elif place == "key" and c["src"] == "crowd" and not (c["value"] <= SURE or c["value"] >= 1 - SURE):
                 elsewhere[f"crowd:{c['topic']}"].append(c)
@@ -1223,7 +1289,8 @@ def stamp() -> tuple:
     """When the files behind the list last changed."""
     out = []
     for p in (local.home() / "forecasts" / "log.sqlite", local.user_dir() / "predictions.json", local.user_dir() / "call_notes.json",
-              local.home() / "forecasts" / "fire_weeks.json", local.home() / "forecasts" / "quakes.json"):
+              local.home() / "forecasts" / "fire_weeks.json", local.home() / "forecasts" / "quakes.json",
+              local.home() / "forecasts" / "newsdesk.json"):
         try:
             out.append(p.stat().st_mtime_ns)
         except OSError:

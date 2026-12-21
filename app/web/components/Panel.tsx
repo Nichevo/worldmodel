@@ -862,7 +862,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         layerFilter={marks.filters}
         historyYear={marks.historyYear}
         outlines={marks.outlines}
-        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") || letters.includes(NEWSDESK_LETTER) ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
+        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") || letters.includes(NEWSDESK_LETTER) || letters.includes("3") ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
         lines={routes || marks.lines ? [...(routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? []),
           ...(marks.lines ?? [])] : undefined}

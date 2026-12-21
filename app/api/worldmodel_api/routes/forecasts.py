@@ -475,6 +475,12 @@ def _calls() -> tuple[dict, list[str], dict]:
     follow = crowd_terms.load_follow()["follow"]
     fs = _scores()
     done = dict(fs.SCORES.done)
+    try:  # Newsdesk's storyline chances kept beside the app's (the list is worked out again when they change)
+        from worldmodel_api import newsdesk as ND
+
+        ND.sync_forecasts(s)
+    except Exception:  # noqa: BLE001 - never stops the list
+        logging.getLogger(__name__).warning("Newsdesk forecasts not synced", exc_info=True)
     key = (_build_id(), C.stamp(), _date.today().isoformat(), tuple(keys), len(follow), tuple(sorted(done)),
            bool(s.get("calls_teams", True)))
 
@@ -497,7 +503,7 @@ def _place(place: str) -> str:
 
 @api.get("/calls/coming")
 def calls_coming(place: str = Query("key", description="key (your key countries), all, or a country id"),
-                 topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai"] | None = None,
+                 topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai", "news"] | None = None,
                  hide_weak: bool | None = Query(None, description="default: Settings > Forecasts"),
                  per_lane: int = Query(12, ge=1, le=200)):
     """Predictions > Coming up: every open call in four lanes (next 48 hours, this week, this month, further ahead),
@@ -511,7 +517,7 @@ def calls_coming(place: str = Query("key", description="key (your key countries)
 
 
 @api.get("/calls/back")
-def calls_back(place: str = Query("key"), topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai"] | None = None,
+def calls_back(place: str = Query("key"), topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai", "news"] | None = None,
                outcome: Literal["right", "wrong", "waiting", "settled"] | None = None, days: int | None = Query(90, ge=1, le=36500),
                sort: Literal["surprise", "newest", "noted"] = "surprise", limit: int = Query(200, ge=1, le=2000),
                cause: str | None = Query(None, description="only misses tagged with this cause: units, stale, surprise, bug, data, other")):

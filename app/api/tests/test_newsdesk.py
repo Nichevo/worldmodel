@@ -117,3 +117,94 @@ def test_clean_place():
     from worldmodel_api.routes.newsdesk import _clean_place
     assert _clean_place("near Gaza City") == ["gaza city"]
     assert _clean_place("Kharkiv, Ukraine") == ["kharkiv", "ukraine", "kharkiv, ukraine"]
+
+
+# ----------------------------------------------------------------------------- week, war updates, forecasts
+WEEK = {"week": "2026-W51", "from": "2026-12-14", "to": "2026-12-20", "made_at": "2026-12-21T01:00:00+00:00",
+        "totals": {"articles": 20000, "outlets": 60, "languages": 14, "stories": 900, "storylines": 40},
+        "top": [{"id": 5, "title": "Quake in China", "outlets": 30, "countries": ["CHN"], "link": "http://127.0.0.1:8020/story/5"}],
+        "rising": [{"id": 3, "title": "Sudan", "this_week": 40, "last_week": 10}], "quiet": [{"id": 4, "title": "Haiti"}],
+        "ai": {"overview": "A busy week.", "points": ["One", "Two"], "model": "qwen"}, "link": "http://127.0.0.1:8020/week/2026-W51"}
+UPDATES = [
+    {"id": 1, "at": "2026-12-21T04:00:00Z", "channel": "Front news", "text": "Drone strike on Kharkiv", "original": "Удар дрона",
+     "language": "uk", "countries": ["UKR", "RUS"], "kind": "escalation", "url": "https://t.me/x/1"},
+    {"id": 2, "at": "2026-12-21T03:00:00Z", "channel": "Gaza now", "text": "Talks resume", "original": None, "language": "en",
+     "countries": ["ISR", "PSE"], "kind": "calming", "url": "https://t.me/y/2"},
+    {"id": 3, "at": "2026-12-21T02:00:00Z", "channel": "X", "text": "untranslated", "countries": ["UKR"], "kind": "waiting", "url": None},
+]
+FORECASTS = {"7": {"id": 7, "title": "Fighting in Sudan", "countries": ["SDN"], "made_at": "2026-12-15T00:00:00+00:00",
+                   "as_of": "2026-12-14", "cell": "rising/high", "method": "gdelt-base-v1", "link": "http://127.0.0.1:8020/storyline/7",
+                   "chances": {"escalate_30": {"chance": 0.42, "base": 0.3, "cases": 800},
+                               "calm_90": {"chance": 0.2, "base": 0.25, "cases": 700}}}}
+
+
+def _with(tmp_path, monkeypatch, **extra):
+    _fresh(monkeypatch)
+    monkeypatch.setattr(newsdesk.httpx, "get", _no_answer)
+    return {"newsdesk_url": "", "newsdesk_folder": str(_folder(tmp_path, {**PKG, **extra}))}
+
+
+def test_week_from_the_summary(tmp_path, monkeypatch):
+    s = _with(tmp_path, monkeypatch, week=WEEK)
+    got = newsdesk.week(s, "2026-W51")
+    assert got["ai"]["points"] == ["One", "Two"] and got["top"][0]["link"] == "http://127.0.0.1:8020/story/5"
+    assert got["rising"][0]["link"] == "http://127.0.0.1:8020/storyline/3"
+    assert newsdesk.week(s, "2026-W40") is None  # another week and no address to ask
+    assert newsdesk.week({**s, "newsdesk_week": False}, "2026-W51") is None
+
+
+def test_week_asked_of_newsdesk_for_another_week(tmp_path, monkeypatch):
+    _fresh(monkeypatch)
+
+    class R:
+        def __init__(self, body, code=200): self.body, self.status_code = body, code
+        def raise_for_status(self): pass
+        def json(self): return self.body
+
+    def get(url, **k):
+        if url.endswith("/summary"):
+            return R({**PKG, "week": WEEK})
+        assert url.endswith("/api/week") and k["params"] == {"week": "2026-W50"}
+        return R({**WEEK, "week": "2026-W50", "link": None, "ai": None})
+
+    monkeypatch.setattr(newsdesk.httpx, "get", get)
+    s = {"newsdesk_url": "http://192.168.1.5:8020", "newsdesk_folder": str(tmp_path / "none")}
+    got = newsdesk.week(s, "2026-W50")
+    assert got["week"] == "2026-W50" and got["ai"] is None and got["link"] == "http://192.168.1.5:8020/week/2026-W50"
+    assert got["top"][0]["link"] == "http://192.168.1.5:8020/story/5"
+
+
+def test_war_updates_by_country(tmp_path, monkeypatch):
+    s = _with(tmp_path, monkeypatch, war_updates=UPDATES)
+    got = newsdesk.war_updates(s)
+    assert [u["id"] for u in got["updates"]] == [1, 2]  # waiting posts left out
+    assert [u["id"] for u in newsdesk.war_updates(s, ["pse"])["updates"]] == [2]
+    assert newsdesk.war_updates({**s, "newsdesk_war_updates": False})["off"]
+
+
+def test_forecasts_kept_and_scored_as_calls(tmp_path, monkeypatch):
+    from datetime import date
+
+    from worldmodel_api import calls, userdata
+
+    s = _with(tmp_path, monkeypatch, forecasts=FORECASTS)
+    monkeypatch.setattr(newsdesk, "_tried", {"at": None})
+    root = tmp_path / "data"
+    assert newsdesk.sync_forecasts(s, root) == "written"
+    assert newsdesk.sync_forecasts(s, root) == "unchanged"
+    kept = newsdesk.forecast_set(root)
+    assert kept["open"][0]["link"] == "http://127.0.0.1:8020/storyline/7"
+    kept["settled"] = [{"storyline": 7, "title": "Fighting in Sudan", "countries": ["SDN"], "made_at": "2026-12-15T00:00:00+00:00",
+                        "horizon_days": 30, "kind": "escalate", "chance": 0.42, "base": 0.3, "cases": 800, "outcome": 1},
+                       {"storyline": 7, "title": "Fighting in Sudan", "countries": ["SDN"], "made_at": "2026-10-01T00:00:00+00:00",
+                        "horizon_days": 90, "kind": "end", "chance": 0.1, "base": 0.12, "cases": 90, "outcome": 0}]
+    kept["backtest"] = {"escalate_30": {"cases": 5000, "skill": 0.08}, "calm_90": {"cases": 3000, "skill": 0.0}}
+    monkeypatch.setattr(userdata, "settings", lambda: {})
+    cs = calls.newsdesk_calls(["NZL"], date(2026, 12, 21), kept)
+    assert len(cs) == 3  # the scored escalate_30 is not listed twice
+    done = {c["measure"]: c for c in cs}
+    assert done["escalate_30"]["actual"] is True and done["escalate_30"]["beat_usual"] is True  # 42% beat the 30% base rate
+    assert done["calm_90"]["due"] == "2027-03-15" and done["end_90"]["result"] == "right"
+    assert done["calm_90"]["href"] == "http://127.0.0.1:8020/storyline/7" and done["calm_90"]["usual"] == 0.25
+    g = calls.grades(cs)["newsdesk"]
+    assert g["from"] == "back-test" and g["n"] == 8000 and g["key"] == "mixed"

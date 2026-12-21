@@ -6,7 +6,9 @@ The week in progress can be looked at too ("so far"); that one is worked out eac
 
 Sections: sources with new figures and the key countries' headline figures that changed; finds that
 Discover saw first that week; big crowd moves; your predictions that came due or were settled;
-CrisisWatch changes; events and the top news of the week. Never breaks: a part that fails is left out.
+CrisisWatch changes; events and the top news of the week; Newsdesk's weekly report (its top stories, rising
+and quiet storylines and its own write-up) when Newsdesk has one for that week. Never breaks: a part that
+fails is left out.
 """
 
 from __future__ import annotations
@@ -60,6 +62,16 @@ def _part(fn: Callable[[], list], notes: list[str], label: str) -> list:
     except Exception as exc:  # noqa: BLE001 - the digest never breaks on one part
         notes.append(f"{label}: left out ({type(exc).__name__})")
         return []
+
+
+def _newsdesk_week(s: dict, wid: str, notes: list[str]) -> dict | None:
+    from worldmodel_api import newsdesk
+
+    try:
+        return newsdesk.week(s, wid)
+    except Exception as exc:  # noqa: BLE001 - the digest never breaks on one part
+        notes.append(f"Newsdesk's week left out ({type(exc).__name__})")
+        return None
 
 
 def build(m, wid: str, today: date | None = None) -> dict:
@@ -149,6 +161,7 @@ def build(m, wid: str, today: date | None = None) -> dict:
         "crisiswatch": _part(cw, notes, "CrisisWatch"),
         "events": _part(lambda: briefing.event_cards(m._starting(lo, hi))[:25], notes, "Events"),
         "news": _part(lambda: [c for c in briefing.news_cards(m.news.items(), lo, 40) if (c["date"] or "") <= hi][:10], notes, "News"),
+        "newsdesk": _newsdesk_week(s, wid, notes),
         "notes": notes,
     }
     ids = {e for part in ("finds", "crisiswatch", "events", "news") for c in out[part] for e in c.get("entities", [])[:5]}
@@ -166,6 +179,11 @@ def get(m, wid: str | None = None, today: date | None = None) -> dict:
     week_start(wid)  # checks the form
     have = load(wid)
     if have:
+        if have.get("newsdesk") is None:  # kept before Newsdesk had written that week up (or before this part existed)
+            got = _newsdesk_week(userdata.settings(), wid, [])
+            if got:
+                have = {**have, "newsdesk": got}
+                keep(have)
         return {**have, "kept": True}
     d = build(m, wid, t)
     if d["complete"] and userdata.settings().get("digest_on", True):
