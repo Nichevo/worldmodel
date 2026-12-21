@@ -164,6 +164,12 @@ async def lifespan(_app: FastAPI):
         projectwatch.start(local.load_settings, rows)
     except Exception:  # noqa: BLE001 - the Projects being built tab says what is wrong
         pass
+    try:  # shipyards: each yard's hulls afloat counted from radar monthly (Settings > Shipyards)
+        from worldmodel_api import yardwatch
+
+        yardwatch.start(local.load_settings, rows)
+    except Exception:  # noqa: BLE001 - the Shipyards tab says what is wrong
+        pass
     try:  # Maxar Open Data: its catalogue read once a day for new releases (Settings > Satellite)
         from worldmodel_api import maxar
 

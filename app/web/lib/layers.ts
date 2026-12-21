@@ -875,6 +875,16 @@ export const LAYER_STYLE: Record<string, Style> = {
       "fill-opacity": 0.25,
       "fill-outline-color": ["match", ["get", "state"], "changed", "#e8590c", "same", "#2b8a3e", "cloudy", "#1c7ed6", "#868e96"] as unknown as ExpressionSpecification }),
   },
+  shipyards: {
+    legend: "Shipyards by country (China orange, Korea teal, Japan purple, others grey), bigger with more hulls afloat at the last radar check; hollow not checked yet", swatch: () => "#d9480f", dot: true,
+    fetch: "live", every: 3600, click: "here",
+    paint: () => ({
+      "circle-color": ["coalesce", ["get", "colour"], "#495057"] as unknown as ExpressionSpecification,
+      "circle-opacity": ["case", ["has", "hulls"], 0.85, 0] as unknown as ExpressionSpecification,
+      "circle-stroke-color": ["coalesce", ["get", "colour"], "#495057"] as unknown as ExpressionSpecification,
+      "circle-stroke-width": 1.5,
+      "circle-radius": ["interpolate", ["linear"], ["coalesce", ["get", "hulls"], 0], 0, 4, 4, 6, 16, 10, 40, 14] as unknown as ExpressionSpecification }),
+  },
   projects_building: {
     legend: "Projects being built, by stage: grey listed, amber ground broken, orange spreading, red structures up, purple settling, green lights on; hollow finished", swatch: () => "#e8590c", dot: true,
     fetch: "live", every: 3600, click: "here",
@@ -1076,6 +1086,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "my_zones" ? "/watch/zones-geojson"
     : id === "lidar_coverage" ? "/lidar/coverage"
     : id === "projects_building" ? "/watch/projects-geojson"
+    : id === "shipyards" ? "/watch/shipyards-geojson"
     : id === "maxar_pictures" ? "/watch/maxar-layer"
     : id === "big_events" ? "/bigevents/layer"
     : id === "count_sites" ? "/congestion/roads/sites"
@@ -1262,6 +1273,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(String(p.last_heard).replace("T", " "))} UTC, silent ${esc(p.silent_hours)} hours`;
   if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
   if (layer === "building_changes") return `<b>${esc(p.label)}</b> (${esc(p.confidence)})<br/>${esc(p.ha)} ha, since ${esc(p.year)}${p.was ? `, was ${esc(p.was)}` : ""}`;
+  if (layer === "shipyards") return `<b>${esc(p.name)}</b>${typeof p.hulls === "number" ? `<br/>${p.hulls} hulls afloat (${esc(p.day)})` : ""}`;
   if (layer === "projects_building") return `<b>${esc(p.name)}</b><br/>${esc(STAGE_WORDS[String(p.stage)] ?? p.stage)}${p.life === "history" ? " (finished, history)" : ""}`;
   if (layer === "lidar_coverage") return `<b>${esc(p.title)}</b><br/>${esc(p.years)}${p.trees ? ", trees and ground" : ", bare ground only"}`;
   if (layer === "my_zones") return `<b>${esc(p.name)}</b><br/>${esc(p.summary || (p.state === "cloudy" ? "Too cloudy at the last check" : ""))}${p.day ? `<br/><span class="muted">Last check ${esc(p.day)}</span>` : ""}`;
@@ -1498,6 +1510,15 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         String(p.reasons ?? ""), "From Esri's yearly 10 m land cover maps, which see estates and blocks, not single houses, and flicker from year to year: check the pictures before trusting it."].filter(Boolean),
       links: [{ label: "Then and now pictures", hint: "Slide between years of satellite (and in NZ, aerial) pictures", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${z}` },
         { label: "Buildings and land here", hint: "The list with Looks right / Wrong", href: `/spotting?tab=land&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}` }] };
+  }
+  if (layer === "shipyards") {
+    return { title: String(p.name ?? "Shipyard"),
+      lines: [[p.country, p.owner, p.builds].filter(Boolean).join(" · "), typeof p.ha === "number" ? `About ${num(p.ha, 0)} ha` : "",
+        typeof p.hulls === "number" ? `${p.hulls} hulls afloat at the radar check of ${p.day}${p.new ? `, ${p.new} possibly new` : ""}${p.gone ? `, ${p.gone} possibly gone` : ""}` : "Not checked from radar yet",
+        p.ships ? `${p.ships} new ships first heard here` : ""].filter(Boolean),
+      links: [{ label: "The yard's card", hint: "Radar pictures, hull counts, possible launches and deliveries", href: `/spotting?tab=shipyards&yard=${encodeURIComponent(String(p.id ?? ""))}` },
+        { label: "Who builds the world's ships", hint: "Sectors > Shipyards", href: "/sectors?tab=shipyards" },
+        { label: "Then and now pictures", hint: "Slide between years of pictures here", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=14` }] };
   }
   if (layer === "projects_building") {
     return { title: String(p.name ?? "Project"),

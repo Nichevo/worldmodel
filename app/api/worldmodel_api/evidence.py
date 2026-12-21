@@ -55,6 +55,8 @@ QUESTIONS: dict[str, tuple[str, list[tuple[str, str]]]] = {
              [("yes", "Yes, a real change"), ("no", "No, looks the same"), ("unsure", "Can't tell")]),
     "project": ("Does the right picture show more built than a year before?",
                 [("yes", "Yes, it has grown"), ("no", "No, looks the same"), ("unsure", "Can't tell")]),
+    "yard": ("Open the yard with the link above: does the radar picture show a hull at that spot now that was not there before (or the other way)?",
+             [("yes", "Yes, it does"), ("no", "No, looks the same"), ("unsure", "Can't tell")]),
     "event": ("Does the after picture show damage, flooding, burn scars or slips that the before picture does not?",
               [("yes", "Yes, I can see it"), ("no", "No, looks the same"), ("unsure", "Can't tell (cloud)")]),
     "dark": ("You can't check this by looking: the map shows where it went quiet and where it was heard again.",

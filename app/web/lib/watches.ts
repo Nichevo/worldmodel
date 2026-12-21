@@ -22,7 +22,7 @@ const box = (b: number[]) => ({ west: b[0], south: b[1], east: b[2], north: b[3]
 export const radarSpots = (b: number[], days = 14) => get<Fc<RadarSpot> & { unmatched?: number; from?: string; to?: string }>("/watch/radar-ships", { ...box(b), days });
 export const wentDark = (b: number[], days = 7) => get<Fc<Silence>>("/watch/went-dark", { ...box(b), days });
 export const watchMarks = () => get<{ marks: Record<string, Mark>; hit_rates: WatchRate[] }>("/watch/marks");
-export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet" | "lights" | "crop" | "mine" | "zone" | "project";
+export type MarkKind = "radar" | "dark" | "slick" | "event" | "built" | "gone" | "bare" | "field" | "region" | "official" | "heat" | "meet" | "lights" | "crop" | "mine" | "zone" | "project" | "yard";
 export const setWatchMark = (kind: MarkKind, id: string, mark: "yes" | "no" | null, about: Record<string, unknown> = {}) =>
   send<Mark | Record<string, never>>("POST", "/watch/marks", { kind, id, mark, ...about });
 

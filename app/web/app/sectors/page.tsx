@@ -14,6 +14,7 @@ import SectorFindResults from "@/components/SectorFind";
 import SectorLeaders from "@/components/SectorLeaders";
 import SupplierStops from "@/components/analysis/SupplierStops";
 import SectorMines from "@/components/SectorMines";
+import SectorShipyards from "@/components/SectorShipyards";
 import SectorFields from "@/components/SectorFields";
 import SectorsOverview, { GroupFilter } from "@/components/SectorsOverview";
 import { api, type SectorCard, type SectorList, type SectorsByCountry } from "@/lib/api";
@@ -209,8 +210,8 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
   );
 }
 
-type Tab = "overview" | "sectors" | "leaders" | "supplier" | "mines" | "fields" | "prices" | "markets" | "country" | "compare";
-const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["supplier", "If a supplier stops"], ["mines", "Mines"], ["fields", "Oil and gas fields"], ["prices", "Commodity prices"], ["markets", "Markets"], ["country", "By country"], ["compare", "Compare"]];
+type Tab = "overview" | "sectors" | "leaders" | "supplier" | "mines" | "fields" | "shipyards" | "prices" | "markets" | "country" | "compare";
+const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["supplier", "If a supplier stops"], ["mines", "Mines"], ["fields", "Oil and gas fields"], ["shipyards", "Shipyards"], ["prices", "Commodity prices"], ["markets", "Markets"], ["country", "By country"], ["compare", "Compare"]];
 
 function SectorsPage() {
   const router = useRouter();
@@ -230,7 +231,7 @@ function SectorsPage() {
   const url = (t: Tab, c: string, i: string[], g?: string) =>
     t === "country" ? `/sectors?tab=country&country=${c}` : t === "prices" ? `/sectors?tab=prices${i.length ? `&ids=${i.join(",")}` : ""}`
       : t === "sectors" ? `/sectors?tab=sectors${g ? `&group=${g}` : ""}` : t === "compare" ? "/sectors?tab=compare"
-      : t === "leaders" ? "/sectors?tab=leaders" : t === "supplier" ? `/sectors?tab=supplier&seller=${seller}${sellStage ? `&stage=${sellStage}` : ""}` : t === "mines" ? `/sectors?tab=mines${metal ? `&metal=${metal}` : ""}` : t === "fields" ? `/sectors?tab=fields${fieldKind ? `&kind=${fieldKind}` : ""}` : t === "markets" ? "/sectors?tab=markets" : "/sectors";
+      : t === "leaders" ? "/sectors?tab=leaders" : t === "supplier" ? `/sectors?tab=supplier&seller=${seller}${sellStage ? `&stage=${sellStage}` : ""}` : t === "mines" ? `/sectors?tab=mines${metal ? `&metal=${metal}` : ""}` : t === "fields" ? `/sectors?tab=fields${fieldKind ? `&kind=${fieldKind}` : ""}` : t === "markets" ? "/sectors?tab=markets" : t === "shipyards" ? "/sectors?tab=shipyards" : "/sectors";
   const go = (t: Tab, c = country, i = ids, g?: string) => {
     setTab(t);
     setCountry(c);
@@ -257,6 +258,7 @@ function SectorsPage() {
         : tab === "leaders" ? <SectorLeaders />
         : tab === "supplier" ? <SupplierStops who={seller} stage={sellStage} set={(w, st) => { setSeller(w); setSellStage(st); router.replace(`/sectors?tab=supplier&seller=${w}&stage=${st}`, { scroll: false }); }} />
         : tab === "fields" ? <SectorFields kind={fieldKind} setKind={(k) => { setFieldKind(k); router.replace(`/sectors?tab=fields${k ? `&kind=${k}` : ""}`, { scroll: false }); }} />
+        : tab === "shipyards" ? <SectorShipyards />
         : tab === "mines" ? <SectorMines metal={metal} setMetal={(m) => { setMetal(m); router.replace(`/sectors?tab=mines${m ? `&metal=${m}` : ""}`, { scroll: false }); }} />
         : <ByCountry country={country} setCountry={(c) => go("country", c)} />}
     </div>

@@ -1502,6 +1502,14 @@ def sectors_mine_lead_times():
     return mines.lead_times(rows)
 
 
+@api.get("/sectors/shipyards")
+def sectors_shipyards():
+    """Ships built and broken up by country by year (UNCTAD), the monthly yard output series (US,
+    Europe, China), China's own yearly figures (MIIT) and the big yards typed in."""
+    from worldmodel_api import yardwatch
+    return yardwatch.sector(rows)
+
+
 @api.get("/sectors/fields")
 def sectors_fields(kind: str | None = Query(None, pattern="^(oil|gas|both)$"), country: str | None = None, status: str | None = None,
                    q: str | None = None, sort: str = Query("output", pattern="^(output|reserves|found|name)$"),
