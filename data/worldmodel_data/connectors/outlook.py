@@ -9,7 +9,7 @@ oecd_cli
              consumer surveys, orders, building permits, share prices, interest rate gaps).
     DF_QNA   real GDP, growth on the previous quarter, seasonally adjusted, by quarter.
 fred_cycle
-    FRED (fredgraph.csv, keyless): the US 10-year less 3-month Treasury yield gap
+    FRED (the FRED API with FRED_API_KEY, else fredgraph.csv): the US 10-year less 3-month Treasury yield gap
     (T10Y3M, daily, kept as monthly averages) and the Atlanta Fed's GDPNow estimate of
     this quarter's US growth (GDPNOW, annualised).
 """
@@ -25,6 +25,7 @@ from pathlib import Path
 
 import duckdb
 
+from worldmodel_data.connectors import fred
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.housing import code, col, read_csv
 from worldmodel_data.connectors.markets import DatedRows
@@ -203,7 +204,9 @@ class FREDCycle(Connector):
 
     def download(self, raw_dir: Path, release: str) -> str:
         for sid in ("T10Y3M", "GDPNOW"):
-            self.get(FRED.format(id=sid), raw_dir / f"{sid}.csv")
+            why = fred.fetch_or_keep(self, sid, raw_dir / f"{sid}.csv")
+            if why:
+                log.warning("fred_cycle: %s: %s", sid, why)
         return FRED.format(id="T10Y3M,GDPNOW")
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:

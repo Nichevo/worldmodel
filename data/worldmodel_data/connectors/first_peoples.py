@@ -472,7 +472,12 @@ def ca_land_rows(features: list[dict], tol: float = 0.003) -> list[tuple]:
         raw = ft.get("properties") or {}
         p = {str(k).upper(): v for k, v in raw.items()}
         name = next((str(p[k]).strip() for k in ("NAME1", "ENGLISH_NAME", "NAME_EN", "NAME", "ADMIN_AREA_NAME", "ALNAME") if p.get(k)), "")
+        if not name:  # the service renames its fields now and then: any name field, English first
+            name = next((str(v).strip() for k, v in sorted(p.items(), key=lambda kv: ("EN" not in kv[0], kv[0]))
+                         if "NAME" in k and isinstance(v, str) and v.strip()), "")
         fid = str(next((p[k] for k in ("ALCODE", "ADMIN_AREA_ID", "OBJECTID", "FID") if p.get(k) not in (None, "")), "")).strip()
+        if not fid:
+            fid = str(next((v for k, v in sorted(p.items()) if k.endswith("ID") and v not in (None, "")), ft.get("id") or "")).strip()
         if not name or not fid or fid in seen:
             continue
         geom = zone_geometry(ft.get("geometry") or {}, tol)
@@ -507,7 +512,10 @@ class CANativeLands(Connector):
         feats = [f for p in sorted(raw_dir.iterdir()) if p.suffix.lower() in (".geojson", ".json") for f in read_features(p)]
         rows = ca_land_rows(feats)
         if not rows:
-            raise ConnectorError(f"ca_native_lands: no areas read from {raw_dir}")
+            keys = sorted({str(k) for f in feats[:50] for k in (f.get("properties") or {})})
+            shaped = sum(1 for f in feats if f.get("geometry"))
+            raise ConnectorError(f"ca_native_lands: no areas read from {raw_dir} ({len(feats)} features, {shaped} with a shape; "
+                                 f"fields: {', '.join(keys[:20]) or 'none'})")
         self.history_queries = {"geo_features": stage_geo(con, rows)}
         log.info("ca_native_lands: %s areas", len(rows))
         return EMPTY_OBSERVATIONS

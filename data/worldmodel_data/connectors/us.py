@@ -13,7 +13,7 @@ bea_regional
     BEA regional accounts bulk zips (keyless): GDP (current and real) and personal income per
     person for states (1997-, 1929-) and counties (2001-, 1969-); regional price parities (states, 2008-).
 us_unemployment
-    FRED (fredgraph.csv, keyless): each state's unemployment rate (BLS local area figures),
+    FRED (the FRED API with FRED_API_KEY, else fredgraph.csv): each state's unemployment rate (BLS local area figures),
     monthly from 1976, kept as yearly averages.
 bls_laus_county
     BLS local area unemployment, county yearly averages, 1990 onward. With a free BLS_API_KEY the
@@ -58,6 +58,7 @@ import duckdb
 import httpx
 
 from worldmodel_contract import catalogue
+from worldmodel_data.connectors import fred
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS
 from worldmodel_data.connectors.tabular import Rows, indicator, num, xlsx_rows
@@ -483,13 +484,20 @@ class USUnemployment(USConnector):
 
     def download(self, raw_dir: Path, release: str) -> str:
         ids = [f"{p}UR" for p in sorted(POSTAL)]
-        got = 0
+        got, last = 0, None
         for i in range(0, len(ids), 10):
-            if self.try_get(FRED.format(ids=",".join(ids[i:i + 10])), raw_dir / f"state_ur_{i // 10 + 1:02d}.csv"):
+            dest = raw_dir / f"state_ur_{i // 10 + 1:02d}.csv"
+            try:
+                why = fred.fetch_or_keep(self, ids[i:i + 10], dest)
                 got += 1
+                if why:
+                    log.warning("us_unemployment: %s: %s", dest.name, why)
+            except ConnectorError as exc:
+                log.info("us_unemployment: %s not fetched (%s)", dest.name, exc)
+                last = exc
             time.sleep(1)
         if not got:
-            raise ConnectorError("us_unemployment: FRED gave no state figures")
+            raise ConnectorError(f"us_unemployment: FRED gave no state figures ({last})")
         return FRED.format(ids="CAUR,TXUR,...")
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
