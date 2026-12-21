@@ -74,11 +74,16 @@ def test_allowed_follows_the_slow_start():
     s = dict(SETTINGS)
     assert pw.allowed(s, t0.isoformat(), 0, t0) == 10
     assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=3)) == 0
-    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=8)) == 20
+    assert pw.next_add(s, t0.isoformat(), 10, t0 + timedelta(days=3)) == (t0 + timedelta(days=7)).isoformat(timespec="minutes")
+    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=7)) == 2  # then a few a day, not a week's worth at once
+    assert pw.allowed(s, t0.isoformat(), 12, t0 + timedelta(days=8)) == 3
+    assert pw.allowed(s, t0.isoformat(), 10, t0 + timedelta(days=13)) == 20  # 20 a week
     assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=34)) == 0  # 10 + 4 x 20 by the end of the ramp
-    assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=36)) == 40  # then the monthly rate
+    assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=35)) == 1  # then the monthly rate, a little a day
+    assert pw.allowed(s, t0.isoformat(), 90, t0 + timedelta(days=64)) == 40
     assert pw.allowed({**s, "projects_paused": True}, t0.isoformat(), 0, t0) == 0
     assert pw.allowed({**s, "projects_per_month": 0}, t0.isoformat(), 0, t0) == 0
+    assert pw.next_add({**s, "projects_paused": True}, t0.isoformat(), 10, t0) is None
 
 
 def test_pick_order_nz_first_then_biggest():

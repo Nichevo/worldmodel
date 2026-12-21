@@ -26,7 +26,7 @@ export type Project = Omit<ProjectRow, "question"> & {
 };
 export type LogRow = { t: string; what: string; id?: string; name?: string; note?: string };
 export type CollectionLog = { days: { day: string; clear: number; cloudy: number; failed: number; added: number }[]; recent: LogRow[]; due_now: number; next: string | null;
-  working: string | null; started: string | null; ramp_end: string | null; may_add_now: number; waiting_to_add: number | null; paused: boolean; on: boolean;
+  working: string | null; started: string | null; ramp_end: string | null; may_add_now: number; next_add?: string | null; waiting_to_add: number | null; paused: boolean; on: boolean;
   disk_full: boolean; bytes: number; warn_gb: number };
 export type Growth = { months: { month: string; added: number; finished: number; total: number }[]; lives: Record<Life, number>; bytes: number; removed: number;
   last_added: { id: string; name: string; kind: string; country?: string; added: string; by: string; size?: number; unit?: string }[] };
