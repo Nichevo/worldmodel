@@ -183,7 +183,7 @@ type Props = {
   mapStyle?: MapStyle;
 };
 
-export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; under: "c" | "f" | "p" };
+export type MapCartogram = { key: string; shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; fills?: GeoJSON.FeatureCollection | null; under: "c" | "f" | "p" };
 
 // A layer on the map as the key lists it (key: the layer's letter on the map page).
 export type MapKeyLayer = { key: string; id?: string; label: string; color: string; hidden: boolean; details?: string | null };
@@ -635,7 +635,7 @@ export default function WorldMap({
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
-      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
+      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto", "ov-carto-fill"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
     // The city dot under the pointer, if any: its city id.
@@ -1824,17 +1824,18 @@ export default function WorldMap({
   // a veil over the country colours when they are faded or plain, and labels sized for the zoom.
   const cartoShapes = cartogram?.shapes ?? null;
   const cartoUnder = cartogram?.under ?? null;
+  const cartoFills = cartogram?.fills ?? null;
   const cartoRef = useRef(cartogram);
   cartoRef.current = cartogram;
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    const ids = ["ov-carto-label", "ov-carto-line", "ov-carto", "ov-carto-veil"];
+    const ids = ["ov-carto-label", "ov-carto-line", "ov-carto-fill", "ov-carto", "ov-carto-veil"];
     const apply = () => {
       const c = cartoRef.current;
       if (!c) {
         for (const id of ids) if (m.getLayer(id)) m.removeLayer(id);
-        for (const id of ["ov-carto", "ov-carto-label"]) if (m.getSource(id)) m.removeSource(id);
+        for (const id of ["ov-carto", "ov-carto-label", "ov-carto-fill"]) if (m.getSource(id)) m.removeSource(id);
         return;
       }
       const veil = c.under === "c" ? 0 : c.under === "f" ? 0.62 : 0.88;
@@ -1845,15 +1846,23 @@ export default function WorldMap({
           paint: { "fill-color": cssVar("--surface") || "#fff", "fill-opacity": veil } }, after("fill"));
       } else m.setPaintProperty("ov-carto-veil", "fill-opacity", veil);
       const src = m.getSource("ov-carto") as GeoJSONSource | undefined;
+      const fills = c.fills ?? { type: "FeatureCollection" as const, features: [] };
+      // With a fill figure the empty part is paler, so the level reads clearly.
+      const shell = c.fills ? 0.25 : 0.5;
       if (src) {
         src.setData(c.shapes);
         (m.getSource("ov-carto-label") as GeoJSONSource | undefined)?.setData(c.labels);
+        (m.getSource("ov-carto-fill") as GeoJSONSource | undefined)?.setData(fills);
+        m.setPaintProperty("ov-carto", "fill-opacity", shell);
       } else {
         m.addSource("ov-carto", { type: "geojson", data: c.shapes });
         m.addSource("ov-carto-label", { type: "geojson", data: c.labels });
+        m.addSource("ov-carto-fill", { type: "geojson", data: fills });
         const before = after("line");
         m.addLayer({ id: "ov-carto", type: "fill", source: "ov-carto",
-          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.5 } }, before);
+          paint: { "fill-color": ["get", "color"], "fill-opacity": shell } }, before);
+        m.addLayer({ id: "ov-carto-fill", type: "fill", source: "ov-carto-fill",
+          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.85 } }, before);
         m.addLayer({ id: "ov-carto-line", type: "line", source: "ov-carto",
           paint: { "line-color": ["get", "color"], "line-width": 1.1 } }, before);
         m.addLayer({ id: "ov-carto-label", type: "symbol", source: "ov-carto-label",
@@ -1876,7 +1885,7 @@ export default function WorldMap({
     else onLoad.current.push(apply);
     m.on("zoomend", sizeLabels);
     return () => { m.off("zoomend", sizeLabels); };
-  }, [cartoShapes, cartoUnder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cartoShapes, cartoUnder, cartoFills]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pathsKey = paths ? paths.map((p) => `${p.key}:${p.stops.length}:${p.color}`).join(",") : null;
   useEffect(() => {

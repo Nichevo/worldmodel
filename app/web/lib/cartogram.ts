@@ -8,27 +8,29 @@ import { dorling } from "@/lib/shapes";
 export type CartoShape = "c" | "s";
 export type CartoColour = "k" | "m" | "o"; // continent, the map's own colours, one colour
 export type CartoUnder = "c" | "f" | "p"; // countries underneath: their colours, faded, plain
-export type CartoOptions = { indicator: string; shape: CartoShape; colour: CartoColour; under: CartoUnder; fixed: boolean };
+// fill: a second figure shown as a level inside each circle, like water in a glass ("" = none).
+export type CartoOptions = { indicator: string; shape: CartoShape; colour: CartoColour; under: CartoUnder; fixed: boolean; fill: string };
 
 export const CARTO_LETTER = "/";
-export const CARTO_DEFAULT: CartoOptions = { indicator: "pop_total", shape: "c", colour: "k", under: "f", fixed: true };
-export const CARTO_RE = /^[a-z0-9_]*(,[cs]?(,[kmo]?(,[cfp]?(,[01]?)?)?)?)?$/;
+export const CARTO_DEFAULT: CartoOptions = { indicator: "pop_total", shape: "c", colour: "k", under: "f", fixed: true, fill: "" };
+export const CARTO_RE = /^[a-z0-9_]*(,[cs]?(,[kmo]?(,[cfp]?(,[01]?(,[a-z0-9_]*)?)?)?)?)?$/;
 
-// Panel token form: "gdp_usd,s,m,f,0", trailing defaults dropped ("" = all defaults).
+// Panel token form: "gdp_usd,s,m,f,0,median_age", trailing defaults dropped ("" = all defaults).
 export function cartoOptions(token: string): CartoOptions {
-  const [indicator, shape, colour, under, fixed] = (CARTO_RE.test(token) ? token : "").split(",");
+  const [indicator, shape, colour, under, fixed, fill] = (CARTO_RE.test(token) ? token : "").split(",");
   return {
     indicator: indicator || CARTO_DEFAULT.indicator,
     shape: shape === "s" ? "s" : "c",
     colour: colour === "m" || colour === "o" ? colour : "k",
     under: under === "c" || under === "p" ? under : "f",
     fixed: fixed !== "0",
+    fill: fill || "",
   };
 }
 
 export function cartoToken(o: CartoOptions): string {
   const parts = [o.indicator === CARTO_DEFAULT.indicator ? "" : o.indicator, o.shape === "c" ? "" : o.shape,
-    o.colour === "k" ? "" : o.colour, o.under === "f" ? "" : o.under, o.fixed ? "" : "0"];
+    o.colour === "k" ? "" : o.colour, o.under === "f" ? "" : o.under, o.fixed ? "" : "0", o.fill];
   while (parts.length && parts[parts.length - 1] === "") parts.pop();
   return parts.join(",");
 }
@@ -68,8 +70,23 @@ export function fixedScale(rows: Record<string, (number | null)[]>, years: numbe
   return best;
 }
 
-export type CartoItem = { id: string; name: string; value: number; year: number; color: string; label: string; short: string };
-export type CartoShapes = { shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
+// level: how full the circle is (0-1) for the fill figure, null when it has none.
+export type CartoItem = { id: string; name: string; value: number; year: number; color: string; label: string; short: string; level?: number | null };
+export type CartoShapes = { shapes: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; fills: GeoJSON.FeatureCollection };
+
+// The fill's scale: from a round number at or under the lowest figure to one at or over the highest,
+// over every year, so a level means the same thing in 1950 and 2100.
+export function fillBounds(values: number[]): [number, number] | null {
+  const vs = values.filter((v) => Number.isFinite(v));
+  if (!vs.length) return null;
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (hi === lo) { hi = lo + 1; }
+  const step = 10 ** Math.floor(Math.log10(hi - lo));
+  lo = lo >= 0 && lo < (hi - lo) * 0.25 ? 0 : Math.floor(lo / step) * step;
+  hi = Math.ceil(hi / step) * step;
+  return hi > lo ? [lo, hi] : null;
+}
+export const fillLevel = (v: number, b: [number, number]) => Math.max(0, Math.min(1, (v - b[0]) / (b[1] - b[0])));
 
 // Circles (or squares of the same area) as shapes on the map, and a point at each one's middle for
 // its label; r is the radius in sheet px (the label layer turns it into screen px for the zoom).
@@ -81,6 +98,7 @@ export function cartoShapes(items: CartoItem[], centres: Record<string, [number,
   const byId = new Map(items.map((i) => [i.id, i]));
   const shapes: GeoJSON.Feature[] = [];
   const labels: GeoJSON.Feature[] = [];
+  const fills: GeoJSON.Feature[] = [];
   // Biggest first, so smaller ones are drawn over them.
   for (const b of [...bubbles].sort((a, c) => c.r - a.r)) {
     const it = byId.get(b.id)!;
@@ -97,9 +115,28 @@ export function cartoShapes(items: CartoItem[], centres: Record<string, [number,
     }
     const props = { iso3: b.id, name: it.name, color: it.color, r: b.r, label: it.label, short: it.short, value: it.value };
     shapes.push({ type: "Feature", properties: props, geometry: { type: "Polygon", coordinates: [ring] } });
+    // The fill: the part of the shape below its level (sheet y runs downwards, so the bottom is +r).
+    const level = it.level;
+    if (level !== null && level !== undefined && level > 0.005) {
+      let part: number[][];
+      if (shape === "s") {
+        const h = (b.r * 1.772) / 2, top = h - 2 * h * level;
+        part = [[-h, top], [h, top], [h, h], [-h, h], [-h, top]].map(([dx, dy]) => [toLng(b.x + dx), toLat(b.y + dy)]);
+      } else {
+        const a0 = Math.asin(Math.max(-1, Math.min(1, 1 - 2 * level)));
+        const n = b.r > 20 ? 48 : 24;
+        part = Array.from({ length: n + 1 }, (_, j) => {
+          const a = a0 + ((Math.PI - 2 * a0) * j) / n;
+          return [toLng(b.x + b.r * Math.cos(a)), toLat(b.y + b.r * Math.sin(a))];
+        });
+        part.push(part[0]);
+      }
+      fills.push({ type: "Feature", properties: props, geometry: { type: "Polygon", coordinates: [part] } });
+    }
     labels.push({ type: "Feature", properties: props, geometry: { type: "Point", coordinates: [toLng(b.x), toLat(b.y)] } });
   }
-  return { shapes: { type: "FeatureCollection", features: shapes }, labels: { type: "FeatureCollection", features: labels } };
+  return { shapes: { type: "FeatureCollection", features: shapes }, labels: { type: "FeatureCollection", features: labels },
+    fills: { type: "FeatureCollection", features: fills } };
 }
 
 // Sheet px to screen px at a zoom (MapLibre draws the world 512 px wide at zoom 0).
