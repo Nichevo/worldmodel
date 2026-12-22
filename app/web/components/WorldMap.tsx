@@ -27,7 +27,7 @@ import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
 import { bigCaps, bigLayers, bigNow, DATED_BIG, hereCard, historicShown, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
-import { addLook, lookMaxZoom, removeLook } from "@/lib/maplook";
+import { addLook, lookMaxZoom, removeLook, tileUrl } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
 import { DEPTH_LINE_MAXZOOM, depthLineLayers } from "@/lib/depthLines";
 import { addGlobeButton, applyGlobe, noDataColour, SPACE } from "@/lib/globe";
@@ -664,7 +664,7 @@ export default function WorldMap({
       const f = ids.length ? m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0] : undefined;
       const g = f?.geometry;
       return g && g.type === "Point" ? { lng: g.coordinates[0], lat: g.coordinates[1], name: String(f.properties?.name ?? "") } : null;
-    });
+    }, { reliefTiles: () => tileUrl("relief", { map_tiles: readSettings().map_tiles, night_year: readSettings().night_year }) });
     // Right-click a place: "What is here?" asks your local AI about its satellite picture (Ask the picture).
     let askPop: maplibregl.Popup | null = null;
     // "Then and now here" opens the Satellite page's before and after pictures of the place.

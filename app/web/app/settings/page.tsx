@@ -2051,6 +2051,10 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
           ))}
         </div>
       </Field>
+      <Toggle k="elevation_peaks_fetch" label="Height along a path: peak names from OpenStreetMap" hint="The ruler's Height card names the peaks, volcanoes, passes and saddles near the path you draw. On: one Overpass question per path drawn (kept in var\\basemap\\elevation, so the same path is not asked twice; a server that refuses is left alone for an hour). Off: only Natural Earth's 650 or so big peaks are named, so most hills and passes on a walk go unnamed."
+        on={s.elevation_peaks_fetch} set={(v) => save({ elevation_peaks_fetch: v })} />
+      <Toggle k="elevation_lidar" label="Height along a path: laser heights in New Zealand" hint="For paths up to 60 km in New Zealand the Height card reads LINZ's 1 m laser ground models where a survey covers the path (a few seconds), sharper than the height tiles (about 30 m). Needs Laser surveys on (Satellite). Off: the height tiles only."
+        on={s.elevation_lidar} set={(v) => save({ elevation_lidar: v })} />
       <Field k="base_map" label="Where the detail comes from">
         <div className="seg" role="group" aria-label="Map detail">
           {([["online", "Online (OpenFreeMap)"], ["local", "Map files on this PC"], ["plain", "None (country shapes only)"]] as const).map(([v, t]) => (
