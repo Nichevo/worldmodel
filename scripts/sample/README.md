@@ -15,7 +15,7 @@ python scripts/sample/make_sample_inputs.py RDA_DIR values.csv sample_inputs
 #    World Bank: the main series and a quarter of the rest from the mirror at
 #    github.com/datasets/world-development-indicators, from 1990, as WDI_CSV.zip
 python scripts/sample/make_wdi_inputs.py MIRROR_DIR sample_inputs/world_bank_wdi/WDI_CSV.zip --series CODES --first-year 1990
-#    OWID energy: owid-energy-data.csv and its codebook from github.com/owid/energy-data,
+#    OWID energy: owid_energy.csv and its codebook from catalog.ourworldindata.org/energy/owid_energy/,
 #    cut to the main columns (ENERGY_MAIN in connectors/owid.py, the amounts
 #    behind their shares, and each fuel's <fuel>_electricity and <fuel>_consumption
 #    for the energy mix charts) and years from 1990, in sample_inputs/owid_energy/

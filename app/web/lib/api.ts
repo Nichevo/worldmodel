@@ -1464,7 +1464,7 @@ export type TodoItem = {
 // Sources that change without failing: figures gone quiet, and downloads whose columns or units changed.
 export type QuietLine = {
   id: string; kind: "part" | "whole" | "key" | "straggler"; source_id: string; name: string; last: string; text: string;
-  ended: boolean; new: boolean; since: string | null; addresses: string[];
+  ended: boolean; new: boolean; since: string | null; addresses: string[]; why: string | null; instead: { id: string; name: string }[];
   members: { indicator_id: string; name: string; last: string; places: number | null; stopped: number; usual_days: number | null;
     entities: { id: string; name: string }[] }[];
 };
@@ -1473,7 +1473,7 @@ export type ChangedDownload = {
   gone: string[]; added: string[]; units: string[]; rebased: string[]; addresses: string[];
 };
 export type SourceChanges = { at: string | null; quiet: QuietLine[]; changed: ChangedDownload[] };
-export type QuietNotes = Record<string, Record<string, { source_id: string; last: string; ended: boolean; others: number }[]>>;
+export type QuietNotes = Record<string, Record<string, { source_id: string; last: string; ended: boolean; others: number; why?: string | null }[]>>;
 // Find data (Dateno's index of open datasets).
 export type FoundFile = { n: number; name: string; format: string | null; url: string; size: number | null };
 export type FoundDataset = {

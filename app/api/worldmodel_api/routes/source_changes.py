@@ -27,6 +27,7 @@ def quiet_lines() -> list[dict]:
     items = [i for i in source_changes.quiet(local.home())["items"] if i["source_id"] not in off]
     sources = {x.id: x.name for x in catalogue.sources().values()}
     figures = _names("indicators", "indicator_id", {m["indicator_id"] for i in items for m in i["members"]})
+    instead = _names("indicators", "indicator_id", {x for i in items for x in i.get("instead") or []})
     places = _names("entities", "entity_id", {e for i in items for m in i["members"] for e in m["entities"][:SHOW_PLACES]})
     out = []
     for i in items:
@@ -46,7 +47,8 @@ def quiet_lines() -> list[dict]:
             text = "; ".join(f"{m['name']}: {m['entities'][0]['name']} ends in {m['last']}" for m in members[:4]) \
                 + (f"; and {n - 4} more" if n > 4 else "") + f". Other countries go on to {when(i['front'])}."
         out.append({"id": i["id"], "kind": i["kind"], "source_id": i["source_id"], "name": sources.get(i["source_id"], i["source_id"]),
-                    "last": last, "text": text, "members": members, "ended": i["ended"], "new": i["new"], "since": i["since"]})
+                    "last": last, "text": text, "members": members, "ended": i["ended"], "new": i["new"], "since": i["since"],
+                    "why": i.get("why"), "instead": [{"id": x, "name": instead.get(x, x)} for x in i.get("instead") or []]})
     return out
 
 

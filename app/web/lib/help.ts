@@ -77,7 +77,7 @@ export const HELP = {
   energy_primary: {
     title: "Primary energy by source",
     what: "All the energy a country uses before it is converted: coal, oil and gas burned in power stations, cars, homes and factories, plus nuclear, hydro, wind and solar. It is larger than electricity alone because most energy is used directly as fuel.",
-    how: "Nuclear and renewable electricity are counted as the fossil fuel it would take to make the same electricity (the substitution method), so they compare fairly with fuels that are burned.",
+    how: "Nuclear, hydro, wind and solar count as the electricity they make, and geothermal and bioenergy as the heat they need (total energy supply). Our World in Data changed to this in 2026; before, electricity counted as the fossil fuel it would replace, so shares of hydro, wind and nuclear were about two and a half times as large.",
     units: "Terawatt-hours (TWh) a year, or % of the total",
     sources: [{ label: "Energy Institute Statistical Review, through Our World in Data", indicator: "coal_consumption" }],
   },

@@ -1,0 +1,23 @@
+# Figures whose publisher stopped them, or has nothing newer for some places, checked by hand. The gone
+# quiet check (source_changes.py) files them under "ended" with the reason, and the note under a chart
+# gives it. `to` is the last period seen: figures that move on and then stop again are raised anew.
+# `indicators` takes * as a wildcard; `instead` lists figures that go on.
+- source: oecd_kei
+  indicators: [m_ppi_yoy]
+  to: 2023-03-31
+  why: "The OECD stopped publishing producer prices in early 2023. Eurostat's go on for Europe and FRED's for the US."
+
+- source: world_bank_wdi
+  indicators: [wdi_eg_elc_*_zs]
+  to: 2021-12-31
+  why: "The World Bank takes these from the IEA and has nothing after 2021 for these places. Our World in Data's electricity mix goes on."
+  instead: [coal_share_elec, gas_share_elec, oil_share_elec, nuclear_share_elec, hydro_share_elec, renewables_share_elec]
+
+- source: cia_factbook
+  indicators: ["*"]
+  why: "The CIA closed the World Factbook in February 2026."
+
+- source: owid_covid
+  indicators: ["*"]
+  to: 2024-08-31
+  why: "Our World in Data stopped updating its COVID-19 figures in August 2024."

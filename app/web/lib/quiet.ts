@@ -27,9 +27,9 @@ export function quietNote(notes: QuietNotes | null, indicator: string, entities:
   for (const e of entities) {
     const n = [...(per[e.id] ?? []), ...(per["*"] ?? [])].find((x) => drawn.has(`${e.id}|${x.source_id}`));
     if (!n) continue;
-    lines.push(per[e.id]?.includes(n)
+    lines.push((per[e.id]?.includes(n)
       ? `${e.name} stops at ${n.last}: this source has nothing newer for it${n.others ? ` or for ${n.others} other place${n.others === 1 ? "" : "s"}` : ", though it has for others"}.`
-      : `Stops at ${n.last}: this source has nothing newer for any country.`);
+      : `Stops at ${n.last}: this source has nothing newer for any country.`) + (n.why ? ` ${n.why}` : ""));
   }
   const all = [...new Set(lines)];
   return all.length ? all.slice(0, 3).join(" ") + (all.length > 3 ? ` The same goes for ${all.length - 3} more here.` : "") : null;

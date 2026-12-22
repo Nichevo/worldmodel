@@ -65,7 +65,15 @@ CBTA = ("FREQ,REF_AREA,COMP_METHOD,UNIT_MEASURE,CURRENCY,TRANSFORMATION,DECIMALS
 CREDIT = ("FREQ,BORROWERS_CTY,TC_BORROWERS,TC_LENDERS,VALUATION,UNIT_TYPE,TC_ADJUST,TIME_PERIOD,OBS_VALUE\n"
           "Q,NZ,P,A,M,770,A,2026-Q2,161.9\n")
 
-JVS = ("DATAFLOW,LAST UPDATE,freq,s_adj,nace_r2,sizeclas,indic_em,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
+# The new table (NACE Rev. 2.1): the newest euro area carries the whole history, the one before stops.
+JVS = ("DATAFLOW,LAST UPDATE,freq,nace_r2_1,sizeclas,s_adj,indic_em,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
+       "ESTAT:JVS_Q_R21(1.0),x,Q,B-T,TOTAL,NSA,JVR,DE,2026-Q2,3.0,,\n"
+       "ESTAT:JVS_Q_R21(1.0),x,Q,B-T,TOTAL,SA,JVR,DE,2026-Q2,2.8,,\n"
+       "ESTAT:JVS_Q_R21(1.0),x,Q,B-T,TOTAL,NSA,JVR,EL,2026-Q2,1.4,,\n"
+       "ESTAT:JVS_Q_R21(1.0),x,Q,B-T,TOTAL,SA,JVR,EA20,2026-Q1,2.2,,\n"
+       "ESTAT:JVS_Q_R21(1.0),x,Q,B-T,TOTAL,SA,JVR,EA21,2026-Q1,2.1,,\n"
+       "ESTAT:JVS_Q_R21(1.0),x,Q,B-T,TOTAL,SA,JVR,EA21,2026-Q2,2.0,,\n")
+JVS_OLD = ("DATAFLOW,LAST UPDATE,freq,s_adj,nace_r2,sizeclas,indic_em,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
        "ESTAT:JVS_Q_NACE2(1.0),x,Q,NSA,B-S,TOTAL,JVR,DE,2026-Q2,3.0,,\n"
        "ESTAT:JVS_Q_NACE2(1.0),x,Q,SA,B-S,TOTAL,JVR,DE,2026-Q2,2.8,,\n"
        "ESTAT:JVS_Q_NACE2(1.0),x,Q,NSA,B-S,TOTAL,JVR,EL,2026-Q2,1.4,,\n")
@@ -81,6 +89,11 @@ HICP = ("DATAFLOW,LAST UPDATE,freq,unit,coicop18,geo,TIME_PERIOD,OBS_VALUE,OBS_F
         f"{H},RCH_A,TOT_X_NRG_FOOD,EA,2026-11,2.4,,\n{H},RCH_A,NRG,EA,2026-11,7.6,,\n"
         f"{H},RCH_A,CP01,FR,2026-11,1.4,,\n{H},RCH_A,CP04,FR,2026-11,5.2,,\n"
         f"{H},I25,TOTAL,FR,2026-11,103.1,,\n{H},RCH_A,TOTAL,US,2026-11,2.7,,\n")
+
+P = "ESTAT:STS_INPP_M(1.0),x,M,PRC_PRR,B-E36,NSA,PCH_SM"
+PPI = ("DATAFLOW,LAST UPDATE,freq,indic_bt,nace_r2,s_adj,unit,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
+       f"{P},DE,2026-10,1.8,,\n{P},UK,2020-10,-0.7,,\n{P},EA20,2025-12,9.0,,\n{P},EA21,2025-12,1.1,,\n"
+       f"{P},EA21,2026-10,2.2,,\n{P},EU27_2020,2026-10,2.4,,\n{P},EU28,2020-01,5.0,,\n")
 
 RATINGS = """<html><body>
 <div class="mw-heading mw-heading2"><h2 id="S&amp;P">Standard &amp; Poor's</h2></div>
@@ -138,8 +151,9 @@ def con(tmp_path_factory):
                       "corporate_tax.csv": CIT},
         "bis_more": {"cbta.csv": CBTA, "credit.csv": CREDIT},
         "eurostat_labour": {"jvs.csv": JVS, "tenure.csv": TENURE},
-        "eurostat_hicp": {"hicp.csv": HICP},
+        "eurostat_hicp": {"hicp.csv": HICP, "ppi.csv": PPI},
         "fred_us": {"PAYEMS.csv": "observation_date,PAYEMS\n2026-09-01,159000\n2026-10-01,159150\n",
+                    "PPIFID.csv": "observation_date,PPIFID\n2025-11-01,150\n2026-11-01,153\n",
                     "CBBTCUSD.csv": "observation_date,CBBTCUSD\n2026-12-01,91000.5\n2026-12-02,.\n"},
         "wb_wgi": {"wgi_corruption.json": json.dumps([{"page": 1}, [
             {"countryiso3code": "NZL", "date": "2024", "value": 1.95}, {"countryiso3code": "", "date": "2024", "value": 1}]])},
@@ -244,3 +258,61 @@ def test_eurostat_hicp(con):
     assert vals(con, "m_housing_cpi_yoy", "FRA", src) == [("2026-11", "M", 5.2)]
     listed = {r[0] for r in con.execute("SELECT indicator_id FROM indicator_sources WHERE source_id = ?", [src]).fetchall()}
     assert {"m_cpi_yoy", "m_hicp_yoy", "m_core_cpi_yoy"} <= listed
+
+
+def test_producer_prices(con):
+    assert vals(con, "m_ppi_yoy", "DEU") == [("2026-10", "M", 1.8)]
+    assert vals(con, "m_ppi_yoy", "euro-area") == [("2025-12", "M", 1.1), ("2026-10", "M", 2.2)]  # the newest euro area only
+    assert vals(con, "m_ppi_yoy", "eu") == [("2026-10", "M", 2.4)]
+    assert vals(con, "m_ppi_yoy", "GBR") == []  # Eurostat's stop in 2020
+    assert vals(con, "m_ppi_yoy", "USA") == [("2026-11", "M", 2.0)]
+    assert vals(con, "us_ppi", "USA")[-1] == ("2026-11", "M", 153)
+
+
+def test_vacancies_of_the_euro_area(con):
+    assert vals(con, "m_job_vacancy_rate", "euro-area") == [("2026-01", "Q", 2.1), ("2026-04", "Q", 2.0)]
+
+
+
+
+def test_the_vacancy_table_before_it_still_reads(tmp_path):
+    import csv
+    import io
+
+    from worldmodel_data.connectors.econ_more import ESTAT_TABLES, _estat_area, sdmx_rows
+    from worldmodel_data.connectors.markets import DatedRows
+
+    out = DatedRows()
+    rows = list(csv.DictReader(io.StringIO(JVS_OLD)))
+    assert sdmx_rows(rows, ESTAT_TABLES["jvs.csv"][1], out, area=_estat_area, scheme="iso2") == {"m_job_vacancy_rate"}
+
+
+CONSENTS = [["Table 2", None, None, None], [None], ["Number of new dwellings consented"], [None, None, None, "All dwellings"],
+            ["Series ref:\nBLDM.SFTZ", None, None, "1100A1A", None, "1100A1S"], [None], ["Month"],
+            [2025, None, "Sept", 3747, None, 3500], [None, None, "Oct", 3520, None, 3400], [None, None, "Dec", 3128],
+            [2026, None, "Jan", 2528], [None, None, "Oct", 3159, None, 3100], [None],
+            ["1.", "Seasonally adjusted numbers exclude estimated seasonal fluctuations"], ["Source: Stats NZ"]]
+
+
+def test_stats_nz_consents(tmp_path):
+    from datetime import date
+
+    from openpyxl import Workbook
+
+    from worldmodel_data.connectors.econ_more import CONSENTS_LINK, read_consents
+
+    assert read_consents(CONSENTS)[date(2026, 10, 1)] == 3159 and len(read_consents(CONSENTS)) == 5
+    page = r'"DocumentLink":"\/assets\/Uploads\/Building-consents-issued\/X\/Download-data\/building-consents-issued-october-2026.xlsx"'
+    assert CONSENTS_LINK.search(page.replace("\\/", "/")).group(0).endswith("/Download-data/building-consents-issued-october-2026.xlsx")
+    wb = Workbook()
+    wb.active.append(["Contents"])
+    sheet = wb.create_sheet("Table 2")
+    for r in CONSENTS:
+        sheet.append(r)
+    (tmp_path / "raw").mkdir()
+    wb.save(tmp_path / "raw" / "building_consents.xlsx")
+    home = Paths(tmp_path / "var")
+    CONNECTORS["statsnz_consents"]().ingest(VintageStore(home), tmp_path / "raw")
+    c = duckdb.connect(str(build(home).path), read_only=True)
+    assert vals(c, "nz_homes_consented", "NZL")[-1] == ("2026-10", "M", 3159)
+    assert vals(c, "m_permits_yoy", "NZL") == [("2026-10", "M", round(100 * (3159 / 3520 - 1), 3))]

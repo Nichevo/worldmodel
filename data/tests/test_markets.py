@@ -295,3 +295,18 @@ def test_reused_earlier_files_are_told_in_one_line(tmp_path, caplog):
         c._say_reused()
     lines = [r.getMessage() for r in caplog.records if r.levelno >= logging.INFO and "gie_agsi" in r.getMessage()]
     assert lines == ["gie_agsi: 10 files reused from 20261214T040853Z"]
+
+
+def test_jodi_gas_address_comes_from_its_page(tmp_path, monkeypatch):
+    from worldmodel_data.connectors.base import ConnectorError
+
+    jodi = CONNECTORS["jodi"]()
+    page = '<a href="/_resources/files/downloads/gas-data/jodi_gas_csv_beta.zip">old</a><a href="/jodi-publisher/gas/33/GAS_world_NewFormat.zip">CSV</a>'
+    monkeypatch.setattr(jodi, "get", lambda url, to, **kw: to.write_text(page))
+    assert jodi._gas_url(tmp_path) == "https://www.jodidata.org/jodi-publisher/gas/33/GAS_world_NewFormat.zip"
+
+    def refuse(url, to, **kw):
+        raise ConnectorError("no")
+
+    monkeypatch.setattr(jodi, "get", refuse)
+    assert jodi._gas_url(tmp_path) is None and not list(tmp_path.iterdir())

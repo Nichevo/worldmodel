@@ -29,13 +29,15 @@ function Quiet({ q, reload }: { q: QuietLine; reload: () => void }) {
       <div><span className={`pill ${q.ended || q.kind === "straggler" ? "" : "state-failing"}`}>{q.ended ? "Ended" : KIND[q.kind]}</span> <b>{q.name}</b>
         {q.new && <span className="status warn" style={{ marginLeft: 6 }}>new</span>}</div>
       <p className="small">{q.text}</p>
+      {q.why && <p className="small ink-2">{q.why}{q.instead.length > 0 && <> See {q.instead.map((i, n) => (
+        <span key={i.id}>{n > 0 && ", "}<Link href={`/indicator/${encodeURIComponent(i.id)}`}>{i.name}</Link></span>))}.</>}</p>}
       <div className="chips-row small">
         <button className="small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the figures" : "Show the figures"}</button>
         <button className="small" title="Everything needed to look into it, for pasting into the project"
           onClick={() => copy([`Gone quiet: ${q.name} (${q.source_id})`, q.text,
             ...q.members.slice(0, 30).map((m) => `- ${m.indicator_id}: ends ${m.last}${m.stopped ? ` for ${m.stopped}${m.places ? ` of ${m.places}` : ""} (${m.entities.slice(0, 8).map((e) => e.id).join(", ")})` : ""}`),
             q.addresses.length > 0 && `Address used: ${q.addresses.join(" ")}`])}>Copy for Claude</button>
-        {q.kind !== "straggler" && <button className="small" onClick={() => mark(!q.ended)}
+        {q.kind !== "straggler" && !q.why && <button className="small" onClick={() => mark(!q.ended)}
           title={q.ended ? "Raise it again" : "The publisher stopped: do not raise it again"}>{q.ended ? "Not ended after all" : "It really ended"}</button>}
       </div>
       {open && <ul className="small">{q.members.map((m, i) => (

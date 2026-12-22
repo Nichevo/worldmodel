@@ -779,7 +779,7 @@ class WHOGHODisease(Connector):
 
 # ------------------------------------------------------------------------------------ OpenDengue
 OPENDENGUE_PAGE = "https://opendengue.org/data.html"
-OPENDENGUE_ZIP = "https://github.com/OpenDengue/master-repo/raw/main/data/releases/V1.3.1/National_extract_V1_3_1.zip"
+OPENDENGUE_ZIP = "https://github.com/OpenDengue/master-repo/raw/main/data/releases/V1.4/National_extract_V1_4.zip"
 
 
 def dengue_rows(text: str) -> tuple[Rows, DatedRows]:
@@ -805,6 +805,7 @@ def dengue_rows(text: str) -> tuple[Rows, DatedRows]:
 class OpenDengue(Connector):
     source_id = "opendengue"
     switch = SWITCH
+    fetch_version = 2  # 2: release 1.4 (cases to late 2026)
     fetch_every_days = 60
 
     def default_release(self, fetched_at: datetime) -> str:

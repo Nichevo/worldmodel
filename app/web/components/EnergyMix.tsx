@@ -28,7 +28,7 @@ const MIXES: { key: string; title: string; groups: Group[]; note: string }[] = [
     { key: "solar", label: "Solar", ids: ["solar_electricity"], color: 6 },
     { key: "other", label: "Bioenergy, geothermal and other renewables", ids: ["other_renewable_electricity"], color: 1 },
   ] },
-  { key: "energy", title: "Primary energy by source", note: "All energy used, by fuel; nuclear and renewable electricity counted as the fossil fuel it replaces (substitution method).", groups: [
+  { key: "energy", title: "Primary energy by source", note: "All energy used, by fuel; hydro, wind and solar counted as the electricity they make.", groups: [
     { key: "coal", label: "Coal", ids: ["coal_consumption"], color: 7 },
     { key: "oil", label: "Oil", ids: ["oil_consumption"], color: 5 },
     { key: "gas", label: "Gas", ids: ["gas_consumption"], color: 2 },

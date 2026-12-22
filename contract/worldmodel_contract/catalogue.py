@@ -139,6 +139,11 @@ def _yaml(name: str):
         return yaml.load(f, Loader=YAML_LOADER)  # noqa: S506 - a safe loader
 
 
+def ended_figures() -> list[dict]:
+    """Figures known to have ended, with why (source_changes.py)."""
+    return _yaml_kept("ended_figures.yaml") or []
+
+
 @lru_cache
 def _yaml_kept(name: str):
     return _yaml(name)

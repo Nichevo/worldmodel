@@ -26,9 +26,10 @@ import os
 import re
 import threading
 from datetime import date, datetime, timedelta, timezone
+from fnmatch import fnmatch
 from pathlib import Path
 
-from worldmodel_contract import local
+from worldmodel_contract import catalogue, local
 
 KEY = ("NZL", "AUS", "GBR", "USA")
 FREQ = {"M": "month", "Q": "quarter", "A": "year"}
@@ -202,13 +203,36 @@ def save_quiet(items: list[dict], build_id: str, root: Path | None = None, today
     return data
 
 
+def _split_known(items: list[dict]) -> list[dict]:
+    """The lines with the figures known to have ended (ended_figures.yaml) taken out into lines of their own."""
+    known = catalogue.ended_figures()
+
+    def entry(source: str, m: dict) -> int | None:
+        return next((n for n, k in enumerate(known) if k["source"] == source and (not k.get("to") or m["last"] <= str(k["to"]))
+                     and any(fnmatch(m["indicator_id"], p) for p in k["indicators"])), None)
+
+    out = []
+    for it in items:
+        parts: dict[int | None, list[dict]] = {}
+        for m in it["members"]:
+            parts.setdefault(entry(it["source_id"], m), []).append(m)
+        for n, members in parts.items():
+            why = {"why": known[n]["why"], "instead": known[n].get("instead") or []} if n is not None else {}
+            out.append({**it, "members": members, "last": min(m["last"] for m in members), **why})
+    return out
+
+
 def quiet(root: Path | None = None) -> dict:
     """The saved findings with what the person marked: {build_id, at, items: [... ended, new, since]}."""
     data = _read(quiet_path(root))
     ended = _read(ended_path(root))
     since = data.get("since") or {}
     out = []
-    for it in data.get("items") or []:
+    for it in _split_known(data.get("items") or []):
+        if it.get("why"):  # ended for a reason written down in ended_figures.yaml
+            out.append({**it, "id": line_id(it) + "|known", "ended": True, "new": False,
+                        "since": min((m["at"] for k, _ in _keys(it) if (m := since.get(k)) and m.get("at")), default=None)})
+            continue
         keys = _keys(it)
         gone = [ended.get(k) == last for k, last in keys]
         marks = [since.get(k) or {} for k, _ in keys]
@@ -228,6 +252,8 @@ def set_ended(item_id: str, ended: bool, root: Path | None = None) -> dict:
     it = next((i for i in quiet(root)["items"] if i["id"] == item_id), None)
     if it is None:
         raise ValueError(f"nothing quiet called {item_id}")
+    if it.get("why"):
+        raise ValueError("this one is on the app's own list of ended figures")
     with _LOCK:
         marks = _read(ended_path(root))
         for k, last in _keys(it):
@@ -247,7 +273,7 @@ def notes(root: Path | None = None) -> dict[str, dict[str, list[dict]]]:
         for m in it["members"]:
             for e in m["entities"] or ["*"]:
                 out.setdefault(m["indicator_id"], {}).setdefault(e, []).append({
-                    "source_id": it["source_id"], "last": m["last"], "freq": it["freq"], "ended": it["ended"],
+                    "source_id": it["source_id"], "last": m["last"], "freq": it["freq"], "ended": it["ended"], "why": it.get("why"),
                     "others": max(0, len(m["entities"]) - 1)})
     return out
 

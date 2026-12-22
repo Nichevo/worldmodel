@@ -57,7 +57,7 @@ export const GLOSSARY: Term[] = [
     text: "The World Values Survey asks about 1,200 people in each country, in rounds (waves) about every five years since 1981, and not every country is in every wave. Small changes between waves can be sampling noise." },
   // energy and climate
   { id: "primary-energy", term: "Primary energy", group: "Energy and climate", match: /primary energy/i,
-    text: "Energy before it is converted: coal, oil and gas burned, and electricity from renewables and nuclear counted as if it replaced fuel (the substitution method). Electricity counts less than the fuel for a power station, because about 60% of that fuel's energy is lost as heat." },
+    text: "Energy before it is converted: coal, oil and gas burned, and the electricity made by hydro, wind and solar (total energy supply). Electricity counts less than the fuel for a power station, because about 60% of that fuel's energy is lost as heat." },
   { id: "twh", term: "TWh, GW and kWh", group: "Energy and climate", match: /\b(twh|gwh|kwh|mw|gw)\b/i,
     text: "A watt-hour is energy, a watt is power (energy per moment). 1 TWh is a billion kWh, about what 140,000 New Zealand homes use in a year. A 1 GW power station running all year makes 8.76 TWh." },
   { id: "co2e", term: "CO2 equivalent", group: "Energy and climate", match: /co2e|co2 equivalent|greenhouse gas/i,

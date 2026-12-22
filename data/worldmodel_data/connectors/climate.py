@@ -3,7 +3,7 @@ the other ocean drivers, storm tracks, weather alerts, projections to 2100, clim
 policy, and New Zealand's own series.
 
 owid_co2
-    Our World in Data's CO2 and greenhouse gas dataset (GitHub: owid/co2-data): emissions
+    Our World in Data's CO2 and greenhouse gas dataset (from OWID's catalogue; the GitHub copy closed in November 2026): emissions
     by country and year from the Global Carbon Project, Jones et al. and PRIMAP: CO2 by
     fuel, consumption-based CO2 (counted where goods are used), methane, nitrous oxide,
     all greenhouse gases, per person and per GDP, and each country's contribution to warming.
@@ -69,7 +69,7 @@ from worldmodel_contract import catalogue
 from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS, stage_events
 from worldmodel_data.connectors.layers import collection, feature
-from worldmodel_data.connectors.owid import GRAPHER, GRAPHER_QUERY, _OWID, column_id
+from worldmodel_data.connectors.owid import GRAPHER, GRAPHER_QUERY, OWID_CATALOG, _either, _OWID, column_id
 from worldmodel_data.connectors.tabular import Rows, entity_for, indicator, is_country, key, num, xlsx_rows, xlsx_sheet_names
 
 log = logging.getLogger(__name__)
@@ -129,8 +129,9 @@ def _table(path: Path) -> list[list]:
 
 
 # ----------------------------------------------------------------------------- OWID CO2 and greenhouse gases
-CO2_BASE = "https://raw.githubusercontent.com/owid/co2-data/master/"
-CO2_FILES = ("owid-co2-data.csv", "owid-co2-codebook.csv")
+CO2_BASE = OWID_CATALOG + "emissions/owid_co2/"
+CO2_FILES = ("owid_co2.csv", "owid_co2.codebook.csv")
+CO2_FILES_OLD = ("owid-co2-data.csv", "owid-co2-codebook.csv")  # the GitHub copy (owid/co2-data), closed in November 2026
 # column -> (indicator id, name, unit, decimals, switched on). Totals carry "(GCP)" so they sit
 # beside the World Bank's own figures of the same name rather than replace them.
 CO2_COLUMNS = {
@@ -161,6 +162,7 @@ CO2_COLUMNS = {
 class OWIDCO2(_OWID):
     source_id = "owid_co2"
     switch = "climate_fetch"
+    fetch_version = 2  # 2: OWID's catalogue; the GitHub copy closed in November 2026
     fetch_every_days = 60
 
     def download(self, raw_dir: Path, release: str) -> str:
@@ -169,12 +171,12 @@ class OWIDCO2(_OWID):
         return " ".join(CO2_BASE + n for n in CO2_FILES)
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
-        data = raw_dir / CO2_FILES[0]
+        data, book_path = _either(raw_dir, CO2_FILES, CO2_FILES_OLD)
         if not data.exists():
             raise ConnectorError(f"owid_co2: {data.name} missing from {raw_dir}")
         book = {}
-        if (raw_dir / CO2_FILES[1]).exists():
-            with (raw_dir / CO2_FILES[1]).open(encoding="utf-8-sig", newline="") as f:
+        if book_path.exists():
+            with book_path.open(encoding="utf-8-sig", newline="") as f:
                 book = {r["column"]: r for r in csv.DictReader(f)}
         with data.open(encoding="utf-8-sig", newline="") as f:
             header = next(csv.reader(f))
@@ -404,7 +406,8 @@ class GISTEMP(_Yearly):
 
 # ----------------------------------------------------------------------------- El Niño and other drivers
 ONI_URL = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
-DMI_URL = "https://psl.noaa.gov/gcos_wgsp/Timeseries/Data/dmi.had.long.data"
+# the copy under gcos_wgsp/ is updated months later than this one
+DMI_URL = "https://psl.noaa.gov/data/timeseries/month/data/dmi.had.long.data"
 SAM_URL = "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/aao/monthly.aao.index.b79.current.ascii"
 SEASON_MONTH = {"DJF": 1, "JFM": 2, "FMA": 3, "MAM": 4, "AMJ": 5, "MJJ": 6, "JJA": 7, "JAS": 8, "ASO": 9, "SON": 10, "OND": 11, "NDJ": 12}
 
@@ -429,6 +432,7 @@ def enso_episodes(series: list[tuple[date, float]]) -> list[dict]:
 
 class NOAAEnso(_Yearly):
     source_id = "noaa_enso"
+    fetch_version = 2  # 2: the Indian Ocean Dipole from the page NOAA updates first
     switch = "climate_fetch"
     fetch_every_days = 25
 

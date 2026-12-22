@@ -33,10 +33,10 @@
   status: active
 
 - source: owid_energy
-  name: Our World in Data energy dataset on GitHub
+  name: Our World in Data energy dataset
   env: []
   needs_key: false
-  limits: No key. One CSV file and its codebook from raw.githubusercontent.com.
+  limits: No key. One CSV file and its codebook from catalog.ourworldindata.org.
   status: active
 
 - source: owid_grapher

@@ -38,10 +38,12 @@ import csv
 import io
 import json
 import logging
+import re
 import time
 import zipfile
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import urljoin
 
 import duckdb
 
@@ -537,8 +539,12 @@ class EIAStocks(Connector):
 JODI_FILES = {
     "jodi_oil_primary.zip": "https://www.jodidata.org/_resources/files/downloads/oil-data/world_primary_csv.zip",
     "jodi_oil_secondary.zip": "https://www.jodidata.org/_resources/files/downloads/oil-data/world_secondary_csv.zip",
-    "jodi_gas.zip": "https://www.jodidata.org/_resources/files/downloads/gas-data/jodi_gas_csv_beta.zip",
+    # The address carries a number that can change, so it is read from the download page first. (The old
+    # gas-data/jodi_gas_csv_beta.zip still downloads, but has stood still since October 2018.)
+    "jodi_gas.zip": "https://www.jodidata.org/jodi-publisher/gas/32/GAS_world_NewFormat.zip",
 }
+JODI_GAS_PAGE = "https://www.jodidata.org/gas/database/data-downloads.aspx"
+JODI_GAS_LINK = re.compile(r'href="([^"]*/jodi-publisher/gas/[^"]*NewFormat[^"]*\.zip)"', re.IGNORECASE)
 # (product, flow, unit) -> indicator
 JODI_KEEP = {
     ("CRUDEOIL", "CLOSTLV", "KBBL"): "jodi_crude_stocks",
@@ -610,6 +616,7 @@ def fuel_indicators(found: set[str]) -> list[dict]:
 class JODI(Connector):
     source_id = "jodi"
     fetch_every_days = 14
+    fetch_version = 2  # 2: the gas file that is still updated
     stage_version = 3  # 2: refined fuels one by one, yearly, for the sector pages; 3: crude oil production
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -622,6 +629,8 @@ class JODI(Connector):
         got, failed = [], []
         for name, url in JODI_FILES.items():
             try:
+                if name == "jodi_gas.zip":
+                    url = self._gas_url(raw_dir) or url
                 self.get(url, raw_dir / name)
                 got.append(url)
             except ConnectorError as exc:
@@ -631,6 +640,19 @@ class JODI(Connector):
         if failed:
             log.warning("jodi: %s", "; ".join(failed))
         return " ".join(got)
+
+    def _gas_url(self, raw_dir: Path) -> str | None:
+        """Today's address of the gas file, as JODI's download page links it."""
+        page = raw_dir / "_gas.html"
+        try:
+            self.get(JODI_GAS_PAGE, page, cached=False)
+            m = JODI_GAS_LINK.search(page.read_text(encoding="utf-8", errors="ignore"))
+            return urljoin(JODI_GAS_PAGE, m.group(1)) if m else None
+        except ConnectorError as exc:
+            log.info("jodi: could not read the gas download page (%s); using the last known address", exc)
+            return None
+        finally:
+            page.unlink(missing_ok=True)
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         rows = DatedRows()
