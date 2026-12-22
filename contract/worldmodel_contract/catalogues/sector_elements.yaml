@@ -1,0 +1,236 @@
+# The elements inside a sector, one row each, for sectors that are really a family of metals
+# (rare earths first). Shown as "The 17 rare earths" style table on the sector page, under
+# Start here. Written by hand; rough and rounded. Validate with sectors._validate_elements()
+# (the contract tests do).
+#
+#   title, intro      card heading and one-paragraph lead
+#   groups            the kinds of element (key, name, text); each element names one
+#   rules             export rules shown as chips (key, name, short, note); each element names one.
+#                     checked is the date the rules were last checked against the news.
+#   elements          sym, z (atomic number), name, group, group_note (optional small print under the
+#                     group), what, uses, from, rule, watch, magnet (true if it goes into magnets),
+#                     more (longer note for the side panel), price (optional: the indicator id that
+#                     carries its yearly price, filled by a source)
+#   common            things true of every element (title, text)
+#   figures           which free figures exist per element (title, text)
+
+rare_earths:
+  title: "The 17 rare earths"
+  intro: "Fifteen lanthanides plus scandium and yttrium. They behave so alike that they are mined together and then split apart, but they end up in very different things, and China controls their export in three different ways."
+  checked: "2026-12-22"
+  groups:
+    - {key: light, name: "Light", text: "Lanthanum to europium; samarium, europium and gadolinium are sometimes split off as \"medium\". Most of any ore. Mostly from bastnäsite and monazite: Bayan Obo in China, Mountain Pass in the US, Mount Weld in Australia. Lanthanum and cerium are cheap and oversupplied; neodymium and praseodymium are the ones that pay."}
+    - {key: heavy, name: "Heavy", text: "Gadolinium to lutetium, plus yttrium. A few per cent of most ores, so scarce and dear. Mostly from ionic clays in southern China and Myanmar's Kachin state, which are easy to leach but very damaging to dig. Terbium and dysprosium keep magnets working when hot."}
+    - {key: other, name: "Odd ones out", text: "Scandium is rarely in rare earth ores at all; it comes as a by-product of titanium, nickel and aluminium refining, a few tens of tonnes a year. Promethium is radioactive and almost absent in nature; it is made in reactors and never mined."}
+  rules:
+    - {key: licence, name: "Licence since Apr 2025", short: "Licence since Apr 2025", note: "China has required a case-by-case export licence since 4 April 2025 for these elements and for magnets, alloys and compounds that hold them."}
+    - {key: paused, name: "Listed Oct 2025, paused to 10 Jan 2027", short: "Paused to Jan 2027", note: "Added to China's export controls in October 2025, then suspended from 7 November 2025 as part of the US-China truce; MOFCOM extended the pause on 9 November 2026 to 10 January 2027."}
+    - {key: none, name: "No element rule", short: "None", note: "No export licence for the element itself, though magnets that also hold dysprosium or terbium still need one."}
+    - {key: untraded, name: "Not traded", short: "Not traded", note: "Not mined or sold in bulk."}
+  elements:
+    - sym: La
+      z: 57
+      name: Lanthanum
+      group: light
+      what: "Soft silvery metal; the second most plentiful rare earth."
+      uses: "Oil refinery catalysts (cracking), nickel-metal hydride batteries in hybrids, high-grade camera and phone lens glass."
+      from: "Every light ore; China, US, Australia."
+      rule: none
+      watch: "Oversupplied. Mines must dig it to reach neodymium, then sell it at a loss or stockpile it."
+      more: "Lanthanum oxide is about a quarter of a typical bastnäsite ore. Refiners use it to crack heavy oil into petrol, and Toyota's older hybrids each carried several kilograms in their batteries. Its low price is why rare earth mines live or die on the magnet metals."
+      price: ree_price_la
+    - sym: Ce
+      z: 58
+      name: Cerium
+      group: light
+      what: "The most plentiful rare earth, about as common in the crust as copper."
+      uses: "Polishing powder for glass and screens, car catalytic converters, glass decolouring, flints."
+      from: "Every light ore; China, US, Australia."
+      rule: none
+      watch: "The cheapest rare earth; the biggest part of the \"balance problem\"."
+      more: "Cerium is often half of what comes out of a light rare earth ore. Almost every lens, phone screen and mirror is polished with cerium oxide, and petrol cars use it in their catalytic converters to store oxygen."
+      price: ree_price_ce
+    - sym: Pr
+      z: 59
+      name: Praseodymium
+      group: light
+      magnet: true
+      what: "Partner of neodymium; the two are often sold together as \"NdPr\"."
+      uses: "NdFeB magnets (about a quarter of the rare earth in them), aircraft engine alloys, yellow-green glass and ceramics."
+      from: "Bastnäsite and monazite; China, US, Australia, Myanmar."
+      rule: none
+      watch: "Its price moves with neodymium's; the NdPr price is the one most miners live on."
+      more: "Separating praseodymium from neodymium costs more than it is worth for most magnet makers, so they buy the two as one NdPr oxide. Praseodymium also colours welders' goggles and yellow ceramic glazes."
+      price: ree_price_pr
+    - sym: Nd
+      z: 60
+      name: Neodymium
+      group: light
+      magnet: true
+      what: "The magnet metal; the most valuable light rare earth by sales."
+      uses: "NdFeB magnets in EV motors, wind turbines, phones, hard drives, speakers, drones and missiles; Nd:YAG lasers."
+      from: "Bastnäsite and monazite; China, US, Australia, Myanmar."
+      rule: none
+      watch: "The metal itself is not licensed, but finished magnets that hold dysprosium or terbium are."
+      more: "A neodymium-iron-boron magnet is about 30% rare earth by weight, mostly neodymium. China makes about 90% of the world's NdFeB magnets. Demand grows with electric cars, wind power, robots and drones."
+      price: ree_price_nd
+    - sym: Pm
+      z: 61
+      name: Promethium
+      group: light
+      what: "Radioactive, no stable form; well under a kilogram exists in Earth's crust at any time."
+      uses: "Made in nuclear reactors for tiny uses: long-life nuclear batteries, thickness gauges."
+      from: "Reactor by-product only."
+      rule: untraded
+      watch: "Listed for completeness; no mine output or price to show."
+      more: "Promethium was the last rare earth found, in 1945, in uranium fission products. Its longest-lived form has a half-life of under 18 years, so any made when Earth formed is long gone."
+    - sym: Sm
+      z: 62
+      name: Samarium
+      group: light
+      group_note: "\"medium\""
+      magnet: true
+      what: "Hard silvery metal; makes the second main kind of rare earth magnet."
+      uses: "Samarium-cobalt magnets that keep working up to about 300°C and resist rust: missile guidance, jet engines, satellites, military radios. Also a bone-cancer pain drug (Sm-153) and reactor control."
+      from: "Light ores; separated almost only in China."
+      rule: licence
+      watch: "A defence choke point. China made nearly all of it; Western arms makers had little stock when licences began."
+      more: "Samarium-cobalt magnets are weaker than NdFeB at room temperature but hold their strength much hotter and do not rust, so armed forces prefer them in guided weapons and aircraft. The US has had no samarium separation of its own for decades; new plants are being built under defence contracts."
+      price: ree_price_sm
+    - sym: Eu
+      z: 63
+      name: Europium
+      group: light
+      group_note: "\"medium\""
+      what: "The most reactive rare earth; glows red or blue under UV."
+      uses: "Red and blue phosphors in screens and lamps, anti-forgery marks on euro banknotes, reactor control rods."
+      from: "Light ores and clays; China."
+      rule: paused
+      watch: "Demand fell as LEDs replaced fluorescent lamps; small market."
+      more: "Europium once lit every colour television's red. LEDs need far less, so its price has fallen a long way from its 2011 peak."
+      price: ree_price_eu
+    - sym: Gd
+      z: 64
+      name: Gadolinium
+      group: heavy
+      group_note: "\"medium\""
+      what: "Strongly magnetic near room temperature; soaks up neutrons."
+      uses: "MRI contrast injections, neutron shielding and reactor control, small additions to magnets and alloys, X-ray screens."
+      from: "Clays and light ores; China, Myanmar."
+      rule: licence
+      watch: "Hospitals rely on it for MRI scans. Contrast residues now show up in rivers near cities."
+      more: "About a third of MRI scans use a gadolinium contrast injection. The body passes most of it, and sewage works do not remove it, so measured gadolinium in rivers and tap water has risen near big cities."
+      price: ree_price_gd
+    - sym: Tb
+      z: 65
+      name: Terbium
+      group: heavy
+      magnet: true
+      what: "One of the scarcest and dearest rare earths."
+      uses: "Added to NdFeB magnets (with dysprosium) so EV and wind motors keep their strength when hot; green phosphors; Terfenol-D in sonar."
+      from: "Ionic clays in southern China and Myanmar."
+      rule: licence
+      watch: "Often costs 10-20 times neodymium per kilo. Supply hangs on Myanmar's war-torn Kachin mines."
+      more: "Terbium does the same job as dysprosium in magnets with less metal, but there is even less of it. Magnet makers now diffuse a thin layer into the grain edges instead of mixing it through, which cuts how much they need."
+      price: ree_price_tb
+    - sym: Dy
+      z: 66
+      name: Dysprosium
+      group: heavy
+      magnet: true
+      what: "The main heat-resistance additive for magnets."
+      uses: "A few per cent of an EV motor or wind turbine magnet, so it keeps working at 150-200°C; nuclear control rods."
+      from: "Ionic clays in southern China and Myanmar."
+      rule: licence
+      watch: "The hardest-to-replace input for EV motors. Makers are cutting it with new magnet recipes."
+      more: "Without dysprosium an NdFeB magnet loses strength as a motor heats up. Most comes from ionic clay mines; Lynas in Australia and Malaysia began separating heavy rare earths outside China in 2025."
+      price: ree_price_dy
+    - sym: Ho
+      z: 67
+      name: Holmium
+      group: heavy
+      what: "The most magnetic of all elements per atom."
+      uses: "Holmium lasers in surgery (kidney stones, prostate), pole pieces in strong magnets, reactor control."
+      from: "Ionic clays; China, Myanmar."
+      rule: paused
+      watch: "Small market; would tighten fast if the pause ends."
+      more: "Holmium lasers break up kidney stones through a thin fibre. Its market is a few tens of tonnes a year."
+      price: ree_price_ho
+    - sym: Er
+      z: 68
+      name: Erbium
+      group: heavy
+      what: "Gives a pink colour; amplifies light at the wavelength fibre optics use."
+      uses: "Erbium-doped amplifiers in undersea and long-distance internet cables, skin and dental lasers, pink glass."
+      from: "Ionic clays; China, Myanmar."
+      rule: paused
+      watch: "Every long internet cable, including NZ's, depends on it, though in tiny amounts."
+      more: "A strand of glass with a little erbium in it boosts light signals without turning them into electricity, which is what made long undersea internet cables cheap. Each amplifier holds only milligrams."
+      price: ree_price_er
+    - sym: Tm
+      z: 69
+      name: Thulium
+      group: heavy
+      what: "The rarest naturally occurring rare earth."
+      uses: "Portable X-ray sources, surgical lasers, some fibre amplifiers."
+      from: "Ionic clays; China."
+      rule: paused
+      watch: "Very small, expensive market; little public price data."
+      more: "Thulium-170, made in reactors, powers small X-ray units that need no electricity, used to check welds and in field medicine."
+    - sym: Yb
+      z: 70
+      name: Ytterbium
+      group: heavy
+      what: "Soft metal used mostly in lasers and clocks."
+      uses: "Fibre lasers that cut and weld metal, the most precise atomic clocks, stress gauges, a stainless steel additive."
+      from: "Ionic clays and xenotime; China."
+      rule: paused
+      watch: "Factory laser cutting runs on it; small volumes."
+      more: "Most industrial fibre lasers, which cut sheet metal in factories worldwide, have ytterbium in their glass. Ytterbium atoms also tick in some of the most precise clocks yet built."
+      price: ree_price_yb
+    - sym: Lu
+      z: 71
+      name: Lutetium
+      group: heavy
+      what: "The last lanthanide; the densest and among the costliest."
+      uses: "Detector crystals in PET scanners, Lu-177 cancer treatment (for prostate cancer), refinery catalysts."
+      from: "Ionic clays and xenotime; China."
+      rule: licence
+      watch: "A medical choke point: Lu-177 cancer drugs and PET scanners both need it."
+      more: "Lutetium-177 carries radiation straight to prostate and gut tumours. It is made in reactors from ytterbium-176 or lutetium-176, both of which start in rare earth ores."
+      price: ree_price_lu
+    - sym: "Y"
+      z: 39
+      name: Yttrium
+      group: heavy
+      group_note: "not a lanthanide"
+      what: "Lighter metal that sits with the heavies in ores and chemistry; the most plentiful heavy."
+      uses: "Heat-shield coatings (yttria-stabilised zirconia) on jet engine and gas turbine blades, YAG lasers, red phosphors and LEDs, zirconia dental crowns, oxygen sensors, superconductors."
+      from: "Ionic clays and xenotime; China, Myanmar."
+      rule: licence
+      watch: "The sharpest shortage of 2026: China's exports to the US fell about 95% and prices outside China rose many-fold; coating makers paused work."
+      more: "Jet engine blades run hotter than the metal's melting point because a thin yttria-zirconia coat shields them. In the eight months after April 2025 China sent the US 17 tonnes of yttrium products against 333 tonnes in the eight months before; by early 2026 prices outside China were about 69 times a year earlier (Reuters)."
+      price: ree_price_y
+    - sym: Sc
+      z: 21
+      name: Scandium
+      group: other
+      what: "Light metal; rarely in rare earth ores at all."
+      uses: "Aluminium-scandium alloys (light, strong, weldable) for aircraft and sports gear, solid oxide fuel cells, 5G chip filters (scandium aluminium nitride)."
+      from: "By-product of titanium, nickel and aluminium refining: China, Russia, Philippines, Canada."
+      rule: licence
+      watch: "World output is a few tens of tonnes a year; US chipmakers have waited on Chinese licences."
+      more: "So little scandium is made that its uses stay small; more supply would let aircraft and car makers use scandium-aluminium widely. Rio Tinto makes some in Quebec from titanium waste, and refiners in the Philippines and Australia are adding it."
+      price: ree_price_sc
+  common:
+    - {title: "Hard to separate", text: "They differ by one inner electron, so splitting them takes hundreds of solvent steps. China does about 90% of it, which matters more than who mines."}
+    - {title: "The balance problem", text: "Ore comes in fixed shares, mostly lanthanum and cerium. Demand is for neodymium, praseodymium, dysprosium and terbium, so mines end up with piles of the rest."}
+    - {title: "Radioactive waste", text: "Monazite ores carry thorium and uranium; separation leaves acidic, slightly radioactive tailings. This is why Lynas separates in Malaysia under licence and why few countries want plants."}
+    - {title: "Oxide, metal, magnet", text: "Each is a separate stage and trade code. China's licences cover the oxides, metals, alloys and magnets of the listed elements."}
+    - {title: "Little recycled", text: "About 1% of rare earths are recovered from old products; magnets are glued inside motors and hard to take out."}
+    - {title: "No open market price", text: "There is no exchange; prices come from paid reporters, and Chinese and outside prices have split apart since 2025."}
+  figures:
+    - {title: "Prices", text: "USGS's yearly summary gives average oxide prices for 15 of the 17 (not promethium or thulium), from 2021. They are prices in China (Argus, free on board); outside China yttrium and some heavies cost far more since 2025."}
+    - {title: "Output", text: "USGS reports scandium and yttrium on their own; the other 15 only as one rare earth total, which stays in the charts below."}
+    - {title: "Trade", text: "UN trade codes only split cerium compounds from the rest, so trade stays a rare earth total."}
+    - {title: "No free source", text: "for daily prices or element-by-element mining; those cells stay blank rather than guessed."}

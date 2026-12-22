@@ -15,6 +15,7 @@ Shared by the pipeline (which sums trade by stage and reads production) and the 
 
 from __future__ import annotations
 
+import copy
 from functools import lru_cache
 
 from worldmodel_contract import catalogue
@@ -293,6 +294,60 @@ def _validate_explain() -> list[str]:
             for i in w.get("sectors", []):
                 if i not in ids:
                     problems.append(f"sector explain: {sid} what-if links to unknown sector {i}")
+    return problems
+
+
+@lru_cache
+def _elements_file() -> dict:
+    return catalogue._yaml("sector_elements.yaml") or {}
+
+
+def elements(sector_id: str) -> dict | None:
+    """The elements inside a sector, one row each (sector_elements.yaml), for families of metals
+    such as the 17 rare earths: groups, export rules, rows, things true of all, figures we have."""
+    e = _elements_file().get(sector_id)
+    return copy.deepcopy(e) if e else None
+
+
+def element_prices() -> dict[str, str]:
+    """Price indicator id -> element symbol, for every sector's elements."""
+    return {x["price"]: x["sym"] for e in _elements_file().values() for x in e.get("elements", []) if x.get("price")}
+
+
+ELEMENT_KEYS = {"sym", "z", "name", "group", "group_note", "what", "uses", "from", "rule", "watch", "magnet", "more", "price"}
+
+
+def _validate_elements() -> list[str]:
+    problems = []
+    ids = {s["id"] for s in sectors()}
+    for sid, e in _elements_file().items():
+        if sid not in ids:
+            problems.append(f"sector elements: {sid} is not a sector")
+        groups_ = {g["key"] for g in e.get("groups", [])}
+        rules = {r["key"] for r in e.get("rules", [])}
+        if not e.get("title") or not e.get("elements"):
+            problems.append(f"sector elements: {sid} needs title and elements")
+        seen = set()
+        for x in e.get("elements", []):
+            name = x.get("name", "?")
+            for k in set(x) - ELEMENT_KEYS:
+                problems.append(f"sector elements: {sid} {name} has unknown part {k}")
+            for k in ("sym", "z", "name", "group", "what", "uses", "from", "rule", "watch"):
+                if x.get(k) in (None, ""):
+                    problems.append(f"sector elements: {sid} {name} needs {k}")
+            if x.get("group") not in groups_:
+                problems.append(f"sector elements: {sid} {name} group {x.get('group')} unknown")
+            if x.get("rule") not in rules:
+                problems.append(f"sector elements: {sid} {name} rule {x.get('rule')} unknown")
+            if x.get("sym") in seen:
+                problems.append(f"sector elements: {sid} {x.get('sym')} listed twice")
+            seen.add(x.get("sym"))
+            if x.get("price") and not str(x["price"]).startswith("ree_price_"):
+                problems.append(f"sector elements: {sid} {name} price {x['price']} must be a ree_price_ indicator")
+        for k in ("common", "figures"):
+            for c in e.get(k, []):
+                if set(c) != {"title", "text"}:
+                    problems.append(f"sector elements: {sid} {k} {c} needs title and text")
     return problems
 
 

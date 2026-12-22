@@ -73,12 +73,15 @@ def add_sector_rows(path):
         put("JPN", "sp_gallium", y, 300e3 - 58e3 * (y - 2018), src="usgs_mcs")
         put("RUS", "sp_gallium", y, 100e3 - 18e3 * (y - 2018), src="usgs_mcs")
     put("world", "sp_gallium", 2023, 1_000e3, src="usgs_mcs")
+    put("world", "ree_price_dy", 2024, 230, src="usgs_mcs")
+    put("world", "ree_price_sc", 2025, 820, src="usgs_mcs")
     con.executemany("INSERT INTO observations VALUES (" + ", ".join("?" * 10) + ")", rows)
     for src in sorted({r[6] for r in rows}):
         con.execute("INSERT INTO vintages BY NAME SELECT ? AS source_id, 't' AS vintage, 't' AS release, true AS is_latest", [src])
     inds = {"sx_bauxite": ("US dollars", "baci"), "sxq_bauxite": ("tonnes", "baci"), "sm_bauxite": ("US dollars", "baci"),
             "smq_bauxite": ("tonnes", "baci"), "sm_alumina": ("US dollars", "baci"), "smq_alumina": ("tonnes", "baci"),
             "sp_bauxite": ("tonnes", "usgs_mcs"), "sp_lithium_raw": ("tonnes", "usgs_mcs"), "sp_gallium": ("kilograms", "usgs_mcs"), "sr_bauxite": ("tonnes", "usgs_mcs"),
+            "ree_price_dy": ("US$ per kg", "usgs_mcs"), "ree_price_sc": ("US$ per kg", "usgs_mcs"),
             "sx_chips": ("US dollars", "baci"), "ev_sales_share": ("%", "iea_ev"), "price_aluminium": ("US$ per mt", "wb_pinksheet"),
             "tgx_04": ("US dollars", "baci"), "tgm_04": ("US dollars", "baci"), "tgx_44": ("US dollars", "baci"),
             "tgm_44": ("US dollars", "baci"), "tgx_87": ("US dollars", "baci"), "tgm_87": ("US dollars", "baci"),
@@ -549,3 +552,14 @@ def test_web_field_kinds_match_the_contract():
     assert pick(kinds) == [(k, v["name"], v["colour"]) for k, v in spec.KINDS.items()]
     assert pick(routes) == [(k, v["name"], v["colour"]) for k, v in spec.STEEL_ROUTES.items()]
     assert spec.PLANTS["steel"]["colour"] in ts and spec.PLANTS["cement"]["colour"] in ts
+
+
+def test_rare_earth_elements_table(client):
+    r = client.get("/api/v1/sectors/rare_earths").json()
+    e = r["elements"]
+    assert e["title"] == "The 17 rare earths" and len(e["elements"]) == 17
+    by = {x["sym"]: x for x in e["elements"]}
+    assert by["Dy"]["prices"] == [[2024, 230.0]]  # USGS oxide price, first grade listed
+    assert by["Sc"]["prices"] == [[2025, 820.0]]
+    assert by["Sm"]["prices"] == [] and by["Sm"]["rule"] == "licence"
+    assert client.get("/api/v1/sectors/copper").json()["elements"] is None

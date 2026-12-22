@@ -194,7 +194,7 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
                          for c in s.get("companies", [])],
            "high_hhi": HIGH_HHI, "routes": _with_takes(_with_names(sec.routes(s["id"]), names, q), sec.grades(s["id"])),
            "grades": _grades(q, sec.grades(s["id"]), names),
-           "explain": sec.explain(s["id"]), "nav": _nav(s)}
+           "explain": sec.explain(s["id"]), "elements": _elements(q, s["id"]), "nav": _nav(s)}
     from worldmodel_api import mines as mine_cards  # noqa: PLC0415 - mines imports this module
 
     out["mining"] = mine_cards.for_sector(q, s["id"])
@@ -206,6 +206,28 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
     if s.get("kind") == "batteries":
         out["battery"] = battery(q, names)
     return out
+
+
+def _elements(q: Q, sector_id: str) -> dict | None:
+    """The sector's elements table (sector_elements.yaml), each row with its yearly world price
+    where a source has one ([[year, US$ per kg], ...])."""
+    e = sec.elements(sector_id)
+    if not e:
+        return None
+    inds = [x["price"] for x in e["elements"] if x.get("price")]
+    got: dict[str, list] = defaultdict(list)
+    if inds:
+        for r in q(f"""
+            SELECT s.indicator_id AS ind, year(s.period_start) AS y, s.value AS v
+            FROM series s JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
+            WHERE s.indicator_id IN ({', '.join('?' for _ in inds)}) AND s.entity_id = 'world' AND s.breakdown = ''
+              AND s.variant = 'central' AND s.freq = 'A' AND s.value IS NOT NULL
+            QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.period_start ORDER BY r.rank) = 1
+            ORDER BY 1, 2""", inds):
+            got[r["ind"]].append([r["y"], r["v"]])
+    for x in e["elements"]:
+        x["prices"] = got.get(x.get("price") or "", [])
+    return e
 
 
 def _nav(s: dict) -> dict:

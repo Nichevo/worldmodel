@@ -369,7 +369,7 @@ def to_tonnes(unit: str) -> float:
 
 class USGSMinerals(Connector):
     source_id = "usgs_mcs"
-    stage_version = 6  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur; 5: salt and boron; 6: the MCS 2026 long table, world totals, indium and arsenic
+    stage_version = 7  # 2: the sectors added in version 4; 3: one value per country, year and stage; 4: magnesium, molybdenum, chromium, vanadium, tantalum, fluorspar, sulfur; 5: salt and boron; 6: the MCS 2026 long table, world totals, indium and arsenic; 7: yearly rare earth, yttrium and scandium oxide prices
     fetch_every_days = 120
     SEARCH = "https://www.sciencebase.gov/catalog/items?q=%22Mineral+Commodity+Summaries%22+data+release&format=json&max=20&fields=title,files"
     FILE = re.compile(r"(commodities_data|world).*\.csv$", re.I)
@@ -406,10 +406,14 @@ class USGSMinerals(Connector):
         rows, found = Rows(), set()
         for f in files:
             table = xlsx_rows(f) if f.suffix.lower() == ".xlsx" else list(csv.reader(io.StringIO(_text(f))))
-            usgs_long_rows(table, rows, found) or usgs_rows(table, rows, found)
+            if usgs_long_rows(table, rows, found):
+                usgs_element_prices(table, rows, found)
+            else:
+                usgs_rows(table, rows, found)
         if not len(rows):
             raise ConnectorError("usgs_mcs: no production rows matched the sectors; the columns may have changed")
-        self.listed_indicators = production_indicators(self.source_id, found, "USGS Mineral Commodity Summaries (world data release).")
+        note = "USGS Mineral Commodity Summaries (world data release)."
+        self.listed_indicators = production_indicators(self.source_id, found, note) + element_price_indicators(self.source_id, found, note)
         return rows.stage(con, self.source_id, vintage)
 
 
@@ -477,6 +481,83 @@ def usgs_long_rows(table: list[list], rows: Rows, found: set[str]) -> bool:
             rows.add("iso3", ent, ind, int(m.group(1)), v * mult)
             found.add(ind[3:] if not reserves else ind)
     return True
+
+
+ELEMENT_NAMES = {"lanthanum": "la", "cerium": "ce", "praseodymium": "pr", "neodymium": "nd", "samarium": "sm", "europium": "eu",
+                 "gadolinium": "gd", "terbium": "tb", "dysprosium": "dy", "holmium": "ho", "erbium": "er", "thulium": "tm",
+                 "ytterbium": "yb", "lutetium": "lu", "yttrium": "y", "scandium": "sc"}
+ELEMENT_RE = re.compile(r"\b(" + "|".join(sorted(ELEMENT_NAMES, key=len, reverse=True)) + r")\b", re.I)
+
+
+def _per_kg(unit: str) -> float | None:
+    """Multiplier from a USGS price unit to US$ per kilogram; None for units we can't turn (cents, indexes)."""
+    u = (unit or "").lower()
+    if "dollar" not in u and "$" not in u:
+        return None
+    if "per kilogram" in u or "/kg" in u or "per kg" in u:
+        return 1.0
+    if "per gram" in u or "/g" in u:
+        return 1000.0
+    if "per metric ton" in u or "per ton" in u or "/t" in u:
+        return 0.001
+    if "per pound" in u:
+        return 2.20462
+    return None
+
+
+def _range_mid(v: str) -> float | None:
+    """A USGS value, or the middle of a range such as "890–1,000" (scandium oxide)."""
+    parts = [num(x) for x in re.split(r"\s*[–-]\s*", v or "") if x.strip()]
+    if len(parts) == 2 and None not in parts:
+        return (parts[0] + parts[1]) / 2
+    return num(v)
+
+
+def usgs_element_prices(table: list[list], rows: Rows, found: set[str]) -> None:
+    """Yearly average oxide prices from the rare earths, yttrium and scandium chapters of the MCS long
+    table (salient statistics), as ree_price_<sym> in US$ per kg on the world entity. MCS 2026 has
+    Commodity = the element and Statistics_detail "Price, average, dollars per kilogram: Terbium
+    oxide, 99.99% minimum" (Argus FOB China; yttrium says "Y2O3"; scandium gives a range, whose
+    middle counts). Only rows that name exactly one element and an oxide count (mischmetal, NdPr,
+    metal and alloy prices are left out).
+    Elements without a price row stay empty; nothing is guessed."""
+    h = next((i for i, r in enumerate(table[:10]) if {"commodity", "statistics", "value", "year"} <= {key(c) for c in r}), None)
+    if h is None:
+        return
+    col = {key(c): i for i, c in enumerate(table[h])}
+    cell = lambda r, i: str(r[i] or "").strip() if i is not None and i < len(r) else ""
+    c_ch, c_com, c_st, c_det, c_unit = col.get("mcschapter"), col["commodity"], col["statistics"], col.get("statisticsdetail"), col.get("unit")
+    seen: set[tuple] = set()
+    for r in table[h + 1:]:
+        chapter = f"{cell(r, c_ch)} {cell(r, c_com)}".lower()
+        if not re.search(r"rare earth|yttrium|scandium", chapter):
+            continue
+        stat, det = cell(r, c_st), cell(r, c_det)
+        text = f"{stat} {det}".lower()
+        oxide = "oxide" in text or re.search(r"\b[a-z]{1,2}2o3\b", text)  # "Y2O3" in the yttrium chapter
+        if "price" not in text or not oxide or "metal" in text or "alloy" in text:
+            continue
+        names = {m.lower() for m in ELEMENT_RE.findall(text)} or {m.lower() for m in ELEMENT_RE.findall(cell(r, c_com))}
+        if len(names) != 1:
+            continue
+        m = re.match(r"\s*(\d{4})", cell(r, col["year"]))
+        mult = _per_kg(f"{cell(r, c_unit)} {stat}")
+        v = _range_mid(cell(r, col["value"]))
+        if not m or mult is None or v is None or v <= 0:
+            continue
+        ind = f"ree_price_{ELEMENT_NAMES[names.pop()]}"
+        if (ind, m.group(1)) in seen:  # several grades of one oxide: the first listed counts
+            continue
+        seen.add((ind, m.group(1)))
+        rows.add("iso3", "world", ind, int(m.group(1)), v * mult)
+        found.add(ind)
+
+
+def element_price_indicators(source_id: str, found: set[str], note: str) -> list[dict]:
+    names = {v: k.capitalize() for k, v in ELEMENT_NAMES.items()}
+    return [indicator(i, f"{names[i[10:]]} oxide price", f"Yearly average price of {names[i[10:]].lower()} oxide (USGS).",
+                      "US$ per kg", "prices", source_id, i, decimals=2, default_on=False, notes=note, bounds=(0, 1e6))
+            for i in sorted(found) if i.startswith("ree_price_")]
 
 
 def usgs_rows(table: list[list], rows: Rows, found: set[str]) -> None:

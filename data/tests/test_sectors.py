@@ -408,3 +408,28 @@ def test_other_sectors_grades():
     assert "greenbushes" in lithium["spod_conv"] and "atacama" not in lithium["spod_conv"] and "atacama" in lithium["brine_plant"]
     gold = {p["id"]: set(p["takes"]) for p in sec.grades("gold")[0]["plants"]}
     assert "macraes" in gold["pox"] and "macraes" not in gold["cil"]
+
+
+def test_usgs_element_prices_from_the_long_table():
+    """Oxide prices from the rare earths, yttrium and scandium chapters (rows laid out as in the
+    real MCS 2026 file): one element per row, mischmetal, NdPr, metal and alloy prices left out."""
+    from worldmodel_data.connectors.sectors import _text, usgs_element_prices
+    from worldmodel_data.connectors.tabular import Rows
+    import csv, io
+    table = list(csv.reader(io.StringIO(_text(FIXTURES / "usgs_mcs" / "MCS2026_Commodities_Data.csv"))))
+    rows, found = Rows(), set()
+    usgs_element_prices(table, rows, found)
+    got = {(r[1], r[2], r[3].year): r[5] for r in rows.rows}
+    assert got == {("world", "ree_price_ce", 2025): 1.71, ("world", "ree_price_dy", 2024): 257, ("world", "ree_price_nd", 2024): 56,
+                   ("world", "ree_price_y", 2025): 9, ("world", "ree_price_sc", 2024): 665}  # Y2O3 counts as oxide; a range gives its middle
+    assert found == {"ree_price_ce", "ree_price_dy", "ree_price_nd", "ree_price_y", "ree_price_sc"}
+
+
+def test_sector_elements_are_valid():
+    assert sec._validate_elements() == []
+    e = sec.elements("rare_earths")
+    assert len(e["elements"]) == 17
+    by = {x["sym"]: x for x in e["elements"]}
+    assert by["Sm"]["rule"] == "licence" and by["Y"]["rule"] == "licence" and by["Er"]["rule"] == "paused"
+    assert set(sec.element_prices().values()) <= set(by)
+    assert sec.elements("copper") is None
