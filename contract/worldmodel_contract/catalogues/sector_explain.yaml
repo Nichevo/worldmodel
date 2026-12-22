@@ -555,6 +555,10 @@ sectors:
       - {term: "NdFeB", text: "Neodymium-iron-boron, the strongest common permanent magnet."}
       - {term: "separation", text: "Splitting the rare earths from each other, hundreds of solvent-extraction steps because they behave almost alike."}
       - {term: "heavy rare earths", text: "Dysprosium and terbium: added to magnets so they keep working when hot; mostly from Myanmar and southern China."}
+      - {term: "samarium-cobalt", text: "The other rare earth magnet: weaker than NdFeB but keeps its strength up to about 300°C and does not rust, so it is used in missiles, jets and satellites."}
+      - {term: "ionic clay", text: "Weathered granite in southern China and Myanmar that holds heavy rare earths loosely, so they can be washed out with salt solutions; cheap but very damaging."}
+      - {term: "bastnäsite", text: "The main light rare earth mineral, mined at Bayan Obo in China and Mountain Pass in the US."}
+      - {term: "yttria-stabilised zirconia", text: "A ceramic of zirconium and yttrium oxides; a thin coat of it shields jet engine and gas turbine blades from heat."}
     scale:
       - "An electric car motor holds about 1-2 kg of magnet; a large direct-drive wind turbine about 600 kg per megawatt."
     needs:
@@ -565,8 +569,10 @@ sectors:
       - {name: "Wind turbines", sector: wind_turbines}
       - {name: "Electronics", sector: electronics}
       - {name: "Defence", sector: defence, note: "missiles and jets"}
+      - {name: "Jet engines", sector: aircraft, note: "yttrium heat coatings"}
     whatif:
       - {title: "China stops magnet exports", level: high, text: "In April 2025 export licences on seven rare earths stopped some car factories in weeks. A long stop would hit motors everywhere, including vehicles NZ imports.", sectors: [cars, defence]}
+      - {title: "Yttrium and samarium stay scarce", level: high, text: "Both have needed Chinese licences since April 2025. Yttrium prices outside China rose many-fold and coating makers paused; jet engines, gas turbines and missile magnets would slow first, and spare parts for the aircraft that fly to NZ would cost more.", sectors: [defence, aircraft]}
     jobs: "Concentrated in Baotou and Ganzhou in China and in Myanmar's Kachin state."
     emissions: "Separation makes much acidic and sometimes slightly radioactive waste."
   silicon_solar:

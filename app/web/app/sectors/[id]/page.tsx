@@ -11,6 +11,7 @@ import SectorRoutes from "@/components/SectorRoutes";
 import { MiningCard } from "@/components/SectorMines";
 import { FieldsCard, PlantsCard } from "@/components/SectorFields";
 import { Connected, PriceParts, StartHere, WhatIf } from "@/components/SectorExplain";
+import { SectorElementsCard } from "@/components/SectorElements";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import FuelBalance from "@/components/FuelBalance";
@@ -295,13 +296,14 @@ function SectorPage() {
         <h1>{d.name}</h1> <Help note="sectors" /> <Link className="small" href={connectionsHref(`sector:${d.id}`)}>Connections</Link>
       </div>
       <nav className="sx-jump small" aria-label="On this page">
-        {[["start", "Start here", !!d.explain], ["how", "How it's made", d.routes.length > 0], ["grades", "Grades", d.grades.some((g) => g.at === st.id)], ["price", "What's in the price", !!d.explain?.price],
+        {[["start", "Start here", !!d.explain], ["elements", d.elements?.title ?? "Elements", !!d.elements], ["how", "How it's made", d.routes.length > 0], ["grades", "Grades", d.grades.some((g) => g.at === st.id)], ["price", "What's in the price", !!d.explain?.price],
           ["connected", "Connected sectors", !!(d.explain && (d.explain.needs.length || d.explain.into.length))], ["whatif", "What if", !!d.explain?.whatif.length], ["mines", "Mines", !!d.mining], [d.extraction?.kind === "plants" ? "plants" : "fields", d.extraction?.kind === "plants" ? "Plants" : "Fields", !!d.extraction],
           ["trade", "Trade and makers", true], ["prices", "Prices", d.prices.length > 0], ["companies", "Companies", d.companies.length > 0]]
           .filter(([, , on]) => on).map(([id, label]) => <a key={id as string} href={`#${id}`}>{label}</a>)}
         {recent.length ? <span className="sx-recent">Recently: {recent.map((r, i) => <Fragment key={r.id}>{i ? " · " : ""}<Link href={`/sectors/${r.id}`}>{r.name}</Link></Fragment>)}</span> : null}
       </nav>
       {d.explain ? <StartHere e={d.explain} name={d.name} /> : null}
+      {d.elements ? <SectorElementsCard e={d.elements} terms={d.explain?.terms ?? []} /> : null}
       {d.feeds ? <p className="ink-2" style={{ margin: 0 }}>Feeds: {d.feeds}</p> : null}
       <Chain d={d} stage={st.id} pick={(s) => { setStage(s); sync({ stage: s }); }} />
       <div className="chips-row small">

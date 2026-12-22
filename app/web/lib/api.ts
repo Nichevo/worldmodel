@@ -1892,6 +1892,16 @@ export type SectorRoutes = { at: string; title: string; summary: string; per: st
   countries?: { title: string; year: number; parts: { name: string; colour?: number; data?: string }[]; world?: number[]; source?: string;
     size?: { unit: string; data?: string; per?: number }; from_data?: boolean;
     rows: { c: string; name: string; split: number[]; size?: number; note?: string }[] } };
+export type SectorElement = {
+  sym: string; z: number; name: string; group: string; group_note?: string; what: string; uses: string; from: string;
+  rule: string; watch: string; magnet?: boolean; more?: string; price?: string; prices: [number, number][];
+};
+export type SectorElements = {
+  title: string; intro: string; checked?: string;
+  groups: { key: string; name: string; text: string }[];
+  rules: { key: string; name: string; short: string; note: string }[];
+  elements: SectorElement[]; common: { title: string; text: string }[]; figures: { title: string; text: string }[];
+};
 export type SectorLink = { name: string; sector?: string; sector_name?: string; note?: string };
 export type SectorExplain = {
   what: string; why: string; who: string; nz: string;
@@ -1936,7 +1946,7 @@ export type SectorMining = {
 export type SectorDetail = {
   id: string; name: string; group: string; group_name: string; kind: string; feeds: string; sources: string;
   stages: SectorStage[]; prices: SectorPrice[]; companies: SectorCompany[]; high_hhi: number; routes: SectorRoutes[];
-  grades: SectorGrades[]; explain: SectorExplain | null; mining: SectorMining | null; extraction?: SectorExtraction | null;
+  grades: SectorGrades[]; explain: SectorExplain | null; elements?: SectorElements | null; mining: SectorMining | null; extraction?: SectorExtraction | null;
   nav: { prev: { id: string; name: string } | null; next: { id: string; name: string } | null; position: number; of: number };
   electric?: { sales_share: Record<string, [number, number][]>; stock_share: Record<string, [number, number][]>;
     names: Record<string, string>; ranking: { entity_id: string; name: string; year: number; value: number }[] };
