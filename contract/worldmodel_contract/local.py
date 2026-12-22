@@ -627,6 +627,8 @@ SETTINGS: dict[str, object] = {
     "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
     "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
     "db_threads": 4,                 # CPU threads the API's warehouse reads may use at once; 0 = every core (DuckDB's own default)
+    "api_readers": 3,                # extra copies of the API that only answer calls that read, behind the same address; 0 = one process as before (next start.bat)
+    "api_same_page": True,           # a page's calls keep to one of them (it then has their pieces in memory), unless it is clearly busier
     "background_process": True,      # heavy background work (forecast scores, worked-out timetables, NZ land use) in a helper program beside the API
     "background_wait_idle": True,    # background work (watches, scores, sweeps) waits until nobody has used the app for background_idle_minutes
     "background_idle_minutes": 2,    # how long without a click, key or scroll in the app counts as idle
@@ -704,7 +706,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120), "background_idle_minutes": (0, 60), "quiet_hours_from": (0, 23), "quiet_hours_to": (0, 23),
-          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256)}
+          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256), "api_readers": (0, 6)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 
 # Disk categories, in display order. "pictures" is media/ and has its own limit.
@@ -1416,6 +1418,14 @@ def clear_spares(folder: Path | None = None, older_s: float = 86400) -> int:
         except OSError:
             continue
     return n
+
+
+def save_bytes(path: Path, data: bytes) -> None:
+    """Writes a file whole: a reader in this process or another never sees half of it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = spare(path)
+    tmp.write_bytes(data)
+    swap(tmp, path)
 
 
 def save_json(path: Path, data, **dumps) -> None:

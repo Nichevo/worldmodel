@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from worldmodel_contract import local
-from worldmodel_api import __version__, busy, core, prebuilt, speed, spotting, tiles, warmup, wiki
+from worldmodel_api import __version__, busy, core, prebuilt, procs, speed, spotting, tiles, warmup, wiki
 from worldmodel_api import public as public_api
 from worldmodel_api.core import api, rows, split  # noqa: F401 - also used as main.rows by tools and tests
 from worldmodel_api.routes import AREAS
@@ -327,6 +327,11 @@ def _still_working(_, exc: busy.StillWorking):
     return JSONResponse(status_code=503, content={"detail": str(exc), "working": True}, headers={"Retry-After": "5"})
 
 
+@app.exception_handler(procs.KeeperOnly)
+def _keeper_only(_, exc: procs.KeeperOnly):  # in a reader: the front door asks the keeper instead (front.py)
+    return JSONResponse(status_code=421, content={"detail": str(exc)})
+
+
 @app.exception_handler(WarehouseError)
 def _warehouse_error(_, exc: WarehouseError):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
@@ -346,9 +351,6 @@ app.include_router(public_api.router)  # the public API (public.py), which reuse
 
 
 def run() -> None:
-    import uvicorn
-    # The web app's proxy keeps connections open between requests; a server that closes
-    # them first (uvicorn's default is after 5 idle seconds) makes the odd request fail
-    # with a reset when the proxy reuses one just as it closes, so keep them open longer.
-    uvicorn.run("worldmodel_api.main:app", host=os.environ.get("WORLDMODEL_API_HOST", "127.0.0.1"),
-                port=int(os.environ.get("WORLDMODEL_API_PORT", "8000")), timeout_keep_alive=75)
+    from worldmodel_api import front
+
+    front.run()

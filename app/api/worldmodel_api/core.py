@@ -9,10 +9,10 @@ import threading
 import time
 from datetime import date
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from fastapi import APIRouter
 
-from worldmodel_api import speed, userdata
+from worldmodel_api import procs, speed, userdata
 from worldmodel_api.jsonroute import JSONRoute
 from worldmodel_api.warehouse import Warehouse
 
@@ -78,6 +78,26 @@ class _Changes:
 
 
 CHANGES = _Changes()
+
+
+def _follow_keys() -> None:
+    """In a reader: a key saved or removed in Settings (the keeper does it, in .env and its own surroundings) counts here too."""
+    global _keys
+    new = _saved_keys()
+    for k in _keys.keys() - new.keys():
+        os.environ.pop(k, None)
+    os.environ.update({k: v for k, v in new.items() if _keys.get(k) != v})
+    _keys = new
+
+
+def _saved_keys() -> dict[str, str]:
+    from worldmodel_contract import upkeep
+    return {k: v for k, v in dotenv_values(upkeep.env_file()).items() if v}
+
+
+if procs.is_reader():
+    _keys = _saved_keys()
+    AFTER_WRITE.append(_follow_keys)
 
 
 def cursor():

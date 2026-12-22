@@ -159,7 +159,7 @@ def warm_once(app, paths=None) -> dict[str, float]:
     asked with x-prebuild: 1, so each waits for this build's copy instead of answering with the last one."""
     from fastapi.testclient import TestClient
 
-    from worldmodel_api import prebuilt
+    from worldmodel_api import front, prebuilt
 
     if paths is None:
         paths = PATHS + (prebuild_paths() if prebuilt.on() else []) + map_paths()
@@ -174,6 +174,7 @@ def warm_once(app, paths=None) -> dict[str, float]:
             r = client.get(p, headers={"x-speed-sweep": "1", "x-prebuild": "1"})
             if r.status_code < 400:
                 took[p] = round(time.monotonic() - t, 2)
+                front.warm_readers(p)
         except Exception as exc:  # noqa: BLE001 - warming is a nicety
             log.debug("warm %s: %s", p, exc)
     return took

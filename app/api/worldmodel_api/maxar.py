@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from worldmodel_api import quiet
+from worldmodel_api import procs, quiet
 from worldmodel_contract import local
 from worldmodel_contract.aerials import (ICEYE_ACQ, ICEYE_ATTRIBUTION, ICEYE_EVENT, ICEYE_LIST, ICEYE_QUICKLOOK_PIXELS, ICEYE_ROOT,
                                          MAXAR_ACQ, MAXAR_ATTRIBUTION, MAXAR_CATALOG, MAXAR_EVENT, MAXAR_MAXZOOM, MAXAR_MINZOOM,
@@ -314,6 +314,9 @@ def index(on: bool | None = None, wait: float = 0) -> dict:
     """The index as kept (empty at first), read again in the background once a day while setting maxar_on is on."""
     if on is None:
         on = bool(local.load_settings().get("maxar_on", True))
+    if procs.is_reader():  # the keeper reads the catalogue; a reader follows the kept file
+        on = False
+        procs.follow(_state, _index_file())
     with _lock:
         if _state["index"] is None:
             _state["index"] = _read(_index_file()) or {}
@@ -598,16 +601,14 @@ def tile(src: str, z: int, x: int, y: int, idx: dict | None = None, read=None) -
     arr, failed = (read or render)(["/vsicurl/" + f for f in files], z, x, y)
     if arr is None:
         if not failed:  # nothing there: remembered, so it is not read again
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(b"")
+            local.save_bytes(p, b"")
         return None
     from PIL import Image
 
     buf = io.BytesIO()
     Image.fromarray(arr, "RGBA").save(buf, "PNG", optimize=True)
     if not failed:  # a tile with a part missing is cut again next time
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(buf.getvalue())
+        local.save_bytes(p, buf.getvalue())
     return buf.getvalue(), "image/png"
 
 

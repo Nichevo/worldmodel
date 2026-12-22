@@ -34,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from worldmodel_api import procs
 from worldmodel_contract import lidar as L
 from worldmodel_contract import local
 
@@ -165,6 +166,9 @@ def on() -> bool:
 
 def index(wait: float = 0) -> dict:
     """The catalogue as kept (empty at first), read again in the background once a month while lidar_on is on."""
+    reader = procs.is_reader()  # the keeper reads the catalogue; a reader follows the kept file
+    if reader:
+        procs.follow(_state, _index_file())
     with _lock:
         if _state["index"] is None:
             _state["index"] = _read(_index_file()) or {}
@@ -172,7 +176,7 @@ def index(wait: float = 0) -> dict:
         checked = idx.get("checked")
         stale = not checked or datetime.now(UTC) - datetime.fromisoformat(checked) > timedelta(days=INDEX_DAYS)
         t = None
-        if stale and _state["state"] != "running" and time.time() - _state["tried"] > 1800 and on():
+        if stale and not reader and _state["state"] != "running" and time.time() - _state["tried"] > 1800 and on():
             _state.update(state="running", tried=time.time())
             t = threading.Thread(target=_work_index, daemon=True, name="lidar-index")
             t.start()
@@ -1319,12 +1323,11 @@ def tile(look: str, when: str, z: int, x: int, y: int, idx: dict | None = None, 
         data = p.read_bytes()
         return data or None
     pic = render_tile(look, when, z, x, y, idx, read)
-    p.parent.mkdir(parents=True, exist_ok=True)
     if pic is None or not pic[..., 3].any():
-        p.write_bytes(b"")
+        local.save_bytes(p, b"")
         return None
     data = _png(pic)
-    p.write_bytes(data)
+    local.save_bytes(p, data)
     return data
 
 

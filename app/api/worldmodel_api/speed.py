@@ -35,6 +35,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from worldmodel_api import procs
 from worldmodel_contract import local
 
 log = logging.getLogger(__name__)
@@ -63,13 +64,8 @@ def folder() -> Path:
     return local.home() / "reports" / "speed"
 
 
-KEEPER = "keeper"
-
-
-def process() -> str:
-    """Which of the app's processes this is (WORLDMODEL_PROCESS): "keeper", the only one unless it says otherwise."""
-    name = re.sub(r"[^a-z0-9-]", "", os.environ.get("WORLDMODEL_PROCESS", "").lower())
-    return name or KEEPER
+KEEPER = procs.KEEPER
+process = procs.name
 
 
 def _day_file(day: str, who: str | None = None) -> Path:
@@ -356,7 +352,7 @@ class Stopwatch:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or not scope.get("path", "").startswith("/api/") \
-                or scope["path"].startswith("/api/v1/speed/report"):
+                or scope["path"].startswith(("/api/v1/speed/report", "/api/v1/speed/process")):
             await self.inner(scope, receive, send)
             return
         record = recording()
@@ -655,6 +651,14 @@ def summary(days: int = 7) -> dict:
     out["slower"] = sum(1 for v in out["kinds"].values() for r in v
                         if r["median_before_ms"] and r["median_ms"] > 1.5 * r["median_before_ms"] and r["median_ms"] > 300)
     return out
+
+
+def process_now() -> dict:
+    """What this process is doing, for the Speed page's Processes tab (the front door asks each every few seconds)."""
+    with BOOK.lock:
+        calls = sum(s.n for s in BOOK.stats.get("api", {}).values()) if BOOK.day == date.today().isoformat() else 0
+    return {"process": process(), "pid": os.getpid(), "memory": procs.memory(), "cpu_s": round(time.process_time(), 2),
+            "up_s": round(time.monotonic() - _STARTED), "now": _inflight[0], "calls_today": calls}
 
 
 # ------------------------------------------------------------------ sweeps

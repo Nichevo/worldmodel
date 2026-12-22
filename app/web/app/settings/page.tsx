@@ -303,6 +303,18 @@ export default function SettingsPage() {
         <Toggle k="lan_view_only" label="View only for other computers on your network"
           hint="Others who open the app from another computer or phone on your network can look but not change anything: no Settings, keys, Data console, jobs, refreshes or saved calls, and the API refuses their changes. This computer is unaffected. Off: anyone on your network can change things, as before."
           on={!!s.lan_view_only} set={(v) => save({ lan_view_only: v })} />
+        <label className="small setting setting-inline">Extra processes for reading{" "}
+          <select value={s.api_readers} onChange={(e) => save({ api_readers: Number(e.target.value) })} aria-label="Extra processes for reading">
+            <option value={0}>Off (one process, as before)</option>
+            {[2, 3, 4, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <span className="muted"> Copies of the API that only answer calls that read (map tiles, charts, country figures, long history), so a page&apos;s
+            many calls are worked on side by side instead of taking turns. Each takes roughly 0.3 to 1 GB of memory once it has been used. The live
+            collectors, jobs and everything you save stay in the main process. Off: busy pages are slower. Takes effect at the next start.bat.
+            The <a href="/speed?tab=processes">Speed page</a> shows what each is doing.</span></label>
+        <Toggle k="api_same_page" label="Same page, same reader"
+          hint="A page's calls keep to one of those processes, which then has what that page needs in memory, unless it has clearly more waiting than another. Off: every call goes to the least busy one, and the first calls on a page can be slower because each process reads the same things for itself. Takes effect within a few seconds."
+          on={s.api_same_page !== false} set={(v) => save({ api_same_page: v })} />
         <Toggle k="background_process" label="Heavy background work in a helper program"
           hint="Forecast scores, worked-out flight timetables and New Zealand's ready-made land use are worked out in a second Python program beside the API, so pages stay quick while they run (it uses a few hundred MB of memory while it works). Off: they run inside the API again, and pages can be slow while they do. Takes effect with the next job."
           on={s.background_process} set={(v) => save({ background_process: v })} />

@@ -1,0 +1,147 @@
+# The calls the readers may answer (front.py). Everything else, and every change, goes to the keeper.
+#
+# A call may be listed here when its answer depends only on the warehouse, the settings, files on disk and
+# the question asked. Keep it off the list when it
+#   - reads what a collector holds in memory (ships, planes, trains, live hazards kept by livekeep),
+#   - counts towards a site's daily limit, or fetches on a timetable,
+#   - starts a job, or writes any of your own files.
+# Paths are the routes as FastAPI spells them, under /api/v1. app/api/tests/test_front.py checks that each one
+# exists, is a GET, runs with background work off, writes nothing of yours and starts no thread that stays.
+
+pictures:  # map tiles: many small calls at once
+  - /tiles/{set_id}/{z}/{x}/{y}
+  - /watch/pic/{z}/{x}/{y}
+  - /lidar/tiles/{look}/{z}/{x}/{y}.png
+  - /farm/tiles/{z}/{x}/{y}.png
+  - /climatezones/tiles/{period}/{scenario}/{z}/{x}/{y}.png
+  - /weather-grid/tiles/{z}/{x}/{y}.png
+
+map:
+  - /map
+  - /map/range
+  - /map/borders
+  - /map/blocs
+  - /map/sea-ice
+  - /map/country-shapes
+  - /map/people-dots
+  - /popup
+  - /geo/{layer}
+  - /geo/{layer}/{feature_id}
+  - /layers/{layer_id}/window
+  - /layers/{layer_id}/count
+  - /heritage/place/{ident}
+  - /region-shapes/{parent}
+  - /flows
+  - /flows/kinds
+
+long_history:
+  - /long
+  - /long/sizes
+  - /long/power/{power_id}
+  - /long/power/{power_id}/expansion
+  - /long/shape/{key:path}
+  - /long/world
+  - /long/weapons
+  - /long/weapons/levels
+  - /long/weapons/forts
+  - /long/here
+  - /long/ohm/coverage
+  - /long/ohm/state/{osm_id}
+  - /long/ruled
+  - /long/series
+  - /long/regions
+  - /long/events
+  - /long/rulers
+  - /long/voyages
+  - /long/thenandnow
+  - /long/factors
+  - /long/cycle
+  - /long/arcs
+  - /long/stages
+  - /long/country/{entity_id}
+
+charts:
+  - /series
+  - /series-many
+  - /size-in-countries
+  - /pyramid
+  - /partners
+  - /energy-flow
+  - /sure
+  - /sure/kinds
+  - /sure/marks
+  - /sure/range
+  - /sure/summary
+  - /sources/indicators
+  - /sources/compare
+  - /sources/divergence
+  - /indicators/{indicator_id}/ranking
+  - /indicators/{indicator_id}/change
+
+countries:
+  - /entities
+  - /entities/{entity_id}
+  - /entities/{entity_id}/profile
+  - /entities/{entity_id}/voting
+  - /entities/{entity_id}/laws
+  - /entities/{entity_id}/languages
+  - /entities/{entity_id}/religion
+  - /entities/{entity_id}/religion-fighting
+  - /entities/{entity_id}/fields
+  - /memberships
+  - /search
+  - /peers/{entity_id}
+  - /alike
+  - /synthetic
+  - /regions/{country}
+  - /region-countries
+  - /region-facts/{entity_id}
+  - /economy/country/{entity_id}
+  - /economy/board/{figure}
+  - /economy/links/{entity_id}
+  - /economy/revisions/{entity_id}
+  - /economy/cycles
+  - /economy/central-banks
+  - /cycles/debt/{entity_id}
+  - /cycles/clock
+  - /disease/seasons/{entity_id}
+  - /disease/heat/{entity_id}
+  - /disease/card/{entity_id}
+  - /disease/long
+  - /disease/causes
+  - /tourism/country/{entity}
+  - /climate/normals
+  - /climate/pledges/{entity}
+  - /climatezones/country/{entity}
+  - /storage-levels
+
+subjects:
+  - /relationships
+  - /relationships/pair
+  - /relationships/fair
+  - /relationships/events
+  - /religion/links
+  - /religion/links/meta
+  - /religion/links/splits
+  - /sectors/prices
+  - /sectors/prices/series
+  - /sectors/prices/{price_id}/drill
+  - /sectors/prices/{price_id}/trade
+  - /sectors/fields
+  - /sectors/plants/{kind}
+  - /crops/top
+  - /crops/levels
+  - /crops/where/{crop}
+  - /crops/place/{entity}
+  - /farm/choices
+  - /farm/square
+  - /farm/view
+  - /farm/over-time
+  - /land/where
+  - /land/climate/{entity}
+  - /land/outlines
+  - /cities
+  - /cities/largest
+  - /cities/scores
+  - /cities/{city_id}
+  - /cities/{city_id}/distances
