@@ -9,6 +9,7 @@ import { cssVar, seriesColor } from "@/lib/colors";
 import { compact, formatValue } from "@/lib/format";
 import { entityColors, look, shortValue } from "@/lib/look";
 import { EST_DOTS, estimatePattern, estimateRuns, EST_TAG } from "@/lib/estimates";
+import { changeText, directionColor, needleSeries, regionLabelSeries, shapeSeries, type Direction, type Drawn } from "@/lib/scatter";
 
 export type Named = { id: string; name: string };
 
@@ -348,7 +349,11 @@ export type Axis = { name: string; unit: string; decimals: number; log: boolean 
 // drawn as triangles on the edge, with their real values in the tooltip.
 // hold: fixed axis ranges (while playing through the years); step: the time between
 // years when playing, so dots glide the whole way from one year to the next.
-export type ScatterStyle = { grouped: boolean; labelled: Set<string>; trim: boolean; hold?: { x: Extent; y: Extent } | null; step?: number };
+// colorOf: a group's colour (default the series colours); groupNames: written on the chart
+// when there are eight or fewer; focus: the group picked out (others faded); shape: the soft
+// shape behind the dots (lib/scatter.ts).
+export type ScatterStyle = { grouped: boolean; labelled: Set<string>; trim: boolean; hold?: { x: Extent; y: Extent } | null; step?: number;
+  colorOf?: (group: number) => string; groupNames?: string[]; focus?: number | null; shape?: "one" | "each" | "none" };
 export type Extent = [number, number];
 
 // The ranges the dots are drawn over (outliers held to the fence when trimming).
@@ -386,6 +391,26 @@ export function outlierFence(values: number[], log: boolean): [number, number] |
   return log ? [10 ** lo, 10 ** hi] : [lo, hi];
 }
 
+// One axis of a bubble chart: log or plain, dotted grid lines, values written short; the
+// up axis is named at its top ("↑ name"), the across one under its end ("name →").
+function scatterAxis(a: Axis, dim: "x" | "y", f: [number, number] | null, hold?: Extent | null) {
+  // null (not left out) so a chart updated in place lets go of the held range
+  const held = hold ? niceExtent(hold, a.log) : ({ min: null, max: null, interval: null } as unknown as { min?: number });
+  const name = f ? `${a.name} (outliers at the edge)` : a.name;
+  return {
+    type: a.log ? ("log" as const) : ("value" as const), scale: true, ...held,
+    name: dim === "x" ? `${name} →` : `↑ ${name}`,
+    nameLocation: dim === "x" ? ("end" as const) : ("end" as const), nameGap: dim === "x" ? 0 : 12,
+    nameTextStyle: dim === "x"
+      ? { color: cssVar("--ink-2"), align: "right" as const, verticalAlign: "top" as const, padding: [22, 0, 0, 0] }
+      : { color: cssVar("--ink-2"), align: "left" as const },
+    axisLabel: { color: cssVar("--muted"), formatter: (v: number) => compact(v) },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    splitLine: { lineStyle: { color: cssVar("--axis"), type: [1, 4] as number[] } },
+  };
+}
+
 // One dot per country: x and y from two indicators, optionally sized by a
 // third (area proportional to the value). Selected countries keep their
 // selection colour (or get a dark ring when colour shows groups) and a label.
@@ -396,6 +421,9 @@ export function scatterOption(points: ScatterPoint[], x: Axis, y: Axis, size: Ax
   const radius = (v?: number) => (size ? (max > 0 && v && v > 0 ? 4 + 40 * Math.sqrt(v / max) : 4) : 9);
   const grey = cssVar("--ink-2");
   const ink = cssVar("--ink");
+  const surface = cssVar("--surface");
+  const groupColor = style.colorOf ?? seriesColor;
+  const focus = style.focus ?? null;
   const fx = style.trim ? outlierFence(points.map((p) => p.x), x.log) : null;
   const fy = style.trim ? outlierFence(points.map((p) => p.y), y.log) : null;
   const clamp = (v: number, f: [number, number] | null) => (f ? Math.min(f[1], Math.max(f[0], v)) : v);
@@ -405,8 +433,9 @@ export function scatterOption(points: ScatterPoint[], x: Axis, y: Axis, size: Ax
     .map((p) => {
       const i = selection.indexOf(p.id);
       const on = i >= 0;
-      const color = style.grouped ? (p.group !== undefined ? seriesColor(p.group) : grey) : on ? seriesColor(i) : grey;
+      const color = style.grouped ? (p.group !== undefined ? groupColor(p.group) : grey) : on ? seriesColor(i) : grey;
       const strong = on || (style.grouped && p.group !== undefined);
+      const faded = focus !== null && p.group !== focus && !on;
       const ring = on && style.grouped;
       const px = clamp(p.x, fx), py = clamp(p.y, fy);
       const out = px !== p.x || py !== p.y;
@@ -417,34 +446,22 @@ export function scatterOption(points: ScatterPoint[], x: Axis, y: Axis, size: Ax
         symbolRotate: out ? (py > p.y ? 180 : px < p.x ? -90 : px > p.x ? 90 : 0) : 0,
         symbolSize: radius(p.size),
         itemStyle: {
-          color, opacity: (strong ? 0.85 : 0.45) * (p.proj ? 0.6 : 1),
-          borderColor: ring ? ink : "rgba(255,255,255,0.6)", borderWidth: ring ? 2 : 0.5,
+          color, opacity: (faded ? 0.15 : strong ? 0.9 : 0.45) * (p.proj ? 0.6 : 1),
+          borderColor: ring ? ink : surface, borderWidth: ring ? 2 : 1.2,
         },
         label: { show: on || style.labelled.has(p.id), formatter: p.name, position: "right" as const,
           color: cssVar("--ink-2"), fontSize: 11, fontWeight: on ? ("bold" as const) : ("normal" as const) },
       };
     });
   const names = new Map(points.map((p) => [p.id, p.name]));
-  const held = (dim: "x" | "y", log: boolean): { min?: number; max?: number; interval?: number } => {
-    const e = style.hold?.[dim];
-    // null (not left out) so a chart updated in place lets go of the held range
-    return e ? niceExtent(e, log) : ({ min: null, max: null, interval: null } as unknown as { min?: number });
-  };
-  const axis = (a: Axis, dim: "x" | "y", f: [number, number] | null) => ({
-    type: a.log ? ("log" as const) : ("value" as const), scale: true, name: f ? `${a.name} (outliers at the edge)` : a.name,
-    ...held(dim, a.log),
-    nameLocation: dim === "x" ? ("middle" as const) : ("end" as const), nameGap: dim === "x" ? 28 : 12,
-    nameTextStyle: { color: cssVar("--muted"), align: dim === "y" ? ("left" as const) : undefined },
-    axisLabel: { color: cssVar("--muted"), formatter: (v: number) => compact(v) },
-    axisLine: { lineStyle: { color: cssVar("--axis") } },
-    splitLine: { lineStyle: { color: cssVar("--grid") } },
-  });
+  // Where the dots are drawn (outliers held to the edge), for the shape and region names.
+  const drawn: Drawn[] = points.map((p) => ({ x: clamp(p.x, fx), y: clamp(p.y, fy), group: p.group }));
   const base = chrome();
   return {
     ...base,
     grid: { left: 8, right: 24, top: 36, bottom: 36, containLabel: true },
-    xAxis: axis(x, "x", fx),
-    yAxis: axis(y, "y", fy),
+    xAxis: scatterAxis(x, "x", fx, style.hold?.x),
+    yAxis: scatterAxis(y, "y", fy, style.hold?.y),
     // A fixed id, so each new year updates the drawn dots (which glide to their
     // new places) instead of replacing the series and fading every dot in again.
     series: [{ type: "scatter", id: "dots", data,
@@ -454,7 +471,9 @@ export function scatterOption(points: ScatterPoint[], x: Axis, y: Axis, size: Ax
       // Playing: a steady glide lasting the whole step, so motion never stops between years.
       animationDurationUpdate: style.step ? style.step : 300,
       animationEasingUpdate: style.step ? "linear" : "cubicOut",
-      labelLayout: { hideOverlap: true } }],
+      labelLayout: { hideOverlap: true } },
+      ...(style.grouped ? shapeSeries(drawn, style.shape ?? "one", groupColor, focus) : shapeSeries(drawn, style.shape === "each" ? "one" : style.shape ?? "one", groupColor, null)),
+      ...(style.grouped && style.groupNames ? regionLabelSeries(drawn, style.groupNames, groupColor, focus) : [])],
     tooltip: {
       ...(base.tooltip as object), trigger: "item",
       formatter: (p: unknown) => {
@@ -463,6 +482,60 @@ export function scatterOption(points: ScatterPoint[], x: Axis, y: Axis, size: Ax
           `${y.name}: ${formatValue(value[4], y.unit, y.decimals)}`];
         if (size && value[2] !== null) lines.push(`${size.name}: ${formatValue(value[2], size.unit, size.decimals)}`);
         return lines.join("<br/>");
+      },
+    },
+  };
+}
+
+// The change view of a bubble chart: each country a needle from where it was in one
+// year (x0, y0) to where it is in the other (x, y), coloured by which way it moved
+// (dir: the up figure, the across figure, or both). The end dots carry hover, clicks
+// and the tooltip; selected countries are ringed and named.
+export type ChangePoint = { id: string; name: string; x0: number; y0: number; x: number; y: number; proj: boolean; group?: number };
+export function scatterChangeOption(points: ChangePoint[], x: Axis, y: Axis, from: number, to: number, selection: string[],
+  style: { dir: Direction; labelled: Set<string>; grouped: boolean; colorOf?: (g: number) => string; groupNames?: string[];
+    focus?: number | null; shape?: "one" | "each" | "none" }): EChartsOption {
+  const ink = cssVar("--ink");
+  const surface = cssVar("--surface");
+  const focus = style.focus ?? null;
+  const groupColor = style.colorOf ?? seriesColor;
+  const dim = (p: ChangePoint) => focus !== null && p.group !== focus && !selection.includes(p.id);
+  const lines = points.map((p) => ({ x0: p.x0, y0: p.y0, x: p.x, y: p.y, dim: dim(p),
+    color: directionColor(p.x - p.x0, p.y - p.y0, style.dir) }));
+  const data = points.map((p) => {
+    const on = selection.includes(p.id);
+    return {
+      name: p.id, value: [p.x, p.y, null, p.x, p.y, p.x0, p.y0],
+      symbolSize: on ? 8 : 5,
+      itemStyle: { color: ink, opacity: (dim(p) ? 0.2 : 0.85) * (p.proj ? 0.6 : 1), borderColor: on ? ink : surface, borderWidth: on ? 2 : 0.8 },
+      label: { show: on || style.labelled.has(p.id), formatter: p.name, position: "right" as const,
+        color: cssVar("--ink-2"), fontSize: 11, fontWeight: on ? ("bold" as const) : ("normal" as const) },
+    };
+  });
+  const both: Drawn[] = points.flatMap((p) => [{ x: p.x, y: p.y, group: p.group }, { x: p.x0, y: p.y0, group: p.group }]);
+  const names = new Map(points.map((p) => [p.id, p.name]));
+  const base = chrome();
+  return {
+    ...base,
+    grid: { left: 8, right: 24, top: 36, bottom: 36, containLabel: true },
+    xAxis: scatterAxis(x, "x", null),
+    yAxis: scatterAxis(y, "y", null),
+    series: [
+      { type: "scatter", id: "dots", data, z: 3,
+        emphasis: { focus: "none", scale: false, itemStyle: { borderColor: ink, borderWidth: 2 }, label: { show: true } },
+        animationDurationUpdate: 300, labelLayout: { hideOverlap: true } },
+      needleSeries(lines),
+      ...shapeSeries(both, style.grouped ? style.shape ?? "one" : style.shape === "each" ? "one" : style.shape ?? "one", groupColor, style.grouped ? focus : null),
+      ...(style.grouped && style.groupNames ? regionLabelSeries(both, style.groupNames, groupColor, focus) : []),
+    ],
+    tooltip: {
+      ...(base.tooltip as object), trigger: "item",
+      formatter: (p: unknown) => {
+        const { name, value } = p as { name: string; value: number[] };
+        const [, , , vx, vy, vx0, vy0] = value;
+        return [`<b>${names.get(name) ?? name}</b>, ${from} → ${to}`,
+          `${x.name}: ${formatValue(vx0, x.unit, x.decimals)} → <b>${formatValue(vx, x.unit, x.decimals)}</b> (${changeText(vx0, vx)})`,
+          `${y.name}: ${formatValue(vy0, y.unit, y.decimals)} → <b>${formatValue(vy, y.unit, y.decimals)}</b> (${changeText(vy0, vy)})`].join("<br/>");
       },
     },
   };

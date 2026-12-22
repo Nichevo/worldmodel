@@ -404,6 +404,7 @@ export type Settings = {
   sure_map_hatch: boolean; // hatch disputed countries on coloured maps
   chart_end_labels: boolean; // names and latest values at the line ends instead of a legend
   chart_values: boolean; // values written on bars
+  scatter_lens: boolean; // bubble charts open with the lens (a circle listing the countries under it)
   chart_findings: boolean; // chart titles say what the chart shows
   event_labels: boolean; // event bands named on the chart
   shocks_compare: boolean; // "Compare these" on charts with event bands

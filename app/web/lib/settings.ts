@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sure_map_hatch: true,
   chart_end_labels: true,
   chart_values: true,
+  scatter_lens: true,
   chart_findings: true,
   event_labels: true,
   shocks_compare: true,

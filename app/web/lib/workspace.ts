@@ -37,7 +37,7 @@ export type Panel = {
   selection: string[]; // used only while selection is unlinked
   cols: string[]; // extra table columns (see lib/tablecols: ids, id-year, CHANGE_COL, flags); a chart's extra lines
   pyr: string; // pyramid options: "" overlays the second selected country, "-" none, "1975" that year; "a" suffix = absolute
-  xy: string; // scatter options: "y,size,flags,colour" (the panel's indicator is x; see scatterOptions); flags "o" (trim outliers), "g" (governing party) and "s" (statistical forecast) also apply to charts
+  xy: string; // scatter options: "y,size,flags,colour,from" (the panel's indicator is x; see scatterOptions); flags "o" (trim outliers), "g" (governing party) and "s" (statistical forecast) also apply to charts
   range: string; // chart years: "" all, "h10f5" ten years back and five ahead of today, "1990-2030" a dragged span (see chartRange)
   layers: string; // map overlays, one letter each (see MAP_LAYERS): "pv" plate boundaries and volcanoes
   rk: string; // ranks options: "years,who,among+order,top" (see rankOptions)
@@ -551,7 +551,7 @@ export function fromQuery(q: URLSearchParams): Workspace {
         // Indicator ids (optionally "-year" for a fixed year), CHANGE_COL and the table's flags.
         cols: (cols || "").split(",").filter((c) => /^[a-z0-9_]+(-\d{4})?$/.test(c)).slice(0, 16),
         pyr: pyr && /^(-|\d{4})?a?$/.test(pyr) ? pyr : "",
-        xy: xy && /^[a-z0-9_]*(,[a-z0-9_]*(,[xymaogs]{0,7}(,[a-z0-9_-]*)?)?)?$/.test(xy) ? xy : "",
+        xy: xy && /^[a-z0-9_]*(,[a-z0-9_]*(,[xymaogslchbqpkK]{0,16}(,[a-z0-9_-]*(,(\d{4})?)?)?)?)?$/.test(xy) ? xy : "",
         range: range && RANGE_RE.test(range) ? range : "",
         layers: layers ? [...new Set(layers)].filter((c) => MAP_LAYERS.some((m) => m.letter === c)).join("") : "",
         rk: rk && RANK_RE.test(rk) ? rk : "",
@@ -636,26 +636,37 @@ export function pyramidString(o: { compare: "auto" | "none" | number; absolute: 
   return `${o.compare === "none" ? "-" : o.compare === "auto" ? "" : o.compare}${o.absolute ? "a" : ""}`;
 }
 
-// Scatter options. colour: "" = only selected countries stand out, "continent" or
-// "subregion" = one colour per region, any other id = members of that group.
-// labels: names next to selected dots only, the biggest ("major") or all.
+// Scatter options. colour: "" = one colour per continent, "sel" = only selected countries
+// stand out, "subregion" = one colour per UN subregion, any other id = members of that group.
+// labels: names of the key countries (New Zealand, Australia, the UK, the US, China,
+// India) and selected ones, selected ones only, the biggest ("major") or all.
 // trim: fit the axes to the bulk of the countries, outliers drawn at the edge.
+// change: each country as a needle from the year `from` to the panel's year, coloured
+// by which way it moved (dir: "y" the up figure, "x" the across figure, "b" both).
+// shape: a soft shape behind all dots ("one"), one per colour group ("each") or none.
+// lens: the lens over the dots (null = as Settings says).
 export type ScatterOptions = {
-  y: string; size: string; logX: boolean; logY: boolean; colour: string; labels: "selected" | "major" | "all"; trim: boolean;
+  y: string; size: string; logX: boolean; logY: boolean; colour: string; labels: "key" | "selected" | "major" | "all"; trim: boolean;
   party: boolean; // line charts of one country: coloured by the party in government
   forecast: boolean; // line charts: each line extended by a statistical forecast (lib/forecast.ts)
+  change: boolean; from: number | null; dir: "y" | "x" | "b"; shape: "one" | "each" | "none"; lens: boolean | null;
 };
 
 export function scatterOptions(xy: string): ScatterOptions {
-  const [y = "", size = "", flags = "", colour = ""] = xy.split(",");
+  const [y = "", size = "", flags = "", colour = "", from = ""] = xy.split(",");
   return { y, size, logX: flags.includes("x"), logY: flags.includes("y"), colour, trim: flags.includes("o"), party: flags.includes("g"),
     forecast: flags.includes("s"),
-    labels: flags.includes("a") ? "all" : flags.includes("m") ? "major" : "selected" };
+    labels: flags.includes("a") ? "all" : flags.includes("m") ? "major" : flags.includes("l") ? "selected" : "key",
+    change: flags.includes("c"), from: /^\d{4}$/.test(from) ? +from : null,
+    dir: flags.includes("b") ? "b" : flags.includes("h") ? "x" : "y",
+    shape: flags.includes("q") ? "none" : flags.includes("p") ? "each" : "one",
+    lens: flags.includes("K") ? true : flags.includes("k") ? false : null };
 }
 
 export function scatterString(o: ScatterOptions): string {
-  const flags = `${o.logX ? "x" : ""}${o.logY ? "y" : ""}${o.labels === "all" ? "a" : o.labels === "major" ? "m" : ""}${o.trim ? "o" : ""}${o.party ? "g" : ""}${o.forecast ? "s" : ""}`;
-  const s = [o.y, o.size, flags, o.colour];
+  const flags = `${o.logX ? "x" : ""}${o.logY ? "y" : ""}${o.labels === "all" ? "a" : o.labels === "major" ? "m" : o.labels === "selected" ? "l" : ""}${o.trim ? "o" : ""}${o.party ? "g" : ""}${o.forecast ? "s" : ""}`
+    + `${o.change ? "c" : ""}${o.dir === "b" ? "b" : o.dir === "x" ? "h" : ""}${o.shape === "none" ? "q" : o.shape === "each" ? "p" : ""}${o.lens === true ? "K" : o.lens === false ? "k" : ""}`;
+  const s = [o.y, o.size, flags, o.colour, o.from === null ? "" : String(o.from)];
   while (s.length && s[s.length - 1] === "") s.pop();
   return s.join(",");
 }
