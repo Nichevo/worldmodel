@@ -9,6 +9,7 @@ import {
   CHANGE_COL, DEFAULT, DEFAULT_LINKS, MAP_LAYERS, NO_INDICATOR, panel, toQuery,
   type Layout, type LayerId, type LiveTab, type Panel,
 } from "@/lib/workspace";
+import { CARTO_DEFAULT, cartoToken } from "@/lib/cartogram";
 
 export type StarterGroup = "people" | "economy" | "energy" | "trade" | "wars" | "military" | "hazards" | "live" | "satellite" | "history" | "nz";
 export const STARTER_GROUPS: { id: StarterGroup; label: string }[] = [
@@ -87,6 +88,8 @@ export const STARTERS: Starter[] = [
     { view: "scatter", indicator: "gdp_ppp_per_capita", xy: "median_age,pop_total,xm,continent" },
     map("pop_share_65_plus"),
   ], ["JPN", "NGA", "USA"]),
+  make("World population and median age", ["people"], "A bubble per country sized by its people and filled to its median age, 1950 to the UN's 2100; play or drag the year", "1",
+    [map("pop_total", { layerIds: ["cartogram"], cg: cartoToken({ ...CARTO_DEFAULT, under: "p", fill: "median_age" }) })], ["CHN", "IND", "NGA"]),
   make("Migration and ageing", ["people"], "Net migration and median age on two maps, and one against the other", "3", [
     map("net_migration_rate"), map("median_age"),
     { view: "scatter", indicator: "median_age", xy: "net_migration_rate,pop_total,,continent" },
