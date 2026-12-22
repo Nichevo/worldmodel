@@ -438,6 +438,23 @@ def episodes() -> dict:
 
 
 @lru_cache
+def shocks() -> dict:
+    """Big shocks on timelines (shocks.yaml): groups and areas, each with the series it can show,
+    the countries offered, how shocks are compared (index or points), the window compared and the
+    shocks with a one-line note. Starts come back as text (YYYY-MM)."""
+    data = _yaml("shocks.yaml") or {}
+    areas = []
+    for a in data.get("areas", []):
+        a = dict(a)
+        a["window"] = [int(x) for x in a.get("window") or (6, 18)]
+        a["entities"] = list(a.get("entities") or [])
+        a["choices"] = [{"entity": "world", **c} for c in a.get("choices", [])]
+        a["shocks"] = [{**x, "start": str(x["start"]), "only": list(x.get("only") or [])} for x in a.get("shocks", [])]
+        areas.append(a)
+    return {"groups": dict(data.get("groups", {})), "areas": areas}
+
+
+@lru_cache
 def city_scores() -> dict:
     """Scores made from several city figures (city_scores.yaml), such as City stress: for
     each score its parts (a city indicator, its weight, and whether higher is worse), the

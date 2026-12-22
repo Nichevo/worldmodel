@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import ShockExplorer from "@/components/ShockExplorer";
 import Help from "@/components/Help";
 import { api, type PriceMatters, type PriceSeries, type PriceTrade, type PricesTable } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -18,6 +19,18 @@ import { money } from "@/lib/sectors";
 
 const DEFAULT = ["price_crude_oil", "price_copper", "price_wheat"];
 const MODES: [PriceMode, string][] = [["price", "Prices"], ["index", "Index (first month = 100)"], ["real", "After inflation"]];
+// The Big shocks card under the chart starts on the area of the first price shown.
+function shockArea(id: string | undefined): string {
+  if (!id) return "oil";
+  if (/natural_gas|lng/.test(id)) return "gas";
+  if (/crude|energy|coal/.test(id)) return "oil";
+  if (/urea|potash|dap|tsp|phosphate|fertili/.test(id)) return "fertiliser";
+  if (/gold|silver|platinum|precious/.test(id)) return "gold";
+  if (/copper|iron|alumin|nickel|zinc|lead|tin|metal/.test(id)) return "metals";
+  if (/ffpi|food|wheat|maize|rice|soy|palm|sugar|beef|chicken|dairy|cereal|agri/.test(id)) return "food";
+  return "oil";
+}
+
 type SortKey = "name" | "m1" | "y1" | "y5" | "y10" | "real_vs_1980" | "pos10";
 
 export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds: (ids: string[]) => void }) {
@@ -134,6 +147,8 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
           Drag the slider under the chart to zoom. Monthly, nominal US$ unless said; World Bank Pink Sheet, FAO and ANZ.
         </p>
       </div>
+
+      <ShockExplorer groups={["commodities"]} area={shockArea(first)} />
 
       {trade && (trade.sellers.length || trade.buyers.length) ? (
         <div className="card">

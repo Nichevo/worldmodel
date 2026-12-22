@@ -1120,6 +1120,12 @@ export default function SettingsPage() {
         <Toggle k="event_labels" label="Name event bands on the chart"
           hint="Recession and crisis bands carry a short name standing up their left edge (when a chart has 10 or fewer). Off leaves names to hovering."
           on={s.event_labels} set={(v) => save({ event_labels: v })} />
+        <Toggle k="shocks_compare" label="Compare these (events lined up)"
+          hint="Charts with event bands get “Compare these” in their ⋯ menu: each event lined up at its start (= 100), side by side, like Compare the shocks. Off takes the menu item away; the Big shocks cards keep their own Compare the shocks."
+          on={s.shocks_compare !== false} set={(v) => save({ shocks_compare: v })} />
+        <Toggle k="shocks_found" label="Found shocks"
+          hint="Compare the shocks also draws big moves the app finds in the figures (a 30% move, or 2 points for rates, within six months) that have no note typed in, as dashed grey lines and pale bands. Off shows only the shocks typed in."
+          on={s.shocks_found} set={(v) => save({ shocks_found: v })} />
         <Field k="sure_marks" label="How sure marks" hint="A small dot beside a figure that sources disagree about, or that is a kind of number people argue over (a striped dot); hover it for each source's figure. Off hides the dots, the bands on charts, the hatching on maps and the How sure filter on tables. Data status > Where sources disagree still lists them.">
           <div className="seg" role="group" aria-label="How sure marks">
             {([["disagree", "Only when sources disagree"], ["all", "On every figure"], ["off", "Off"]] as const).map(([v, t]) => (
