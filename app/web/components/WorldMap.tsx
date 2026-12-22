@@ -2084,8 +2084,8 @@ export default function WorldMap({
       {!mapKey && !hideScale && <Legend scale={scale} unit={unit} />}
       {!mapKey && (layers.length > 0 || legend.length > 0) && (
         <div className="legend overlays" aria-label="Map layers">
-          {legend.map((l) => (
-            <span key={l.label} className="step">
+          {legend.map((l, i) => (
+            <span key={`${i}-${l.label}`} className="step">
               <i className={l.shape === "dot" ? "dot" : l.shape === "ring" ? "dot ring" : "outline"}
                 style={l.shape === "dot" ? { background: l.color } : { borderColor: l.color }} />
               {l.label}
