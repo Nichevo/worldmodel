@@ -29,6 +29,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
+from worldmodel_contract import local
 from worldmodel_contract.geo import km
 
 log = logging.getLogger(__name__)
@@ -596,9 +597,9 @@ class Schedules:
                                "bookings": self.bookings, "carrier": self.carrier, "notes": self.notes}, separators=(",", ":"))
             self.dirty = False
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
+        tmp = local.spare(self.file)
         tmp.write_text(data, encoding="utf-8")
-        tmp.replace(self.file)
+        local.swap(tmp, self.file)
 
     # ------------------------------------------------------------------ what ships say and do
     def note_eta(self, mmsi: int, destination: str | None, eta_text: str | None, now: float | None = None) -> None:

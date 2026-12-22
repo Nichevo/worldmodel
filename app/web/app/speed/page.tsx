@@ -130,7 +130,8 @@ function Table({ kind, rows, slowMs, look, limit }: { kind: SpeedKind; rows: Spe
         <tbody>{cut.map((r) => (
           <tr key={r.name}>
             <td className="small" style={{ fontFamily: kind === "api" ? "var(--mono, monospace)" : undefined }}>
-              {kind === "page" ? <Link href={r.name}>{r.name}</Link> : shown(kind, r.name)}{r.errors ? <span className="error small"> {r.errors} failed</span> : null}</td>
+              {kind === "page" ? <Link href={r.name}>{r.name}</Link> : shown(kind, r.name)}{r.errors ? <span className="error small"> {r.errors} failed</span> : null}
+              {r.by && Object.keys(r.by).some((w) => w !== "keeper") && <span className="muted"> answered by {Object.entries(r.by).map(([w, n]) => `${w} ${n.toLocaleString()}×`).join(", ")}</span>}</td>
             <td className={`num nowrap ${r.median_ms > slowMs ? "error" : ""}`}>{secs(r.median_ms)}<Change r={r} /></td>
             <td style={{ width: 90 }}><Bar ms={r.median_ms} cap={cap} slow={slowMs} /></td>
             <td className="num nowrap">{secs(r.max_ms)}</td>

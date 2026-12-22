@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from worldmodel_contract import local
 from worldmodel_data.connectors.base import ConnectorError
 
 log = logging.getLogger(__name__)
@@ -85,9 +86,9 @@ def _write_log(source_id: str, record: dict) -> None:
             data = {}
         data[source_id] = record
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
     except Exception as exc:  # noqa: BLE001 - the record is a nicety; never fail a run over it
         log.warning("scrape log not written (%s)", exc)
 

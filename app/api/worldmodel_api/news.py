@@ -84,9 +84,9 @@ def _read(name: str, default):
 def _write(name: str, data) -> None:
     p = root() / name
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 GOOD_WORDS = re.compile(r"\b(ceasefires?|truce|peace (deal|agreement|accord|treaty|talks)|rescued|freed|reunited|breakthrough|eradicat\w*|"

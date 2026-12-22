@@ -21,6 +21,8 @@ import threading
 import time
 from collections.abc import Callable
 
+from worldmodel_contract import local
+
 log = logging.getLogger(__name__)
 
 FAIL_S = 600.0   # a failed fetch is not tried again for this long (the last copy, or the failure, is answered)
@@ -67,9 +69,9 @@ class Keeper:
         try:
             p = self._path(key)
             p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(".tmp")
+            tmp = local.spare(p)
             tmp.write_text(json.dumps(hit, separators=(",", ":")), encoding="utf-8")
-            tmp.replace(p)
+            local.swap(tmp, p)
         except OSError as exc:  # keeping a copy never breaks the answer
             log.warning("live layer %s not kept on disk: %s", key, exc)
 

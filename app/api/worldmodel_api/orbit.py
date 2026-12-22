@@ -252,9 +252,9 @@ class Approaches:
             got["fetched"] = now.isoformat(timespec="seconds")
             d = self._dir()
             d.mkdir(parents=True, exist_ok=True)
-            tmp = d / "approaches.json.tmp"
+            tmp = local.spare(d / "approaches.json")
             tmp.write_text(json.dumps(got, separators=(",", ":")), encoding="utf-8")
-            tmp.replace(d / "approaches.json")
+            local.swap(tmp, d / "approaches.json")
             keep = [x for x in self.days() if x.get("day") != now.date().isoformat()][-(DAYS_KEPT - 1):]
             keep.append({"day": now.date().isoformat(), "total": got["total"], "within_1km": got["within_1km"],
                          "within_100m": got["within_100m"], "with_debris": got["with_debris"]})

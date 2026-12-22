@@ -423,7 +423,7 @@ def save_cache(home: Path, cache: dict[str, tuple[str, dict | None]]) -> None:
     with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=5) as fh:
         json.dump({"version": CACHE_VERSION, "entries": {k: [sig, v] for k, (sig, v) in cache.items()}},
                   fh, separators=(",", ":"), default=lambda o: o.item())  # numpy numbers; NaN kept as is
-    tmp.replace(d / CACHE_FILE)
+    local.swap(tmp, d / CACHE_FILE)
 
 
 def scan(warehouse: Path, home: Path, build_id: str | None = None, settings: dict | None = None,
@@ -748,9 +748,9 @@ def write(home: Path, build_id: str, pairs: list[dict], event_rows: list[dict], 
             if rows:
                 con.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * len(cols))})",
                                 [tuple(_clean(r.get(c)) for c, _ in cols) for r in rows])
-            tmp = d / f"{build_id}.{suffix}.parquet.tmp"
+            tmp = local.spare(d / f"{build_id}.{suffix}.parquet")
             con.execute(f"COPY {table} TO '{tmp.as_posix()}' (FORMAT parquet)")
-            tmp.replace(d / f"{build_id}.{suffix}.parquet")
+            local.swap(tmp, d / f"{build_id}.{suffix}.parquet")
     finally:
         con.close()
     meta = d / f"{build_id}.json"

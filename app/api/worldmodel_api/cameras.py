@@ -320,9 +320,9 @@ class Cameras:
         f = self._file(source)
         try:
             f.parent.mkdir(parents=True, exist_ok=True)
-            tmp = f.with_suffix(".tmp")
+            tmp = local.spare(f)
             tmp.write_text(json.dumps({"at": at, "source": source, "cameras": cams}, separators=(",", ":")), encoding="utf-8")
-            tmp.replace(f)
+            local.swap(tmp, f)
         except OSError:
             pass  # the list still shows; it is just read again after a restart
 

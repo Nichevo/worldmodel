@@ -251,9 +251,9 @@ def _read_idx(p: Path):
 def _save_idx(p: Path, idx) -> None:
     """Written to a side file first, so a square being read while it is saved is never half there."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f"{p.stem}.{threading.get_ident()}.tmp")
+    tmp = local.spare(p)
     tmp.write_bytes(_palette_png(idx, [c.colour for c in CHANGES], [True] * len(CHANGES)))
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 # ----------------------------------------------------------------------------- what has been worked out
@@ -477,9 +477,9 @@ def _read(p: Path, default):
 
 def _write(p: Path, data) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def _summaries_file() -> Path:

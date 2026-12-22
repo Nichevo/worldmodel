@@ -78,9 +78,9 @@ def _read() -> dict:
 
 def _write(data: dict) -> None:
     f = _file()
-    tmp = f.with_suffix(".tmp")
+    tmp = local.spare(f)
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(f)
+    local.swap(tmp, f)
 
 
 def _iso3_by_name() -> dict[str, str]:

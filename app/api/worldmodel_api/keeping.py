@@ -52,9 +52,9 @@ def keep_as_is(key: str) -> dict:
         oks[key] = found[key]["keep"]
         p = _ok_path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(json.dumps(oks), encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
     return oks
 
 

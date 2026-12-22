@@ -803,9 +803,9 @@ def _read(name: str, default):
 def _write(name: str, data) -> None:
     p = _file(name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def keep_quakes(geojson: dict, now: datetime | None = None) -> dict:

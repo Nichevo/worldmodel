@@ -940,9 +940,9 @@ class Scores:
             for old in p.parent.glob("scores-*.json"):  # only the current build's are kept
                 if old != p:
                     old.unlink(missing_ok=True)
-            tmp = p.with_suffix(".tmp")
+            tmp = local.spare(p)
             tmp.write_text(json.dumps(self.done), encoding="utf-8")
-            tmp.replace(p)
+            local.swap(tmp, p)
         except OSError:
             pass
 

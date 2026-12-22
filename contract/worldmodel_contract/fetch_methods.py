@@ -92,9 +92,9 @@ def set_choice(source_id: str, method: str, root: Path | None = None) -> dict[st
         out[source_id] = method
     path = choices_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
     return out
 
 

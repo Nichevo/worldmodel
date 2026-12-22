@@ -111,9 +111,9 @@ def _read(name: str):
 
 def _write(name: str, data) -> None:
     root().mkdir(parents=True, exist_ok=True)
-    tmp = root() / f"{name}.tmp"
+    tmp = local.spare(root() / name)
     tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    tmp.replace(root() / name)
+    local.swap(tmp, root() / name)
 
 
 def _age_days(data) -> float:

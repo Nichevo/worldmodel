@@ -23,6 +23,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from worldmodel_contract import local
+
 log = logging.getLogger(__name__)
 
 PER_SOURCE = 3      # addresses remembered per source
@@ -46,9 +48,9 @@ def load(home: Path) -> dict:
 def _save(home: Path, data: dict) -> None:
     f = _file(home)
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
+    tmp = local.spare(f)
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    tmp.replace(f)
+    local.swap(tmp, f)
 
 
 def plain(url: str) -> str | None:

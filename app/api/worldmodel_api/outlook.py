@@ -362,8 +362,8 @@ def _remember(entity: str, n: dict) -> None:
             log.setdefault(entity, {})[n["quarter"]] = {"estimate": n["estimate"], "made": datetime.now(timezone.utc).isoformat()[:16]}
             p = _log_path()
             p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(".tmp")
+            tmp = local.spare(p)
             tmp.write_text(json.dumps(log, indent=1), encoding="utf-8")
-            tmp.replace(p)
+            local.swap(tmp, p)
         except OSError:
             pass

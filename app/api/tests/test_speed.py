@@ -181,3 +181,20 @@ def test_query_budget(home, no_network):
     timed = {r["name"] for r in d["rows"]}
     stale = [p for p in budget["exceptions"] if p not in timed]
     assert not stale, f"speed_budget.yaml lists calls that no longer exist or are no longer asked: {stale}"
+
+
+def test_each_process_keeps_its_own_book(client, home, monkeypatch):
+    """Several processes of the app: a book each, added up on the Speed page with who answered how many."""
+    monkeypatch.setenv("WORLDMODEL_PROCESS", "Reader-1")
+    speed.BOOK.clear()
+    r = client.get("/api/v1/entities/NZL/profile")
+    assert 'process;desc="reader-1"' in r.headers["server-timing"]
+    speed.BOOK.write()
+    (p,) = (home / "reports" / "speed").glob("*.json")
+    assert p.name.endswith(".reader-1.json")
+    monkeypatch.delenv("WORLDMODEL_PROCESS")
+    speed.BOOK.clear()
+    client.get("/api/v1/entities/AUS/profile")
+    s = client.get("/api/v1/speed").json()
+    row = next(x for x in s["kinds"]["api"] if x["name"] == "/api/v1/entities/{entity_id}/profile")
+    assert row["n"] == 2 and row["by"] == {"keeper": 1, "reader-1": 1} and s["processes"] == ["keeper", "reader-1"]

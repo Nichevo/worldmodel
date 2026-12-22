@@ -24,6 +24,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from worldmodel_contract import local
 from worldmodel_contract.geo import km
 
 from worldmodel_api import emergencies as em
@@ -287,9 +288,9 @@ class Reports:
             kept = {k: v for k, v in kept.items() if now - (v.get("seen") or now) < self.KEEP}
             f = self._file()
             f.parent.mkdir(parents=True, exist_ok=True)
-            tmp = f.with_suffix(".tmp")
+            tmp = local.spare(f)
             tmp.write_text(json.dumps({"read_at": round(now), "heads": kept}, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(f)
+            local.swap(tmp, f)
             self.read_at = now
         return new
 
@@ -344,9 +345,9 @@ def _kept_save(add: dict, now: float) -> None:
         try:
             f = _kept_file()
             f.parent.mkdir(parents=True, exist_ok=True)
-            tmp = f.with_suffix(".tmp")
+            tmp = local.spare(f)
             tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-            tmp.replace(f)
+            local.swap(tmp, f)
         except OSError as exc:
             log.warning("emergency outcomes: could not save: %s", exc)
         _kept["data"] = data

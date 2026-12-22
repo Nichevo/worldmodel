@@ -69,9 +69,9 @@ def _read(p: Path, default):
 
 def _write(p: Path, data) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 # ----------------------------------------------------------------------------- LINZ surveys
@@ -364,9 +364,9 @@ def _dates_save() -> None:
         _dates_dirty[0] = False
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp = local.spare(p)
         tmp.write_text(data, encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
     except OSError as exc:
         log.info("then and now: Esri dates not kept: %s", exc)
 

@@ -14,12 +14,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import shutil
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from worldmodel_contract import local
 from worldmodel_data.config import Paths
 
 log = logging.getLogger(__name__)
@@ -396,9 +396,9 @@ class Manifest:
 
     def write(self, path: Path) -> None:
         # Through a temporary file, so a window closed mid-write cannot leave half a manifest.
-        tmp = path.with_suffix(".json.tmp")
+        tmp = local.spare(path)
         tmp.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
-        os.replace(tmp, path)
+        local.swap(tmp, path)
 
     @classmethod
     def read(cls, path: Path) -> "Manifest":

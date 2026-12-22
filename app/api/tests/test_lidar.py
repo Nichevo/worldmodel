@@ -4,6 +4,7 @@ with made-up heights in place of LINZ's files (no internet)."""
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ class R:
         return self._body
 
 
+ITEMS = lidar.items  # the real one: home() swaps it
 BOX = [176.10, -37.71, 176.13, -37.69]   # about 2.6 x 2.2 km near Tauranga
 
 
@@ -219,3 +221,41 @@ def test_routes(home, monkeypatch):
     assert c.get("/api/v1/lidar/place/tauranga/file", params={"name": "../x.png"}).status_code == 404
     r = c.get("/api/v1/lidar/tiles/trees/11/1/1.png")
     assert r.status_code == 200 and r.headers.get("x-tile-missing") == "1"
+
+
+def test_a_surveys_list_is_read_once_however_many_tiles_ask(home, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setattr(lidar, "_items", {})
+    asked = []
+
+    def slow(url):
+        asked.append(url)
+        time.sleep(0.02)
+        return _catalogue_get(url)
+
+    sv = lidar.surveys_over(BOX)[-1]
+    with ThreadPoolExecutor(8) as ex:
+        got = list(ex.map(lambda _: ITEMS(sv, "dem", slow), range(8)))
+    assert got[0] and all(g == got[0] for g in got) and len(asked) == len(set(asked))
+
+
+def test_files_stay_open_between_tiles(monkeypatch):
+    import rasterio
+
+    class Src:
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    opened = []
+    monkeypatch.setattr(rasterio, "open", lambda u: opened.append(u) or Src())
+    h = lidar._Handles(most=2)
+    a, b = h.take("a"), h.take("a")  # two tiles at once: one each
+    h.give("a", a)
+    h.give("a", b)
+    assert h.take("a") is b and len(opened) == 2
+    h.give("b", Src())
+    h.give("c", Src())
+    assert a.closed and len(h.idle) == 2

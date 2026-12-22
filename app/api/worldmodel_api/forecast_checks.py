@@ -275,9 +275,9 @@ def save_recal(family: str, got: dict) -> None:
     p = _file()
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
     except OSError:
         pass
 

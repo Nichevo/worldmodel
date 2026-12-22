@@ -490,9 +490,9 @@ def alerts() -> list[dict]:
 def _save(items: list[dict]) -> None:
     p = _alerts_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(items, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def set_alert(entity: str, figure: str, on: bool, period: str | None = None) -> list[dict]:

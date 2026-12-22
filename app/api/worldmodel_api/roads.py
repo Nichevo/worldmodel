@@ -83,9 +83,9 @@ def _read(name: str, default):
 
 def _write(name: str, data) -> None:
     path = root() / name
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 # ----------------------------------------------------------------------------- New Zealand

@@ -21,6 +21,7 @@ Settings (How the web app runs > Speed): speed_record, speed_queries, speed_slow
 from __future__ import annotations
 
 import contextvars
+import os
 from collections import Counter
 import cProfile
 import json
@@ -60,6 +61,43 @@ OUTSIDE = re.compile(r"/live/|/watch|grid-now|/cameras|/news|/weather|/dateno|/f
 
 def folder() -> Path:
     return local.home() / "reports" / "speed"
+
+
+KEEPER = "keeper"
+
+
+def process() -> str:
+    """Which of the app's processes this is (WORLDMODEL_PROCESS): "keeper", the only one unless it says otherwise."""
+    name = re.sub(r"[^a-z0-9-]", "", os.environ.get("WORLDMODEL_PROCESS", "").lower())
+    return name or KEEPER
+
+
+def _day_file(day: str, who: str | None = None) -> Path:
+    """The keeper's book is <day>.json; any other process keeps its own beside it, <day>.<process>.json, so two
+    never write one file."""
+    who = who or process()
+    return folder() / (f"{day}.json" if who == KEEPER else f"{day}.{who}.json")
+
+
+def _read_day(p: Path) -> dict[str, dict[str, _Stat]]:
+    d = json.loads(p.read_text(encoding="utf-8"))
+    return {k: {n: _Stat.from_json(v) for n, v in names.items()} for k, names in d.get("stats", {}).items()}
+
+
+def _by_process(day: str) -> dict[str, dict[str, dict[str, _Stat]]]:
+    """process -> its timings of one day: this process's own from memory for today, the others' as last written."""
+    out = {}
+    for p in [folder() / f"{day}.json", *sorted(folder().glob(f"{day}.*.json"))]:
+        who = p.name[len(day) + 1:-len(".json")] if p.name != f"{day}.json" else KEEPER
+        if day == date.today().isoformat() and who == process():
+            continue
+        try:
+            out[who] = _read_day(p)
+        except (OSError, ValueError):
+            continue
+    if day == date.today().isoformat():
+        out[process()] = BOOK.today()
+    return out
 
 
 # ------------------------------------------------------------------ settings (read at most every 5 s)
@@ -236,10 +274,8 @@ class Book:
         self.day = day
         self.stats = {}
         self.dirty = False
-        p = folder() / f"{day}.json"
         try:
-            d = json.loads(p.read_text(encoding="utf-8"))
-            self.stats = {k: {n: _Stat.from_json(v) for n, v in names.items()} for k, names in d.get("stats", {}).items()}
+            self.stats = _read_day(_day_file(day))
         except (OSError, ValueError):
             pass
 
@@ -259,9 +295,9 @@ class Book:
         f = folder()
         f.mkdir(parents=True, exist_ok=True)
         d = {"day": self.day, "stats": {k: {n: s.to_json() for n, s in names.items()} for k, names in self.stats.items()}}
-        tmp = f / f"{self.day}.json.tmp"
+        tmp = local.spare(_day_file(self.day))
         tmp.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(f / f"{self.day}.json")
+        local.swap(tmp, _day_file(self.day))
         self.dirty = False
 
     def write(self) -> None:
@@ -295,8 +331,8 @@ def prune() -> None:
     f = folder()
     if not f.is_dir():
         return
-    for p in f.glob("????-??-??.json"):
-        if p.stem < cut:
+    for p in f.glob("????-??-??*.json"):
+        if p.name[:10] < cut:
             p.unlink(missing_ok=True)
     for pattern, kept in (("sweep-*.json", SWEEPS_KEPT), ("inside-*.txt", INSIDE_KEPT)):
         for old in sorted(f.glob(pattern))[:-kept]:
@@ -347,7 +383,7 @@ class Stopwatch:
                 ctype = next((v for k, v in hs if k.lower() == b"content-type"), b"")
                 state["stream"] = b"event-stream" in ctype
                 n, _, _ = call.most_repeated()
-                timing = f'total;dur={state["first"]:.1f}'
+                timing = f'total;dur={state["first"]:.1f}, process;desc="{process()}"'
                 if call.count:
                     timing += f', db;dur={call.q_ms:.1f};desc="queries={call.queries} repeat={n}"'
                 hs.append((b"server-timing", timing.encode()))
@@ -454,19 +490,22 @@ def report(body: dict) -> dict:
 
 # ------------------------------------------------------------------ the summary the Speed page shows
 def _days(n: int) -> list[tuple[str, dict]]:
-    """(day, stats) for the last n days, today from memory."""
+    """(day, stats) for the last n days, every process's added up, with how many calls each answered."""
     today = date.today()
     out = []
     for i in range(n - 1, -1, -1):
         d = (today - timedelta(days=i)).isoformat()
-        if i == 0:
-            out.append((d, BOOK.today()))
+        found = _by_process(d)
+        if not found:
             continue
-        try:
-            got = json.loads((folder() / f"{d}.json").read_text(encoding="utf-8"))
-            out.append((d, {k: {nm: _Stat.from_json(v) for nm, v in names.items()} for k, names in got.get("stats", {}).items()}))
-        except (OSError, ValueError):
-            continue
+        joined: dict[str, dict[str, _Stat]] = {}
+        for kind in {k for stats in found.values() for k in stats}:
+            for name in {nm for stats in found.values() for nm in stats.get(kind, {})}:
+                each = {who: stats[kind][name] for who, stats in found.items() if name in stats.get(kind, {})}
+                st = joined.setdefault(kind, {})[name] = _merge(list(each.values()))
+                for who, x in each.items():
+                    st.extra[f"by:{who}"] = x.n
+        out.append((d, joined))
     return out
 
 
@@ -577,7 +616,7 @@ def summary(days: int = 7) -> dict:
     cut = (date.today() - timedelta(days=days - 1)).isoformat()
     now_d = [(d, s) for d, s in got if d >= cut]
     before_d = [(d, s) for d, s in got if d < cut]
-    out: dict = {"days": days, "kinds": {}, "from": now_d[0][0] if now_d else date.today().isoformat(),
+    out: dict = {"days": days, "kinds": {}, "processes": [], "from": now_d[0][0] if now_d else date.today().isoformat(),
                  "recording": recording(), "counting": bool(settings().get("speed_queries", True)),
                  "slow_s": {k: slow_s(k) for k in ("api", "page", "layer")}}
     for kind in ("api", "page", "layer"):
@@ -607,9 +646,11 @@ def summary(days: int = 7) -> dict:
                          "crowded": int(st.extra.get("crowded", 0) or 0) if kind == "api" else None,
                          "alone_ms": (round(st.extra["quiet_ms"] / st.extra["quiet_n"], 1)
                                       if kind == "api" and st.extra.get("quiet_n") else None),
+                         "by": {k[3:]: int(v) for k, v in sorted(st.extra.items()) if k.startswith("by:")} if kind == "api" else None,
                          "why": why(kind, name, st, med)})
         rows.sort(key=lambda r: -r["median_ms"])
         out["kinds"][kind] = rows
+    out["processes"] = sorted({who for r in out["kinds"]["api"] for who in r["by"]}, key=lambda w: (w != KEEPER, w))
     out["timed"] = {k: sum(r["n"] for r in v) for k, v in out["kinds"].items()}
     out["slower"] = sum(1 for v in out["kinds"].values() for r in v
                         if r["median_before_ms"] and r["median_ms"] > 1.5 * r["median_before_ms"] and r["median_ms"] > 300)
@@ -691,9 +732,9 @@ def run_sweep(app, *, sid: str | None = None, base_url: str | None = None, on_ro
 def _save_sweep(d: dict) -> None:
     f = folder()
     f.mkdir(parents=True, exist_ok=True)
-    tmp = _sweep_file(d["id"]).with_suffix(".tmp")
+    tmp = local.spare(_sweep_file(d["id"]))
     tmp.write_text(json.dumps(d), encoding="utf-8")
-    tmp.replace(_sweep_file(d["id"]))
+    local.swap(tmp, _sweep_file(d["id"]))
     prune()
 
 

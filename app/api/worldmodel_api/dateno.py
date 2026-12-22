@@ -343,7 +343,7 @@ def download(entry_id: str, n: int, client: httpx.Client | None = None) -> dict:
                     if got > MAX_DOWNLOAD:
                         raise DatenoError(f"The file is over {MAX_DOWNLOAD // 2**20} MB; open the link in the browser instead.", 413)
                     out.write(chunk)
-        tmp.replace(path)
+        local.swap(tmp, path)
     except httpx.HTTPError as exc:
         raise DatenoError(f"Could not download the file ({type(exc).__name__}); open the link in the browser instead.") from None
     finally:
@@ -388,9 +388,9 @@ def wishes() -> list[dict]:
 def _write_wishes(items: list[dict]) -> None:
     path = _wish_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text(json.dumps(items, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 def add_wish(d: dict, note: str = "") -> list[dict]:

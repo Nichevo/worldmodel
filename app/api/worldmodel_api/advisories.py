@@ -280,9 +280,9 @@ class Advisories:
     def _save(self) -> None:
         d = self._dir()
         d.mkdir(parents=True, exist_ok=True)
-        tmp = d / "state.json.tmp"
+        tmp = local.spare(d / "state.json")
         tmp.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(d / "state.json")
+        local.swap(tmp, d / "state.json")
 
     def _log(self, changes: list[dict]) -> None:
         if not changes:

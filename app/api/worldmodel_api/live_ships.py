@@ -12,6 +12,7 @@ import os
 import threading
 import time
 
+from worldmodel_contract import local
 from worldmodel_contract.geo import km
 
 from worldmodel_api.live_common import TIDY_EVERY, _settings, _store, _typed_from, along, boxes, inside, log
@@ -1133,8 +1134,7 @@ class Ships:
         f.parent.mkdir(parents=True, exist_ok=True)
         cut = time.time() - 60 * 86400
         data = {str(k): v for k, v in self.filled().items() if v >= cut}
-        f.with_suffix(".tmp").write_text(json.dumps(data), encoding="utf-8")
-        f.with_suffix(".tmp").replace(f)
+        local.save_json(f, data)
 
     def near_nz(self, mmsi: int) -> bool:
         """Whether a ship was last placed in New Zealand waters (NZ_WATERS)."""

@@ -231,9 +231,9 @@ export type SpeedRow = {
   name: string; n: number; median_ms: number; p95_ms: number; max_ms: number; slow: number; errors: number;
   queries: number; q_ms: number; repeat: number; repeat_sql: string; mb: number;
   calls: number | null; slowest_call: { url: string; ms: number } | null; data_ms: number | null; features: number | null;
-  trend: [string, number][]; median_before_ms: number | null; why: string;
+  trend: [string, number][]; median_before_ms: number | null; why: string; by: Record<string, number> | null;
 };
-export type SpeedSummary = { days: number; from: string; recording: boolean; counting: boolean;
+export type SpeedSummary = { days: number; processes: string[]; from: string; recording: boolean; counting: boolean;
   slow_s: Record<SpeedKind, number>; kinds: Record<SpeedKind, SpeedRow[]>; timed: Record<SpeedKind, number>; slower: number };
 export type SpeedSweepRow = { kind: SpeedKind; name: string; ms: number; status?: number; queries?: number | null; repeat?: number | null;
   bytes?: number | null; calls?: number | null; slowest?: { url: string; ms: number } | null; data_ms?: number | null; features?: number | null; error?: string | null };

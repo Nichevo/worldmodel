@@ -546,9 +546,9 @@ def save_day(day: str, scores: dict[str, float], keep_days: int = KEEP_DAYS) -> 
         got[day] = scores
         cut = (date.fromisoformat(day) - timedelta(days=keep_days)).isoformat()
         got = {d: v for d, v in got.items() if d >= cut}
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(json.dumps(got, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
     except OSError as exc:
         log.info("stress scores not saved: %s", exc)
 
