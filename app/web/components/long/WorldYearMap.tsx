@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import type * as maplibregl from "maplibre-gl";
+import OhmBorders from "@/components/history/OhmBorders";
+import { ohmDate } from "@/lib/ohm";
 import CardAsk from "@/components/CardAsk";
 import WorldMap from "@/components/WorldMapLazy";
 import { EventDetail, heldBy, RulersStrip, YearEventList, YearEventTools } from "@/components/long/YearEvents";
@@ -27,8 +30,13 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
   const router = useRouter();
   const year = useMapYear();
   const [playing, setPlaying] = useState(0); // years a second, 0 when stopped
-  const shapes = useWorldIn(true, year);
   const st = useSettings();
+  // Borders: Cliopatria's coloured states, OpenHistoricalMap's lines and names over them, or either alone
+  // (Settings > Long history; the same choice as the main Map's history mode).
+  const source = st.history_border_source ?? "both";
+  const ohmOn = st.history_ohm !== false && (st.history_ohm_where ?? "both") === "both" && source !== "cliopatria";
+  const shapes = useWorldIn(source !== "ohm" || !ohmOn, year);
+  const [mapObj, setMapObj] = useState<maplibregl.Map | null>(null);
   const weaponsOn = st.history_map_weapons === true;
   const lv = useWeaponLevels(weaponsOn, year);
   const { w: wcat } = useWeapons();
@@ -105,13 +113,19 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
           <option value="empire">Empire</option><option value="weapons">Weapons then</option>
         </select></label>
       {weaponsOn && lv && <span className="small muted"> {lv.coded.toLocaleString("en")} of {lv.total.toLocaleString("en")} states from Seshat or known nuclear powers, the rest estimated</span>}
-      <WorldMap values={[]} unit="" decimals={0} diverging={false} hideScale onPick={() => {}} areas={areas} onArea={onArea}
+      <label className="small" title="Cliopatria colours each state (3400 BC to 2024, by year); OpenHistoricalMap draws border lines and names dated to the day (strong from about 1700, patchy before; online tiles)">
+        {" "}Borders <select value={source} onChange={(e) => saveSettings({ history_border_source: e.target.value as "both" | "cliopatria" | "ohm" }).catch(() => {})}>
+          <option value="both">Both</option><option value="cliopatria">Cliopatria</option><option value="ohm">OpenHistoricalMap</option>
+        </select></label>
+      <WorldMap values={[]} unit="" decimals={0} diverging={false} hideScale onPick={() => {}} areas={areas} onArea={onArea} onMap={setMapObj}
         marks={marks} onMark={onMark} layers={placesOn ? ["historic_places"] : []} historyYear={year}
         legend={[...(weaponsOn ? [...(wcat?.levels ?? []).filter((l) => lv?.counts[l.id]).map((l) => ({ label: l.name, color: LEVEL_COLORS[l.id], shape: "dot" as const })),
           { label: "Paler = estimated", color: "#cccccc", shape: "dot" as const }] : []),
           ...groups.map((g) => ({ label: GROUP_LABEL[g], color: kindColor(Object.keys(KIND_GROUP).find((k) => KIND_GROUP[k] === g)!), shape: "dot" as const })),
           ...(placesOn ? [...Object.entries(HISTORIC_WORDS).map(([k, w]) => ({ label: w, color: HISTORIC_COLOURS[k], shape: "dot" as const })),
-            { label: "Ruin by then", color: HISTORIC_RUIN, shape: "dot" as const }] : [])]} />
+            { label: "Ruin by then", color: HISTORIC_RUIN, shape: "dot" as const }] : []),
+          ...(ohmOn ? [{ label: "OpenHistoricalMap borders (click a name for its dates)", color: "#1d1d1d", shape: "outline" as const }] : [])]} />
+      <OhmBorders map={mapObj} on={ohmOn} date={ohmDate(year)} inner={st.history_ohm_inner ?? "zoom"} dark={false} fadeOther={source === "both"} />
       <div className="long-slider">
         <button onClick={() => setPlaying(playing ? 0 : 25)} aria-pressed={!!playing}>{playing ? "Pause" : "Play"}</button>
         <select value={playing || 25} onChange={(e) => playing && setPlaying(+e.target.value)} aria-label="Speed">
@@ -119,7 +133,7 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
         </select>
         <input type="range" min={MIN} max={MAX} value={year} onChange={(e) => setMapYear(+e.target.value)} aria-label="Year" style={{ flex: 1 }} />
         <b style={{ minWidth: 90 }}>{yl(year)}</b>
-        <span className="small muted">{areas ? `${areas.count.toLocaleString("en")} states` : "Loading…"}{events.length ? ` · ${events.length} events` : ""}</span>
+        <span className="small muted">{areas ? `${areas.count.toLocaleString("en")} states` : source === "ohm" && ohmOn ? "OpenHistoricalMap's borders" : "Loading…"}{events.length ? ` · ${events.length} events` : ""}</span>
       </div>
       <RulersStrip year={year} />
       {(picked || events.length > 0) && (

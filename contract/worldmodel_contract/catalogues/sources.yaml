@@ -1920,6 +1920,21 @@
   standing: 2
   definition: exploratory
 
+- id: ohm_states
+  name: OpenHistoricalMap countries and empires with exact dates (border lines come from its map tiles)
+  short_name: OpenHistoricalMap
+  publisher: OpenHistoricalMap contributors
+  url: https://www.openhistoricalmap.org/
+  licence: CC0 1.0
+  licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: true
+  cadence: Checked monthly (one query to OpenHistoricalMap's Overpass server, tags only, about 14 MB)
+  attribution: "Borders: OpenHistoricalMap contributors (CC0)."
+  status: active
+  default_rank: 6
+  standing: 3
+  definition: exploratory
+
 - id: seshat_military
   name: Seshat military technologies (which states had bronze, iron, crossbows, guns and more)
   short_name: Seshat warfare

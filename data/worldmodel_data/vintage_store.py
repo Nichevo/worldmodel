@@ -264,6 +264,14 @@ HISTORY_COLUMNS.update({
         "polity_from": "INTEGER", "polity_to": "INTEGER", "tech": "VARCHAR", "value": "VARCHAR", "sure": "VARCHAR",
         "uncertain": "BOOLEAN", "year_from": "INTEGER", "year_to": "INTEGER",
     },
+    # OpenHistoricalMap's countries and empires (connectors/ohm.py): osm_id is the boundary relation's
+    # id; from_dec/to_dec decimal years like the vector tiles' start_decdate/end_decdate.
+    "ohm_states": {
+        "source_id": "VARCHAR", "vintage": "VARCHAR", "osm_id": "BIGINT", "name": "VARCHAR", "name_en": "VARCHAR",
+        "admin_level": "INTEGER", "border_type": "VARCHAR", "start_date": "VARCHAR", "end_date": "VARCHAR",
+        "from_dec": "DOUBLE", "to_dec": "DOUBLE", "wikidata": "VARCHAR", "wikipedia": "VARCHAR",
+        "start_event": "VARCHAR", "end_event": "VARCHAR", "end_note": "VARCHAR",
+    },
 })
 
 HISTORY_COLUMNS.update({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import CardAsk from "@/components/CardAsk";
@@ -12,6 +12,7 @@ import { hueColor, kindColor, KIND_WORD, yl } from "@/lib/long";
 import { HISTORIC_COLOURS, HISTORIC_RUIN, HISTORIC_WORDS } from "@/lib/layers";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { LEVEL_COLORS } from "@/lib/weapons";
+import { ohmInView, ohmSpan, type OhmInView } from "@/lib/ohm";
 
 const TABS = [
   ["overview", "Overview"], ["rulers", "Who ruled"], ["weapons", "Weapons"], ["forts", "Castles and forts"], ["visit", "Visit today"],
@@ -59,7 +60,7 @@ export default function HistoryHere({ here, loading, error, year, map }: {
         {error && here && <p className="error small">The area now in view could not be read ({error}). Below is still {yl(here.year)} for
           the area read before: move the map or the year to try again.</p>}
         {!here && !error && <p className="small muted">Reading what was here…</p>}
-        {here && tab === "overview" && <Overview h={here} />}
+        {here && tab === "overview" && <Overview h={here} map={map} />}
         {here && tab === "rulers" && <Rulers h={here} />}
         {here && tab === "weapons" && <Weapons h={here} fly={fly} />}
         {here && tab === "forts" && <Forts h={here} fly={fly} />}
@@ -87,7 +88,7 @@ function Tile({ k, v, s }: { k: string; v: React.ReactNode; s?: React.ReactNode 
   return <div className="hist-tile"><div className="k">{k}</div><div className="v">{v}</div>{s ? <div className="s">{s}</div> : null}</div>;
 }
 
-function Overview({ h }: { h: LongHere }) {
+function Overview({ h, map }: { h: LongHere; map: maplibregl.Map | null }) {
   const big = h.states[0];
   const lv = h.weapons.levels[0] ?? (h.weapons.estimate ? { ...h.weapons.estimate, states: 0 } : null);
   const p = h.places;
@@ -120,8 +121,33 @@ function Overview({ h }: { h: LongHere }) {
           </div>
         </div>
       )}
+      <OhmHere map={map} year={h.year} />
       <p className="small muted">This card sums up the whole view; zoom or pan and it follows. Click a state, dot or ring on the map for its own popup.</p>
     </>
+  );
+}
+
+// The states OpenHistoricalMap draws in view (read from the map's own names once it settles), with exact dates.
+function OhmHere({ map, year }: { map: maplibregl.Map | null; year: number }) {
+  const [rows, setRows] = useState<OhmInView[]>([]);
+  useEffect(() => {
+    if (!map) return;
+    const read = () => setRows(ohmInView(map));
+    read();
+    map.on("idle", read);
+    return () => { map.off("idle", read); };
+  }, [map, year]);
+  if (!rows.length) return null;
+  return (
+    <div>
+      <h4>Borders in view (OpenHistoricalMap)</h4>
+      <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+        {rows.map((r) => (
+          <li key={r.id}><a href={`https://www.openhistoricalmap.org/relation/${r.id}`} target="_blank" rel="noreferrer">{r.name}</a>
+            <span className="muted"> {ohmSpan(r.start, r.end)}{r.kind ? ` · ${r.kind}` : ""}</span></li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

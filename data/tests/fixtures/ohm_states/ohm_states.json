@@ -1,0 +1,321 @@
+{
+"version": 0.6,
+"elements": [
+{
+"type": "relation",
+"id": 2660798,
+"tags": {
+"admin_level": "2",
+"boundary": "administrative",
+"country": "grand_duchy",
+"end_date": "1871-05-04",
+"end_date:changes": "Merged into German Empire",
+"end_event": "Constitution of the German Empire effective",
+"end_event:wikidata": "Q702349",
+"fixme:e": "needs start_event",
+"fixme:rhine": "figure out when each of the Rhine cuts was completed and when the associated boundary changes took place",
+"fixme:s": "needs source for boundary lines",
+"name": "Baden",
+"official_name": "Großherzogtum Baden",
+"place": "country",
+"start_date": "1819-09-08",
+"type": "boundary",
+"wikidata": "Q186320",
+"wikipedia": "de:Großherzogtum Baden"
+}
+},
+{
+"type": "relation",
+"id": 2687310,
+"tags": {
+"admin_level": "2",
+"alt_name:nn": "Det ottomanske riket",
+"border_type": "empire",
+"boundary": "administrative",
+"country": "empire",
+"end_date": "1856-03-30",
+"end_event": "Treaty of Paris: Sourthern Bessarabia ceded by Russia",
+"end_event:wikidata": "Q319260",
+"fixme:e": "needs start_event",
+"fixme:s": "needs source for boundary lines",
+"name": "دولتْ علیّه عثمانیّه",
+"name:en": "Ottoman Empire",
+"place": "country",
+"start_date": "1832-08-30",
+"type": "boundary",
+"wikidata": "Q12560",
+"wikipedia": "en:Ottoman Empire",
+"wikipedia:en": "Ottoman Empire",
+"wikipedia:it": "Impero ottomano"
+}
+},
+{
+"type": "relation",
+"id": 2692555,
+"tags": {
+"admin_level": "2",
+"alt_name:nn": "Det ottomanske riket",
+"border_type": "empire",
+"boundary": "administrative",
+"country": "empire",
+"end_date": "1715",
+"end_event": "Ottomans conquere Tinos from Venice",
+"fixme:e": "needs start_event",
+"fixme:s": "needs source for boundary lines",
+"name": "دولتْ علیّه عثمانیّه",
+"name:en": "Ottoman Empire",
+"place": "country",
+"start_date": "1699-01-26",
+"type": "boundary",
+"wikidata": "Q12560",
+"wikipedia": "en:Ottoman Empire",
+"wikipedia:en": "Ottoman Empire",
+"wikipedia:it": "Impero ottomano"
+}
+},
+{
+"type": "relation",
+"id": 2697544,
+"tags": {
+"admin_level": "2",
+"border_type": "kingdom",
+"boundary": "administrative",
+"country": "kingdom",
+"end_date": "1652-02",
+"fixme:e": "needs end_event",
+"fixme:s": "needs source for boundary lines",
+"name": "Kinrick o Scotland",
+"name:en": "Kingdom of Scotland",
+"note": "Scotland incorporated Orkney and Shetland in 1472, the Hebrides, Caithness and (briefly) the Isle of Man in 1266, established the boundary on the solway-tweed line in 1237 and incorporated Galloway around the same time. The official founding year of the K",
+"place": "country",
+"start_date": "1552-09-24",
+"start_event": "Debatable Lands divided between England and Scotland",
+"type": "boundary",
+"wikidata": "Q230791",
+"wikipedia": "en:Kingdom of Scotland"
+}
+},
+{
+"type": "relation",
+"id": 2697580,
+"tags": {
+"admin_level": "2",
+"border_type": "kingdom",
+"boundary": "administrative",
+"country": "kingdom",
+"end_date": "1552-09-23",
+"end_event": "Debatable Lands divided between England and Scotland",
+"fixme": "need a source for changing sea border on North Sea",
+"fixme:e": "needs start_event",
+"name": "Kinrick o Scotland",
+"name:en": "Kingdom of Scotland",
+"place": "country",
+"start_date": "1482-08-24",
+"type": "boundary",
+"wikidata": "Q230791",
+"wikipedia": "en:Kingdom of Scotland"
+}
+},
+{
+"type": "relation",
+"id": 2744913,
+"tags": {
+"admin_level": "2",
+"border_type": "grand_duchy",
+"boundary": "administrative",
+"country": "grand_duchy",
+"end_date": "1819-09-07",
+"fixme:e": "needs start_event",
+"fixme:s": "needs source for boundary lines",
+"full_name:en": "Grand Duchy of Baden",
+"name": "Baden",
+"official_name": "Großherzogtum Baden",
+"place": "country",
+"start_date": "1810",
+"type": "boundary",
+"wikidata": "Q186320",
+"wikipedia": "de:Großherzogtum Baden"
+}
+},
+{
+"type": "relation",
+"id": 2800982,
+"tags": {
+"admin_level": "2",
+"border_type": "nation",
+"boundary": "administrative",
+"end_date": "1962-01-01",
+"end_event": "Samoa Independence from New Zealand",
+"name": "New Zealand",
+"name:en": "New Zealand",
+"official_name": "Commonwealth of New Zealand",
+"place": "country",
+"start_date": "1947-11-25",
+"start_event": "New Zealand independence",
+"type": "boundary",
+"wikidata": "Q664",
+"wikipedia": "en:New Zealand"
+}
+},
+{
+"type": "relation",
+"id": 2801019,
+"tags": {
+"admin_level": "2",
+"border_type": "dominion",
+"boundary": "administrative",
+"colony_of": "British Empire",
+"end_date": "1914-08-29",
+"end_event": "New Zealand occupies Western Samoa",
+"name": "Dominion of New Zealand",
+"name:en": "Dominion of New Zealand",
+"place": "dominion",
+"start_date": "1907-09-26",
+"start_event": "Declared a dominion",
+"type": "boundary",
+"wikidata": "Q2594990",
+"wikipedia": "en:Dominion of New Zealand"
+}
+},
+{
+"type": "relation",
+"id": 2846159,
+"tags": {
+"admin_level": "2",
+"border_type": "nation",
+"boundary": "administrative",
+"end_date": "1965-08-04",
+"end_event": "Cook Islands gain autonomy from New Zealand",
+"name": "New Zealand",
+"name:en": "New Zealand",
+"official_name": "Commonwealth of New Zealand",
+"place": "country",
+"start_date": "1962-01-01",
+"start_event": "Samoa Independence from New Zealand",
+"type": "boundary",
+"wikidata": "Q664",
+"wikipedia": "en:New Zealand"
+}
+},
+{
+"type": "relation",
+"id": 2846160,
+"tags": {
+"admin_level": "2",
+"border_type": "dominion",
+"boundary": "administrative",
+"colony_of": "British Empire",
+"end_date": "1947-11-25",
+"end_event": "Independence",
+"name": "Dominion of New Zealand",
+"name:en": "Dominion of New Zealand",
+"place": "dominion",
+"start_date": "1926",
+"start_event": "Tokelau incorporated with New Zealand",
+"type": "boundary",
+"wikidata": "Q2594990",
+"wikipedia": "en:Dominion of New Zealand"
+}
+},
+{
+"type": "relation",
+"id": 2846164,
+"tags": {
+"admin_level": "2",
+"boundary": "administrative",
+"colony_of": "British Empire",
+"end_date": "1852-06-30",
+"end_event": "Self governance declared",
+"name": "Crown Colony of New Zealand",
+"name:en": "Crown Colony of New Zealand",
+"place": "crown colony",
+"start_date": "1841-05-03",
+"start_event": "Separated from New South Wles and becomes a colony",
+"type": "boundary",
+"wikidata": "Q5148518",
+"wikipedia": "en:Colony of New Zealand"
+}
+},
+{
+"type": "relation",
+"id": 2892369,
+"tags": {
+"admin_level": "1",
+"border_type": "union",
+"boundary": "administrative",
+"end_date": "1195",
+"end_event": "Vexin annexed to French crown",
+"fixme": "Missing the Lordship of Ireland, Marcher Lordships in Wales",
+"name": "Angevin Empire",
+"name:en": "Angevin Empire",
+"place": "union",
+"source": "Droysens Allgemeiner Historischer Handatlas",
+"source:author": "Johann Gustav Droysen",
+"source:date": "1886",
+"source:map:scale": "1:6,000,000",
+"source:map:tiles": "https://warper.wmflabs.org/maps/9721",
+"source:map:title": "Frankreich im XII. Jahrhundert",
+"source:page": "57",
+"source:title": "Allgemeiner Historischer Handatlas",
+"source:url": "https://commons.wikimedia.org/wiki/File:Frankreich_im_XII_Jahrhundert_-_Professor_G._Droysens_Allgemeiner_historischer_Handatlas_1886_(134037951,_cropped).jpg",
+"start_date": "1154-10-25",
+"start_event": "Henry II inherits the Kingdom of England",
+"type": "boundary",
+"wikidata": "Q538677"
+}
+},
+{
+"type": "relation",
+"id": 2892852,
+"tags": {
+"admin_level": "1",
+"border_type": "union",
+"boundary": "administrative",
+"end_date": "1214-09-28",
+"end_event": "Truce of Chinon",
+"end_event:wikidata": "Q3536777",
+"fixme": "Missing the Lordship of Ireland, Marcher Lordships in Wales",
+"name": "Angevin Empire",
+"name:en": "Angevin Empire",
+"place": "union",
+"source": "Droysens Allgemeiner Historischer Handatlas",
+"source:author": "Johann Gustav Droysen",
+"source:date": "1886",
+"source:map:scale": "1:6,000,000",
+"source:map:tiles": "https://warper.wmflabs.org/maps/9721",
+"source:map:title": "Frankreich im XII. Jahrhundert",
+"source:page": "57",
+"source:title": "Allgemeiner Historischer Handatlas",
+"source:url": "https://commons.wikimedia.org/wiki/File:Frankreich_im_XII_Jahrhundert_-_Professor_G._Droysens_Allgemeiner_historischer_Handatlas_1886_(134037951,_cropped).jpg",
+"start_date": "1195",
+"start_event": "Vexin annexed to French crown",
+"type": "boundary",
+"wikidata": "Q538677"
+}
+},
+{
+"type": "relation",
+"id": 2691838,
+"tags": {
+"admin_level": "2",
+"boundary": "administrative",
+"end_date": "-3150",
+"name": "Upper Egypt",
+"start_date": "-3400",
+"type": "boundary",
+"wikidata": "Q203751",
+"wikipedia": "en:Upper Egypt"
+}
+},
+{
+"type": "relation",
+"id": 1,
+"tags": {
+"admin_level": "2",
+"boundary": "administrative",
+"name": "Undated",
+"start_date": "~1500"
+}
+}
+]
+}

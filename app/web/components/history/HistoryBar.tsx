@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { yl } from "@/lib/long";
 import { setMapYear } from "@/lib/longYear";
+import type { OhmCoverage } from "@/lib/ohm";
 import { saveSettings, useSettings } from "@/lib/settings";
 
 const MIN = -3400, MAX = 2024;
@@ -17,8 +18,10 @@ export type Era = { from: number; to: number; name: string };
 // The year bar under a map in history mode: era bands (click one to go there), a strip of how
 // much happened in view, the year with steps, Play, time zoom and events either side, quick
 // jumps to each era, and Back to now.
-export default function HistoryBar({ year, eras, eventYears, onNow }: {
-  year: number; eras: Era[]; eventYears: number[]; onNow: () => void;
+// coverage: how many countries each border source has year by year (a thin strip of two lines), when
+// OpenHistoricalMap's borders are on.
+export default function HistoryBar({ year, eras, eventYears, onNow, coverage }: {
+  year: number; eras: Era[]; eventYears: number[]; onNow: () => void; coverage?: OhmCoverage | null;
 }) {
   const s = useSettings();
   const win = s.history_map_window ?? 25;
@@ -53,6 +56,16 @@ export default function HistoryBar({ year, eras, eventYears, onNow }: {
     return c as number[];
   }, [eventYears, a, b]);
   const most = Math.max(1, ...buckets);
+  // The coverage lines over the shown years, and the counts at the year shown.
+  const cover = useMemo(() => {
+    if (!coverage || !coverage.years.length) return null;
+    const idx = coverage.years.map((y, i) => [y, i] as const).filter(([y]) => y >= a - coverage.step && y <= b + coverage.step);
+    if (idx.length < 2) return null;
+    const top = Math.max(1, ...idx.map(([, i]) => Math.max(coverage.ohm[i], coverage.clio[i])));
+    const line = (v: number[]) => idx.map(([y, i], k) => `${k ? "L" : "M"}${((y - a) / (b - a) * 1000).toFixed(1)},${(17 - (v[i] / top) * 15).toFixed(1)}`).join("");
+    const at = coverage.years.reduce((best, y, i) => (Math.abs(y - year) < Math.abs(coverage.years[best] - year) ? i : best), 0);
+    return { ohm: line(coverage.ohm), clio: line(coverage.clio), nOhm: coverage.ohm[at], nClio: coverage.clio[at], loaded: coverage.loaded };
+  }, [coverage, a, b, year]);
   const svg = useRef<SVGSVGElement>(null);
   const pick = (e: React.MouseEvent) => {
     const r = svg.current?.getBoundingClientRect();
@@ -78,6 +91,15 @@ export default function HistoryBar({ year, eras, eventYears, onNow }: {
         {buckets.map((c, i) => c ? <rect key={i} x={i * 10 + 1} y={46 - (c / most) * 26} width={8} height={(c / most) * 26} className="hist-count" /> : null)}
         <line x1={X(year)} x2={X(year)} y1={0} y2={46} className="hist-now" />
       </svg>
+      {cover && (
+        <svg className="hist-cover" viewBox="0 0 1000 18" preserveAspectRatio="none" onClick={pick}
+          role="img" aria-label={`Countries in each border source: OpenHistoricalMap ${cover.nOhm}, Cliopatria ${cover.nClio} around ${yl(year)}`}>
+          <title>{`Countries mapped around ${yl(year)}: OpenHistoricalMap ${cover.nOhm}, Cliopatria ${cover.nClio}. Where the dark line is low, OpenHistoricalMap's borders are thin.`}</title>
+          {cover.loaded.clio && <path d={cover.clio} className="hist-cover-clio" />}
+          {cover.loaded.ohm && <path d={cover.ohm} className="hist-cover-ohm" />}
+          <line x1={X(year)} x2={X(year)} y1={0} y2={18} className="hist-now" />
+        </svg>
+      )}
       <input type="range" min={a} max={b} value={year} onChange={(e) => setMapYear(+e.target.value)} aria-label="Year shown" className="hist-range" />
       <div className="hist-row">
         <b className="hist-year">{yl(year)}</b>
@@ -103,6 +125,9 @@ export default function HistoryBar({ year, eras, eventYears, onNow }: {
         <span className="muted">Jump to</span>
         {eras.map((e) => <button key={e.from} className="link small" onClick={() => setMapYear(clamp(Math.max(e.from, MIN)))} title={e.name}>{yl(Math.max(e.from, MIN))}</button>)}
         <span className="muted">Negative years are BC. Bars: how many well-known events happened in view.</span>
+        {cover && <span className="muted">
+          <span className="hist-cover-key"><i style={{ background: "var(--ink)" }} />OpenHistoricalMap {cover.loaded.ohm ? cover.nOhm : "(not loaded yet: a refresh reads its list)"}</span>{" "}
+          <span className="hist-cover-key"><i style={{ background: "#b08a3e" }} />Cliopatria {cover.nClio}</span> countries around {yl(year)}</span>}
       </div>
     </div>
   );

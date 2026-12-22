@@ -2223,6 +2223,13 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .hist-window { fill: #8a5a2b; opacity: 0.12; }
 .hist-count { fill: #8a5a2b; opacity: 0.45; }
 .hist-now { stroke: var(--ink); stroke-width: 2; }
+.hist-cover { display: block; width: 100%; height: 18px; cursor: pointer; }
+.hist-cover-clio { fill: none; stroke: #b08a3e; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.hist-cover-ohm { fill: none; stroke: var(--ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.hist-cover-key { display: inline-flex; gap: 4px; align-items: center; }
+.hist-cover-key i { display: inline-block; width: 14px; height: 2px; }
+.ohm-note { position: absolute; left: 8px; bottom: 8px; z-index: 4; max-width: min(360px, 70%); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .hist-range { width: 100%; accent-color: #8a5a2b; margin: 0; }
 .hist-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .hist-row .spacer { flex: 1; }

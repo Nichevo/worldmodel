@@ -863,6 +863,12 @@ export type Settings = {
   history_keep_today: boolean; // the Map's history mode (Then) keeps today's layers on
   history_here: boolean; // the Map's history mode shows the History here card
   history_here_tab: string; // ... opened at this tab
+  ohm_states_fetch: boolean; // refresh reads OpenHistoricalMap's list of countries and empires with exact dates
+  history_ohm: boolean; // history maps draw OpenHistoricalMap's border lines for the year (online tiles)
+  history_ohm_inner: "zoom" | "always" | "off"; // ... and the provinces inside countries
+  history_ohm_date: "month" | "july"; // ... at the month bar's month when it shows, else 1 July
+  history_ohm_where: "both" | "then"; // ... on Then mode and World in year, or Then mode only
+  history_border_source: "both" | "cliopatria" | "ohm"; // history maps' borders
   pack_nz: boolean; // refresh fetches the New Zealand pack
   ai_enabled: boolean; // Ask AI buttons, AI notes page, highlight menu's Ask AI
   ollama_url: string;

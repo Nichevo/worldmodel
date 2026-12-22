@@ -170,6 +170,12 @@ SETTINGS: dict[str, object] = {
     "historic_sites_fetch": True,    # refresh reads their outlines and visiting details from OpenStreetMap (Overpass, 10-degree squares, NZ first)
     "historic_min_links": 3,         # castles and palaces shown outside New Zealand: those with articles in at least this many Wikipedias
     "historic_photos": True,         # a historic place's card fetches its dated photos from Wikimedia Commons when opened (kept 30 days)
+    "ohm_states_fetch": True,        # refresh reads OpenHistoricalMap's list of countries and empires with exact dates (one query, about 14 MB, monthly)
+    "history_ohm": True,             # history maps draw OpenHistoricalMap's border lines for the year (online tiles, nothing stored)
+    "history_ohm_inner": "zoom",     # ... and the provinces and states inside countries: "zoom" (from zoom 4), "always" or "off"
+    "history_ohm_date": "month",     # ... at the month bar's month when it shows ("month"), else 1 July of the year ("july")
+    "history_ohm_where": "both",      # ... on the Map's Then mode and World in year ("both") or Then mode only ("then")
+    "history_border_source": "both", # history maps' borders: "both" (Cliopatria colours + OpenHistoricalMap lines), "cliopatria" or "ohm"
     "seshat_military_fetch": True,   # refresh reads which states had which weapons (Seshat's public API, about 70 pages, twice a year)
     "history_map_weapons": False,    # World map by year opens coloured by each state's weapons (else by empire)
     "history_keep_today": False,     # the Map's history mode (Then) keeps today's layers (planes, ships, news...) on instead of putting them aside
