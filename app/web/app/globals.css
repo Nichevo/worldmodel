@@ -490,6 +490,17 @@ button.link { border: 0; background: none; padding: 2px 0; color: var(--accent);
 }
 .scatter-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
 .scatter-legend .chip { display: inline-flex; align-items: center; gap: 5px; }
+.scatter-legend .chip .needle { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+.scatter-wrap { position: relative; }
+.scatter-lens { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 1; }
+.scatter-lens-ring { fill: var(--surface); fill-opacity: 0.12; stroke: var(--forecast); stroke-width: 2; pointer-events: all; cursor: grab; touch-action: none; }
+.scatter-lens-ring:active { cursor: grabbing; }
+.scatter-lens-ring:focus-visible { outline: none; stroke-width: 3; stroke-dasharray: 5 3; }
+.scatter-lens-leader { stroke: var(--ink-2); stroke-width: 0.8; }
+.scatter-lens-box { fill: var(--surface); fill-opacity: 0.95; stroke: var(--border); }
+.scatter-lens-name { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.scatter-lens-value { font-size: 11.5px; fill: var(--ink-2); font-family: var(--mono); }
+.scatter-lens-more { font-size: 11.5px; fill: var(--muted); }
 
 /* Settings page */
 .settings .card { display: flex; flex-direction: column; gap: 4px; }

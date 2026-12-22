@@ -81,6 +81,7 @@ SETTINGS: dict[str, object] = {
     "sure_map_hatch": True,          # coloured maps hatch countries whose figure is disputed
     "chart_end_labels": True,        # line charts name each line at its end, with its latest value, instead of a legend
     "chart_values": True,            # bar charts write their values on the bars
+    "scatter_lens": True,            # bubble charts open with the lens: a circle you drag over crowded dots, listing the countries under it
     "chart_findings": True,          # chart titles lead with what the chart shows ("lowest since 1960")
     "event_labels": True,            # event bands carry their name on the chart, not only on hover
     "shocks_compare": True,          # charts with event bands offer "Compare these": the events lined up at their start

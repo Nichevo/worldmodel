@@ -39,7 +39,7 @@ import MixOverlay, { type MixShade } from "@/components/MixOverlay";
 import { useGovernments, withParties } from "@/lib/parties";
 import { useDensity, useLayersPinned } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
-import { entityColors } from "@/lib/look";
+import { continentColor, continentVar, entityColors, shortValue } from "@/lib/look";
 import HistoryBar from "@/components/history/HistoryBar";
 import HistoryHere from "@/components/history/HistoryHere";
 import { THEN_LETTER, isThen, setAside, thenLetters, useBattleMarks, useEventYears, useHistoryHere, useViewBox, useWeaponAreas } from "@/lib/historyMode";
@@ -50,7 +50,9 @@ import { money } from "@/lib/sectors";
 import { EXACT_FLAG, FILL_BACK, MAX_COLS, SHADE_FLAG, SORT_TOKEN, colSpecs, parseSort, sortToken, colToken, useTableColumns, type ColSpec, type TableColumn } from "@/lib/tablecols";
 import { isStarred, passes, useStars } from "@/lib/quality";
 import { forecastCaption, useForecastsFor, withForecast } from "@/lib/forecast";
-import { linesOption, sureBands, outlierFence, pyramidCompareOption, scatterExtent, scatterOption, type Extent, type ScatterPoint } from "@/lib/charts";
+import { linesOption, sureBands, outlierFence, pyramidCompareOption, scatterChangeOption, scatterExtent, scatterOption, type ChangePoint, type Extent, type ScatterPoint } from "@/lib/charts";
+import { KEY_COUNTRIES, changeText, directionKey } from "@/lib/scatter";
+import ScatterLens, { type LensItem } from "@/components/ScatterLens";
 import { DIVERGING, cssVar, seriesColor, seriesVar } from "@/lib/colors";
 import { credits, csvText, fileName, saveText, saveUrl, sourcesOf, tablePng, titledPng, type Exporter } from "@/lib/download";
 import { SOURCE_SHORT, compact, formatValue, shortUnit } from "@/lib/format";
@@ -1485,6 +1487,14 @@ function ChartView({ panel, indicator, indicators, year, names, selection, dispa
 // One dot per country: the panel's indicator across, a second one up, and
 // optionally a third as bubble size. Dots can be coloured by region or group
 // and labelled. Click a dot to select the country.
+// A value for the lens: short, with its unit when that is a short word ("78.9 years", "$12k", "4.1%").
+function lensValue(v: number, ind: Indicator): string {
+  const t = shortValue(v, ind.unit, ind.decimals);
+  const u = ind.unit;
+  const plain = /^[a-z]+$/i.test(u) && u.length <= 10 && !["number", "index", "count", "ratio", "score", "persons", "people"].includes(u);
+  return plain && !t.includes(u) ? `${t} ${u}` : t;
+}
+
 // The scatter's up axis: the one chosen, or life expectancy (fertility when across is life expectancy).
 function scatterY(y: string, across: Indicator, usable: Indicator[]): Indicator {
   return usable.find((i) => i.indicator_id === y && i.indicator_id !== across.indicator_id)
@@ -1503,16 +1513,30 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
   const sizeInd = usable.find((i) => i.indicator_id === opts.size) ?? null;
   const setOpts = (o: Partial<typeof opts>) =>
     dispatch({ type: "panel", id: panel.id, patch: { xy: scatterString({ ...opts, y: yInd.indicator_id, ...o }) } });
+  const settings = useSettings();
+  const lensOn = opts.lens ?? settings.scatter_lens !== false;
+  // The change view runs from `from` to the panel's year (20 years back unless picked).
+  const change = opts.change;
+  const fromYear = Math.min(year - 1, opts.from ?? year - 20);
 
   // Across, up, and bubble size (or population when only ranking the "major" countries to label).
   const ids = [indicator.indicator_id, yInd.indicator_id, sizeInd?.indicator_id ?? "pop_total"];
   const { values: [xs = [], ys = [], sizes = []], error } = useYearValues(ids, year);
+  const { values: [xs0 = [], ys0 = []], error: error0 } = useYearValues(change ? ids.slice(0, 2) : [], fromYear);
   // While playing, fetch the next year ahead so each step has its data waiting.
   useEffect(() => {
     if (!playing) return;
     for (const id of ids) mapValues(id, year + 1).catch(() => {});
   }, [playing, year, ids.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const groups = useGroups(opts.colour);
+  // Colour: "" = by continent (the default), "sel" = selected countries only, else regions or a group's members.
+  const colourKey = opts.colour === "" ? "continent" : opts.colour === "sel" ? "" : opts.colour;
+  const groups = useGroups(colourKey);
+  const colorOf = useCallback((g: number) => (colourKey === "continent" && groups ? continentColor(groups.names[g]) : seriesColor(g)),
+    [colourKey, groups]);
+  const swatch = (g: number) => (colourKey === "continent" && groups ? `var(${continentVar(groups.names[g])})` : seriesVar(g));
+  // A group picked out by clicking its name on the chart (or its chip): others fade.
+  const [focus, setFocus] = useState<number | null>(null);
+  useEffect(() => setFocus(null), [colourKey]);
   const points = useMemo(() => {
     const yBy = new Map(ys.map((v) => [v.entity_id, v]));
     const sBy = new Map(sizes.map((v) => [v.entity_id, v]));
@@ -1521,16 +1545,28 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
       const w = yBy.get(v.entity_id);
       if (!w || (opts.logX && v.value <= 0) || (opts.logY && w.value <= 0)) continue;
       const z = sizeInd ? sBy.get(v.entity_id) : undefined;
-      if (sizeInd && !z) continue;
+      if (sizeInd && !z && !change) continue;
       out.push({ id: v.entity_id, name: names.get(v.entity_id) ?? v.entity_id, x: v.value, y: w.value, size: z?.value,
         proj: v.status === "P" || w.status === "P", group: groups?.of.get(v.entity_id) });
     }
     return out;
-  }, [xs, ys, sizes, sizeInd, opts.logX, opts.logY, names, groups]);
-  // "Major": the 12 biggest by bubble size, or by population with plain dots.
+  }, [xs, ys, sizes, sizeInd, opts.logX, opts.logY, names, groups, change]);
+  // The change view: countries with both figures in both years.
+  const moves = useMemo((): ChangePoint[] => {
+    if (!change) return [];
+    const x0 = new Map(xs0.map((v) => [v.entity_id, v.value]));
+    const y0 = new Map(ys0.map((v) => [v.entity_id, v.value]));
+    return points.flatMap((p) => {
+      const a = x0.get(p.id), b = y0.get(p.id);
+      if (a === undefined || b === undefined || (opts.logX && a <= 0) || (opts.logY && b <= 0)) return [];
+      return [{ id: p.id, name: p.name, x0: a, y0: b, x: p.x, y: p.y, proj: p.proj, group: p.group }];
+    });
+  }, [change, points, xs0, ys0, opts.logX, opts.logY]);
+  // Names: the key countries (and selected ones), the 12 biggest by bubble size (or population), or all.
   const labelled = useMemo(() => {
     if (opts.labels === "all") return new Set(points.map((p) => p.id));
     if (opts.labels === "selected") return new Set<string>();
+    if (opts.labels === "key") return new Set(KEY_COUNTRIES);
     const shown = new Set(points.map((p) => p.id));
     return new Set([...sizes].filter((v) => shown.has(v.entity_id)).sort((a, b) => b.value - a.value)
       .slice(0, 12).map((v) => v.entity_id));
@@ -1548,26 +1584,42 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
     return (held.current = prev ? { x: grow(prev.x, now.x), y: grow(prev.y, now.y) } : now);
   }, [playing, points, opts.logX, opts.logY, opts.trim]);
 
-  const option = useCallback(() => scatterOption([...points],
-    { name: indicator.name, unit: indicator.unit, decimals: indicator.decimals, log: opts.logX },
-    { name: yInd.name, unit: yInd.unit, decimals: yInd.decimals, log: opts.logY },
-    sizeInd ? { name: sizeInd.name, unit: sizeInd.unit, decimals: sizeInd.decimals, log: false } : null,
-    selection, { grouped: !!groups, labelled, trim: opts.trim, hold, step: playing ? PLAY_STEP : 0 }),
-  [points, indicator, yInd, sizeInd, opts.logX, opts.logY, opts.trim, selection, groups, labelled, hold, playing]);
+  const xAxis = { name: indicator.name, unit: indicator.unit, decimals: indicator.decimals, log: opts.logX };
+  const yAxis = { name: yInd.name, unit: yInd.unit, decimals: yInd.decimals, log: opts.logY };
+  const groupNames = groups && groups.names.length <= 8 ? groups.names : undefined;
+  const option = useCallback(() => (change
+    ? scatterChangeOption(moves, xAxis, yAxis, fromYear, year, selection,
+      { dir: opts.dir, labelled, grouped: !!groups, colorOf, groupNames, focus, shape: opts.shape })
+    : scatterOption([...points], xAxis, yAxis,
+      sizeInd ? { name: sizeInd.name, unit: sizeInd.unit, decimals: sizeInd.decimals, log: false } : null,
+      selection, { grouped: !!groups, labelled, trim: opts.trim, hold, step: playing ? PLAY_STEP : 0, colorOf, groupNames, focus, shape: opts.shape })),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [change, moves, fromYear, year, opts.dir, opts.shape, points, indicator, yInd, sizeInd, opts.logX, opts.logY, opts.trim, selection, groups, colorOf,
+    labelled, hold, playing, focus]);
 
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
   const handlers = useClickHandlers(clicks);
   const clickRef = useRef(handlers);
   clickRef.current = handlers;
+  const focusRef = useRef(setFocus);
+  focusRef.current = setFocus;
   const chart = useRef<ECharts | null>(null);
+  const [drawn, setDrawn] = useState<ECharts | null>(null);
   const onReady = useCallback((c: ECharts) => {
     chart.current = c;
-    c.on("mouseover", (p) => { if (p.name && p.seriesId !== "linked") hoverRef.current(String(p.name)); });
+    setDrawn(c);
+    const isRegion = (n: unknown) => String(n ?? "").startsWith("region:");
+    c.on("mouseover", (p) => { if (p.name && p.seriesId !== "linked" && !isRegion(p.name)) hoverRef.current(String(p.name)); });
     c.on("mouseout", () => hoverRef.current(null));
     const ev = (p: { event?: unknown }) => (p.event as { event?: MouseEvent } | undefined)?.event;
-    c.on("click", (p) => { const e = ev(p); if (p.name && e) clickRef.current.click(String(p.name), e); });
-    c.on("dblclick", (p) => { const e = ev(p); if (p.name && e) clickRef.current.double(String(p.name), e); });
+    c.on("click", (p) => {
+      // A region's name on the chart: pick it out, or let go on a second click.
+      if (isRegion(p.name)) { const g = +String(p.name).slice(7); focusRef.current((f) => (f === g ? null : g)); return; }
+      const e = ev(p);
+      if (p.name && e) clickRef.current.click(String(p.name), e);
+    });
+    c.on("dblclick", (p) => { const e = ev(p); if (p.name && e && !isRegion(p.name)) clickRef.current.double(String(p.name), e); });
   }, []);
   // A country hovered in another panel lights up here too, with its name: drawn
   // as a separate one-dot series so label crowding never hides it.
@@ -1576,9 +1628,9 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
     if (!c || !hovered) return;
     type Dot = { name: string; value: number[]; symbolSize?: number; symbol?: string; symbolRotate?: number };
     const opt = c.getOption() as { series?: { id?: string; data?: Dot[] }[] };
-    const dot = opt.series?.find((x) => x.id !== "linked")?.data?.find((d) => d.name === hovered);
+    const dot = opt.series?.find((x) => x.id === "dots")?.data?.find((d) => d.name === hovered);
     if (!dot) return;
-    c.dispatchAction({ type: "highlight", seriesIndex: 0, name: hovered });
+    c.dispatchAction({ type: "highlight", seriesId: "dots", name: hovered });
     // Only the dot's place and shape: its own label and colour settings would hide the name.
     c.setOption({ series: [{
       id: "linked", type: "scatter", silent: true, z: 10, animation: false,
@@ -1589,11 +1641,38 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
     }] });
     return () => {
       if (c.isDisposed()) return;
-      c.dispatchAction({ type: "downplay", seriesIndex: 0, name: hovered });
+      c.dispatchAction({ type: "downplay", seriesId: "dots", name: hovered });
       c.setOption({ series: [{ id: "linked", data: [] }] });
     };
-  }, [hovered, points, names]);
-  exporter.current = {
+  }, [hovered, points, moves, names]);
+
+  // The lens: each country at its drawn place (outliers held to the edge), with its values.
+  const lensItems = useMemo((): LensItem[] => {
+    if (change) return moves.map((m) => ({ id: m.id, name: m.name, x: m.x, y: m.y,
+      text: `↑ ${changeText(m.y0, m.y)}  → ${changeText(m.x0, m.x)}` }));
+    const fx = opts.trim ? outlierFence(points.map((p) => p.x), opts.logX) : null;
+    const fy = opts.trim ? outlierFence(points.map((p) => p.y), opts.logY) : null;
+    const clamp = (v: number, f: [number, number] | null) => (f ? Math.min(f[1], Math.max(f[0], v)) : v);
+    return points.map((p) => ({ id: p.id, name: p.name, x: clamp(p.x, fx), y: clamp(p.y, fy),
+      text: `↑ ${lensValue(p.y, yInd)}  → ${lensValue(p.x, indicator)}` }));
+  }, [change, moves, points, opts.trim, opts.logX, opts.logY, yInd, indicator]);
+  const [find, setFind] = useState("");
+  const findId = useMemo(() => {
+    const t = find.trim().toLowerCase();
+    if (!t) return null;
+    const hit = lensItems.find((i) => i.name.toLowerCase() === t) ?? lensItems.find((i) => i.name.toLowerCase().startsWith(t));
+    return hit?.id ?? null;
+  }, [find, lensItems]);
+
+  exporter.current = change ? {
+    name: fileName(indicator.indicator_id, yInd.indicator_id, `${fromYear}-${year}`),
+    csv: () => csvText(["entity_id", "name", `${indicator.indicator_id}_${fromYear}`, `${indicator.indicator_id}_${year}`,
+      `${yInd.indicator_id}_${fromYear}`, `${yInd.indicator_id}_${year}`],
+    moves.map((m) => [m.id, m.name, m.x0, m.x, m.y0, m.y])),
+    png: () => chartPng(chart.current, `${yInd.name} against ${indicator.name}, ${fromYear} to ${year}`,
+      `${moves.length} countries. Each needle runs from ${fromYear} to ${year}.`,
+      credits([indicator, yInd].flatMap((i) => sourcesOf(i)))),
+  } : {
     name: fileName(indicator.indicator_id, yInd.indicator_id, sizeInd?.indicator_id, year),
     csv: () => csvText(["entity_id", "name", indicator.indicator_id, yInd.indicator_id, ...(sizeInd ? [sizeInd.indicator_id] : []), "year", "projection"],
       points.map((p) => [p.id, p.name, p.x, p.y, ...(sizeInd ? [p.size] : []), year, p.proj ? "yes" : ""])),
@@ -1611,6 +1690,8 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
       ))}
     </optgroup>
   ));
+  const shownCount = change ? moves.length : points.length;
+  const listId = `scatter-find-${panel.id}`;
   return (
     <>
       <div className="table-tools">
@@ -1619,56 +1700,115 @@ function ScatterView({ panel, indicator, indicators, year, names, selection, dis
           Up
           <IndicatorSelect indicators={usable} value={yInd.indicator_id} skip={indicator.indicator_id} label="Up" onChange={(id) => setOpts({ y: id })} />
         </label>
-        <label className="small">
-          Bubble size
-          <select value={sizeInd?.indicator_id ?? ""} onChange={(e) => setOpts({ size: e.target.value })}>
-            <option value="">none (dots)</option>
-            {choices("")}
+        <label className="small" title="One year, or each country's move between two years drawn as a needle">
+          Show
+          <select value={change ? "c" : ""} onChange={(e) => setOpts({ change: e.target.value === "c" })}>
+            <option value="">{year}</option>
+            <option value="c">change since another year</option>
           </select>
         </label>
+        {change && (
+          <>
+            <label className="small">
+              From
+              <YearInput value={fromYear} min={1800} max={year - 1} onSet={(v) => setOpts({ from: v })} />
+            </label>
+            <label className="small" title="Which way each needle points is shown by its colour">
+              Colour by
+              <select value={opts.dir} onChange={(e) => setOpts({ dir: e.target.value as typeof opts.dir })}>
+                <option value="y">up figure higher or lower</option>
+                <option value="x">across figure higher or lower</option>
+                <option value="b">both (four colours)</option>
+              </select>
+            </label>
+          </>
+        )}
+        {!change && (
+          <label className="small">
+            Bubble size
+            <select value={sizeInd?.indicator_id ?? ""} onChange={(e) => setOpts({ size: e.target.value })}>
+              <option value="">none (dots)</option>
+              {choices("")}
+            </select>
+          </label>
+        )}
         <label className="small">
-          Colour
+          {change ? "Regions" : "Colour"}
           <select value={opts.colour} onChange={(e) => setOpts({ colour: e.target.value })}>
-            <option value="">selected countries</option>
-            <option value="continent">continent</option>
+            <option value="">continent</option>
+            <option value="sel">selected countries</option>
             <option value="subregion">UN subregion</option>
             <optgroup label="Members of">
               {groupList.map((g) => <option key={g.entity_id} value={g.entity_id}>{g.short_name}</option>)}
             </optgroup>
           </select>
         </label>
+        <label className="small" title="A soft shape behind the dots: round all of them, round each colour group, or none">
+          Shape behind
+          <select value={opts.shape} onChange={(e) => setOpts({ shape: e.target.value as typeof opts.shape })}>
+            <option value="one">one round all</option>
+            <option value="each">one per group</option>
+            <option value="none">none</option>
+          </select>
+        </label>
         <label className="small">
           Names
           <select value={opts.labels} onChange={(e) => setOpts({ labels: e.target.value as typeof opts.labels })}>
+            <option value="key">key countries and selected</option>
             <option value="selected">selected only</option>
-            <option value="major">{sizeInd ? "12 biggest bubbles" : "12 most populous"}</option>
+            <option value="major">{sizeInd && !change ? "12 biggest bubbles" : "12 most populous"}</option>
             <option value="all">all (where room)</option>
           </select>
         </label>
         <label className="small"><input type="checkbox" checked={opts.logX} onChange={(e) => setOpts({ logX: e.target.checked })} /> Log across</label>
         <label className="small"><input type="checkbox" checked={opts.logY} onChange={(e) => setOpts({ logY: e.target.checked })} /> Log up</label>
-        <label className="small" title="Fit the axes to most countries; the few far outside are drawn as triangles on the edge">
-          <input type="checkbox" checked={opts.trim} onChange={(e) => setOpts({ trim: e.target.checked })} /> Ignore outliers
+        {!change && (
+          <label className="small" title="Fit the axes to most countries; the few far outside are drawn as triangles on the edge">
+            <input type="checkbox" checked={opts.trim} onChange={(e) => setOpts({ trim: e.target.checked })} /> Ignore outliers
+          </label>
+        )}
+        <label className="small" title="A circle you drag over crowded dots: the nearest countries are listed beside it with their values. Wheel or + and - resize it">
+          <input type="checkbox" checked={lensOn} onChange={(e) => setOpts({ lens: e.target.checked })} /> Lens
         </label>
+        {lensOn && (
+          <label className="small">
+            Find
+            <input type="search" list={listId} value={find} placeholder="a country" size={12}
+              onChange={(e) => setFind(e.target.value)} aria-label="Move the lens to a country" />
+            <datalist id={listId}>{lensItems.map((i) => <option key={i.id} value={i.name} />)}</datalist>
+          </label>
+        )}
       </div>
-      {groups && groups.names.length > 0 && (
+      {groups && groups.names.length > 0 && !groupNames && (
         <div className="scatter-legend small">
           {groups.names.map((n, i) => (
-            <span key={n} className="chip"><span className="swatch" style={{ background: seriesVar(i) }} />{n}</span>
+            <span key={n} className="chip"><span className="swatch" style={{ background: swatch(i) }} />{n}</span>
           ))}
           {groups.names.length > 8 && <span className="muted">Colours repeat after eight.</span>}
         </div>
       )}
-      {error && <p className="error">{error}</p>}
-      {!error && points.length === 0 && <p className="muted">No countries have both values for {year}.</p>}
-      {points.length > 0 && (
-        <div className="chart-fill">
-          <EChart option={option} height="100%" update="merge" label={`${yInd.name} against ${indicator.name}, ${year}`} onReady={onReady} />
+      {change && moves.length > 0 && (
+        <div className="scatter-legend small">
+          {directionKey(opts.dir, indicator.name, yInd.name, fromYear).map((k) => (
+            <span key={k.label} className="chip"><span className="needle" style={{ background: k.color }} />{k.label}</span>
+          ))}
+        </div>
+      )}
+      {(error || error0) && <p className="error">{error || error0}</p>}
+      {!error && !change && points.length === 0 && <p className="muted">No countries have both values for {year}.</p>}
+      {!error && !error0 && change && moves.length === 0 && <p className="muted">No countries have both values in both {fromYear} and {year}.</p>}
+      {shownCount > 0 && (
+        <div className="chart-fill scatter-wrap">
+          <EChart option={option} height="100%" update="merge" label={change ? `${yInd.name} against ${indicator.name}, ${fromYear} to ${year}` : `${yInd.name} against ${indicator.name}, ${year}`} onReady={onReady} />
+          {lensOn && <ScatterLens chart={drawn} items={lensItems} findId={findId} version={`${change}|${year}|${fromYear}|${lensItems.length}|${opts.logX}|${opts.logY}|${opts.trim}`} />}
         </div>
       )}
       <p className="caption">
-        {points.length} countries in {year}.{sizeInd ? ` Bubble area shows ${sizeInd.name.toLowerCase()}.` : ""}
-        {points.some((p) => p.proj) ? " Faded dots are projections." : ""} {clicks.mode === "popup" ? "Click a dot for its popup, shift-click to select" : "Click a dot to select, double-click for its popup"}; press ▶ to play through the years.
+        {change
+          ? <>{moves.length} countries, each a needle from where it was in {fromYear} (thin end) to {year} (dot).</>
+          : <>{points.length} countries in {year}.{sizeInd ? ` Bubble area shows ${sizeInd.name.toLowerCase()}.` : ""}</>}
+        {points.some((p) => p.proj) ? " Faded dots are projections." : ""}{groupNames ? " Click a region's name to pick it out." : ""}{" "}
+        {clicks.mode === "popup" ? "Click a dot for its popup, shift-click to select" : "Click a dot to select, double-click for its popup"}{change ? "." : "; press ▶ to play through the years."}
       </p>
     </>
   );

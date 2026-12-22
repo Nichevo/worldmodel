@@ -1108,6 +1108,9 @@ export default function SettingsPage() {
         <Toggle k="chart_values" label="Write values on bars"
           hint="Every bar when there are up to 24, else the latest, highest and lowest. Off leaves the numbers to the tooltip."
           on={s.chart_values} set={(v) => save({ chart_values: v })} />
+        <Toggle k="scatter_lens" label="Lens on bubble charts"
+          hint="Bubble charts open with a lens: a circle you drag over crowded dots, with the countries under it listed beside it and their values. Each chart's Lens tickbox can still turn it on or off for that chart. Off: charts open without it, and you hover dots one by one."
+          on={s.scatter_lens !== false} set={(v) => save({ scatter_lens: v })} />
         <Toggle k="chart_findings" label="Say the finding in chart titles"
           hint="A line such as “1.56 in 2023, the lowest since records began in 1960” above each chart, worked out from its figures. Off shows only the measure's name."
           on={s.chart_findings} set={(v) => save({ chart_findings: v })} />
