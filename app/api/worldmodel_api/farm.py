@@ -36,6 +36,7 @@ _meta: dict[str, dict] = {}
 _older: dict[str, dict] = {}
 _bands: OrderedDict = OrderedDict()
 _tiles: OrderedDict = OrderedDict()
+BANDS_KEPT = 600  # bands of 60 x 4,320 bytes (~0.26 MB each): enough for every item across a few views
 
 
 def _hex(c: str) -> tuple[int, int, int]:
@@ -90,7 +91,7 @@ def older(q: Q, build: str) -> dict[int, dict[str, dict]]:
 
 
 def band(q: Q, build: str, item: str, b: int, info: dict) -> np.ndarray | None:
-    """One band of an item's grid as bytes (rows x width), the last 400 kept; None for an empty band."""
+    """One band of an item's grid as bytes (rows x width), the last BANDS_KEPT kept; None for an empty band."""
     k = (build, item, b)
     with _lock:
         if k in _bands:
@@ -101,9 +102,37 @@ def band(q: Q, build: str, item: str, b: int, info: dict) -> np.ndarray | None:
            if got else None)
     with _lock:
         _bands[k] = arr
-        while len(_bands) > 400:
+        while len(_bands) > BANDS_KEPT:
             _bands.popitem(last=False)
     return arr
+
+
+def _prefetch(q: Q, build: str, items: list[str], b0: int, b1: int) -> None:
+    """Bands b0..b1 of these items read in one query (into the kept bands), so a view over every crop and animal
+    asks the warehouse once rather than once per item and band (the Satellite home page's event cards read a
+    view per event, which was 1,700 queries a call)."""
+    want = [it for it in items for b in range(b0, b1 + 1) if (build, it, b) not in _bands]
+    if not want:
+        return
+    need = sorted(set(want))
+    try:
+        got = q(f"SELECT item, band, grid FROM farm_grids WHERE band BETWEEN ? AND ? AND item IN ({', '.join('?' * len(need))})",
+                [b0, b1, *need])
+    except Exception:  # noqa: BLE001 - band() reads them one at a time instead
+        return
+    info = _meta.get(build, {})
+    have = {(r["item"], int(r["band"])): r["grid"] for r in got}
+    with _lock:
+        for it in need:
+            m = info.get(it)
+            if not m:
+                continue
+            for b in range(b0, b1 + 1):
+                g = have.get((it, b))
+                _bands[(build, it, b)] = (np.frombuffer(zlib.decompress(bytes(g)), dtype=np.uint8).reshape(m["band_rows"], m["width"])
+                                          if g is not None else None)
+        while len(_bands) > BANDS_KEPT:
+            _bands.popitem(last=False)
 
 
 def square_km2(rows: np.ndarray, height: int) -> np.ndarray:
@@ -321,6 +350,8 @@ def view(q: Q, build: str, west: float, south: float, east: float, north: float)
             _views.move_to_end(k)
             return _views[k]
     rows = np.arange(r0, r1)
+    br = first["band_rows"]
+    _prefetch(q, build, [it for it, m in info.items() if m["unit"] != "code"], r0 // br, (r1 - 1) // br)
     km2 = square_km2(rows, h)
     land_km2 = float(sum(km2.sum() * (b - a) for a, b in spans))
     sums: dict[str, float] = {}

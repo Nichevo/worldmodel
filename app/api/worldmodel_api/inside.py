@@ -56,11 +56,33 @@ def area_of(event: dict, ems: dict | None = None) -> tuple[list[float], str]:
     return box_round(float(event["lon"]), float(event["lat"]), km), f"within about {km} km of the event"
 
 
-def _has(q: Rows, table: str) -> bool:
+_KEPT: dict = {}  # (build, what) -> answer, for the warehouse's own rows(): asked once per event, the same for all
+
+
+def _kept(q: Rows, what: str, fn):
     try:
-        return bool(q("SELECT 1 FROM information_schema.tables WHERE table_name = ?", [table]))
-    except Exception:  # noqa: BLE001
-        return False
+        from worldmodel_api import core
+
+        build = core._build_id() if q is core.rows else None
+    except Exception:  # noqa: BLE001 - no warehouse yet
+        build = None
+    if build is None:
+        return fn()
+    k = (build, what)
+    if k not in _KEPT:
+        if len(_KEPT) > 50:
+            _KEPT.clear()
+        _KEPT[k] = fn()
+    return _KEPT[k]
+
+
+def _has(q: Rows, table: str) -> bool:
+    def ask() -> bool:
+        try:
+            return bool(q("SELECT 1 FROM information_schema.tables WHERE table_name = ?", [table]))
+        except Exception:  # noqa: BLE001
+            return False
+    return _kept(q, f"has:{table}", ask)
 
 
 def people(q: Rows, box: list[float]) -> int | None:
@@ -68,7 +90,7 @@ def people(q: Rows, box: list[float]) -> int | None:
     if not _has(q, "geo_features"):
         return None
     w, s, e, n = box
-    finest = q("SELECT max(rank) AS r FROM geo_features WHERE layer_id = 'pop_grid'", [])
+    finest = _kept(q, "pop_grid_rank", lambda: q("SELECT max(rank) AS r FROM geo_features WHERE layer_id = 'pop_grid'", []))
     r = finest[0]["r"] if finest else None
     if r is None:
         return None

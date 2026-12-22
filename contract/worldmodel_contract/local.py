@@ -1188,7 +1188,7 @@ def read_refresh_log(root: Path | None = None) -> list[dict]:
     root = root or home()
     logged = [dict(r) for r in _logged_runs(refresh_log_path(root))]
     known = {r.get("build_id") for r in logged}
-    backfill = [r for r in _from_reports(root) if r["build_id"] not in known]
+    backfill = [r for r in _from_reports(root, known) if r["build_id"] not in known]
     return sorted(logged + backfill, key=lambda r: r.get("started_at") or "")
 
 
@@ -1221,31 +1221,32 @@ def _logged_runs(p: Path) -> list[dict]:
     return out
 
 
-_REPORTS: dict[str, tuple[float, tuple, list[dict]]] = {}  # root -> (when, reports folder stamp, records)
+_REPORTS: dict[str, tuple[tuple, list[dict]]] = {}  # root -> (the reports not in the log, their records)
 _REPORTS_LOCK = threading.Lock()
-REPORTS_KEEP = 300  # seconds: the Upkeep calls each read the log; the old reports and vintages are read once
 
 
-def _from_reports(root: Path) -> list[dict]:
-    """_read_reports, kept for a few minutes (until a new report appears) and worked out by one call at a time:
-    it reads every old report and every vintage manifest, and several Upkeep calls ask at once."""
-    import time
-
+def _from_reports(root: Path, known: set | frozenset = frozenset()) -> list[dict]:
+    """Records for the builds whose reports are not in the refresh log (builds from before the log existed),
+    worked out by one call at a time and kept until that set of reports changes. Only those reports and,
+    when there are any, the vintage manifests are read: reading all of them (hundreds of reports, thousands
+    of manifests) every few minutes made the Problems list take ten seconds on a big data folder."""
     reports = root / "warehouse" / "reports"
     try:
-        stamp = (reports.stat().st_mtime_ns,)
+        names = sorted(p.stem for p in reports.glob("*.md"))
     except OSError:
         return []
+    unknown = tuple(n for n in names if n not in known)
     with _REPORTS_LOCK:
         got = _REPORTS.get(str(root))
-        if got and got[1] == stamp and time.monotonic() - got[0] < REPORTS_KEEP:
-            return [dict(r) for r in got[2]]
-        out = _read_reports(root)
-        _REPORTS[str(root)] = (time.monotonic(), stamp, out)
+        if got and got[0] == unknown:
+            return [dict(r) for r in got[1]]
+        out = _read_reports(root, set(unknown)) if unknown else []
+        _REPORTS[str(root)] = (unknown, out)
         return [dict(r) for r in out]
 
 
-def _read_reports(root: Path) -> list[dict]:
+def _read_reports(root: Path, only: set[str] | None = None) -> list[dict]:
+    """A record per build report (only: just the reports with these names; the rest are passed over unread)."""
     reports = root / "warehouse" / "reports"
     if not reports.exists():
         return []
@@ -1261,6 +1262,9 @@ def _read_reports(root: Path) -> list[dict]:
         build_id = rep.stem
         try:
             started = datetime.strptime(build_id, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).isoformat()
+            if only is not None and build_id not in only:
+                previous = started
+                continue
             text = rep.read_text(encoding="utf-8")
         except (ValueError, OSError):
             continue

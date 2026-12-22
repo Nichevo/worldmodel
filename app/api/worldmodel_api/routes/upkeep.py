@@ -7,6 +7,7 @@ import os
 import re
 import threading
 from datetime import date, timedelta
+from pathlib import Path
 
 from fastapi import Body, HTTPException, Query, Request
 
@@ -27,15 +28,40 @@ def storage():
     import time
 
     key = (str(local.home()), json.dumps(local.load_settings(), sort_keys=True, default=str), int(time.time() // STORAGE_EVERY))
+    if not _storage_kept.has_value:
+        _storage_from_disk(key[0])
     return _storage_kept.get(key, lambda: offload.run(local.storage, max_age=STORAGE_EVERY))
 
 
 STORAGE_EVERY = 900  # seconds between counts of the data folder
 
 
+def _storage_file() -> Path:
+    return local.home() / "cache" / "storage_last.json"
+
+
+def _storage_from_disk(home: str) -> None:
+    """The last count, kept on disk, answered after a restart while the first new count is made (it walks the
+    whole data folder: a minute and a half on a big one, and every page's storage banner waited for it)."""
+    try:
+        d = json.loads(_storage_file().read_text(encoding="utf-8"))
+        if d.get("home") == home and isinstance(d.get("value"), dict):
+            _storage_kept.seed((home, "", 0), d["value"])
+    except (OSError, ValueError):
+        pass
+
+
+def _storage_to_disk(key, value) -> None:
+    try:
+        local.save_json(_storage_file(), {"home": key[0], "value": value}, default=str)
+    except (OSError, TypeError, ValueError):
+        pass
+
+
 # The last count is answered while a new one is made, also after a setting changed (it used to be thrown away then,
 # and 13 of 23 asks on a busy day answered "still working"). The count runs in the helper program (offload.py).
-_storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[0] == new[0])
+_storage_kept = busy.Kept("the size of the data folder", stale_ok=lambda old, new: old is not None and old[0] == new[0],
+                          on_done=_storage_to_disk)
 
 
 @api.get("/storage/expiring")
