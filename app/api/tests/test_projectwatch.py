@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import time
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -239,3 +240,34 @@ def test_run_once_waits_while_zones_check(home, monkeypatch):
     done = pw.run_once(_rows(feats), dict(SETTINGS), t0 + timedelta(minutes=15), check=lambda p, s, now: seen.append(p["name"]))
     assert done["checked"] == 1 and seen == ["Kiwi Wind"]
     assert [r["what"] for r in pw.read_log(1, t0 + timedelta(minutes=20))] == ["added", "waited"]
+
+
+def test_add_now_takes_the_next_outside_the_slow_start(home):
+    t0 = datetime(2026, 12, 1, tzinfo=UTC)
+    feats = [_feat(f"p{i}", f"Plant {i}", "power", 175 + i * 0.1, -41, 300 - i, "NZL") for i in range(8)]
+    q = _rows(feats)
+    s = dict(SETTINGS)
+    assert len(pw.add_some(q, s, t0)) == 3  # the plan's own (one look)
+    got = pw.add_now(q, s, 4, t0 + timedelta(hours=1), check=False)
+    assert [a["name"] for a in got["added"]] == ["Plant 3", "Plant 4", "Plant 5", "Plant 6"] and got["waiting"] == 1
+    d = pw.registry()
+    assert sum(1 for p in d["projects"].values() if p["by"] == "you") == 4
+    # the button's adds leave the slow start's room as it was
+    assert pw.allowed(s, d["started"], sum(1 for p in d["projects"].values() if p["by"] == "auto"), t0 + timedelta(hours=1)) == 7
+    got = pw.add_now(q, s, 10, t0 + timedelta(hours=2), check=False)
+    assert len(got["added"]) == 1
+    got = pw.add_now(q, s, 10, t0 + timedelta(hours=3), check=False)
+    assert got["added"] == [] and "refresh.bat" in got["note"]
+
+
+def test_add_now_checks_them_at_once(home, monkeypatch):
+    seen = []
+    monkeypatch.setattr(pw, "check_project", lambda p, s, now=None: seen.append(p["name"]))
+    q = _rows([_feat("a", "Plant A", "power", 175, -41, 300, "NZL"), _feat("b", "Plant B", "power", 175.2, -41, 300, "NZL")])
+    got = pw.add_now(q, dict(SETTINGS), 2)
+    assert got["checking"] is True
+    for _ in range(50):
+        if len(seen) == 2:
+            break
+        time.sleep(0.05)
+    assert seen == ["Plant A", "Plant B"]

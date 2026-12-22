@@ -40,6 +40,7 @@ export const projectNext = (most = 20) => get<{ listed: number; would_add: numbe
 export const answerProject = (id: string, said: "yes" | "no" | "unsure") => send<Project>("POST", `/watch/projects/${id}/answer`, { said });
 export const projectAction = (id: string, what: "stop" | "again" | "check" | "remove") => send<{ project: Project | null; started: boolean }>("POST", `/watch/projects/${id}/action`, { what });
 export const addProject = (body: { name: string; kind: string; lon: number; lat: number; size?: number; geometry?: unknown }) => send<Project>("POST", "/watch/projects/add", body);
+export const addProjectsNow = (n: number) => send<{ added: { id: string; name: string; kind: string; country?: string }[]; waiting: number; checking: boolean; note: string | null }>("POST", "/watch/projects/add-now", { n });
 export const projectFile = (id: string, name: string) => `/api/v1/watch/projects/${id}/files/${name}`;
 export const projectCheckFile = (id: string, day: string, name: string) => `/api/v1/watch/projects/${id}/checks/${day}/${name}`;
 
