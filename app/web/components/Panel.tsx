@@ -29,6 +29,8 @@ import { CartoKey, useCartogram } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER, farmLegend, farmOptions, farmTiles } from "@/lib/farm";
 import { FarmCard, useFarmChoices } from "@/components/FarmPick";
+import { WeatherSquareCard, useWgChoices } from "@/components/WeatherSquare";
+import { WGRID_LETTER, wgLegend, wgMeasure, wgShow, wgTiles } from "@/lib/weatherGrid";
 import { COUNTRY_SPIKE_LETTER, SPIKES } from "@/lib/spikes";
 import { api, type Entity, type Indicator, type MapRange, type SectorMapRoutes, type Pyramid as PyramidData, type Ranking, type SeriesRow, type Settings } from "@/lib/api";
 import type { CameraBus } from "@/lib/camera";
@@ -72,7 +74,7 @@ import MonthBar from "@/components/MonthBar";
 import { canRecord, startRecording, type Recording } from "@/lib/record";
 import { toast } from "@/lib/ai";
 import { panelStyle } from "@/lib/mapStyle";
-import { hasMonthLayer, monthLetters, setMapMonth } from "@/lib/mapMonth";
+import { hasMonthLayer, monthLetters, setMapMonth, useMapMonth } from "@/lib/mapMonth";
 
 export type Value = { entity_id: string; value: number; status: string };
 
@@ -780,10 +782,25 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const [farmPoint, setFarmPoint] = useState<[number, number] | null>(null);
   useEffect(() => { if (!farmOn) setFarmPoint(null); }, [farmOn]);
   const farmFade = panelSettings.map_layer_opacity?.[FARM_LETTER];
-  const rasters = useMemo(() => (farmOn && farmChoicesNow?.loaded
-    ? [{ letter: FARM_LETTER, tiles: farmTiles(farmOpts, farmChoicesNow.vintage), attribution: "Crops: MapSPAM 2020 (IFPRI); farm animals: FAO GLW 4",
-      maxzoom: 10, over: true, opacity: farmFade ?? 1 }, ...marks.rasters]
-    : marks.rasters), [farmOn, farmChoicesNow, farmOpts, farmFade, marks.rasters]);
+  // Weather by month: tiles for the measure picked in Layers and the map's month; a click opens the square's card.
+  const wgOn = letters.includes(WGRID_LETTER);
+  const wgChoicesNow = useWgChoices(wgOn);
+  const { month: mapMonthShown } = useMapMonth();
+  const wgM = wgMeasure(panelSettings.weather_grid_measure);
+  const wgS = wgShow(panelSettings.weather_grid_show);
+  const wgInfo = wgChoicesNow?.measures.find((x) => x.id === wgM);
+  const [wgPoint, setWgPoint] = useState<[number, number] | null>(null);
+  useEffect(() => { if (!wgOn) setWgPoint(null); }, [wgOn]);
+  const wgFade = panelSettings.map_layer_opacity?.[WGRID_LETTER];
+  const rasters = useMemo(() => [
+    ...(farmOn && farmChoicesNow?.loaded
+      ? [{ letter: FARM_LETTER, tiles: farmTiles(farmOpts, farmChoicesNow.vintage), attribution: "Crops: MapSPAM 2020 (IFPRI); farm animals: FAO GLW 4",
+        maxzoom: 10, over: true, opacity: farmFade ?? 1 }] : []),
+    ...(wgOn && wgInfo?.loaded
+      ? [{ letter: WGRID_LETTER, tiles: wgTiles(wgM, mapMonthShown, wgS, wgChoicesNow?.vintage), attribution: "Weather by month: ERA5 (Copernicus C3S)",
+        maxzoom: 7, over: true, opacity: wgFade ?? 1 }] : []),
+    ...marks.rasters,
+  ], [farmOn, farmChoicesNow, farmOpts, farmFade, wgOn, wgInfo, wgM, mapMonthShown, wgS, wgChoicesNow, wgFade, marks.rasters]);
   // Swipe two picture layers (Layers > How solid the pictures are): the right one on a second map over this one.
   const swipe = useSwipe(panel.id);
   const swipeOn = !!swipe && swipe.left !== swipe.right && rasters.some((r) => r.letter === swipe.left) && rasters.some((r) => r.letter === swipe.right);
@@ -793,9 +810,11 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const mainRasters = useMemo(() => (swipeOn ? rasters.filter((r) => r.letter !== swipe!.right) : rasters), [swipeOn, swipe, rasters]);
   const swipeRasters = useMemo(() => (swipeOn ? rasters.filter((r) => r.letter === swipe!.right) : []), [swipeOn, swipe, rasters]);
   const layerName = (l: string) => MAP_LAYERS.find((m) => m.letter === l)?.label ?? l;
-  const legend = useMemo(() => (farmOn
-    ? [...marks.legend, ...farmLegend(farmOpts, farmChoicesNow).map((l) => ({ ...l, shape: "dot" as const }))]
-    : marks.legend), [farmOn, farmOpts, farmChoicesNow, marks.legend]);
+  const legend = useMemo(() => [
+    ...marks.legend,
+    ...(farmOn ? farmLegend(farmOpts, farmChoicesNow).map((l) => ({ ...l, shape: "dot" as const })) : []),
+    ...(wgOn ? wgLegend(wgInfo, wgS).map((l) => ({ ...l, shape: "dot" as const })) : []),
+  ], [farmOn, farmOpts, farmChoicesNow, wgOn, wgInfo, wgS, marks.legend]);
   // A news mark opens the news panel (other marks open their link as before).
   const [newsKey, setNewsKey] = useState<string | null>(null);
   const newsHit = newsKey ? marks.watch.find((h) => h.key === newsKey) ?? null : null;
@@ -871,7 +890,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         legend={legend}
         areas={thenOn ? thenAreas : marks.areas}
         raster={mainRasters}
-        onPoint={wxOn ? setWxPoint : farmOn ? setFarmPoint : null}
+        onPoint={wxOn ? setWxPoint : wgOn ? setWgPoint : farmOn ? setFarmPoint : null}
         onMark={(k) => {
           if (k.startsWith("nd:") && marks.newsdesk) { setNewsKey(null); setNdId(+k.slice(3)); return; }
           if (!marks.watch.some((h) => h.key === k)) return false;
@@ -896,7 +915,9 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
           <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} hideScale legend={[]} raster={swipeRasters} onMap={setSwipeMap} />
         </SwipeOver>)}
       {thenOn && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
-      {monthOn && !thenOn && <MonthBar style={mapStyle} iceOnly={[...letters].every((l) => !monthLetters().includes(l) || l === "ß")} />}
+      {monthOn && !thenOn && <MonthBar style={mapStyle} iceOnly={[...letters].every((l) => !monthLetters().includes(l) || l === "ß")}
+        from={[...letters].every((l) => !monthLetters().includes(l) || l === WGRID_LETTER || l === "ß") && wgOn
+          ? `${wgInfo?.first ?? 1991}-01` : null} />}
       {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
         onNow={onNow} />}
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
@@ -904,7 +925,8 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
       {!thenOn && panelSettings.map_tour !== false && <MapTour map={mapObj} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}
-      {farmOn && !wxOn && farmPoint && <FarmCard point={farmPoint} onClose={() => setFarmPoint(null)} />}
+      {wgOn && !wxOn && wgPoint && <WeatherSquareCard point={wgPoint} onClose={() => setWgPoint(null)} />}
+      {farmOn && !wxOn && !wgOn && farmPoint && <FarmCard point={farmPoint} onClose={() => setFarmPoint(null)} />}
       {layersPanel?.(marks.counts)}
       {!keyOpts && cartoKey}
       {!keyOpts && <p className="caption">{caption(hint)}</p>}

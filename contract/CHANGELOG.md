@@ -3,6 +3,15 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.25.0 (2026-12-22)
+
+- New table `weather_grids`: rain, temperature, snow, sunshine, soil moisture, wind and humidity for every half-degree square
+  and month (ERA5 monthly means, new source `era5_monthly`), and the SPEI-3 drought index on the same squares
+  (source era5_drought), with each month's 1991-2020 normal as year 0. Absent before 1.25.0; readers should
+  treat it as empty.
+- New contract module `weather_grid.py`: the measures, the grid's shape, `row_col` and `centre`.
+- New settings `weather_grid_fetch`, `weather_grid_from`, `weather_grid_measure` and `weather_grid_show`.
+
 ## 1.24.0 (2026-12-08)
 
 - Our estimates: new status `I` (schema.STATUS_OURS) for values the build works out itself where the

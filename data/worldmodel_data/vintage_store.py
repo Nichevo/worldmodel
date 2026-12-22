@@ -179,6 +179,13 @@ HISTORY_COLUMNS = {
         "band": "INTEGER", "width": "INTEGER", "height": "INTEGER", "band_rows": "INTEGER", "scale": "DOUBLE",
         "total": "DOUBLE", "grid": "BLOB",
     },
+    # Weather by month on half-degree squares (connectors/weather_grid.py era5_monthly, and the SPEI-3 drought
+    # index from connectors/pressures.py era5_drought), made into weather_grids by nature_tables.py
+    "weather_grids": {
+        "source_id": "VARCHAR", "vintage": "VARCHAR", "measure": "VARCHAR", "year": "INTEGER", "month": "INTEGER",
+        "band": "INTEGER", "width": "INTEGER", "height": "INTEGER", "band_rows": "INTEGER", "scale": "DOUBLE",
+        "grid": "BLOB",
+    },
     # Land cover drawn onto squares (connectors/land.py nz_lcdb), made into land_grids by nature_tables.py
     "land_grids": {
         "source_id": "VARCHAR", "vintage": "VARCHAR", "grid": "VARCHAR", "year": "INTEGER", "band": "INTEGER",

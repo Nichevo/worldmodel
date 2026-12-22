@@ -720,6 +720,10 @@ export type Settings = {
   land_history_fetch: boolean; // HYDE land use back to 1700
   land_cities_fetch: boolean; // GHSL urban centres
   farm_grid_fetch: boolean; // MapSPAM crop + GLW livestock grids (map layer Crops and animals)
+  weather_grid_fetch: boolean; // ERA5 monthly weather on half-degree squares (map layer Weather by month)
+  weather_grid_from: number; // first year of those squares fetched (1940-2020)
+  weather_grid_measure: "rain" | "temp" | "snow" | "sun" | "soil" | "wind" | "humid" | "drought"; // what the Weather by month layer shows
+  weather_grid_show: "normal" | "value"; // colour its squares against the 1991-2020 normal or by the month's own figure
   pop_grid_fetch: boolean; // GHSL population grid
   land_trees_fetch: boolean; // Global Forest Watch and council tree lists
   council_trees_overseas: boolean;

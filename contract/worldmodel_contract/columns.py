@@ -197,6 +197,17 @@ TABLE_NOTES: dict[str, dict[str, tuple[str, str]]] = {
         "crs": ("Projection", "EPSG code"),
         "data": ("One byte a square: the class code, 0 none", "zlib-compressed bytes"),
     },
+    "weather_grids": {
+        "measure": ("What is measured", "weather_grid.MEASURES id"),
+        "year": ("Year (0 = the 1991-2020 normal)", "year"),
+        "month": ("Month", "1-12"),
+        "band": ("Band of rows (0 northernmost)", "band_rows rows"),
+        "width": ("Grid columns", "cells"),
+        "height": ("Grid rows", "cells"),
+        "band_rows": ("Rows in each band", "rows"),
+        "scale": ("Step of the stored numbers", "measure unit"),
+        "grid": ("int16 a square, -32768 none", "zlib-compressed bytes"),
+    },
     "protected_areas": {
         "wdpa_id": ("Protected area", "WDPA id"),
         "designation": ("Kind of protection (national park, reserve...)", ""),

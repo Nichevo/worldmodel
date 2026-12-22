@@ -11,6 +11,8 @@ import { UPDATE_KINDS, updateColor } from "@/components/wars/WarUpdates";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER } from "@/lib/farm";
+import { WGRID_LETTER } from "@/lib/weatherGrid";
+import WeatherGridPick from "@/components/WeatherSquare";
 import { hoursAgo, ND_THEMES, NEWSDESK_LETTER, newsdeskMap, storyTheme, themeColor, themeLabel } from "@/lib/newsdeskMap";
 import FarmPick from "@/components/FarmPick";
 import BlocPick from "@/components/BlocPick";
@@ -921,6 +923,11 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {panel.layers.includes(FARM_LETTER) && (
             <Fold title="Crops and animals: what to show" open={find.startsWith("Crops") || !panel.fa}>
               <FarmPick token={panel.fa} onChange={(fa) => dispatch({ type: "panel", id: panel.id, patch: { fa } })} />
+            </Fold>
+          )}
+          {panel.layers.includes(WGRID_LETTER) && (
+            <Fold title="Weather by month: what the squares show" open={find.startsWith("Weather by month")}>
+              <WeatherGridPick />
             </Fold>
           )}
           {panel.layers.includes(TIES_LETTER) && (

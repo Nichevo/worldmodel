@@ -1,5 +1,5 @@
 // The map's month: what the layers that follow a month show (alliances and blocs, borders of the time,
-// sea ice). Kept in Settings (map_month, "" = the latest month), shared by every map panel, and moved by
+// sea ice, weather by month). Kept in Settings (map_month, "" = the latest month), shared by every map panel, and moved by
 // the month bar under the map. In history mode (Then) it follows the Then year.
 
 import { useSyncExternalStore } from "react";
@@ -7,7 +7,7 @@ import { saveSettings, useSettings } from "@/lib/settings";
 import { MAP_LAYERS } from "@/lib/workspace";
 
 // The layers that follow the month, by id; the month bar shows while one of them is on.
-export const MONTH_LAYER_IDS = ["alliances", "borders_then", "sea_ice"] as const;
+export const MONTH_LAYER_IDS = ["alliances", "borders_then", "sea_ice", "weather_month"] as const;
 // (worked out when asked: lib/layers reads this file, and lib/workspace reads lib/layers through lib/spikes)
 export const monthLetters = () => MAP_LAYERS.filter((m) => (MONTH_LAYER_IDS as readonly string[]).includes(m.id)).map((m) => m.letter).join("");
 export const hasMonthLayer = (letters: string) => [...monthLetters()].some((l) => letters.includes(l));

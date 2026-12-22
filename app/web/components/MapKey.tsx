@@ -124,8 +124,8 @@ export function KeyCard({ k, scale, unit, values, legend, fuelsShown, fuels, set
       {k.extra}
       {legend.length > 0 && (
         <div className="key-extra legend overlays">
-          {legend.map((l) => (
-            <span key={l.label} className="step">
+          {legend.map((l, i) => (
+            <span key={`${i}-${l.label}`} className="step">
               <i className={l.shape === "dot" ? "dot" : l.shape === "ring" ? "dot ring" : "outline"}
                 style={l.shape === "dot" ? { background: l.color } : { borderColor: l.color }} />
               {l.label}

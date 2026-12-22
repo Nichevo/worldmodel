@@ -9,9 +9,12 @@ import { FIRST_MONTH, latestMonth, monthIndex, monthLabel, monthOf, setMapMonth,
 const JUMPS: [string, string][] = [["1914-07", "1914"], ["1939-08", "1939"], ["1949-04", "NATO"], ["1955-05", "Warsaw Pact"],
   ["1962-10", "Cuba"], ["1985-07", "1985"], ["1991-12", "USSR ends"], ["2001-09", "2001"], ["2012-09", "Ice low"], ["2022-02", "2022"]];
 
-export default function MonthBar({ iceOnly = false, style = "" }: { iceOnly?: boolean; style?: string }) {
+// from: the first month when only layers with a later start are on (Weather by month: its first year held),
+// stepping a month at a time like sea ice so the seasons show.
+export default function MonthBar({ iceOnly = false, style = "", from }: { iceOnly?: boolean; style?: string; from?: string | null }) {
   const { month, latest } = useMapMonth();
-  const first = iceOnly ? "1978-11" : FIRST_MONTH;
+  const first = from ?? (iceOnly ? "1978-11" : FIRST_MONTH);
+  const monthly = iceOnly || !!from;
   const lo = monthIndex(first);
   const hi = monthIndex(latestMonth());
   const at = Math.max(lo, Math.min(hi, monthIndex(month)));
@@ -24,18 +27,18 @@ export default function MonthBar({ iceOnly = false, style = "" }: { iceOnly?: bo
   const play = () => {
     if (playing) { if (timer.current) clearInterval(timer.current); setPlaying(false); return; }
     // A year a step over long spans, a month a step for sea ice alone (the seasons show).
-    const step = iceOnly ? 1 : 12;
+    const step = monthly ? 1 : 12;
     if (pos.current + step > hi) go(lo);
     setPlaying(true);
     timer.current = setInterval(() => {
       const next = pos.current + step;
       if (next > hi) { if (timer.current) clearInterval(timer.current); setPlaying(false); return; }
       go(next);
-    }, iceOnly ? 450 : 900);
+    }, monthly ? 450 : 900);
   };
   return (
     <div className={`month-bar${style ? ` map-style map-style-${style}` : ""}`} role="group" aria-label="The map's month">
-      <span className="month-now" title="Alliances, borders of the time and sea ice show this month">{monthLabel(monthOf(at))}{latest ? " (latest)" : ""}</span>
+      <span className="month-now" title="Alliances, borders of the time, sea ice and weather by month show this month">{monthLabel(monthOf(at))}{latest ? " (latest)" : ""}</span>
       <button className="small" onClick={() => go(at - 12)} title="A year back">«</button>
       <button className="small" onClick={() => go(at - 1)} title="A month back">‹</button>
       <input type="range" min={lo} max={hi} value={at} onChange={(e) => go(+e.target.value)} aria-label="Month" />
