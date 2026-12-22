@@ -26,7 +26,7 @@ export default function AllPages() {
       )}
       {GROUPS.map((g) => {
         const cols = [...new Set(g.links.map((l) => l.col ?? ""))];
-        const links = g.links.filter((l) => l.href !== "/pages" && hit(`${l.label} ${l.hint ?? ""} ${l.col ?? ""} ${g.label}`));
+        const links = g.links.filter((l) => l.href !== "/pages" && hit(`${l.label} ${l.hint ?? ""} ${l.col ?? ""} ${g.label} ${(l.subs ?? []).map((x) => x.label).join(" ")}`));
         if (!links.length) return null;
         return (
           <div key={g.label} className="card">
@@ -39,7 +39,8 @@ export default function AllPages() {
                 <div key={c}>
                   {c && <h3 className="small ink-2">{c}</h3>}
                   <ul className="all-pages">
-                    {here.map((l) => <li key={l.href}><Link href={l.href}>{l.label}</Link>{l.hint && <span className="small ink-2"> {l.hint}</span>}</li>)}
+                    {here.map((l) => <li key={l.href}><Link href={l.href}>{l.label}</Link>{l.hint && <span className="small ink-2"> {l.hint}</span>}
+                      {l.subs && <span className="small"> · {l.subs.map((x, i) => <span key={x.href}>{i ? ", " : ""}<Link href={x.href}>{x.label}</Link></span>)}</span>}</li>)}
                   </ul>
                 </div>
               );

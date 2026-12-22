@@ -1,5 +1,7 @@
 "use client";
 
+import SideTabs from "@/components/SideTabs";
+import { SECTORS_VIEWS } from "@/lib/views";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -218,6 +220,9 @@ function SectorsPage() {
   const params = useSearchParams();
   const first = params.get("tab");
   const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === first) ? (first as Tab) : "overview");
+  // The menu's direct links change only the address, so follow it.
+  const urlTab = params.get("tab");
+  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [ids, setIdsState] = useState<string[]>((params.get("ids") ?? "").split(",").filter(Boolean));
   const [focus, setFocus] = useState<string | undefined>(params.get("group") ?? undefined);
@@ -245,11 +250,7 @@ function SectorsPage() {
   return (
     <div className="grid sector-page">
       <div className="title-row"><h1>Sectors</h1> <Help note="sectors" /> <ResearchNote at="page.sectors.resources" label="Research: the resource curse" /></div>
-      <div className="seg" role="tablist">
-        {TABS.map(([t, label]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>
-        ))}
-      </div>
+      <SideTabs page={SECTORS_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
       {tab === "overview" ? <SectorsOverview list={list} openPrices={(i) => go("prices", country, i)} openGroup={(g) => go("sectors", country, ids, g)} />
         : tab === "sectors" ? <SectorsList list={list} focus={focus} />
         : tab === "prices" ? <CommodityPrices ids={ids} setIds={(i) => { setIdsState(i); router.replace(url("prices", country, i), { scroll: false }); }} />
@@ -261,6 +262,7 @@ function SectorsPage() {
         : tab === "shipyards" ? <SectorShipyards />
         : tab === "mines" ? <SectorMines metal={metal} setMetal={(m) => { setMetal(m); router.replace(`/sectors?tab=mines${m ? `&metal=${m}` : ""}`, { scroll: false }); }} />
         : <ByCountry country={country} setCountry={(c) => go("country", c)} />}
+      </SideTabs>
     </div>
   );
 }
