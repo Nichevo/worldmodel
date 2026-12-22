@@ -110,10 +110,16 @@ def period_start(p: str) -> tuple[date, str] | None:
     return None
 
 
+# The OECD's euro area (EA20) and European Union (EU27_2020) are kept apart: the euro area's
+# figures go on "euro-area", the EU's on "eu". Older or other compositions (EA19, EU28) are left
+# out so one entity never mixes two sets of members.
+GROUP_AREAS = {"EA20": "euro-area", "EU27_2020": "eu"}
+
+
 def _area(v: str) -> str | None:
     a = code(v).upper()
-    if a in ("EA20", "EA19", "EA", "EU27_2020"):
-        return "eu"
+    if a in GROUP_AREAS:
+        return GROUP_AREAS[a]
     return a if entity_for("iso3", a) else None
 
 
@@ -316,7 +322,8 @@ def conf_rows(data: list[dict], out: DatedRows) -> int:
 
 class OECDKEI(Connector):
     source_id = "oecd_kei"
-    stage_version = 3  # 2: m_share_prices chained from the monthly changes; 3: quarters kept before monthly figures start
+    stage_version = 4  # 2: m_share_prices chained from the monthly changes; 3: quarters kept before monthly figures start;
+    # 4: the euro area (EA20) on euro-area, no longer filed as the EU
     switch = "econ_monthly_fetch"
     fetch_every_days = 7
 

@@ -72,6 +72,16 @@ JVS = ("DATAFLOW,LAST UPDATE,freq,s_adj,nace_r2,sizeclas,indic_em,geo,TIME_PERIO
 TENURE = ("DATAFLOW,LAST UPDATE,freq,rskpovth,hhcomp,tenure,unit,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
           "ESTAT:ILC_LVHO02(1.0),x,A,TOTAL,TOTAL,OWN,PC,DE,2024,47.2,,\n")
 
+H = "ESTAT:PRC_HICP_MINR(1.0),17/12/26 11:00:00,M"
+HICP = ("DATAFLOW,LAST UPDATE,freq,unit,coicop18,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
+        f"{H},RCH_A,TOTAL,EA,2026-10,3.5,,\n{H},RCH_A,TOTAL,EA,2026-11,3.7,,\n"
+        f"{H},RCH_A,TOTAL,EA20,2026-11,3.6,,\n"  # fixed composition: left out
+        f"{H},RCH_A,TOTAL,EU27_2020,2026-11,3.9,,\n{H},RCH_A,TOTAL,FR,2026-11,3.1,,\n"
+        f"{H},RCH_A,TOTAL,EL,2026-11,2.9,,\n{H},RCH_M,TOTAL,FR,2026-11,0.2,,\n"
+        f"{H},RCH_A,TOT_X_NRG_FOOD,EA,2026-11,2.4,,\n{H},RCH_A,NRG,EA,2026-11,7.6,,\n"
+        f"{H},RCH_A,CP01,FR,2026-11,1.4,,\n{H},RCH_A,CP04,FR,2026-11,5.2,,\n"
+        f"{H},I25,TOTAL,FR,2026-11,103.1,,\n{H},RCH_A,TOTAL,US,2026-11,2.7,,\n")
+
 RATINGS = """<html><body>
 <div class="mw-heading mw-heading2"><h2 id="S&amp;P">Standard &amp; Poor's</h2></div>
 <table class="wikitable sortable"><tbody>
@@ -128,6 +138,7 @@ def con(tmp_path_factory):
                       "corporate_tax.csv": CIT},
         "bis_more": {"cbta.csv": CBTA, "credit.csv": CREDIT},
         "eurostat_labour": {"jvs.csv": JVS, "tenure.csv": TENURE},
+        "eurostat_hicp": {"hicp.csv": HICP},
         "fred_us": {"PAYEMS.csv": "observation_date,PAYEMS\n2026-09-01,159000\n2026-10-01,159150\n",
                     "CBBTCUSD.csv": "observation_date,CBBTCUSD\n2026-12-01,91000.5\n2026-12-02,.\n"},
         "wb_wgi": {"wgi_corruption.json": json.dumps([{"page": 1}, [
@@ -172,7 +183,7 @@ def test_oecd_tables(con):
     assert vals(con, "m_core_cpi_yoy", "USA") == [("2026-10", "M", 3.0)]
     assert vals(con, "m_core_cpi_yoy", "NZL") == [("2026-07", "Q", 2.9)]
     assert vals(con, "m_food_cpi_yoy", "USA") == [("2026-10", "M", 2.4)]
-    assert vals(con, "m_hicp_yoy", "FRA") == [("2026-10", "M", 1.1)]
+    assert vals(con, "m_hicp_yoy", "FRA", "oecd_econ") == [("2026-10", "M", 1.1)]
     assert vals(con, "m_energy_cpi_yoy", "FRA") == [("2026-10", "M", -4.2)]
     assert vals(con, "m_employed", "AUS") == [("2026-09", "M", 14800000.0), ("2026-10", "M", 14842500.0)]
     assert vals(con, "m_employment_change", "AUS") == [("2026-10", "M", 42500.0)]
@@ -216,3 +227,20 @@ def test_catalogue(con):
     got = dict(con.execute("SELECT indicator_id, frequency FROM indicators WHERE indicator_id IN "
                            "('m_core_cpi_yoy', 'credit_rating_sp', 'nz_petrol_price')").fetchall())
     assert got == {"m_core_cpi_yoy": "M", "credit_rating_sp": "D", "nz_petrol_price": "W"}
+
+
+def test_eurostat_hicp(con):
+    src = "eurostat_hicp"
+    assert vals(con, "m_hicp_yoy", "euro-area", src) == [("2026-10", "M", 3.5), ("2026-11", "M", 3.7)]
+    assert vals(con, "m_cpi_yoy", "euro-area", src) == [("2026-10", "M", 3.5), ("2026-11", "M", 3.7)]
+    assert vals(con, "m_cpi_yoy", "eu", src) == [("2026-11", "M", 3.9)]
+    assert vals(con, "m_cpi_yoy", "FRA", src) == [("2026-11", "M", 3.1)]
+    assert vals(con, "m_cpi_yoy", "GRC", src) == [("2026-11", "M", 2.9)]
+    assert vals(con, "m_cpi_mom", "FRA", src) == [("2026-11", "M", 0.2)]
+    assert vals(con, "m_cpi_yoy", "USA", src) == []  # Eurostat's experimental US index is left out
+    assert vals(con, "m_core_cpi_yoy", "euro-area", src) == [("2026-11", "M", 2.4)]
+    assert vals(con, "m_energy_cpi_yoy", "euro-area", src) == [("2026-11", "M", 7.6)]
+    assert vals(con, "m_food_cpi_yoy", "FRA", src) == [("2026-11", "M", 1.4)]
+    assert vals(con, "m_housing_cpi_yoy", "FRA", src) == [("2026-11", "M", 5.2)]
+    listed = {r[0] for r in con.execute("SELECT indicator_id FROM indicator_sources WHERE source_id = ?", [src]).fetchall()}
+    assert {"m_cpi_yoy", "m_hicp_yoy", "m_core_cpi_yoy"} <= listed

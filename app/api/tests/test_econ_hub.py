@@ -21,7 +21,7 @@ def test_country_page(q):  # noqa: F811
 def test_board(q):  # noqa: F811
     b = econ_hub.board(q, "cpi", "Every country", 12, today=TODAY)
     ids = {r["entity_id"] for r in b["rows"]}
-    assert ids == {"NZL", "USA", "FJI"}
+    assert ids == {"NZL", "USA", "FJI", "FRA"}
     assert b["freq"] == "M" and b["columns"][-1] == "2026-11"
     us = next(r for r in b["rows"] if r["entity_id"] == "USA")
     assert us["latest"]["value"] == 2.7 and us["change_year"] is not None

@@ -2657,6 +2657,21 @@
   standing: 5
   definition: established
 
+- id: eurostat_hicp
+  name: Eurostat harmonised consumer prices (HICP), monthly
+  short_name: Eurostat HICP
+  publisher: Eurostat
+  url: https://ec.europa.eu/eurostat/web/hicp
+  licence: CC BY 4.0
+  licence_url: https://ec.europa.eu/eurostat/about-us/policies/copyright
+  commercial_use: true
+  cadence: Monthly (flash at the month's end, full figures mid-month); checked weekly
+  attribution: "Eurostat, HICP - monthly data (index and rate of change), ECOICOP ver. 2 (prc_hicp_minr)."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
 - id: fred_us
   name: US jobs, housing, orders, profits, credit, saving, inflation expectations, Fed balance sheet and crypto prices (from FRED)
   short_name: FRED US economy
