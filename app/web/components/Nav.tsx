@@ -47,6 +47,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/sectors", label: "Sectors", col: "Money" },
     { href: "/storage", label: "Storage", col: "Money" },
     { href: "/crises", label: "Financial crises", col: "Money" },
+    { href: "/shocks", label: "Big shocks", hint: "Oil embargoes, crashes, wars and pandemics on long timelines with notes, and lined up side by side to compare", col: "Money" },
     { href: "/episodes", label: "Episodes", hint: "Big episodes from the Great Depression to the 2022 inflation: timeline, charts, who was hit, and does today look like it", col: "Money" },
     { href: "/religion", label: "Religion", col: "People and power" },
     { href: "/languages", label: "Languages", col: "People and power" },
