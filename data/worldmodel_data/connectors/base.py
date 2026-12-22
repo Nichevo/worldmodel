@@ -333,7 +333,7 @@ class Connector(ABC):
                 if self._cache:
                     self._cache.commit(store.paths.home / existing.raw_dir)
                 if existing.stage_version < self.stage_version:
-                    self.restage(store, existing)
+                    existing = self.restage(store, existing)
                 return existing, False
 
             vintage = store.vintage_name(self.source_id, release, fetched_at)
@@ -354,6 +354,7 @@ class Connector(ABC):
         )
         self._stage_vintage(store, manifest)
         log.info("%s: stored vintage %s (%s)", self.source_id, vintage, self._counts(manifest))
+        self._review(store, manifest)
         if self.keep_vintages:
             gone = store.prune(self.source_id, self.keep_vintages)
             if gone:
@@ -376,7 +377,20 @@ class Connector(ABC):
             raise ConnectorError(f"{self.source_id}: raw files for vintage {manifest.vintage} are gone ({raw_dir})")
         self._stage_vintage(store, manifest)
         log.info("%s: staged vintage %s again (%s)", self.source_id, manifest.vintage, self._counts(manifest))
+        if manifest.held:  # the loader was fixed since: see whether the download is all right now
+            manifest.held = None
+            manifest.write(store.vintage_dir(self.source_id, manifest.vintage) / "manifest.json")
+            self._review(store, manifest)
         return manifest
+
+    def _review(self, store: VintageStore, manifest: Manifest) -> None:
+        """Compare a new vintage with the last one (layout.py); it may be held back. Never fails a fetch."""
+        from worldmodel_data import layout
+
+        try:
+            layout.review(store, manifest, self)
+        except Exception as exc:  # noqa: BLE001 - a check on the side: the download itself is fine
+            log.warning("%s: could not compare its layout with the last download (%s)", self.source_id, exc)
 
     def _stage_vintage(self, store: VintageStore, manifest: Manifest) -> None:
         """Write the staged parquet files and manifest for a vintage whose raw files are stored."""
@@ -496,7 +510,7 @@ class Connector(ABC):
 
     def _carry_files(self, store: VintageStore, staging: Path) -> None:
         """Copy into `staging` the last vintage's files whose names it does not have."""
-        last = store.latest(self.source_id)
+        last = store.latest(self.source_id, held=True)  # a held-back copy too: its files must not be lost
         if not last:
             return
         have = {p.name.lower() for p in staging.iterdir()}

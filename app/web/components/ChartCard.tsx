@@ -25,6 +25,7 @@ import { NoteDialog, PinDialog, WatchFigureDialog } from "@/components/whatsnew/
 import { allNotes, noteSeries, notesFor, onNotesChange, type Note } from "@/lib/whatsnew";
 import { chartPredictions, forgetChartPredictions, type Prediction, predictionSeries } from "@/lib/predictions";
 import { px } from "@/lib/period";
+import { quietNote, useQuietNotes } from "@/lib/quiet";
 
 type Props = { indicator: Indicator; entities: Named[]; kind?: "line" | "bar"; start?: number; end?: number; height?: number;
   events?: EventRow[]; parties?: Term[]; forecast?: boolean; hideEmpty?: boolean };
@@ -38,6 +39,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   const ids = entities.map((e) => e.id).join(",");
   const [forecastOn, setForecastOn] = useState(forecast);
   const settings = useSettings();
+  const quietNotes = useQuietNotes(settings.quiet_check !== false);
   const forecasts = useForecasts(indicator.indicator_id, entities.map((e) => e.id), forecastOn && kind === "line");
   // Your number predictions on this indicator and these countries, as dots (Settings: Predictions on charts).
   const [preds, setPreds] = useState<Prediction[]>([]);
@@ -99,6 +101,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   const chart = useRef<ECharts | null>(null);
   const router = useRouter();
   const entityIds = entities.map((e) => e.id);
+  const quiet = rows?.length ? quietNote(quietNotes, indicator.indicator_id, entities, rows) : null;
   const sourceClick = useRef<((p: { componentType?: string; seriesId?: string; value?: unknown }) => void) | null>(null);
   const onReady = useCallback((c: ECharts) => {
     chart.current = c;
@@ -221,6 +224,7 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
           year: Math.max((years?.[1] ?? 0) + 1, new Date().getFullYear()),
           due: `${Math.max((years?.[1] ?? 0) + 1, new Date().getFullYear()) + 1}-06-30`,
           question: `${indicator.name}, ${entities[0]?.name ?? ""}, ${Math.max((years?.[1] ?? 0) + 1, new Date().getFullYear())}` }} />}
+      {quiet && <p className="caption quiet-note">{quiet}</p>}
       {rows && rows.length > 0 && (
         <p className="caption">
           Source: {vintages.join("; ")}.{hasProjection ? (kind === "bar" ? " Faded bars are projections." : " Dashed lines are projections.") : ""}

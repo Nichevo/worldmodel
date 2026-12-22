@@ -113,3 +113,47 @@ def test_todo_keys_for_the_menu_badge(client):
     key = got["keys"][0]
     client.put(f"/api/v1/todo/{key}", json={"action": "snooze", "days": 7})
     assert key not in client.get("/api/v1/todo/keys").json()["keys"]
+
+
+def test_source_changes_reach_status_todo_and_charts(client, tmp_path):
+    from worldmodel_contract import source_changes as sc
+
+    line = {"kind": "key", "source_id": "oecd_kei", "freq": "M", "last": "2026-04-01", "front": "2026-10-01",
+            "members": [{"indicator_id": "pop_total", "last": "2026-04-01", "entities": ["NZL"]}]}
+    part = {"kind": "part", "source_id": "world_bank_wdi", "freq": "A", "last": "2021-01-01", "front": "2025-01-01",
+            "members": [{"indicator_id": "tfr", "last": "2021-01-01", "entities": ["FRA", "ITA"], "places": 9}]}
+    sc.save_quiet([part], "b1", tmp_path)
+    assert not any(i.get("quiet_id") for i in client.get("/api/v1/todo").json()["items"])  # the first look is only a list
+    sc.save_quiet([line, part], "b2", tmp_path)
+    got = client.get("/api/v1/source-changes").json()
+    assert [q["kind"] for q in got["quiet"]] == ["key", "part"]
+    assert "New Zealand ends in April 2026" in got["quiet"][0]["text"]
+    assert "ends in 2021 for 2 of 9 places, such as France, Italy. The others go on to 2025." in got["quiet"][1]["text"]
+    (it,) = [i for i in client.get("/api/v1/todo").json()["items"] if i["kind"] == "quiet"]
+    assert it["button"] == "ended"
+    assert client.get("/api/v1/source-changes/notes").json()["pop_total"]["NZL"][0]["last"] == "April 2026"
+    assert client.put("/api/v1/source-changes/ended", json={"id": it["quiet_id"], "ended": True}).status_code == 200
+    assert not any(i["kind"] == "quiet" for i in client.get("/api/v1/todo").json()["items"])
+    assert client.put("/api/v1/source-changes/ended", json={"id": "x"}).status_code == 404
+    client.put("/api/v1/settings", json={"quiet_check": False})
+    assert client.get("/api/v1/source-changes").json()["quiet"] == [] and client.get("/api/v1/source-changes/notes").json() == {}
+
+
+def test_held_back_download_on_todo_and_let_through(client, tmp_path):
+    from worldmodel_contract import source_changes as sc
+
+    for v, at, held in (("a", "2026-01-01", None), ("b", "2026-02-01", {"why": ["x"]})):
+        d = tmp_path / "vintages" / "jodi" / v
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"source_id": "jodi", "vintage": v, "retrieved_at": at, "held": held}))
+    sc.record_change("jodi", {"vintage": "b", "against": "a", "at": "2026-02-01T00:00:00+00:00", "held": True,
+                              "why": ["x: 50 old values are now 1,000 times larger", "y"], "why_n": 2, "gone": [], "added": [],
+                              "units": [], "rebased": []}, tmp_path)
+    d = client.get("/api/v1/todo").json()
+    (it,) = [i for i in d["items"] if i["kind"] == "held"]
+    assert it["button"] == "let_through" and "1,000 times larger (and 1 more)" in it["why"]
+    assert client.post("/api/v1/source-changes/let-through/jodi").json()["vintage"] == "b"
+    assert json.loads((tmp_path / "vintages" / "jodi" / "b" / "manifest.json").read_text())["held"] is None
+    assert not any(i["kind"] == "held" for i in client.get("/api/v1/todo").json()["items"])
+    assert client.post("/api/v1/source-changes/let-through/jodi").status_code == 404
+    assert client.post("/api/v1/source-changes/let-through/nosuch").status_code == 404

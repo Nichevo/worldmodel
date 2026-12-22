@@ -324,6 +324,21 @@ def _todo_items() -> list[dict]:
             add(f"problem:{p['key']}", "check", p.get("title") or "A check failed",
                 (p.get("summary") or p.get("explain") or "")[:400], source_id=sid, order=2, times=p.get("in_a_row") or p.get("times"),
                 todo_text=p.get("todo"), button="accept_shrink" if p.get("shrink") and sid else None)
+    from worldmodel_api.routes import source_changes as changes
+    for c in changes.changed_lines():
+        sid = c["source_id"]
+        if c["held"] and sid not in off:
+            add(f"held:{sid}", "held", f"New {c['name']} download held back",
+                f"{c['why'][0]}{f' (and {c_more} more)' if (c_more := c['why_n'] - 1) > 0 else ''}. The app is still using the download before it.",
+                source_id=sid, button="let_through", order=1)
+    for q in changes.quiet_lines():
+        if not q["new"]:
+            continue  # quiet since the first look: a list to work through on Data status, not something to nag about
+        key = q["kind"] == "key"
+        if q["kind"] != "straggler":
+            add(f"quiet:{q['id']}", "quiet" if key else "warning", f"{q['name']} has gone quiet", q["text"], source_id=q["source_id"],
+                order=2 if key else 5, button="ended", quiet_id=q["id"],
+                todo_text="Its download still works. Either the publisher stopped, or the address or the reader needs a fix.")
     for k in relationships.keys():
         if not k["active"] or k["source"] in off:
             continue

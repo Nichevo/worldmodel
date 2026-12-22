@@ -1718,6 +1718,15 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
       <NumberField k="address_check_days" label="Check download addresses every" unit="days" value={s.address_check_days} min={0} max={90} step={1}
         note="A refresh asks whether the files of sources not due that day are still where they were (one small request each), so a moved file shows on Data status before its source is next fetched. 0: never."
         save={(v) => save({ address_check_days: v })} />
+      <Toggle k="quiet_check" label="Notice figures that go quiet"
+        hint="After each build the app looks for figures that stopped being updated although their download still works, for some countries or all (Data status > Every source > Gone quiet), and says so under their charts. Off: a source can stop without you being told."
+        on={s.quiet_check} set={(v) => save({ quiet_check: v })} />
+      <Toggle k="layout_check" label="Notice layout changes"
+        hint="Each new download's files, columns and units are compared with the last one's. Off: renamed columns and changed units are only caught if the reader fails or the build's own checks stop them."
+        on={s.layout_check} set={(v) => save({ layout_check: v })} />
+      {s.layout_check && <Toggle k="layout_hold" label="Hold back suspicious downloads"
+        hint="When old values all moved by the same factor, or a missing column emptied a figure, the app keeps the old data and asks you on To do. Off: such a download goes live, listed under Layout changed."
+        on={s.layout_hold} set={(v) => save({ layout_hold: v })} />}
       <h3>Backups</h3>
       <p className="small ink-2" style={{ marginTop: 0 }}>
         A backup holds what only you can replace: the files you saved by hand (var\manual), your settings, predictions, highlights and

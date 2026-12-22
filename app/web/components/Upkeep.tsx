@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/ai";
+import SourceChanges, { useSourceChanges } from "@/components/SourceChanges";
 import { api, type InboxState, type Job, type SourceHealth } from "@/lib/api";
 import { saveSettings, useSettings } from "@/lib/settings";
 
@@ -193,6 +194,11 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
   const [group, setGroup] = useState("");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const changes = useSourceChanges();
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("sources") !== "changes" || !changes.data) return;
+    setState(changes.data.changed.some((c) => c.held) ? "changed" : "quiet");
+  }, [!changes.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback(() => api.sourceHealth().then((d) => setRows(d.sources)).catch(() => setRows([])), []);
   useEffect(() => { load(); }, [load, s.sources_off]);
   const groups = useMemo(() => [...new Set((rows ?? []).map((r) => r.group))].sort(), [rows]);
@@ -219,19 +225,22 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
       </p>
       <div className="chips-row small">
         <span className="seg">
-          {[["problems", "Needs a look"], ["failing", "Failing"], ["worse", "Getting worse"], ["hand", "By hand"], ["unused", "No chart uses it"], ["off", "Off"], ["all", "All"]].map(([k, l]) => (
+          {[["problems", "Needs a look"], ["failing", "Failing"], ["worse", "Getting worse"], ["quiet", `Gone quiet${changes.quiet ? ` ${changes.quiet}` : ""}`], ["changed", `Layout changed${changes.changed ? ` ${changes.changed}` : ""}`], ["hand", "By hand"], ["unused", "No chart uses it"], ["off", "Off"], ["all", "All"]].map(([k, l]) => (
             <button key={k} className={state === k ? "on" : ""} onClick={() => setState(k)}>{l}</button>))}
         </span>
         <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Topic"><option value="">Every topic</option>
           {groups.map((g) => <option key={g} value={g}>{g}</option>)}</select>
         <input type="search" value={q} placeholder="Filter by name" onChange={(e) => setQ(e.target.value)} aria-label="Filter sources" />
-        {shown.length > 0 && <>
+        {shown.length > 0 && state !== "quiet" && state !== "changed" && <>
           <button className="link small" onClick={() => setOff(shown.filter((r) => !r.off).map((r) => r.source_id), true)}
             title="Switch off every source shown: they stop being fetched and leave the To do list">Switch these {shown.filter((r) => !r.off).length} off</button>
           {shown.some((r) => r.off) && <button className="link small" onClick={() => setOff(shown.filter((r) => r.off).map((r) => r.source_id), false)}>Switch them back on</button>}
         </>}
       </div>
-      {shown.length === 0 ? <p className="muted small">None here.</p> : (
+      {state === "quiet" || state === "changed" ? (
+        <SourceChanges which={state} changes={changes} busy={busy} refresh={(sid) => start("refresh", [sid])} q={q}
+          inGroup={(sid) => !group || rows.find((r) => r.source_id === sid)?.group === group} />
+      ) : shown.length === 0 ? <p className="muted small">None here.</p> : (
         <div className="table-scroll"><table className="summary-table health-table">
           <thead><tr><th>Source</th><th>State</th><th title="One square per try in the last 90 days: bright green brought something new, pale green unchanged, orange failed">Last 90 days</th><th>Last worked</th><th>Next</th><th>How</th><th>Rows</th><th>On disk</th><th>Used by</th><th /></tr></thead>
           <tbody>{shown.map((r) => (

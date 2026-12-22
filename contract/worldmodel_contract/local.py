@@ -604,6 +604,9 @@ SETTINGS: dict[str, object] = {
     "backup_nightly": True,          # the scheduled refresh also backs up the files that changed since the last backup
     "backup_full_days": 7,           # a full backup at least this often; backups in between hold only the files that changed
     "address_check_days": 7,         # a refresh checks that the download addresses still answer this often (0: never)
+    "quiet_check": True,             # after each build, look for figures that stopped being updated while the download still works
+    "layout_check": True,            # compare each new download's files, columns and units with the last one
+    "layout_hold": True,             # keep the old data when a new download's units moved or a missing column emptied a figure
     "backup_keys": False,            # put .env (keys and passwords, in plain text) in backups; off: only the key names
     "backup_big_mb": 200,            # files bigger than this (big downloads the site can give again) are left out; 0 keeps all
     # The public API (/api/public/v1) for scripts, the Python client, Excel and AI assistants (Settings > API access)
@@ -1149,6 +1152,20 @@ def pictures_room(root: Path | None = None) -> int:
 STAMP = re.compile(r"^\d{8}T\d{6}Z$")
 
 
+def _live_raw(root: Path, source_id: str) -> str | None:
+    """The raw folder of the newest vintage a build reads, when a held-back one is newer; else None."""
+    found = []
+    for m in (root / "vintages" / source_id).glob("*/manifest.json"):
+        try:
+            found.append(json.loads(m.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    good = [d for d in found if not d.get("held")]
+    if len(good) == len(found) or not good:
+        return None
+    return str(max(good, key=lambda d: d.get("retrieved_at") or "").get("raw_dir") or "").replace("\\", "/") or None
+
+
 def freeable_raw(root: Path | None = None, keep: int = 2) -> list[dict]:
     """Old raw downloads that can go: per source, all but the newest `keep` fetches,
     never one the download cache still points at. Vintages (the normalised data
@@ -1166,9 +1183,10 @@ def freeable_raw(root: Path | None = None, keep: int = 2) -> list[dict]:
             cached = set()
         fetches = sorted((d for d in source.glob("*/*") if d.is_dir() and STAMP.match(d.name)
                           and d.parent.name != "_incoming"), key=lambda d: d.name)
+        live = _live_raw(root, source.name)  # downloads held back (source_changes.py) may be newer than it
         for d in fetches[:-keep] if keep else fetches:
             rel = d.relative_to(root).as_posix()
-            if rel in cached:
+            if rel in cached or rel == live:
                 continue
             out.append({"source_id": source.name, "path": rel, "fetched": d.name, "bytes": _size(d)})
     return out
@@ -1353,7 +1371,7 @@ def latest_vintage(source_id: str, root: Path | None = None) -> str | None:
             d = json.loads(m.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if d.get("vintage") and (best is None or (d.get("retrieved_at") or "") > (best.get("retrieved_at") or "")):
+        if d.get("vintage") and not d.get("held") and (best is None or (d.get("retrieved_at") or "") > (best.get("retrieved_at") or "")):
             best = d
     return best["vintage"] if best else None
 

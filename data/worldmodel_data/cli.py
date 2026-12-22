@@ -58,6 +58,17 @@ def main(
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
+def _say_held(source_id: str, manifest, entry: dict | None = None) -> None:
+    """Say so when a download was held back (layout.py): the app goes on with the copy it had."""
+    if not manifest.held:
+        return
+    why = (manifest.held.get("why") or ["its layout changed"])[0]
+    if entry is not None:
+        entry["held"] = True
+        entry["note"] = f"held back: {why}"
+    typer.echo(f"{source_id}: HELD BACK, the old data stays in use ({why}). See To do in the app.")
+
+
 @app.command()
 def fetch(
     source: str = typer.Argument(..., help=f"One of: {', '.join(CONNECTORS)}"),
@@ -75,6 +86,7 @@ def fetch(
                                                  ((manifest.text_count, "texts"), (manifest.event_count, "events"),
                                                   (manifest.history_count, "history rows")) if n]
     typer.echo(f"{source}: {word} {manifest.vintage} ({', '.join(counts)})")
+    _say_held(source, manifest)
 
 
 @app.command()
@@ -102,6 +114,7 @@ def load(
         record = {"kind": "load", "started_at": now_utc().isoformat(), "status": "ok", "sources": []}
         manifest, is_new = CONNECTORS[source]().ingest(store, file)
         typer.echo(f"{source}: {'stored new vintage' if is_new else 'unchanged, already have'} {manifest.vintage}")
+        _say_held(source, manifest)
         record["sources"].append({"source_id": source, "status": "new" if is_new else "unchanged",
                                   "vintage": manifest.vintage, "note": "loaded by hand"})
         _log(p, record)
@@ -133,6 +146,7 @@ def load(
             continue
         loaded += 1
         typer.echo(f"{s_id}: {'stored new vintage' if is_new else 'unchanged'} {manifest.vintage}")
+        _say_held(s_id, manifest)
         record["sources"].append({"source_id": s_id, "status": "new" if is_new else "unchanged",
                                   "vintage": manifest.vintage, "note": "loaded by hand"})
     if record["sources"]:
@@ -234,6 +248,7 @@ def _build_and_log(allow_shrink: bool, record: dict, force: bool = True) -> None
     for line in storage:
         typer.echo(line)
     _quality_after(p, result.path, result.build_id, record)
+    _quiet_after(p, result.path, result.build_id)
     _scan_after(p, result.path, result.build_id)
     _discover_after(p, result.path, result.build_id)
 
@@ -265,6 +280,35 @@ def _quality_after(p, warehouse: Path, build_id: str, record: dict | None = None
             typer.echo(f"  A starred indicator fell from {c['from']} to {c['to']}: {c['indicator_id']}")
     except Exception as exc:  # noqa: BLE001 - grades are a nicety; never fail a refresh over them
         typer.echo(f"Indicator grades not worked out ({exc}); the app works them out when asked.")
+
+
+def _quiet_after(p, warehouse: Path, build_id: str) -> None:
+    """Look for figures that stopped being updated though their download works (contract source_changes.py),
+    unless switched off. Never fails the refresh."""
+    import duckdb
+
+    from worldmodel_contract import source_changes as sc
+
+    settings = local.load_settings(p.home)
+    if not settings.get("quiet_check", True):
+        return
+    try:
+        by_hand = {k for k, c in CONNECTORS.items() if c.manual or getattr(c, "frozen", False)}
+        off = {x for x in str(settings.get("sources_off") or "").split(",") if x}
+        con = duckdb.connect(str(warehouse), read_only=True)
+        try:
+            items = sc.compute(con, by_hand=by_hand, off=off)
+        finally:
+            con.close()
+        sc.save_quiet(items, build_id, p.home)
+        open_now = [i for i in sc.quiet(p.home)["items"] if i["kind"] != "straggler" and not i["ended"]]
+        fresh = [i for i in open_now if i["new"]]
+        if open_now:
+            typer.echo(f"Gone quiet: {len({i['source_id'] for i in open_now})} sources have figures that stopped being updated"
+                       + (f", new: {', '.join(sorted({i['source_id'] for i in fresh}))}" if fresh else "")
+                       + " (Data status > Every source > Gone quiet).")
+    except Exception as exc:  # noqa: BLE001 - a check on the side; never fail a refresh over it
+        typer.echo(f"Could not look for figures that went quiet ({exc}).")
 
 
 def _scan_after(p, warehouse: Path, build_id: str) -> None:
@@ -415,6 +459,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
                                  seconds=round(time.monotonic() - t0, 1), vintage_rows=manifest.row_count)
                     typer.echo(f"{source_id}: download failed; {'new vintage' if is_new else 'unchanged'} {manifest.vintage} "
                                f"from {folder}")
+                    _say_held(source_id, manifest, entry)
                     return
                 except Exception as exc2:
                     exc = RuntimeError(f"{exc}; the file in {folder} did not load either: {exc2}")
@@ -432,6 +477,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
                      seconds=round(time.monotonic() - t0, 1), download_bytes=conn.downloaded_bytes,
                      vintage_rows=manifest.row_count)
         typer.echo(f"{source_id}: {'new vintage' if is_new else 'unchanged'} {manifest.vintage}")
+        _say_held(source_id, manifest, entry)
 
     def _fetch_guarded(source_id: str, cls, entry: dict, folder: Path) -> None:
         try:
@@ -459,7 +505,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
                 progress.lane_end(source_id)
     for source_id, cls in todo:
         progress.start(source_id)
-        last = store.latest(source_id)
+        last = store.latest(source_id, held=True)  # held back or not, it was fetched then
         size = sum(f.get("bytes", 0) for f in last.files) if last else 0
         entry = {"source_id": source_id}
         record["sources"].append(entry)
@@ -537,6 +583,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
             entry.update(status="new" if is_new else "unchanged", vintage=manifest.vintage, note="from the manual downloads folder",
                          seconds=round(time.monotonic() - t0, 1), vintage_rows=manifest.row_count)
             typer.echo(f"{source_id}: {'new vintage' if is_new else 'unchanged'} {manifest.vintage} (manual downloads folder)")
+            _say_held(source_id, manifest, entry)
             continue
         wait = _not_due(cls, last) if not ((by_hand or source_id in forced) and not cls.manual) else None
         if wait:
@@ -886,12 +933,14 @@ def _catch_up(p, current: Path | None) -> None:
     not been done yet (a scan cut short by its time limit carries on)."""
     if current is None:
         return
-    from worldmodel_contract import discover, quality
+    from worldmodel_contract import discover, quality, source_changes
     from worldmodel_contract import relations as rel
 
     if quality.load(p.home, current.stem) is None:
         typer.echo("Grading every indicator (A to D; see Data status > Quality)...")
         _quality_after(p, current, current.stem)
+    if source_changes.quiet(p.home)["build_id"] != current.stem:
+        _quiet_after(p, current, current.stem)
     if rel.latest(p.home, current.stem) is None or not rel.was_checked(p.home, current.stem):
         _scan_after(p, current, current.stem)
     if discover.load_saved(p.home, current.stem, exact=True) is None:
@@ -901,7 +950,7 @@ def _catch_up(p, current: Path | None) -> None:
 def _restage_stale(store: VintageStore) -> list[str]:
     """Stage again, from the raw files, the vintages staged by an older version of their loader."""
     done = []
-    for m in store.manifests():
+    for m in store.manifests(held=True):
         cls = CONNECTORS.get(m.source_id)
         if not cls or m.stage_version >= cls.stage_version:
             continue
@@ -936,8 +985,9 @@ def status():
     """Show stored vintages and the live build."""
     p = paths()
     typer.echo(f"data folder: {p.home}")
-    for m in VintageStore(p).manifests():
-        typer.echo(f"  {m.source_id:10} {m.vintage:20} {m.row_count:>10,} rows  fetched {m.retrieved_at}")
+    for m in VintageStore(p).manifests(held=True):
+        typer.echo(f"  {m.source_id:10} {m.vintage:20} {m.row_count:>10,} rows  fetched {m.retrieved_at}"
+                   + ("  HELD BACK (see To do)" if m.held else ""))
     current = p.current_build()
     typer.echo(f"live build: {current or 'none'}")
     if current:

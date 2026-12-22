@@ -13,6 +13,7 @@ import { InboxCard, JobPanel, KeyInput, useJob } from "@/components/Upkeep";
 
 const KIND_TEXT: Record<TodoItem["kind"], string> = {
   inbox: "Choose a source", load: "Ready to load", download: "Save a file", failing: "Failing", check: "A check failed", warning: "Worth a look",
+  held: "Held back", quiet: "Gone quiet",
   key: "Add a key", form: "Fill in a form", wish: "Wanted as a source",
 };
 
@@ -105,7 +106,14 @@ function Item({ it, busy, start, mark, switchOff, reload }: {
           title="Opens the page and watches Downloads and the inbox; the file is filed and loaded when it lands">Get it</button>}
         {it.button === "load" && <button className="small" disabled={busy} onClick={() => start("load", [it.source_id!])}>Load it now</button>}
         {it.button === "refresh" && <button className="small" disabled={busy} onClick={() => start("refresh", [it.source_id!])}>Try again now</button>}
-        {(it.kind === "check" || it.kind === "warning") && <button className="link small" onClick={() => navigator.clipboard?.writeText(
+        {it.button === "let_through" && <button className="small" disabled={busy}
+          title="The change is right: use this download and rebuild. The next one is compared with it."
+          onClick={() => api.letThrough(it.source_id!).then(() => { toast("Let through; refreshing that source and rebuilding"); start("refresh", [it.source_id!]); })
+            .catch((e) => toast(String(e.message || e)))}>Use it anyway</button>}
+        {it.button === "ended" && it.quiet_id && <button className="small" title="The publisher stopped: do not raise it again"
+          onClick={() => api.quietEnded(it.quiet_id!, true).then(reload).catch((e) => toast(String(e.message || e)))}>It really ended</button>}
+        {(it.kind === "held" || it.quiet_id) && <Link href="/data?sources=changes#sources-health">See what changed</Link>}
+        {(it.kind === "check" || it.kind === "warning") && !it.quiet_id && <button className="link small" onClick={() => navigator.clipboard?.writeText(
           [`${KIND_TEXT[it.kind]}: ${it.title}`, it.source_id ? `Source: ${it.source_id}` : "", it.why,
             it.times && it.times > 1 ? `${it.times} refreshes in a row` : ""].filter(Boolean).join("\n")).then(() => toast("Copied"))}>Copy details</button>}
         {it.button === "accept_shrink" && <button className="small" disabled={busy}

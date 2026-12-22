@@ -772,6 +772,9 @@ export type Settings = {
   backup_keep: number;
   backup_keys: boolean;
   address_check_days: number;
+  quiet_check: boolean; // look for figures that stopped being updated after each build
+  layout_check: boolean; // compare each download with the last one
+  layout_hold: boolean; // keep the old data when a new download looks wrong
   backup_big_mb: number;
   views_fetch: boolean; // ViEWS conflict forecasts
   predictions_on_charts: boolean; // your predictions as dots on charts
@@ -1446,12 +1449,25 @@ export type NumbeoPrices = {
 
 // Looking after the sources: the To do list, the inbox, jobs started from the app, every source's health.
 export type TodoItem = {
-  key: string; kind: "inbox" | "load" | "download" | "failing" | "check" | "warning" | "key" | "form" | "wish"; title: string; why: string;
-  source_id: string | null; link: string | null; command: string | null; button: "assign" | "load" | "get" | "refresh" | "key" | "accept_shrink" | null;
+  key: string; kind: "inbox" | "load" | "download" | "failing" | "check" | "warning" | "key" | "form" | "wish" | "held" | "quiet"; title: string; why: string;
+  source_id: string | null; link: string | null; command: string | null; button: "assign" | "load" | "get" | "refresh" | "key" | "accept_shrink" | "let_through" | "ended" | null;
   what: string | null; folder: string | null; uses: number; uses_names: string[]; order: number;
-  name?: string; candidates?: string[]; env?: string[]; times?: number; todo_text?: string; wish_id?: string;
+  name?: string; candidates?: string[]; env?: string[]; times?: number; todo_text?: string; wish_id?: string; quiet_id?: string;
   mark?: { done?: string; snooze_until?: string; at?: string };
 };
+// Sources that change without failing: figures gone quiet, and downloads whose columns or units changed.
+export type QuietLine = {
+  id: string; kind: "part" | "whole" | "key" | "straggler"; source_id: string; name: string; last: string; text: string;
+  ended: boolean; new: boolean; since: string | null; addresses: string[];
+  members: { indicator_id: string; name: string; last: string; places: number | null; stopped: number; usual_days: number | null;
+    entities: { id: string; name: string }[] }[];
+};
+export type ChangedDownload = {
+  source_id: string; name: string; vintage: string; against: string; at: string; held: boolean; why: string[]; why_n: number;
+  gone: string[]; added: string[]; units: string[]; rebased: string[]; addresses: string[];
+};
+export type SourceChanges = { at: string | null; quiet: QuietLine[]; changed: ChangedDownload[] };
+export type QuietNotes = Record<string, Record<string, { source_id: string; last: string; ended: boolean; others: number }[]>>;
 // Find data (Dateno's index of open datasets).
 export type FoundFile = { n: number; name: string; format: string | null; url: string; size: number | null };
 export type FoundDataset = {
@@ -2614,6 +2630,11 @@ export const api = {
   guide: () => get<{ labels: Record<GuideHow, string>; sources: GuideRow[] }>("/guide"),
   guideSource: (id: string) => get<GuideSource>(`/guide/${encodeURIComponent(id)}`),
   sourceHealth: () => get<{ sources: SourceHealth[]; off: string[] }>("/source-health"),
+  sourceChanges: () => get<SourceChanges>("/source-changes"),
+  quietNotes: () => get<QuietNotes>("/source-changes/notes"),
+  quietEnded: (id: string, ended: boolean) => send<{ id: string; ended: boolean }>("PUT", "/source-changes/ended", { id, ended }),
+  letThrough: (sid: string) => send<{ source_id: string; vintage: string }>("POST", `/source-changes/let-through/${encodeURIComponent(sid)}`),
+  changeSeen: (sid: string) => send<{ source_id: string }>("POST", `/source-changes/seen/${encodeURIComponent(sid)}`),
   lastNight: () => get<{ run: LastNight | null }>("/refresh/last-night"),
   problemReport: (what?: string) => send<{ text: string }>("POST", "/problem-report", { what: what ?? "" }),
   speed: (days = 7) => get<SpeedSummary>("/speed", { days }),
