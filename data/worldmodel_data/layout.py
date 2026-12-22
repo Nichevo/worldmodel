@@ -45,6 +45,7 @@ FACTOR = 1.5                 # old values moved by more than this ...
 SAME = 0.02                  # ... all by one factor, within this
 SAME_SHARE = 0.8             # ... in this share of the rows
 UNIT_COLUMN = re.compile(r"unit|multiplier|magnitude|scale", re.IGNORECASE)
+OWN_FILES = {"http_cache.json", "progress.json", "fetched.json"}  # written by the app, not the source
 TEXT = {".csv", ".tsv", ".txt", ".tab"}
 
 
@@ -130,8 +131,10 @@ def _json_keys(v, at: str = "", deep: int = 0, out: set | None = None) -> set:
             out.add(name)
             _json_keys(x, name, deep + 1, out)
     elif isinstance(v, list):
-        for x in v[:30]:
-            _json_keys(x, at, deep + 1, out)
+        # Only what at least half of the records carry: an optional field (a map feature's tags) comes and goes.
+        seen = [_json_keys(x, at, deep + 1) for x in v[:30] if isinstance(x, (dict, list))]
+        n = Counter(k for s in seen for k in s)
+        out.update(k for k, c in n.items() if c * 2 >= len(seen))
     return out
 
 
@@ -167,7 +170,7 @@ def shape(raw_dir: Path) -> dict:
     # Newest name first, so of many files of one kind (a year each) the same end is read every time.
     for f in sorted((p for p in Path(raw_dir).iterdir() if p.is_file()), key=lambda p: p.name, reverse=True):
         ext = f.suffix.lower()
-        if f.name == "http_cache.json":
+        if f.name in OWN_FILES:
             continue
         if ext == ".zip":
             try:

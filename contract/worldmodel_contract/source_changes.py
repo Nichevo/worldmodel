@@ -36,6 +36,7 @@ MIN_PLACES = 8                                # a group this big ending together
 BEHIND = 3                                    # periods behind the others before a group counts as stopped
 SHARE = {"M": 0.10, "Q": 0.10, "A": 0.20}     # ... and at least this share of the figure's places
 STEADY = {"M": 24, "Q": 12, "A": 8}           # periods a place must have reported, nearly without gaps
+RECENT = {"M": 60, "Q": 20, "A": 12}          # stopped longer ago than this: history (euro countries' own interest rates), not news
 STRAGGLER = {"M": 6, "Q": 3}                  # periods behind for one country alone (yearly ones: too many to be news)
 KEY_BEHIND = {"M": 4, "Q": 3}
 LATE = {"M": 120, "Q": 270, "D": 45}          # days a whole figure may be old until its usual delay is known
@@ -101,7 +102,7 @@ def _part(con, freq: str) -> list[tuple]:
               WHERE n >= {STEADY[freq]} AND n >= 0.8 * (date_diff('{unit}', first, last) + 1) GROUP BY ALL)
         SELECT g.source_id, g.indicator_id, g.last, fr.front, fr.places, g.ents
         FROM g JOIN fr USING (source_id, indicator_id)
-        WHERE date_diff('{unit}', g.last, fr.front) >= {BEHIND} AND g.n >= {MIN_PLACES} AND g.n >= {SHARE[freq]} * fr.places
+        WHERE date_diff('{unit}', g.last, fr.front) BETWEEN {BEHIND} AND {RECENT[freq]} AND g.n >= {MIN_PLACES} AND g.n >= {SHARE[freq]} * fr.places
         ORDER BY 1, 2, 3""").fetchall()
 
 
@@ -158,7 +159,7 @@ def compute(con, today: date | None = None, by_hand: set[str] | frozenset[str] =
         for source, ind, ent, last, front, behind in _alone(con, freq):
             if (source, ind, freq, ent) in in_part:
                 continue
-            if ent in KEY and behind >= KEY_BEHIND[freq]:
+            if ent in KEY and KEY_BEHIND[freq] <= behind <= RECENT[freq]:
                 add("key", source, freq, last, ind, entities=[ent], front=front)
             elif behind >= STRAGGLER[freq]:
                 add("straggler", source, freq, last, ind, entities=[ent], front=front)

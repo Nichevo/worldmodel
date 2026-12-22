@@ -48,6 +48,11 @@ def test_ragged_ends_are_not_a_group_but_are_listed(con):
     assert it["kind"] == "straggler" and [m["entities"] for m in it["members"]] == [["C00"], ["C01"]]
 
 
+def test_a_group_that_stopped_long_ago_is_history(con):
+    fill(con, "bis", "rate", {e: date(1998, 12, 1) if i < 9 else date(2026, 11, 1) for i, e in enumerate(PLACES)}, first=date(1990, 1, 1))
+    assert {i["kind"] for i in sc.compute(con, TODAY)} == {"straggler"}
+
+
 def test_a_key_country_alone(con):
     fill(con, "s", "permits", {**{e: date(2026, 11, 1) for e in PLACES}, "NZL": date(2026, 6, 1)})
     (it,) = sc.compute(con, TODAY)

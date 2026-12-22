@@ -224,3 +224,12 @@ def test_next_years_file_is_the_same_file():
     a = {"files": {layout._name("d_2024.csv"): {"columns": [layout._name("v 2024")]}}}
     b = {"files": {layout._name("d_2025.csv"): {"columns": [layout._name("v 2025")]}}}
     assert layout.compare(a, b) == {"gone": [], "added": [], "units": []}
+
+
+def test_optional_json_fields_and_the_apps_own_files_are_not_columns(tmp_path):
+    (tmp_path / "progress.json").write_text('{"server": 1}', encoding="utf-8")
+    rows = [{"id": i, **({"frequency": 50} if i == 3 else {})} for i in range(20)]
+    (tmp_path / "sites.json").write_text(json.dumps({"elements": rows}), encoding="utf-8")
+    got = layout.shape(tmp_path)["files"]
+    assert list(got) == ["sites.json"]
+    assert sorted(got["sites.json"]["columns"]) == ["elements", "elements.id"]
