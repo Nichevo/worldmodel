@@ -1,0 +1,426 @@
+# Big shocks on timelines: for each area (a price, a market, a measure of the economy), the shocks
+# typed in with a short note, drawn as bands on the long timeline and lined up side by side in
+# "Compare the shocks" (every shock starts at the same point, so their paths can be compared).
+#
+# Areas
+#   id, name           key and short name for menus
+#   group              where the area shows: commodities (Sectors > Commodity prices),
+#                      economy (Economy > Shocks), currencies (Currencies), trade (Transport > Port pressure)
+#   title              the chart's title
+#   measure            index  - each shock's start = 100 (prices, levels)
+#                      points - change in points from the start (rates and shares of something, in %)
+#   money              usd  - a price in US dollars: shown after US inflation by default, switch to money of the time
+#                      own  - a level in the country's own money: after its own inflation by default
+#                      none - already after inflation, or not money
+#   chain: pct         the series is growth on the period before (%): chained into a level (start = 100)
+#   invert: true       the series is local money per US dollar: shown as US dollars per unit (a rise = stronger)
+#   choices            the series that can be shown: label, indicator, entity (default 'world'), unit
+#   entities           for country series: the countries offered, the first is the default
+#   window             months before and after each shock's start that are compared (default 6, 18)
+#   shocks             start (YYYY-MM), title, note (one line), url (read more), episode (a Big episode
+#                      page in episodes.yaml, opened by a click), only (the countries it applies to;
+#                      left out = all)
+
+groups:
+  commodities: Commodity prices
+  economy: Economy
+  currencies: Currencies
+  trade: Supply chains
+
+areas:
+  # ------------------------------------------------------------------ commodity prices
+  - id: oil
+    name: Oil price
+    group: commodities
+    title: Oil prices and their shocks
+    measure: index
+    money: usd
+    choices:
+      - {label: "Crude oil, average", indicator: price_crude_oil, unit: "$ a barrel"}
+      - {label: "Crude oil, Brent", indicator: price_crude_brent, unit: "$ a barrel"}
+      - {label: "Energy price index (World Bank)", indicator: pindex_energy, unit: "index"}
+    shocks:
+      - {start: 1973-10, title: Arab oil embargo, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1973_oil_crisis",
+         note: "Arab producers cut supply to countries backing Israel in the Yom Kippur War; prices quadruple within months."}
+      - {start: 1979-01, title: Iranian Revolution, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1979_oil_crisis",
+         note: "The Shah leaves Iran; strikes and the revolution cut Iranian output. Panic buying drives prices up for more than a year."}
+      - {start: 1985-12, title: Saudi Arabia opens the taps, url: "https://en.wikipedia.org/wiki/1980s_oil_glut",
+         note: "Saudi Arabia stops holding back output to win back market share; prices halve by mid-1986."}
+      - {start: 1990-08, title: Iraq invades Kuwait, url: "https://en.wikipedia.org/wiki/1990_oil_price_shock",
+         note: "Kuwaiti and Iraqi oil is lost to the market; prices double, then fall back when the Gulf War starts."}
+      - {start: 1997-07, title: Asian financial crisis, episode: asian-crisis, url: "https://en.wikipedia.org/wiki/1997_Asian_financial_crisis",
+         note: "Demand from East Asia falls just as OPEC raises output; oil falls to about $11 by December 1998."}
+      - {start: 2001-09, title: September 11 attacks, url: "https://en.wikipedia.org/wiki/Economic_effects_of_the_September_11_attacks",
+         note: "Air travel and spending fall in a recession that was already under way."}
+      - {start: 2008-07, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/2000s_energy_crisis",
+         note: "Prices peak at the top of the commodity boom, then collapse as the banking crisis sends the world into recession."}
+      - {start: 2014-06, title: Shale boom, OPEC holds output, url: "https://en.wikipedia.org/wiki/2010s_oil_glut",
+         note: "US shale output surges and in November OPEC decides not to cut; prices fall by more than half."}
+      - {start: 2020-03, title: Covid-19 and price war, episode: covid, url: "https://en.wikipedia.org/wiki/2020_Russia%E2%80%93Saudi_Arabia_oil_price_war",
+         note: "Lockdowns cut demand while Saudi Arabia and Russia fight over market share; US prices briefly go below zero in April."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2022_Russia%E2%80%93European_Union_gas_dispute",
+         note: "Sanctions and fear of lost Russian supply push prices to their highest since 2008."}
+      - {start: 2026-03, title: "Iran war, Strait of Hormuz", url: "https://en.wikipedia.org/wiki/Strait_of_Hormuz",
+         note: "US and Israeli strikes on Iran and attacks on shipping choke the strait; Brent nears $100."}
+
+  - id: gas
+    name: Gas price
+    group: commodities
+    title: Natural gas prices and their shocks
+    measure: index
+    money: usd
+    choices:
+      - {label: "Natural gas, Europe", indicator: price_natural_gas_eu, unit: "$ a million Btu"}
+      - {label: "Natural gas, US", indicator: price_natural_gas_us, unit: "$ a million Btu"}
+      - {label: "Liquefied natural gas, Japan", indicator: price_lng_japan, unit: "$ a million Btu"}
+    shocks:
+      - {start: 2005-08, title: Hurricane Katrina, url: "https://en.wikipedia.org/wiki/Economic_effects_of_Hurricane_Katrina",
+         note: "Hurricanes Katrina and Rita shut gas wells and plants in the Gulf of Mexico; US prices hit a record."}
+      - {start: 2009-01, title: Russia cuts gas through Ukraine, url: "https://en.wikipedia.org/wiki/2009_Russia%E2%80%93Ukraine_gas_dispute",
+         note: "A price dispute stops Russian gas flowing through Ukraine for two weeks in midwinter."}
+      - {start: 2011-03, title: Fukushima disaster, url: "https://en.wikipedia.org/wiki/Fukushima_nuclear_accident",
+         note: "Japan shuts its nuclear plants and buys far more liquefied gas."}
+      - {start: 2020-03, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Lockdowns cut demand; gas in Europe falls to its lowest price in decades."}
+      - {start: 2021-08, title: Europe's gas squeeze, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_global_energy_crisis",
+         note: "Low storage, less Russian gas and demand from Asia as economies reopen push European prices to records."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2022_Russia%E2%80%93European_Union_gas_dispute",
+         note: "Russia cuts gas to Europe; prices peak in August 2022 at about ten times their usual level."}
+      - {start: 2022-09, title: Nord Stream pipelines blown up, url: "https://en.wikipedia.org/wiki/2022_Nord_Stream_pipeline_sabotage",
+         note: "Explosions wreck the main pipelines from Russia to Germany."}
+      - {start: 2026-03, title: "Iran war, Strait of Hormuz", url: "https://en.wikipedia.org/wiki/Strait_of_Hormuz",
+         note: "Qatar's liquefied gas ships through the strait; attacks on shipping cut what can get out."}
+
+  - id: food
+    name: Food prices
+    group: commodities
+    title: World food prices and their shocks
+    measure: index
+    money: usd
+    choices:
+      - {label: "Food price index (World Bank, since 1960)", indicator: pindex_food, unit: "index"}
+      - {label: "Food price index (FAO, since 1990)", indicator: ffpi_food, unit: "index"}
+      - {label: "Dairy price index (FAO)", indicator: ffpi_dairy, unit: "index"}
+      - {label: "Cereals price index (FAO)", indicator: ffpi_cereals, unit: "index"}
+      - {label: "Wheat, US hard red winter", indicator: price_wheat, unit: "$ a tonne"}
+    shocks:
+      - {start: 1972-07, title: Soviet grain purchases, url: "https://en.wikipedia.org/wiki/Great_Grain_Robbery",
+         note: "After a poor harvest the Soviet Union quietly buys a quarter of the US wheat crop; grain prices treble by 1974."}
+      - {start: 1973-10, title: Oil embargo, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1973_oil_crisis",
+         note: "Fuel and fertiliser costs jump on top of the grain shortage."}
+      - {start: 2007-06, title: World food price crisis, url: "https://en.wikipedia.org/wiki/2007%E2%80%932008_world_food_price_crisis",
+         note: "Droughts, biofuel demand, dear oil and export bans drive rice, wheat and maize to records; riots in more than 30 countries."}
+      - {start: 2010-08, title: Russia bans wheat exports, url: "https://en.wikipedia.org/wiki/2010_Russian_wildfires",
+         note: "A drought and wildfires wreck Russia's harvest and it stops wheat exports; prices climb into 2011."}
+      - {start: 2020-03, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Restaurants close and demand drops, then prices rise through 2021 as economies reopen."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2022_food_crises",
+         note: "Black Sea grain and sunflower oil exports stop; the FAO index reaches its highest on record in March 2022."}
+
+  - id: fertiliser
+    name: Fertiliser prices
+    group: commodities
+    title: Fertiliser prices and their shocks
+    measure: index
+    money: usd
+    choices:
+      - {label: "Fertiliser price index (World Bank)", indicator: pindex_fertilizers, unit: "index"}
+      - {label: "Urea", indicator: price_urea, unit: "$ a tonne"}
+      - {label: "Potassium chloride (potash)", indicator: price_potash, unit: "$ a tonne"}
+    shocks:
+      - {start: 1973-10, title: Oil embargo, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1973_oil_crisis",
+         note: "Dearer gas and oil, the inputs to nitrogen fertiliser, and the grain boom push prices up several times over."}
+      - {start: 2007-06, title: Commodity boom, url: "https://en.wikipedia.org/wiki/2007%E2%80%932008_world_food_price_crisis",
+         note: "Record crop prices bring record fertiliser demand; potash and phosphate prices treble within a year."}
+      - {start: 2008-09, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/2008_financial_crisis",
+         note: "Credit dries up and crop prices fall; fertiliser prices collapse."}
+      - {start: 2021-08, title: Gas squeeze and Chinese export curbs, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_global_energy_crisis",
+         note: "Record European gas prices shut ammonia plants and China stops most fertiliser exports in October."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2022_food_crises",
+         note: "Russia and Belarus, among the biggest sellers of potash and nitrogen, face sanctions and shipping troubles."}
+      - {start: 2026-03, title: "Iran war, Strait of Hormuz", url: "https://en.wikipedia.org/wiki/Strait_of_Hormuz",
+         note: "Gulf producers ship much of the world's traded urea and ammonia through the strait."}
+
+  - id: metals
+    name: Metal prices
+    group: commodities
+    title: Metal prices and their shocks
+    measure: index
+    money: usd
+    choices:
+      - {label: "Copper", indicator: price_copper, unit: "$ a tonne"}
+      - {label: "Iron ore", indicator: price_iron_ore, unit: "$ a tonne"}
+      - {label: "Aluminium", indicator: price_aluminium, unit: "$ a tonne"}
+      - {label: "Metals and minerals index (World Bank)", indicator: pindex_metals, unit: "index"}
+    shocks:
+      - {start: 1997-07, title: Asian financial crisis, episode: asian-crisis, url: "https://en.wikipedia.org/wiki/1997_Asian_financial_crisis",
+         note: "East Asian building and factory demand falls away."}
+      - {start: 2001-12, title: China joins the WTO, url: "https://en.wikipedia.org/wiki/China_and_the_World_Trade_Organization",
+         note: "The start of China's export and building boom, which would take half the world's copper and iron ore."}
+      - {start: 2008-09, title: Lehman Brothers collapses, episode: gfc, url: "https://en.wikipedia.org/wiki/Bankruptcy_of_Lehman_Brothers",
+         note: "Copper loses more than half its price in four months."}
+      - {start: 2015-08, title: China devalues the yuan, url: "https://en.wikipedia.org/wiki/2015%E2%80%932016_Chinese_stock_market_turbulence",
+         note: "A surprise devaluation and a share market slump feed fears about China's slowdown."}
+      - {start: 2020-03, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Prices fall at first, then China's rebound and building spending send copper to a record by 2021."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_Russian_invasion_of_Ukraine",
+         note: "Russia is a large seller of aluminium and nickel; prices jump, nickel trading is halted in London in March."}
+
+  - id: gold
+    name: Gold price
+    group: commodities
+    title: The gold price and its shocks
+    measure: index
+    money: usd
+    choices:
+      - {label: "Gold", indicator: price_gold, unit: "$ a troy ounce"}
+      - {label: "Silver", indicator: price_silver, unit: "$ a troy ounce"}
+    shocks:
+      - {start: 1971-08, title: Nixon ends the gold link, url: "https://en.wikipedia.org/wiki/Nixon_shock",
+         note: "The US stops swapping dollars for gold; the price is free to float."}
+      - {start: 1979-01, title: Iranian Revolution and inflation, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1979_oil_crisis",
+         note: "Double-digit inflation and the Soviet invasion of Afghanistan send gold to $850 in January 1980."}
+      - {start: 2008-09, title: Lehman Brothers collapses, episode: gfc, url: "https://en.wikipedia.org/wiki/Bankruptcy_of_Lehman_Brothers",
+         note: "A brief fall, then money printing and fear drive a ten-year high."}
+      - {start: 2011-08, title: Euro debt crisis and US downgrade, episode: euro-debt, url: "https://en.wikipedia.org/wiki/European_debt_crisis",
+         note: "Gold peaks above $1,900 in September 2011, then falls for two years."}
+      - {start: 2020-03, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Rates cut to zero and huge government spending push gold to a record in August 2020."}
+      - {start: 2022-02, title: Russia invades Ukraine, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_Russian_invasion_of_Ukraine",
+         note: "Russia's frozen reserves lead central banks to buy gold in record amounts."}
+
+  # ------------------------------------------------------------------ economy
+  - id: shares
+    name: Share markets
+    group: economy
+    title: Share markets and their shocks
+    measure: index
+    money: own
+    choices:
+      - {label: "Share prices (main index)", indicator: m_share_prices, unit: "index"}
+    entities: [NZL, AUS, GBR, USA, JPN, DEU, CAN]
+    shocks:
+      - {start: 1973-01, title: 1973-74 crash, url: "https://en.wikipedia.org/wiki/1973%E2%80%931974_stock_market_crash",
+         note: "The end of the gold link, the oil embargo and rising inflation; London shares fall by about three quarters."}
+      - {start: 1987-10, title: Black Monday, episode: crash-1987, url: "https://en.wikipedia.org/wiki/Black_Monday_(1987)",
+         note: "Shares fall more than 20% in a day; New Zealand's market loses about 60% and takes many years to recover."}
+      - {start: 1990-01, title: Japan's bubble bursts, episode: japan-lost-decade, only: [JPN], url: "https://en.wikipedia.org/wiki/Japanese_asset_price_bubble",
+         note: "The Nikkei falls by almost half in 1990 and does not regain its 1989 peak until 2024."}
+      - {start: 1997-07, title: Asian financial crisis, episode: asian-crisis, url: "https://en.wikipedia.org/wiki/1997_Asian_financial_crisis",
+         note: "The Thai baht breaks its peg and the panic spreads across East Asia."}
+      - {start: 2000-03, title: Dot-com bust, episode: dotcom, url: "https://en.wikipedia.org/wiki/Dot-com_bubble",
+         note: "Technology shares peak on 10 March 2000; the Nasdaq loses almost four fifths by late 2002."}
+      - {start: 2001-09, title: September 11 attacks, url: "https://en.wikipedia.org/wiki/Economic_effects_of_the_September_11_attacks",
+         note: "US markets close for four days; the Dow falls 14% in the week they reopen."}
+      - {start: 2008-09, title: Lehman Brothers collapses, episode: gfc, url: "https://en.wikipedia.org/wiki/Bankruptcy_of_Lehman_Brothers",
+         note: "The banking crisis goes global; shares bottom out in March 2009."}
+      - {start: 2011-08, title: Euro debt crisis and US downgrade, episode: euro-debt, url: "https://en.wikipedia.org/wiki/August_2011_stock_markets_fall",
+         note: "Standard & Poor's cuts the US credit rating and fears over Italy and Spain grow."}
+      - {start: 2020-02, title: Covid crash, episode: covid, url: "https://en.wikipedia.org/wiki/2020_stock_market_crash",
+         note: "The fastest fall of a third on record, then a rebound to new highs within months."}
+      - {start: 2022-01, title: Rates start to rise, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2022_stock_market_decline",
+         note: "Central banks raise rates to fight inflation; shares fall through most of 2022."}
+      - {start: 2025-04, title: US "Liberation Day" tariffs, url: "https://en.wikipedia.org/wiki/Liberation_Day_tariffs",
+         note: "The US announces tariffs on almost every country on 2 April; markets fall sharply, then recover when most are paused."}
+
+  - id: inflation
+    name: Inflation
+    group: economy
+    title: Inflation and its shocks
+    measure: points
+    money: none
+    choices:
+      - {label: "Consumer prices on a year ago", indicator: m_cpi_yoy, unit: "%"}
+    entities: [NZL, AUS, GBR, USA, JPN, DEU, CAN]
+    shocks:
+      - {start: 1973-10, title: Arab oil embargo, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1973_oil_crisis",
+         note: "Oil prices quadruple; inflation passes 10% in most rich countries and 20% in Britain."}
+      - {start: 1979-01, title: Iranian Revolution, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1979_oil_crisis",
+         note: "A second oil shock; it takes the Volcker squeeze to bring inflation down."}
+      - {start: 1986-10, title: GST introduced, only: [NZL], url: "https://en.wikipedia.org/wiki/Goods_and_Services_Tax_(New_Zealand)",
+         note: "A 10% goods and services tax starts on 1 October 1986 as part of New Zealand's reforms."}
+      - {start: 1990-08, title: Iraq invades Kuwait, url: "https://en.wikipedia.org/wiki/1990_oil_price_shock",
+         note: "Oil prices double for a few months."}
+      - {start: 2000-07, title: GST introduced, only: [AUS], url: "https://en.wikipedia.org/wiki/Goods_and_Services_Tax_(Australia)",
+         note: "A 10% goods and services tax starts on 1 July 2000, replacing older sales taxes."}
+      - {start: 2008-07, title: Oil and food peak, episode: gfc, url: "https://en.wikipedia.org/wiki/2000s_energy_crisis",
+         note: "Oil and food prices peak just before the financial crisis; inflation then drops fast."}
+      - {start: 2010-10, title: GST rises to 15%, only: [NZL], url: "https://en.wikipedia.org/wiki/Goods_and_Services_Tax_(New_Zealand)",
+         note: "GST rises from 12.5% to 15% on 1 October 2010, with income tax cuts."}
+      - {start: 2021-03, title: Reopening after Covid, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "Spending rebounds while supply chains are still jammed."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "Gas, oil and grain prices jump; inflation peaks at 7.3% in New Zealand, 9.1% in the US and 11.1% in Britain."}
+      - {start: 2026-03, title: "Iran war, Strait of Hormuz", url: "https://en.wikipedia.org/wiki/Strait_of_Hormuz",
+         note: "Oil and gas prices jump again as the strait is choked."}
+
+  - id: rates
+    name: Interest rates
+    group: economy
+    title: Central bank rates and their shocks
+    measure: points
+    money: none
+    choices:
+      - {label: "Central bank policy rate", indicator: bis_policy_rate_m, unit: "%"}
+    entities: [NZL, AUS, GBR, USA, JPN, CAN]
+    window: [6, 24]
+    shocks:
+      - {start: 1979-10, title: Volcker shock, episode: volcker, only: [USA], url: "https://en.wikipedia.org/wiki/Volcker_shock",
+         note: "On 6 October 1979 the Federal Reserve switches to targeting the money supply; rates reach 20% in 1981."}
+      - {start: 1992-09, title: Black Wednesday, only: [GBR], url: "https://en.wikipedia.org/wiki/Black_Wednesday",
+         note: "The Bank of England raises rates to 15% in a day trying to keep the pound in the ERM, then gives up."}
+      - {start: 1994-02, title: The 1994 bond rout, only: [USA, NZL, AUS, GBR, CAN], url: "https://en.wikipedia.org/wiki/1994_bond_market_crisis",
+         note: "A surprise Federal Reserve rise starts a year of increases around the world."}
+      - {start: 2001-01, title: Dot-com bust cuts, episode: dotcom, url: "https://en.wikipedia.org/wiki/Early_2000s_recession",
+         note: "The Federal Reserve starts cutting in January; after 11 September cuts come everywhere."}
+      - {start: 2008-09, title: Lehman Brothers collapses, episode: gfc, url: "https://en.wikipedia.org/wiki/2008_financial_crisis",
+         note: "Central banks cut together on 8 October 2008 and keep cutting to record lows."}
+      - {start: 2020-03, title: Covid-19 cuts, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Emergency cuts to near zero and money printing within days."}
+      - {start: 2021-10, title: First rise after Covid, only: [NZL], episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "The Reserve Bank of New Zealand raises its cash rate on 6 October 2021, one of the first big central banks to do so."}
+      - {start: 2021-12, title: First rise after Covid, only: [GBR], episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "The Bank of England raises rates on 16 December 2021."}
+      - {start: 2022-03, title: First rise after Covid, only: [USA, CAN], episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "The Federal Reserve and the Bank of Canada start raising rates in March 2022."}
+      - {start: 2022-05, title: First rise after Covid, only: [AUS], episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "The Reserve Bank of Australia raises its cash rate on 3 May 2022."}
+
+  - id: unemployment
+    name: Unemployment
+    group: economy
+    title: Unemployment and its shocks
+    measure: points
+    money: none
+    choices:
+      - {label: "Unemployment rate", indicator: m_unemployment, unit: "%"}
+    entities: [NZL, AUS, GBR, USA, JPN, DEU, CAN]
+    window: [6, 36]
+    shocks:
+      - {start: 1973-11, title: Oil shock recession, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1973%E2%80%931975_recession",
+         note: "Oil prices quadruple and economies shrink into 1975."}
+      - {start: 1980-01, title: Volcker squeeze, episode: volcker, url: "https://en.wikipedia.org/wiki/Early_1980s_recession",
+         note: "High interest rates to break inflation; two recessions follow and US unemployment reaches 10.8%."}
+      - {start: 1987-10, title: Black Monday and reforms, only: [NZL], episode: crash-1987, url: "https://en.wikipedia.org/wiki/Black_Monday_(1987)",
+         note: "The share crash, high interest rates and the end of subsidies; New Zealand's unemployment climbs above 10% by 1991."}
+      - {start: 1990-07, title: Early 1990s recession, url: "https://en.wikipedia.org/wiki/Early_1990s_recession",
+         note: "Oil prices spike, a property-loan bust; Australia's 'recession we had to have'."}
+      - {start: 2001-03, title: Dot-com bust, episode: dotcom, url: "https://en.wikipedia.org/wiki/Early_2000s_recession",
+         note: "Technology investment collapses, then the September 11 attacks."}
+      - {start: 2008-09, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/Great_Recession",
+         note: "The deepest recession since the 1930s; US unemployment reaches 10% in October 2009."}
+      - {start: 2020-03, title: Covid-19 lockdowns, episode: covid, url: "https://en.wikipedia.org/wiki/COVID-19_recession",
+         note: "The fastest rise in unemployment on record in the US, and then the fastest fall; wage subsidies hold it down in New Zealand and Australia."}
+
+  - id: housing
+    name: House prices
+    group: economy
+    title: House prices after inflation, and their shocks
+    measure: index
+    money: none
+    choices:
+      - {label: "House prices after inflation (BIS)", indicator: bis_house_price_real, unit: "index"}
+      - {label: "House prices, money of the time (BIS)", indicator: bis_house_price_nominal, unit: "index"}
+    entities: [NZL, AUS, GBR, USA, JPN, CAN, IRL, ESP]
+    window: [12, 48]
+    shocks:
+      - {start: 1989-07, title: Early 1990s bust, only: [GBR, CAN, AUS, NZL], url: "https://en.wikipedia.org/wiki/Early_1990s_recession",
+         note: "High interest rates end the late-1980s boom; British prices fall for six years."}
+      - {start: 1991-01, title: Japan's land bubble bursts, only: [JPN], episode: japan-lost-decade, url: "https://en.wikipedia.org/wiki/Japanese_asset_price_bubble",
+         note: "Land prices fall for more than a decade."}
+      - {start: 2006-07, title: US housing bust, only: [USA], episode: gfc, url: "https://en.wikipedia.org/wiki/United_States_housing_bubble",
+         note: "Prices peak in mid-2006; sub-prime loans start to go bad."}
+      - {start: 2007-07, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/2008_financial_crisis",
+         note: "Credit dries up; Irish prices fall by half, Spain's by a third."}
+      - {start: 2020-03, title: Covid-19 and record low rates, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Cheap money sends prices up faster than for decades; New Zealand's rise about 40% in two years."}
+      - {start: 2021-11, title: Rates start to rise, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_inflation_surge",
+         note: "Mortgage rates double; New Zealand's prices fall almost a fifth from their late-2021 peak."}
+
+  - id: gdp
+    name: Output
+    group: economy
+    title: Output (real GDP) and its shocks
+    measure: index
+    money: none
+    chain: pct
+    choices:
+      - {label: "Real GDP (chained from growth on the quarter)", indicator: gdp_growth_q, unit: "index"}
+    entities: [NZL, AUS, GBR, USA, JPN, DEU, CAN]
+    window: [4, 24]
+    shocks:
+      - {start: 1973-10, title: Oil shock, episode: oil-shocks, url: "https://en.wikipedia.org/wiki/1973%E2%80%931975_recession",
+         note: "Oil prices quadruple; output falls through 1974."}
+      - {start: 1980-01, title: Volcker squeeze, episode: volcker, url: "https://en.wikipedia.org/wiki/Early_1980s_recession",
+         note: "High interest rates; two US recessions in three years."}
+      - {start: 1990-07, title: Early 1990s recession, url: "https://en.wikipedia.org/wiki/Early_1990s_recession",
+         note: "Oil spike and a property-loan bust."}
+      - {start: 2008-07, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/Great_Recession",
+         note: "The worst fall in output since the 1930s in most rich countries."}
+      - {start: 2010-09, title: Canterbury earthquakes, only: [NZL], episode: canterbury, url: "https://en.wikipedia.org/wiki/2010_Canterbury_earthquake",
+         note: "The September 2010 and February 2011 quakes; rebuilding then lifts growth for years."}
+      - {start: 2020-01, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/COVID-19_recession",
+         note: "Lockdowns cut output by a tenth or more in a quarter, then a fast rebound."}
+
+  # ------------------------------------------------------------------ currencies
+  - id: fx
+    name: Exchange rates
+    group: currencies
+    title: Exchange rates against the US dollar, and their shocks
+    measure: index
+    money: none
+    invert: true
+    choices:
+      - {label: "US dollars per unit of the currency", indicator: m_fx_usd, unit: "US$"}
+    entities: [NZL, AUS, GBR, JPN, CAN, CHN]
+    window: [6, 24]
+    shocks:
+      - {start: 1983-12, title: Australian dollar floated, only: [AUS], url: "https://en.wikipedia.org/wiki/Australian_dollar",
+         note: "The Hawke government floats the dollar on 12 December 1983."}
+      - {start: 1985-03, title: New Zealand dollar floated, only: [NZL], episode: nz-reforms, url: "https://en.wikipedia.org/wiki/New_Zealand_dollar",
+         note: "The dollar floats on 4 March 1985 after the 1984 currency crisis and devaluation."}
+      - {start: 1985-09, title: Plaza Accord, only: [JPN, GBR], url: "https://en.wikipedia.org/wiki/Plaza_Accord",
+         note: "The big economies agree to push the US dollar down; the yen nearly doubles in two years."}
+      - {start: 1992-09, title: Black Wednesday, only: [GBR], url: "https://en.wikipedia.org/wiki/Black_Wednesday",
+         note: "The pound is forced out of the European exchange rate mechanism on 16 September 1992."}
+      - {start: 1997-07, title: Asian financial crisis, episode: asian-crisis, url: "https://en.wikipedia.org/wiki/1997_Asian_financial_crisis",
+         note: "The Thai baht breaks its peg; money leaves Asia and commodity currencies fall."}
+      - {start: 2008-09, title: Lehman Brothers collapses, episode: gfc, url: "https://en.wikipedia.org/wiki/2008_financial_crisis",
+         note: "Money rushes into US dollars and yen; the New Zealand and Australian dollars lose about a third."}
+      - {start: 2015-08, title: China devalues the yuan, only: [CHN, AUS, NZL], url: "https://en.wikipedia.org/wiki/2015%E2%80%932016_Chinese_stock_market_turbulence",
+         note: "A surprise cut of about 2% on 11 August 2015."}
+      - {start: 2016-06, title: Brexit vote, only: [GBR], url: "https://en.wikipedia.org/wiki/2016_United_Kingdom_European_Union_membership_referendum",
+         note: "The pound falls about 8% against the US dollar overnight."}
+      - {start: 2020-03, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "A rush for US dollars, then a fall as the Federal Reserve floods markets."}
+      - {start: 2022-09, title: Mini-budget, only: [GBR], url: "https://en.wikipedia.org/wiki/September_2022_United_Kingdom_mini-budget",
+         note: "Unfunded tax cuts on 23 September 2022 send the pound to a record low against the US dollar."}
+      - {start: 2025-04, title: US "Liberation Day" tariffs, url: "https://en.wikipedia.org/wiki/Liberation_Day_tariffs",
+         note: "Tariffs on almost every country; the US dollar weakens through 2025."}
+
+  # ------------------------------------------------------------------ supply chains
+  - id: supply
+    name: Supply chain pressure
+    group: trade
+    title: Supply chain pressure and its shocks
+    measure: points
+    money: none
+    choices:
+      - {label: "Global supply chain pressure index (New York Fed)", indicator: gscpi, unit: "standard deviations from usual"}
+    shocks:
+      - {start: 2001-09, title: September 11 attacks, url: "https://en.wikipedia.org/wiki/Economic_effects_of_the_September_11_attacks",
+         note: "Borders, ports and air freight slow for weeks."}
+      - {start: 2008-09, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/2008_financial_crisis",
+         note: "Trade credit dries up and world trade falls by about a fifth."}
+      - {start: 2011-03, title: Japan earthquake and tsunami, url: "https://en.wikipedia.org/wiki/2011_T%C5%8Dhoku_earthquake_and_tsunami",
+         note: "Car and chip parts factories stop; plants around the world run short."}
+      - {start: 2020-03, title: Covid-19, episode: covid, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_COVID-19_pandemic",
+         note: "Factories shut, then demand for goods soars; container freight costs rise several times over by 2021."}
+      - {start: 2021-03, title: Ever Given blocks the Suez Canal, url: "https://en.wikipedia.org/wiki/2021_Suez_Canal_obstruction",
+         note: "A container ship blocks the canal for six days from 23 March 2021."}
+      - {start: 2022-02, title: Russia invades Ukraine, episode: inflation-surge, url: "https://en.wikipedia.org/wiki/Economic_impact_of_the_Russian_invasion_of_Ukraine",
+         note: "Black Sea shipping stops and Shanghai locks down in April."}
+      - {start: 2023-11, title: Red Sea attacks, url: "https://en.wikipedia.org/wiki/Red_Sea_crisis",
+         note: "Houthi attacks on ships push most container lines away from Suez and round Africa."}
+      - {start: 2026-03, title: "Iran war, Strait of Hormuz", url: "https://en.wikipedia.org/wiki/Strait_of_Hormuz",
+         note: "Attacks on shipping choke the strait that carries a fifth of the world's oil."}

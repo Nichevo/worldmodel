@@ -16,6 +16,7 @@ import { RoutesTable } from "@/components/Routes";
 import CongestionView from "@/components/Congestion";
 import BusiestAirports from "@/components/BusiestAirports";
 import { GoodsView } from "@/components/GoodsByPort";
+import ShockExplorer from "@/components/ShockExplorer";
 import { BiggestHits, Patterns, PressureMapWeeks, PressureView } from "@/components/PortPressure";
 import { CausesCard, StrikeWatchView } from "@/components/PortCauses";
 import { RiskWatchCard } from "@/components/RiskWatch";
@@ -159,6 +160,7 @@ function TransportView() {
               <CausesCard focus={params.get("place")?.startsWith("port:") ? params.get("place")!.slice(5) : undefined} />
               <BiggestHits />
               <Patterns />
+              <ShockExplorer groups={["trade"]} area="supply" />
             </>
           ) : null}
           {tab === "congestion" ? <CongestionView part={params.get("part") ?? undefined} airport={params.get("airport") ?? undefined}

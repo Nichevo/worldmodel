@@ -3271,3 +3271,8 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .ns-lists li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px dotted var(--border); }
 .ns-lists p { margin: 4px 0 0; }
 .ns-note { margin: 10px 0 0; }
+
+/* Big shocks: the note under the timeline / comparison, and "Compare these" under a chart */
+.shock-note { margin-top: 6px; min-height: 44px; line-height: 1.45; }
+.shock-note b { font-size: 15px; }
+.shock-inline { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
