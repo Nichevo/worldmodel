@@ -28,6 +28,7 @@ export type NewsdeskWeek = {
   top: { id: number; title: string; outlets: number | null; countries: string[]; link: string | null }[];
   rising: { id: number; title: string; this_week: number | null; last_week: number | null; link: string | null }[];
   quiet: { id: number; title: string; link: string | null }[];
+  found?: { kind: string; name: string; count: number | null; lines: string[] }[];
   ai: { overview: string | null; points: string[]; model: string | null } | null;
   link: string | null;
 };

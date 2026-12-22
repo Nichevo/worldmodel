@@ -6,7 +6,7 @@ import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
 import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
-import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskMap, type NewsdeskUpdates, type Settings } from "@/lib/api";
+import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskHighlights, type NewsdeskMap, type NewsdeskUpdates, type Settings } from "@/lib/api";
 import { UPDATE_KINDS, updateColor } from "@/components/wars/WarUpdates";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
@@ -123,6 +123,16 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const t = setInterval(read, 60_000);
     return () => { live = false; clearInterval(t); };
   }, [on("Á")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Newsdesk's news share against harm share by country (Under-covered layer): read when it is on, again every 10 minutes.
+  const [uc, setUc] = useState<NewsdeskHighlights | null>(null);
+  useEffect(() => {
+    if (!on("ć") || st.newsdesk_on === false || st.newsdesk_highlights === false) { setUc(null); return; }
+    let live = true;
+    const read = () => api.newsdeskHighlights().then((d) => live && setUc(d)).catch(() => live && setUc(null));
+    read();
+    const t = setInterval(read, 600_000);
+    return () => { live = false; clearInterval(t); };
+  }, [on("ć"), st.newsdesk_on, st.newsdesk_highlights]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ev, setEv] = useState<MapEvents | null>(null);
   const [nd, setNd] = useState<NewsdeskMap | null>(null);
   const [ndFailed, setNdFailed] = useState<string | null>(null);
@@ -246,6 +256,14 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
           label: `Travel advice (${esc(REGISTER_SHORT[advBy] ?? advBy)}): <b>${esc(ADV_LEVEL[lv.level])}</b>${lv.words ? ` (${esc(lv.words)})` : ""}${lv.parts ? "; higher levels in some areas" : ""}` });
       }
     }
+    if (on("ć") && uc?.ok) {
+      const taken = new Set(outlines.map((o) => o.entity));
+      for (const r of uc.under_covered) {
+        if (r.ratio >= 1 || taken.has(r.country)) continue;
+        outlines.push({ entity: r.country, color: underColour(r.ratio),
+          label: `Under-covered in the news: <b>${r.ratio.toFixed(2)}</b> (news share ÷ harm share)<br/>${r.harm ?? "?"}% of the harm (conflict deaths, displaced), ${r.news ?? "?"}% of the news, last 90 days (Newsdesk)` });
+      }
+    }
     const marks: MapMark[] = [];
     const used = new Map<string, number>();
     const span = Math.max(1, (Date.parse(end) - Date.parse(start)) / 86_400_000);
@@ -360,6 +378,10 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     if (on("Á") && adv) {
       legend.push(...[2, 3, 4].map((l) => ({ label: `${l === 2 ? `Travel advice (${REGISTER_SHORT[advBy] ?? advBy}): ` : ""}${ADV_LEVEL[l].toLowerCase()}`, color: ADV_COLOUR[l], shape: "outline" as const })));
     }
+    if (on("ć") && uc?.ok) {
+      legend.push({ label: "Under-covered in the news: under 0.2", color: underColour(0.1), shape: "outline" },
+        { label: "0.2 to 0.5", color: underColour(0.3), shape: "outline" }, { label: "0.5 to 1", color: underColour(0.7), shape: "outline" });
+    }
     if (on("e")) {
       const groups = [...new Set((ev?.events ?? []).map((e) => e.group))];
       for (const g of groups) legend.push({ label: GROUP_NAME[g] ?? g, color: color(g), shape: "dot" });
@@ -378,6 +400,12 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     if (adv) {
       const n = [2, 3, 4].map((l) => Object.values(adv.countries).filter((r) => levelOf(r, advBy)?.level === l).length);
       all.advisories = adv.updating && !Object.keys(adv.countries).length ? "reading the registers…" : `${n[2]} do not travel, ${n[1]} reconsider, ${n[0]} caution`;
+    }
+    if (on("ć")) {
+      all.under_covered = st.newsdesk_on === false || st.newsdesk_highlights === false ? "off in Settings > Briefing"
+        : !uc ? "reading Newsdesk…" : !uc.ok ? (uc.error ?? "Newsdesk has no summary yet")
+        : !uc.under_covered.length ? "no figures yet (Newsdesk reads them from worldmodel)"
+        : `${uc.under_covered.filter((r) => r.ratio < 0.5).length} under half their share, of ${uc.under_covered.length} with figures`;
     }
     if (cw?.month) all.crisiswatch = `${cw.rows.filter((r) => r.subkind !== "unchanged").length} changed, ${cw.month}`;
     if (ev) { all.events = `${ev.events.length} in window`; all.news = `${ev.watch.length} in window`; }
@@ -499,7 +527,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null, newsdesk: ndOn ? nd : null };
-  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, wu, st.history_ohm, st.history_border_source]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, wu, uc, st.history_ohm, st.history_border_source]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -529,11 +557,11 @@ const LOOKS: { id: "plain" | "relief" | "satellite" | "sharp" | "night" | "landc
   { id: "landcover", label: "Land cover", gives: "What covers the ground at 10 m: trees, grass, crops, built-up land, water (ESA WorldCover)." },
 ];
 // Read from the internet while on (marked "live" in the list).
-const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "your_notes", "live_trains", "road_traffic", "weather_warnings", "advisories", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events", "building_changes", "watched_fields"]);
+const LIVE = new Set(["wx_temp", "wx_rain", "wx_cloud", "wx_wind", "wx_pressure", "wx_windlines", "wx_waves", "wx_swell", "air_now", "forecast_skill", "wx_radar", "wx_satellite", "fires_now", "fires_week", "storms_active", "heat_now", "coral_alerts", "smoke", "marine_heat", "live_planes", "live_ships", "live_military", "live_cameras", "your_notes", "live_trains", "road_traffic", "weather_warnings", "advisories", "under_covered", "gps_jamming", "street_photos", "wildlife", "radio", "satellites", "radar_ships", "went_dark", "oil_slicks", "disaster_events", "building_changes", "watched_fields"]);
 const ZONE_GROUPS: [string, string][] = [["Tropical", "#1e6eeb"], ["Dry", "#f0a01e"], ["Temperate", "#5abe46"], ["Cold", "#965ac8"], ["Polar", "#aaaaaa"]];
 const MADE_SWATCH: Record<string, () => string> = {
   climate_zones: () => "#5abe46", smoke: () => "#b4783c", marine_heat: () => "#e8590c", tree_height: () => "#1b5e20", lidar_trees: () => "#469646", lidar_relief: () => "#9e9e9e", lidar_tree_change: () => "#cd2828", lidar_ground_change: () => "#1971c2",
-  newsdesk: () => cssVar("--div-neg-3"), crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", stress_now: () => "#f76707", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
+  newsdesk: () => cssVar("--div-neg-3"), crisiswatch: () => cssVar("--div-neg-3"), advisories: () => "#c92a2a", under_covered: () => "#b42318", stress_now: () => "#f76707", events: () => cssVar("--series-7"), news: () => cssVar("--series-4"),
   history_world: () => cssVar("--series-4"), electricity_mix: () => "#2c4f9e", cartogram: () => "#b5891b",
   land_change: () => "#c92a2a", water_change: () => "#1c7ed6", ai_spotted: () => "#862e9c", sea_floor: () => "#1f5f9e", depth_lines: () => "#4a4a4a",
   wx_temp: () => "#f08246", wx_rain: () => "#2878e6", wx_cloud: () => "#b4bcc6", wx_wind: () => "#3c8cc8",
@@ -1459,6 +1487,8 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     if (m.id === "stress_now") return { ok: true, why: "", source: "Worked out here from UCDP, ACLED, IODA, travel advice, news and CrisisWatch (Stress now page)" };
     if (m.id === "advisories") return s.advisories_on === false ? { ok: false, why: "Switched off in Settings > World", source: "" }
       : { ok: true, why: "", source: "SafeTravel, Smartraveller, FCDO (GOV.UK) and the US State Department, read at most once a day" };
+    if (m.id === "under_covered") return s.newsdesk_on === false || s.newsdesk_highlights === false ? { ok: false, why: "Switched off in Settings > Briefing", source: "" }
+      : { ok: true, why: "", source: "Newsdesk, the separate news app: its articles against worldmodel's conflict deaths and displacement figures" };
     if (m.id === "events") return { ok: true, why: "", source: "Events from every source, placed on their country" };
     if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
     if (m.id === "ohm_borders") return { ok: true, why: "", source: "OpenHistoricalMap's own map tiles, read online as you look (CC0); nothing to download" };
@@ -1570,4 +1600,9 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
   if (!have) return { ok: true, why: "", source: "" };
   if (!info) return { ok: false, why: "Not loaded yet: a refresh fetches it", source: "" };
   return { ok: true, why: "", source: `${info.source_name ?? info.source_id} · ${info.feature_count.toLocaleString()}` };
+}
+
+// Under-covered in the news: red below 0.2 of its share of harm, orange below 0.5, yellow below 1.
+function underColour(ratio: number): string {
+  return ratio < 0.2 ? "#c92a2a" : ratio < 0.5 ? "#f76707" : "#f2b705";
 }

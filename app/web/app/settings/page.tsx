@@ -1639,6 +1639,10 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.newsdesk_forecasts} set={(v) => save({ newsdesk_forecasts: v })} />
       <Toggle k="newsdesk_war_updates" label="Newsdesk's war updates on Wars and the map" hint="On: each war's page lists Newsdesk's war updates of the last 24 hours (unchecked Telegram posts, translated, tagged escalation, calming or development), the Current wars list counts them, and the Fighting and unrest map layer draws them. Off: none of these show."
         on={s.newsdesk_war_updates} set={(v) => save({ newsdesk_war_updates: v })} />
+      <Toggle k="newsdesk_highlights" label="Newsdesk's Worth a look" hint="On: the Briefing's From the news desk card shows what Newsdesk's own checks found (early signs before big stories, big stories New Zealand media missed, likely campaigns, names suddenly linked, under-covered countries, the quickest outlet), each country page shows the finds naming it, and the map can draw Under-covered in the news. Off: none of these show."
+        on={s.newsdesk_highlights} set={(v) => save({ newsdesk_highlights: v })} />
+      <Toggle k="newsdesk_upcoming" label="Newsdesk's Coming up and alerts" hint="On: Outlook > Release calendar adds From the news (dates, deadlines, threats and predictions named in the news, next 30 days), each country page shows those naming it, and the Briefing's From the news desk card shows alerts on Newsdesk's watched storylines. Off: none of these show."
+        on={s.newsdesk_upcoming} set={(v) => save({ newsdesk_upcoming: v })} />
       <TextField k="newsdesk_url" label="Newsdesk address" value={s.newsdesk_url} placeholder="http://127.0.0.1:8020"
         note="Where Newsdesk answers. When it does not, its summary file is read from the folder below."
         save={(v) => save({ newsdesk_url: v })} />

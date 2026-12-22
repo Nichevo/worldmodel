@@ -18,7 +18,7 @@ port). worldmodel reads only that package, never Newsdesk's database:
   the list changes.
 
 Settings > Briefing: newsdesk_on, newsdesk_url, newsdesk_folder (blank: a Newsdesk folder
-beside the worldmodel folder), newsdesk_week, newsdesk_forecasts, newsdesk_war_updates.
+beside the worldmodel folder), newsdesk_week, newsdesk_forecasts, newsdesk_war_updates, newsdesk_highlights, newsdesk_upcoming.
 """
 
 from __future__ import annotations
@@ -256,6 +256,10 @@ def short_week(body: dict | None, own: str, url: str) -> dict | None:
                         "link": f"{base}/storyline/{r.get('id')}" if base else None} for r in (body.get("rising") or [])[:5] if isinstance(r, dict)],
             "quiet": [{"id": r.get("id"), "title": r.get("title"), "link": f"{base}/storyline/{r.get('id')}" if base else None}
                       for r in (body.get("quiet") or [])[:5] if isinstance(r, dict)],
+            "found": [{"kind": str(k.get("kind") or ""), "name": str(k.get("name") or ""), "count": k.get("count"),
+                       "lines": [str(x) for x in (k.get("lines") or [])[:3]]}
+                      for k in (body.get("found") or [] if isinstance(body.get("found"), list)
+                                else (body.get("found") or {}).get("kinds") or []) if isinstance(k, dict)],
             "ai": {"overview": ai.get("overview"), "points": ai.get("points") or [], "model": ai.get("model")} if ai else None,
             "link": link(body, f"/week/{body['week']}")}
 
@@ -315,6 +319,82 @@ def war_updates(settings: dict, countries: list[str] | None = None, limit: int =
         out["updates"].append(d)
         if len(out["updates"]) >= limit:
             break
+    return out
+
+
+# ----------------------------------------------------------------------------- Worth a look, Coming up, alerts
+HIGHLIGHT_KINDS = ("signs", "blind", "campaign", "link", "under", "first")
+UPCOMING_KINDS = ("scheduled", "deadline", "expiry", "threat", "prediction")
+ALERT_KINDS = ("jump", "worse", "due")
+
+
+def _iso3s(v) -> list[str]:
+    return [str(c) for c in (v or []) if isinstance(c, str) and len(c) == 3] if isinstance(v, list) else []
+
+
+def highlights(settings: dict, country: str | None = None) -> dict:
+    """Newsdesk's Worth a look (its analysis pages' best finds of the last day or three) and the news share against
+    the harm share for every country it has figures for. With a country: only the finds naming it."""
+    out = {"ok": False, "off": False, "error": None, "made_at": None, "home": None, "from": None, "to": None,
+           "items": [], "under_covered": []}
+    if not settings.get("newsdesk_on", True) or not settings.get("newsdesk_highlights", True):
+        return {**out, "off": True, "error": "Newsdesk's Worth a look is off (Settings > Briefing)."}
+    got = summary(settings)
+    pkg = got["pkg"]
+    out.update(ok=pkg is not None, error=got["error"], made_at=pkg.get("made_at") if pkg else None, home=_home(pkg, got["url"]))
+    h = (pkg or {}).get("highlights")
+    if not isinstance(h, dict):
+        if pkg is not None:
+            out["error"] = "This Newsdesk does not send Worth a look yet (run its update.bat)"
+        return out
+    own, url = str(pkg.get("api") or ""), got["url"]
+    out.update({"from": h.get("from"), "to": h.get("to")})
+    want = country.upper() if country else None
+    for it in h.get("items") or []:
+        if not isinstance(it, dict) or it.get("kind") not in HIGHLIGHT_KINDS:
+            continue
+        cs = _iso3s(it.get("countries"))
+        if want and want not in cs:
+            continue
+        out["items"].append({"kind": it["kind"], "name": str(it.get("name") or it["kind"]), "what": str(it.get("what") or ""),
+                             "link": fix_link(it.get("link"), own, url), "countries": cs})
+    for r in h.get("under_covered") or []:
+        if isinstance(r, dict) and isinstance(r.get("country"), str) and isinstance(r.get("ratio"), (int, float)):
+            out["under_covered"].append({"country": r["country"], "ratio": float(r["ratio"]),
+                                         "harm": r.get("harm"), "news": r.get("news")})
+    return out
+
+
+def coming_up(settings: dict, country: str | None = None, limit: int = 100) -> dict:
+    """What the news says is coming (dates, deadlines, expiries, threats, predictions in the next 30 days) and alerts on
+    Newsdesk's watched storylines (last 3 days). With a country: only items whose story names it (alerts have no country)."""
+    out = {"ok": False, "off": False, "error": None, "made_at": None, "home": None, "items": [], "alerts": []}
+    if not settings.get("newsdesk_on", True) or not settings.get("newsdesk_upcoming", True):
+        return {**out, "off": True, "error": "Newsdesk's Coming up is off (Settings > Briefing)."}
+    got = summary(settings)
+    pkg = got["pkg"]
+    out.update(ok=pkg is not None, error=got["error"], made_at=pkg.get("made_at") if pkg else None, home=_home(pkg, got["url"]))
+    if not pkg:
+        return out
+    own, url = str(pkg.get("api") or ""), got["url"]
+    want = country.upper() if country else None
+    for u in pkg.get("upcoming") or []:
+        if not isinstance(u, dict) or u.get("kind") not in UPCOMING_KINDS or not isinstance(u.get("day"), str):
+            continue
+        cs = _iso3s(u.get("countries"))
+        if want and want not in cs:
+            continue
+        out["items"].append({"day": u["day"][:10], "day_to": str(u.get("day_to") or u["day"])[:10], "what": str(u.get("what") or ""),
+                             "kind": u["kind"], "approx": bool(u.get("approx")), "by": u.get("by"),
+                             "outlets": u.get("outlets") if isinstance(u.get("outlets"), int) else None,
+                             "countries": cs, "link": fix_link(u.get("link"), own, url)})
+        if len(out["items"]) >= limit:
+            break
+    if not want:
+        for a in pkg.get("alerts") or []:
+            if isinstance(a, dict) and a.get("kind") in ALERT_KINDS:
+                out["alerts"].append({"kind": a["kind"], "title": str(a.get("title") or ""), "what": str(a.get("what") or ""),
+                                      "at": a.get("at"), "link": fix_link(a.get("link"), own, url)})
     return out
 
 

@@ -928,6 +928,8 @@ export type Settings = {
   newsdesk_week: boolean; // Briefing > Week shows Newsdesk's weekly report
   newsdesk_forecasts: boolean; // Predictions lists and scores Newsdesk's storyline chances
   newsdesk_war_updates: boolean; // Wars and the Fighting map layer show Newsdesk's war updates (unchecked Telegram posts)
+  newsdesk_highlights: boolean; // Briefing "From the news desk", country pages and the Under-covered map layer: Newsdesk's Worth a look
+  newsdesk_upcoming: boolean; // Outlook release calendar, Briefing and country pages: Newsdesk's Coming up and alerts
   world_dataverse_fetch: boolean; // refresh downloads WORLD Policy's files from Harvard Dataverse
   world_dataverse_name: string;
   world_dataverse_email: string;
@@ -1158,6 +1160,16 @@ export type NewsdeskUpdate = { id: number; at: string | null; channel: string | 
   where?: { name: string | null; lat: number | null; lon: number | null; how: "town" | "city" | "country"; country: string | null; said: string | null } };
 export type NewsdeskUpdates = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
   countries?: string[]; updates: NewsdeskUpdate[] };
+// Newsdesk's Worth a look (its analysis pages' best finds) and the news share against the harm share by country.
+export type NewsdeskHighlight = { kind: "signs" | "blind" | "campaign" | "link" | "under" | "first"; name: string; what: string; link: string | null; countries: string[] };
+export type NewsdeskHighlights = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
+  from: string | null; to: string | null; items: NewsdeskHighlight[];
+  under_covered: { country: string; ratio: number; harm: number | null; news: number | null }[] };
+// Newsdesk's Coming up (named in the news, next 30 days) and alerts on its watched storylines (last 3 days).
+export type NewsdeskComingItem = { day: string; day_to: string; what: string; kind: "scheduled" | "deadline" | "expiry" | "threat" | "prediction";
+  approx: boolean; by: string | null; outlets: number | null; countries: string[]; link: string | null };
+export type NewsdeskComing = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
+  items: NewsdeskComingItem[]; alerts: { kind: "jump" | "worse" | "due"; title: string; what: string; at: string | null; link: string | null }[] };
 // Travel advisories from four governments on one 1-4 scale (0: no level given).
 export type AdvisoryRow = { level: number; words: string | null; parts: boolean | null; updated: string | null; url: string | null };
 export type AdvisoryRegister = { id: "nz" | "au" | "gb" | "us"; name: string; short: string; url: string; read: string | null; count: number; error: string | null };
@@ -2495,6 +2507,8 @@ export const api = {
   newsdeskMap: () => get<NewsdeskMap>("/newsdesk/map"),
   newsdeskUpdates: (q: { countries?: string[]; war?: string; placed?: boolean; limit?: number } = {}) => get<NewsdeskUpdates>("/newsdesk/updates", {
     countries: q.countries?.join(",") || undefined, war: q.war, placed: q.placed ? "true" : undefined, limit: q.limit }),
+  newsdeskHighlights: (country?: string) => get<NewsdeskHighlights>("/newsdesk/highlights", { country }),
+  newsdeskComing: (country?: string) => get<NewsdeskComing>("/newsdesk/coming", { country }),
   newsdeskAbout: (entity: string, limit = 8) => get<NewsdeskStories>(`/newsdesk/about/${encodeURIComponent(entity)}?limit=${limit}`),
   advisories: () => get<AdvisoryWorld>("/advisories"),
   advisory: (entity: string) => get<AdvisoryCountry>(`/advisories/${encodeURIComponent(entity)}`),
