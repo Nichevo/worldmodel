@@ -1,12 +1,15 @@
 """Our World in Data: the energy dataset, and single charts (conflict deaths from UCDP).
 
 owid_energy
-    https://github.com/owid/energy-data: owid-energy-data.csv (one row per country
-    and year, one column per series) and owid-energy-codebook.csv (title,
+    https://catalog.ourworldindata.org/energy/owid_energy/: owid_energy.csv (one row
+    per country and year, one column per series) and owid_energy.codebook.csv (title,
     description, unit and source of each column). OWID compiles it from Ember
-    (electricity), the Energy Institute Statistical Review of World Energy
-    (primary energy, production) and the US EIA. Every column is stored under its
-    own name as the indicator id; the main ones (ENERGY_MAIN) start switched on.
+    (electricity), the Energy Institute Statistical Review of World Energy (energy
+    supply, production) and the US EIA. The indicator ids are the column names of the
+    GitHub copy (owid/energy-data), which OWID closed in April 2026; owid_columns.py
+    maps the new names to them. The new files count energy as total energy supply
+    (hydro, wind and solar as the electricity they make), not by the substitution
+    method. The main ones (ENERGY_MAIN) start switched on.
 
 owid_grapher
     Single OWID charts, by their address: https://ourworldindata.org/grapher/<slug>.csv
@@ -37,11 +40,14 @@ from pathlib import Path
 import duckdb
 
 from worldmodel_data.connectors.base import Connector, ConnectorError, sql_str
+from worldmodel_data.connectors.owid_columns import ENERGY_COLUMNS
 
 log = logging.getLogger(__name__)
 
-ENERGY_BASE = "https://raw.githubusercontent.com/owid/energy-data/master/"
-ENERGY_FILES = ("owid-energy-data.csv", "owid-energy-codebook.csv")
+OWID_CATALOG = "https://catalog.ourworldindata.org/"
+ENERGY_BASE = OWID_CATALOG + "energy/owid_energy/"
+ENERGY_FILES = ("owid_energy.csv", "owid_energy.codebook.csv")
+ENERGY_FILES_OLD = ("owid-energy-data.csv", "owid-energy-codebook.csv")  # the closed GitHub copy, in older vintages
 SKIP_COLUMNS = {"country", "year", "iso_code", "population", "gdp"}  # population and GDP come from the UN and the IMF
 RENAME = {"greenhouse_gas_emissions": "elec_lifecycle_emissions"}  # it covers electricity generation only
 ENERGY_MAIN = {
@@ -217,8 +223,14 @@ class _OWID(Connector):
                 f"'E' AS status FROM {table}")
 
 
+def _either(raw_dir: Path, names: tuple[str, str], old: tuple[str, str]) -> tuple[Path, Path]:
+    """The data file and codebook under today's names, or the old ones where a vintage has those."""
+    return tuple(raw_dir / n for n in (old if (raw_dir / old[0]).exists() and not (raw_dir / names[0]).exists() else names))
+
+
 class OWIDEnergy(_OWID):
     source_id = "owid_energy"
+    fetch_version = 2  # 2: OWID's catalogue, with new column names; the GitHub copy closed in April 2026
     fetch_every_days = 14  # checked at most this often; the site answering "not changed" also skips the download
 
     def download(self, raw_dir: Path, release: str) -> str:
@@ -227,10 +239,9 @@ class OWIDEnergy(_OWID):
         return " ".join(ENERGY_BASE + n for n in ENERGY_FILES)
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
-        data = raw_dir / ENERGY_FILES[0]
+        data, book_path = _either(raw_dir, ENERGY_FILES, ENERGY_FILES_OLD)
         if not data.exists():
             raise ConnectorError(f"owid_energy: {data.name} missing from {raw_dir}")
-        book_path = raw_dir / ENERGY_FILES[1]
         book = {}
         if book_path.exists():
             with book_path.open(encoding="utf-8-sig", newline="") as f:
@@ -241,7 +252,8 @@ class OWIDEnergy(_OWID):
             header = next(csv.reader(f))
         if not {"country", "year", "iso_code"} <= set(header):
             raise ConnectorError(f"owid_energy: {data.name} lacks the country, year and iso_code columns")
-        columns = {c: RENAME.get(c, c) for c in header if c not in SKIP_COLUMNS and re.fullmatch(r"[a-z0-9_]+", c)}
+        before = {c: ENERGY_COLUMNS.get(c, c) for c in header}
+        columns = {c: RENAME.get(b, b) for c, b in before.items() if b not in SKIP_COLUMNS and re.fullmatch(r"[a-z0-9_]+", c)}
         con.execute("CREATE TABLE energy (source_code VARCHAR, scheme VARCHAR, indicator_id VARCHAR, "
                     "period_start DATE, value DOUBLE)")
         self._stage_wide(con, "energy", data, "country", "iso_code", "year", columns)

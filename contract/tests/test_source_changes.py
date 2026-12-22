@@ -95,11 +95,33 @@ def test_only_what_goes_quiet_later_is_new_and_ended_stays_away(tmp_path, monkey
     sc.set_ended(it["id"], True, tmp_path)
     (it,) = sc.quiet(tmp_path)["items"]
     assert it["ended"] and not it["new"]
-    assert sc.notes(tmp_path)["cpi"]["FRA"] == [{"source_id": "oecd", "last": "2025-12-01", "freq": "M", "ended": True, "others": 1}]
+    assert sc.notes(tmp_path)["cpi"]["FRA"] == [{"source_id": "oecd", "last": "2025-12-01", "freq": "M", "ended": True, "why": None, "others": 1}]
     sc.save_quiet([_item(last="2026-02-01")], "b4", tmp_path)  # it moved, then stopped again
     assert not sc.quiet(tmp_path)["items"][0]["ended"]
     with pytest.raises(ValueError):
         sc.set_ended("nothing", True, tmp_path)
+
+
+def test_figures_known_to_have_ended_say_why(tmp_path):
+    it = _item("2023-02-01", ("m_ppi_yoy", "m_cpi_yoy"))
+    it["source_id"] = "oecd_kei"
+    sc.save_quiet([it], "b1", tmp_path)
+    ended, other = sorted(sc.quiet(tmp_path)["items"], key=lambda i: not i.get("why"))
+    assert ended["ended"] and not ended["new"] and [m["indicator_id"] for m in ended["members"]] == ["m_ppi_yoy"]
+    assert not other["ended"] and [m["indicator_id"] for m in other["members"]] == ["m_cpi_yoy"] and ended["id"] != other["id"]
+    with pytest.raises(ValueError):
+        sc.set_ended(ended["id"], False, tmp_path)
+    assert all("stopped publishing" in n["why"] for found in sc.notes(tmp_path)["m_ppi_yoy"].values() for n in found)
+    it["members"][0]["last"] = it["last"] = "2026-01-01"  # went on, then stopped again: raised anew
+    sc.save_quiet([it], "b2", tmp_path)
+    assert not any(i.get("why") for i in sc.quiet(tmp_path)["items"])
+
+
+def test_the_ended_list_names_real_sources():
+    from worldmodel_contract import catalogue
+
+    known = {s.id for s in catalogue.sources().values()}
+    assert catalogue.ended_figures() and all(e["source"] in known and e["why"] and e["indicators"] for e in catalogue.ended_figures())
 
 
 def test_words():

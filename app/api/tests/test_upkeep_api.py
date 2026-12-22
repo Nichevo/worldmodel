@@ -135,6 +135,14 @@ def test_source_changes_reach_status_todo_and_charts(client, tmp_path):
     assert client.put("/api/v1/source-changes/ended", json={"id": it["quiet_id"], "ended": True}).status_code == 200
     assert not any(i["kind"] == "quiet" for i in client.get("/api/v1/todo").json()["items"])
     assert client.put("/api/v1/source-changes/ended", json={"id": "x"}).status_code == 404
+    # One on the app's own list of figures that really ended: listed with the reason, never raised or unmarked.
+    known = {"kind": "part", "source_id": "oecd_kei", "freq": "M", "last": "2023-02-01", "front": "2026-10-01",
+             "members": [{"indicator_id": "m_ppi_yoy", "last": "2023-02-01", "entities": ["FRA", "ITA"], "places": 9}]}
+    sc.save_quiet([line, part, known], "b3", tmp_path)
+    (k,) = [q for q in client.get("/api/v1/source-changes").json()["quiet"] if q["why"]]
+    assert k["ended"] and "stopped publishing" in k["why"] and k["instead"] == []
+    assert not any(i.get("quiet_id") == k["id"] for i in client.get("/api/v1/todo").json()["items"])
+    assert "stopped publishing" in client.get("/api/v1/source-changes/notes").json()["m_ppi_yoy"]["FRA"][0]["why"]
     client.put("/api/v1/settings", json={"quiet_check": False})
     assert client.get("/api/v1/source-changes").json()["quiet"] == [] and client.get("/api/v1/source-changes/notes").json() == {}
 

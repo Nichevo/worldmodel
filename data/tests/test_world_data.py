@@ -245,3 +245,30 @@ def test_shared_names_get_their_source():
         ind("gdp", "GDP", "imf_weo", "USD")])}
     assert out == {"coal_production": "Coal production (OWID energy)", "fb_coal_production": "Coal production (CIA Factbook)",
                    "a": "Oil output (CIA Factbook, bbl/day)", "b": "oil output (CIA Factbook, metric tonnes)", "gdp": "GDP"}
+
+
+def test_owid_energy_under_its_new_names(built, tmp_path):
+    """OWID renamed the file and every column when it left GitHub (2026): the same figures, ids and names."""
+    from worldmodel_data.connectors.owid_columns import ENERGY_COLUMNS
+
+    assert len(set(ENERGY_COLUMNS.values())) == len(ENERGY_COLUMNS)
+    new = {old: name for name, old in ENERGY_COLUMNS.items()}
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    lines = (FIXTURES / "owid_energy" / "owid-energy-data.csv").read_text(encoding="utf-8").splitlines()
+    lines[0] = ",".join(new.get(c, c) for c in lines[0].split(","))
+    assert "coal_electricity_share_pct" in lines[0] or "coal_production_twh" in lines[0]
+    (raw / "owid_energy.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    book = (FIXTURES / "owid_energy" / "owid-energy-codebook.csv").read_text(encoding="utf-8").splitlines()
+    (raw / "owid_energy.codebook.csv").write_text(
+        "\n".join(",".join([new.get(c := r.split(",", 1)[0], c), r.split(",", 1)[1]]) if "," in r else r for r in book) + "\n", encoding="utf-8")
+    home = Paths(tmp_path / "var")
+    store = VintageStore(home)
+    CONNECTORS["un_wpp"]().ingest(store, FIXTURES / "un_wpp")
+    CONNECTORS["owid_energy"]().ingest(store, raw)
+    con = duckdb.connect(str(build(home).path), read_only=True)
+    rows = "SELECT indicator_id, entity_id, period_start, value FROM observations WHERE source_id = 'owid_energy' ORDER BY ALL"
+    got = con.execute(rows).fetchall()
+    assert got and got == built[1].execute(rows).fetchall()
+    names = "SELECT indicator_id, name FROM indicators WHERE indicator_id IN (SELECT indicator_id FROM observations WHERE source_id = 'owid_energy') ORDER BY 1"
+    assert con.execute(names).fetchall() == built[1].execute(names).fetchall()

@@ -28,19 +28,25 @@ bis_more
     currency) and credit to the private non-financial sector (WS_TC, quarterly, % of GDP).
 
 eurostat_labour
-    Eurostat SDMX API, SDMX-CSV: the job vacancy rate (jvs_q_nace2, quarterly) and the home
+    Eurostat SDMX API, SDMX-CSV: the job vacancy rate (jvs_q_r21, quarterly, NACE Rev. 2.1; the table
+    before it, jvs_q_nace2, stopped at the end of 2025) and the home
     ownership rate (ilc_lvho02, yearly), EU and neighbouring countries.
 
 eurostat_hicp
     Eurostat SDMX API, SDMX-CSV: monthly harmonised consumer prices (prc_hicp_minr, ECOICOP ver. 2
     from 2026), on a year ago and on the month before, all items, core, food, energy and housing,
     for each EU and EEA country, the EU and the euro area. Fills the gap the OECD left from
-    January 2026.
+    January 2026. Also producer prices in industry on a year ago (sts_inpp_m), which the OECD
+    stopped publishing in early 2023.
+
+statsnz_consents
+    Stats NZ "Building consents issued" monthly release, the Excel tables (about 200 KB): new homes
+    consented each month, and against a year before. The OECD's figure for New Zealand stops in April 2026.
 
 fred_us
     FRED (the FRED API with FRED_API_KEY, else fredgraph.csv), United States: payrolls, jobless claims, job openings, housing
     starts and permits, factory orders, capacity use, corporate profits, consumer credit, saving,
-    disposable income, spending, inflation expectations, the Fed's balance sheet, M2, petrol
+    disposable income, spending, producer prices, inflation expectations, the Fed's balance sheet, M2, petrol
     prices; and Bitcoin and Ether prices (Coinbase, daily).
 
 wb_wgi
@@ -90,7 +96,7 @@ from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.econ_monthly import _area, _find, figure, period_start, yoy
 from worldmodel_data.connectors.housing import code, read_csv
 from worldmodel_data.connectors.markets import DatedRows, parse_day
-from worldmodel_data.connectors.tabular import entity_for, indicator, key, num
+from worldmodel_data.connectors.tabular import entity_for, indicator, key, num, xlsx_rows, xlsx_sheet_names
 
 log = logging.getLogger(__name__)
 
@@ -594,15 +600,30 @@ class BISMore(Connector):
 # ------------------------------------------------------------------------------- Eurostat
 ESTAT = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/"
 ESTAT_TABLES = {
-    "jvs.csv": (ESTAT + "jvs_q_nace2/Q.SA+NSA.B-S.TOTAL.JVR.?format=SDMX-CSV&startPeriod=2008-Q1",
-                [Rule("m_job_vacancy_rate", {"nace_r2": ("B-S",), "indic_em": ("JVR",)}, prefer={"s_adj": ("SA", "NSA")})], False),
+    "jvs.csv": (ESTAT + "jvs_q_r21/Q.B-T.TOTAL.SA+NSA.JVR.?format=SDMX-CSV&startPeriod=2008-Q1",
+                [Rule("m_job_vacancy_rate", {"nace_r2_1": ("B-T",), "indic_em": ("JVR",)}, prefer={"s_adj": ("SA", "NSA")}),
+                 Rule("m_job_vacancy_rate", {"nace_r2": ("B-S",), "indic_em": ("JVR",)}, prefer={"s_adj": ("SA", "NSA")})], False),
     "tenure.csv": (ESTAT + "ilc_lvho02/A.TOTAL.TOTAL.OWN.PC.?format=SDMX-CSV&startPeriod=2003",
                    [Rule("home_ownership_rate", {"tenure": ("OWN",), "unit": ("PC",)},
                          prefer={"hhcomp": ("TOTAL",), "rskpovth": ("TOTAL",)})], True),
 }
 
 
-ESTAT_GROUPS = {"EA20": "euro-area", "EU27_2020": "eu"}
+ESTAT_GROUPS = {"EA": "euro-area", "EU27_2020": "eu"}
+
+
+def _with_newest_euro_area(rows: list[dict]) -> list[dict]:
+    """The rows with one euro area: a new composition (EA21) comes with its whole history, and the ones
+    before it (EA20) stop a few months later, so only the newest in the table is kept, as EA."""
+    geo = next((h for h in (rows[0] if rows else {}) if h.lower() == "geo"), None)
+    if not geo:
+        return rows
+    have = {code(r[geo]).upper() for r in rows}
+    newest = max((a for a in have if re.fullmatch(r"EA\d\d", a)), default=None)
+    if not newest:
+        return rows
+    return [{**r, geo: "EA"} if code(r[geo]).upper() == newest else r for r in rows
+            if not re.fullmatch(r"EA(\d\d)?", a := code(r[geo]).upper()) or a == newest]
 
 
 def _estat_area(a: str) -> str | None:
@@ -617,7 +638,8 @@ class EurostatLabour(Connector):
     source_id = "eurostat_labour"
     switch = "econ_more_fetch"
     fetch_every_days = 30
-    stage_version = 2  # 2: the euro area on euro-area, the EU on eu (both were filed as eu)
+    stage_version = 3  # 3: the newest euro area (EA21); 2: the euro area on euro-area, the EU on eu (both were filed as eu)
+    fetch_version = 2  # 2: job vacancies from the NACE Rev. 2.1 table
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -644,7 +666,7 @@ class EurostatLabour(Connector):
             if not p.exists():
                 p = self.earlier_copy(raw_dir, name) or p
             if p.exists():
-                found |= sdmx_rows(read_csv(p), rules, out, area=_estat_area, annual=annual, scheme="iso2")
+                found |= sdmx_rows(_with_newest_euro_area(read_csv(p)), rules, out, area=_estat_area, annual=annual, scheme="iso2")
         if not found:
             raise ConnectorError(f"eurostat_labour: no values read from {raw_dir}")
         self.listed_indicators = listed(self.source_id, [f for f in FIGS if f in found], "Eurostat")
@@ -674,6 +696,10 @@ HICP_RULES = [
     Rule("m_energy_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("NRG",)}),
     Rule("m_housing_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("CP04",)}),
 ]
+# Producer prices in industry (mining to water supply, all markets), on a year ago. The United Kingdom's
+# stop in 2020, so they are left out.
+PPI_URL = ESTAT + "sts_inpp_m/M.PRC_PRR.B-E36.NSA.PCH_SM.?format=SDMX-CSV&startPeriod=2000-01"
+PPI_RULES = [Rule("m_ppi_yoy", {"unit": ("PCH_SM",), "nace_r2": ("B-E36",)})]
 # EA is the euro area as it is each month (Bulgaria from 2026); EU27_2020 the EU of 27. The fixed
 # compositions (EA19, EA20) and the old EU28 are left out so each entity has one series.
 HICP_GROUPS = {"EA": "euro-area", "EU27_2020": "eu"}
@@ -693,6 +719,7 @@ class EurostatHICP(Connector):
     source_id = "eurostat_hicp"
     switch = "econ_monthly_fetch"
     fetch_every_days = 7
+    fetch_version = 2  # 2: producer prices added
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -702,7 +729,12 @@ class EurostatHICP(Connector):
 
     def download(self, raw_dir: Path, release: str) -> str:
         self.get(HICP_URL, raw_dir / "hicp.csv", timeout=600)  # about 10 MB; Eurostat takes two or three minutes
-        return HICP_URL
+        try:
+            self.get(PPI_URL, raw_dir / "ppi.csv", timeout=300)
+        except ConnectorError as exc:
+            log.warning("eurostat_hicp: producer prices not downloaded, the last copy is used (%s)", exc)
+            return HICP_URL
+        return f"{HICP_URL} {PPI_URL}"
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
         p = raw_dir / "hicp.csv"
@@ -717,6 +749,13 @@ class EurostatHICP(Connector):
                                  "table's columns: unit, coicop18, geo?)")
         self.listed_indicators = (listed(self.source_id, [f for f in FIGS if f in found], "Eurostat HICP")
                                   + ([figure("m_cpi_yoy", self.source_id, "prc_hicp_minr:TOTAL")] if "m_cpi_yoy" in found else []))
+        p = raw_dir / "ppi.csv"
+        if not p.exists():
+            p = self.earlier_copy(raw_dir, "ppi.csv") or p
+        if p.exists():
+            rows = [r for r in _with_newest_euro_area(read_csv(p)) if code(r.get("geo", "")).upper() != "UK"]
+            if sdmx_rows(rows, PPI_RULES, out, area=_estat_area, scheme="iso2"):
+                self.listed_indicators.append(figure("m_ppi_yoy", self.source_id, "sts_inpp_m:B-E36"))
         return out.stage(con, self.source_id, vintage)
 
 
@@ -754,6 +793,8 @@ FRED_US: dict[str, tuple[str, str, str, str, str, int, str, float]] = {
     "M2SL": ("USA", "us_m2", "Money supply M2 (US)", "M2, seasonally adjusted.", "US$", 0, "M", 1e9),
     "GASREGW": ("USA", "us_petrol_price", "Petrol price, regular (US)", "Average retail price of regular petrol, weekly.",
                 "US$ a gallon", 2, "W", 1),
+    "PPIFID": ("USA", "us_ppi", "Producer prices, final demand (US)", "What US producers get for goods, services and "
+               "construction sold for final use, not seasonally adjusted.", "index, Nov 2009 = 100", 1, "M", 1),
     "CBBTCUSD": ("world", "mk_bitcoin", "Bitcoin price", "Bitcoin in US dollars, daily (Coinbase).", "US$", 0, "D", 1),
     "CBETHUSD": ("world", "mk_ether", "Ether price", "Ether in US dollars, daily (Coinbase).", "US$", 0, "D", 1),
 }
@@ -773,6 +814,7 @@ class FREDUS(Connector):
     source_id = "fred_us"
     switch = "econ_more_fetch"
     fetch_every_days = 1
+    fetch_version = 2  # 2: producer prices added
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -812,6 +854,9 @@ class FREDUS(Connector):
                 pts = dict(fred_points(p.read_text(encoding="utf-8-sig")))
                 for d, v in diff(pts, "M").items():
                     out.add("iso3", ent, "us_payrolls_change", d, v * scale, freq="M")
+            if sid == "PPIFID":  # under the general id too, beside other countries' producer prices
+                for d, v in yoy(dict(fred_points(p.read_text(encoding="utf-8-sig"))), "M").items():
+                    out.add("iso3", ent, "m_ppi_yoy", d, v, freq="M")
         if not found:
             raise ConnectorError(f"fred_us: no series read from {raw_dir}")
         lst = []
@@ -824,7 +869,89 @@ class FREDUS(Connector):
                 lst.append(indicator("us_payrolls_change", "Payrolls change (US)", "Jobs added to non-farm payrolls in the "
                                      "month (the change on the month before). FRED.", "jobs", "economy", self.source_id,
                                      "PAYEMS (change)", decimals=0, frequency="M"))
+            if sid == "PPIFID":
+                lst.append(figure("m_ppi_yoy", self.source_id, "PPIFID (on a year ago)"))
         self.listed_indicators = lst
+        return out.stage(con, self.source_id, vintage)
+
+
+# ------------------------------------------------------------------------------- Stats NZ building consents
+CONSENTS_SITE = "https://www.stats.govt.nz"
+CONSENTS_PAGE = CONSENTS_SITE + "/information-releases/building-consents-issued-{month}-{year}/"
+CONSENTS_LINK = re.compile(r"/assets/[^\"&\s]*?/building-consents-issued-[a-z]+-\d{4}\.xlsx", re.IGNORECASE)
+CONSENTS_SERIES = "1100A1A"  # new dwellings of every kind, actual number (Table 2)
+MONTH_NAMES = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+               "november", "december")
+
+
+def read_consents(rows: list[list]) -> dict[date, float]:
+    """Homes consented each month from Table 2: the year is only on its first month, and the months are
+    short names (Sept). The column is found by Stats NZ's series reference."""
+    texts = [[str(c).strip() if c is not None else "" for c in r] for r in rows]
+    at = next(((i, r.index(CONSENTS_SERIES)) for i, r in enumerate(texts) if CONSENTS_SERIES in r), None)
+    if at is None:
+        return {}
+    out, year = {}, None
+    for r, raw in zip(texts[at[0] + 1:], rows[at[0] + 1:]):
+        left = [c for c in r[:at[1]] if c]
+        if left and (m := re.fullmatch(r"(\d{4})(?:\.0)?", left[0])):
+            year = int(m.group(1))
+        month = next((i for c in left for i, n in enumerate(MONTH_NAMES, 1) if len(c) >= 3 and n.startswith(c.lower())), None)
+        v = num(raw[at[1]]) if len(raw) > at[1] else None
+        if year and month and v is not None:
+            out[date(year, month, 1)] = v
+    return out
+
+
+class StatsNZConsents(Connector):
+    source_id = "statsnz_consents"
+    switch = "econ_monthly_fetch"
+    fetch_every_days = 7
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return fetched_at.strftime("%Y-%m")
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        return None
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        today, page = date.today(), raw_dir / "_page.html"
+        y, m, why = today.year, today.month, ""
+        try:
+            for _ in range(5):  # a month's figures come out about five weeks after it ends
+                y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+                try:
+                    self.get(CONSENTS_PAGE.format(month=MONTH_NAMES[m - 1], year=y), page, cached=False)
+                except ConnectorError as exc:
+                    why = str(exc)
+                    continue
+                hit = CONSENTS_LINK.search(page.read_text(encoding="utf-8", errors="ignore").replace("\\/", "/"))
+                if hit:
+                    self.get(CONSENTS_SITE + hit.group(0), raw_dir / "building_consents.xlsx")
+                    return CONSENTS_SITE + hit.group(0)
+                why = "the release page has no Excel link"
+        finally:
+            page.unlink(missing_ok=True)
+        raise ConnectorError(f"statsnz_consents: no Building consents issued release found for the last five months ({why})")
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        files = sorted(raw_dir.glob("*.xlsx"))
+        homes: dict[date, float] = {}
+        for f in files:
+            for name in xlsx_sheet_names(f):
+                homes = homes or read_consents(xlsx_rows(f, name))
+        if not homes:
+            raise ConnectorError(f"statsnz_consents: no table with the series {CONSENTS_SERIES} (new homes consented) in {raw_dir}")
+        out = DatedRows()
+        for d, v in homes.items():
+            out.add("iso3", "NZL", "nz_homes_consented", d, v, freq="M")
+        for d, v in yoy(homes, "M").items():
+            out.add("iso3", "NZL", "m_permits_yoy", d, v, freq="M")
+        self.listed_indicators = [
+            indicator("nz_homes_consented", "New homes consented (NZ)", "New dwellings given building consent in the month: houses, "
+                      "townhouses, flats, apartments and retirement village units; not seasonally adjusted. Stats NZ.", "homes",
+                      "economy", self.source_id, CONSENTS_SERIES, decimals=0, bounds=(0, 1e5), frequency="M"),
+            figure("m_permits_yoy", self.source_id, f"{CONSENTS_SERIES} (on a year ago)")]
         return out.stage(con, self.source_id, vintage)
 
 

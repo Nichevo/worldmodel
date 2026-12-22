@@ -64,7 +64,7 @@
   name: Our World in Data energy dataset (Ember, Energy Institute, EIA)
   short_name: OWID energy
   publisher: Our World in Data, compiling Ember, the Energy Institute Statistical Review of World Energy and the US EIA
-  url: https://github.com/owid/energy-data
+  url: https://ourworldindata.org/datasets/energy/owid-energy
   licence: CC BY 4.0 (OWID); underlying data from Ember (CC BY 4.0), Energy Institute and EIA, free with attribution
   licence_url: https://creativecommons.org/licenses/by/4.0/
   commercial_use: true
@@ -1369,7 +1369,7 @@
   name: Our World in Data CO2 and greenhouse gas emissions
   short_name: Emissions (OWID)
   publisher: Our World in Data, compiling the Global Carbon Project, Jones et al. (2023) and PRIMAP-hist
-  url: https://github.com/owid/co2-data
+  url: https://ourworldindata.org/datasets/emissions/owid-co2
   licence: CC BY 4.0
   licence_url: https://creativecommons.org/licenses/by/4.0/
   commercial_use: true
@@ -2651,22 +2651,37 @@
   licence_url: https://ec.europa.eu/eurostat/about-us/policies/copyright
   commercial_use: true
   cadence: Quarterly (vacancies), yearly (home ownership); checked monthly
-  attribution: "Eurostat, Job vacancy statistics (jvs_q_nace2) and Distribution of population by tenure status (ilc_lvho02)."
+  attribution: "Eurostat, Job vacancy statistics (jvs_q_r21) and Distribution of population by tenure status (ilc_lvho02)."
   status: active
   default_rank: 2
   standing: 5
   definition: established
 
 - id: eurostat_hicp
-  name: Eurostat harmonised consumer prices (HICP), monthly
-  short_name: Eurostat HICP
+  name: Eurostat harmonised consumer prices (HICP) and producer prices, monthly
+  short_name: Eurostat prices
   publisher: Eurostat
   url: https://ec.europa.eu/eurostat/web/hicp
   licence: CC BY 4.0
   licence_url: https://ec.europa.eu/eurostat/about-us/policies/copyright
   commercial_use: true
   cadence: Monthly (flash at the month's end, full figures mid-month); checked weekly
-  attribution: "Eurostat, HICP - monthly data (index and rate of change), ECOICOP ver. 2 (prc_hicp_minr)."
+  attribution: "Eurostat, HICP - monthly data (index and rate of change), ECOICOP ver. 2 (prc_hicp_minr); Producer prices in industry (sts_inpp_m)."
+  status: active
+  default_rank: 2
+  standing: 5
+  definition: established
+
+- id: statsnz_consents
+  name: Stats NZ building consents issued, new homes by month
+  short_name: Stats NZ consents
+  publisher: Stats NZ Tatauranga Aotearoa
+  url: https://www.stats.govt.nz/information-releases/?filters=Building%20consents
+  licence: CC BY 4.0
+  licence_url: https://www.stats.govt.nz/about-us/legal-matters/licences/
+  commercial_use: true
+  cadence: Monthly, about five weeks after the month ends; checked weekly
+  attribution: "Stats NZ Tatauranga Aotearoa, Building consents issued, licensed under CC BY 4.0."
   status: active
   default_rank: 2
   standing: 5
