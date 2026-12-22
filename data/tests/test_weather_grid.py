@@ -61,7 +61,7 @@ def test_months_become_squares_with_normals(tmp_path):
     raw.mkdir(), scratch.mkdir()
     for y in range(1991, 2012):  # 21 years of 1991-2020: enough for the normals
         zipped(raw, y, list(range(1, 13)), {"tp": lambda m, y=y: 0.002 + 0.001 * (y == 2000), "t2m": lambda m: 288.15})
-    zipped(raw, 2026, [1, 2], {"tp": lambda m: 0.005, "t2m": lambda m: 290.15}, now=True)
+    zipped(raw, 2026, [1, 2], {"tp": lambda m: 0.005, "t2m": lambda m: 290.15, "d2m": lambda m: 290.15, "si10": lambda m: 5.0}, now=True)
     zipped(raw, 2011, [1], {"tp": lambda m: 0.5}, now=True)  # an old year-so-far file: the whole year wins
     rows, found = W.grid_rows(raw, scratch, "era5_monthly")
     assert found["rain"] == set(range(1991, 2012)) | {2026}
@@ -70,6 +70,9 @@ def test_months_become_squares_with_normals(tmp_path):
     assert value(rows, "rain", 1995, 2, -41.0, 175.0) == pytest.approx(2 * calendar.monthrange(1995, 2)[1])
     assert value(rows, "rain", 2011, 1, -41.0, 175.0) == pytest.approx(62)
     assert value(rows, "temp", 2026, 2, -41.5, 175.5) == pytest.approx(17.0)
+    assert value(rows, "humid", 2026, 1, -41.0, 175.0) == pytest.approx(100)  # dew point = temperature: saturated
+    assert value(rows, "wind", 2026, 1, -41.0, 175.0) == pytest.approx(18.0)  # 5 m/s
+    assert W.humidity(np.array([273.15]), np.array([283.15]))[0] == pytest.approx(50, abs=1)
     assert value(rows, "rain", 1995, 1, -41.0, 174.5) is None  # the gap stays a gap
     # the January normal: 20 years at 62 mm and 2000 at 93
     assert value(rows, "rain", WG.NORMAL_YEAR, 1, -41.0, 175.0) == pytest.approx((20 * 62 + 93) / 21, abs=0.5)

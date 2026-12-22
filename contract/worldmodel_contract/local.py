@@ -337,9 +337,9 @@ SETTINGS: dict[str, object] = {
     "land_history_fetch": True,          # HYDE cropland and grazing land by country back to 1700 (via Our World in Data, once a year)
     "land_cities_fetch": True,           # GHSL urban centres: people, built-up area and outlines of about 11,000 cities (300 MB once a year)
     "pop_grid_fetch": True,              # GHSL population grid: people in every 1 km square, added up for the map's Population grid layer (a few hundred MB once a year)
-    "weather_grid_fetch": True,          # ERA5 monthly rain, temperature, snow, sunshine and soil moisture on half-degree squares (Copernicus, same key as drought), for the map's Weather by month layer (about 130 MB kept from 1991)
-    "weather_grid_from": 1991,           # first year of those squares fetched (ERA5 goes back to 1940; each year is about 25 MB of downloads)
-    "weather_grid_measure": "rain",      # the Weather by month layer shows: rain, temp, snow, sun, soil or drought
+    "weather_grid_fetch": True,          # ERA5 monthly rain, temperature, snow, sunshine, soil moisture, wind and humidity on half-degree squares (Copernicus, same key as drought), for the map's Weather by month layer (roughly 3-4 GB kept from 1991)
+    "weather_grid_from": 1991,           # first year of those squares fetched (ERA5 goes back to 1940; each year is about 40 MB of downloads)
+    "weather_grid_measure": "rain",      # the Weather by month layer shows: rain, temp, snow, sun, soil, wind, humid or drought
     "weather_grid_show": "normal",       # colour its squares by: normal (against the month's 1991-2020 normal) or value
     "farm_grid_fetch": True,             # MapSPAM 2020 crop land + FAO GLW 4 farm animals in 10 km squares, for the map's Crops and animals layer (about 140 MB once a year)
     "land_trees_fetch": True,            # Global Forest Watch tree cover and loss by country; council tree lists (contract land.py COUNCILS)
@@ -629,7 +629,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "drought"), "weather_grid_show": ("normal", "value"), "projects_every": ("monthly", "weekly"), "shipyards_every": ("monthly", "fortnightly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "wind", "humid", "drought"), "weather_grid_show": ("normal", "value"), "projects_every": ("monthly", "weekly"), "shipyards_every": ("monthly", "fortnightly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),

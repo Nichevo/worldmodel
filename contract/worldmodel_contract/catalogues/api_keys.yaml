@@ -161,7 +161,7 @@
   signup: https://cds.climate.copernicus.eu/
   how: The same Personal Access Token as for drought. Open the Download tab of ERA5 monthly averaged data on single
     levels once and accept the CC BY licence at the bottom (already done if heat works).
-  unlocks: The map's Weather by month layer (rain, temperature, snow, sunshine and soil moisture for every half-degree
+  unlocks: The map's Weather by month layer (rain, temperature, snow, sunshine, soil moisture, wind and humidity for every half-degree
     square and month from 1991, against the 1991-2020 normal) and the square card's whole history. Without it, the
     square card asks Open-Meteo for the clicked square only.
   limits: Free; requests wait in the CDS queue. A refresh asks for up to 12 years, so the first fill from 1991 takes three refreshes.

@@ -22,7 +22,7 @@ FIRST_YEAR = 1991        # default first year fetched (setting weather_grid_from
 
 # id -> what it is. era5: the CDS variable asked for; short: the names it may have in the NetCDF file;
 # how: how the monthly mean is turned into the shown figure (sum: a daily mean x days in the month x factor;
-# mean: x factor + add); scale: the stored whole number's step; kind: "amount" (shown as % of normal, dry
+# mean: x factor + add; humid: relative humidity from the dew point and the same month's temperature); scale: the stored whole number's step; kind: "amount" (shown as % of normal, dry
 # brown to wet blue), "level" (shown as the difference from normal) or "index" (already against usual).
 MEASURES: dict[str, dict] = {
     "rain": {"name": "Rain", "unit": "mm", "era5": "total_precipitation", "short": ("tp", "total_precipitation"),
@@ -40,6 +40,13 @@ MEASURES: dict[str, dict] = {
     "soil": {"name": "Soil moisture", "unit": "%", "era5": "volumetric_soil_water_layer_1", "short": ("swvl1", "volumetric_soil_water_layer_1"),
              "how": "mean", "factor": 100.0, "scale": 0.1, "kind": "level",
              "about": "Water in the top 7 cm of soil, as a share of its volume (land only)"},
+    "wind": {"name": "Wind", "unit": "km/h", "era5": "10m_wind_speed", "short": ("si10", "10m_wind_speed", "ws10"),
+             "how": "mean", "factor": 3.6, "scale": 0.1, "kind": "level",
+             "about": "Mean wind speed 10 m above the ground over the month (not gusts)"},
+    "humid": {"name": "Humidity", "unit": "%", "era5": "2m_dewpoint_temperature", "short": ("d2m", "2d", "2m_dewpoint_temperature"),
+              "how": "humid", "factor": 1.0, "scale": 0.1, "kind": "level",
+              "about": "Relative humidity near the ground, worked out from the month's mean dew point and temperature "
+                       "(a little lower than the average of hourly humidity)"},
     "drought": {"name": "Drought index", "unit": "index", "era5": None, "short": (), "how": "mean", "factor": 1.0,
                 "scale": 0.01, "kind": "index",
                 "about": "SPEI over the last 3 months (from the drought source): 0 usual, below -1 drought, "

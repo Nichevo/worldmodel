@@ -325,7 +325,7 @@ TABLES: dict[str, Table] = {
             "source_id": "VARCHAR", "vintage": "VARCHAR",
         }, ("measure", "year", "month", "band"),
             "Weather by month on half-degree squares (contract weather_grid: rain, temperature, snow, sunshine, "
-            "soil moisture from the ERA5 monthly means, and the SPEI-3 drought index). width 720 columns from 0°E, "
+            "soil moisture, wind, humidity from the ERA5 monthly means, and the SPEI-3 drought index). width 720 columns from 0°E, "
             "height 361 rows from 90°N, cut into bands of band_rows rows (band 0 the northernmost); grid holds "
             "int16 numbers (value = number x scale, -32768 none), zlib-compressed. year 0 is the month's "
             "1991-2020 normal. Absent before 1.25.0."),

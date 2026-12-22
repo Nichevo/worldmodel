@@ -889,6 +889,11 @@ export default function SettingsPage() {
           on={s.pop_grid_fetch} set={(v) => save({ pop_grid_fetch: v })} />
         <Toggle k="farm_grid_fetch" label="Crops and animals grid (MapSPAM, FAO livestock)" hint="Where 44 crops are grown and six kinds of farm animal kept, in squares of about 10 km (2020), for the map's Crops and animals layer. One download of about 140 MB a year; about 50 MB kept. Off: no Crops and animals layer."
           on={s.farm_grid_fetch} set={(v) => save({ farm_grid_fetch: v })} />
+        <Toggle k="weather_grid_fetch" label="Weather by month on squares (Copernicus ERA5)" hint="Rain, temperature, snow, sunshine, soil moisture, wind and humidity for every half-degree square and month, with the key you use for drought, for the map's Weather by month layer. Twelve years a refresh until all are held (about 40 MB of download a year, roughly 3 to 4 GB kept from 1991). Off: the layer stops getting newer months, and squares not held are read one at a time from Open-Meteo when clicked."
+          on={s.weather_grid_fetch} set={(v) => save({ weather_grid_fetch: v })} />
+        <NumberField k="weather_grid_from" label="Weather squares from" value={s.weather_grid_from} min={1940} max={2020} step={1}
+          note="ERA5 goes back to 1940. The 1991-2020 normals need those years whatever you pick; each earlier year adds about 40 MB of download and 80 MB kept."
+          save={(v) => save({ weather_grid_from: v })} />
         <Toggle k="land_trees_fetch" label="Tree cover and street trees" hint="Global Forest Watch's country file once a year, and council tree lists (Auckland, Wellington, Christchurch, Palmerston North, Hastings, New Plymouth, Waipā; pages of 2,000, a second apart, twice a year). Off: no tree cover loss charts and no street trees layer."
           on={s.land_trees_fetch} set={(v) => save({ land_trees_fetch: v })} />
         <Toggle k="council_trees_overseas" label="Overseas tree lists too" hint="Also Sydney, Melbourne and New York (about 900,000 trees, roughly 150 MB stored). Off: only New Zealand councils' lists (and any you save by hand)."

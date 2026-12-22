@@ -5,7 +5,7 @@ External tools that read the API or the warehouse should check this file.
 
 ## 1.25.0 (2026-12-22)
 
-- New table `weather_grids`: rain, temperature, snow, sunshine and soil moisture for every half-degree square
+- New table `weather_grids`: rain, temperature, snow, sunshine, soil moisture, wind and humidity for every half-degree square
   and month (ERA5 monthly means, new source `era5_monthly`), and the SPEI-3 drought index on the same squares
   (source era5_drought), with each month's 1991-2020 normal as year 0. Absent before 1.25.0; readers should
   treat it as empty.

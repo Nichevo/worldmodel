@@ -2,7 +2,8 @@
 
 era5_monthly
     Copernicus Climate Data Store (CDS), same free key as era5_drought (CDS_API_KEY): ERA5's monthly means of
-    total precipitation, 2 m temperature, snowfall, sunshine duration and soil moisture in the top layer
+    total precipitation, 2 m temperature, snowfall, sunshine duration, soil moisture in the top layer, 10 m
+    wind speed and 2 m dew point (made into relative humidity with the month's temperature)
     (reanalysis-era5-single-levels-monthly-means, CC BY 4.0), asked for on ERA5's half-degree grid, a year a
     request, from setting weather_grid_from (1991) to last month, newest first. Requests wait in the CDS
     queue (shared with era5_drought's lane); a refresh watches it for cds_wait_minutes and a later refresh
@@ -124,6 +125,13 @@ def shown(measure: str, a: np.ndarray, year: int, month: int) -> np.ndarray:
     return a * m["factor"] + m.get("add", 0.0)
 
 
+def humidity(dew_k: np.ndarray, temp_k: np.ndarray) -> np.ndarray:
+    """Relative humidity (%) from dew point and air temperature in kelvin (Magnus formula, over water)."""
+    td, t = dew_k - 273.15, temp_k - 273.15
+    with np.errstate(invalid="ignore", over="ignore"):
+        return np.clip(100 * np.exp(17.625 * td / (243.04 + td)) / np.exp(17.625 * t / (243.04 + t)), 0, 100)
+
+
 def _measure_of(name: str) -> str | None:
     n = name.lower()
     for k in WG.ERA5_MEASURES:
@@ -178,6 +186,9 @@ def grid_rows(raw_dir: Path, scratch: Path, source_id: str) -> tuple[list[tuple]
             continue  # the whole year is held: its file wins
         f, grids = grids_in(path)
         try:
+            # temperature by month in this file, for humidity (dew point and temperature are both "instant"
+            # fields, which the CDS puts in the same file of its zip)
+            temps = {mo: (read, i) for name, months, _la, _lo, read in grids if _measure_of(name) == "temp" for i, mo in enumerate(months)}
             for name, months, lat, lon, read in grids:
                 measure = _measure_of(name)
                 if not measure:
@@ -186,8 +197,14 @@ def grid_rows(raw_dir: Path, scratch: Path, source_id: str) -> tuple[list[tuple]
                 for i, mo in enumerate(months):
                     if (measure, mo.year, mo.month) in seen:
                         continue
+                    if measure == "humid":
+                        t = temps.get(mo)
+                        if t is None:
+                            continue
+                        a = standard(humidity(read(i), t[0](t[1])), lat, lon)
+                    else:
+                        a = standard(shown(measure, read(i), mo.year, mo.month), lat, lon)
                     seen.add((measure, mo.year, mo.month))
-                    a = standard(shown(measure, read(i), mo.year, mo.month), lat, lon)
                     if not np.isfinite(a).any():
                         continue
                     normals.add(measure, mo.year, mo.month, a)
@@ -200,7 +217,7 @@ def grid_rows(raw_dir: Path, scratch: Path, source_id: str) -> tuple[list[tuple]
         scale = WG.MEASURES[measure]["scale"]
         rows += [(measure, WG.NORMAL_YEAR, month, b, WG.WIDTH, WG.HEIGHT, WG.BAND_ROWS, scale, blob) for b, blob in bands(a, scale)]
     if not rows:
-        log.warning("%s: no rain, temperature, snow, sunshine or soil moisture grids found in %s", source_id, raw_dir)
+        log.warning("%s: no rain, temperature, snow, sunshine, soil moisture, wind or humidity grids found in %s", source_id, raw_dir)
     return rows, found
 
 
