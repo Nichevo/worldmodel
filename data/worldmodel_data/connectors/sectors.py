@@ -505,10 +505,21 @@ def _per_kg(unit: str) -> float | None:
     return None
 
 
+def _range_mid(v: str) -> float | None:
+    """A USGS value, or the middle of a range such as "890–1,000" (scandium oxide)."""
+    parts = [num(x) for x in re.split(r"\s*[–-]\s*", v or "") if x.strip()]
+    if len(parts) == 2 and None not in parts:
+        return (parts[0] + parts[1]) / 2
+    return num(v)
+
+
 def usgs_element_prices(table: list[list], rows: Rows, found: set[str]) -> None:
     """Yearly average oxide prices from the rare earths, yttrium and scandium chapters of the MCS long
-    table (salient statistics), as ree_price_<sym> in US$ per kg on the world entity. Only rows that
-    name exactly one element and say oxide count (mischmetal, NdPr and metal prices are left out).
+    table (salient statistics), as ree_price_<sym> in US$ per kg on the world entity. MCS 2026 has
+    Commodity = the element and Statistics_detail "Price, average, dollars per kilogram: Terbium
+    oxide, 99.99% minimum" (Argus FOB China; yttrium says "Y2O3"; scandium gives a range, whose
+    middle counts). Only rows that name exactly one element and an oxide count (mischmetal, NdPr,
+    metal and alloy prices are left out).
     Elements without a price row stay empty; nothing is guessed."""
     h = next((i for i, r in enumerate(table[:10]) if {"commodity", "statistics", "value", "year"} <= {key(c) for c in r}), None)
     if h is None:
@@ -523,14 +534,15 @@ def usgs_element_prices(table: list[list], rows: Rows, found: set[str]) -> None:
             continue
         stat, det = cell(r, c_st), cell(r, c_det)
         text = f"{stat} {det}".lower()
-        if "price" not in text or "oxide" not in f"{text} {cell(r, c_com).lower()}" or "metal" in text:
+        oxide = "oxide" in text or re.search(r"\b[a-z]{1,2}2o3\b", text)  # "Y2O3" in the yttrium chapter
+        if "price" not in text or not oxide or "metal" in text or "alloy" in text:
             continue
         names = {m.lower() for m in ELEMENT_RE.findall(text)} or {m.lower() for m in ELEMENT_RE.findall(cell(r, c_com))}
         if len(names) != 1:
             continue
         m = re.match(r"\s*(\d{4})", cell(r, col["year"]))
         mult = _per_kg(f"{cell(r, c_unit)} {stat}")
-        v = num(cell(r, col["value"]))
+        v = _range_mid(cell(r, col["value"]))
         if not m or mult is None or v is None or v <= 0:
             continue
         ind = f"ree_price_{ELEMENT_NAMES[names.pop()]}"

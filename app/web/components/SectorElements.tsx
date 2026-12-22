@@ -25,7 +25,7 @@ function Price({ x }: { x: SectorElement }) {
   if (!x.prices.length) return null;
   const [y, v] = x.prices[x.prices.length - 1];
   return (
-    <div className="el-price small" title={`${x.name} oxide, yearly average (USGS): ${x.prices.map(([a, b]) => `${a} ${money(b)}`).join(", ")}`}>
+    <div className="el-price small" title={`${x.name} oxide in China, yearly average (USGS): ${x.prices.map(([a, b]) => `${a} ${money(b)}`).join(", ")}`}>
       <Spark s={x.prices} /> <b>{money(v)}/kg</b> <span className="muted">{y}</span>
     </div>
   );
@@ -125,7 +125,7 @@ export function SectorElementsCard({ e, terms }: { e: Elements; terms: Terms }) 
           <p className="small"><b>Watch out for.</b> {open.watch}</p>
           <p className="small"><b>China&apos;s rule.</b> {rule[open.rule]?.note}</p>
           {open.prices.length ? (
-            <div className="small"><b>Oxide price, yearly average (USGS)</b>
+            <div className="small"><b>Oxide price in China, yearly average (USGS)</b>
               <table className="el-mini"><tbody>{open.prices.map(([y, v]) => <tr key={y}><td>{y}</td><td>{money(v)} per kg</td></tr>)}</tbody></table>
             </div>
           ) : <p className="caption">No free yearly price for {open.name.toLowerCase()}.</p>}

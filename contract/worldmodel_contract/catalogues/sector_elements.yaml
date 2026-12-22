@@ -61,6 +61,7 @@ rare_earths:
       rule: none
       watch: "Its price moves with neodymium's; the NdPr price is the one most miners live on."
       more: "Separating praseodymium from neodymium costs more than it is worth for most magnet makers, so they buy the two as one NdPr oxide. Praseodymium also colours welders' goggles and yellow ceramic glazes."
+      price: ree_price_pr
     - sym: Nd
       z: 60
       name: Neodymium
@@ -95,6 +96,7 @@ rare_earths:
       rule: licence
       watch: "A defence choke point. China made nearly all of it; Western arms makers had little stock when licences began."
       more: "Samarium-cobalt magnets are weaker than NdFeB at room temperature but hold their strength much hotter and do not rust, so armed forces prefer them in guided weapons and aircraft. The US has had no samarium separation of its own for decades; new plants are being built under defence contracts."
+      price: ree_price_sm
     - sym: Eu
       z: 63
       name: Europium
@@ -118,6 +120,7 @@ rare_earths:
       rule: licence
       watch: "Hospitals rely on it for MRI scans. Contrast residues now show up in rivers near cities."
       more: "About a third of MRI scans use a gadolinium contrast injection. The body passes most of it, and sewage works do not remove it, so measured gadolinium in rivers and tap water has risen near big cities."
+      price: ree_price_gd
     - sym: Tb
       z: 65
       name: Terbium
@@ -152,6 +155,7 @@ rare_earths:
       rule: paused
       watch: "Small market; would tighten fast if the pause ends."
       more: "Holmium lasers break up kidney stones through a thin fibre. Its market is a few tens of tonnes a year."
+      price: ree_price_ho
     - sym: Er
       z: 68
       name: Erbium
@@ -162,6 +166,7 @@ rare_earths:
       rule: paused
       watch: "Every long internet cable, including NZ's, depends on it, though in tiny amounts."
       more: "A strand of glass with a little erbium in it boosts light signals without turning them into electricity, which is what made long undersea internet cables cheap. Each amplifier holds only milligrams."
+      price: ree_price_er
     - sym: Tm
       z: 69
       name: Thulium
@@ -182,6 +187,7 @@ rare_earths:
       rule: paused
       watch: "Factory laser cutting runs on it; small volumes."
       more: "Most industrial fibre lasers, which cut sheet metal in factories worldwide, have ytterbium in their glass. Ytterbium atoms also tick in some of the most precise clocks yet built."
+      price: ree_price_yb
     - sym: Lu
       z: 71
       name: Lutetium
@@ -192,6 +198,7 @@ rare_earths:
       rule: licence
       watch: "A medical choke point: Lu-177 cancer drugs and PET scanners both need it."
       more: "Lutetium-177 carries radiation straight to prostate and gut tumours. It is made in reactors from ytterbium-176 or lutetium-176, both of which start in rare earth ores."
+      price: ree_price_lu
     - sym: "Y"
       z: 39
       name: Yttrium
@@ -223,7 +230,7 @@ rare_earths:
     - {title: "Little recycled", text: "About 1% of rare earths are recovered from old products; magnets are glued inside motors and hard to take out."}
     - {title: "No open market price", text: "There is no exchange; prices come from paid reporters, and Chinese and outside prices have split apart since 2025."}
   figures:
-    - {title: "Prices", text: "USGS's yearly summary gives average prices for a handful of oxides and for scandium and yttrium. Yearly only; shown as a small line in each row where it exists."}
+    - {title: "Prices", text: "USGS's yearly summary gives average oxide prices for 15 of the 17 (not promethium or thulium), from 2021. They are prices in China (Argus, free on board); outside China yttrium and some heavies cost far more since 2025."}
     - {title: "Output", text: "USGS reports scandium and yttrium on their own; the other 15 only as one rare earth total, which stays in the charts below."}
     - {title: "Trade", text: "UN trade codes only split cerium compounds from the rest, so trade stays a rare earth total."}
     - {title: "No free source", text: "for daily prices or element-by-element mining; those cells stay blank rather than guessed."}
