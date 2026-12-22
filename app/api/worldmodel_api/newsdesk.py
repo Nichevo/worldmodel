@@ -398,6 +398,25 @@ def coming_up(settings: dict, country: str | None = None, limit: int = 100) -> d
     return out
 
 
+def people(settings: dict, country: str) -> dict:
+    """The people and organisations of a country most named in Newsdesk's last 7 days, matched on Wikidata there."""
+    out = {"ok": False, "off": False, "error": None, "home": None, "people": []}
+    if not settings.get("newsdesk_on", True):
+        return {**out, "off": True, "error": "The Newsdesk link is off (Settings > Briefing)."}
+    got = summary(settings)
+    pkg = got["pkg"]
+    out.update(ok=pkg is not None, error=got["error"], home=_home(pkg, got["url"]))
+    rows = ((pkg or {}).get("people") or {}).get(country.upper()) if isinstance((pkg or {}).get("people"), dict) else None
+    own, url = str((pkg or {}).get("api") or ""), got["url"]
+    for p in rows or []:
+        if isinstance(p, dict) and isinstance(p.get("name"), str):
+            out["people"].append({"id": str(p.get("id") or ""), "kind": str(p.get("kind") or "person"), "name": p["name"],
+                                  "who": p.get("who") if isinstance(p.get("who"), str) else None,
+                                  "articles": p.get("articles") if isinstance(p.get("articles"), int) else None,
+                                  "link": fix_link(p.get("link"), own, url)})
+    return out
+
+
 # ----------------------------------------------------------------------------- storyline forecasts (Predictions)
 FORECAST_KINDS = ("escalate", "calm", "end")
 HORIZONS = (30, 90)

@@ -258,3 +258,12 @@ def test_week_carries_what_newsdesk_found(tmp_path, monkeypatch):
     short = [{"kind": "link", "name": "New link", "count": 1, "lines": ["x"]}]   # the summary's short week: already a list
     _fresh(monkeypatch)
     assert newsdesk.week(_with(tmp_path / "b", monkeypatch, week={**WEEK, "found": short}), "2026-W51")["found"][0]["kind"] == "link"
+
+
+def test_people_of_a_country(tmp_path, monkeypatch):
+    s = _with(tmp_path, monkeypatch, people={"MLI": [{"id": "person:Q2", "kind": "person", "name": "Jane Example",
+                                                      "who": "Malian politician", "articles": 30,
+                                                      "link": "http://127.0.0.1:8020/who/person:Q2"}, {"bad": 1}]})
+    got = newsdesk.people({**s, "newsdesk_url": "http://192.168.1.5:8020"}, "mli")
+    assert [p["name"] for p in got["people"]] == ["Jane Example"] and got["people"][0]["link"] == "http://192.168.1.5:8020/who/person:Q2"
+    assert newsdesk.people(s, "NZL")["people"] == [] and newsdesk.people({**s, "newsdesk_on": False}, "MLI")["off"]

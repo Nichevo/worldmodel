@@ -1175,6 +1175,9 @@ export type NewsdeskComingItem = { day: string; day_to: string; what: string; ki
   approx: boolean; by: string | null; outlets: number | null; countries: string[]; link: string | null };
 export type NewsdeskComing = { ok: boolean; off?: boolean; error: string | null; made_at: string | null; home: string | null;
   items: NewsdeskComingItem[]; alerts: { kind: "jump" | "worse" | "due"; title: string; what: string; at: string | null; link: string | null }[] };
+// A country's people and organisations most named in Newsdesk's last 7 days (matched on Wikidata there).
+export type NewsdeskPeople = { ok: boolean; off?: boolean; error: string | null; home: string | null;
+  people: { id: string; kind: string; name: string; who: string | null; articles: number | null; link: string | null }[] };
 // Travel advisories from four governments on one 1-4 scale (0: no level given).
 export type AdvisoryRow = { level: number; words: string | null; parts: boolean | null; updated: string | null; url: string | null };
 export type AdvisoryRegister = { id: "nz" | "au" | "gb" | "us"; name: string; short: string; url: string; read: string | null; count: number; error: string | null };
@@ -2523,6 +2526,7 @@ export const api = {
   newsdeskUpdates: (q: { countries?: string[]; war?: string; placed?: boolean; limit?: number } = {}) => get<NewsdeskUpdates>("/newsdesk/updates", {
     countries: q.countries?.join(",") || undefined, war: q.war, placed: q.placed ? "true" : undefined, limit: q.limit }),
   newsdeskHighlights: (country?: string) => get<NewsdeskHighlights>("/newsdesk/highlights", { country }),
+  newsdeskPeople: (country: string) => get<NewsdeskPeople>(`/newsdesk/people/${encodeURIComponent(country)}`),
   newsdeskComing: (country?: string) => get<NewsdeskComing>("/newsdesk/coming", { country }),
   newsdeskAbout: (entity: string, limit = 8) => get<NewsdeskStories>(`/newsdesk/about/${encodeURIComponent(entity)}?limit=${limit}`),
   advisories: () => get<AdvisoryWorld>("/advisories"),

@@ -4,14 +4,14 @@
 // * Briefing: "From the news desk": alerts on its watched storylines and its Worth a look (early signs before big
 //   stories, blind spots in home-country media, likely campaigns, new links between names, under-covered countries,
 //   the quickest outlet).
-// * Country page: its finds naming the country, and what the news says is coming for it.
+// * Country page: its people and organisations most in the news, its finds, and what the news says is coming for it.
 // * Outlook > Release calendar: NewsComingUp, the dates, deadlines, threats and predictions named in the news.
 // Each card hides itself when Newsdesk is off, not installed or has nothing.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
-import { api, type NewsdeskComing, type NewsdeskComingItem, type NewsdeskHighlight, type NewsdeskHighlights } from "@/lib/api";
+import { api, type NewsdeskComing, type NewsdeskComingItem, type NewsdeskHighlight, type NewsdeskHighlights, type NewsdeskPeople } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { whenText } from "@/lib/bigevents";
 import { useSettings } from "@/lib/settings";
@@ -58,18 +58,22 @@ export default function NewsdeskFinds({ entity, name }: { entity?: string; name?
   const upOn = on && s.newsdesk_upcoming !== false;
   const [h, setH] = useState<NewsdeskHighlights | null>(null);
   const [c, setC] = useState<NewsdeskComing | null>(null);
+  const [pp, setPp] = useState<NewsdeskPeople | null>(null);
   useEffect(() => {
     let live = true;
+    if (on && entity) api.newsdeskPeople(entity).then((x) => live && setPp(x)).catch(() => live && setPp(null));
+    else setPp(null);
     if (hlOn) api.newsdeskHighlights(entity).then((x) => live && setH(x)).catch(() => live && setH(null));
     else setH(null);
     if (upOn) api.newsdeskComing(entity).then((x) => live && setC(x)).catch(() => live && setC(null));
     else setC(null);
     return () => { live = false; };
-  }, [entity, hlOn, upOn]);
+  }, [entity, on, hlOn, upOn]);
   const finds = h?.ok ? h.items : [];
   const alerts = !entity && c?.ok ? c.alerts : [];
   const coming = entity && c?.ok ? c.items.slice(0, 8) : [];
-  if (!finds.length && !alerts.length && !coming.length) return null;
+  const people = entity && pp?.ok ? pp.people : [];
+  if (!finds.length && !alerts.length && !coming.length && !people.length) return null;
   const home = h?.home ?? c?.home ?? null;
   const made = whenText(h?.made_at ?? c?.made_at ?? null);
   const title = "From the news desk";
@@ -81,7 +85,8 @@ export default function NewsdeskFinds({ entity, name }: { entity?: string; name?
         <CardAsk onAsk={() => openAsk({ title: entity ? `From the news desk: ${name ?? entity}` : title, entity, parts: [
           { key: "finds", kind: "notes", label: "Newsdesk's finds (its own checks of the news)", text: finds.map((f) => `${f.name}: ${f.what}`).join("\n") || "none" },
           { key: "alerts", kind: "notes", label: "Alerts on watched storylines", text: alerts.map((a) => `${a.title}: ${a.what}`).join("\n") || "none" },
-          { key: "coming", kind: "notes", label: "Coming up, named in the news", text: coming.map((i) => `${i.day} ${COMING_KIND[i.kind]}: ${i.what}`).join("\n") || "none" }] })} />
+          { key: "coming", kind: "notes", label: "Coming up, named in the news", text: coming.map((i) => `${i.day} ${COMING_KIND[i.kind]}: ${i.what}`).join("\n") || "none" },
+          { key: "people", kind: "notes", label: "People and organisations most in the news", text: people.map((p) => `${p.name}${p.who ? ` (${p.who})` : ""}: ${p.articles ?? 0} articles`).join("\n") || "none" }] })} />
         {home && <a href={`${home}/worth`} className="small" target="_blank" rel="noreferrer">Open in Newsdesk →</a>}
       </div>
       {alerts.length > 0 && (
@@ -92,6 +97,9 @@ export default function NewsdeskFinds({ entity, name }: { entity?: string; name?
           </ul>
         </div>
       )}
+      {people.length > 0 && <><h4 style={{ margin: "4px 0" }}>People in the news, last 7 days</h4>
+        <ul className="small" style={{ margin: "0 0 8px", paddingLeft: 18 }}>{people.map((p) => (
+          <li key={p.id}>{out(p.link, p.name)}{p.who && <span className="muted"> · {p.who}</span>}{p.articles != null && <span className="muted"> · {p.articles} articles</span>}</li>))}</ul></>}
       {finds.length > 0 && <ul style={{ margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "0 12px" }}>
         {finds.slice(0, entity ? 6 : 12).map((f, k) => <FindRow key={k} f={f} />)}</ul>}
       {coming.length > 0 && <><h4 style={{ margin: "8px 0 4px" }}>Coming up, named in the news</h4><ComingRows items={coming} entity={entity} /></>}

@@ -222,3 +222,11 @@ def newsdesk_coming(country: str = Query("", pattern=r"^([A-Za-z]{3})?$", descri
                     limit: int = Query(100, ge=1, le=100)):
     """Newsdesk's Coming up (dates, deadlines, threats and predictions named in the news, next 30 days) and its alerts."""
     return newsdesk.coming_up(userdata.settings(), country or None, limit)
+
+
+@api.get("/newsdesk/people/{country}")
+def newsdesk_people(country: str):
+    """The people and organisations of a country (ISO3) most named in Newsdesk's last 7 days, with who they are."""
+    if not re.fullmatch(r"[A-Za-z]{3}", country):
+        raise HTTPException(400, "country must be an ISO3 code")
+    return newsdesk.people(userdata.settings(), country)
