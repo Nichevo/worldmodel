@@ -575,6 +575,8 @@ SETTINGS: dict[str, object] = {
     "newsdesk_week": True,           # Briefing > Week: Newsdesk's weekly report (top stories, rising/quiet storylines, its write-up)
     "newsdesk_forecasts": True,      # Predictions: Newsdesk's storyline chances (escalate/calm/end in 30 and 90 days), scored
     "newsdesk_war_updates": True,    # Wars + Fighting map layer: Newsdesk's war updates (unchecked Telegram posts) by country
+    "newsdesk_highlights": True,     # Briefing "From the news desk" card, country pages and the Under-covered map layer: Newsdesk's Worth a look
+    "newsdesk_upcoming": True,       # Outlook release calendar, Briefing card and country pages: Newsdesk's Coming up items and alerts
     # WORLD Policy Analysis Center on Harvard Dataverse: its guestbook asks who is downloading
     "world_dataverse_fetch": True,   # refresh downloads WORLD's data files every 90 days once the guestbook is filled in
     "world_dataverse_name": "",      # the guestbook answers, sent with each download (kept on this PC only)

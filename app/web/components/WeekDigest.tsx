@@ -40,7 +40,8 @@ export default function WeekDigest() {
       d.newsdesk.ai?.overview ?? "", ...(d.newsdesk.ai?.points ?? []).map((p) => `- ${p}`),
       "Top stories: " + d.newsdesk.top.map((t) => `${t.title} (${t.outlets ?? 0} outlets)`).join("; "),
       "Storylines rising: " + (d.newsdesk.rising.map((r) => r.title).join("; ") || "none"),
-      "Gone quiet: " + (d.newsdesk.quiet.map((r) => r.title).join("; ") || "none")].filter(Boolean).join("\n") }] : []),
+      "Gone quiet: " + (d.newsdesk.quiet.map((r) => r.title).join("; ") || "none"),
+      ...(d.newsdesk.found ?? []).map((k) => `${k.name}: ${k.lines.join("; ")}`)].filter(Boolean).join("\n") }] : []),
   ];
   const summarise = () => openAsk({ title: `The week ${d.from} to ${d.to}`, parts: text(), send: true,
     question: "Summarise this week for me in a few short paragraphs: what changed, what matters most for my key countries, and what to watch next week." });
@@ -127,6 +128,11 @@ function NewsdeskWeekCard({ w, names }: { w: NewsdeskWeek; names: Record<string,
           {w.quiet.length === 0 ? <p className="muted small">None.</p> : <ul className="small">{w.quiet.map((x) => <li key={x.id}>{out(x.link, x.title)}</li>)}</ul>}
         </div>
       </div>
+      {(w.found?.length ?? 0) > 0 && <>
+        <h4 style={{ margin: "6px 0" }}>What its checks found</h4>
+        <table className="small summary-table"><tbody>{w.found!.map((k) => (
+          <tr key={k.kind}><td style={{ whiteSpace: "nowrap" }}><b>{k.name}</b>{k.count != null ? <span className="muted"> ({k.count})</span> : null}</td>
+            <td>{k.lines.join("; ")}</td></tr>))}</tbody></table></>}
       <p className="caption">From Newsdesk, the separate news app: many outlets and languages grouped into stories{w.ai?.model ? `; the write-up by its local model (${w.ai.model})` : ""}. Settings &gt; Briefing can turn this off.</p>
     </section>
   );

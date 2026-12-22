@@ -573,6 +573,8 @@ export const DEFAULT_SETTINGS: Settings = {
   newsdesk_week: true,
   newsdesk_forecasts: true,
   newsdesk_war_updates: true,
+  newsdesk_highlights: true,
+  newsdesk_upcoming: true,
   world_dataverse_fetch: true,
   world_dataverse_name: "",
   world_dataverse_email: "",

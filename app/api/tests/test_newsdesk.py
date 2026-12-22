@@ -208,3 +208,53 @@ def test_forecasts_kept_and_scored_as_calls(tmp_path, monkeypatch):
     assert done["calm_90"]["href"] == "http://127.0.0.1:8020/storyline/7" and done["calm_90"]["usual"] == 0.25
     g = calls.grades(cs)["newsdesk"]
     assert g["from"] == "back-test" and g["n"] == 8000 and g["key"] == "mixed"
+
+
+HIGHLIGHTS = {"from": "2026-12-19T10:00:00+00:00", "to": "2026-12-20T10:00:00+00:00", "home": "NZL", "items": [
+    {"kind": "signs", "name": "Early signs", "what": "Port strike: early signs 6 days before it broke", "link": "http://127.0.0.1:8020/story/9",
+     "countries": ["MLI"]},
+    {"kind": "under", "name": "Under-covered", "what": "Sudan: 18% of the harm, 2% of the news", "link": "http://127.0.0.1:8020/figures",
+     "countries": ["SDN"]},
+    {"kind": "nonsense", "what": "left out"}],
+    "under_covered": [{"country": "SDN", "ratio": 0.12, "harm": 18.0, "news": 2.1}, {"country": "UKR", "ratio": "x"}]}
+UPCOMING = [{"day": "2026-12-24", "day_to": "2026-12-26", "what": "Ceasefire deadline", "kind": "deadline", "approx": False,
+             "outlets": 4, "countries": ["UKR", "RUS"], "link": "http://127.0.0.1:8020/story/1"},
+            {"day": "2026-12-30", "what": "Election", "kind": "scheduled", "countries": ["NZL"]},
+            {"day": "2026-12-30", "what": "Odd", "kind": "rumour"}]
+ALERTS = [{"storyline_id": 3, "title": "Red Sea shipping", "kind": "jump", "what": "4x its usual day", "at": "2026-12-20T09:00:00+00:00",
+           "link": "http://127.0.0.1:8020/storyline/3"}]
+
+
+def test_highlights_and_under_covered(tmp_path, monkeypatch):
+    s = _with(tmp_path, monkeypatch, highlights=HIGHLIGHTS)
+    got = newsdesk.highlights({**s, "newsdesk_url": "http://192.168.1.5:8020"})
+    assert [i["kind"] for i in got["items"]] == ["signs", "under"]
+    assert got["items"][0]["link"] == "http://192.168.1.5:8020/story/9"
+    assert got["under_covered"] == [{"country": "SDN", "ratio": 0.12, "harm": 18.0, "news": 2.1}]
+    assert [i["kind"] for i in newsdesk.highlights(s, "sdn")["items"]] == ["under"]
+    assert newsdesk.highlights({**s, "newsdesk_highlights": False})["off"]
+
+
+def test_highlights_from_an_older_newsdesk_say_so(tmp_path, monkeypatch):
+    got = newsdesk.highlights(_with(tmp_path, monkeypatch))
+    assert got["ok"] and not got["items"] and "update.bat" in got["error"]
+
+
+def test_coming_up_and_alerts(tmp_path, monkeypatch):
+    s = _with(tmp_path, monkeypatch, upcoming=UPCOMING, alerts=ALERTS)
+    got = newsdesk.coming_up(s)
+    assert [i["what"] for i in got["items"]] == ["Ceasefire deadline", "Election"]
+    assert got["items"][1]["day_to"] == "2026-12-30" and got["items"][0]["outlets"] == 4
+    assert got["alerts"][0]["title"] == "Red Sea shipping"
+    one = newsdesk.coming_up(s, "NZL")
+    assert [i["what"] for i in one["items"]] == ["Election"] and one["alerts"] == []
+    assert newsdesk.coming_up({**s, "newsdesk_upcoming": False})["off"]
+
+
+def test_week_carries_what_newsdesk_found(tmp_path, monkeypatch):
+    found = {"kinds": [{"kind": "signs", "name": "Early signs", "count": 2, "lines": ["a", "b", "c", "d"]}], "card": {}}
+    got = newsdesk.week(_with(tmp_path, monkeypatch, week={**WEEK, "found": found}), "2026-W51")
+    assert got["found"] == [{"kind": "signs", "name": "Early signs", "count": 2, "lines": ["a", "b", "c"]}]
+    short = [{"kind": "link", "name": "New link", "count": 1, "lines": ["x"]}]   # the summary's short week: already a list
+    _fresh(monkeypatch)
+    assert newsdesk.week(_with(tmp_path / "b", monkeypatch, week={**WEEK, "found": short}), "2026-W51")["found"][0]["kind"] == "link"

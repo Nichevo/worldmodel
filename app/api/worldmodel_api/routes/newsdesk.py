@@ -208,3 +208,17 @@ def newsdesk_forecasts():
     d = newsdesk.forecast_set()
     return {"state": state, "open": d.get("open") or [], "settled": len(d.get("settled") or []),
             "backtest": d.get("backtest") or {}, "method": d.get("method")}
+
+
+@api.get("/newsdesk/highlights")
+def newsdesk_highlights(country: str = Query("", pattern=r"^([A-Za-z]{3})?$", description="ISO3: only finds naming it")):
+    """Newsdesk's Worth a look: early signs before big stories, blind spots, likely campaigns, new links between names,
+    under-covered countries and the quickest outlet, plus news share against harm share by country."""
+    return newsdesk.highlights(userdata.settings(), country or None)
+
+
+@api.get("/newsdesk/coming")
+def newsdesk_coming(country: str = Query("", pattern=r"^([A-Za-z]{3})?$", description="ISO3: only items naming it"),
+                    limit: int = Query(100, ge=1, le=100)):
+    """Newsdesk's Coming up (dates, deadlines, threats and predictions named in the news, next 30 days) and its alerts."""
+    return newsdesk.coming_up(userdata.settings(), country or None, limit)
