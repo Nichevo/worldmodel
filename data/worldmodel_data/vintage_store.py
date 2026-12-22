@@ -384,6 +384,7 @@ class Manifest:
     city_value_count: int = 0  # rows in city_values.parquet, if any
     place_count: int = 0    # rows in places.parquet, if any
     history_count: int = 0  # rows in the long-view tables (HISTORY_COLUMNS), if any
+    held: dict | None = None  # held back by layout.review ({at, why}): the build leaves it out until let through
 
     def write(self, path: Path) -> None:
         # Through a temporary file, so a window closed mid-write cannot leave half a manifest.
@@ -419,7 +420,8 @@ class VintageStore:
     def __init__(self, paths: Paths):
         self.paths = paths
 
-    def manifests(self, source_id: str | None = None) -> list[Manifest]:
+    def manifests(self, source_id: str | None = None, held: bool = False) -> list[Manifest]:
+        """The stored vintages, oldest first; those held back (layout.py) only with held=True."""
         root = self.paths.vintages
         pattern = f"{source_id}/*/manifest.json" if source_id else "*/*/manifest.json"
         out = []
@@ -428,14 +430,14 @@ class VintageStore:
                 out.append(Manifest.read(p))
             except (ValueError, TypeError, OSError) as exc:  # one damaged file must not stop every command
                 log.warning("skipped a damaged manifest %s (%s); delete that vintage folder or fetch the source again", p, exc)
-        return sorted(out, key=lambda m: (m.source_id, m.retrieved_at))
+        return sorted((m for m in out if held or not m.held), key=lambda m: (m.source_id, m.retrieved_at))
 
-    def latest(self, source_id: str) -> Manifest | None:
-        ms = self.manifests(source_id)
+    def latest(self, source_id: str, held: bool = False) -> Manifest | None:
+        ms = self.manifests(source_id, held)
         return ms[-1] if ms else None
 
     def find_by_hash(self, source_id: str, sha: str) -> Manifest | None:
-        return next((m for m in self.manifests(source_id) if m.sha256 == sha), None)
+        return next((m for m in self.manifests(source_id, held=True) if m.sha256 == sha), None)
 
     def new_raw_dir(self, source_id: str, release: str, fetched_at: datetime) -> Path:
         d = self.paths.raw / source_id / release / fetched_at.strftime("%Y%m%dT%H%M%SZ")
@@ -444,7 +446,7 @@ class VintageStore:
 
     def vintage_name(self, source_id: str, release: str, fetched_at: datetime) -> str:
         """`release`, or `release+YYYYMMDD` if that release is already stored with other content."""
-        taken = {m.vintage for m in self.manifests(source_id)}
+        taken = {m.vintage for m in self.manifests(source_id, held=True)}
         if release not in taken:
             return release
         name = f"{release}+{fetched_at:%Y%m%d}"
@@ -458,9 +460,11 @@ class VintageStore:
         return self.paths.vintages / source_id / vintage.replace("/", "_")
 
     def prune(self, source_id: str, keep: int) -> int:
-        """Delete all but the `keep` newest vintages of a source (raw files and staged files)."""
-        ms = self.manifests(source_id)
-        old = ms[:-keep] if keep > 0 else []
+        """Delete all but the `keep` newest vintages of a source (raw files and staged files), and the ones
+        held back except the newest."""
+        good = self.manifests(source_id)
+        held = [m for m in self.manifests(source_id, held=True) if m.held]
+        old = good[:-keep] + held[:-1] if keep > 0 else []
         for m in old:
             shutil.rmtree(self.paths.home / m.raw_dir, ignore_errors=True)
             shutil.rmtree(self.vintage_dir(source_id, m.vintage), ignore_errors=True)

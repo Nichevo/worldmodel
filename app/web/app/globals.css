@@ -1197,6 +1197,9 @@ dl.glossary .here { background: var(--surface-2, rgba(127,127,127,0.08)); border
 .health-table td { vertical-align: top; }
 .health-more { white-space: normal; max-width: 340px; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
 .health-more > div { margin-bottom: 3px; }
+.source-change { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.source-change p, .source-change ul { margin: 4px 0; }
+.source-change .chips-row { margin-top: 4px; }
 
 /* API page: copyable examples */
 .code-block { background: var(--surface-2, rgba(127,127,127,0.08)); border: 1px solid var(--border, rgba(127,127,127,0.25)); border-radius: 6px;

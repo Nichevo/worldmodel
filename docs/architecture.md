@@ -33,6 +33,13 @@ build ─► var/warehouse/builds/<build-id>.duckdb.tmp
            4. compact into <build-id>.duckdb, write var/warehouse/CURRENT
 ```
 
+Two checks watch for sources that change over time. Each new download is compared
+with the one before (`data/worldmodel_data/layout.py`): files, columns and units, and
+whether old values all moved by one factor. A suspicious one is stored with
+`held` set in its manifest, left out of builds, and shown on To do until it is let in.
+After each build, `contract/worldmodel_contract/source_changes.py` looks for figures
+that have gone quiet and writes `warehouse/quiet.json`. Both have a switch in Settings.
+
 A connector (`data/worldmodel_data/connectors/`) knows how to download one
 source and turn its files into the long shape: `source_code, indicator_id,
 period_start, freq, breakdown, variant, value, status`. It takes series codes
