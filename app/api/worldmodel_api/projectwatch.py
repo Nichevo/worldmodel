@@ -943,6 +943,74 @@ def start(settings: Callable[[], dict], q: Rows, first_wait: float = 420, every:
     threading.Thread(target=loop, daemon=True, name="projectwatch").start()
 
 
+ADD_NOW_MOST = 50
+
+
+def add_now(q: Rows, settings: dict, n: int = 10, now: datetime | None = None, check: bool = True) -> dict:
+    """The 'Add projects now' button: the next n in the queue are added straight away, outside the slow
+    start and the monthly rate (marked as added by you, so the plan's own adds go on as before), and
+    their first checks start at once in the background, without waiting for the quiet hours."""
+    now = now or datetime.now(UTC)
+    n = max(1, min(int(n or 10), ADD_NOW_MOST))
+    with _lock:
+        d = registry()
+        d.setdefault("started", now.isoformat(timespec="seconds"))
+        have = {p["src"] for p in d["projects"].values()}
+        near = [(p["kind"], p["lon"], p["lat"]) for p in d["projects"].values()]
+        order = pick_order(candidates(q), settings, have, set(d["removed"]), near)
+        got = []
+        for c in order[:n]:
+            p = _new_record(c, "you", now)
+            d["projects"][p["id"]] = p
+            got.append(p)
+        d["last_add"] = now.isoformat(timespec="seconds")
+        d["waiting"] = max(0, len(order) - len(got))
+        _save(d)
+    for p in got:
+        log_event("added", p, "added now with the button", now)
+    started = bool(got) and check and check_these([p["id"] for p in got])
+    return {"added": [{"id": p["id"], "name": p["name"], "kind": p["kind"], "country": p.get("country")} for p in got],
+            "waiting": d["waiting"], "checking": started,
+            "note": None if got else ("Nothing is waiting: the lists have no more projects that pass your size rules and kinds. "
+                                      "Run refresh.bat to read the lists again.")}
+
+
+def check_these(ids: list[str]) -> bool:
+    """First checks of the given projects, one after another in the background, now (not in the
+    quiet hours). False when a round is already running (they are then checked in the next one)."""
+    if _BUSY.locked():
+        return False
+
+    def go():
+        with _BUSY:
+            s = local.load_settings()
+            for pid in ids:
+                with _lock:
+                    p = registry()["projects"].get(pid)
+                if not p:
+                    continue
+                if disk_full():
+                    log_event("waited", None, "the drive is nearly full")
+                    return
+                _STATE["working"] = p["name"]
+                try:
+                    check_project(p, s)
+                    p.pop("error", None)
+                except Exception as exc:  # noqa: BLE001 - noted; tried again at the next due time
+                    p["error"] = str(exc)[:300]
+                    p["last_check"] = datetime.now(UTC).isoformat(timespec="seconds")
+                    log_event("failed", p, str(exc))
+                finally:
+                    _STATE["working"] = None
+                with _lock:
+                    d = registry()
+                    if pid in d["projects"]:
+                        d["projects"][pid] = p
+                        _save(d)
+    threading.Thread(target=go, daemon=True, name="projectwatch-add-now").start()
+    return True
+
+
 def check_now(pid: str, q: Rows) -> bool:
     if _BUSY.locked():
         return False

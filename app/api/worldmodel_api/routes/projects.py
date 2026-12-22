@@ -66,6 +66,19 @@ def projects_add(body: dict = Body(...)):
         raise HTTPException(400, str(exc)) from None
 
 
+@api.post("/watch/projects/add-now")
+def projects_add_now(body: dict = Body(default={})):
+    """Add the next {n} (1-50, default 10) in the queue straight away, outside the slow start, and
+    check them at once."""
+    from worldmodel_api.core import rows
+
+    try:
+        n = int((body or {}).get("n") or 10)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "n must be a number") from None
+    return projectwatch.add_now(rows, local.load_settings(), n)
+
+
 @api.get("/watch/projects/{pid}")
 def projects_detail(pid: str):
     try:

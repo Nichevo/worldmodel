@@ -14,7 +14,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
 import {
-  addProject, answerProject, type CollectionLog, gb, KEY, LIFE_LABEL, type Life, type Pic, type Project, projectAction, projectCheckFile, projectDetail,
+  addProject, addProjectsNow, answerProject, type CollectionLog, gb, KEY, LIFE_LABEL, type Life, type Pic, type Project, projectAction, projectCheckFile, projectDetail,
   projectFile, projectList, type ProjectList, projectLog, type ProjectRow, STAGE_COLOUR, type StageId, thenNowHref,
 } from "@/lib/projects";
 import { tilesFor } from "@/lib/thennow";
@@ -211,7 +211,32 @@ function ProjectCard({ id, list, onChanged, onClose }: { id: string; list: Proje
 }
 
 // ----------------------------------------------------------------------------- the collection log
-function LogCard({ log }: { log: CollectionLog }) {
+function AddNow({ onDone }: { onDone: () => void }) {
+  const [n, setN] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = () => {
+    setBusy(true); setMsg(null);
+    addProjectsNow(n).then((r) => {
+      setBusy(false);
+      setMsg(r.added.length ? `Added ${r.added.length}: ${r.added.slice(0, 6).map((a) => a.name).join(", ")}${r.added.length > 6 ? "…" : ""}. `
+        + (r.checking ? "Their first checks run now, one after another (a minute or two each)." : "A round is running; they are checked straight after it.")
+        : r.note ?? "Nothing was added.");
+      onDone();
+    }).catch((e) => { setBusy(false); setMsg(errText(e)); });
+  };
+  return (
+    <div className="chips-row small" style={{ flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+      <label>Add <select value={n} onChange={(e) => setN(Number(e.target.value))} disabled={busy}>
+        {[5, 10, 25, 50].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+      <button disabled={busy} onClick={go} title="The next projects in the queue are added straight away, outside the slow start, and checked now rather than in the quiet hours">
+        {busy ? "Adding…" : "Add projects now"}</button>
+      {msg && <span>{msg}</span>}
+    </div>
+  );
+}
+
+function LogCard({ log, onChanged }: { log: CollectionLog; onChanged: () => void }) {
   const top = Math.max(1, ...log.days.map((d) => d.clear + d.cloudy + d.failed));
   const warn = log.warn_gb > 0 && log.bytes > log.warn_gb * 1e9;
   return (
@@ -241,6 +266,7 @@ function LogCard({ log }: { log: CollectionLog }) {
         Kept: {gb(log.bytes)}{warn ? <b className="warn-text"> (over your {log.warn_gb} GB warning)</b> : ""}.
         {log.disk_full && <b className="warn-text"> The drive is nearly full: checks wait.</b>}
       </p>
+      {log.on && <AddNow onDone={onChanged} />}
       {log.recent.length > 0 && <details className="small"><summary>What was done lately</summary>
         <ul>{log.recent.slice(0, 40).map((r, i) => <li key={i}><span className="muted">{when(r.t)}</span> {r.what}{r.name ? `: ${r.name}` : ""}{r.note ? ` (${r.note})` : ""}</li>)}</ul></details>}
     </div>
@@ -329,7 +355,7 @@ export default function ProjectsTab() {
   return (
     <>
       {s.projects_on === false && <div className="card"><p className="small warn-text">The projects watch is switched off in <Link href="/settings#projects">Settings &gt; AI and satellite &gt; Projects being built</Link>; what is kept stays.</p></div>}
-      {log && <LogCard log={log} />}
+      {log && <LogCard log={log} onChanged={load} />}
       <div className="card">
         <div className="chips-row small" style={{ flexWrap: "wrap", gap: 8 }}>
           <input type="search" placeholder="Search names, countries, lists" value={f.q} onChange={(e) => set("q", e.target.value)} style={{ width: 220 }} />
