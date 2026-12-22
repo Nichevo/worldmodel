@@ -1,5 +1,7 @@
 "use client";
 
+import SideTabs from "@/components/SideTabs";
+import { CLIMATE_VIEWS, viewIds } from "@/lib/views";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -26,18 +28,6 @@ import { useSettings } from "@/lib/settings";
 // The climate across the world: vital signs, an emissions map, storms, El Niño and policy.
 
 type Tab = "overview" | "world" | "map" | "weather" | "skill" | "ice" | "oceans" | "zones" | "storms" | "enso" | "nature" | "policy" | "country";
-// Eight groups of views; a group with more than one view shows them as a second row of buttons.
-const GROUPS: { id: string; label: string; views: [Tab, string][] }[] = [
-  { id: "overview", label: "Overview", views: [["overview", "Overview"]] },
-  { id: "warming", label: "Warming", views: [["world", "Vital signs"], ["map", "Map and rankings"]] },
-  { id: "weather", label: "Weather and zones", views: [["weather", "Weather by month"], ["skill", "Forecast accuracy"], ["zones", "Climate zones"]] },
-  { id: "ice", label: "Ice and oceans", views: [["ice", "Sea ice"], ["oceans", "Sea level, ocean heat, ice sheets"]] },
-  { id: "storms", label: "Storms and El Niño", views: [["storms", "Storms and alerts"], ["enso", "El Niño"]] },
-  { id: "nature", label: "Nature", views: [["nature", "Nature"]] },
-  { id: "emissions", label: "Emissions and pledges", views: [["policy", "Net zero, pledges and carbon prices"]] },
-  { id: "country", label: "One country", views: [["country", "One country"]] },
-];
-const groupOf = (t: Tab) => GROUPS.find((g) => g.views.some(([v]) => v === t)) ?? GROUPS[0];
 const LIVE_TYPES: Record<string, string> = { TC: "Tropical cyclone", FL: "Flood", DR: "Drought", WF: "Wildfire", EQ: "Earthquake", VO: "Volcano", TS: "Tsunami" };
 const ALERT_COLOR: Record<string, string> = { red: "--div-neg-3", orange: "--series-6", green: "--div-pos-2" };
 
@@ -344,6 +334,9 @@ function ClimatePage() {
   const params = useSearchParams();
   const s = useSettings();
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "overview");
+  // The menu's direct links change only the address, so follow it.
+  const urlTab = params.get("tab");
+  useEffect(() => { if (urlTab && viewIds(CLIMATE_VIEWS).includes(urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [o, setO] = useState<ClimateOverview | null>(null);
   const [h, setH] = useState<ClimateHeadlines | null>(null);
@@ -357,17 +350,11 @@ function ClimatePage() {
   const pick = (c: string) => { setCountry(c); router.replace(`/climate?tab=${tab}&country=${c}`, { scroll: false }); };
   if (error) return <p className="error">{error}</p>;
   if (!o) return <p className="muted">Loading…</p>;
-  const group = groupOf(tab);
   return (
     <div className="grid sector-page">
       <div className="title-row"><h1>Climate</h1> <Help note="climate" /></div>
       <ClimateStrip h={h} onGo={(v) => go(v as Tab)} />
-      <div className="seg climate-tabs" role="tablist">{GROUPS.map((g) => <button key={g.id} role="tab" aria-selected={group.id === g.id} className={group.id === g.id ? "on" : ""}
-        onClick={() => go(g.views[0][0])}>{g.label}</button>)}</div>
-      {group.views.length > 1 && (
-        <div className="seg sub climate-tabs" role="tablist" aria-label={group.label}>{group.views.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t}
-          className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      )}
+      <SideTabs page={CLIMATE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
       {tab === "overview" ? <ClimateOverviewTab h={h} onGo={(v) => go(v as Tab)} more={more} onMore={setMore} />
         : tab === "world" ? <World o={o} /> : tab === "map" ? <MapTab o={o} /> : tab === "storms" ? <Storms /> : tab === "enso" ? <Enso />
         : tab === "policy" ? <>{h?.compare.length ? <KeyCountries h={h} more={more} onMore={setMore} /> : null}<Policy /></>
@@ -380,6 +367,7 @@ function ClimatePage() {
           <ClimateCard entity={country} name={country} />
         </>
       )}
+      </SideTabs>
     </div>
   );
 }
