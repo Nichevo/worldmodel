@@ -4584,6 +4584,26 @@
     get: https://cds.climate.copernicus.eu/datasets/derived-drought-historical-monthly?tab=download
     what: "Normally fetched with your CDS key. By hand: download SPEI (3 and 12 months, reanalysis) for a year and save it as spei_<year>.nc."
 
+- id: era5_monthly
+  name: Monthly rain, temperature, snow, sunshine and soil moisture on half-degree squares from ERA5 (Copernicus Climate Data Store)
+  short_name: ERA5 weather by month
+  publisher: Copernicus Climate Change Service (C3S), ECMWF
+  url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means
+  licence: CC BY 4.0 (free Copernicus account; accept the licence on the dataset once)
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: Monthly, about a week behind; read every two weeks, twelve years at a time until all years from 1991 are held (about 25 MB a year)
+  attribution: "Hersbach, H. et al. (2023): ERA5 monthly averaged data on single levels from 1940 to present. Copernicus Climate Change Service (C3S) Climate Data Store (doi:10.24381/cds.f17050d7). CC BY 4.0."
+  status: active
+  default_rank: 2
+  standing: 4
+  definition: established
+  manual:
+    by_hand: false
+    files: ["wg_*.zip", "wg_*.nc"]
+    get: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means?tab=download
+    what: "Normally fetched with your CDS key. By hand: download a year of monthly averaged reanalysis (total precipitation, 2m temperature, snowfall, sunshine duration, volumetric soil water layer 1) on a 0.5 degree grid as NetCDF and save it as wg_<year>.zip."
+
 - id: speibase
   name: SPEIbase global drought index (CSIC)
   short_name: SPEIbase

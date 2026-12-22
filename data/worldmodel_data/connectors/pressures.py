@@ -201,15 +201,87 @@ class CDSQueue:
         return [n for n, j in self.jobs.items() if j.get("status") not in DONE]
 
 
-def _jobs_path(raw_dir: Path) -> Path:
-    """cds_jobs.json in the source's own raw folder (raw/era5_drought), beside its releases and vintages."""
+def _jobs_path(raw_dir: Path, source_id: str = "era5_drought") -> Path:
+    """cds_jobs.json in the source's own raw folder (raw/<source>), beside its releases and vintages."""
     root = Path(raw_dir).parent.parent
-    return (root if root.name == ERA5Drought.source_id else Path(raw_dir).parent) / JOBS_FILE
+    return (root if root.name == source_id else Path(raw_dir).parent) / JOBS_FILE
 
 
 def _minutes(seconds: float) -> str:
     m = int(seconds // 60)
     return "under a minute" if m < 1 else f"{m} minute{'s' if m != 1 else ''}"
+
+
+def cds_run(conn: Connector, raw_dir: Path, queue: CDSQueue, wanted: dict[str, tuple[str, dict]], token: str,
+            wait: float) -> tuple[list[str], list[str], list[str]]:
+    """Send `wanted` (file name -> (dataset, inputs)) to the CDS queue, keeping requests sent earlier, then watch
+    the queue for `wait` seconds collecting whatever is ready into raw_dir, and move on: a request still queued
+    stays in cds_jobs.json for a later refresh. Returns (collected, failed, still queued)."""
+    sid = conn.source_id
+    # a request sent earlier for what is no longer wanted (held now, or the year so far has grown) is dropped
+    for name in [n for n, j in queue.jobs.items() if wanted.get(n) != (j.get("dataset"), j.get("inputs"))]:
+        log.info("%s: no longer needs CDS request %s (%s)", sid, queue.jobs[name].get("jobID"), name)
+        queue.jobs.pop(name)
+    got: list[str] = []
+    failed: list[str] = []
+    for name, (dataset, inputs) in wanted.items():
+        if name in queue.jobs:
+            continue
+        try:
+            job = cds_submit(conn.client, dataset, inputs, token)
+        except CDSError as exc:
+            if "licen" in str(exc).lower() or "refused the key" in str(exc):
+                queue.save()
+                raise
+            failed.append(f"{name}: {exc}")
+            log.warning("%s: %s", sid, exc)
+            continue
+        except httpx.HTTPError as exc:
+            failed.append(f"{name}: {exc}")
+            log.warning("%s: %s not asked for (%s)", sid, name, exc)
+            continue
+        queue.jobs[name] = {"dataset": dataset, "inputs": inputs, "jobID": job["jobID"], "status": job.get("status"),
+                            "sent_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+        queue.save()
+    sent = len(queue.jobs)
+    t0, step = time.monotonic(), 5.0
+    while True:
+        for name in list(queue.jobs):
+            j = queue.jobs[name]
+            try:
+                job = cds_status(conn.client, j["jobID"], token)
+            except httpx.HTTPError as exc:
+                log.warning("%s: could not ask the CDS about %s (%s); asked again next time", sid, name, exc)
+                continue
+            j["status"] = job.get("status")
+            if j["status"] == "gone":
+                log.info("%s: the CDS no longer knows request %s (%s); it is sent again next time", sid, j["jobID"], name)
+                queue.jobs.pop(name)
+            elif j["status"] in DONE:
+                try:
+                    cds_collect(conn.client, j["dataset"], job, token, raw_dir / name)
+                    got.append(name)
+                except (CDSError, httpx.HTTPError) as exc:
+                    failed.append(f"{name}: {exc}")
+                    log.warning("%s: %s", sid, exc)
+                queue.jobs.pop(name)
+            queue.save()
+        left = queue.queued()
+        spent = time.monotonic() - t0
+        state = (f"{len(got)} of {sent} Copernicus requests collected"
+                 + (f", {len(left)} still in the CDS queue" if left else ""))
+        conn.note(state + (f" (watching {_minutes(spent)} of {_minutes(wait)})" if left and spent < wait else ""))
+        if not left or spent >= wait:
+            break
+        log.info("%s: %s; watching the queue for up to %s more", sid, state, _minutes(wait - spent))
+        conn.sleep(min(step, max(1.0, wait - spent)))
+        step = min(step * 1.5, 60)
+    if left:
+        oldest = min((queue.jobs[n].get("sent_at") or "" for n in left), default="")
+        log.warning("%s: %d request%s still in the Copernicus queue (oldest sent %s); the next refresh "
+                    "collects %s", sid, len(left), "" if len(left) == 1 else "s", oldest[:16].replace("T", " ") or "now",
+                    "it" if len(left) == 1 else "them")
+    return got, failed, left
 
 
 def drought_inputs(year: int, months: list[int], consolidated: bool) -> dict:
@@ -455,6 +527,31 @@ def spei_rows(raw_dir: Path, scratch: Path, countries: Path, crops: np.ndarray |
     return _latest_only(rows)
 
 
+def spei_grid_rows(raw_dir: Path, scratch: Path) -> list[tuple]:
+    """SPEI over 3 months on the contract's half-degree squares (weather_grids rows, measure "drought"), for the
+    map's Weather by month layer; a newer release of a month wins."""
+    from worldmodel_contract import weather_grid as WG
+    from worldmodel_data.connectors.weather_grid import bands, standard
+
+    got: dict[tuple[int, int], list[tuple]] = {}
+    files = nc_files(raw_dir, "spei", scratch)
+    files.sort(key=lambda x: ("_now" in x[1], x[1]))
+    scale = WG.MEASURES["drought"]["scale"]
+    for path, label in files:
+        f, grids = grids_in(path)
+        try:
+            for name, months, lat, lon, read in grids:
+                if accumulation(name, label) != 3:
+                    continue
+                for i, mo in enumerate(months):
+                    a = standard(read(i), lat, lon)
+                    got[(mo.year, mo.month)] = [("drought", mo.year, mo.month, b, WG.WIDTH, WG.HEIGHT, WG.BAND_ROWS, scale, blob)
+                                                for b, blob in bands(a, scale)]
+        finally:
+            f.close()
+    return [r for k in sorted(got) for r in got[k]]
+
+
 def _latest_only(rows: DatedRows) -> DatedRows:
     """A month met twice (a whole year's file and a year-so-far file): the one added last."""
     keep: dict[tuple, tuple] = {}
@@ -532,7 +629,7 @@ class ERA5Drought(Connector):
     alongside = "copernicus"    # requests wait in the CDS queue: their own lane beside the other sources
     fetch_every_days = 14       # and at every refresh while requests wait in the CDS queue (more_due)
     fetch_version = 1
-    stage_version = 1
+    stage_version = 2           # 2: the SPEI-3 grid for the map's Weather by month layer
     sleep = staticmethod(time.sleep)
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -575,69 +672,8 @@ class ERA5Drought(Connector):
             name = f"{kind}_{year}{'' if whole else '_now'}.nc"
             inputs = drought_inputs(year, months, whole) if kind == "spei" else temp_inputs(year, months)
             wanted[name] = (DROUGHT_SET if kind == "spei" else TEMP_SET, inputs)
-        # a request sent earlier for what is no longer wanted (held now, or the year so far has grown) is dropped
-        for name in [n for n, j in queue.jobs.items() if wanted.get(n) != (j.get("dataset"), j.get("inputs"))]:
-            log.info("era5_drought: no longer needs CDS request %s (%s)", queue.jobs[name].get("jobID"), name)
-            queue.jobs.pop(name)
-        got, failed = [], []
-        for name, (dataset, inputs) in wanted.items():
-            if name in queue.jobs:
-                continue
-            try:
-                job = cds_submit(self.client, dataset, inputs, token)
-            except CDSError as exc:
-                if "licen" in str(exc).lower() or "refused the key" in str(exc):
-                    queue.save()
-                    raise
-                failed.append(f"{name}: {exc}")
-                log.warning("era5_drought: %s", exc)
-                continue
-            except httpx.HTTPError as exc:
-                failed.append(f"{name}: {exc}")
-                log.warning("era5_drought: %s not asked for (%s)", name, exc)
-                continue
-            queue.jobs[name] = {"dataset": dataset, "inputs": inputs, "jobID": job["jobID"], "status": job.get("status"),
-                                "sent_at": datetime.now().astimezone().isoformat(timespec="seconds")}
-            queue.save()
-        sent = len(queue.jobs)
         wait = max(0.0, float(s.get("cds_wait_minutes", QUEUE_WAIT) or 0)) * 60
-        t0, step = time.monotonic(), 5.0
-        while True:
-            for name in list(queue.jobs):
-                j = queue.jobs[name]
-                try:
-                    job = cds_status(self.client, j["jobID"], token)
-                except httpx.HTTPError as exc:
-                    log.warning("era5_drought: could not ask the CDS about %s (%s); asked again next time", name, exc)
-                    continue
-                j["status"] = job.get("status")
-                if j["status"] == "gone":
-                    log.info("era5_drought: the CDS no longer knows request %s (%s); it is sent again next time", j["jobID"], name)
-                    queue.jobs.pop(name)
-                elif j["status"] in DONE:
-                    try:
-                        cds_collect(self.client, j["dataset"], job, token, raw_dir / name)
-                        got.append(name)
-                    except (CDSError, httpx.HTTPError) as exc:
-                        failed.append(f"{name}: {exc}")
-                        log.warning("era5_drought: %s", exc)
-                    queue.jobs.pop(name)
-                queue.save()
-            left = queue.queued()
-            spent = time.monotonic() - t0
-            state = (f"{len(got)} of {sent} Copernicus requests collected"
-                     + (f", {len(left)} still in the CDS queue" if left else ""))
-            self.note(state + (f" (watching {_minutes(spent)} of {_minutes(wait)})" if left and spent < wait else ""))
-            if not left or spent >= wait:
-                break
-            log.info("era5_drought: %s; watching the queue for up to %s more", state, _minutes(wait - spent))
-            self.sleep(min(step, max(1.0, wait - spent)))
-            step = min(step * 1.5, 60)
-        if left:
-            oldest = min((queue.jobs[n].get("sent_at") or "" for n in left), default="")
-            log.warning("era5_drought: %d request%s still in the Copernicus queue (oldest sent %s); the next refresh "
-                        "collects %s", len(left), "" if len(left) == 1 else "s", oldest[:16].replace("T", " ") or "now",
-                        "it" if len(left) == 1 else "them")
+        got, failed, left = cds_run(self, raw_dir, queue, wanted, token, wait)
         if not (raw_dir / COUNTRIES_FILE).exists() and not (last and (last / COUNTRIES_FILE).exists()):
             self.get(COUNTRIES_URL, raw_dir / COUNTRIES_FILE)
         if not got and not have:
@@ -660,10 +696,17 @@ class ERA5Drought(Connector):
                 rows = spei_rows(raw_dir, scratch, countries, crop_land(_home_of(raw_dir)), _from_year(), self.source_id)
             if any(p.name.startswith("temp") for p in raw_dir.iterdir()):
                 rows.rows += temp_rows(raw_dir, scratch, countries, _from_year(), self.source_id).rows
+            grid = spei_grid_rows(raw_dir, scratch) if any(p.name.startswith("spei") for p in raw_dir.iterdir()) else []
         finally:
             for p in scratch.glob("*"):
                 p.unlink(missing_ok=True)
             scratch.rmdir()
+        if grid:  # the drought index on squares, for the map's Weather by month layer
+            con.execute("CREATE TABLE wg (measure VARCHAR, year INTEGER, month INTEGER, band INTEGER, width INTEGER, "
+                        "height INTEGER, band_rows INTEGER, scale DOUBLE, grid BLOB)")
+            for i in range(0, len(grid), 500):
+                con.executemany("INSERT INTO wg VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", grid[i:i + 500])
+            self.history_queries = {"weather_grids": "SELECT * FROM wg"}
         found = {r[2] for r in rows.rows}
         self.listed_indicators = spei_listed(self.source_id, found)
         if "pr_temp_anom" in found:

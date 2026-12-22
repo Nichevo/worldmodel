@@ -152,7 +152,8 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                               f"{nat['protected_areas']:,} protected areas, {nat['species_status']:,} "
                                               f"species by name, {nat['pest_presence']:,} pest records, "
                                               f"{nat['farm_grids']:,} crop and farm animal grid bands, "
-                                              f"{nat['land_grids']:,} land cover grid bands"))
+                                              f"{nat['land_grids']:,} land cover grid bands, "
+                                              f"{nat['weather_grids']:,} weather by month grid bands"))
                 net = network_tables.compute(con)
                 lap("networks")
                 if any(net.values()):
