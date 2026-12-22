@@ -33,7 +33,7 @@ from worldmodel_api.economy import (
     set_members,
 )
 
-KEY = ["NZL", "AUS", "USA", "GBR", "eu", "JPN", "CHN", "CAN"]
+KEY = ["NZL", "AUS", "USA", "GBR", "eu", "euro-area", "JPN", "CHN", "CAN"]
 
 # Related pages for each group of the country page ({e} = the country's id). Links only: those pages
 # stay where they are.

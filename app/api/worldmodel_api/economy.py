@@ -20,6 +20,7 @@ from worldmodel_contract.queries import period_label
 
 Rows = Callable[..., list[dict]]
 RECENT_DAYS = 3 * 366  # a figure older than this is not "now"
+STALE_GAP_DAYS = 70  # a source more than about two months behind another gives way to it
 LOOK_BACK_YEARS = 6
 
 
@@ -49,8 +50,14 @@ def _points(q: Rows, inds: list[str], ids: list[str] | None, today: date) -> dic
     cutoff = today - timedelta(days=RECENT_DAYS)
     for k, srcs in by.items():
         ranked = sorted(srcs, key=lambda s: rank.get(s, 99))
-        fresh = [s for s in ranked if srcs[s][-1]["d"] >= cutoff]
-        out[k] = srcs[(fresh or ranked)[0]]
+        fresh = [s for s in ranked if srcs[s][-1]["d"] >= cutoff] or ranked
+        pick = fresh[0]
+        # a lower-ranked source wins when the first has stopped well behind it (the OECD's EU prices
+        # end in December 2025; Eurostat and the World Bank go on)
+        newest = max(fresh, key=lambda s: srcs[s][-1]["d"])
+        if srcs[newest][-1]["d"] > srcs[pick][-1]["d"] + timedelta(days=STALE_GAP_DAYS):
+            pick = newest
+        out[k] = srcs[pick]
     return out
 
 

@@ -28,7 +28,7 @@ def q():
                        ("bis_policy_rate_m", "Policy rate", "%", "M")]:
         con.execute("INSERT INTO indicators VALUES (?, ?, ?, 1, ?)", [i, n, u, f])
     con.execute("INSERT INTO sources VALUES ('oecd_kei', 'OECD', 'OECD short-term'), ('wb_gem', 'World Bank', 'World Bank GEM')")
-    for e in ("NZL", "FJI", "USA"):
+    for e in ("NZL", "FJI", "USA", "FRA"):
         con.execute("INSERT INTO entities VALUES (?, ?, NULL, 'country', NULL)", [e, e])
     con.execute("INSERT INTO memberships VALUES ('oecd', 'NZL', NULL, NULL), ('oecd', 'USA', NULL, NULL)")
 
@@ -39,6 +39,9 @@ def q():
     add("USA", "m_cpi_yoy", "oecd_kei", date(2025, 11, 1), 2.6)
     add("USA", "m_cpi_yoy", "wb_gem", date(2026, 11, 1), 9.9)  # second source: not used where the first has the country
     add("FJI", "m_cpi_yoy", "wb_gem", date(2026, 9, 1), 3.1)  # only the second source has Fiji
+    add("FRA", "m_cpi_yoy", "oecd_kei", date(2025, 12, 1), 0.8)  # the first source stopped a year ago
+    add("FRA", "m_cpi_yoy", "wb_gem", date(2026, 10, 1), 3.7)
+    add("FRA", "m_cpi_yoy", "wb_gem", date(2026, 11, 1), 3.1)
     add("NZL", "m_cpi_yoy", "oecd_kei", date(2026, 7, 1), 3.0, "Q")
     add("NZL", "m_cpi_yoy", "oecd_kei", date(2026, 4, 1), 2.5, "Q")
     add("NZL", "m_unemployment", "oecd_kei", date(2021, 1, 1), 4.0)  # too old: the yearly figure is newer
@@ -75,6 +78,8 @@ def test_now_sources_and_year_ago(q):
     assert us["year_ago"] == {"period": "2025-11", "value": 2.6} and us["change_year"] == pytest.approx(0.1)
     fj = fig(economy.now(q, "FJI", TODAY), "cpi")
     assert fj["source_id"] == "wb_gem" and fj["latest"]["period"] == "2026-09"
+    fr = fig(economy.now(q, "FRA", TODAY), "cpi")  # the first source stopped well behind: the newer one is shown
+    assert fr["source_id"] == "wb_gem" and fr["latest"]["period"] == "2026-11"
 
 
 def test_next_release():

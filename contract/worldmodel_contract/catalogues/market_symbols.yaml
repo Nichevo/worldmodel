@@ -69,7 +69,7 @@ symbols:
   "SNB": {kind: bank, label: Swiss National Bank (policy rate), entity: CHE, use: [bis_policy_rate_m], change: pt}
 
 # data:<country>-<figure>, such as data:NZ-CPI. Countries by two-letter code; figures as below.
-data_countries: {NZ: NZL, US: USA, AU: AUS, GB: GBR, UK: GBR, EU: eu, EA: eu, DE: DEU, JP: JPN, CN: CHN, CA: CAN, FR: FRA, CH: CHE}
+data_countries: {NZ: NZL, US: USA, AU: AUS, GB: GBR, UK: GBR, EU: eu, EA: euro-area, DE: DEU, JP: JPN, CN: CHN, CA: CAN, FR: FRA, CH: CHE}
 data_figures:
   CPI: {label: Inflation (CPI on a year ago), use: [m_cpi_yoy], change: pt}
   CORE: {label: Core inflation (on a year ago), use: [m_core_cpi_yoy], change: pt}

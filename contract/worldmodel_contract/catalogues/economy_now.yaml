@@ -161,7 +161,7 @@ groups:
       - {id: bitcoin, label: Bitcoin (US$), use: [mk_bitcoin], change: pct}
 
 sets:
-  - {name: G20 and key, ids: [NZL, AUS, GBR, USA, CAN, eu, DEU, FRA, ITA, JPN, KOR, CHN, IND, IDN, BRA, MEX, ARG, ZAF, TUR, SAU, RUS]}
+  - {name: G20 and key, ids: [NZL, AUS, GBR, USA, CAN, eu, euro-area, DEU, FRA, ITA, JPN, KOR, CHN, IND, IDN, BRA, MEX, ARG, ZAF, TUR, SAU, RUS]}
   - {name: OECD, group: oecd}
   - {name: EU, group: eu}
   - {name: ASEAN, group: asean}

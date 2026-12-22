@@ -31,6 +31,12 @@ eurostat_labour
     Eurostat SDMX API, SDMX-CSV: the job vacancy rate (jvs_q_nace2, quarterly) and the home
     ownership rate (ilc_lvho02, yearly), EU and neighbouring countries.
 
+eurostat_hicp
+    Eurostat SDMX API, SDMX-CSV: monthly harmonised consumer prices (prc_hicp_minr, ECOICOP ver. 2
+    from 2026), on a year ago and on the month before, all items, core, food, energy and housing,
+    for each EU and EEA country, the EU and the euro area. Fills the gap the OECD left from
+    January 2026.
+
 fred_us
     FRED (the FRED API with FRED_API_KEY, else fredgraph.csv), United States: payrolls, jobless claims, job openings, housing
     starts and permits, factory orders, capacity use, corporate profits, consumer credit, saving,
@@ -81,7 +87,7 @@ import duckdb
 
 from worldmodel_data.connectors import fred
 from worldmodel_data.connectors.base import Connector, ConnectorError
-from worldmodel_data.connectors.econ_monthly import _area, _find, period_start, yoy
+from worldmodel_data.connectors.econ_monthly import _area, _find, figure, period_start, yoy
 from worldmodel_data.connectors.housing import code, read_csv
 from worldmodel_data.connectors.markets import DatedRows, parse_day
 from worldmodel_data.connectors.tabular import entity_for, indicator, key, num
@@ -369,7 +375,7 @@ def sdmx_rows(data: list[dict], rules: list[Rule], out: DatedRows, area=_area, a
         if f == "Q" and (fid, a) in have_mf:
             continue
         for d, x in vals.items():
-            out.add("iso3" if a == "eu" else scheme, a, fid, d, round(x, 6), freq=f)
+            out.add("iso3" if a in ("eu", "euro-area") else scheme, a, fid, d, round(x, 6), freq=f)
             found.add(fid)
     return found
 
@@ -478,7 +484,7 @@ class OECDEcon(Connector):
     source_id = "oecd_econ"
     switch = "econ_more_fetch"
     fetch_every_days = 7
-    stage_version = 1
+    stage_version = 2  # 2: the euro area (EA20) on euro-area, the EU (EU27_2020) on eu, no longer mixed on eu
     pause = OECD_PAUSE
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -596,10 +602,13 @@ ESTAT_TABLES = {
 }
 
 
+ESTAT_GROUPS = {"EA20": "euro-area", "EU27_2020": "eu"}
+
+
 def _estat_area(a: str) -> str | None:
     a = a.upper()
-    if a in ("EA20", "EA19", "EA", "EU27_2020"):
-        return "eu"
+    if a in ESTAT_GROUPS:
+        return ESTAT_GROUPS[a]
     a = {"EL": "GR", "UK": "GB"}.get(a, a)
     return a if len(a) == 2 and entity_for("iso2", a) else None
 
@@ -608,6 +617,7 @@ class EurostatLabour(Connector):
     source_id = "eurostat_labour"
     switch = "econ_more_fetch"
     fetch_every_days = 30
+    stage_version = 2  # 2: the euro area on euro-area, the EU on eu (both were filed as eu)
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -638,6 +648,75 @@ class EurostatLabour(Connector):
         if not found:
             raise ConnectorError(f"eurostat_labour: no values read from {raw_dir}")
         self.listed_indicators = listed(self.source_id, [f for f in FIGS if f in found], "Eurostat")
+        return out.stage(con, self.source_id, vintage)
+
+
+# ------------------------------------------------------------------------------- Eurostat HICP
+# Eurostat's monthly harmonised prices (HICP). From January 2026 Eurostat moved the HICP to a new
+# classification (ECOICOP ver. 2, dimension coicop18) and the base 2025 = 100, in new tables
+# (prc_hicp_minr); the old ones (prc_hicp_manr, prc_hicp_mmor) stopped at December 2025, and so did
+# the OECD's copies of the EU countries' prices. coicop18: TOTAL all items, CP01 food and
+# non-alcoholic drinks, NRG energy, TOT_X_NRG_FOOD all items but energy, food, alcohol and tobacco,
+# CP04 housing, water, electricity, gas and other fuels. unit: RCH_A on a year ago, RCH_M on the
+# month before.
+HICP_URL = (ESTAT + "prc_hicp_minr/M.RCH_A+RCH_M.TOTAL+CP01+NRG+TOT_X_NRG_FOOD+CP04."
+            "?format=SDMX-CSV&startPeriod=2000-01")
+HICP_RULES = [
+    Rule("m_hicp_yoy", {"unit": ("RCH_A",), "coicop18": ("TOTAL",)}),
+    Rule("m_hicp_mom", {"unit": ("RCH_M",), "coicop18": ("TOTAL",)}),
+    # the same figures under the general inflation ids, so the Economy now card and charts have the
+    # EU, the euro area and each EU country up to last month (shown as a second source where the
+    # OECD or the World Bank has the country's own consumer price index)
+    Rule("m_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("TOTAL",)}),
+    Rule("m_cpi_mom", {"unit": ("RCH_M",), "coicop18": ("TOTAL",)}),
+    Rule("m_core_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("TOT_X_NRG_FOOD",)}),
+    Rule("m_food_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("CP01",)}),
+    Rule("m_energy_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("NRG",)}),
+    Rule("m_housing_cpi_yoy", {"unit": ("RCH_A",), "coicop18": ("CP04",)}),
+]
+# EA is the euro area as it is each month (Bulgaria from 2026); EU27_2020 the EU of 27. The fixed
+# compositions (EA19, EA20) and the old EU28 are left out so each entity has one series.
+HICP_GROUPS = {"EA": "euro-area", "EU27_2020": "eu"}
+
+
+def _hicp_area(a: str) -> str | None:
+    a = a.upper()
+    if a in HICP_GROUPS:
+        return HICP_GROUPS[a]
+    if a.startswith(("EA", "EU")) or a == "US":  # US: Eurostat's experimental HICP for the United States
+        return None
+    a = {"EL": "GR", "UK": "GB"}.get(a, a)
+    return a if len(a) == 2 and entity_for("iso2", a) else None
+
+
+class EurostatHICP(Connector):
+    source_id = "eurostat_hicp"
+    switch = "econ_monthly_fetch"
+    fetch_every_days = 7
+
+    def default_release(self, fetched_at: datetime) -> str:
+        return fetched_at.strftime("%Y-%m-%d")
+
+    def release_from_files(self, files: list[Path]) -> str | None:
+        return None
+
+    def download(self, raw_dir: Path, release: str) -> str:
+        self.get(HICP_URL, raw_dir / "hicp.csv", timeout=600)  # about 10 MB; Eurostat takes two or three minutes
+        return HICP_URL
+
+    def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
+        p = raw_dir / "hicp.csv"
+        if not p.exists():
+            p = self.earlier_copy(raw_dir, "hicp.csv") or p
+        if not p.exists():
+            raise ConnectorError(f"eurostat_hicp: hicp.csv not found in {raw_dir}")
+        out = DatedRows()
+        found = sdmx_rows(read_csv(p), HICP_RULES, out, area=_hicp_area, scheme="iso2")
+        if not found:
+            raise ConnectorError(f"eurostat_hicp: no values read from {p.name} (has Eurostat changed the prc_hicp_minr "
+                                 "table's columns: unit, coicop18, geo?)")
+        self.listed_indicators = (listed(self.source_id, [f for f in FIGS if f in found], "Eurostat HICP")
+                                  + ([figure("m_cpi_yoy", self.source_id, "prc_hicp_minr:TOTAL")] if "m_cpi_yoy" in found else []))
         return out.stage(con, self.source_id, vintage)
 
 

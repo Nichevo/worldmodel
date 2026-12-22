@@ -432,7 +432,7 @@ export type Settings = {
   power_sites_fetch: boolean; // refresh reads power plant grounds from OpenStreetMap (Overpass, 40 squares a month)
   energy_flows_fetch: boolean; // refresh reads UN energy statistics and Eurostat power trade
   grid_now: boolean; // Grid now cards read live while open
-  econ_monthly_fetch: boolean; // OECD short-term indicators and confidence, World Bank Global Economic Monitor, monthly
+  econ_monthly_fetch: boolean; // OECD short-term indicators and confidence, World Bank Global Economic Monitor, Eurostat HICP, monthly
   econ_more_fetch: boolean; // more free economic figures: OECD prices/labour/national accounts, BIS, Eurostat, FRED, WGI, ratings, fuel prices
   econ_hover_preview: boolean; // Economy pages: show a figure's recent line when the pointer rests on it
   outlook_fetch: boolean; // OECD leading indicators, quarterly GDP, US yield curve and GDPNow downloaded at refresh

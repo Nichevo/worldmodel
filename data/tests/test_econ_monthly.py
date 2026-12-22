@@ -116,7 +116,8 @@ def test_kei(con):
     assert vals(con, "m_unemployment", "USA") == [("2026-10", "M", 4.4)]
     assert vals(con, "m_unemployment", "NZL") == [("2026-04", "Q", 5.4), ("2026-09", "M", 5.2)]
     assert vals(con, "m_ip_yoy", "DEU") == [("2026-09", "M", -1.5)]
-    assert vals(con, "m_bond_10y", "eu") == [("2026-10", "M", 3.1)]
+    assert vals(con, "m_bond_10y", "euro-area") == [("2026-10", "M", 3.1)]  # EA20 is the euro area, not the EU
+    assert vals(con, "m_bond_10y", "eu") == []
     assert vals(con, "m_bci", "NZL") == [("2026-10", "M", 101.2)]
     assert vals(con, "m_cci", "NZL") == [("2026-10", "M", 98.4)]
     # share price index from the monthly changes, the first year of the run = 100 on average
