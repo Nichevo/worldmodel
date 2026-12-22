@@ -40,6 +40,7 @@ import { showCameraWall, useCameraWall } from "@/lib/cameraWall";
 import { forecastFields, hasWaves, hasWeather, OPACITY as WX_OPACITY, useRadar, useWeatherStatus, useWeatherStep, weatherRasters, WX_LETTERS } from "@/lib/weather";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
 import { useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
+import { OHM_LETTER, OHM_LINE } from "@/lib/ohm";
 import { ALLIANCES_LETTER, useAlliances } from "@/lib/alliances";
 import { TIES_LETTER, useTies } from "@/lib/ties";
 import TiesPick from "@/components/TiesPick";
@@ -132,7 +133,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const wx = useWeatherStatus(hasWeather(letters), hasWaves(letters)).status;
   const wxStep = useWeatherStep();
   const rad = useRadar(on("@")).radar;
-  const world = useWorldIn(on("y"), pastYear);
+  const world = useWorldIn(on("y") && st.history_border_source !== "ohm", pastYear); // "OpenHistoricalMap only": no Cliopatria colours
   const { month } = useMapMonth();
   const allies = useAlliances(on(ALLIANCES_LETTER), (st.map_blocs || "nato").split(",").filter(Boolean),
     month, st.map_layer_opacity?.[ALLIANCES_LETTER] ?? PICTURE_OPACITY[ALLIANCES_LETTER]);
@@ -402,6 +403,9 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     }
     if (on("ß")) all.sea_ice = `${monthLabel(month)} (month bar under the map)`;
     if (on("Ý")) all.borders_then = `${monthLabel(month)}${month > "2019-12" ? " (the 2019 borders)" : ""}`;
+    const ohmShown = st.history_ohm !== false && (on(OHM_LETTER) || (on("y") && st.history_border_source !== "cliopatria"));
+    if (on(OHM_LETTER)) all.ohm_borders = on("y") ? `${yl(pastYear)} (the Then year)` : monthLabel(month);
+    if (ohmShown || on(OHM_LETTER)) legend.push({ label: `OpenHistoricalMap borders of ${on("y") ? yl(pastYear) : monthLabel(month)}; click a name for its dates`, color: OHM_LINE, shape: "outline" });
     // Picture layers over the country colours: climate zones (this app's tiles) and smoke (NASA).
     const rasters: RasterTiles[] = [];
     if (on("k")) {
@@ -495,7 +499,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
       watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null, newsdesk: ndOn ? nd : null };
-  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, wu]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, wu, st.history_ohm, st.history_border_source]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -1358,6 +1362,23 @@ function ThenLayers({ letters, hx, onHx }: { letters: string; hx: string; onHx: 
             onMine={(on) => onHx(on ? `${hx}${places.letter}` : hx.replace(places.letter, ""))} /></span>
         </div>
       )}
+      <label className="small" title="Cliopatria colours each state (3400 BC to 2024, by year); OpenHistoricalMap draws border lines and names dated to the day (strong from about 1700, patchy before; online tiles)">
+        Borders <select value={st.history_border_source ?? "both"}
+          onChange={(e) => saveSettings({ history_border_source: e.target.value as "both" | "cliopatria" | "ohm" }).catch(() => {})}>
+          <option value="both">Both: Cliopatria colours + OpenHistoricalMap lines</option>
+          <option value="cliopatria">Cliopatria only</option>
+          <option value="ohm">OpenHistoricalMap only</option>
+        </select></label>
+      {(st.history_border_source ?? "both") !== "cliopatria" && (
+        <div className="lp-sub">
+          <label className="small" title="Provinces, states and counties of that time inside countries, as thin grey lines">
+            Inner borders <select value={st.history_ohm_inner ?? "zoom"}
+              onChange={(e) => saveSettings({ history_ohm_inner: e.target.value as "zoom" | "always" | "off" }).catch(() => {})}>
+              <option value="zoom">From zoom 4</option><option value="always">Always</option><option value="off">Off</option>
+            </select></label>
+          {st.history_ohm === false && <span className="small muted"> OpenHistoricalMap borders are off in Settings &gt; Long history.</span>}
+        </div>
+      )}
       <label className="small"><input type="checkbox" checked={!!st.history_map_weapons}
         onChange={(e) => saveSettings({ history_map_weapons: e.target.checked }).catch(() => {})} /> Colour states by the weapons they had</label>
       <label className="small"><input type="checkbox" checked={st.history_here !== false}
@@ -1440,6 +1461,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
       : { ok: true, why: "", source: "SafeTravel, Smartraveller, FCDO (GOV.UK) and the US State Department, read at most once a day" };
     if (m.id === "events") return { ok: true, why: "", source: "Events from every source, placed on their country" };
     if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
+    if (m.id === "ohm_borders") return { ok: true, why: "", source: "OpenHistoricalMap's own map tiles, read online as you look (CC0); nothing to download" };
     if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
     if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
     if (m.id === "ties") return { ok: true, why: "", source: "Worked out from the app's own lists: current wars and their backers, group memberships, bases abroad and missile ranges (typed in from public sources), plus BACI trade and OpenSanctions counts" };

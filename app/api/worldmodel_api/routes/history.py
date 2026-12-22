@@ -13,7 +13,7 @@ from fastapi import Body, HTTPException, Query
 from fastapi.responses import Response
 
 from worldmodel_contract import catalogue
-from worldmodel_api import cycles, episodes, history_here, inventions, longhistory, userdata, weapons, wiki
+from worldmodel_api import cycles, episodes, history_here, inventions, longhistory, ohm, userdata, weapons, wiki
 from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 
@@ -146,6 +146,24 @@ def long_here(bbox: str, year: int = Query(..., ge=longhistory.FIRST_YEAR, le=lo
         levels = long_weapon_levels(year)["levels"] if _lh_has("polities") else None
         return history_here.here(rows, _lh_has, *box, year, window, kinds, links, idx, levels, place_links)
     return _lh(("here", box, year, window, tuple(kinds or ()), links, place_links), make)
+
+
+@api.get("/long/ohm/coverage")
+def long_ohm_coverage(step: int = Query(10, ge=5, le=100)):
+    """How many countries OpenHistoricalMap and Cliopatria each have alive every `step` years
+    (1 July), for the history year bar's coverage strip."""
+    return _lh(("ohm_coverage", step), lambda: ohm.coverage(rows, _lh_has, step))
+
+
+@api.get("/long/ohm/state/{osm_id}")
+def long_ohm_state(osm_id: int):
+    """One OpenHistoricalMap state (a boundary relation): names, exact dates, kind, Wikidata and
+    Wikipedia, what began and ended it, the versions just before and after, and the matching
+    Cliopatria state."""
+    s = _lh(("ohm_state", osm_id), lambda: ohm.state(rows, _lh_has, osm_id))
+    if s is None:
+        raise HTTPException(404, f"no OpenHistoricalMap state {osm_id}")
+    return s
 
 
 @api.get("/long/ruled")

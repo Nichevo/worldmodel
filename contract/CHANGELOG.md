@@ -3,6 +3,14 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0 (2026-12-22)
+
+- New table `ohm_states`: OpenHistoricalMap's countries and empires, one row per boundary relation with exact
+  start and end dates (as written and as decimal years), Wikidata id, Wikipedia article and the events that began
+  and ended it (new source `ohm_states`). Absent before 1.26.0; readers should treat it as empty.
+- New settings `ohm_states_fetch`, `history_ohm`, `history_ohm_inner`, `history_ohm_date`, `history_ohm_where` and
+  `history_border_source`.
+
 ## 1.25.0 (2026-12-22)
 
 - New table `weather_grids`: rain, temperature, snow, sunshine, soil moisture, wind and humidity for every half-degree square

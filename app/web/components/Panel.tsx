@@ -43,6 +43,8 @@ import { useDensity, useLayersPinned } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { continentColor, continentVar, entityColors, shortValue } from "@/lib/look";
 import HistoryBar from "@/components/history/HistoryBar";
+import OhmBorders from "@/components/history/OhmBorders";
+import { OHM_LETTER, ohmDate, useOhmCoverage } from "@/lib/ohm";
 import HistoryHere from "@/components/history/HistoryHere";
 import { THEN_LETTER, isThen, setAside, thenLetters, useBattleMarks, useEventYears, useHistoryHere, useViewBox, useWeaponAreas } from "@/lib/historyMode";
 import { useMapYear } from "@/lib/longYear";
@@ -729,7 +731,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const mapStyle = panelStyle(panel.ms, panelSettings.map_style_default);
   const hexOn = useMemo(() => MAP_LAYERS.filter((m) => panel.hx.includes(m.letter)).map((m) => m.id), [panel.hx]);
   const monthOn = hasMonthLayer(letters);
-  const thenBorders = letters.includes("Ý"); // Borders of the time: today's outlines hidden meanwhile
+  const thenBorders = letters.includes("Ý") || letters.includes(OHM_LETTER); // Borders of the time: today's outlines hidden meanwhile
   // In history mode the month follows the Then year (CShapes runs 1886-2019; sea ice from 1978).
   useEffect(() => {
     if (thenOn && monthOn && pastYear >= 1886) setMapMonth(`${Math.min(pastYear, new Date().getFullYear() - 1)}-07`);
@@ -786,6 +788,12 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const wgOn = letters.includes(WGRID_LETTER);
   const wgChoicesNow = useWgChoices(wgOn);
   const { month: mapMonthShown } = useMapMonth();
+  // OpenHistoricalMap's border lines: in Then (unless Settings says Cliopatria only), or ticked as a layer
+  // (Borders of the time, OpenHistoricalMap) on today's map, where they follow the month bar.
+  const ohmSource = panelSettings.history_border_source ?? "both";
+  const ohmOn = letters.includes(OHM_LETTER) || (thenOn && panelSettings.history_ohm !== false && ohmSource !== "cliopatria");
+  const ohmAt = thenOn || panelSettings.history_ohm_date === "july" ? ohmDate(thenOn ? pastYear : +mapMonthShown.slice(0, 4)) : ohmDate(0, mapMonthShown);
+  const ohmCoverage = useOhmCoverage(thenOn && ohmOn);
   const wgM = wgMeasure(panelSettings.weather_grid_measure);
   const wgS = wgShow(panelSettings.weather_grid_show);
   const wgInfo = wgChoicesNow?.measures.find((x) => x.id === wgM);
@@ -845,7 +853,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   };
   const caption = (hint: string) => (
     <>
-      {thenOn ? <>Then, {yl(pastYear)}: states and empires from Seshat&apos;s Cliopatria{panelSettings.history_map_weapons ? " coloured by the weapons they had" : ""}, events within {panelSettings.history_map_window ?? 25} years, castles and forts standing then, rings for battles that changed weapons.
+      {thenOn ? <>Then, {yl(pastYear)}: {ohmSource === "ohm" ? "" : <>states and empires from Seshat&apos;s Cliopatria{panelSettings.history_map_weapons ? " coloured by the weapons they had" : ""}, </>}{ohmOn ? "border lines and names from OpenHistoricalMap (dated to the day; thin before about 1700), " : ""} events within {panelSettings.history_map_window ?? 25} years, castles and forts standing then, rings for battles that changed weapons.
         {!panelSettings.history_keep_today && setAside(asked) ? ` Put aside until Now: ${MAP_LAYERS.filter((m) => setAside(asked).includes(m.letter)).map((m) => m.label).join(", ")}.` : ""} </> : null}
       {shaded ? `${shade.label}, each country's latest year (Our World in Data energy). ` : null}{!shaded && indicator && isSector(indicator.indicator_id) ? <SectorCaption indicator={indicator} values={values} routes={routes} /> : null}{shaded || thenOn ? "" : indicator ? `${sourceLine(indicator)}. ${values.length} countries with data.` : "No background indicator: only the layers."}{indicator && scale ? " Colour scale shared with linked maps." : ""}{!shaded && hatched.length ? ` Hatched: ${hatched.length} where sources disagree.` : ""}
       {timed ? ` Events and timed layers: ${marks.start} to ${marks.end}.` : ""} {hint}
@@ -919,7 +927,9 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         from={[...letters].every((l) => !monthLetters().includes(l) || l === WGRID_LETTER || l === "ß") && wgOn
           ? `${wgInfo?.first ?? 1991}-01` : null} />}
       {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
-        onNow={onNow} />}
+        onNow={onNow} coverage={ohmCoverage} />}
+      <OhmBorders map={mapObj} on={ohmOn} date={ohmAt} inner={panelSettings.history_ohm_inner ?? "zoom"} dark={!!mapStyle}
+        fadeOther={thenOn && ohmSource === "both"} />
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
       {ndId != null && marks.newsdesk && <NewsdeskPanel data={marks.newsdesk} id={ndId} onClose={() => setNdId(null)} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}

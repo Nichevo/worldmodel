@@ -189,3 +189,16 @@ def test_wikipedia_for_an_event_by_its_article(client, monkeypatch):
     assert calls[0][1]["article"] == "Battle of Hastings" and calls[0][2] == "empires" and calls[0][0].startswith("ev_")
     assert r["page"]["extract"] == "x"
     assert client.get("/api/v1/long/event-wikipedia", params={"url": "https://example.com/x"}).status_code == 422
+
+
+def test_ohm_coverage_and_state(client):
+    from worldmodel_api import ohm
+    assert ohm.ohm_year(-500) == -498.5 and ohm.ohm_year(1914) == 1914.5
+    r = client.get("/api/v1/long/ohm/coverage", params={"step": 50}).json()
+    assert r["loaded"] == {"ohm": True, "clio": True} and len(r["years"]) == len(r["ohm"]) == len(r["clio"])
+    at = dict(zip(r["years"], r["ohm"]))
+    assert at[1900] > 100 and at[1900] > at[1000]  # the sample holds OpenHistoricalMap's real list
+    colony = client.get("/api/v1/long/ohm/state/2846164").json()
+    assert colony["name_en"] == "Crown Colony of New Zealand" and colony["start_date"] == "1841-05-03"
+    assert colony["wikidata"] == "Q5148518" and colony["versions"] >= 1
+    assert client.get("/api/v1/long/ohm/state/1").status_code == 404

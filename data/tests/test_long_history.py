@@ -152,3 +152,28 @@ def test_weapon_presence_from_seshat(built):
     assert ("fm_truk_2", "handheld-firearms", "absent", "recorded", 1905, 1948) in rows
     assert ("cn_ming_dyn", "chainmails", "present", "inferred", None, None) in rows
     assert con.execute("SELECT count(DISTINCT tech) FROM weapon_presence").fetchone()[0] == 7
+
+
+def test_ohm_dates_as_decimal_years():
+    from worldmodel_data.connectors.ohm import dec_year
+    assert dec_year("1841-05-03") == pytest.approx(1841 + (31 + 28 + 31 + 30 + 2.5) / 365)
+    assert dec_year("1195") == pytest.approx(1195 + 0.5 / 365)          # a year alone starts on its first day ...
+    assert dec_year("1195", end=True) == pytest.approx(1196 - 0.5 / 365)  # ... and ends on its last
+    assert dec_year("1652-02", end=True) == pytest.approx(1652 + (31 + 28.5) / 366)
+    assert dec_year("-3400") < -3399 and dec_year("~1500") is None and dec_year("1900-13") is None
+
+
+def test_ohm_states(tmp_path):
+    home = Paths(tmp_path / "var")
+    store = VintageStore(home)
+    CONNECTORS["ohm_states"]().ingest(store, FIXTURES / "ohm_states")
+    con = duckdb.connect(str(build(home).path), read_only=True)
+    rows = {r[0]: r for r in con.execute(
+        "SELECT osm_id, name_en, admin_level, from_dec, to_dec, wikidata, end_note FROM ohm_states").fetchall()}
+    colony = rows[2846164]
+    assert colony[1] == "Crown Colony of New Zealand" and colony[5] == "Q5148518"
+    assert 1841.3 < colony[3] < 1841.4 and 1852.4 < colony[4] < 1852.6
+    assert rows[2691838][3] < -3399  # BC kept
+    assert 1 not in rows  # "~1500" cannot be placed
+    alive_1850 = [r[1] for r in rows.values() if r[3] <= 1850.5 < (r[4] or 9999)]
+    assert sorted(alive_1850) == ["Baden", "Crown Colony of New Zealand", "Ottoman Empire"]
