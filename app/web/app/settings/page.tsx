@@ -383,6 +383,28 @@ export default function SettingsPage() {
         </p>
         <Toggle k="history_borders_fetch" label="Borders of states and empires (Cliopatria)" hint="One 46 MB download from GitHub, checked twice a year during .\refresh.bat, stored at about 15 MB. Off: no new borders; age of empires, who ruled where, empire maps and World in year keep the last ones (or stay empty)."
           on={s.history_borders_fetch} set={(v) => save({ history_borders_fetch: v })} />
+        <Toggle k="ohm_states_fetch" label="OpenHistoricalMap's list of countries and empires (exact dates, Wikidata links)" hint="One query a month to OpenHistoricalMap's own query server, names and dates only (about 14 MB). Off: the border lines still draw, but the coverage strip on the history year bar and the links and versions on a border's card keep the last list (or are missing)."
+          on={s.ohm_states_fetch} set={(v) => save({ ohm_states_fetch: v })} />
+        <Toggle k="history_ohm" label="History maps: OpenHistoricalMap's border lines and names" hint="Country and empire borders as OpenHistoricalMap's volunteers map them, dated to the day, drawn from its online map tiles as you look (nothing stored). Strong from about 1700, patchy before. Off: the Map's history mode and World in year show only Cliopatria's states (the Borders of the time (OpenHistoricalMap) layer still works when ticked)."
+          on={s.history_ohm} set={(v) => save({ history_ohm: v })} />
+        <label className="small setting setting-inline">History maps&apos; borders{" "}
+          <select value={s.history_border_source} onChange={(e) => save({ history_border_source: e.target.value as typeof s.history_border_source })} aria-label="History maps' borders">
+            <option value="both">Both: Cliopatria colours with OpenHistoricalMap lines on top</option>
+            <option value="cliopatria">Cliopatria only (no OpenHistoricalMap lines)</option>
+            <option value="ohm">OpenHistoricalMap only (no Cliopatria colours, weapons colouring or state cards)</option>
+          </select></label>
+        <label className="small setting setting-inline">OpenHistoricalMap inner borders (provinces, states){" "}
+          <select value={s.history_ohm_inner} onChange={(e) => save({ history_ohm_inner: e.target.value as typeof s.history_ohm_inner })} aria-label="Inner borders">
+            <option value="zoom">From zoom 4</option><option value="always">Always (busy zoomed out)</option><option value="off">Off</option>
+          </select></label>
+        <label className="small setting setting-inline">OpenHistoricalMap date on today&apos;s map{" "}
+          <select value={s.history_ohm_date} onChange={(e) => save({ history_ohm_date: e.target.value as typeof s.history_ohm_date })} aria-label="Date within the year">
+            <option value="month">The month bar&apos;s month</option><option value="july">1 July of the month bar&apos;s year</option>
+          </select> <span className="muted">History mode always uses 1 July of the Then year.</span></label>
+        <label className="small setting setting-inline">OpenHistoricalMap lines on{" "}
+          <select value={s.history_ohm_where} onChange={(e) => save({ history_ohm_where: e.target.value as typeof s.history_ohm_where })} aria-label="Where OpenHistoricalMap lines show">
+            <option value="both">The Map&apos;s history mode and Long history&apos;s World map by year</option><option value="then">The Map&apos;s history mode only</option>
+          </select></label>
         <Toggle k="history_series_fetch" label="Long-run figures (population since 10,000 BC, Maddison GDP, literacy...)" hint="Nine chart files from Our World in Data every three months. Off: the long charts, reach back, then and now and the eight factors keep the last figures."
           on={s.history_series_fetch} set={(v) => save({ history_series_fetch: v })} />
         <Toggle k="history_events_fetch" label="Events far back and rulers (Wikidata) and NOAA's earthquakes, eruptions and tsunamis" hint="Sixteen Wikidata queries a month, one after another (wars, battles, plagues, treaties; famous buildings, cities founded, religions, writing; rulers), and about 50 small NOAA pages every three months. Off: the events on long charts, empire cards and World in year maps keep the last ones."

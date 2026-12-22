@@ -8,7 +8,8 @@ each source; see connectors/history.py).
 * history_events: each event given a country (from its ISO3 code) and a region (from its
   place), one row per event;
 * history_rulers: rulers and the years of their reigns, one row per person, post and start;
-* weapon_presence: Seshat's military technologies by state (the latest vintage).
+* weapon_presence: Seshat's military technologies by state (the latest vintage);
+* ohm_states: OpenHistoricalMap's countries and empires with exact dates (the latest vintage).
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ EVENTS_DDL = """CREATE TABLE history_events (event_id VARCHAR, kind VARCHAR, tit
     end_year INTEGER, month INTEGER, day INTEGER, lat DOUBLE, lon DOUBLE, place VARCHAR, entity_id VARCHAR,
     region VARCHAR, deaths DOUBLE, size DOUBLE, size_unit VARCHAR, links INTEGER, url VARCHAR, source_id VARCHAR,
     vintage VARCHAR)"""
+OHM_DDL = """CREATE TABLE ohm_states (osm_id BIGINT, name VARCHAR, name_en VARCHAR, admin_level INTEGER,
+    border_type VARCHAR, start_date VARCHAR, end_date VARCHAR, from_dec DOUBLE, to_dec DOUBLE, wikidata VARCHAR,
+    wikipedia VARCHAR, start_event VARCHAR, end_event VARCHAR, end_note VARCHAR, source_id VARCHAR, vintage VARCHAR)"""
 RULERS_DDL = """CREATE TABLE history_rulers (ruler_key VARCHAR, person VARCHAR, name VARCHAR, post VARCHAR,
     over_qid VARCHAR, over_name VARCHAR, from_year INTEGER, to_year INTEGER, links INTEGER, url VARCHAR,
     source_id VARCHAR, vintage VARCHAR)"""
@@ -67,6 +71,16 @@ def compute(con: duckdb.DuckDBPyConnection) -> tuple[int, int, int]:
         FROM src.raw_weapon_presence
         WHERE polity IS NOT NULL AND tech IS NOT NULL AND value IS NOT NULL
           AND vintage = (SELECT max(vintage) FROM src.raw_weapon_presence)""")
+    con.execute(OHM_DDL)
+    # OpenHistoricalMap's states (connectors/ohm.py), the latest vintage only, one row per boundary relation.
+    con.execute("""
+        INSERT INTO ohm_states
+        SELECT osm_id, name, name_en, admin_level, border_type, start_date, end_date, from_dec, to_dec, wikidata,
+               wikipedia, start_event, end_event, end_note, source_id, vintage
+        FROM src.raw_ohm_states
+        WHERE osm_id IS NOT NULL AND from_dec IS NOT NULL
+          AND vintage = (SELECT max(vintage) FROM src.raw_ohm_states)
+        QUALIFY row_number() OVER (PARTITION BY osm_id ORDER BY name) = 1""")
     con.execute("""
         INSERT INTO history_rulers
         SELECT ruler_key, person, name, post, over_qid, over_name, from_year, to_year, links, url, source_id, vintage

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEMA_VERSION = "1.25.0"
+SCHEMA_VERSION = "1.26.0"
 
 # Status codes in observations.status / series.status
 STATUS_ESTIMATE = "E"  # observed or estimated by the source
@@ -268,6 +268,18 @@ TABLES: dict[str, Table] = {
             "irons, crossbows, handheld-firearms...); value is present, absent, unknown and the like; sure is "
             "recorded, inferred or suspected; year_from and year_to, when set, narrow the value to part of the "
             "state's life. Absent before 1.18.0."),
+        Table("ohm_states", {
+            "osm_id": "BIGINT", "name": "VARCHAR", "name_en": "VARCHAR", "admin_level": "INTEGER",
+            "border_type": "VARCHAR", "start_date": "VARCHAR", "end_date": "VARCHAR", "from_dec": "DOUBLE",
+            "to_dec": "DOUBLE", "wikidata": "VARCHAR", "wikipedia": "VARCHAR", "start_event": "VARCHAR",
+            "end_event": "VARCHAR", "end_note": "VARCHAR", "source_id": "VARCHAR", "vintage": "VARCHAR",
+        }, ("osm_id",),
+            "OpenHistoricalMap's countries (admin_level 2) and empires and unions (1), one row per boundary "
+            "relation (osm_id) with unchanged borders: name (its own language), name_en, border_type (kingdom, "
+            "colony, empire...), start_date and end_date as OpenHistoricalMap writes them (YYYY, YYYY-MM or "
+            "YYYY-MM-DD, negative years astronomical), from_dec and to_dec the same as decimal years (to_dec empty "
+            "while it lasts), the events that began and ended it and end_note (what became of it). The border lines "
+            "themselves come from OpenHistoricalMap's vector tiles. Absent before 1.26.0."),
         Table("history_events", {
             "event_id": "VARCHAR", "kind": "VARCHAR", "title": "VARCHAR", "year": "INTEGER", "end_year": "INTEGER",
             "month": "INTEGER", "day": "INTEGER", "lat": "DOUBLE", "lon": "DOUBLE", "place": "VARCHAR",

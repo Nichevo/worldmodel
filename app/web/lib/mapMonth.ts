@@ -7,7 +7,7 @@ import { saveSettings, useSettings } from "@/lib/settings";
 import { MAP_LAYERS } from "@/lib/workspace";
 
 // The layers that follow the month, by id; the month bar shows while one of them is on.
-export const MONTH_LAYER_IDS = ["alliances", "borders_then", "sea_ice", "weather_month"] as const;
+export const MONTH_LAYER_IDS = ["alliances", "borders_then", "ohm_borders", "sea_ice", "weather_month"] as const;
 // (worked out when asked: lib/layers reads this file, and lib/workspace reads lib/layers through lib/spikes)
 export const monthLetters = () => MAP_LAYERS.filter((m) => (MONTH_LAYER_IDS as readonly string[]).includes(m.id)).map((m) => m.letter).join("");
 export const hasMonthLayer = (letters: string) => [...monthLetters()].some((l) => letters.includes(l));

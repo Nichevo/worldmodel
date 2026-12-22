@@ -51,6 +51,7 @@ import { EMPTY as EMPTY_QUERY, queryHref } from "@/lib/query";
 import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS } from "@/lib/fuels";
 import { metalFilter } from "@/lib/mines";
+import { ohmClickAt } from "@/lib/ohm";
 import { KeyCard, Legend, PlaneColourKey } from "@/components/MapKey";
 
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
@@ -774,6 +775,8 @@ export default function WorldMap({
           return;
         }
       }
+      // OpenHistoricalMap's names and lines (history maps): their own card, not the state under them.
+      if (ohmClickAt(m, e.point, e.lngLat)) return;
       if (m.getLayer("ov-areas") && areaPick.current) {
         const f = m.queryRenderedFeatures(e.point, { layers: ["ov-areas"] })[0];
         const key = f?.properties?.key;
