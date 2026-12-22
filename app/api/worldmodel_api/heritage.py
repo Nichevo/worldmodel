@@ -283,9 +283,9 @@ def _keep(name: str, d: dict) -> dict:
     d["at"] = datetime.now(timezone.utc).isoformat()
     f = _cache() / name
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
+    tmp = local.spare(f)
     tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(f)
+    local.swap(tmp, f)
     return d
 
 

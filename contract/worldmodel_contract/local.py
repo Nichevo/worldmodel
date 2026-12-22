@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1384,13 +1385,46 @@ def latest_vintage(source_id: str, root: Path | None = None) -> str | None:
     return best["vintage"] if best else None
 
 
+def spare(path: Path) -> Path:
+    """The temporary file to write before swap() puts it in place: a name of this writer's own, so two threads,
+    or two of the app's processes, saving the same file at once don't trip over each other's half-written copy."""
+    return path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+
+
+def swap(tmp: Path, path: Path) -> None:
+    """Put a finished temporary file in place. On Windows that fails for a moment while anyone reads or swaps the
+    file, so it is tried again for about two seconds."""
+    for i in range(10):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i == 9:
+                Path(tmp).unlink(missing_ok=True)
+                raise
+            time.sleep(0.05 * (i + 1))
+
+
+def clear_spares(folder: Path | None = None, older_s: float = 86400) -> int:
+    """Remove temporary files left in the user folder by an app stopped in the middle of a save."""
+    n, folder = 0, folder or user_dir()
+    for p in folder.rglob("*.tmp") if folder.is_dir() else ():
+        try:
+            if time.time() - p.stat().st_mtime > older_s:
+                p.unlink()
+                n += 1
+        except OSError:
+            continue
+    return n
+
+
 def save_json(path: Path, data, **dumps) -> None:
     """Write JSON whole or not at all (a temporary file, then swapped in): a reader never meets a half-written
     file, which the stores here would take as empty and the next save would keep."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = spare(path)
     tmp.write_text(json.dumps(data, **dumps), encoding="utf-8")
-    tmp.replace(path)
+    swap(tmp, path)
 
 
 def accept_shrink(source_id: str, root: Path | None = None) -> dict:

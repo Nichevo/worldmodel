@@ -24,6 +24,8 @@ from pathlib import Path
 
 import httpx
 
+from worldmodel_contract import local
+
 log = logging.getLogger(__name__)
 
 GFW_SEARCH = "https://gateway.api.globalfishingwatch.org/v3/vessels/search"
@@ -57,9 +59,9 @@ class Owners:
         data = {k: v for k, v in (self.cache or {}).items() if now - v.get("at", 0) < KEEP}
         self.cache = data
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
+        tmp = local.spare(self.file)
         tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(self.file)
+        local.swap(tmp, self.file)
 
     def peek(self, key: str, part: str) -> dict | None:
         """A part already kept for a ship (fresh or not), without asking anyone."""

@@ -41,9 +41,9 @@ def _read_json(name: str, default):
 def _write_json(name: str, data) -> None:
     path = _path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 def now() -> str:
@@ -132,9 +132,9 @@ def _history() -> list[dict]:
 def _rewrite(entries: list[dict]) -> None:
     path = _path("history.jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 def _marks() -> dict[str, dict]:

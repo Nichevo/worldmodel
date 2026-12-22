@@ -66,9 +66,9 @@ def root() -> Path:
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 def _read(path: Path):

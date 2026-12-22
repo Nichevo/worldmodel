@@ -62,16 +62,13 @@ def _tiles_starter() -> None:
 API_THREADS = 120
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    try:  # more threads for page calls: most of a call's time is spent waiting (a lock, a kept answer being worked out,
-        # a site), and with the default 40 a few dozen waiting calls left even instant ones (a country's wars, read from
-        # a file) queueing for ten seconds and more. Waiting threads cost next to nothing.
-        import anyio.to_thread
+def background_on() -> bool:
+    """Whether this process does the background work: the collectors of live ships and planes, the watches, the
+    warm-up after a build and the rest. WORLDMODEL_BACKGROUND=0 starts one that only answers calls."""
+    return os.environ.get("WORLDMODEL_BACKGROUND", "1") != "0"
 
-        anyio.to_thread.current_default_thread_limiter().total_tokens = API_THREADS
-    except Exception:  # noqa: BLE001 - the default then
-        pass
+
+def _start_background() -> wiki.Background:
     background = wiki.Background(wiki_targets)
     background.start()
     try:  # ships saved in the background while the app runs (Settings > Transport: Collect ships)
@@ -212,6 +209,10 @@ async def lifespan(_app: FastAPI):
     except Exception:  # noqa: BLE001 - the Land use in view panel says what is wrong
         pass
     try:
+        local.clear_spares()  # half-written copies left by a stop in the middle of a save
+    except Exception:  # noqa: BLE001 - only leftovers
+        pass
+    try:
         spotting.recover()  # a scan left running when the app stopped waits, paused
     except Exception:  # noqa: BLE001 - shown on the Satellite page
         pass
@@ -220,9 +221,24 @@ async def lifespan(_app: FastAPI):
         thennow.timelapse_recover()  # a timelapse being made when the app stopped carries on
     except Exception:  # noqa: BLE001 - shown on the Satellite page
         pass
+    return background
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:  # more threads for page calls: most of a call's time is spent waiting (a lock, a kept answer being worked out,
+        # a site), and with the default 40 a few dozen waiting calls left even instant ones (a country's wars, read from
+        # a file) queueing for ten seconds and more. Waiting threads cost next to nothing.
+        import anyio.to_thread
+
+        anyio.to_thread.current_default_thread_limiter().total_tokens = API_THREADS
+    except Exception:  # noqa: BLE001 - the default then
+        pass
+    background = _start_background() if background_on() else None
     yield
     speed.BOOK.write()  # the day's timings, as far as they go
-    background.close()
+    if background:
+        background.close()
     from worldmodel_api import offload
 
     offload.shutdown()  # the helper program for heavy background work
@@ -239,7 +255,8 @@ NOT_WRITES = ("/api/v1/activity", "/api/v1/speed/report")
 
 class _AfterWrite:
     """Lists kept for a few seconds (core.AFTER_WRITE: the To do list) are worked out afresh after any
-    change made through the API (a mark, a wish, a setting, a job started)."""
+    change made through the API (a mark, a wish, a setting, a job started), in this process and, through
+    core.CHANGES, in any other of the app's processes."""
 
     def __init__(self, inner):
         self.inner = inner
@@ -247,12 +264,13 @@ class _AfterWrite:
     async def __call__(self, scope, receive, send):
         write = (scope["type"] == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS")
                  and not scope.get("path", "").startswith(NOT_WRITES))
+        if scope["type"] == "http":
+            core.CHANGES.look()
         try:
             await self.inner(scope, receive, send)
         finally:
             if write:
-                for forget in core.AFTER_WRITE:
-                    forget()
+                core.CHANGES.saved()
 
 
 app.add_middleware(_AfterWrite)

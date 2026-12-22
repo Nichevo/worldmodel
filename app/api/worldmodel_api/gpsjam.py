@@ -172,9 +172,9 @@ class Jam:
         try:
             self._dir().mkdir(parents=True, exist_ok=True)
             for d, cells in snap.items():
-                tmp = self._dir() / f"{d}.json.tmp"
+                tmp = local.spare(self._dir() / f"{d}.json")
                 tmp.write_text(json.dumps(cells, separators=(",", ":")), encoding="utf-8")
-                tmp.replace(self._dir() / f"{d}.json")
+                local.swap(tmp, self._dir() / f"{d}.json")
             cut = (datetime.now(UTC).date() - timedelta(days=KEEP_DAYS)).isoformat()
             for f in self._dir().glob("*.json"):
                 if f.stem < cut:

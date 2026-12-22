@@ -223,9 +223,9 @@ def refresh(get=None, today: date | None = None, force: bool = False) -> dict:
 
 
 def _write(p: Path, data) -> None:
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 # ----------------------------------------------------------------------------- together

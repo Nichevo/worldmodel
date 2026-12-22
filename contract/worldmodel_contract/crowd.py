@@ -11,6 +11,8 @@ import os
 import re
 from pathlib import Path
 
+from worldmodel_contract import local
+
 SITES = {"polymarket": "Polymarket", "metaculus": "Metaculus", "manifold": "Manifold"}
 SITE_URLS = {"polymarket": "https://polymarket.com", "metaculus": "https://www.metaculus.com",
              "manifold": "https://manifold.markets"}
@@ -243,9 +245,9 @@ def load_follow(root: Path | None = None) -> dict[str, list[str]]:
 def save_follow(data: dict[str, list[str]], root: Path | None = None) -> None:
     p = follow_path(root)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def brier(p: float, outcome: bool) -> float:

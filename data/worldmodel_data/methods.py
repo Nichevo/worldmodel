@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
-from worldmodel_contract import fetch_methods as fm
+from worldmodel_contract import fetch_methods as fm, local
 
 from worldmodel_data.config import Paths
 from worldmodel_data.vintage_store import now_utc
@@ -133,7 +133,7 @@ class Methods:
             out[sid] = e
         path = fm.state_path(self.p.home)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
+        tmp = local.spare(path)
         tmp.write_text(json.dumps({"written_at": now_utc().isoformat(), "sources": out}, indent=1), encoding="utf-8")
-        tmp.replace(path)
+        local.swap(tmp, path)
 

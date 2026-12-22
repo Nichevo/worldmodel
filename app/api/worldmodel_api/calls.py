@@ -848,9 +848,9 @@ def set_note(call_id: str, text: str, cause: str | None = None) -> dict:
             d.pop(call_id, None)
         p = local.user_dir() / "call_notes.json"
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
     return d.get(call_id) or {"note": ""}
 
 
@@ -1265,10 +1265,10 @@ def _disk() -> Path:
 def _keep_on_disk(key, value) -> None:
     p = _disk()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     with tmp.open("wb") as fh:
         pickle.dump({"version": DISK_VERSION, "key": key, "value": value}, fh, protocol=pickle.HIGHEST_PROTOCOL)
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def _load_kept(home: str) -> None:

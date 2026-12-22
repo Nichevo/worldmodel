@@ -77,9 +77,9 @@ _STATE_LOCK = threading.Lock()
 
 
 def _write(p: Path, data) -> None:
-    tmp = p.with_suffix(p.suffix + ".tmp")  # whole or not at all: a half-written file would lose every mark
+    tmp = local.spare(p)  # whole or not at all: a half-written file would lose every mark
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def _state_file() -> Path:

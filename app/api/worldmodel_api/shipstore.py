@@ -21,6 +21,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from worldmodel_contract import local
+
 log = logging.getLogger(__name__)
 
 MOVING_EVERY = 10 * 60   # seconds between saved positions of a moving ship
@@ -141,14 +143,15 @@ class ShipStore:
         for f in sorted(self.folder.glob("*.csv")):
             if f.stem >= today or ".fill" in f.name:
                 continue
-            out, tmp = f.with_suffix(".parquet"), f.with_suffix(".parquet.tmp")
+            out = f.with_suffix(".parquet")
+            tmp = local.spare(out)
             try:
                 con = duckdb.connect()
                 con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, columns={_cols()}, {CSV_READ}) ORDER BY mmsi, ts) "
                             f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
                 con.close()
                 with self.lock:
-                    tmp.replace(out)
+                    local.swap(tmp, out)
                     f.unlink()
             except Exception as exc:  # noqa: BLE001 - tried again next hour
                 tmp.unlink(missing_ok=True)
@@ -158,7 +161,8 @@ class ShipStore:
             day = _day_of(f)
             if day >= today or (self.folder / f"{day}.csv").exists():
                 continue
-            pq, tmp = self.folder / f"{day}.parquet", self.folder / f"{day}.parquet.tmp"
+            pq = self.folder / f"{day}.parquet"
+            tmp = local.spare(pq)
             try:
                 con = duckdb.connect()
                 old = f"SELECT * FROM read_parquet('{_q(pq)}') UNION ALL " if pq.exists() else ""
@@ -166,7 +170,7 @@ class ShipStore:
                             f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
                 con.close()
                 with self.lock:
-                    tmp.replace(pq)
+                    local.swap(tmp, pq)
                     f.unlink()
             except Exception as exc:  # noqa: BLE001 - tried again next hour
                 tmp.unlink(missing_ok=True)
@@ -212,9 +216,9 @@ class ShipStore:
             self.details_dirty = False
         data = json.dumps(copy, separators=(",", ":"))
         self.folder.mkdir(parents=True, exist_ok=True)
-        tmp = self.folder / "ships.json.tmp"
+        tmp = local.spare(self.folder / "ships.json")
         tmp.write_text(data, encoding="utf-8")
-        tmp.replace(self.folder / "ships.json")
+        local.swap(tmp, self.folder / "ships.json")
 
     # ------------------------------------------------------------------ reading
     def _files(self, start: float, end: float) -> list[str]:

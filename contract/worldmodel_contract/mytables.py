@@ -319,9 +319,9 @@ def read(root: Path | None = None) -> list[dict]:
 def write(items: list[dict], root: Path | None = None) -> None:
     p = path(root)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(items, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def slug(name: str, taken: set[str]) -> str:

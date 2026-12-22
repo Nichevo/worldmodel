@@ -291,10 +291,10 @@ def save(home: Path, build_id: str, scores: dict[str, dict]) -> Path:
     d = quality_dir(home)
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"{build_id}.json"
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps({"build_id": build_id, "made": date.today().isoformat(), "indicators": scores}),
                    encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
     return p
 
 

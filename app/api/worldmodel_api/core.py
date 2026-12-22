@@ -3,6 +3,7 @@ that also sees your ratios as indicators, and small helpers used across areas.""
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
@@ -23,7 +24,60 @@ HEADLINE = ["pop_total", "pop_growth_rate", "tfr", "median_age", "life_expectanc
 # worker thread, so a big one never holds up the server's main thread (see jsonroute.py).
 api = APIRouter(prefix="/api/v1", route_class=JSONRoute)
 warehouse = Warehouse()  # tests swap it: read it as core.warehouse, never import the name
-AFTER_WRITE: list = []  # callables run after every POST, PUT or DELETE (see main._AfterWrite)
+AFTER_WRITE: list = []  # callables run after every POST, PUT or DELETE (see changed() and main._AfterWrite)
+
+
+class _Changes:
+    """Tells every process of the app that something was saved. A save marks a small file in the user folder; each
+    process looks at it (one stat, at most twice a second) before answering, and forgets the lists it kept
+    (AFTER_WRITE) when another process has marked it since."""
+
+    LOOK_S = 0.5
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.seen: tuple | None = None
+        self.looked = 0.0
+
+    def _file(self):
+        from worldmodel_contract import local
+        return local.user_dir() / "changed.stamp"
+
+    def _stamp(self) -> tuple:
+        p = self._file()
+        try:
+            return str(p), p.read_text(encoding="utf-8")
+        except OSError:
+            return str(p), ""
+
+    def saved(self) -> None:
+        """After a save made through this process."""
+        for forget in AFTER_WRITE:
+            forget()
+        try:
+            p = self._file()
+            if p.parent.is_dir():
+                with self.lock:
+                    p.write_text(f"{os.getpid()} {time.time_ns()}", encoding="utf-8")
+                    self.seen = self._stamp()
+        except OSError:
+            pass  # the other processes' lists run out by themselves within seconds
+
+    def look(self) -> None:
+        """Before an answer: forget what was kept if another process has saved something."""
+        now = time.monotonic()
+        if now - self.looked < self.LOOK_S:
+            return
+        self.looked = now
+        with self.lock:
+            stamp, before = self._stamp(), self.seen
+            self.seen = stamp
+        if before is not None and stamp != before:
+            for forget in AFTER_WRITE:
+                forget()
+
+
+CHANGES = _Changes()
 
 
 def cursor():

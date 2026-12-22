@@ -48,9 +48,9 @@ def _read(name: str) -> list[dict]:
 def _write(name: str, data: list[dict]) -> None:
     p = _path(name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def now() -> str:

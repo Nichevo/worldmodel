@@ -144,9 +144,9 @@ def landings(q: Q) -> dict[str, int]:
             if not flightlists.has_long(d):
                 partial.append(d)  # long flights still to be added: count again later
         kept["_partial"] = partial
-        tmp = path.with_suffix(".tmp")
+        tmp = local.spare(path)
         tmp.write_text(json.dumps(kept), encoding="utf-8")
-        tmp.replace(path)
+        local.swap(tmp, path)
     return {k: v for k, v in kept.items() if not k.startswith("_")}
 
 

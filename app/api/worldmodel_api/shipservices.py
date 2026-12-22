@@ -37,6 +37,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from worldmodel_contract import local
 from worldmodel_api.schedules import _median, line_of, port_id, sea_nm
 
 log = logging.getLogger(__name__)
@@ -202,9 +203,9 @@ class ServiceBook:
                                "ships": {str(k): v for k, v in self.ships.items()}, "services": self.services,
                                "learned_at": self.learned_at}, separators=(",", ":"))
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
+        tmp = local.spare(self.file)
         tmp.write_text(data, encoding="utf-8")
-        tmp.replace(self.file)
+        local.swap(tmp, self.file)
 
     # ------------------------------------------------------------------ taking calls in
     def take_calls(self, calls: dict[int, list[dict]], port_xy=None) -> int:

@@ -108,10 +108,10 @@ def _read_gz(path: Path, default):
 
 
 def _write_gz(path: Path, data) -> None:
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     with gzip.open(tmp, "wt", encoding="utf-8") as fh:
         json.dump(data, fh, separators=(",", ":"))
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 def countries(s: dict | None) -> set[str]:
@@ -344,9 +344,9 @@ class Learner:
     def _save(self, **kw) -> None:
         st = self._state()
         st.update(kw)
-        tmp = root() / "state.tmp"
+        tmp = local.spare(root() / "state")
         tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(root() / "state.json")
+        local.swap(tmp, root() / "state.json")
 
     def status(self, s: dict | None = None) -> dict:
         st = self._state()
@@ -516,9 +516,9 @@ class Learner:
             sm = summary(services(rows, code, tz, "out", aps))
             sm["arrivals"] = summary(services(rows, code, tz, "in", aps))["services"]
             tables[code] = sm
-        tmp = root() / "timetables.tmp"
+        tmp = local.spare(root() / "timetables")
         tmp.write_text(json.dumps(tables, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(root() / "timetables.json")
+        local.swap(tmp, root() / "timetables.json")
         today = datetime.fromtimestamp(now, UTC).date().isoformat()
         growth = [g for g in self._state().get("growth") or [] if g.get("day") != today]
         growth.append({"day": today, "airports": sum(1 for v in tables.values() if v["services"]),

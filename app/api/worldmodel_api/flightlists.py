@@ -81,9 +81,9 @@ def _read(path: Path, default):
 
 
 def _write(path: Path, data) -> None:
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    tmp.replace(path)
+    local.swap(tmp, path)
 
 
 # ----------------------------------------------------------------------------- one day's list
@@ -146,10 +146,10 @@ def routes_path(d: str) -> Path:
 def save_day(d: str, rows: list[list], type_of=None, long: bool = False) -> None:
     """Saves a day's flights and its routes; long: the long flights from the listed airports are in it."""
     path = day_path(d)
-    tmp = path.with_suffix(".tmp")
+    tmp = local.spare(path)
     with gzip.open(tmp, "wt", encoding="utf-8") as fh:
         json.dump(rows, fh, separators=(",", ":"))
-    tmp.replace(path)
+    local.swap(tmp, path)
     _write(routes_path(d), {**summarise(rows, type_of), "long": bool(long)})
 
 
@@ -485,10 +485,10 @@ class Collector:
         asked = set(state["asked"])
 
         def keep_state():
-            tmp = path.with_suffix(".tmp")
+            tmp = local.spare(path)
             with gzip.open(tmp, "wt", encoding="utf-8") as fh:
                 json.dump(state, fh, separators=(",", ":"))
-            tmp.replace(path)
+            local.swap(tmp, path)
 
         y, m, dd = (int(x) for x in d.split("-"))
         start = int(datetime(y, m, dd, tzinfo=UTC).timestamp())

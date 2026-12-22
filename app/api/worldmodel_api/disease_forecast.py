@@ -157,9 +157,9 @@ def save_calib(by_measure: dict[str, dict]) -> None:
     except (FileNotFoundError, json.JSONDecodeError):
         old = {}
     old.update(by_measure)
-    tmp = p.with_suffix(".tmp")
+    tmp = local.spare(p)
     tmp.write_text(json.dumps(old, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    local.swap(tmp, p)
 
 
 def forecast(points: Points, signal_ratio: float | None, today: date, target: int | None = None,

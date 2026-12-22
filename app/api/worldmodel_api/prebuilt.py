@@ -127,11 +127,11 @@ def save(build: str, name: str, value: Any) -> None:
     p = _path(build, name)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp = local.spare(p)
         with tmp.open("wb") as fh:
             pickle.dump({"version": VERSION, "code": code_stamp(), "name": name, "at": time.time(), "value": value}, fh,
                         protocol=pickle.HIGHEST_PROTOCOL)
-        tmp.replace(p)
+        local.swap(tmp, p)
     except Exception as exc:  # noqa: BLE001 - not kept: worked out again next time
         log.info("prebuilt %s not saved: %s", name, exc)
         try:

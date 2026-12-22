@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 
+from worldmodel_contract import local
 from worldmodel_api.shipstore import CSV_READ, _day, _list, _q, append_rows
 
 log = logging.getLogger(__name__)
@@ -73,14 +74,14 @@ class PlaneStore:
         for f in sorted(self.folder.glob("*.csv")):
             if f.stem >= today:
                 continue
-            tmp = f.with_suffix(".parquet.tmp")
+            tmp = local.spare(f)
             try:
                 con = duckdb.connect()
                 con.execute(f"COPY (SELECT * FROM read_csv(?, header=false, columns={_cols()}, {CSV_READ}) ORDER BY icao, ts) "
                             f"TO '{_q(tmp)}' (FORMAT parquet, COMPRESSION zstd)", [str(f)])
                 con.close()
                 with self.lock:
-                    tmp.replace(f.with_suffix(".parquet"))
+                    local.swap(tmp, f.with_suffix(".parquet"))
                     f.unlink()
             except Exception as exc:  # noqa: BLE001 - tried again next hour
                 tmp.unlink(missing_ok=True)
@@ -224,9 +225,9 @@ class PlaneStore:
                 part.pop(k, None)
             try:
                 self.folder.mkdir(parents=True, exist_ok=True)
-                tmp = self.folder / "lookups.json.tmp"
+                tmp = local.spare(self.folder / "lookups.json")
                 tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-                tmp.replace(self.folder / "lookups.json")
+                local.swap(tmp, self.folder / "lookups.json")
             except OSError as exc:
                 log.warning("plane store: could not save look-ups: %s", exc)
 

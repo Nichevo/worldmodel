@@ -228,9 +228,9 @@ def write_names(settings: dict, groups: list[tuple], root: Path | None = None) -
         if p.is_file() and p.read_text(encoding="utf-8") == text:
             return "unchanged"
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(text, encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
         return "written"
     except OSError as exc:
         log.warning("Newsdesk names not written: %s", exc)
@@ -469,9 +469,9 @@ def sync_forecasts(settings: dict, root: Path | None = None, now: float | None =
     p = forecasts_file(root)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
+        tmp = local.spare(p)
         tmp.write_text(json.dumps(new, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(p)
+        local.swap(tmp, p)
         return "written"
     except OSError as exc:
         log.warning("Newsdesk forecasts not kept: %s", exc)

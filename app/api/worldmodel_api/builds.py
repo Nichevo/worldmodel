@@ -8,7 +8,6 @@ follows it within a couple of seconds. The next refresh makes a new build as usu
 from __future__ import annotations
 
 import json
-import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -116,7 +115,7 @@ def use(build_id: str, root: Path | None = None) -> dict:
     schema = _schema(f, None)
     if not schema or not is_compatible(schema, SCHEMA_VERSION):
         raise ValueError(f"That build was made by an older version of the app (schema {schema}); it can't be read now")
-    tmp = pointer.with_suffix(".tmp")
+    tmp = local.spare(pointer)
     tmp.write_text(f.name + "\n")
-    os.replace(tmp, pointer)
+    local.swap(tmp, pointer)
     return listing(root)

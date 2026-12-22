@@ -21,6 +21,7 @@ Findings say "possible": a laser survey sees heights, not causes.
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import logging
 import math
@@ -72,11 +73,19 @@ def _read(p: Path):
         return None
 
 
+_client = None
+
+
 def _get(url: str):
+    """One connection pool for all of LINZ's small files: a survey's list alone is one file per square, up to
+    hundreds, and a client each would set up its own secure connection every time."""
+    global _client
     import httpx
 
-    with httpx.Client(timeout=40, headers=UA, follow_redirects=True) as c:
-        return c.get(url)
+    with _lock:
+        if _client is None:
+            _client = httpx.Client(timeout=40, headers=UA, follow_redirects=True)
+    return _client.get(url)
 
 
 def _json(url: str, get: Get) -> dict:
@@ -187,16 +196,32 @@ def _items_file(sv: dict, kind: str) -> Path:
     return folder() / "items" / f"{sv['region']}__{sv['survey']}__{kind}.json"
 
 
+_items: dict[str, tuple[str | None, list[list]]] = {}  # list file -> (LINZ's date for it, its squares), as last read
+_item_locks: dict[str, threading.Lock] = {}
+
+
 def items(sv: dict, kind: str, get: Get | None = None) -> list[list]:
-    """[[file address, [west, south, east, north]], ...] of one survey grid's 10 km squares (read once, then kept)."""
+    """[[file address, [west, south, east, north]], ...] of one survey grid's 10 km squares (read once, then kept).
+    Every tile of a first look at a survey needs its list at the same moment: one reads it, the others wait. Each
+    used to read the whole list itself, and those first tiles took up to three minutes."""
     k = sv["kinds"].get(kind)
     if not k:
         return []
     p = _items_file(sv, kind)
-    kept = _read(p)
-    if kept and kept.get("updated") == k.get("updated"):
-        return kept["items"]
-    get = get or _get
+    with _lock:
+        one_at_a_time = _item_locks.setdefault(str(p), threading.Lock())
+    with one_at_a_time:
+        kept = _items.get(str(p))
+        if not kept or kept[0] != k.get("updated"):
+            d = _read(p)
+            if not d or d.get("updated") != k.get("updated"):
+                d = _read_items(k, get or _get)
+                _save(p, d)
+            kept = _items[str(p)] = (d.get("updated"), d["items"])
+        return kept[1]
+
+
+def _read_items(k: dict, get: Get) -> dict:
     base = L.ROOT + k["href"].rsplit("/", 1)[0] + "/"
     col = _json(L.ROOT + k["href"], get)
     hrefs = [ln["href"][2:] for ln in col.get("links") or [] if ln.get("rel") == "item" and ln.get("href", "").startswith("./")]
@@ -212,8 +237,7 @@ def items(sv: dict, kind: str, get: Get | None = None) -> list[list]:
 
     with ThreadPoolExecutor(WORKERS) as ex:
         rows = [r for r in ex.map(one, hrefs) if r]
-    _save(p, {"updated": k.get("updated"), "items": rows})
-    return rows
+    return {"updated": k.get("updated"), "items": rows}
 
 
 def files_over(sv: dict, kind: str, b, get: Get | None = None) -> list[str]:
@@ -230,7 +254,37 @@ def gdal_env() -> dict:
             pass
     return {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.tiff", "GDAL_HTTP_MAX_RETRY": 3,
             "GDAL_HTTP_RETRY_DELAY": 1, "VSI_CACHE": True, "GDAL_CACHEMAX": 256, "GDAL_HTTP_MULTIRANGE": "YES",
-            "AWS_NO_SIGN_REQUEST": "YES", "GDAL_HTTP_USERAGENT": UA["User-Agent"]}
+            "CPL_VSIL_CURL_CACHE_SIZE": 128 * 2 ** 20, "AWS_NO_SIGN_REQUEST": "YES", "GDAL_HTTP_USERAGENT": UA["User-Agent"]}
+
+
+class _Handles:
+    """LINZ files left open between tiles. Opening one reads its header over the network, several round trips to
+    Sydney, and the tiles of one view come from the same few files. An open file serves one thread at a time, so each
+    is lent out and given back; two tiles reading the same file at once hold two."""
+
+    def __init__(self, most: int = 48):
+        self.most = most
+        self.lock = threading.Lock()
+        self.idle: list[tuple[str, object]] = []  # oldest first
+
+    def take(self, url: str):
+        import rasterio
+
+        with self.lock:
+            for i in range(len(self.idle) - 1, -1, -1):
+                if self.idle[i][0] == url:
+                    return self.idle.pop(i)[1]
+        return rasterio.open("/vsicurl/" + url)
+
+    def give(self, url: str, src) -> None:
+        with self.lock:
+            self.idle.append((url, src))
+            old = [self.idle.pop(0) for _ in range(len(self.idle) - self.most)]
+        for _, o in old:
+            o.close()
+
+
+HANDLES = _Handles()
 
 
 def read_heights(urls: list[str], bounds, cell: float):
@@ -245,25 +299,29 @@ def read_heights(urls: list[str], bounds, cell: float):
     out = np.full((h, w), np.nan, np.float32)
     failed = 0
     with rasterio.Env(**gdal_env()):
-        srcs = []
+        srcs, broken = [], False
         for u in urls:
             try:
-                srcs.append(rasterio.open("/vsicurl/" + u))
+                srcs.append((u, HANDLES.take(u)))
             except Exception as exc:  # noqa: BLE001 - that square stays empty
                 log.info("lidar: could not open %s: %s", u.rsplit("/", 1)[-1], exc)
                 failed += 1
         try:
             if srcs:
-                a, _ = merge(srcs, bounds=bounds, res=cell, nodata=-9999.0, dtype="float32", resampling=Resampling.average)
+                a, _ = merge([s for _, s in srcs], bounds=bounds, res=cell, nodata=-9999.0, dtype="float32", resampling=Resampling.average)
                 a = a[0][:h, :w]
                 a = np.where((a <= -1000) | (a > 9000), np.nan, a).astype(np.float32)
                 out[: a.shape[0], : a.shape[1]] = a
         except Exception as exc:  # noqa: BLE001
             log.info("lidar: could not read heights: %s", exc)
             failed += len(srcs)
+            broken = True
         finally:
-            for s in srcs:
-                s.close()
+            for u, s in srcs:
+                if broken:
+                    s.close()  # opened afresh next time
+                else:
+                    HANDLES.give(u, s)
     return out, failed
 
 
@@ -1151,12 +1209,16 @@ def _tile_grid(svs: list[dict], kind: str, z: int, x: int, y: int, read=None, ge
               math.ceil(nb[2] / cell) * cell + 2 * cell, math.ceil(nb[3] / cell) * cell + 2 * cell)
     out = np.full((256, 256), np.nan, np.float32)
     used = []
-    for sv in svs[:4]:
+
+    def grid(sv: dict):
         urls = files_over(sv, kind, lb, get)
-        if not urls:
+        return _warp(read(urls, bounds, cell)[0], bounds, cell, z, x, y) if urls else None
+
+    # The first survey alone usually covers the tile; when it doesn't, the others are read together.
+    grids = itertools.chain((grid(sv) for sv in svs[:1]), _later(grid, svs[1:4]))
+    for sv, w in zip(svs[:4], grids):
+        if w is None:
             continue
-        a, _ = read(urls, bounds, cell)
-        w = _warp(a, bounds, cell, z, x, y)
         fill = np.isnan(out) & np.isfinite(w)
         if fill.any():
             out[fill] = w[fill]
@@ -1164,6 +1226,18 @@ def _tile_grid(svs: list[dict], kind: str, z: int, x: int, y: int, read=None, ge
         if np.isfinite(out).all():
             break
     return out, used
+
+
+def _together(*jobs):
+    """Reads that don't wait for each other, at once: most of a tile's time is spent waiting on LINZ's store."""
+    with ThreadPoolExecutor(len(jobs), thread_name_prefix="lidar-read") as ex:
+        return [f.result() for f in [ex.submit(j) for j in jobs]]
+
+
+def _later(grid, svs: list[dict]):
+    """grid(sv) of each survey, read together, but not before the first is asked for."""
+    if svs:
+        yield from _together(*(lambda sv=sv: grid(sv) for sv in svs))
 
 
 def _ground_cell(z: int, lat: float) -> float:
@@ -1205,16 +1279,16 @@ def render_tile(look: str, when: str, z: int, x: int, y: int, idx: dict | None =
     if not earlier:
         return None
     before = sorted(earlier, key=lambda r: -r["mid"])
-    d1, _ = _tile_grid([later], "dem", z, x, y, read, get)
-    d0, _ = _tile_grid(before, "dem", z, x, y, read, get)
+    (d1, _), (d0, _) = _together(lambda: _tile_grid([later], "dem", z, x, y, read, get),
+                                 lambda: _tile_grid(before, "dem", z, x, y, read, get))
     mask = np.isfinite(d1) & np.isfinite(d0)
     if not mask.any():
         return None
     a: dict = {"dem": d0, "chm": None, "bld": None}
     b: dict = {"dem": d1, "chm": None, "bld": None}
     if trees:
-        s1, _ = _tile_grid([later], "dsm", z, x, y, read, get)
-        s0, _ = _tile_grid(before, "dsm", z, x, y, read, get)
+        (s1, _), (s0, _) = _together(lambda: _tile_grid([later], "dsm", z, x, y, read, get),
+                                     lambda: _tile_grid(before, "dsm", z, x, y, read, get))
         a["chm"], b["chm"] = np.clip(s0 - d0, 0, 150), np.clip(s1 - d1, 0, 150)
     _, _, grids = pair_figures(a, b, mask, cell, later["mid"] - before[0]["mid"]) if mask.sum() >= 100 else ({}, [], {"both": mask})
     hs = hillshade(d1, cell)

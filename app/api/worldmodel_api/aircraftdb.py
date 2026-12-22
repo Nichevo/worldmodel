@@ -24,6 +24,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
+from worldmodel_contract import local
 from worldmodel_api.aircraft_types import BLOCKS, TYPES
 
 log = logging.getLogger(__name__)
@@ -65,9 +66,9 @@ class AircraftDb:
                 r.raise_for_status()
             gzip.decompress(r.content)  # a broken download is not kept
             self.file.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.file.with_suffix(".tmp")
+            tmp = local.spare(self.file)
             tmp.write_bytes(r.content)
-            tmp.replace(self.file)
+            local.swap(tmp, self.file)
             self.note = None
             self.load(force=True)
         except (httpx.HTTPError, OSError, EOFError, gzip.BadGzipFile) as exc:
