@@ -406,6 +406,8 @@ export type Settings = {
   chart_values: boolean; // values written on bars
   chart_findings: boolean; // chart titles say what the chart shows
   event_labels: boolean; // event bands named on the chart
+  shocks_compare: boolean; // "Compare these" on charts with event bands
+  shocks_found: boolean; // big moves found in the figures drawn beside the typed-in shocks
   profile_charts: string; // indicator ids charted on country pages, in order ("" = standard set, "none" = none)
   profile_cards_hidden: string; // country page cards switched off
   profile_average: string; // a group whose average joins country page charts of rates ("" for none)

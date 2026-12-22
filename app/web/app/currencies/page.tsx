@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Help from "@/components/Help";
+import ShockExplorer from "@/components/ShockExplorer";
 import { Spark } from "@/components/EconomyNowCard";
 import { openHistory } from "@/components/HistoryPopup";
 import { api, type CurrencyRow, type Currencies } from "@/lib/api";
@@ -119,6 +120,7 @@ function CurrenciesPage() {
           Trade-weighted and real rates from the BIS (monthly). &quot;Tied to&quot; names the commodity whose price the currency has followed most closely over five years
           (a correlation of monthly changes of at least 0.3); click it to see the price. Click a currency for the Currency card on its country page.</p>
       </div>
+      <ShockExplorer groups={["currencies"]} area="fx" />
     </div>
   );
 }

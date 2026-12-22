@@ -39,6 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   chart_values: true,
   chart_findings: true,
   event_labels: true,
+  shocks_compare: true,
+  shocks_found: false,
   profile_charts: "",
   profile_cards_hidden: "",
   profile_average: "",

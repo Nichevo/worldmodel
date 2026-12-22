@@ -9,7 +9,9 @@ import EChart from "@/components/EChart";
 import { api, type EventRow, type Indicator, type SeriesRow } from "@/lib/api";
 import { barOption, lineOption, withYearSlider, type Named } from "@/lib/charts";
 import { credits, fileName, saveUrl, sourcesOf, titledPng } from "@/lib/download";
-import { eventMarks, linkBands, withEventTooltip } from "@/lib/events";
+import { eventMarks, kindLabel, linkBands, withEventTooltip } from "@/lib/events";
+import ShockCompare from "@/components/ShockCompare";
+import { fromChart } from "@/lib/shocks";
 import { useRouter } from "next/navigation";
 import { withParties, type Term } from "@/lib/parties";
 import { SOURCE_LABEL } from "@/lib/format";
@@ -53,6 +55,8 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
   // Your notes on this chart's points and dates (Settings > Look of charts: Notes on charts).
   const [notes, setNotes] = useState<Note[]>([]);
   const [dialog, setDialog] = useState<"watch" | "pin" | "note" | null>(null);
+  // "Compare these": the chart's events lined up at their start, for one of its countries
+  const [comparing, setComparing] = useState<string | null>(null);
   useEffect(() => {
     if (settings.chart_notes === false || kind !== "line") { setNotes([]); return; }
     let live = true;
@@ -173,6 +177,10 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
             <MoreMenu items={[
               { label: forecastOn ? "Hide forecast" : "Forecast", on: forecastOn, hidden: kind !== "line", onClick: () => setForecastOn(!forecastOn),
                 title: "Extend each line with a statistical forecast and its ranges (Settings: Forecasts)" },
+              { label: comparing ? "Hide the comparison" : "Compare these", on: !!comparing,
+                hidden: kind !== "line" || settings.shocks_compare === false || !inView.some((e) => e.entity_id === "world" || entityIds.includes(e.entity_id)),
+                onClick: () => setComparing(comparing ? null : entities[0]?.id ?? null),
+                title: "Line up the events on this chart at their start (= 100), side by side, to compare what followed each (Settings: Compare these)" },
               { label: "Make a call…", onClick: () => setPredicting(true), title: "Your own forecast for this figure, kept in the Predictions log and checked when the figure arrives, against the app's, the experts' and the AI's (Track record > Forecasters)" },
               { label: "Watch this figure…", onClick: () => setDialog("watch"), title: "Tell me (on the Briefing) when it crosses a line, moves, sets a record or surprises the app's forecast" },
               { label: "Pin to a board…", onClick: () => setDialog("pin"), title: "Put this chart, live, on one of your boards (Mine > Boards)" },
@@ -190,6 +198,19 @@ export default function ChartCard({ indicator, entities, kind = "line", start, e
       {error && <p className="error">{error}</p>}
       {rows && rows.length === 0 && <p className="muted">No data for this indicator yet. <FindDataLink topic={indicator.name} country={entities.length === 1 ? entities[0].id : null} /></p>}
       {rows && rows.length > 0 && <EChart option={option} height={height} label={`${indicator.name} chart`} onReady={onReady} />}
+      {comparing && rows && (() => {
+        const c = fromChart(rows, comparing, inView, indicator.unit, kindLabel);
+        return (
+          <div className="shock-inline">
+            <ShockCompare points={c.points} shocks={c.shocks} measure={c.measure} unit={indicator.unit} yearly={c.yearly} startCompared height={340}
+              label={`${indicator.name}: events compared`}
+              controls={entities.length > 1 ? (
+                <select value={comparing} onChange={(e) => setComparing(e.target.value)} aria-label="Country compared">
+                  {entities.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                </select>) : <b className="small">{entities[0]?.name}</b>} />
+          </div>
+        );
+      })()}
       {dialog === "watch" && <WatchFigureDialog indicator={indicator.indicator_id} name={indicator.name} entities={entities} unit={indicator.unit} onClose={() => setDialog(null)} />}
       {dialog === "pin" && <PinDialog card={{ kind: "chart", indicator: indicator.indicator_id, entities: entities.map((e) => e.id), title }} onClose={() => setDialog(null)} />}
       {dialog === "note" && <NoteDialog indicator={indicator.indicator_id} entities={entities}
