@@ -33,9 +33,12 @@ import FlaresMinesTab from "@/components/FlaresMinesTab";
 import NightLightsTab from "@/components/NightLightsTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
+import SideTabs from "@/components/SideTabs";
+import { SATELLITE_VIEWS } from "@/lib/views";
+import { weekCount } from "@/lib/watches";
 
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
-// then the tools: compare two dates, change maps, events and ships, your local AI, things you watch.
+// then the tools, as one grouped list down the left side (lib/views.ts SATELLITE_VIEWS, components/SideTabs).
 
 type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract" | "zones" | "projects" | "shipyards" | "lidar";
 const TABS: [Tab, string][] = [["home", "What changed?"], ["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land cover changes"], ["water", "Water gained and lost"],
@@ -46,16 +49,6 @@ const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
   "Dunedin": [170.42, -45.92, 170.56, -45.84], "Auckland": [174.60, -37.05, 174.95, -36.75],
 };
-// The tabs in groups by what you want to do, so the page has one way in (What changed?) and a few tools.
-const GROUPS: { id: string; label: string; tabs: Tab[]; hint: string }[] = [
-  { id: "home", label: "What changed?", tabs: ["home"], hint: "The watches' finds near places you watch, in the news, or for a commodity" },
-  { id: "dates", label: "Compare two dates", tabs: ["thennow", "timelapse"], hint: "Then and now pictures, and a film of every year since 1984" },
-  { id: "maps", label: "Change maps", tabs: ["change", "water", "land"], hint: "Land, water and buildings that changed, worked out from the yearly maps" },
-  { id: "news", label: "Events and ships", tabs: ["events", "darkships", "meetings"], hint: "Disasters with what is inside them, possible dark ships, ships meeting at sea and fishing" },
-  { id: "ai", label: "Ask your local AI", tabs: ["ask", "scans"], hint: "Ask about one picture, or scan an area square by square" },
-  { id: "watch", label: "Things I watch", tabs: ["zones", "lidar", "projects", "shipyards", "fields", "regions", "lights", "extract"], hint: "Your zones, New Zealand's laser surveys, projects being built and fields, the farming regions, night lights, gas flares and mines, and how loud each watch is" },
-];
-const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? GROUPS[0];
 const INTRO: Record<Tab, string> = {
   home: "Things that changed lately near the places you care about, seen in satellite pictures or in ship tracking. Each one is a possibility to check, not a fact: its card shows what to look at and asks one question you can answer by looking.",
   thennow: "Two pictures of the same place from different years, wiped with a slider, side by side or flicking between them. In New Zealand every LINZ aerial survey of the spot is offered, back to the 1930s in places; everywhere, Esri's archive of versions since 2014 (for looking only) and Sentinel-2 at 10 m each year since 2016. What changed? gives both pictures to your local AI.",
@@ -738,19 +731,17 @@ function SpottingView() {
   useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab(urlTab); }, [urlTab]);
   useEffect(() => { logHistory({ kind: "page", title: "Satellite", url: "/spotting", detail: "page" }); spotTerms().then(setTerms).catch(() => undefined); }, []);
   useEffect(() => { if ((tab === "ask" || tab === "scans" || tab === "thennow" || tab === "events") && !models) visionModels().then(setModels).catch((e) => setModels({ models: [], ask: null, scan: null, error: errText(e) })); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const group = groupOf(tab);
   const go = (t: Tab) => { setTab(t); router.replace(`/spotting?tab=${t}`, { scroll: false }); };
+  const st = useSettings();
+  const [finds, setFinds] = useState(0); // new finds this week worth a look, beside "What changed?" (same rule as the menu's number)
+  useEffect(() => { if ((st.worth_a_look_count ?? 5) > 0) weekCount().then((d) => setFinds(d.count)).catch(() => {}); else setFinds(0); }, [st.worth_a_look_count]);
   return (
     <div className="grid sector-page">
       <div className="title-row"><h1>Satellite</h1>
         <span className="muted small">What changed, seen from space and from ship tracking</span>
         <AskButton title={`Satellite: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
-      <div className="seg sat-groups" role="tablist" aria-label="Satellite">{GROUPS.map((g) => (
-        <button key={g.id} role="tab" aria-selected={group.id === g.id} className={group.id === g.id ? "on" : ""} title={g.hint} onClick={() => go(g.tabs[0])}>{g.label}</button>))}</div>
-      {group.tabs.length > 1 && (
-        <div className="seg" role="tablist" aria-label={group.label}>{group.tabs.map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{TABS.find((x) => x[0] === t)?.[1]}</button>))}</div>)}
+      <SideTabs page={SATELLITE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)} badges={finds ? { home: finds } : undefined}>
       {tab === "home" ? <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO.home}</p> : (
         <details className="sat-how small" style={{ maxWidth: 860 }}><summary>How this is made</summary><p className="ink-2" style={{ margin: "4px 0 0" }}>{INTRO[tab]}</p></details>)}
       {tab === "home" && <SatelliteHome door={params.get("door")} pick={params.get("pick")} kind={params.get("kind")}
@@ -775,6 +766,7 @@ function SpottingView() {
       {tab === "meetings" && <MeetingsTab start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "events" && <EventsTab model={models?.ask}
         start={at || params.get("event") || params.get("day") ? { lon: at?.lon, lat: at?.lat, day: params.get("day") ?? undefined, event: params.get("event") ?? undefined } : undefined} />}
+      </SideTabs>
     </div>
   );
 }

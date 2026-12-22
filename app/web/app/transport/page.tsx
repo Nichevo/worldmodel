@@ -1,5 +1,7 @@
 "use client";
 
+import SideTabs from "@/components/SideTabs";
+import { TRANSPORT_VIEWS } from "@/lib/views";
 import AirFarView from "@/components/maps/AirFar";
 import Link from "next/link";
 import WhatIfView from "@/components/WhatIfView";
@@ -83,6 +85,9 @@ function TransportView() {
   const settings = useSettings();
   // "land" was the old combined Rivers and rail tab; old links open Rivers and canals.
   const [tab, setTab] = useState<Tab>(params.get("tab") === "land" ? "rivers" : (params.get("tab") as Tab) || "sea");
+  // The menu's direct links change only the address, so follow it.
+  const urlTab = params.get("tab");
+  useEffect(() => { if (urlTab && (urlTab === "land" || TABS.some(([t]) => t === urlTab))) setTab((urlTab === "land" ? "rivers" : urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [p, setP] = useState<TransportPage | null>(null);
   const [choke, setChoke] = useState<string | null>(null);
@@ -114,7 +119,7 @@ function TransportView() {
           { key: "events", kind: "events", label: "Cuts and blockages", text: p.infrastructure.map((e) => `${e.start_date?.slice(0, 7)} ${e.title}`).join("\n") },
         ]} /></div>
       <HeadStrip heads={heads} onGo={(t) => go(t as Tab)} />
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
+      <SideTabs page={TRANSPORT_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
       {tab === "country" ? (
         <>
           <div className="chips-row small"><CountryChoice value={country} onChange={(c) => { setCountry(c); router.replace(`/transport?tab=country&country=${c}`, { scroll: false }); }} /></div>
@@ -183,6 +188,7 @@ function TransportView() {
           {ids.length || !["networks", "whatif", "pressure", "strikes", "goods", "congestion", "far"].includes(tab) ? <IndicatorSet ids={ids} empty={notLoaded} /> : null}
         </>
       )}
+      </SideTabs>
     </div>
   );
 }

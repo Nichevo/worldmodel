@@ -3,15 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Flag from "@/components/Flag";
-import { GROUPS } from "@/components/Nav";
+import { JUMP_ITEMS } from "@/components/Nav";
 import { api, type SearchHit } from "@/lib/api";
 import { MAP_LAYERS, mapIndicatorHref, mapLayersHref } from "@/lib/workspace";
 
 // Ctrl+K (Cmd+K on a Mac): one box to jump anywhere: a country, region or bloc, a dataset on
-// the map, a map layer, or a page. Arrow keys move, Enter opens, Esc closes.
-type Item = { key: string; kind: "Country" | "Dataset" | "Layer" | "Page"; label: string; detail: string; href: string; entity?: string };
+// the map, a map layer, a page, or one view of a page (Satellite's Night lights). Arrow keys move, Enter opens, Esc closes.
+type Item = { key: string; kind: "Country" | "Dataset" | "Layer" | "Page" | "View"; label: string; detail: string; href: string; entity?: string };
 
-const PAGES: Item[] = GROUPS.flatMap((g) => g.links.map((l) => ({ key: `p:${l.href}`, kind: "Page" as const, label: l.label, detail: l.hint ?? g.label, href: l.href })));
+const PAGES: Item[] = JUMP_ITEMS.map((j) => ({ key: `p:${j.href}`, kind: j.view ? "View" as const : "Page" as const, label: j.label, detail: j.detail, href: j.href }));
 const LAYERS: Item[] = MAP_LAYERS.map((m) => ({ key: `l:${m.id}`, kind: "Layer" as const, label: m.label, detail: m.hint ?? "Map layer", href: mapLayersHref(m.letter) }));
 
 function score(text: string, q: string): number {
@@ -58,7 +58,7 @@ export default function CommandPalette() {
     if (!t) return PAGES.slice(0, 8);
     const rank = (list: Item[], n: number) => list.map((i) => [i, score(i.label, t) * 2 + (score(i.detail, t) ? 1 : 0)] as const)
       .filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(([i]) => i);
-    return [...found.filter((f) => f.kind === "Country").slice(0, 5), ...rank(PAGES, 5), ...rank(LAYERS, 5), ...found.filter((f) => f.kind === "Dataset").slice(0, 5)];
+    return [...found.filter((f) => f.kind === "Country").slice(0, 5), ...rank(PAGES, 6), ...rank(LAYERS, 5), ...found.filter((f) => f.kind === "Dataset").slice(0, 5)];
   }, [q, hits]);
   useEffect(() => { setAt(0); }, [items.length, q]);
   if (!open) return null;

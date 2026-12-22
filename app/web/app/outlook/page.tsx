@@ -36,6 +36,9 @@ function OutlookView() {
   const router = useRouter();
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "recession");
+  // The menu's direct links change only the address, so follow it.
+  const urlTab = params.get("tab");
+  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: Tab) => { setTab(t); router.replace(`/outlook?tab=${t}`, { scroll: false }); };
   useEffect(() => { logHistory({ kind: "page", title: "Outlook", url: "/outlook", detail: "page" }); }, []);
   return (

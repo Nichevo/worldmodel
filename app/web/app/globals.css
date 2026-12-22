@@ -3297,3 +3297,27 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .shock-note { margin-top: 6px; min-height: 44px; line-height: 1.45; }
 .shock-note b { font-size: 15px; }
 .shock-inline { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+
+/* SideTabs: a page's views as one grouped list down the left side (Satellite, Climate, Transport, Sectors). */
+.side-tabs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 22px; }
+.side-tabs-list { flex: 1 1 190px; max-width: 230px; display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 8px 0; border-right: 1px solid var(--border); }
+.side-tabs-group { display: flex; flex-direction: column; gap: 1px; }
+.side-tabs-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 0 8px 2px; }
+.side-tabs-list button:not(.side-tabs-fold) { text-align: left; border: 0; background: transparent; color: var(--ink-2); font-size: 0.9rem; line-height: 1.3; padding: 3px 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; }
+.side-tabs-list button:not(.side-tabs-fold):hover { background: var(--surface-2); color: var(--ink); }
+.side-tabs-list button.on { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.side-tabs-fold { align-self: flex-start; padding: 2px 8px; border: 0; background: none; color: var(--accent); cursor: pointer; }
+.side-tabs-main { flex: 999 1 560px; min-width: 0; }
+.side-tabs-where { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.side-tabs-where button { padding: 2px 10px; }
+@media (max-width: 760px) {
+  .side-tabs-list { max-width: none; flex-basis: 100%; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 8px; flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
+}
+/* Direct links to a page's views under it in the menus. */
+.nav-subs { display: flex; flex-direction: column; margin: -2px 0 4px 12px; padding-left: 6px; border-left: 1px solid var(--border); }
+.nav-menu .nav-subs a { padding: 1px 8px; font-size: 0.82rem; color: var(--accent, #2563c9); }
+.nav-menu .nav-subs a.active { color: var(--ink); }
+.phone-sheet .nav-subs a { font-size: 0.85rem; }
+.nav-menu.nav-panel.cols-2 { width: min(540px, 94vw); flex-wrap: wrap; }
+.nav-menu.nav-panel.cols-2 .nav-col { flex: 1 1 200px; }
+.nav-menu.nav-panel.cols-2 .nav-all { flex-basis: 100%; }

@@ -36,6 +36,9 @@ function CrowdView() {
   const router = useRouter();
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "topics");
+  // The menu's direct links change only the address, so follow it.
+  const urlTab = params.get("tab");
+  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [filter, setFilter] = useState<{ category: string; country: string }>({ category: "", country: params.get("country") ?? "" });
   const go = (t: Tab) => { setTab(t); router.replace(`/crowd?tab=${t}`, { scroll: false }); };
   useEffect(() => { logHistory({ kind: "page", title: "Crowd forecasts", url: "/crowd", detail: "page" }); }, []);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { pageEntity } from "@/components/AIHost";
 import Search from "@/components/Search";
 import { WidthButton } from "@/components/PageWidth";
@@ -13,11 +13,13 @@ import { freshProblems } from "@/components/Problems";
 import { saveSettings, useSettings, useViewOnly } from "@/lib/settings";
 import { useActivity } from "@/lib/activity";
 import { weekCount } from "@/lib/watches";
+import { SIDE_VIEW_ITEMS } from "@/lib/views";
 
 // The menu in five groups. Each group opens a short list (Explore opens as a panel in columns);
 // the group holding the page you are on is marked. Mine also lists your favourites and recent pages.
 // The Map link always opens the map (the start page setting only decides what the app itself opens on).
-export type NavLink = { href: string; label: string; hint?: string; col?: string };
+// subs: a few of the page's own views, shown as small links under it so you can go straight there.
+export type NavLink = { href: string; label: string; hint?: string; col?: string; subs?: { href: string; label: string }[] };
 export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
   { label: "Today", hint: "What is new: the Briefing, Discover, events and CrisisWatch", links: [
     { href: "/briefing", label: "Briefing", hint: "Everything new since the last refresh, in four lanes" },
@@ -28,6 +30,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/crisiswatch", label: "CrisisWatch", hint: "Crisis Group's monthly ratings, on a map, with what was recorded each month" },
     { href: "/wars", label: "Wars", hint: "Every current war: sides and backers, deaths, where the fighting is and which way it is heading; plus war trackers" },
     { href: "/live", label: "Ships and planes", hint: "Every ship seen and the planes in view, as tables: kind, flag, size, where from and where to" },
+    { href: "/cameras", label: "Cameras", hint: "The camera wall: the public cameras you picked on the map, side by side with their latest pictures" },
     { href: "/sanctions", label: "Sanctions now", hint: "Who sanctions whom today, by target country and list (OpenSanctions); search a name" },
     { href: "/screen", label: "Screen mode", hint: "The whole window, turning through what is new, your boards, records and a map: for a spare screen" },
   ] },
@@ -37,14 +40,14 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/shapes", label: "Map shapes", hint: "True size, the equal-area map, cartograms and totals told in countries", col: "Places" },
     { href: "/regions", label: "Regions inside a country", hint: "US states and counties, New Zealand's regions: a map and every figure, each with its rank", col: "Places" },
     { href: "/compare", label: "Compare", col: "Places" },
-    { href: "/cities", label: "Cities", col: "Places" },
+    { href: "/cities", label: "Cities", col: "Places", subs: [{ href: "/prices", label: "Compare prices" }] },
     { href: "/alike", label: "Countries like this one", hint: "The nearest countries on a set of figures, decade by decade, and countries that move alike", col: "Places" },
     { href: "/scorecard", label: "Scorecard", hint: "Life in the countries you pick: health, health care, water, air, work and safety, coloured by rank, with the best starred", col: "Places" },
-    { href: "/transport", label: "Transport", hint: "Ports, chokepoints, airports, rivers, cables, pipelines and accidents", col: "Places" },
+    { href: "/transport", label: "Transport", hint: "Ports, chokepoints, airports, rivers, cables, pipelines and accidents", col: "Places", subs: [{ href: "/transport?tab=sea", label: "Sea" }, { href: "/transport?tab=air", label: "Air" }, { href: "/transport?tab=rail", label: "Rail" }, { href: "/transport?tab=networks", label: "Cables and pipelines" }] },
     { href: "/zones", label: "Beyond borders", col: "Places" },
-    { href: "/economy", label: "Economy", hint: "The economy hub: the world economy now, every country's latest figures side by side, a full economy page per country and a board per figure", col: "Money" },
+    { href: "/economy", label: "Economy", hint: "The economy hub: the world economy now, every country's latest figures side by side, a full economy page per country and a board per figure", col: "Money", subs: [{ href: "/economy?tab=banks", label: "Central banks" }, { href: "/economy?tab=trade", label: "Trade" }, { href: "/economy?tab=cycles", label: "Cycles" }] },
     { href: "/currencies", label: "Currencies", hint: "Every currency priced in the one you pick, with day, month and year changes, trade-weighted, cheap or dear, rate gap and the commodity it follows", col: "Money" },
-    { href: "/sectors", label: "Sectors", col: "Money" },
+    { href: "/sectors", label: "Sectors", col: "Money", subs: [{ href: "/sectors?tab=prices", label: "Commodity prices" }, { href: "/sectors?tab=leaders", label: "Who leads" }, { href: "/sectors?tab=mines", label: "Mines" }] },
     { href: "/storage", label: "Storage", col: "Money" },
     { href: "/crises", label: "Financial crises", col: "Money" },
     { href: "/shocks", label: "Big shocks", hint: "Oil embargoes, crashes, wars and pandemics on long timelines with notes, and lined up side by side to compare", col: "Money" },
@@ -58,10 +61,10 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/relationships", label: "Relationships", col: "People and power" },
     { href: "/groups", label: "Alliances and blocs", hint: "Every alliance, union and bloc: kind, members, observers, partners and candidates, and its share of the world", col: "People and power" },
     { href: "/flows", label: "Flows", hint: "Arcs between countries: migrants, refugees, tourists, arms, electricity, sanctions and NZ trade", col: "People and power" },
-    { href: "/climate", label: "Climate", hint: "Vital signs, climate zones now and ahead, storms, El Niño, nature lost and recovering", col: "Planet" },
+    { href: "/climate", label: "Climate", hint: "Vital signs, climate zones now and ahead, storms, El Niño, nature lost and recovering", col: "Planet", subs: [{ href: "/climate?tab=weather", label: "Weather by month" }, { href: "/climate?tab=ice", label: "Sea ice" }, { href: "/climate?tab=storms", label: "Storms and alerts" }] },
     { href: "/pollution", label: "Pollution", hint: "Air, water, the ocean, and pollution that crosses borders", col: "Planet" },
-    { href: "/land", label: "Land", hint: "Land use since 1700, city outlines, trees, New Zealand land cover", col: "Planet" },
-    { href: "/spotting", label: "Satellite", hint: "What changed, seen from space: near places you watch, in the news, for a commodity; then and now pictures, change maps and your local AI", col: "Planet" },
+    { href: "/land", label: "Land", hint: "Land use since 1700, city outlines, trees, New Zealand land cover", col: "Planet", subs: [{ href: "/land?tab=crops", label: "Top crops" }, { href: "/land?tab=maps", label: "Land cover maps" }, { href: "/land?tab=trees", label: "Trees" }, { href: "/land?tab=nz", label: "New Zealand" }] },
+    { href: "/spotting", label: "Satellite", hint: "What changed, seen from space: near places you watch, in the news, for a commodity; then and now pictures, change maps and your local AI", col: "Planet", subs: [{ href: "/spotting?tab=home", label: "What changed?" }, { href: "/spotting?tab=zones", label: "My zones" }, { href: "/spotting?tab=lights", label: "Night lights" }, { href: "/spotting?tab=shipyards", label: "Shipyards" }, { href: "/spotting?tab=thennow", label: "Then and now" }] },
     { href: "/space", label: "Solar system", hint: "Planets on any date, asteroids by what they are made of, and where spacecraft have flown", col: "Planet" },
     { href: "/long", label: "Long history", hint: "Empires, borders over time, people since 10,000 BC, the eight factors, the big cycle and debt cycles", col: "The past" },
     { href: "/inventions", label: "Inventions", hint: "Inventions over time in ten categories, how each spread and the changes seen around it", col: "The past" },
@@ -73,13 +76,20 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/pages", label: "All pages", hint: "Every page in the app, grouped, with a filter box", col: "All the data" },
   ] },
   { label: "Predict", hint: "Forecasts: what is coming up, how past calls went, the crowd, the outlook and what-if", links: [
-    { href: "/predictions?tab=coming", label: "Coming up", hint: "What the app, the crowd and you expect next: the next 48 hours, week, month and year" },
-    { href: "/predictions?tab=back", label: "Look back", hint: "Every call kept with its reasons, what happened, right or wrong" },
-    { href: "/predictions?tab=record", label: "Track record", hint: "How each forecast model has done against a plain guess" },
-    { href: "/crowd", label: "Crowd forecasts", hint: "Polymarket, Metaculus and Manifold questions by country, and ViEWS conflict forecasts" },
-    { href: "/outlook", label: "Outlook", hint: "Recession odds, this quarter's growth before the official figure, the release calendar and Wikipedia attention" },
-    { href: "/forecasts", label: "What-if and statistical forecasts", hint: "Population what-if, statistical forecasts, track records and the synthetic comparison" },
-    { href: "/predictions?tab=log", label: "Your calls", hint: "Your log of calls, base rates and the watchlist" },
+    { href: "/predictions?tab=coming", label: "Coming up", hint: "What the app, the crowd and you expect next: the next 48 hours, week, month and year", col: "Forecasts",
+      subs: [{ href: "/predictions?tab=disagree", label: "Where they disagree" }, { href: "/predictions?tab=watchlist", label: "Watchlist" }] },
+    { href: "/predictions?tab=back", label: "Look back", hint: "Every call kept with its reasons, what happened, right or wrong", col: "Forecasts" },
+    { href: "/predictions?tab=record", label: "Track record", hint: "How each forecast model has done against a plain guess", col: "Forecasts",
+      subs: [{ href: "/predictions?tab=base", label: "Base rates" }] },
+    { href: "/crowd", label: "Crowd forecasts", hint: "Polymarket, Metaculus and Manifold questions by country, and ViEWS conflict forecasts", col: "Forecasts",
+      subs: [{ href: "/crowd?tab=pundits", label: "Pundits" }, { href: "/crowd?tab=conflict", label: "Conflict forecasts" }] },
+    { href: "/outlook", label: "Outlook", hint: "Recession odds, this quarter's growth before the official figure, the release calendar and Wikipedia attention", col: "Forecasts",
+      subs: [{ href: "/outlook?tab=trouble", label: "Trouble ahead" }, { href: "/outlook?tab=recession", label: "Recession odds" }, { href: "/outlook?tab=nowcasts", label: "Nowcasts" }, { href: "/outlook?tab=calendar", label: "Release calendar" }] },
+    { href: "/forecasts", label: "What-if and statistical forecasts", hint: "Population what-if, statistical forecasts, track records and the synthetic comparison", col: "Forecasts" },
+    { href: "/predictions?tab=ai", label: "AI forecaster", hint: "Your local AI's own forecasts, with a second model checking each one", col: "Forecasts" },
+    { href: "/predictions?tab=log", label: "Your calls", hint: "Your log of calls, base rates and the watchlist", col: "Forecasts" },
+    { href: "/wars?tab=pressures", label: "What comes before fighting", hint: "Drought and other pressures that come before fighting: map, watch list and how well they have foretold it", col: "Also looking ahead" },
+    { href: "/inventions?tab=next", label: "Inventions coming next", hint: "Inventions expected in the coming years and how sure the forecasts are", col: "Also looking ahead" },
   ] },
   { label: "Mine", hint: "Your favourites, recent pages, and what you kept, looked at and asked", links: [
     { href: "/boards", label: "Boards", hint: "Pages of your own: live charts, figures, countries and pictures pinned from anywhere" },
@@ -105,6 +115,19 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     { href: "/settings", label: "Settings" },
   ] },
 ];
+
+// Every page, every direct link under a page, and every view of the pages with a side list, for the
+// search boxes (the menu bar's box and Ctrl+K): "Night lights" finds Satellite › Industry and farming.
+export type JumpItem = { label: string; detail: string; href: string; view: boolean };
+export const JUMP_ITEMS: JumpItem[] = (() => {
+  const seen = new Set<string>();
+  const out: JumpItem[] = [];
+  const put = (i: JumpItem) => { if (!seen.has(i.href)) { seen.add(i.href); out.push(i); } };
+  GROUPS.forEach((g) => g.links.forEach((l) => put({ label: l.label, detail: l.hint ?? g.label, href: l.href, view: false })));
+  SIDE_VIEW_ITEMS.forEach((v) => put({ ...v, view: true }));
+  GROUPS.forEach((g) => g.links.forEach((l) => l.subs?.forEach((x) => put({ label: x.label, detail: l.label, href: x.href, view: true }))));
+  return out;
+})();
 
 const isOn = (path: string, href: string, search = "") => {
   const [base, query] = href.split("?");
@@ -206,7 +229,7 @@ export default function Nav() {
     const t = setTimeout(() => noteRecent(window.location.pathname + window.location.search, pageLabel(window.location.pathname, window.location.search)), 1500);
     return () => clearTimeout(t);
   }, [path]);
-  useEffect(() => { if (open === "Mine") { setRecent(readRecent()); setSearch(window.location.search); } }, [open]);
+  useEffect(() => { if (open) setSearch(window.location.search); if (open === "Mine") setRecent(readRecent()); }, [open]); // pages change their own address as you pick
   // The number on the Data menu (Settings > todo_badge): by default only To do items that came up since you
   // last opened the To do page, so a long-standing list does not sit there on every page. The keys come from a
   // kept list (never makes a page wait), asked again on a page change at most once a minute, and always on To do,
@@ -256,7 +279,7 @@ export default function Nav() {
     <nav className="nav" ref={bar}>
       <Link href={s.start_page === "map" ? "/" : "/briefing"} className="brand">Worldmodel</Link>
       {GROUPS.map((g) => {
-        const here = g.links.some((l) => isOn(path, l.href, search));
+        const here = g.links.some((l) => isOn(path, l.href, search) || !!l.subs?.some((x) => isOn(path, x.href, search)));
         return (
           <div key={g.label} className={`nav-group${open === g.label ? " open" : ""}`}>
             <button className={`nav-group-btn${here ? " active" : ""}`} aria-expanded={open === g.label} title={g.hint}
@@ -272,15 +295,19 @@ export default function Nav() {
             {open === g.label && (() => {
               const shown = g.links.filter((l) => (l.href !== "/shapes" || s.map_true_size) && (l.href !== "/console" || s.data_console) && (l.href !== "/find" || s.find_data) && !(viewOnly && CHANGES.has(l.href)));
               const item = (l: NavLink) => (
-                <Link key={l.href} href={l.href} role="menuitem" className={isOn(path, l.href, search) ? "active" : ""} title={l.hint}>
-                  {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
-                  {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
-                </Link>
+                <Fragment key={l.href}>
+                  <Link href={l.href} role="menuitem" className={isOn(path, l.href, search) && !l.subs?.some((x) => isOn(path, x.href, search)) ? "active" : ""} title={l.hint} onClick={() => setOpen(null)}>
+                    {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
+                    {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
+                  </Link>
+                  {l.subs && <div className="nav-subs">{l.subs.map((x) => (
+                    <Link key={x.href} href={x.href} role="menuitem" className={isOn(path, x.href, search) ? "active" : ""} title={`${l.label}: ${x.label}`} onClick={() => setOpen(null)}>{x.label}</Link>))}</div>}
+                </Fragment>
               );
               const cols = [...new Set(shown.map((l) => l.col).filter(Boolean))] as string[];
               const favs = s.favourites ?? [];
               return (
-                <div className={`nav-menu${cols.length ? " nav-panel" : ""}`} role="menu">
+                <div className={`nav-menu${cols.length ? ` nav-panel cols-${cols.length}` : ""}`} role="menu">
                   {cols.length ? cols.map((c) => (
                     <div key={c} className="nav-col"><div className="nav-col-head">{c}</div>{shown.filter((l) => l.col === c).map(item)}</div>
                   )) : <>
@@ -316,9 +343,10 @@ export default function Nav() {
       )}
       <div style={{ width: 280 }}>
         <Search
-          placeholder="Find a country, region or bloc"
+          placeholder="Find a country, bloc or page"
           kinds={["entity"]}
           queries
+          jumps={JUMP_ITEMS}
           onPick={(hit) => router.push(`/entity/${hit.id}`)}
         />
       </div>
@@ -336,7 +364,12 @@ function PhoneBar({ path, search, viewOnly }: { path: string; search: string; vi
   const [recent, setRecent] = useState<Recent[]>([]);
   useEffect(() => setSheet(null), [path]);
   useEffect(() => { if (sheet === "mine") setRecent(readRecent()); }, [sheet]);
-  const link = (l: NavLink) => <Link key={l.href} href={l.href} className={isOn(path, l.href, search) ? "active" : ""}>{l.label}</Link>;
+  const link = (l: NavLink) => (
+    <Fragment key={l.href}>
+      <Link href={l.href} className={isOn(path, l.href, search) ? "active" : ""}>{l.label}</Link>
+      {l.subs && <div className="nav-subs">{l.subs.map((x) => <Link key={x.href} href={x.href} className={isOn(path, x.href, search) ? "active" : ""}>{x.label}</Link>)}</div>}
+    </Fragment>
+  );
   const mine = GROUPS.find((g) => g.label === "Mine")?.links ?? [];
   return (
     <>
