@@ -212,7 +212,7 @@ PAGES = [
 ]
 _PAGES = re.compile(r"^/api/v1(" + "|".join(f"(?:{p})" for p in PAGES) + r")$")
 DAILY = re.compile(r"^/api/v1/(economy/(currencies|markets)|disease/(now|forecast-map))$")  # these count days since the last figure
-SKIP_SETTINGS = ("speed_", "prebuilt_", "warm_after_build", "schedule_", "map_remember", "selfcheck_")
+SKIP_SETTINGS = ("speed_", "api_readers", "api_same_page", "prebuilt_", "warm_after_build", "schedule_", "map_remember", "selfcheck_")
 
 
 def page_ok(path: str) -> bool:

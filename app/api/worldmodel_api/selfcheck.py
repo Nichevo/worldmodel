@@ -79,6 +79,7 @@ def run(app) -> dict:
         else:
             ok += 1
     pool.shutdown(wait=False, cancel_futures=True)
+    rows += _processes()
     rows += _collectors(app)
     try:
         from worldmodel_api.routes.upkeep import source_health
@@ -89,6 +90,14 @@ def run(app) -> dict:
     except Exception as exc:  # noqa: BLE001
         rows.append({"part": "Sources", "what": "Every source", "status": "fail", "detail": f"could not read: {exc}"[:240]})
     return save(rows, "weekly", ok=ok)
+
+
+def _processes() -> list[dict]:
+    """The readers behind the front door that are not answering (front.py); nothing when there is no front door."""
+    from worldmodel_api import front
+
+    return [{"part": "Processes", "what": p["process"], "status": "fail", "detail": "stopped; the keeper answers its calls until it is back"}
+            for p in front.ask_processes() if not p["up"]]
 
 
 def _collectors(app) -> list[dict]:

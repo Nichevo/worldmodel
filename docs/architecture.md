@@ -73,7 +73,10 @@ or `none` (medians). Membership is resolved at the middle of each period.
 
 ## The app side (`app/`)
 
-- `app/api`: FastAPI on 127.0.0.1:8000, read-only. Opens the warehouse named
+- `app/api`: FastAPI on 127.0.0.1:8000, read-only. `worldmodel-api` is a front door (`front.py`) that passes each
+  call to the keeper (the whole API, every change and all background work) or to one of a few readers (the same
+  code with no background work), which answer only the calls in `reader_routes.yaml`; a new call that only reads the
+  warehouse, settings and files can be added there. Setting `api_readers` 0 runs one process. Opens the warehouse named
   by `WORLDMODEL_WAREHOUSE` (a file, or a data folder with `warehouse/CURRENT`),
   else `./var`, else the sample. Reopens when the live build changes.
   Endpoints: `/api/v1/meta`, `/sources`, `/build-checks`, `/entities`,

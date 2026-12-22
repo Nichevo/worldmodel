@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { api, type SpeedInside, type SpeedKind, type SpeedRow, type SpeedSummary, type SpeedSweep, type SpeedSweepRow, type SpeedSweepStatus } from "@/lib/api";
+import { api, type ApiProcesses, type SpeedInside, type SpeedKind, type SpeedRow, type SpeedSummary, type SpeedSweep, type SpeedSweepRow, type SpeedSweepStatus } from "@/lib/api";
 import { LAYER_STYLE } from "@/lib/layers";
 import { PAGES } from "@/lib/pagesList";
 import type { SpeedWindow } from "@/lib/speed";
@@ -13,8 +13,8 @@ import { MAP_LAYERS } from "@/lib/workspace";
 // (worldmodel_api/speed.py, lib/speed.ts), with a guess at why each is slow, a look inside one call,
 // and sweeps that time everything one after another.
 
-type Tab = "slowest" | "api" | "page" | "layer" | "sweeps";
-const TABS: [Tab, string][] = [["slowest", "Slowest"], ["api", "API calls"], ["page", "Pages"], ["layer", "Map layers"], ["sweeps", "Sweeps"]];
+type Tab = "slowest" | "api" | "page" | "layer" | "sweeps" | "processes";
+const TABS: [Tab, string][] = [["slowest", "Slowest"], ["api", "API calls"], ["page", "Pages"], ["layer", "Map layers"], ["sweeps", "Sweeps"], ["processes", "Processes"]];
 const KIND_NAME: Record<SpeedKind, string> = { api: "API call", page: "Page", layer: "Map layer" };
 
 const secs = (ms: number | null | undefined) => (ms == null ? "" : ms >= 10_000 ? `${(ms / 1000).toFixed(0)} s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
@@ -55,18 +55,18 @@ function Bar({ ms, cap, slow }: { ms: number; cap: number; slow: number }) {
   );
 }
 
-function Inside({ path, close }: { path: string; close: () => void }) {
+function Inside({ path, process, close }: { path: string; process?: string; close: () => void }) {
   const [d, setD] = useState<SpeedInside | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     setD(null); setErr(null);
-    api.speedInside(path).then(setD).catch((e) => setErr(String((e as Error).message ?? e)));
-  }, [path]);
+    api.speedInside(path, process).then(setD).catch((e) => setErr(String((e as Error).message ?? e)));
+  }, [path, process]);
   const total = d?.ms ?? 1;
   return (
     <div className="card" role="region" aria-label="Look inside">
       <div className="card-head">
-        <h2 style={{ margin: 0 }}>{path.replace(/^\/api\/v1/, "")}</h2>
+        <h2 style={{ margin: 0 }}>{path.replace(/^\/api\/v1/, "")}{process && process !== "keeper" && <span className="small muted"> in {process}</span>}</h2>
         <span>{d && <b className={d.ms > 2000 ? "error" : ""}>{secs(d.ms)}</b>} <button onClick={close}>Close</button></span>
       </div>
       {!d && !err && <p className="muted">Running it again with a tracer on…</p>}
@@ -455,6 +455,55 @@ function Sweeps({ summary }: { summary: SpeedSummary | null }) {
   );
 }
 
+/** The process that answered most of a call's visits: Look inside runs there, where its kept answers are. */
+const mostly = (d: SpeedSummary | null, path: string) =>
+  Object.entries(d?.kinds.api.find((r) => r.name === path)?.by ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+
+const span = (s: number) => (s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
+const mb = (b: number | null | undefined) => (b == null ? "–" : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+
+function Processes() {
+  const [d, setD] = useState<ApiProcesses | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    const ask = () => api.speedProcesses().then((x) => { if (on) { setD(x); setErr(null); } }).catch((e) => { if (on) setErr(String((e as Error).message ?? e)); });
+    ask();
+    const t = setInterval(ask, 5000);
+    return () => { on = false; clearInterval(t); };
+  }, []);
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading…</p>;
+  const memory = [...d.processes.map((p) => p.memory), d.door?.memory].reduce<number>((a, b) => a + (b ?? 0), 0);
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>The app&apos;s processes</h2>
+      {err && <p className="error">{err}</p>}
+      <p className="small ink-2">
+        {d.readers
+          ? <>The keeper does everything that changes something, the live collectors and the background work. The readers only answer calls that read.
+            {d.same_page ? " A page keeps to one reader unless that one is clearly busier." : " Each call goes to the least busy reader."}</>
+          : <>The app runs as one process: extra processes for reading are off.</>}{" "}
+        Change it in <Link href="/settings#web-app">Settings &gt; How the web app runs</Link>.
+      </p>
+      <div className="table-scroll"><table className="summary-table" style={{ width: "100%" }}>
+        <thead><tr><th>Process</th><th>State</th><th colSpan={2}>Processor use, last minute</th><th className="num">Calls, last minute</th><th className="num">Calls</th>
+          <th className="num">Working on now</th><th className="num">Memory</th></tr></thead>
+        <tbody>{d.processes.map((p) => (
+          <tr key={p.process}>
+            <td>{p.process}</td>
+            <td className="small">{p.up ? `running for ${span(p.up_s)}` : <span className="error">stopped, being started again{p.process === "keeper" ? "" : "; the keeper answers for it"}</span>}
+              {p.restarts > 0 && <span className="muted"> (started again {p.restarts === 1 ? "once" : `${p.restarts} times`})</span>}</td>
+            <td style={{ width: 120 }}>{p.busy != null && <Bar ms={p.busy * 100} cap={100} slow={80} />}</td>
+            <td className="num nowrap">{p.busy == null ? "–" : `${Math.round(p.busy * 100)}%`}</td>
+            <td className="num">{p.calls_minute?.toLocaleString() ?? "–"}</td><td className="num">{p.calls.toLocaleString()}</td>
+            <td className="num">{p.now}</td><td className="num nowrap">{mb(p.memory)}</td>
+          </tr>))}</tbody>
+      </table></div>
+      <p className="small muted">100% is one processor core kept busy all minute. Looked at every 5 seconds. Memory in all: {mb(memory)}.</p>
+    </div>
+  );
+}
+
 function SpeedPageInner() {
   const params = useSearchParams();
   const router = useRouter();
@@ -480,7 +529,7 @@ function SpeedPageInner() {
           <div className="seg">{TABS.map(([k, label]) => (
             <button key={k} className={tab === k ? "on" : ""} aria-pressed={tab === k} onClick={() => router.replace(k === "slowest" ? "/speed" : `/speed?tab=${k}`)}>{label}</button>))}
           </div>
-          {tab !== "sweeps" && (
+          {tab !== "sweeps" && tab !== "processes" && (
             <label className="small">Last <select id="speed-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {[1, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 1 ? "day" : `${n} days`}</option>)}</select></label>
           )}
@@ -488,7 +537,7 @@ function SpeedPageInner() {
       </div>
       {err && <p className="error">{err}</p>}
       {d && !d.recording && <p className="ink-2">Timing is switched off (Settings &gt; How the web app runs &gt; Speed): only sweeps are kept.</p>}
-      {look && <Inside path={look} close={() => setLook(null)} />}
+      {look && <Inside path={look} process={mostly(d, look)} close={() => setLook(null)} />}
       {tab === "slowest" && d && (
         <>
           <div className="tiles" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
@@ -528,6 +577,7 @@ function SpeedPageInner() {
         <div className="card"><Table kind={tab} rows={d.kinds[tab]} slowMs={slowMs(tab)} look={setLook} /></div>
       )}
       {tab === "sweeps" && <Sweeps summary={d} />}
+      {tab === "processes" && <Processes />}
       {!d && !err && <p className="muted">Loading…</p>}
     </div>
   );

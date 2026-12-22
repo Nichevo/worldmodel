@@ -241,6 +241,9 @@ export type SpeedSweep = { id: string; at: string; how: string;
   kinds: Partial<Record<SpeedKind, { count: number; total_s: number; slow: number; failed: number }>>;
   slowest: SpeedSweepRow[]; slower: { kind: SpeedKind; name: string; ms: number; before_ms: number }[] };
 export type SpeedSweepStatus = { running: boolean; id: string | null; done: number; of: number; now: string; error: string | null };
+export type ApiProcess = { process: string; up: boolean; pid: number | null; port: number | null; up_s: number; restarts: number; now: number;
+  calls_minute: number | null; calls: number; busy: number | null; memory: number | null };
+export type ApiProcesses = { readers: number; same_page: boolean; door: { pid: number; memory: number | null } | null; processes: ApiProcess[] };
 export type SpeedInside = { path: string; status: number; ms: number; bytes: number; queries: number | null; q_ms?: number;
   encode_ms?: number | null; work_ms?: number | null; verdict: string; parts?: { what: string; ms: number }[];
   top_queries?: { sql: string; n: number; ms: number }[]; functions?: { fn: string; line: number; own_ms: number; cum_ms: number; calls: number }[];
@@ -785,6 +788,8 @@ export type Settings = {
   speed_slow_layer_s: number;
   speed_keep_days: number;
   db_threads: number; // CPU threads for the API's warehouse reads (0 = every core)
+  api_readers: number; // extra API processes that only answer reads (0 = one process); next start.bat
+  api_same_page: boolean; // a page's calls keep to one of them
   background_process: boolean; // heavy background work in a helper program beside the API
   background_wait_idle: boolean; // background work waits until the app has not been used for background_idle_minutes
   background_idle_minutes: number;
@@ -2673,7 +2678,8 @@ export const api = {
   speedSweepStatus: () => get<SpeedSweepStatus>("/speed/sweep/status"),
   speedSweepStop: () => send<SpeedSweepStatus>("POST", "/speed/sweep/stop"),
   speedSweepAdd: (id: string, rows: SpeedSweepRow[], how?: string) => send<{ id: string; rows: number }>("POST", `/speed/sweep/${id}/add`, { rows, how }),
-  speedInside: (path: string) => send<SpeedInside>("POST", "/speed/inside", { path }),
+  speedInside: (path: string, process?: string) => send<SpeedInside>("POST", `/speed/inside${process ? `?process=${encodeURIComponent(process)}` : ""}`, { path }),
+  speedProcesses: () => get<ApiProcesses>("/speed/processes"),
   selfcheckHistory: () => get<{ checks: PastCheck[]; weekly: boolean }>("/selfcheck/history"),
   selfcheckSave: (rows: SelfCheckRow[], ok: number) => send<{ counts: PastCheck["counts"] }>("POST", "/selfcheck/save", { rows, ok }),
   upkeep: () => get<Upkeep>("/upkeep"),

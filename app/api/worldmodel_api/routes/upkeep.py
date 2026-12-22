@@ -16,6 +16,7 @@ from worldmodel_api import busy, numbeo, offload, relationships, userdata, wiki
 from worldmodel_api import upkeep as upkeep_jobs
 from worldmodel_api import core
 from worldmodel_api.core import api, rows
+from worldmodel_api.warehouse import WarehouseError
 
 
 # ----------------------------------------------------------------------------- storage, refresh log
@@ -803,6 +804,27 @@ def speed_sweep_start():
     """Start timing every API call that needs no inputs, one after another, in the background."""
     from worldmodel_api import main, speed
     return speed.start_sweep(main.app)
+
+
+@api.get("/speed/process")
+def speed_process():
+    """How this one process is doing: memory, CPU seconds, calls being worked on."""
+    from worldmodel_api import speed
+    try:
+        core.warehouse.current()  # an idle process moves on to a new build here, so the old file can be deleted
+    except WarehouseError:
+        pass
+    return speed.process_now()
+
+
+@api.get("/speed/processes")
+def speed_processes():
+    """The app's processes (Speed > Processes). With readers on, the front door answers this itself (front.py)."""
+    from worldmodel_api import speed
+    now = speed.process_now()
+    return {"readers": 0, "same_page": True, "door": None,
+            "processes": [{"process": now["process"], "up": True, "pid": now["pid"], "port": None, "up_s": now["up_s"], "restarts": 0,
+                           "now": now["now"], "calls_minute": None, "calls": now["calls_today"], "busy": None, "memory": now["memory"]}]}
 
 
 @api.get("/speed/sweep/status")

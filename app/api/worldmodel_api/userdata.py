@@ -20,6 +20,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from worldmodel_api import procs
 from worldmodel_contract import local
 
 _lock = threading.Lock()
@@ -39,6 +40,7 @@ def _read_json(name: str, default):
 
 
 def _write_json(name: str, data) -> None:
+    procs.keeper_only(f"saving {name}")
     path = _path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = local.spare(path)

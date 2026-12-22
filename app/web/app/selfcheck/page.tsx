@@ -125,6 +125,13 @@ async function checkPages(progress: (s: string) => void): Promise<Row[]> {
 
 async function checkCollectors(): Promise<Row[]> {
   const rows: Row[] = [];
+  try {
+    const { processes } = await api.speedProcesses();
+    rows.push(...processes.map((p): Row => ({ part: "Processes", what: p.process, status: p.up ? "ok" : "fail",
+      detail: p.up ? `running${p.restarts ? `; started again ${p.restarts}×` : ""}` : "stopped; the keeper answers its calls until it is back" })));
+  } catch (e) {
+    rows.push({ part: "Processes", what: "The app's processes", status: "fail", detail: String((e as Error).message ?? e) });
+  }
   const hour = Date.now() / 1000 - 3600;
   try {
     const p = await get<{ collecting: boolean; last: number | null; planes?: number; world_note?: string | null; route_note?: string | null }>("/live/planes/status");
