@@ -619,6 +619,8 @@ export type Settings = {
   lidar_zones: boolean; // zones in New Zealand get a laser card
   lidar_places: boolean; // main NZ cities worked out without being asked
   lidar_map_year: string; // laser map layers: "newest" or the survey nearest a year
+  elevation_peaks_fetch: boolean; // Height along a path: peak names from OpenStreetMap (Overpass)
+  elevation_lidar: boolean; // Height along a path: LINZ laser heights for short NZ paths
   bigevents_on: boolean; // Big events: big quakes and disasters open as events and are checked on a timetable
   bigevents_quake_min: number; // quakes this big anywhere open as events
   bigevents_quake_near_min: number; // smaller quakes open when near New Zealand or Australia

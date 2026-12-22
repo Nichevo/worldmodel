@@ -388,6 +388,8 @@ SETTINGS: dict[str, object] = {
     "lidar_zones": True,                 # zones in New Zealand get a laser card (worked out once, again when LINZ adds a survey)
     "lidar_places": True,                # the main NZ cities' middles worked out without being asked, when the app is quiet
     "lidar_map_year": "newest",          # laser map layers: the newest survey or the one nearest a year (the Then year bar wins)
+    "elevation_peaks_fetch": True,       # Height along a path: names of peaks and passes near the path from OpenStreetMap (one Overpass question per path); off: Natural Earth's big peaks only
+    "elevation_lidar": True,             # Height along a path: LINZ laser heights for paths up to 60 km in New Zealand (needs lidar_on); off: the height tiles only
     "bigevents_on": True,                # Big events: new quakes, cyclones, floods, fires and eruptions are gathered into an event screen and checked again (hourly for a day, 6-hourly to a week, daily to 30 days)
     "bigevents_quake_min": 6.0,          # a quake anywhere this big or bigger opens an event on its own
     "bigevents_quake_near_min": 5.0,     # ... or this big within bigevents_near_km of New Zealand or Australia

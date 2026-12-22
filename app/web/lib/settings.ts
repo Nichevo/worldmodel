@@ -264,6 +264,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lidar_zones: true,
   lidar_places: true,
   lidar_map_year: "newest",
+  elevation_peaks_fetch: true,
+  elevation_lidar: true,
   bigevents_on: true,
   bigevents_quake_min: 6.0,
   bigevents_quake_near_min: 5.0,
