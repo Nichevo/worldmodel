@@ -604,18 +604,24 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   useEffect(() => { try { setShowAhead(localStorage.getItem(AHEAD_KEY) !== "0"); } catch { /* private window */ } }, []);
   const pickAhead = (v: boolean) => { setShowAhead(v); try { localStorage.setItem(AHEAD_KEY, v ? "1" : "0"); } catch { /* not kept */ } };
   const [chartMode, setChartMode] = useState<"year" | "layered">("year");
-  const load = () => regionList().then(setList).catch((e) => setErr(errText(e)));
+  // When the list was last read, and whether the last try failed: a tab left open while the app restarted kept
+  // showing the old round ("Working: ...") with the error, and stopped looking again.
+  const [listAt, setListAt] = useState<Date | null>(null);
+  const [listFailed, setListFailed] = useState(0);
+  const load = () => regionList()
+    .then((d) => { setList(d); setListAt(new Date()); setListFailed(0); setErr(null); })
+    .catch((e) => { setErr(errText(e)); setListFailed((n) => n + 1); });
   useEffect(() => {
     load();
     officialCheck().then(setOfficial).catch(() => undefined);
     priceOutlook().then(setOutlook).catch(() => undefined);
     watchRules().then((d) => { setRules(d.rules); setLevels(d.levels); }).catch(() => undefined);
   }, []);
-  useEffect(() => { // while a round is running, look again now and then
-    if (!list?.working) return;
-    const t = setTimeout(load, 8000);
+  useEffect(() => { // while a round is running, or after a failed look, look again now and then (the list is big: not too often)
+    if (!list?.working && !listFailed) return;
+    const t = setTimeout(load, listFailed ? Math.min(120000, 15000 * listFailed) : 30000);
     return () => clearTimeout(t);
-  }, [list]);
+  }, [list, listFailed]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) regionDetail(open).then(setDetail).catch((e) => setErr(errText(e))); else setDetail(null); }, [open]);
   useEffect(() => {
     const id = view === "checks" ? "watch-rules" : view === "official" ? "official-check" : null;
@@ -739,7 +745,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
           <span className="muted">{list?.working ? `Working: ${list.working}… ` : <>{list?.pace?.filling ? "While new sample fields wait for their first reading, rounds run every 20 minutes whenever nobody is using the app. " : null}<QuietRoundWords r={list?.pace?.round} /></>}<PaceWords p={list?.pace} /></span>
           {busy && <span className="muted">{busy}</span>}
         </div>
-        {err && <p className="small error">{err}</p>}
+        {err && <p className="small error">{err}{listFailed && listAt ? ` The figures above are from ${listAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}; trying again shortly.` : ""}</p>}
         {filtered && !regions.length && <p className="small muted">No region matches these filters.</p>}
         {[...groups, ...(others.length ? ["Elsewhere"] : [])].map((g) => {
           const rs = g === "Elsewhere" ? others : inGroup(g);

@@ -1745,6 +1745,8 @@ def start(settings: Callable[[], dict], first_wait: float = 600, every: float = 
             # waits for a quiet moment in quiet hours (quiet.py); while fields wait for their first reading, any
             # quiet moment will do, so new regions fill in within days rather than weeks of nights
             quiet.wait_turn(settings, "region signals", "idle" if filling else "night")
+            if filling:
+                quiet.mark_ran("region signals")  # idle work is not marked by quiet.py; the page's "last started" and the night count need it
             try:
                 run_now(settings, by_hand=False)
             except Exception as exc:  # noqa: BLE001
