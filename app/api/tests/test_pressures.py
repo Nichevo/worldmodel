@@ -32,7 +32,8 @@ def warehouse(seed: int = 3) -> duckdb.DuckDBPyConnection:
     con.execute("""CREATE TABLE conflict_events (event_id VARCHAR, entity_id VARCHAR, day DATE, kind VARCHAR, deaths DOUBLE,
                    source_id VARCHAR, lat DOUBLE, lon DOUBLE)""")
     con.execute("""CREATE TABLE events (event_id VARCHAR, entity_id VARCHAR, kind VARCHAR, subkind VARCHAR, title VARCHAR,
-                   start_date DATE, deaths DOUBLE)""")
+                   start_date DATE, deaths DOUBLE, source_id VARCHAR, end_date DATE, size DOUBLE, size_unit VARCHAR,
+                   damage_usd DOUBLE, place VARCHAR, url VARCHAR)""")
     con.execute("""CREATE TABLE series (entity_id VARCHAR, indicator_id VARCHAR, source_id VARCHAR, period_start DATE, freq VARCHAR,
                    status VARCHAR, variant VARCHAR, breakdown VARCHAR, value DOUBLE)""")
     rnd = random.Random(seed)
@@ -58,7 +59,7 @@ def warehouse(seed: int = 3) -> duckdb.DuckDBPyConnection:
             ser.append((e, "gdp_per_capita_usd", "wdi", date(y, 1, 1), "A", "E", "central", "", 900.0 if e in COUNTRIES[:8] else 6000.0))
             ser.append((e, "gdp_growth", "wdi", date(y, 1, 1), "A", "E", "central", "", rnd.gauss(4, 2)))
     con.executemany("INSERT INTO conflict_events VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ev)
-    con.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?)", oth)
+    con.executemany("INSERT INTO events (event_id, entity_id, kind, subkind, title, start_date, deaths) VALUES (?, ?, ?, ?, ?, ?, ?)", oth)
     con.executemany("INSERT INTO series VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", ser)
     return con
 
@@ -69,6 +70,15 @@ def qf(con):
         cols = [c[0] for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
     return q
+
+
+def test_a_flood_two_sources_list_counts_once():
+    con = warehouse()
+    con.executemany("INSERT INTO events (event_id, entity_id, kind, subkind, title, start_date, deaths, source_id) VALUES (?, ?, 'disaster', ?, ?, ?, ?, ?)",
+                    [("f1", "KEN", "riverine flood", "River flood, Tana River", date(2024, 4, 20), 294.0, "emdat"),
+                     ("f2", "KEN", "flood", "2024 Kenya floods", date(2024, 4, 21), 280.0, "wikidata")])
+    raw, _score, _unit = P._b_floods(qf(con), {}, 2024 * 12 + 11)
+    assert raw["KEN"] == {2024 * 12 + 3: 294.0}
 
 
 def test_scores_are_unusual_for_the_country_and_capped():

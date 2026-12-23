@@ -182,9 +182,11 @@ def test_sector_tables(home):
         if "FROM entities" in sql:
             return [{"entity_id": "CHN", "name": "China", "short_name": None}, {"entity_id": "KOR", "name": "Korea", "short_name": "South Korea"}]
         if "freq = 'A'" in sql:
+            assert "en.type = 'country' OR s.entity_id = 'world'" in sql  # no regions or blocs in the lists
             return [{"i": spec.BUILT_GT, "e": "CHN", "y": 2025, "v": 41.6e6}, {"i": spec.BUILT_GT, "e": "KOR", "y": 2025, "v": 21.1e6},
                     {"i": spec.BUILT_GT, "e": "world", "y": 2025, "v": 77.3e6}, {"i": spec.BUILT_SHARE, "e": "CHN", "y": 2025, "v": 53.8}]
         if "freq = 'M'" in sql:
+            assert "NOT is_aggregate" in sql
             return [{"e": "USA", "d": date(2026, 10, 1), "v": 118.0}] if params[0] == "ship_output_us" else []
         return []
     out = yw.sector(q)

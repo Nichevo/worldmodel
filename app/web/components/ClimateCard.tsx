@@ -138,13 +138,15 @@ export default function ClimateCard({ entity, name }: { entity: string; name: st
       </div>
       {d.disasters.length ? (
         <>
-          <h4>Largest disasters</h4>
+          <h4>Largest natural disasters</h4>
           <table className="small">
             <thead><tr><th>When</th><th>What</th><th className="num">Deaths</th><th className="num">Damage</th></tr></thead>
-            <tbody>{d.disasters.slice(0, 8).map((x, i) => <tr key={i}><td>{x.start_date.slice(0, 7)}</td><td>{x.title}</td>
+            <tbody>{d.disasters.slice(0, 8).map((x, i) => <tr key={i}><td>{x.start_date.slice(0, 7)}</td><td>{x.url ? <a href={x.url} target="_blank" rel="noreferrer">{x.title}</a> : x.title}</td>
               <td className="num">{x.deaths != null ? Math.round(x.deaths).toLocaleString() : ""}</td>
               <td className="num">{x.damage_usd ? `US$ ${(x.damage_usd / 1e9).toFixed(1)} billion` : ""}</td></tr>)}</tbody>
           </table>
+          <p className="caption">By deaths. EM-DAT&apos;s figures where it lists the event (damage in today&apos;s dollars), Wikidata&apos;s otherwise.
+            Plane, train and factory accidents are on <Link href="/events">Events</Link>.</p>
         </>
       ) : null}
     </div>

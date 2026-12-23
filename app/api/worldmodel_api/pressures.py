@@ -26,7 +26,7 @@ from collections.abc import Callable
 from datetime import date
 
 import numpy as np
-from worldmodel_contract import catalogue
+from worldmodel_contract import catalogue, disasters
 from worldmodel_contract import pressures as P
 
 log = logging.getLogger(__name__)
@@ -400,8 +400,10 @@ def _events(q: Q, where: str) -> dict[str, list[tuple[int, dict]]]:
     if not _has(q, "events"):
         return {}
     out: dict[str, list[tuple[int, dict]]] = defaultdict(list)
-    for r in q(f"SELECT entity_id AS e, start_date AS d, subkind, deaths, title FROM events WHERE entity_id IS NOT NULL AND start_date IS NOT NULL AND {where}"):
-        out[r["e"]].append((mk(r["d"]), r))
+    got = q(f"""SELECT entity_id, source_id, kind, start_date, end_date, subkind, size, size_unit, deaths, damage_usd, title, place, url
+                FROM events WHERE entity_id IS NOT NULL AND start_date IS NOT NULL AND {where}""")
+    for r in disasters.joined(got):  # a flood in both EM-DAT and Wikidata counts once
+        out[r["entity_id"]].append((mk(r["start_date"]), r))
     return out
 
 

@@ -1653,7 +1653,7 @@ export type LandMix = { entity: string; name: string; year: number; since: numbe
 export type CountryPorts = { entity: string; to?: string; finding: string; total_12m?: number; change?: number | null;
   ports: { port_id: string; name: string; calls_12m: number; change: number | null; months: [string, number][] }[] };
 export type ClimateDisaster = { kind: string; subkind: string; title: string; start_date: string; deaths: number | null;
-  affected: number | null; damage_usd: number | null; source_id: string };
+  affected: number | null; damage_usd: number | null; url: string | null; source_id: string };
 export type ClimateCountry = {
   entity: string; temperature: Record<string, [number, number][]>; gases: Record<string, [number, number][]>;
   sectors: Record<string, [number, number][]>; consumption: Record<string, [number, number][]>;

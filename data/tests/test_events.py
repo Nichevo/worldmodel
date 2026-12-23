@@ -11,7 +11,7 @@ import pytest
 from worldmodel_data.build import build
 from worldmodel_data.config import Paths
 from worldmodel_data.connectors import CONNECTORS
-from worldmodel_data.connectors.wikidata import leader_events
+from worldmodel_data.connectors.wikidata import disaster_events, leader_events
 from worldmodel_data.vintage_store import VintageStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -55,10 +55,22 @@ def test_conflicts_are_episodes_for_each_country_involved(built):
 def test_disasters_carry_deaths_affected_and_damage(built):
     _, con = built
     got = {e["title"]: e for e in events(con, "source_id = 'emdat'")}
-    assert got["Tohoku"]["deaths"] == 19846 and got["Tohoku"]["damage_usd"] == 290e9  # the inflation-adjusted figure
-    assert got["Riverine flood (flood)"]["size_unit"] == "deaths" and got["Riverine flood (flood)"]["precision"] == "day"
+    quake = got["Earthquake and tsunami: Tohoku"]
+    assert quake["deaths"] == 19846 and quake["damage_usd"] == 290e9  # the inflation-adjusted figure
+    assert got["River flood, Indus valley"]["size_unit"] == "deaths" and got["River flood, Indus valley"]["precision"] == "day"
     assert got["COVID-19"]["kind"] == "epidemic" and got["COVID-19"]["precision"] == "month"
     assert "Atlantis" not in str(got)
+
+
+def test_a_toll_shared_by_countries_is_put_on_none_of_them():
+    def item(q, iso3, label, deaths):
+        return {"e": {"value": f"http://www.wikidata.org/entity/{q}"}, "iso3": {"value": iso3}, "eLabel": {"value": label},
+                "typeName": {"value": "earthquake"}, "date": {"value": "2004-12-26T00:00:00Z"}, "deaths": {"value": str(deaths)}}
+    got = {e[0]: e for e in disaster_events([item("Q130754", "IDN", "2004 Indian Ocean earthquake", 227898),
+                                             item("Q130754", "ZAF", "2004 Indian Ocean earthquake", 227898),
+                                             item("Q61037088", "NZL", "Q61037088", 2)])}
+    assert got["ZAF"][8] is None and got["ZAF"][12] == "227,898 deaths in all 2 countries together"
+    assert got["NZL"][4] == "Earthquake" and got["NZL"][8] == 2  # an item with no English name goes by what it was
 
 
 def test_wikidata_accidents_and_visited_places(built):

@@ -73,6 +73,7 @@ def add_sector_rows(path):
         put("JPN", "sp_gallium", y, 300e3 - 58e3 * (y - 2018), src="usgs_mcs")
         put("RUS", "sp_gallium", y, 100e3 - 18e3 * (y - 2018), src="usgs_mcs")
     put("world", "sp_gallium", 2023, 1_000e3, src="usgs_mcs")
+    put("JPN", "sp_gallium", 2024, 11e3, src="usgs_mcs")  # only one country has reported the newest year
     put("world", "ree_price_dy", 2024, 230, src="usgs_mcs")
     put("world", "ree_price_sc", 2025, 820, src="usgs_mcs")
     con.executemany("INSERT INTO observations VALUES (" + ", ".join("?" * 10) + ")", rows)
@@ -191,9 +192,23 @@ def test_list(client):
     alu = next(s for s in r["sectors"] if s["id"] == "aluminium")
     baux = alu["stages"][0]
     assert baux["exports"]["top"] == "GIN" and baux["exports"]["year"] == 2023
-    assert baux["production"]["top"] == "AUS"
+    assert baux["production"]["total"] == pytest.approx(287e6)  # one figure a country, from its best source: 100 + 90 + 97 Mt
     assert alu["nz"] is True  # Tiwai Point
     assert any(s["id"] == "semiconductors" for s in r["sectors"])
+    # countries only (not the source's own World line), in the newest year most countries have reported
+    ga = next(t for s in r["sectors"] for t in s["stages"] if t["id"] == "gallium")
+    assert ga["production"]["top"] == "CHN" and ga["production"]["year"] == 2023 and ga["production"]["top_share"] == pytest.approx(98.0)
+
+
+def test_a_year_few_have_reported_is_not_the_latest(client):
+    def gallium(year=""):
+        r = client.get(f"/api/v1/sectors/gallium_germanium?country=JPN{year}").json()
+        return next(t for t in r["stages"] if t["id"] == "gallium")["production"]
+    assert gallium()["year"] == 2023 and gallium()["years"][-1] == 2024
+    assert gallium("&year=2024")["year"] == 2024  # still there to pick
+    mine = client.get("/api/v1/sectors/by-country?country=JPN").json()["stages"]
+    ga = next(s for s in mine if s["stage"] == "gallium")["production"]
+    assert ga["year"] == 2023 and ga["of"] == 3
 
 
 def test_sector_page(client):

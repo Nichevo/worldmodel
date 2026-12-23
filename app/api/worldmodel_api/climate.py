@@ -12,7 +12,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Callable
 
-from worldmodel_contract import catalogue
+from worldmodel_contract import catalogue, disasters
 
 Q = Callable[[str, list], list[dict]]
 SSPS = {"ssp126": "SSP1-2.6 (low emissions)", "ssp245": "SSP2-4.5 (middle)", "ssp370": "SSP3-7.0 (high)", "ssp585": "SSP5-8.5 (very high)"}
@@ -122,8 +122,6 @@ def country(q: Q, entity: str) -> dict:
             for y, v, _, va in pts:
                 by[y][va] = v
             projections[i] = [[y, d.get("central"), d.get("lower80"), d.get("upper80")] for y, d in sorted(by.items())]
-    disasters = q("""SELECT kind, subkind, title, start_date, deaths, affected, damage_usd, source_id FROM events
-                     WHERE entity_id = ? AND kind = 'disaster' ORDER BY coalesce(deaths, 0) DESC, coalesce(damage_usd, 0) DESC LIMIT 12""", [entity])
     nz = data.get("net_zero_year", {}).get(entity)
     status = data.get("net_zero_status", {}).get(entity)
     return {
@@ -136,10 +134,20 @@ def country(q: Q, entity: str) -> dict:
         "carbon_price": pick("carbon_price"),
         "wildfire_area": pick("wildfire_area"),
         "projections": projections,
-        "disasters": [{**d, "start_date": d["start_date"].isoformat()} for d in disasters],
+        "disasters": _largest_disasters(q, entity),
         "enso": {**(_notes().get(entity) or {}), **(_enso_link(q, [entity]).get(entity) or {})} or None,
         "names": meta,
     }
+
+
+def _largest_disasters(q: Q, entity: str, most: int = 12) -> list[dict]:
+    """The country's deadliest natural disasters, each once (EM-DAT's figures, Wikidata's names), without accidents."""
+    got = q("""SELECT event_id, entity_id, kind, subkind, title, start_date, end_date, size, size_unit, deaths, affected, damage_usd,
+                      place, url, source_id FROM events WHERE entity_id = ? AND kind = 'disaster'""", [entity])
+    natural = [r for r in disasters.joined(got) if (r["subkind"] or "") not in disasters.ACCIDENTS]
+    natural.sort(key=lambda r: (-(r["deaths"] or 0), -(r["damage_usd"] or 0), str(r["start_date"])))
+    keep = ("kind", "subkind", "title", "deaths", "affected", "damage_usd", "url", "source_id")
+    return [{**{k: r[k] for k in keep}, "start_date": r["start_date"].isoformat()} for r in natural[:most]]
 
 
 def _yearly_oni(q: Q) -> dict[int, float]:

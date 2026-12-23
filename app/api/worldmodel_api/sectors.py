@@ -19,6 +19,7 @@ Q = Callable[[str, list], list[dict]]
 ROUTES = 40          # routes kept per stage
 RANKED = 40          # countries listed per ranking
 HIGH_HHI = 2500      # Herfindahl-Hirschman index above which supply counts as highly concentrated
+FULL = 0.5           # a newest year with fewer than this share of the usual countries is still coming in
 EV_COUNTRIES = ["world", "NZL", "AUS", "CHN", "USA", "eu", "NOR", "GBR", "JPN"]
 
 
@@ -59,6 +60,15 @@ def _by(data: list[dict]) -> dict[str, dict[int, dict[str, float]]]:
     return out
 
 
+def _full_year(counts: dict[int, int]) -> int:
+    """The newest year most countries have a figure for: one with at least half as many countries as
+    the fullest of the five years before it. A year only a few have reported would name the wrong leader."""
+    for y in sorted(counts, reverse=True):
+        if counts[y] and counts[y] >= FULL * max(n for x, n in counts.items() if y - 5 <= x <= y):
+            return y
+    return max(counts)
+
+
 def _ranking(year_vals: dict[str, float], names: dict[str, str], n: int = RANKED) -> list[dict]:
     total = sum(v for v in year_vals.values() if v and v > 0)
     ranked = sorted(((e, v) for e, v in year_vals.items() if v and v > 0), key=lambda kv: -kv[1])
@@ -71,7 +81,10 @@ def _measure(series: dict[int, dict[str, float]], names: dict[str, str], year: i
     if not series:
         return None
     years = sorted(series)
-    y = max((x for x in years if year is None or x <= year), default=years[0])
+    if year is None:
+        y = _full_year({x: sum(1 for v in series[x].values() if v and v > 0) for x in years})
+    else:
+        y = max((x for x in years if x <= year), default=years[0])
     return {"year": y, "years": years, "rows": _ranking(series[y], names),
             "total": [[x, sum(v for v in series[x].values() if v and v > 0)] for x in years],
             "concentration": [[x, *(lambda c: [c["top3"], c["hhi"], c["n"]])(sec.concentration(list(series[x].values())))] for x in years],
@@ -121,18 +134,25 @@ def _routes(q: Q, stage_id: str, y: int | None, names: dict[str, str]) -> list[d
 
 def listing(q: Q, hidden: list[str]) -> dict:
     """Every sector with its stages and, for each stage, the latest world exports and the
-    top exporter and producer: enough for the Sectors page's cards."""
+    top exporter and producer: enough for the Sectors page's cards. Countries only (a source's own
+    World line would otherwise be the top producer), each from its best-ranked source."""
     names = _names(q)
-    latest = q("""
+    years = q("""
         WITH t AS (
-            SELECT indicator_id, entity_id, year(period_start) AS y, value FROM series
-            WHERE (indicator_id LIKE 'sx\\_%' ESCAPE '\\' OR indicator_id LIKE 'sp\\_%' ESCAPE '\\') AND breakdown = ''
-              AND variant = 'central' AND freq = 'A' AND value > 0),
-        m AS (SELECT indicator_id, max(y) AS y FROM t GROUP BY 1)
-        SELECT t.indicator_id AS ind, t.y, sum(t.value) AS total, arg_max(t.entity_id, t.value) AS top,
-               max(t.value) / sum(t.value) * 100 AS top_share
-        FROM t JOIN m USING (indicator_id, y) GROUP BY 1, 2""", [])
-    found = {r["ind"]: r for r in latest}
+            SELECT s.indicator_id AS ind, s.entity_id AS e, year(s.period_start) AS y, arg_min(s.value, coalesce(r.rank, 99)) AS v
+            FROM series s
+            JOIN entities en ON en.entity_id = s.entity_id
+            LEFT JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
+            WHERE (s.indicator_id LIKE 'sx\\_%' ESCAPE '\\' OR s.indicator_id LIKE 'sp\\_%' ESCAPE '\\') AND s.breakdown = ''
+              AND s.variant = 'central' AND s.freq = 'A' AND s.status = 'E' AND s.value IS NOT NULL
+              AND en.type IN ('country', 'historical_country')
+            GROUP BY 1, 2, 3)
+        SELECT ind, y, count(*) AS n, sum(v) AS total, arg_max(e, v) AS top, max(v) / sum(v) * 100 AS top_share
+        FROM t WHERE v > 0 GROUP BY 1, 2""", [])
+    by_ind: dict[str, dict[int, dict]] = defaultdict(dict)
+    for r in years:
+        by_ind[r["ind"]][r["y"]] = r
+    found = {ind: ys[_full_year({y: r["n"] for y, r in ys.items()})] for ind, ys in by_ind.items()}
     out = []
     for s in sec.sectors():
         stages = []
@@ -848,7 +868,7 @@ def _top_sellers(q: Q, groups: list[dict], names: dict[str, str]) -> None:
 
 
 def _top_makers(q: Q, inds: list[str], names: dict[str, str]) -> dict[str, dict]:
-    """The three biggest producers (with shares) in the latest year of each production indicator."""
+    """The three biggest producers (with shares) in the newest full year of each production indicator."""
     if not inds:
         return {}
     ph = ", ".join("?" for _ in inds)
@@ -860,7 +880,9 @@ def _top_makers(q: Q, inds: list[str], names: dict[str, str]) -> dict[str, dict]
             WHERE s.indicator_id IN ({ph}) AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A' AND s.status = 'E'
               AND s.value > 0 AND en.type IN ('country', 'historical_country')
             QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.entity_id, s.period_start ORDER BY r.rank) = 1),
-        latest AS (SELECT i, max(y) AS y FROM t GROUP BY 1),
+        years AS (SELECT i, y, count(*) AS n FROM t GROUP BY 1, 2),
+        spans AS (SELECT i, y, n, max(n) OVER (PARTITION BY i ORDER BY y RANGE BETWEEN 5 PRECEDING AND CURRENT ROW) AS most FROM years),
+        latest AS (SELECT i, max(y) AS y FROM spans WHERE n >= {FULL} * most GROUP BY 1),
         ranked AS (SELECT t.*, sum(v) OVER (PARTITION BY t.i) AS total, row_number() OVER (PARTITION BY t.i ORDER BY v DESC) AS pos
                    FROM t JOIN latest USING (i, y))
         SELECT i, e, y, v, total, pos FROM ranked WHERE pos <= 3 ORDER BY i, pos""", inds)
@@ -1014,7 +1036,8 @@ def by_country(q: Q, country: str, year: int | None = None, since: int | None = 
 
 
 def _country_stages(q: Q, country: str, y: int | None, names: dict[str, str]) -> list[dict]:
-    """The country's exports, imports and production in each sector stage, with its world rank."""
+    """The country's exports, imports and production in each sector stage, with its world rank, in its
+    newest year that most countries have reported (a rank of 1 of 1 says nothing)."""
     want = {}
     for s, st in sec.stages():
         for k, i in (("exports", f"sx_{st['id']}"), ("imports", f"sm_{st['id']}"), ("production", sec.production_indicator(st))):
@@ -1031,7 +1054,9 @@ def _country_stages(q: Q, country: str, y: int | None, names: dict[str, str]) ->
             WHERE s.indicator_id IN ({ph}) AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A' AND s.value > 0
               AND en.type IN ('country', 'historical_country')
             QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.entity_id, s.period_start ORDER BY r.rank) = 1),
-        latest AS (SELECT indicator_id, max(y) AS y FROM t WHERE entity_id = ? GROUP BY 1),
+        years AS (SELECT indicator_id, y, count(*) AS n, bool_or(entity_id = ?) AS has FROM t GROUP BY 1, 2),
+        spans AS (SELECT *, max(n) OVER (PARTITION BY indicator_id ORDER BY y RANGE BETWEEN 5 PRECEDING AND CURRENT ROW) AS most FROM years),
+        latest AS (SELECT indicator_id, max(y) AS y FROM spans WHERE has AND n >= {FULL} * most GROUP BY 1),
         ranked AS (SELECT t.*, rank() OVER (PARTITION BY t.indicator_id ORDER BY t.value DESC) AS pos,
                           count(*) OVER (PARTITION BY t.indicator_id) AS n, sum(t.value) OVER (PARTITION BY t.indicator_id) AS total
                    FROM t JOIN latest USING (indicator_id, y))

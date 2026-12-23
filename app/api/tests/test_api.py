@@ -254,7 +254,10 @@ def test_world_bank_indicators_and_income_groups(client):
 def test_events_filters_and_your_own_milestones(client, tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path))
     jpn = client.get("/api/v1/events", params={"entities": "JPN", "kinds": "sport,disaster"}).json()
-    assert {e["title"] for e in jpn} >= {"2002 FIFA World Cup", "Tohoku"}
+    # one quake that EM-DAT and Wikidata both list: Wikidata's name, EM-DAT's figures
+    quakes = [e for e in jpn if e["kind"] == "disaster"]
+    assert {e["title"] for e in jpn} >= {"2002 FIFA World Cup"} and [(e["source_id"], e["deaths"]) for e in quakes] == [("emdat", 19846)]
+    assert "2011" in quakes[0]["title"] and quakes[0]["url"].startswith("https://www.wikidata.org/")
     assert all(e["entity_id"] == "JPN" and e["kind"] in ("sport", "disaster") for e in jpn)
     assert all((e["end_date"] or e["start_date"]) >= "2000" for e in client.get("/api/v1/events", params={"start": "2000"}).json())
     kinds = {k["kind"]: k for k in client.get("/api/v1/events/kinds").json()}

@@ -24,6 +24,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Callable
 
+from worldmodel_contract import disasters
+
 log = logging.getLogger(__name__)
 Q = Callable[..., list[dict]]
 
@@ -523,10 +525,11 @@ def around(q: Q, e: str, d0: str, d1: str, family: str, news: bool = True, most:
     # a month's CrisisWatch rating is dated to its month, so look from the month before the first call
     lo = (date.fromisoformat(d0[:10]).replace(day=1) - timedelta(days=1)).replace(day=1).isoformat()
     try:
-        for r in q("""SELECT kind, subkind, title, start_date AS d, detail, url, deaths FROM events
+        for r in disasters.joined(q("""SELECT entity_id, source_id, kind, subkind, title, start_date, end_date, start_date AS d, detail, url,
+                             place, size, size_unit, deaths, damage_usd FROM events
                       WHERE entity_id = ? AND start_date BETWEEN ? AND ?
                         AND kind IN ('crisiswatch', 'coup', 'disaster', 'election', 'conflict', 'epidemic', 'outage')
-                      ORDER BY start_date DESC LIMIT 20""", [e, lo, d1[:10]]):
+                      ORDER BY start_date DESC LIMIT 20""", [e, lo, d1[:10]])):
             k = r["kind"]
             tag = "crisiswatch" if k == "crisiswatch" else "coup" if k == "coup" else "quake" if "quake" in (r["subkind"] or r["title"] or "").lower() else k
             text = r["title"] or k

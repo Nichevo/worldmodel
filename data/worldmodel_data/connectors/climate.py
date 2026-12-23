@@ -572,6 +572,7 @@ GDACS_TYPES = {"TC": ("storm", "Tropical cyclone"), "FL": ("flood", "Flood"), "D
 
 class GDACS(_Yearly):
     source_id = "gdacs"
+    stage_version = 2  # 2: "Earthquake in Indonesia", not "Earthquake: Earthquake in Indonesia"
     alongside = True  # its own site, slow to answer
     switch = "climate_fetch"
     fetch_every_days = 7
@@ -628,7 +629,11 @@ def gdacs_rows(p: dict, seen: set) -> list[tuple]:
     countries = [c.get("iso3") for c in p.get("affectedcountries") or [] if c.get("iso3")] or [p.get("iso3")]
     sev = p.get("severitydata") or {}
     name = (p.get("name") or "").strip()
-    title = f"{label}{': ' + name if name and name.lower() not in label.lower() else ''} ({p['alertlevel'].lower()} alert)"
+    if name.lower().startswith(label.lower()):  # "Earthquake in Indonesia" says it already
+        what = name
+    else:
+        what = f"{label}{': ' + name if name and name.lower() not in label.lower() else ''}"
+    title = f"{what} ({p['alertlevel'].lower()} alert)"
     out = []
     for iso in countries:
         ent = entity_for("iso3", iso)
