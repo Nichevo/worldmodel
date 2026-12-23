@@ -783,10 +783,10 @@ def learn() -> dict:
 @lru_cache
 def economy_now() -> dict:
     """The Economy now card's figures in groups, the World grid's country sets, the Markets tab's
-    rows and the Currencies page's choices (economy_now.yaml)."""
+    rows, the Currencies page's choices and the price indexes made for one country (economy_now.yaml)."""
     data = _yaml("economy_now.yaml") or {}
     return {"groups": data.get("groups") or [], "sets": data.get("sets") or [], "markets": data.get("markets") or [],
-            "currencies": data.get("currencies") or {}}
+            "currencies": data.get("currencies") or {}, "own_index": data.get("own_index") or {}}
 
 
 @lru_cache

@@ -219,11 +219,31 @@ markets:
 
 # The Currencies page: the currencies offered as the base (what everything is priced in), the
 # "major" ones (a filter), and the commodity prices a currency's moves are checked against for
-# "Tied to" (World Bank Pink Sheet ids, without price_).
+# "Tied to" (World Bank Pink Sheet ids, without price_), of the goods its country sells. Logs and
+# sawnwood are left out: the World Bank turns prices quoted in yen and other money into dollars, so
+# they follow the currencies and not the other way round (the yen's correlation with logs was 1.0).
 currencies:
   bases: [NZD, USD, AUD, EUR, GBP, JPY, CNY]
   majors: [USD, EUR, JPY, GBP, CHF, CNY, CAD, AUD, NZD]
   tie_to: [crude_oil, natural_gas_eu, coal_au, iron_ore, copper, aluminium, nickel, zinc, gold, silver, platinum,
-           wheat, maize, soybeans, palm_oil, sugar, coffee, cocoa, beef, logs, rubber, cotton, urea, potash]
-  tie_min: 0.3      # the smallest correlation of monthly changes worth naming
+           wheat, maize, soybeans, palm_oil, sugar, coffee, cocoa, beef, rubber, cotton, urea, potash]
+  tie_sold: 1       # only goods that are at least this % of what the country exports
+  tie_min: 0.25     # the smallest correlation of monthly changes worth naming, the dollar's own moves taken out
   tie_months: 60    # over the last five years
+
+# A price index made for one country, for exports the World Bank's prices miss: dairy is a third of
+# what New Zealand sells and the Pink Sheet has no dairy price. Each part is weighed by what the
+# country sold in its trade chapters (HS).
+own_index:
+  NZL:
+    name: ANZ Commodity Price Index
+    by: ANZ
+    index: anz_all
+    local: anz_all_nzd
+    parts:
+      - {price: anz_dairy, name: Dairy, chapters: ["04", "35"]}
+      - {price: anz_meat, name: Meat and wool, chapters: ["02", "41", "51"]}
+      - {price: anz_forestry, name: Forestry, chapters: ["44", "47"]}
+      - {price: anz_horticulture, name: Horticulture, chapters: ["08"]}
+      - {price: anz_seafood, name: Seafood, chapters: ["03"]}
+      - {price: anz_aluminium, name: Aluminium, chapters: ["76"]}

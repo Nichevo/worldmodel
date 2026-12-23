@@ -2326,6 +2326,7 @@ export type CurrencyRow = {
 };
 export type Currencies = { base: string; base_name: string; bases: { code: string; name: string }[]; base_rate: number | null; rows: CurrencyRow[] };
 export type PriceIndex = { usd: [string, number][]; local: [string, number][]; year: number | null; covers: number | null;
+  source: string | null; // an index made for the country (ANZ's for New Zealand), when it is not the app's own
   basket: { price_id: string; name: string; stage: string; share: number; year: number | null }[] };
 export type CommodityLinks = { entity: string; currency: string | null; currency_name: string | null; exports: PriceIndex; imports: PriceIndex;
   terms: [string, number][]; tie: CurrencyTie | null };

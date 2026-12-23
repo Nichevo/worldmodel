@@ -581,28 +581,37 @@ def price_series(q: Q, ids: list[str]) -> dict:
     return {"series": _prices(q, ids), "deflator": [[y, round(v, 4)] for y, v in sorted(us_prices(q).items())]}
 
 
-def _price_stage(q: Q, pid: str) -> tuple[dict, str, dict] | None:
-    """The traded stage a price is quoted for (of the sectors listing it, or listing the group it
-    is a local price of), its sector, and its sectors' trade by stage (indicator -> year -> entity)."""
+def _quoted_stages(pid: str) -> list[tuple[dict, str]]:
+    """The stages a price could be quoted for, each with its sector: all of the sectors listing it, or
+    listing the group it is a local price of."""
     listed = _price_sectors()
     also = [f"price_{p}" for p in ((sec.local_group(pid) or {}).get("also") or [])]
     near = next((listed[i] for i in [pid, *(i for i, _ in _local_ids(pid)), *also] if listed.get(i)), [])
-    sectors_ = [sec.sector(s["id"]) for s in near]
-    stages_ = [st for s in sectors_ if s for st in s["stages"]]
-    if not stages_:
-        return None
-    want = [f"sx_{st['id']}" for st in stages_] + [f"sm_{st['id']}" for st in stages_]
-    by = _by(_yearly(q, want))
-    traded = [st for st in stages_ if by.get(f"sx_{st['id']}")]
+    return [(st, s["id"]) for s in (sec.sector(n["id"]) for n in near) if s for st in s["stages"]]
+
+
+def _quoted(pid: str, worth: dict[str, float]) -> tuple[dict, str] | None:
+    """The stage a price is quoted for, and its sector, of those traded (`worth`: stage -> what the world
+    sold of it): the one named like it (crude_oil, aluminium, urea), else a refined or metal stage named
+    after it (copper_refined, not copper_ore), else the most traded."""
+    traded = [(st, s) for st, s in _quoted_stages(pid) if worth.get(st["id"])]
     if not traded:
         return None
-    # the stage the price is quoted for: the one named like it (crude_oil, aluminium, urea), else a
-    # refined or metal stage named after it (copper_refined, not copper_ore), else the most traded
     word = pid.split("_", 1)[1] if pid.startswith("price_") else ""
-    best = (next((st for st in traded if st["id"] == word), None)
-            or (next((st for st in traded if word and st["id"].startswith(word) and not st["id"].endswith("_ore")), None))
-            or max(traded, key=lambda st: sum(by[f"sx_{st['id']}"][max(by[f"sx_{st['id']}"])].values())))
-    return best, next(s["id"] for s in sectors_ if best in s["stages"]), by
+    return (next((x for x in traded if x[0]["id"] == word), None)
+            or next((x for x in traded if word and x[0]["id"].startswith(word) and not x[0]["id"].endswith("_ore")), None)
+            or max(traded, key=lambda x: worth[x[0]["id"]]))
+
+
+def _price_stage(q: Q, pid: str) -> tuple[dict, str, dict] | None:
+    """The traded stage a price is quoted for, its sector, and its sectors' trade by stage
+    (indicator -> year -> entity)."""
+    ids = [st["id"] for st, _ in _quoted_stages(pid)]
+    if not ids:
+        return None
+    by = _by(_yearly(q, [f"sx_{i}" for i in ids] + [f"sm_{i}" for i in ids]))
+    got = _quoted(pid, {i: sum(by[f"sx_{i}"][max(by[f"sx_{i}"])].values()) for i in ids if by.get(f"sx_{i}")})
+    return (*got, by) if got else None
 
 
 def price_trade(q: Q, pid: str) -> dict | None:

@@ -95,7 +95,7 @@ function CurrenciesPage() {
                 {th("twi", "Trade-weighted", "BIS real effective exchange rate index (2020 = 100), latest month, and its change on the year")}
                 {th("cheap_dear", "Cheap or dear", "The real trade-weighted index against its own ten-year average: above is dear, below is cheap")}
                 {th("rate_gap", "Rate gap", `Its central bank policy rate less ${d.base}'s${d.base_rate != null ? ` (${d.base_rate.toFixed(2)}%)` : ""}, in points`)}
-                {th("tie", "Tied to", "The commodity price its value in US dollars has moved with most closely, month by month over five years")}
+                {th("tie", "Tied to", "The price of something the country sells that its currency has moved with most closely, month by month over five years, with the dollar's own moves taken out")}
               </tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.currency}>
@@ -117,8 +117,9 @@ function CurrenciesPage() {
           </div>
         )}
         <p className="caption">How many {d.base_name}s one unit of each currency buys. Daily rates from the ECB and the Fed&apos;s H.10; a rise means the currency got dearer in {d.base}.
-          Trade-weighted and real rates from the BIS (monthly). &quot;Tied to&quot; names the commodity whose price the currency has followed most closely over five years
-          (a correlation of monthly changes of at least 0.3); click it to see the price. Click a currency for the Currency card on its country page.</p>
+          Trade-weighted and real rates from the BIS (monthly). &quot;Tied to&quot; names the thing the country sells whose price the currency has followed most closely
+          over five years, with the dollar&apos;s own moves taken out (a correlation of monthly changes of at least 0.25; most currencies follow none); click it to see the price.
+          Click a currency for the Currency card on its country page.</p>
       </div>
       <ShockExplorer groups={["currencies"]} area="fx" />
     </div>

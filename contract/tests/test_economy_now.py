@@ -24,3 +24,8 @@ def test_markets_and_currencies():
     cur = card["currencies"]
     assert "NZD" in cur["bases"] and "USD" in cur["bases"] and set(cur["majors"]) >= {"USD", "EUR", "JPY"}
     assert set(cur["tie_to"]) <= set(sectors.prices())
+    assert not {"logs", "sawnwood", "plywood"} & set(cur["tie_to"])  # quoted in other money and turned into dollars: they follow the currencies
+    anz = card["own_index"]["NZL"]
+    assert anz["index"] == "anz_all" and {p["price"] for p in anz["parts"]} >= {"anz_dairy", "anz_meat"}
+    chapters = [c for p in anz["parts"] for c in p["chapters"]]
+    assert len(chapters) == len(set(chapters)) and all(len(c) == 2 for c in chapters)
