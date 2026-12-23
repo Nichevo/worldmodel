@@ -23,8 +23,8 @@ type Tab = "topics" | "questions" | "moves" | "events" | "pundits" | "conflict";
 const TABS: [Tab, string][] = [["topics", "By topic"], ["questions", "Every question"], ["moves", "Biggest moves"], ["events", "Events against predictions"], ["pundits", "Pundits"], ["conflict", "Conflict forecasts"]];
 const INTRO: Record<Tab, string> = {
   topics: "The busiest open questions on each topic and your country, the crowd's chance as a bar, your own forecast marked where you made one, and the move this week.",
-  questions: "Questions from Polymarket (a betting market), Metaculus (a forecasting community) and Manifold (play-money markets) on politics, economics, geopolitics, climate and science, matched to the countries and indicators they are about. Sport, crypto and entertainment are left out.",
-  moves: "Open yes/no questions whose chance moved most, from the chances the app saves at each refresh.",
+  questions: "Questions from Polymarket (a betting market), Metaculus (a forecasting community) and Manifold (play-money markets) on politics, economics, geopolitics, climate and science, matched to the countries and indicators they are about. Sport, crypto, entertainment and one day's weather in one city are left out.",
+  moves: "Open yes/no questions whose chance moved most, from the chances the app saves at each refresh. Questions past their closing day are left out.",
   events: "Questions that have resolved: what the crowd said beforehand, when it first leaned the right way, and the surprises.",
   pundits: "Named forecasters (commentators, economists, officials) and how often their calls came true, as graded by Prediction Archive, with their open calls on your key countries. From Prediction Archive pages you save.",
   conflict: "ViEWS (Uppsala and the Peace Research Institute Oslo) forecasts deaths in state-based conflict for every country, month by month, for the next three years.",
@@ -74,12 +74,13 @@ function QuestionsTab({ country: start, category: startCategory }: { country: st
   const [sort, setSort] = useState("busy");
   const [q, setQ] = useState("");
   const [followed, setFollowed] = useState(false);
+  const [sure, setSure] = useState(false);
   const [limit, setLimit] = useState(50);
   useEffect(() => {
     const t = setTimeout(() => crowdApi.list({ site: site || undefined, category: category || undefined, country: country || undefined, status,
-      sort, q: q || undefined, followed: followed ? "true" : undefined, limit }).then(setList).catch(() => setList(null)), 200);
+      sort, q: q || undefined, followed: followed ? "true" : undefined, near_sure: sure ? "true" : undefined, limit }).then(setList).catch(() => setList(null)), 200);
     return () => clearTimeout(t);
-  }, [site, category, country, status, sort, q, followed, limit]);
+  }, [site, category, country, status, sort, q, followed, sure, limit]);
   if (list && !list.loaded) return <div className="card">{NOT_LOADED}</div>;
   return (
     <>
@@ -106,7 +107,10 @@ function QuestionsTab({ country: start, category: startCategory }: { country: st
               <p className="small ink-2" style={{ maxWidth: 860 }}>Metaculus: {m.without.toLocaleString()} of {m.open.toLocaleString()} open questions came without a chance
                 (shown as <em>hidden</em>). {METACULUS_HIDDEN} By topic, Biggest moves and country cards show only questions with a chance.</p>) : null;
           })()}
-          <p className="small muted">{list.total.toLocaleString()} questions · {list.counts.filter((c) => c.status === "open").map((c) => `${list.sites[c.site] ?? c.site} ${c.n} open`).join(", ")}</p>
+          <p className="small muted">{list.total.toLocaleString()} questions
+            {(list.hidden_sure > 0 || sure) && status === "open" && <span title="Under 3% or over 97%, and moved less than 5 points this week"> · {sure ? "as good as settled ones shown" : `${list.hidden_sure.toLocaleString()} as good as settled hidden`}{" "}
+              <button className="link small" onClick={() => setSure(!sure)}>{sure ? "Hide them" : "Show them"}</button></span>}
+            {" "}· {list.counts.filter((c) => c.status === "open").map((c) => `${list.sites[c.site] ?? c.site} ${c.n.toLocaleString()} open`).join(", ")}</p>
           <div className="crowd-list">{list.items.map((x) => <CrowdRow key={x.question_key} q={x} />)}</div>
           {list.total > list.items.length && <button className="link" onClick={() => setLimit(limit + 50)}>Show more</button>}
           <p className="caption">Matched to countries by names, people and places in the title (for example &quot;Luxon&quot; is New Zealand, &quot;the Fed&quot; the US), so a few matches

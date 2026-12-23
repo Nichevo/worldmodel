@@ -49,6 +49,8 @@ export type CrowdQ = {
 };
 export type CrowdList = { total: number; items: CrowdQ[]; counts: { site: string; status: string; n: number }[]; days: number;
   categories: Record<string, string>; sites: Record<string, string>; loaded: boolean;
+  /** Open questions left out as good as settled: under 3% or over 97% and steady this week. */
+  hidden_sure: number;
   /** Per site: open questions, and how many came with no chance at all (Metaculus since its 2026 API rules). */
   no_chance?: Record<string, { open: number; without: number }> };
 

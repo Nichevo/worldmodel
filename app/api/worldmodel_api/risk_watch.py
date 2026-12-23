@@ -430,7 +430,7 @@ def crowd_for(q: Q, words: list[str]) -> list[dict]:
         return []
     like = " OR ".join("lower(title) LIKE ?" for _ in words)
     got = q(f"""SELECT question_key, site, title, url, chance, closes FROM crowd_questions
-                WHERE status = 'open' AND kind = 'binary' AND chance IS NOT NULL AND ({like})
+                WHERE status = 'open' AND (closes IS NULL OR closes >= current_date) AND kind = 'binary' AND chance IS NOT NULL AND ({like})
                 ORDER BY volume DESC NULLS LAST, forecasters DESC NULLS LAST LIMIT 3""", [f"%{w.lower()}%" for w in words])
     return [{"key": g["question_key"], "site": g["site"], "title": g["title"], "url": g["url"], "chance": _r(g["chance"], 3),
              "closes": str(g["closes"])[:10] if g["closes"] else None} for g in got]

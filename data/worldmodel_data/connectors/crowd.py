@@ -323,13 +323,13 @@ def merge(old_q: dict, old_points: list[dict], new_q: list[dict], site_points: l
     """Questions and points after a refresh: questions seen now replace their earlier record
     (one seen before but not now keeps its last record, so resolved questions stay); each open
     question's chance is saved when it moved or a week has passed; the sites' own history points
-    are added once."""
-    qs = dict(old_q)
+    are added once. Questions about one day's weather, kept before they were left out, go."""
+    qs = {k: q for k, q in old_q.items() if k in follow or not crowd.DAY_WEATHER.search(q.get("title") or "")}
     for q in new_q:
         if keep_question(q, follow):
             prev = qs.get(q["key"]) or {}
             qs[q["key"]] = {**prev, **{k: v for k, v in q.items() if v is not None or k not in prev}, "seen": at}
-    points = list(old_points)
+    points = [p for p in old_points if p["question_key"] in qs]
     have_site = {p["question_key"] for p in points if p.get("origin") == "site"}
     for p in site_points:
         if p["question_key"] in qs and (p["question_key"] not in have_site):
