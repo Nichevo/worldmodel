@@ -126,7 +126,7 @@ class _Terms(list):
     could_be: dict[str, set[str]] = {}  # a name found -> the countries it (or a name it starts with) belongs to
 
 
-def _trie(words: list[str]) -> str:
+def trie(words: list[str]) -> str:
     """One pattern for many words with shared beginnings merged (a regex alternation of a thousand names
     is slow: every name is tried at every position). Longer words win where one starts another."""
     tree: dict = {}
@@ -165,7 +165,7 @@ def build_terms(entities: list[tuple[str, str, str, str]]) -> list[tuple[str, re
         names = sorted(by_word, key=len, reverse=True)
         # A look-ahead finds a name at every position, even inside or overlapping another; at one
         # position it gives the longest, so the countries of every shorter name it starts with are added.
-        out.finder = re.compile("(?=(" + _trie(names) + "))")
+        out.finder = re.compile("(?=(" + trie(names) + "))")
         out.could_be = {w: set().union(*(by_word[v] for v in by_word if w.startswith(v))) for w in names}
     return out
 
