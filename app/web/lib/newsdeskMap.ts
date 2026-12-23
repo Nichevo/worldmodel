@@ -1,5 +1,5 @@
 // The main map's Newsdesk stories layer: Newsdesk's stories of the last three days, each on a town its events name,
-// else a big city named in it, else its country's middle (a ring). Bigger for a higher Newsdesk score, coloured by
+// else a big city named in it, else its country (one numbered badge per country). Bigger for a higher Newsdesk score, coloured by
 // its first theme, fainter the longer since it was last reported. Click one for the story panel (NewsdeskPanel).
 
 import { api, type NewsdeskMap, type NewsdeskMapStory } from "@/lib/api";
@@ -53,3 +53,16 @@ export function newsdeskMap(force = false): Promise<NewsdeskMap> {
   }
   return read.p;
 }
+
+// How far back the map's news layers reach (Newsdesk stories, News watch, war updates), one choice for all three
+// (setting map_news_window). The other timed layers keep the map's own window.
+export const NEWS_WINDOWS = [
+  { id: "6h", label: "6 hours", hours: 6 }, { id: "24h", label: "24 hours", hours: 24 },
+  { id: "3d", label: "3 days", hours: 72 }, { id: "7d", label: "7 days", hours: 168 },
+] as const;
+export type NewsWindow = (typeof NEWS_WINDOWS)[number];
+export const newsWindow = (id?: string | null): NewsWindow => NEWS_WINDOWS.find((w) => w.id === id) ?? NEWS_WINDOWS[1];
+
+// The map's news groups draw each story in a slot: Newsdesk's themes in the order above, then News watch.
+export const WATCH_SLOT = ND_THEMES.length;
+export const slotOf = (theme: string) => Math.max(0, ND_THEMES.findIndex((t) => t.id === theme));

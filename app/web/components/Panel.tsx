@@ -827,6 +827,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const [newsKey, setNewsKey] = useState<string | null>(null);
   const newsHit = newsKey ? marks.watch.find((h) => h.key === newsKey) ?? null : null;
   const [ndId, setNdId] = useState<number | null>(null);
+  const [ndGroup, setNdGroup] = useState<{ ids: number[]; title: string } | null>(null); // a news group or badge clicked
   const [shade, setShade] = useState<MixShade>(null);
   useEffect(() => { if (!mixOn) setShade(null); }, [mixOn]);
   const shaded = mixOn && !!shade;
@@ -900,10 +901,17 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         raster={mainRasters}
         onPoint={wxOn ? setWxPoint : wgOn ? setWgPoint : farmOn ? setFarmPoint : null}
         onMark={(k) => {
-          if (k.startsWith("nd:") && marks.newsdesk) { setNewsKey(null); setNdId(+k.slice(3)); return; }
+          if (k.startsWith("nd:") && marks.newsdesk) { setNewsKey(null); setNdGroup(null); setNdId(+k.slice(3)); return; }
           if (!marks.watch.some((h) => h.key === k)) return false;
           setNdId(null);
           setNewsKey(k);
+        }}
+        news={marks.news}
+        onNews={(keys, title) => {
+          const ids = keys.filter((k) => k.startsWith("nd:")).map((k) => +k.slice(3));
+          if (ids.length && marks.newsdesk) { setNewsKey(null); setNdGroup({ ids, title }); setNdId(ids[0]); return; }
+          const w = keys.find((k) => marks.watch.some((h) => h.key === k));
+          if (w) { setNdId(null); setNewsKey(w); }
         }}
         cartogram={carto.layer}
         spikes={panel.sp ? { layers: MAP_LAYERS.filter((m) => panel.sp.includes(m.letter) && letters.includes(m.letter) && !!SPIKES[m.id]).map((m) => m.id),
@@ -931,7 +939,8 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
       <OhmBorders map={mapObj} on={ohmOn} date={ohmAt} inner={panelSettings.history_ohm_inner ?? "zoom"} dark={!!mapStyle}
         fadeOther={thenOn && ohmSource === "both"} />
       {newsHit && <NewsPanel hit={newsHit} start={marks.start} end={marks.end} onClose={() => setNewsKey(null)} />}
-      {ndId != null && marks.newsdesk && <NewsdeskPanel data={marks.newsdesk} id={ndId} onClose={() => setNdId(null)} />}
+      {ndId != null && marks.newsdesk && <NewsdeskPanel data={marks.newsdesk} id={ndId} group={ndGroup} period={marks.newsLabel}
+        onClose={() => { setNdId(null); setNdGroup(null); }} />}
       {mixOn && <MixOverlay map={mapObj} onShade={setShade} />}
       {!thenOn && panelSettings.map_tour !== false && <MapTour map={mapObj} />}
       {wxOn && <WeatherOverlay map={mapObj} letters={letters} point={wxPoint} onClosePoint={() => setWxPoint(null)} />}

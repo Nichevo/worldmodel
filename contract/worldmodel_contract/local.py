@@ -125,6 +125,7 @@ SETTINGS: dict[str, object] = {
     "places_fetch": True,            # refresh fetches metro and rail, universities and companies from Wikidata (every 4 weeks)
     "map_hospital_beds": 200,        # the Hospitals map layer shows hospitals with at least this many beds
     "map_newsdesk_min": 0,           # the Newsdesk stories map layer shows stories with at least this Newsdesk score (0-100)
+    "map_news_window": "24h",        # how far back the map's news layers (Newsdesk stories, News watch, war updates) reach: 6h, 24h, 3d or 7d
     "map_newsdesk_hidden": "",       # Newsdesk themes the map layer leaves out (conflict, economy ...), comma separated
     "map_quake_min": 4.5,            # the Earthquakes map layer shows quakes of at least this magnitude (3 only around New Zealand)
     "map_hospitals_unsized": False,  # ... and also well-known hospitals with no bed count in Wikidata
@@ -666,7 +667,7 @@ CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "wind
                              "kor", "mar", "nep", "nld", "pak", "pol", "prt", "pse", "rus", "sau", "swe", "tur", "twn", "ukr", "usa", "vnm"), "spot_background": ("map", "satellite"), "map_tiles": ("local_first", "online"), "map_centre": ("pacific", "atlantic"),
            "relations_indicators": ("on", "all"), "storage_chart": ("clock", "lines"), "quality_show": ("A", "B", "C", "all", "starred"),
            "quality_type": ("", "level", "per_person", "rate", "index", "money", "count", "projection"),
-           "start_page": ("briefing_after_refresh", "briefing", "map", "board"), "records_scope": ("key", "all"), "map_hexagons": ("auto", "on", "off"), "map_window": ("7d", "30d", "90d", "1y"),
+           "start_page": ("briefing_after_refresh", "briefing", "map", "board"), "records_scope": ("key", "all"), "map_hexagons": ("auto", "on", "off"), "map_window": ("7d", "30d", "90d", "1y"), "map_news_window": ("6h", "24h", "3d", "7d"),
            "map_remember": ("always", "visit", "off"), "todo_badge": ("new", "all", "off"), "sure_marks": ("disagree", "all", "off"), "map_spike_join": ("0", "1", "2"), "map_spike_scale": ("linear", "sqrt"),
            "schedule_often": ("weekly", "daily"), "schedule_day": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
            "schedule_time": tuple(f"{h:02d}:{m}" for h in range(24) for m in ("00", "30"))}

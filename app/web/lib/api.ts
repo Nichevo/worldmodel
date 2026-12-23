@@ -512,6 +512,7 @@ export type Settings = {
   map_hospital_beds: number; // the Hospitals map layer shows hospitals with at least this many beds
   map_newsdesk_min: number; // the Newsdesk stories map layer shows stories with at least this Newsdesk score (0-100)
   map_newsdesk_hidden: string; // Newsdesk themes the map layer leaves out, comma separated
+  map_news_window: "6h" | "24h" | "3d" | "7d"; // how far back the map's news layers (Newsdesk stories, News watch, war updates) reach
   map_quake_min: number; // the Earthquakes map layer shows quakes of at least this magnitude
   map_hospitals_unsized: boolean; // ... and well-known hospitals with no bed count
   map_hospitals_all: boolean; // the Hospitals layer shows every hospital from every list (the two above apply when off)
