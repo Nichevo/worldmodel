@@ -68,6 +68,9 @@ CHECK_DAYS_RANGE = (5, 30)
 BACKLOG_STRETCH = 2.0     # while fields wait for their first reading, re-reads wait up to this many times longer
 SPREAD_HOURS = 24         # each field's own fixed extra wait (0 to this), so re-reads stay spread over the week
 FIELDS_MINUTES = 40       # each round reads sample fields for at most this long, then lets the rest wait for the next round
+PREP_MINUTES = 15         # ... after at most this long checking land use and picking sample fields (not counted in the above)
+READ_WORKERS = 3          # pictures read at a time for one field (Planetary Computer)
+FIRST_EVERY = 20 * 60     # while fields wait for their first reading, a round this often at idle moments (setting region_fill_daytime)
 ROUND_EVERY = 2 * 3600    # a round starts this often while the app runs
 RECENT_DAYS = 45          # the verdict looks at this many days back
 OFF_DIFF = 0.15           # a field this far from its usual greenness counts as off
@@ -1249,7 +1252,9 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
     try:
         from worldmodel_api import quiet
 
-        pace["round"] = quiet.round_words(settings if settings is not None else local.load_settings(), "region signals")
+        s_ = settings if settings is not None else local.load_settings()
+        pace["round"] = quiet.round_words(s_, "region signals")
+        pace["filling"] = bool(s_.get("region_fill_daytime", True)) and bool((pace.get("backlog") or {}).get("unread"))
     except Exception as exc:  # noqa: BLE001
         log.warning("regionwatch: round words: %s", exc)
     return {"regions": rows, "groups": list(GROUPS), "summary": summary, "working": _STATE.get("working"), "pace": pace,
@@ -1635,12 +1640,12 @@ def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None =
             log.warning("regionwatch: climate %s: %s", r["id"], exc)
     if put_off:
         log.info("regionwatch: %s weather asks left for later (Open-Meteo allowance %s a day)", put_off, _OM["budget"])
-    # 2. sample fields, within the round's time
-    stop_at = time.time() + 60 * (FIELDS_MINUTES if fields_minutes is None else fields_minutes)
+    # 2. sample fields: land checks and picking (at most PREP_MINUTES), then reading within the round's time
+    prep_until = time.time() + 60 * PREP_MINUTES
     for r in regions:
         if step_aside:
             step_aside()
-        if time.time() > stop_at:
+        if time.time() > prep_until:
             break
         _STATE["working"] = f"checking land use under the sample fields in {r['name']}"
         try:
@@ -1659,14 +1664,17 @@ def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None =
     bl = backlog()
     every = check_every(settings, bl["share"])
     _STATE["every_days"], _STATE["backlog"] = every, bl
+    stop_at = time.time() + 60 * (FIELDS_MINUTES if fields_minutes is None else fields_minutes)
     for rid, f in due_samples(every):
         if time.time() > stop_at:
             break
         if rid not in ids:
             continue
+        if step_aside:
+            step_aside()
         _STATE["working"] = f"reading {f['name']}"
         try:
-            fieldwatch.check_field(f, pause=pause, this_bin=THIS_BIN, past_bin=PAST_BIN)
+            fieldwatch.check_field(f, pause=pause, this_bin=THIS_BIN, past_bin=PAST_BIN, workers=READ_WORKERS)
         except Exception as exc:  # noqa: BLE001 - the next field goes on
             log.warning("regionwatch: %s: %s", f["name"], exc)
             data = fieldwatch.readings(f["id"])
@@ -1701,6 +1709,16 @@ def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None =
             growth_refresh()
 
 
+def filling_in(s: dict) -> bool:
+    """Fields still wait for their first reading, and the setting lets their rounds run in the day."""
+    if not s.get("region_fill_daytime", True) or not s.get("watch_regions", True):
+        return False
+    try:
+        return backlog()["unread"] > 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def run_now(settings: Callable[[], dict], by_hand: bool = True) -> bool:
     """A round on a thread of its own. A timed one (by_hand False) steps aside while someone uses the app."""
     if not _BUSY.acquire(blocking=False):
@@ -1723,11 +1741,14 @@ def start(settings: Callable[[], dict], first_wait: float = 600, every: float = 
     def loop() -> None:
         time.sleep(first_wait)
         while True:
-            quiet.wait_turn(settings, "region signals", "night")  # waits for a quiet moment in quiet hours (quiet.py)
+            filling = filling_in(settings())
+            # waits for a quiet moment in quiet hours (quiet.py); while fields wait for their first reading, any
+            # quiet moment will do, so new regions fill in within days rather than weeks of nights
+            quiet.wait_turn(settings, "region signals", "idle" if filling else "night")
             try:
                 run_now(settings, by_hand=False)
             except Exception as exc:  # noqa: BLE001
                 log.warning("regionwatch: %s", exc)
-            time.sleep(every)
+            time.sleep(FIRST_EVERY if filling_in(settings()) else every)
 
     threading.Thread(target=loop, daemon=True, name="regionwatch-timer").start()

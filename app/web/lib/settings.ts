@@ -230,6 +230,7 @@ export const DEFAULT_SETTINGS: Settings = {
   watch_regions_world: true,
   price_outlook_fetch: true,
   region_forecasts: true,
+  region_fill_daytime: true,
   region_samples: 20,
   region_check_days: 7,
   region_weather_budget: 4000,

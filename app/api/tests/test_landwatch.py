@@ -167,3 +167,14 @@ def test_routes(tmp_path, monkeypatch):
     assert c.post("/api/v1/watch/marks", json={"kind": "nonsense", "id": "x", "mark": "yes"}).status_code == 422
     assert c.delete(f"/api/v1/watch/fields/{fid}").status_code == 200
     assert c.get("/api/v1/watch/land/layer", params={"west": 0, "south": 0, "east": 1, "north": 1}).json()["features"] == []
+
+
+def test_field_read_several_pictures_at_a_time_gives_the_same_rows(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    monkeypatch.delenv("WORLDMODEL_USER_DIR", raising=False)
+    today = date(2026, 11, 30)
+    a = fieldwatch.add_field("One at a time", lon=171.75, lat=-43.93, metres=200)
+    b = fieldwatch.add_field("Three at a time", lon=171.75, lat=-43.93, metres=200)
+    one = fieldwatch.check_field(a, post=_fake_post(today, bare_now=True), today=today, pause=0)
+    three = fieldwatch.check_field(b, post=_fake_post(today, bare_now=True), today=today, pause=0, workers=3)
+    assert one["rows"] == three["rows"] and len(three["rows"]) > 10
