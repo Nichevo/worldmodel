@@ -1685,7 +1685,7 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
   const { job, start } = useJob();
   const load = () => api.upkeep().then(setU).catch(() => {});
   useEffect(() => { load(); }, [s.backup_folder]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (job && !job.running && job.kind === "backup") load(); }, [job?.running]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (job && !job.running && (job.kind === "backup" || job.kind === "nas")) load(); }, [job?.running]); // eslint-disable-line react-hooks/exhaustive-deps
   const schedule = async (patch: { on?: boolean; often?: string; day?: string; time?: string; wake?: boolean }) => {
     const on = patch.on ?? s.schedule_on;
     try {
@@ -1792,6 +1792,36 @@ function LookingAfter({ s, save }: { s: Settings; save: (p: Partial<Settings>) =
         <button disabled={!!job?.running} onClick={() => start("backup")}>{job?.running && job.kind === "backup" ? "Backing up…" : "Back up now"}</button>
       </Field>
       {job?.kind === "backup" && !job.running && job.lines.length > 0 && <p className="small muted">{job.lines.slice(-3).join(" ")}</p>}
+      <h3 id="nas-backup">Weekly copy on a NAS</h3>
+      <p className="small ink-2" style={{ marginTop: 0 }}>
+        A second copy on a network drive, so a failed disk in this PC loses nothing. After the scheduled refresh, once a week, the same
+        files go to a worldmodel folder on the NAS, with (unless switched off below) what the app gathered over time and cannot fetch again.
+        If the NAS is off or asleep, the next refresh tries again.
+      </p>
+      <TextField k="nas_backup_folder" label="NAS folder" value={s.nas_backup_folder}
+        placeholder={u?.nas?.from_env && u.nas.folder ? u.nas.folder.replace(/[\\/]worldmodel$/, "") : "\\\\server\\Backups"}
+        note={u?.nas?.folder ? `Copies go to ${u.nas.folder}${u.nas.from_env ? " (NAS_BACKUP_FOLDER in .env)" : ""}.` : "Blank: no NAS copy (unless NAS_BACKUP_FOLDER is set in .env)."}
+        save={(v) => save({ nas_backup_folder: v })} />
+      <NumberField k="nas_backup_days" label="Copy to the NAS every" unit="days" value={s.nas_backup_days} min={1} max={90} step={1}
+        note="Counted from the last copy that worked." save={(v) => save({ nas_backup_days: v })} />
+      <NumberField k="nas_backup_full_days" label="A full NAS copy every" unit="days" value={s.nas_backup_full_days} min={7} max={365} step={1}
+        note="The copies in between hold only what changed. To get files back: worldmodel-data restore <name> --nas (into var\restored; the live folders are not touched)."
+        save={(v) => save({ nas_backup_full_days: v })} />
+      <NumberField k="nas_backup_keep" label="Full NAS copies kept" unit="" value={s.nas_backup_keep} min={1} max={52} step={1}
+        note="Each with the weekly copies after it. Older worldmodel-backup-*.zip files in the NAS worldmodel folder are removed; nothing else on the NAS is touched."
+        save={(v) => save({ nas_backup_keep: v })} />
+      <Toggle k="nas_backup_gathered" label="Also what the app gathered"
+        hint="The planes, ships and flights seen (var\live), the app's own forecast record, events, watched zones and projects, shipyards, road counts and saved news pictures: a few GB at first, then a few hundred MB a week. Off: the NAS copy holds only what the local backup holds, and that history is lost if this disk fails."
+        on={s.nas_backup_gathered} set={(v) => save({ nas_backup_gathered: v })} />
+      <NumberField k="nas_backup_big_mb" label="Leave out of the NAS copy files bigger than" unit="MB" value={s.nas_backup_big_mb} min={0} max={100000} step={50}
+        note="0 keeps everything." save={(v) => save({ nas_backup_big_mb: v })} />
+      <Field label="Copy to the NAS now" hint={!u?.nas?.folder ? "Set a NAS folder first." :
+        [u.nas.last_ok ? `Last copy: ${u.nas.last_ok.replace("T", " ")}${u.nas.last_file ? ` (${u.nas.last_file}, ${u.nas.last_mb} MB)` : ""}.` : "No NAS copy yet.",
+         u.nas.error && u.nas.last_try && u.nas.last_try !== u.nas.last_ok ? `Last try ${u.nas.last_try.replace("T", " ")} failed: ${u.nas.error}.` : "",
+         u.nas.due ? "Due: made after the next scheduled refresh." : ""].filter(Boolean).join(" ")}>
+        <button disabled={!!job?.running || !u?.nas?.folder} onClick={() => start("nas")}>{job?.running && job.kind === "nas" ? "Copying…" : "Copy to the NAS now"}</button>
+      </Field>
+      {job?.kind === "nas" && !job.running && job.lines.length > 0 && <p className="small muted">{job.lines.slice(-3).join(" ")}</p>}
     </Sec>
   );
 }

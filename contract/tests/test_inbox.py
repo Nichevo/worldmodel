@@ -145,3 +145,60 @@ def test_scheduled_task_runs_nightly_and_wakes_only_if_asked(tmp_path):
     assert "<Saturday />" in w and "<WakeToRun>true</WakeToRun>" in w
     import xml.dom.minidom
     xml.dom.minidom.parseString(x.replace('encoding="UTF-16"', 'encoding="UTF-8"').encode())
+
+
+def test_nas_copy_weekly_with_gathered_history_and_a_safe_database_copy(tmp_path, monkeypatch):
+    import sqlite3
+    from datetime import datetime, timedelta
+
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    home = _home(tmp_path, monkeypatch, backup_folder=str(tmp_path / "bk"), nas_backup_folder=str(nas))
+    monkeypatch.setattr(upkeep, "env_file", lambda: tmp_path / "no.env")
+    (home / "manual" / "emdat").mkdir()
+    (home / "manual" / "emdat" / "a.xlsx").write_text("x")
+    (home / "live" / "planes").mkdir(parents=True)
+    (home / "live" / "planes" / "2026-12-22.csv").write_text("icao,lat\n")
+    (home / "forecasts").mkdir()
+    con = sqlite3.connect(home / "forecasts" / "log.sqlite")
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("CREATE TABLE t(x)")
+    con.execute("INSERT INTO t VALUES (42)")
+    con.commit()  # still open, with its -wal file beside it, as while the app runs
+    (home / "raw").mkdir()
+    (home / "raw" / "big.zip").write_text("y")
+    assert upkeep.nas_due(root=home)
+    z = upkeep.nas_backup(home, say=lambda *_: None)
+    con.close()
+    assert z.parent == nas / "worldmodel" and not list(z.parent.glob("*.part"))
+    names = zipfile.ZipFile(z).namelist()
+    assert {"manual/emdat/a.xlsx", "user/settings.json", "live/planes/2026-12-22.csv", "forecasts/log.sqlite"} <= set(names)
+    assert not any(n.startswith("raw") or n.endswith("-wal") for n in names)
+    got = tmp_path / "back"
+    upkeep.restore(z.name, got, root=home, folder=nas / "worldmodel")
+    assert sqlite3.connect(got / "forecasts" / "log.sqlite").execute("SELECT x FROM t").fetchone() == (42,)
+    # not due again for a week; the local backup folder is untouched
+    assert not upkeep.nas_due(root=home) and upkeep.nas_backup(home, say=lambda *_: None) is None
+    assert upkeep.nas_due(root=home, now=datetime.now() + timedelta(days=7))
+    assert not (tmp_path / "bk").exists()
+
+
+def test_nas_copy_says_when_the_nas_cannot_be_reached_and_stays_due(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch, nas_backup_folder=str(tmp_path / "asleep"))
+    try:
+        upkeep.nas_backup(home, say=lambda *_: None)
+        raise AssertionError("should have failed")
+    except OSError as exc:
+        assert "cannot be reached" in str(exc)
+    st = upkeep.nas_state(home)
+    assert st["error"] and not st.get("last_ok") and upkeep.nas_due(root=home)
+
+
+def test_nas_folder_from_env_when_settings_leave_it_blank(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch)
+    env = tmp_path / ".env"
+    env.write_text('BRAVE_API_KEY=x\nNAS_BACKUP_FOLDER="\\\\box\\Backups"\n')
+    monkeypatch.setattr(upkeep, "env_file", lambda: env)
+    monkeypatch.delenv("NAS_BACKUP_FOLDER", raising=False)
+    assert upkeep.nas_root(upkeep.local.load_settings(home)) == "\\\\box\\Backups"
+    assert upkeep.nas_root({**upkeep.local.load_settings(home), "nas_backup_folder": "Z:\\copies"}) == "Z:\\copies"

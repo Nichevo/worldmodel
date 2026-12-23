@@ -709,7 +709,17 @@ def upkeep_state():
     from worldmodel_contract import upkeep as upkeep_mod
     s = userdata.settings()
     return {"schedule": upkeep_mod.schedule_state(), "backup_folder": str(upkeep_mod.backup_dir(s)),
-            "backups": upkeep_mod.backups(s)[:20], "env_file": str(upkeep_mod.env_file())}
+            "backups": upkeep_mod.backups(s)[:20], "env_file": str(upkeep_mod.env_file()), "nas": _nas(upkeep_mod, s)}
+
+
+def _nas(upkeep_mod, s: dict) -> dict:
+    """The weekly NAS copy: where it goes, whether it is set and due, the last one that worked and the last failure.
+    The copies themselves are not listed (the NAS may be asleep, and listing a share can take seconds)."""
+    d = upkeep_mod.nas_dir(s)
+    st = upkeep_mod.nas_state()
+    return {"folder": str(d) if d else None, "from_env": bool(d) and not str(s.get("nas_backup_folder") or "").strip(),
+            "due": upkeep_mod.nas_due(s), "last_ok": st.get("last_ok"), "last_try": st.get("last_try"),
+            "last_file": st.get("last_file"), "last_mb": st.get("last_mb"), "error": st.get("error")}
 
 
 @api.put("/upkeep/schedule")

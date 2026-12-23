@@ -785,16 +785,35 @@ def _due_extras(p, plan: dict) -> None:
 
 
 def _nightly_backup(p) -> None:
-    """After the scheduled refresh: a backup of what changed since the last one (a full one when due)."""
+    """After the scheduled refresh: a backup of what changed since the last one (a full one when due),
+    then the weekly NAS copy when one is set and due."""
     from worldmodel_contract import upkeep
 
     s = local.load_settings(p.home)
-    if not s.get("backup_nightly", True):
-        return
+    if s.get("backup_nightly", True):
+        try:
+            upkeep.backup(p.home, s, say=typer.echo, changes=True)
+        except OSError as exc:  # a backup never stops the refresh
+            typer.echo(f"Backup failed: {exc}", err=True)
+    _nas_backup(p, s)
+
+
+def _nas_backup(p, s: dict, force: bool = False) -> bool:
+    """The weekly copy on the NAS, when one is set and due (force: now). False when it failed."""
+    from worldmodel_contract import upkeep
+
+    if not upkeep.nas_root(s):
+        if force:
+            typer.echo("No NAS folder set: Settings > Storage and upkeep > Backups, or NAS_BACKUP_FOLDER in .env.", err=True)
+        return not force
     try:
-        upkeep.backup(p.home, s, say=typer.echo, changes=True)
-    except OSError as exc:  # a backup never stops the refresh
-        typer.echo(f"Backup failed: {exc}", err=True)
+        out = upkeep.nas_backup(p.home, s, say=typer.echo, force=force)
+    except OSError as exc:  # never stops the refresh; the next run tries again
+        typer.echo(f"NAS backup failed: {exc}. It is tried again after the next refresh.", err=True)
+        return False
+    if out is None and force:
+        typer.echo("NAS backup not made.")
+    return True
 
 
 def _check_addresses(p, fetched: set[str]) -> None:
@@ -1386,12 +1405,17 @@ def _due_downloads(p) -> list[str]:
 
 @app.command()
 def backup(to: Optional[Path] = typer.Option(None, help="Folder for the backup (default: Settings, or worldmodel-backups beside this folder)."),
-           auto: bool = typer.Option(False, "--auto", help="As update.bat runs it: only when switched on in Settings, once a day.")):
+           auto: bool = typer.Option(False, "--auto", help="As update.bat runs it: only when switched on in Settings, once a day."),
+           nas: bool = typer.Option(False, "--nas", help="Make the NAS copy now (Settings > Backups, or NAS_BACKUP_FOLDER in .env), whether due or not.")):
     """Zip the files only you can replace (var\\manual, var\\user and the key names in .env) into the backup folder."""
     from worldmodel_contract import upkeep
 
     p = paths()
     s = local.load_settings(p.home)
+    if nas:
+        if not _nas_backup(p, s, force=True):
+            raise typer.Exit(1)
+        return
     if auto and (not s.get("backup_on_update", True) or upkeep.backed_up_today(s, p.home)):
         return
     try:
@@ -1403,7 +1427,8 @@ def backup(to: Optional[Path] = typer.Option(None, help="Folder for the backup (
 
 @app.command()
 def restore(name: str = typer.Argument(..., help="The backup's file name, as Settings > Backups lists it."),
-            to: Optional[Path] = typer.Option(None, help="Folder to put the files in (default: var\\restored\\<backup name>).")):
+            to: Optional[Path] = typer.Option(None, help="Folder to put the files in (default: var\\restored\\<backup name>)."),
+            nas: bool = typer.Option(False, "--nas", help="The backup is one of the NAS copies.")):
     """Put the files as they were at a backup into a folder of their own (the live folders are not touched);
     copy back what you need from there. A change backup is rebuilt from its full backup forward."""
     from worldmodel_contract import upkeep
@@ -1411,7 +1436,8 @@ def restore(name: str = typer.Argument(..., help="The backup's file name, as Set
     p = paths()
     dest = to or p.home / "restored" / Path(name).stem
     try:
-        n = upkeep.restore(name, dest, local.load_settings(p.home), p.home)
+        s = local.load_settings(p.home)
+        n = upkeep.restore(name, dest, s, p.home, folder=upkeep.nas_dir(s) if nas else None)
     except (OSError, ValueError) as exc:
         typer.echo(f"Restore failed: {exc}", err=True)
         raise typer.Exit(1) from None

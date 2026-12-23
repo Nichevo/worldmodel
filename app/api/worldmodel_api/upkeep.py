@@ -17,7 +17,7 @@ from pathlib import Path
 
 from worldmodel_contract import local, upkeep
 
-KINDS = {"refresh": "Refresh", "inbox": "File and load the inbox", "get": "Get the due files", "backup": "Back up your files",
+KINDS = {"refresh": "Refresh", "inbox": "File and load the inbox", "get": "Get the due files", "backup": "Back up your files", "nas": "Copy to the NAS",
          "load": "Load saved files", "scrape": "Read web pages now", "check": "Check the web sources",
          "watch": "Wait for pages you save", "weblist": "List the web sources"}
 _lock = threading.Lock()
@@ -61,6 +61,8 @@ def _command(kind: str, sources: list[str]) -> list[str]:
         return base + ["get", *sources]
     if kind == "backup":
         return base + ["backup"]
+    if kind == "nas":
+        return base + ["backup", "--nas"]
     if kind == "load":  # load then build: one source's folder, several, or every folder
         if len(sources) > 1:
             return base + ["load", "--only", ",".join(sources), "--build"]

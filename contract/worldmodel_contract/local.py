@@ -618,6 +618,12 @@ SETTINGS: dict[str, object] = {
     "layout_hold": True,             # keep the old data when a new download's units moved or a missing column emptied a figure
     "backup_keys": False,            # put .env (keys and passwords, in plain text) in backups; off: only the key names
     "backup_big_mb": 200,            # files bigger than this (big downloads the site can give again) are left out; 0 keeps all
+    "nas_backup_folder": "",         # a second copy on a network drive, such as \\server\Backups (a worldmodel folder is made in it); blank: NAS_BACKUP_FOLDER in .env, else off
+    "nas_backup_days": 7,            # the scheduled refresh copies to the NAS once this many days have passed since the last copy that worked
+    "nas_backup_full_days": 28,      # a full NAS copy at least this often; the weekly ones between hold only what changed
+    "nas_backup_keep": 3,            # full NAS copies kept, each with the weekly ones after it; older ones the app made are removed
+    "nas_backup_gathered": True,     # the NAS copy also holds what the app gathered and cannot fetch again (planes, ships, own forecasts, zones ...); off: the same files as the local backup
+    "nas_backup_big_mb": 0,          # files bigger than this are left out of the NAS copy; 0 keeps all
     # The public API (/api/public/v1) for scripts, the Python client, Excel and AI assistants (Settings > API access)
     # Speed (Settings > How the web app runs > Speed; the Speed page in the Data menu)
     "speed_record": True,            # time every API call, page and map layer as you use the app; off: the Speed page shows sweeps only
@@ -666,7 +672,7 @@ CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "wind
 # Free text settings (addresses and model names), kept to one line.
 TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reliefweb_app", "world_dataverse_name",
          "world_dataverse_email", "world_dataverse_institution", "world_dataverse_position", "world_dataverse_purpose",
-         "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model",
+         "world_dataverse_datasets", "inbox_downloads_folder", "backup_folder", "nas_backup_folder", "distance_key_cities", "spot_ask_model", "spot_scan_model",
          "newsdesk_url", "newsdesk_folder"}
 URLS = {"ollama_url", "searxng_url", "newsdesk_url"}
 IDS = {"profile_average", "start_board", "map_ties_entity"}
@@ -705,6 +711,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "news_every_hours": (1, 720),
           "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
+          "nas_backup_days": (1, 90), "nas_backup_full_days": (7, 365), "nas_backup_keep": (1, 52), "nas_backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120), "background_idle_minutes": (0, 60), "quiet_hours_from": (0, 23), "quiet_hours_to": (0, 23),
           "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256), "api_readers": (0, 6)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
