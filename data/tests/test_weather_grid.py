@@ -134,3 +134,26 @@ def test_stage_writes_weather_grids(tmp_path):
     c.stage(con, raw, "2026-12", "v1")
     assert con.execute("SELECT count(DISTINCT month) FROM wg WHERE measure = 'rain'").fetchone()[0] == 2
     assert "weather_grids" in c.history_queries
+
+
+def test_request_asks_only_for_what_the_monthly_means_offer():
+    from worldmodel_data.connectors.weather_grid import inputs
+    v = inputs(2024, list(range(1, 13)))["variable"]
+    assert "sunshine_duration" not in v
+    assert set(v) == {"total_precipitation", "2m_temperature", "snowfall", "volumetric_soil_water_layer_1",
+                      "10m_wind_speed", "2m_dewpoint_temperature"}
+
+
+def test_a_rejected_job_says_why():
+    import httpx
+    import pytest
+    from worldmodel_data.connectors.pressures import CDSError, cds_collect
+
+    def answer(req: httpx.Request) -> httpx.Response:
+        assert req.url.path.endswith("/jobs/j1/results")
+        return httpx.Response(400, json={"title": "The job failed with: MultiAdaptorNoDataError",
+                                         "traceback": "Traceback...\nNo data matching the request: sunshine_duration"})
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    with pytest.raises(CDSError, match="rejected: The job failed.*sunshine_duration"):
+        cds_collect(client, "ds", {"jobID": "j1", "status": "rejected"}, "t", __import__("pathlib").Path("x.nc"))

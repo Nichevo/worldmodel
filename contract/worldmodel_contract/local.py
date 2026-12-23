@@ -346,7 +346,7 @@ SETTINGS: dict[str, object] = {
     "land_history_fetch": True,          # HYDE cropland and grazing land by country back to 1700 (via Our World in Data, once a year)
     "land_cities_fetch": True,           # GHSL urban centres: people, built-up area and outlines of about 11,000 cities (300 MB once a year)
     "pop_grid_fetch": True,              # GHSL population grid: people in every 1 km square, added up for the map's Population grid layer (a few hundred MB once a year)
-    "weather_grid_fetch": True,          # ERA5 monthly rain, temperature, snow, sunshine, soil moisture, wind and humidity on half-degree squares (Copernicus, same key as drought), for the map's Weather by month layer (roughly 3-4 GB kept from 1991)
+    "weather_grid_fetch": True,          # ERA5 monthly rain, temperature, snow, soil moisture, wind and humidity on half-degree squares (Copernicus, same key as drought), for the map's Weather by month layer (roughly 3-4 GB kept from 1991)
     "weather_grid_from": 1991,           # first year of those squares fetched (ERA5 goes back to 1940; each year is about 40 MB of downloads)
     "weather_grid_measure": "rain",      # the Weather by month layer shows: rain, temp, snow, sun, soil, wind, humid or drought
     "weather_grid_show": "normal",       # colour its squares by: normal (against the month's 1991-2020 normal) or value
