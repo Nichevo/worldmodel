@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import DeadEnd from "@/components/DeadEnd";
+import { CardGuard } from "@/components/Grid";
 import { ResearchBlock } from "@/components/ResearchNote";
 import StoryStep from "@/components/StoryStep";
 import { api, type Indicator } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 import { STORY_GROUPS } from "@/lib/story";
+import { useTabName } from "@/lib/tabname";
 import { STORIES, storyById } from "@/stories";
 
 // One story: a title band in its colour, then each step in turn, then where the figures come from.
@@ -16,6 +19,7 @@ export default function StoryPage() {
   const { id } = useParams<{ id: string }>();
   const story = storyById(id);
   const [inds, setInds] = useState<Map<string, Indicator> | null>(null);
+  useTabName(story?.title);
   useEffect(() => {
     api.indicators().then((l) => setInds(new Map(l.map((i) => [i.indicator_id, i])))).catch(() => setInds(new Map()));
   }, []);
@@ -28,7 +32,7 @@ export default function StoryPage() {
     const k = order.findIndex((s) => s.id === id);
     return order[(k + 1) % order.length];
   }, [id]);
-  if (!story) return <p className="error">No story called {id}. <Link href="/stories">All stories</Link></p>;
+  if (!story) return <DeadEnd what="story" id={id} error="404" list={{ href: "/stories", label: "All stories" }} />;
   return (
     <article className="story" style={{ ["--story" as string]: story.colour }}>
       <header className="story-head">
@@ -40,7 +44,7 @@ export default function StoryPage() {
         </div>
       </header>
       {!inds ? <p className="muted">Loading…</p> : story.steps.map((s, i) => (
-        <StoryStep key={i} step={s} i={i} total={story.steps.length} inds={inds} colour={story.colour} title={story.title} />
+        <CardGuard key={i}><StoryStep step={s} i={i} total={story.steps.length} inds={inds} colour={story.colour} title={story.title} /></CardGuard>
       ))}
       {inds && <ResearchBlock at={`story.${story.id}`} />}
       <footer className="story-foot">

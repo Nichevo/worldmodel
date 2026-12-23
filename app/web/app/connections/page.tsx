@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Grid from "@/components/Grid";
 import { type CxArea, type CxAreas, type CxItem, type CxSearch, type CxThing, KIND_COLOUR, cxApi } from "@/lib/connections";
 
 // Connections (Explore > Connections): how the app's figures, pages and models hang together.
@@ -36,7 +37,7 @@ function ConnectionsView() {
   useEffect(() => { cxApi.areas(allLinks).then(setWeb).catch((e) => setErr(String(e.message ?? e))); }, [allLinks]);
 
   return (
-    <div className="grid cx">
+    <Grid className="cx">
       <div>
         <h1 style={{ marginBottom: 4 }}>Connections</h1>
         <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>
@@ -59,7 +60,7 @@ function ConnectionsView() {
       {tab === "web" && web && <WebView web={web} open={(x) => go({ id: x })} />}
       {tab === "thing" && id && <ThingView id={id} allLinks={allLinks} open={(x) => go({ id: x })} />}
       {tab === "search" && <SearchView q={q ?? ""} setQ={(x) => router.replace(`/connections?q=${encodeURIComponent(x)}`)} open={(x) => go({ id: x })} />}
-    </div>
+    </Grid>
   );
 }
 
@@ -221,7 +222,7 @@ function ThingView({ id, allLinks, open }: { id: string; allLinks: boolean; open
   };
   const moves = more ? d.moves : d.moves.slice(0, 8);
   return (
-    <div className="grid">
+    <Grid>
       <div ref={wrap} className="cx-ego">
         <svg className="cx-lines" aria-hidden="true">{lines.map((l, i) => <path key={i} d={l.d} stroke={l.c} />)}</svg>
         <div className="cx-col">
@@ -279,7 +280,7 @@ function ThingView({ id, allLinks, open }: { id: string; allLinks: boolean; open
           {RIGHT.map(list)}
         </div>
       </div>
-    </div>
+    </Grid>
   );
 }
 
@@ -296,7 +297,7 @@ function SearchView({ q, setQ, open }: { q: string; setQ: (q: string) => void; o
     return () => clearTimeout(t);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="grid">
+    <Grid>
       <div className="controls">
         <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Copper, fertility, recession, ports…"
           aria-label="Search the web of connections" style={{ minWidth: "min(100%, 22em)" }} autoFocus />
@@ -307,7 +308,7 @@ function SearchView({ q, setQ, open }: { q: string; setQ: (q: string) => void; o
         <Card key={g.kind} kind={g.kind} title={g.label} note={fmt(g.total)}>
           <ul className="cx-list">{g.items.map((it) => <Row key={it.id} it={it} open={open} right={<>{it.detail}{it.links ? ` · ${it.links} links` : ""}</>} />)}</ul>
         </Card>))}</div>
-    </div>
+    </Grid>
   );
 }
 

@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import DeadEnd from "@/components/DeadEnd";
 import { changeText } from "@/components/EconomyNowCard";
+import Grid from "@/components/Grid";
 import { openHistory } from "@/components/HistoryPopup";
 import { api, type EconBoard } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { periodWords } from "@/lib/period";
+import { useTabName } from "@/lib/tabname";
 
 // A board for one economic figure: every country of a set over the last months (or quarters or
 // years) as a heat table, the share of countries above a line over time, and the biggest moves on
@@ -26,6 +29,7 @@ function Board() {
   const lineQ = params.get("line");
   const [d, setD] = useState<EconBoard | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  useTabName(d?.figure.label);
   const [lineText, setLineText] = useState(lineQ ?? "");
   useEffect(() => {
     let live = true;
@@ -52,7 +56,7 @@ function Board() {
     const vs = (d?.rows ?? []).flatMap((r) => r.points.map((p) => p[1])).sort((a, b) => a - b);
     return vs.length ? [vs[Math.floor(vs.length * 0.05)], vs[Math.floor(vs.length * 0.95)]] : [0, 1];
   }, [d]);
-  if (err) return <p className="error">{err}</p>;
+  if (err) return <DeadEnd what="economy figure" id={id} error={err} list={{ href: "/economy?tab=grid", label: "Every economy figure" }} />;
   if (!d) return <p className="muted">Loading…</p>;
   const f = d.figure;
   const fmt = (v: number) => formatValue(v, f.unit, f.decimals ?? 1);
@@ -68,7 +72,7 @@ function Board() {
   };
   const maxShare = Math.max(1, ...d.share.map((s) => s[1]));
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>{f.label}</h1>
         <AskButton title={f.label} parts={() => [{ key: "board", kind: "data", label: `${f.label}, ${d.set}`,
@@ -90,7 +94,7 @@ function Board() {
             <button key={k} className={sort === k ? "on" : ""} onClick={() => go({ sort: k === "latest" ? "" : k })}>{l}</button>)}
         </span>
       </div>
-      <div className="grid two">
+      <Grid className="two">
         <div className="card">
           <h3>Share of countries above {d.line != null ? fmt(d.line) : "the line"}</h3>
           <label className="small">Line <input type="number" step="any" value={lineText} style={{ width: 80 }}
@@ -116,7 +120,7 @@ function Board() {
               <td className="num">{changeText({ change: m.change_year, change_kind: f.change_kind, unit: f.unit, decimals: f.decimals })}</td>
             </tr>))}</tbody></table>
         </div>
-      </div>
+      </Grid>
       <div className="card econ-grid" style={{ overflow: "auto", padding: 0, maxHeight: "75vh" }}>
         {!rows.length ? <p className="muted" style={{ padding: 12 }}>No country in {d.set} has a recent figure.</p> : (
           <table className="summary-table small">
@@ -144,7 +148,7 @@ function Board() {
       </div>
       <p className="caption">{rows.length} countries in {d.set} with a figure from the last three years. Each country uses its first source with a recent figure
         ({f.indicators.join(", ")}). Shaded against the line: blue is the better side where the figure has one. Click a row for the whole history.</p>
-    </div>
+    </Grid>
   );
 }
 

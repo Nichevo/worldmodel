@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { useKeys } from "@/components/PageLook";
 import { openAsk } from "@/lib/ai";
 import { api, type GoodsCountry, type GoodsPort, type GoodsPortDetail, type GoodsRow } from "@/lib/api";
@@ -45,7 +46,7 @@ function PortDetail({ k }: { k: string }) {
   const years = d.years;
   const colors = ["--series-1", "--series-2", "--series-3", "--series-4", "--series-5", "--series-6", "--series-7", "--series-8"];
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">{d.name}: goods in and out each year ({d.measure === "value" ? `value, ${d.currency}` : "tonnes"})</span>
           <CardAsk onAsk={() => ask(`Goods through ${d.name}`, "Year, in tonnes, out tonnes, in value, out value",
@@ -91,7 +92,7 @@ function PortDetail({ k }: { k: string }) {
           : <p className="small muted">{d.source} gives no partner countries for this port.</p>}
         <p className="caption">Country goods were {dir === "out" ? "sent to" : "loaded in or came from"}; the switch on the left picks out or in.</p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

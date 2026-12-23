@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
+import { Guarded } from "@/components/Grid";
 import QuietRoundWords from "@/components/QuietRoundWords";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
@@ -711,7 +712,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
         : r.weather?.rain_pct != null && <p className="small muted" style={{ margin: "2px 0 0" }}>Rain in the last 60 days {r.weather.rain_pct}% of normal.</p>}
     </div>);
   return (
-    <>
+    <Guarded>
       <WhatThisShows count={allRegions.length} />
       {list?.summary && allRegions.length > 0 && <WorldSummary sm={list.summary} ahead={showAhead} onOpen={(id) => { setOpen(id); setTimeout(() => document.getElementById("region-detail")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
       {allRegions.length > 0 && <div className="card" style={{ position: "sticky", top: 58, zIndex: 5, padding: "8px 14px" }}>
@@ -867,6 +868,6 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
         <p className="caption">Every ✓ Looks right and ✗ Wrong you give a find counts here. Fewer than 5 checks: medium and high come through. Right under half the time at
           medium: only high. Under half at high too: the watch goes quiet and the Briefing card says so. Right 80% or more at low: low comes through too.</p>
       </div>
-    </>
+    </Guarded>
   );
 }

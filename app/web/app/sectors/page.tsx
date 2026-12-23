@@ -1,5 +1,6 @@
 "use client";
 
+import Grid from "@/components/Grid";
 import SideTabs from "@/components/SideTabs";
 import { SECTORS_VIEWS } from "@/lib/views";
 import Link from "next/link";
@@ -104,7 +105,7 @@ function SectorsList({ list, focus }: { list: SectorList; focus?: string }) {
             <h2>{name} <button className="link small" onClick={() => toggleGroup(g)}
               title="Hidden sectors stay loaded and keep their trade figures; they are only left off this list">
               {allHidden ? "Show this group" : "Hide this group"}</button></h2>
-            <div className="grid three">{here.map((x) => <SectorTile key={x.id} s={x} onHide={() => toggle(x.id)} />)}</div>
+            <Grid className="three">{here.map((x) => <SectorTile key={x.id} s={x} onHide={() => toggle(x.id)} />)}</Grid>
           </section>
         );
       })}
@@ -147,7 +148,7 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
       </div>
       {!data.chapters.length ? <NoTrade /> : (
         <>
-          <div className="grid two">
+          <Grid className="two">
             <div className="card">
               <div className="card-head"><h3>What {data.name} sells and buys, {data.year} <Help note="sectors_country" /></h3>
                 <CardAsk onAsk={ask} /></div>
@@ -161,7 +162,7 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
                 <EChart option={economy} height={200} label={`${data.name} value added by broad sector`} />
               </>) : null}
             </div>
-          </div>
+          </Grid>
           <div className="card">
             <div className="card-head"><h3>By product group (HS chapter)</h3>
               <div className="seg small" role="group" aria-label="Sort by">
@@ -248,7 +249,7 @@ function SectorsPage() {
   if (error) return <p className="error">{error}</p>;
   if (!list) return <p className="muted">Loading…</p>;
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Sectors</h1> <Help note="sectors" /> <ResearchNote at="page.sectors.resources" label="Research: the resource curse" /></div>
       <SideTabs page={SECTORS_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
       {tab === "overview" ? <SectorsOverview list={list} openPrices={(i) => go("prices", country, i)} openGroup={(g) => go("sectors", country, ids, g)} />
@@ -263,7 +264,7 @@ function SectorsPage() {
         : tab === "mines" ? <SectorMines metal={metal} setMetal={(m) => { setMetal(m); router.replace(`/sectors?tab=mines${m ? `&metal=${m}` : ""}`, { scroll: false }); }} />
         : <ByCountry country={country} setCountry={(c) => go("country", c)} />}
       </SideTabs>
-    </div>
+    </Grid>
   );
 }
 

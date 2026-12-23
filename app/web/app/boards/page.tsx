@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { CardGuard, Cards } from "@/components/Grid";
 import { CardView } from "@/components/whatsnew/BoardCards";
 import { api, type Indicator } from "@/lib/api";
 import { saveSettings, useSettings } from "@/lib/settings";
@@ -37,7 +38,7 @@ function Boards() {
   if (!boards) return <p className="muted">Loading…</p>;
   const isStart = s.start_page === "board" && s.start_board === board?.id;
   return (
-    <div>
+    <Cards>
       <div className="title-row">
         <h1>Boards</h1>
         {boards.length > 0 && <div className="seg" role="group" aria-label="Board">
@@ -83,13 +84,13 @@ function Boards() {
                 <span className="spacer" />
                 <button className="link small" onClick={() => act(() => boardsApi.removeCard(board.id, c.id))}>Remove</button>
               </div>
-              <CardView card={c} inds={inds} names={names} />
+              <CardGuard><CardView card={c} inds={inds} names={names} /></CardGuard>
             </div>
           ))}
         </div>
         <p className="caption">Charts and figures are live: they show the latest figures after each refresh. Page cards are pictures taken when you pinned them, with a link back to the page.</p>
       </>}
-    </div>
+    </Cards>
   );
 }
 

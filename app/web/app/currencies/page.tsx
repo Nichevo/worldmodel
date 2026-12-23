@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import ShockExplorer from "@/components/ShockExplorer";
 import { Spark } from "@/components/EconomyNowCard";
@@ -73,7 +74,7 @@ function CurrenciesPage() {
   if (err) return <p className="error">{err}</p>;
   if (!d) return <p className="muted">Loading…</p>;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Currencies</h1> <Help note="currencies" /></div>
       <div className="card">
         <div className="long-tools">
@@ -122,7 +123,7 @@ function CurrenciesPage() {
           Click a currency for the Currency card on its country page.</p>
       </div>
       <ShockExplorer groups={["currencies"]} area="fx" />
-    </div>
+    </Grid>
   );
 }
 

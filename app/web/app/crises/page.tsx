@@ -12,6 +12,7 @@ import { cssVar, seriesColor } from "@/lib/colors";
 import { useEntityNames } from "@/lib/flags";
 import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
+import Grid from "@/components/Grid";
 import { useKeys } from "@/components/PageLook";
 import ResearchNote from "@/components/ResearchNote";
 
@@ -96,7 +97,7 @@ function CrisesPage() {
   const kTicks = Array.from({ length: Math.floor((y1 - k0) / 10) + 1 }, (_, i) => Math.ceil(k0 / 10) * 10 + i * 10).filter((t) => t <= y1);
   const ticks = Array.from({ length: Math.floor((y1 - y0) / 25) + 1 }, (_, i) => Math.ceil(y0 / 25) * 25 + i * 25).filter((t) => t <= y1);
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Financial crises</h1>
         <span className="muted small">Banking crises, defaults, currency crashes and runaway inflation since {y0} <ResearchNote at="page.crises.main" /></span>
@@ -200,7 +201,7 @@ function CrisesPage() {
           so a year with a banking crisis and a default counts twice. Hover a bar for its years. Source: Reinhart and Rogoff,
           Global Crises Data by Country.</p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

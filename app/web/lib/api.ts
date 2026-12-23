@@ -189,7 +189,9 @@ export type Pyramid = {
   vintage: string | null;
 };
 
-export type SearchHit = { kind: "entity" | "indicator"; id: string; name: string; detail: string };
+// score: 0 the name itself, 1 its start, 2 in the name, 3 another name for it, 4 in its description (figures).
+export type SearchHit = { kind: "entity" | "indicator" | "city"; id: string; name: string; detail: string; score: number;
+  unit?: string | null; within?: string | null };
 
 // The Source guide (Data > Source guide): /guide, /guide/<source>.
 export type GuideHow = "download" | "key" | "pages" | "file" | "computed" | "live";
@@ -2467,7 +2469,7 @@ export const api = {
   qualitySummary: () => get<QualitySummary>("/quality/summary"),
   setQuality: (id: string, change: { starred?: boolean; grade?: Grade | null }) =>
     send<IndicatorQuality>("PUT", `/quality/${encodeURIComponent(id)}`, change),
-  search: (q: string) => get<SearchHit[]>("/search", { q }),
+  search: (q: string, cities = false) => get<SearchHit[]>("/search", { q, cities: cities ? "true" : undefined }),
   series: (indicator: string, entities: string[], start?: number, end?: number) => batchedSeries(indicator, entities, start, end),
   // With `back`, a country missing that year gets its latest figure from up to `back` years before, with its `year`.
   map: (indicator: string, year: number, back = 0) =>

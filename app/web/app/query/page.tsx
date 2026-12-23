@@ -1,5 +1,6 @@
 "use client";
 
+import Grid from "@/components/Grid";
 import InsideCard from "@/components/maps/InsideCard";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -296,7 +297,7 @@ function QueryPage() {
   const firstNum = result?.columns.find((c) => c.kind === "num")?.key;
 
   return (
-    <div className="grid query-page">
+    <Grid className="query-page">
       <div className="title-row">
         <h1>Query</h1>
         <div className="chips-row">
@@ -635,7 +636,7 @@ function QueryPage() {
         )}
       </div>
       </div>
-    </div>
+    </Grid>
   );
 }
 

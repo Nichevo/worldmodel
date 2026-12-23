@@ -6,6 +6,7 @@ import { Fragment, Suspense, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CardAsk from "@/components/CardAsk";
 import Flag from "@/components/Flag";
+import Grid, { Guarded } from "@/components/Grid";
 import { AttentionCard, CalendarList, JumpsCard, NowcastCard, OddsChart, OddsRow } from "@/components/outlook/OutlookParts";
 import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
@@ -42,7 +43,7 @@ function OutlookView() {
   const go = (t: Tab) => { setTab(t); router.replace(`/outlook?tab=${t}`, { scroll: false }); };
   useEffect(() => { logHistory({ kind: "page", title: "Outlook", url: "/outlook", detail: "page" }); }, []);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <ForecastHub />
       <div className="title-row"><h1>Outlook</h1>
         <AskButton title={`Outlook: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
@@ -59,7 +60,7 @@ function OutlookView() {
       {tab === "nzcast" && <NzNowcasts />}
       {tab === "calendar" && <CalendarTab />}
       {tab === "attention" && <AttentionTab />}
-    </div>
+    </Grid>
   );
 }
 
@@ -81,7 +82,7 @@ function RecessionTab({ start }: { start: string }) {
   const o = d.countries.find((c) => c.entity === pick) ?? d.countries[0];
   const full = d.models.full ?? Object.values(d.models)[0];
   return (
-    <>
+    <Guarded>
       <OddsRow data={{ ...d, countries: d.countries.filter((c) => KEY.includes(c.entity)) }} pick={pick} onPick={setPick} />
       <OddsChart o={o} note={d.note} />
       {all && all.countries.length > 0 && (
@@ -102,7 +103,7 @@ function RecessionTab({ start }: { start: string }) {
           {full && <p className="caption">Fitted on {full.months.toLocaleString()} country-months; in {full.base_rate}% of them a recession started within the next year. How well it ranks the past (AUC, 0.5 is chance, 1 perfect): {full.auc ?? "–"}. Click a country for its chart.</p>}
         </div>
       )}
-    </>
+    </Guarded>
   );
 }
 
@@ -143,7 +144,7 @@ function AttentionTab() {
   useEffect(() => { outlookApi.attentionTop().then(setD).catch(() => setD(null)); }, []);
   if (!d) return <p className="muted">Loading…</p>;
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="card-head"><h3>{d.day ? `Countries among Wikipedia's most-read articles on ${d.day}` : "Most-read countries"}</h3>
           <CardAsk onAsk={() => openAsk({ title: "Countries people are reading about", parts: [
@@ -166,7 +167,7 @@ function AttentionTab() {
         <p className="caption">The last seven days&apos; average against the usual level. Pick one, or a country in the list above, for its 90 days below.</p>
       </div>
       <AttentionCard entity={pick} name={pickName ?? NAMES[pick] ?? pick} />
-    </>
+    </Guarded>
   );
 }
 

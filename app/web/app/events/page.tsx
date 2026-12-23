@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { ECharts, EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import Search from "@/components/Search";
 import WorldMap from "@/components/WorldMapLazy";
@@ -35,7 +36,7 @@ function Events() {
   const tab = (params.get("tab") as Tab) || "year";
   const go = (t: Tab) => router.replace(`/events?tab=${t}`);
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Events</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -53,7 +54,7 @@ function Events() {
       {tab === "year" && <YearView />}
       {tab === "around" && <AroundView event={params.get("event")} entity={params.get("entity")} />}
       {tab === "mine" && <MineView />}
-    </div>
+    </Grid>
   );
 }
 

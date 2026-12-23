@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
+import Grid, { Guarded } from "@/components/Grid";
 import { openAsk } from "@/lib/ai";
 import { type EpisodeList, type Found, cyclesApi } from "@/lib/cycles";
 import { kindLabel, kindVar } from "@/lib/events";
@@ -22,14 +23,14 @@ function EpisodesView() {
   const go = (t: Tab) => router.replace(t === "typed" ? "/episodes" : "/episodes?tab=found", { scroll: false });
   useEffect(() => { logHistory({ kind: "page", title: "Episodes", url: "/episodes", detail: "page" }); }, []);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Episodes</h1></div>
       <div className="seg" role="tablist">
         <button role="tab" aria-selected={tab === "typed"} className={tab === "typed" ? "on" : ""} onClick={() => go("typed")}>Big episodes</button>
         <button role="tab" aria-selected={tab === "found"} className={tab === "found" ? "on" : ""} onClick={() => go("found")}>Found in the data</button>
       </div>
       {tab === "typed" ? <Typed /> : <FoundTab />}
-    </div>
+    </Grid>
   );
 }
 
@@ -97,7 +98,7 @@ function FoundTab() {
   const ask = () => openAsk({ title: `Episodes found in the data: ${entity}`, entity, parts: [
     { key: "data", kind: "data", label: "Episodes", text: (d?.events ?? []).map((e) => `${e.start_date.slice(0, 4)} ${e.title}${e.size !== null ? ` (${e.size.toFixed(1)} ${e.size_unit ?? ""})` : ""}`).join("\n") }] });
   return (
-    <>
+    <Guarded>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>Recessions, booms, inflation spikes and debt surges the app works out from yearly
         figures (rules on the Data page), and banking, debt and currency crises from Reinhart and Rogoff&apos;s list.</p>
       <div className="card">
@@ -129,7 +130,7 @@ function FoundTab() {
                 <td>{e.size !== null ? `${e.size.toFixed(1)} ${e.size_unit ?? ""}` : ""}</td></tr>))}</tbody>
           </table>)}
       </div>
-    </>
+    </Guarded>
   );
 }
 

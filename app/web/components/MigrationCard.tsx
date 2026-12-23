@@ -1,6 +1,7 @@
 "use client";
 
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -75,10 +76,10 @@ export default function MigrationCard({ entity, name, indicators }: { entity: st
       {error && <p className="error">{error}</p>}
       {lines.length > 0 && <EChart option={option} height={260} label={`${def.label} in and out of ${name}`} onReady={onReady} />}
       {bilateral && (
-        <div className="grid two partners">
+        <Grid className="two partners">
           <PartnerList indicator={bilateral} entity={entity} direction="in" title={def.inTitle} />
           <PartnerList indicator={bilateral} entity={entity} direction="out" title={def.outTitle} />
-        </div>
+        </Grid>
       )}
       <p className="caption">{def.note} Net migration (arrivals minus departures each year) is in the UN WPP chart below.</p>
     </div>

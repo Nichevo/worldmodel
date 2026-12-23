@@ -5,6 +5,7 @@
 // list (kept in the address, and as saved filters in this browser), a map that follows it, the collection
 // log (so you can see it working), and each project's card with its start and end pictures and stage ladder.
 
+import { Guarded } from "@/components/Grid";
 import QuietRoundWords from "@/components/QuietRoundWords";
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
@@ -353,7 +354,7 @@ export default function ProjectsTab() {
       {opts.map(([v, l]) => <option key={v} value={v}>{l}{v ? ` (${count(k, v)})` : ""}</option>)}</select></label>);
 
   return (
-    <>
+    <Guarded>
       {s.projects_on === false && <div className="card"><p className="small warn-text">The projects watch is switched off in <Link href="/settings#projects">Settings &gt; AI and satellite &gt; Projects being built</Link>; what is kept stays.</p></div>}
       {log && <LogCard log={log} onChanged={load} />}
       <div className="card">
@@ -419,6 +420,6 @@ export default function ProjectsTab() {
         <p className="caption">Kept in {list?.folder ?? "the projects folder"}: each project&apos;s checks (pictures, shares, a report), start.jpg and end.jpg. {list?.attribution}.
           How the list grows and what it takes is set in <Link href="/settings#projects">Settings &gt; AI and satellite &gt; Projects being built</Link>.</p>
       </div>
-    </>
+    </Guarded>
   );
 }

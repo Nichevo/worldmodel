@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ChartCard from "@/components/ChartCard";
+import Grid, { Guarded } from "@/components/Grid";
 import IndicatorMap from "@/components/IndicatorMap";
 import { api, type Indicator } from "@/lib/api";
 import { KEY_COUNTRIES, WORLD } from "@/lib/topics";
@@ -23,7 +24,7 @@ export default function IndicatorSet({ ids, empty, mapTitle }: { ids: string[]; 
   if (!list.length) return <div className="card">{empty}</div>;
   const mapped = inds.get(mapInd ?? "") ?? list[0];
   return (
-    <>
+    <Guarded>
       <section className="card">
         <div className="card-head">
           <h3>{mapTitle ? `${mapTitle}: ` : ""}<Link href={`/indicator/${mapped.indicator_id}`}>{mapped.name}</Link></h3>
@@ -33,14 +34,14 @@ export default function IndicatorSet({ ids, empty, mapTitle }: { ids: string[]; 
         </div>
         <IndicatorMap indicator={mapped} />
       </section>
-      <div className="grid two">
+      <Grid className="two">
         {list.map((i) => (
           <div key={i.indicator_id}>
             <ChartCard indicator={i} entities={[WORLD, ...KEY_COUNTRIES]} />
             <p className="small" style={{ marginTop: -6 }}><Link href={`/indicator/${i.indicator_id}`}>{i.name}: every country, sources and map →</Link></p>
           </div>
         ))}
-      </div>
-    </>
+      </Grid>
+    </Guarded>
   );
 }

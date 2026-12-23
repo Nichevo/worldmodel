@@ -1,5 +1,6 @@
 "use client";
 
+import Grid from "@/components/Grid";
 import SideTabs from "@/components/SideTabs";
 import { TRANSPORT_VIEWS } from "@/lib/views";
 import AirFarView from "@/components/maps/AirFar";
@@ -110,7 +111,7 @@ function TransportView() {
   const ids = tab === "networks" || tab === "whatif" || tab === "country" || tab === "pressure" || tab === "strikes" || tab === "goods" || tab === "congestion" || tab === "routes" || tab === "far" ? [] : p.tabs[tab === "accidents" ? "safety" : tab] ?? [];
   const cp = p.chokepoints.find((c) => c.id === choke);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Transport and trade routes</h1>
         <AskButton title={`Transport: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: tab === "country" ? `Transport in ${country}` : INTRO[tab] },
@@ -141,7 +142,7 @@ function TransportView() {
           ) : null}
           {tab === "sea" && settings.risk_watch ? <RiskWatchCard kind="chokepoint" /> : null}
           {tab === "sea" ? (
-            <div className="grid two">
+            <Grid className="two">
               {p.chokepoints.length ? <ChokeBars rows={p.chokepoints} finding={p.choke_finding ?? ""} picked={choke} onPick={setChoke} />
                 : <div className="card"><h3>Chokepoints</h3>{notLoaded}</div>}
               <div className="card"><h3>{cp ? `Ships through ${cp.name}` : "Ships through a chokepoint"}</h3>{cp ? <ChokepointChart id={cp.id} name={cp.name} /> : notLoaded}</div>
@@ -156,7 +157,7 @@ function TransportView() {
               </div>
               <div className="card"><h3>Shipping cut or blocked</h3><NatureEvents events={p.infrastructure.filter((e) => ["canal", "shipping", "port", "chokepoint"].includes(e.subkind ?? ""))} />
                 <p className="caption">Hand-checked events and falls PortWatch shows; they also show on charts and the Events page (kind: infrastructure).</p></div>
-            </div>
+            </Grid>
           ) : null}
           {tab === "pressure" ? (
             <>
@@ -189,7 +190,7 @@ function TransportView() {
         </>
       )}
       </SideTabs>
-    </div>
+    </Grid>
   );
 }
 

@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import FairCompare from "@/components/FairCompare";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import { api, type BuiltFilter, type EventLink, type RelationDetail, type RelationLabel, type RelationList, type RelationPair, type RelationScan } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -85,7 +86,7 @@ function RelationshipsPage() {
   if (!list) return <p className="muted">Loading…</p>;
   const scan = list.scan;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Relationships</h1> <Help note="relationships" /><span className="spacer" />
         <Link className="small" href="/sanctions">Sanctions now →</Link></div>
       {!scan ? (
@@ -172,7 +173,7 @@ function RelationshipsPage() {
           ) : <EventsView scan={scan} />}
         </>
       )}
-    </div>
+    </Grid>
   );
 }
 

@@ -9,6 +9,7 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
+import Grid, { Guarded } from "@/components/Grid";
 import { quietMapErrors } from "@/lib/basemap";
 import { openAsk } from "@/lib/ai";
 import { cssVar } from "@/lib/colors";
@@ -53,7 +54,7 @@ export default function LandYears({ entity, pick }: { entity: string; pick: (id:
   };
 
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="chips-row small" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <CountryChoice value={entity} onChange={pick} />
@@ -93,7 +94,7 @@ export default function LandYears({ entity, pick }: { entity: string; pick: (id:
         </p>
       </div>
       <ChangeTable entity={entity} y0={source === "lcyears" ? y0 : 1992} y1={source === "lcyears" ? y : 2020} />
-    </>
+    </Guarded>
   );
 }
 
@@ -174,7 +175,7 @@ function ChangeTable({ entity, y0, y1 }: { entity: string; y0: number; y1: numbe
       {!d && asked === key && !error && <p className="small muted">Reading the two years&apos; maps… (up to a minute the first time)</p>}
       {error && <p className="small error">{error}</p>}
       {d && (
-        <div className="grid two">
+        <Grid className="two">
           <div style={{ minWidth: 0 }}>
             <table className="summary-table small">
               <thead><tr><th>Kind of cover</th><th className="num">{y0}</th><th className="num">{y1}</th><th className="num">Change</th></tr></thead>
@@ -196,7 +197,7 @@ function ChangeTable({ entity, y0, y1 }: { entity: string; y0: number; y1: numbe
                 <tr key={`${c.from}-${c.to}`}><td>{KIND_LABEL[c.from] ?? c.from} → {KIND_LABEL[c.to] ?? c.to}</td><td className="num">{c.ha.toLocaleString()}</td></tr>))}</tbody>
             </table>
           </div>
-        </div>
+        </Grid>
       )}
       {d && <p className="caption">Read from ESA CCI / C3S maps at about {d.pixel_km} km a pixel ({d.tiles} pictures each year{d.missing ? `, ${d.missing} missing` : ""}).
         Totals are close to FAOSTAT&apos;s land cover shares, which come from the same maps; small changes between years are within the maps&apos; error.</p>}

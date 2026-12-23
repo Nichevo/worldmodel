@@ -1,5 +1,6 @@
 "use client";
 
+import Grid, { Guarded } from "@/components/Grid";
 import SideTabs from "@/components/SideTabs";
 import { CLIMATE_VIEWS, viewIds } from "@/lib/views";
 import Link from "next/link";
@@ -62,14 +63,14 @@ function World({ o }: { o: ClimateOverview }) {
           <p className="caption">Each stripe is a year: blue cooler and red warmer than the average of the years shown. Hover for the figure against 1951-1980. NASA GISTEMP.</p>
         </div>
       ) : null}
-      <div className="grid three">
+      <Grid className="three">
         <Vital title="World temperature against 1951-1980" points={t} unit="°C" zero decimals={2} note="Land and sea surface, yearly. NASA GISTEMP v4." />
         <Vital title="World temperature, monthly" points={o.monthly.temp_anomaly_world_monthly} unit="°C" time zero decimals={2} />
         <Vital title="CO2 in the air" points={o.monthly.co2_ppm_mlo ?? o.world.co2_ppm} unit="ppm" time={!!o.monthly.co2_ppm_mlo} note="Mauna Loa, monthly (NOAA). Before industry it was about 280." />
         <Vital title="Methane in the air" points={o.world.ch4_ppb} unit="ppb" decimals={0} note="World average (NOAA). About 720 before industry." />
         <Vital title="Nitrous oxide in the air" points={o.world.n2o_ppb} unit="ppb" decimals={1} note="World average (NOAA)." />
         <Vital title="World CO2 emissions" points={o.world.co2_gcp} unit="million t" decimals={0} note="Fossil fuels and industry (Global Carbon Project)." />
-      </div>
+      </Grid>
     </>
   );
 }
@@ -78,10 +79,10 @@ function IceLows({ o }: { o: ClimateOverview }) {
   const ice = Object.entries(o.sea_ice).filter(([k]) => k.startsWith("sea_ice_extent_min"));
   const iceOpt = useCallback(() => lines(ice.map(([k, pts]) => ({ name: `${k.split(":")[1][0].toUpperCase()}${k.split(":")[1].slice(1)}, year's lowest month`, points: pts })), "million km²", { decimals: 1 }), [ice]);
   return (
-    <>
+    <Guarded>
       <SeaIceCard />
       {ice.length ? <div className="card"><h3>Sea ice at its yearly low</h3><EChart option={iceOpt} height={240} label="Sea ice minimum" /><p className="caption">NSIDC Sea Ice Index.</p></div> : null}
-    </>
+    </Guarded>
   );
 }
 
@@ -89,11 +90,11 @@ function Oceans({ o }: { o: ClimateOverview }) {
   const sheets = useCallback(() => lines(Object.entries(o.ice_sheets).map(([e, pts]) => ({ name: e, points: pts })), o.names.ice_sheet_mass?.unit ?? "", { zero: true, decimals: 0 }), [o]);
   if (!o.world.sea_level && !o.world.ocean_heat && !Object.keys(o.ice_sheets).length) return <Nothing what="sea level, ocean heat or ice sheet figures" />;
   return (
-    <div className="grid three">
+    <Grid className="three">
       <Vital title="Sea level" points={o.world.sea_level} unit={o.names.sea_level?.unit ?? "mm"} zero decimals={0} />
       <Vital title="Heat in the top 700 m of the oceans" points={o.world.ocean_heat} unit={o.names.ocean_heat?.unit ?? ""} zero decimals={1} />
       {Object.keys(o.ice_sheets).length ? <div className="card"><h3>Ice sheets</h3><EChart option={sheets} height={180} label="Ice sheet mass" /><p className="caption">Change in mass since 2002 (NASA GRACE satellites).</p></div> : null}
-    </div>
+    </Grid>
   );
 }
 
@@ -134,7 +135,7 @@ function MapTab({ o }: { o: ClimateOverview }) {
   const timeOpt = useCallback(() => lines(overTime, unit, { decimals: 2, zero: ind === "temp_anomaly" }), [overTime, unit, ind]);
   if (!o.emission_maps.length) return <Nothing what="emissions or temperatures by country" />;
   return (
-    <>
+    <Guarded>
       <div className="chips-row small">
         <label>Show <select value={ind} onChange={(e) => setInd(e.target.value)}>{o.emission_maps.map((i) => <option key={i} value={i}>{o.names[i]?.name ?? i}</option>)}</select></label>
         <label>Year <input type="number" min={1950} max={2030} value={year} onChange={(e) => setYear(+e.target.value)} style={{ width: 80 }} /></label>
@@ -145,7 +146,7 @@ function MapTab({ o }: { o: ClimateOverview }) {
         <div className="card"><h3>{meta?.name ?? ind} over time</h3><EChart option={timeOpt} height={360} label={`${ind} over time`} />
           <p className="caption">The world, your key countries (Settings: Discover) and the five highest in {year}. Click a name in the legend to hide it.</p></div>
       )}
-    </>
+    </Guarded>
   );
 }
 
@@ -178,7 +179,7 @@ function Storms() {
   const nowFilter = useMemo(() => ["all", [">=", ["coalesce", ["get", "cat"], 0], minCat],
     ...(basin ? [["==", ["get", "basin"], basin]] : [])] as unknown[], [minCat, basin]);
   return (
-    <>
+    <Guarded>
       <div className="chips-row small">
         <div className="seg" role="group" aria-label="Which storms">
           <button className={now ? "on" : ""} aria-pressed={now} onClick={() => setNow(true)}>Active now</button>
@@ -205,7 +206,7 @@ function Storms() {
       </div>
       {st?.years.length ? <div className="card"><h3>Storms each year, {basin ? basin : "by ocean"} <Help note="climate_storms" /></h3><EChart option={chart} height={300} label="Storms per year" /></div> : <Nothing what="storm tracks" />}
       <p className="small">Orange and red GDACS alerts since 2000 are events: on the <Link href="/events?kinds=disaster">Events page</Link>, the Timeline and charts.</p>
-    </>
+    </Guarded>
   );
 }
 
@@ -238,7 +239,7 @@ function Enso() {
     points: (d?.series[which] ?? []).filter((p) => p[0] >= "1950") }]), [d, which]);
   if (!d || !d.series.enso_oni) return <Nothing what="El Niño index" />;
   return (
-    <>
+    <Guarded>
       {d.phase ? (
         <div className="card enso-now">
           <h3>Now: {d.phase.name}{d.phase.strength ? ` (${d.phase.strength})` : ""} <Help note="climate_enso" /></h3>
@@ -257,7 +258,7 @@ function Enso() {
         <p className="caption">Red shading: El Niño side (+0.5 °C or more); blue: La Niña side. Scroll on the chart to zoom. El Niño and La Niña can also show as bands on any chart: tick them in Settings: Events on charts.</p>
       </div>
       <SeaMap />
-      <div className="grid two">
+      <Grid className="two">
         <div className="card">
           <h3>What it usually means</h3>
           {Object.entries(d.notes).map(([e, n]) => (
@@ -275,14 +276,14 @@ function Enso() {
           </div>
           <p className="caption">Correlation of each year&apos;s temperature against normal (its warming trend taken out) with the year&apos;s average El Niño index. Above 0: warmer in El Niño years. Moving together is not proof of cause.</p>
         </div>
-      </div>
+      </Grid>
       {d.episodes.length ? (
         <div className="card"><h3>Episodes</h3>
           <div style={{ overflowX: "auto", maxHeight: 300 }}><table className="small"><thead><tr><th>From</th><th>To</th><th>Episode</th></tr></thead>
             <tbody>{[...d.episodes].reverse().map((e) => <tr key={e.start_date}><td>{e.start_date.slice(0, 7)}</td><td>{e.end_date?.slice(0, 7)}</td><td>{e.title}</td></tr>)}</tbody></table></div>
         </div>
       ) : null}
-    </>
+    </Guarded>
   );
 }
 
@@ -317,7 +318,7 @@ function WeatherTab() {
   const [ids, setIds] = useState<string[]>(["NZL", "AUS", "GBR", "USA"]);
   const [adding, setAdding] = useState("");
   return (
-    <>
+    <Guarded>
       <div className="chips-row small">
         {ids.map((id) => <span key={id} className="chip">{id} <button className="x" aria-label={`Remove ${id}`} onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></span>)}
         {ids.length < 4 && <CountryChoice label="Add" value={adding} onChange={(c) => { if (!ids.includes(c)) setIds([...ids, c]); setAdding(""); }} />}
@@ -325,7 +326,7 @@ function WeatherTab() {
       {ids.length > 0 && <WeatherCard entities={ids} title="Weather by month" />}
       {ids.length === 1 && <p className="caption">Add countries to compare them.</p>}
       {ids.map((id) => <WeatherCard key={id} entities={[id]} compact />)}
-    </>
+    </Guarded>
   );
 }
 
@@ -351,7 +352,7 @@ function ClimatePage() {
   if (error) return <p className="error">{error}</p>;
   if (!o) return <p className="muted">Loading…</p>;
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Climate</h1> <Help note="climate" /></div>
       <ClimateStrip h={h} onGo={(v) => go(v as Tab)} />
       <SideTabs page={CLIMATE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
@@ -368,7 +369,7 @@ function ClimatePage() {
         </>
       )}
       </SideTabs>
-    </div>
+    </Grid>
   );
 }
 

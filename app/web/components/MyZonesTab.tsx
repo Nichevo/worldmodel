@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import LidarCard from "@/components/LidarCard";
 import { type Drawn, type DrawMode, useZoneDraw } from "@/components/ZoneDraw";
@@ -287,7 +288,7 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
 
   const tools: [Exclude<DrawMode, null>, string][] = [["box", "▭ Box"], ["shape", "✎ Free shape"], ["circle", "◯ Circle"], ["pick", "⌖ Pick an outline"]];
   return (
-    <>
+    <Guarded>
       <div className="card">
         {s.zones_on === false && <p className="small warn-text">Zone checks are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>; zones can still be drawn and checked by hand.</p>}
         <div className="chips-row small" style={{ flexWrap: "wrap" }}>
@@ -380,7 +381,7 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
           <li>Mark patches ✓ or ✗: the Briefing&apos;s Worth a look card goes quieter for watches that are often wrong.</li>
         </ul>
       </div>
-    </>
+    </Guarded>
   );
 }
 

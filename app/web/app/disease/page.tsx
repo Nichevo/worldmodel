@@ -8,6 +8,7 @@ import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid, { Guarded } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
@@ -18,6 +19,7 @@ import {
 import { entityColors } from "@/lib/look";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
+import { useTab } from "@/lib/tab";
 
 // Flu, COVID, RSV, measles and other infections: how much there is now against the usual for the
 // time of year, this season against past ones, the key countries side by side, a century of yearly
@@ -37,7 +39,7 @@ const INTRO: Record<Tab, string> = {
 function DiseaseView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "now");
+  const [tab, setTab] = useTab(TABS.map(([t]) => t), "now");
   const [measure, setMeasure] = useState(params.get("measure") ?? "flu_pct_positive");
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [meta, setMeta] = useState<Measures | null>(null);
@@ -51,7 +53,7 @@ function DiseaseView() {
   const m = meta?.measures.find((x) => x.id === measure) ?? null;
   const weekly = tab === "now" || tab === "seasons" || tab === "compare";
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Disease</h1>
         <AskButton title={`Disease: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
           const n = await diseaseApi.now(measure);
@@ -76,7 +78,7 @@ function DiseaseView() {
       {tab === "long" && <><LongTab /><NotifiableCard /></>}
       {tab === "causes" && <CausesTab country={country} onCountry={(c) => go("causes", measure, c)} />}
       {tab === "outbreaks" && <OutbreaksTab />}
-    </div>
+    </Grid>
   );
 }
 
@@ -469,7 +471,7 @@ function CausesTab({ country, onCountry }: { country: string; onCountry: (c: str
   const one = c.series.find((s) => s.entity === country);
   const latest = one ? c.causes.map((k) => ({ k, p: one.causes[k.id]?.[one.causes[k.id].length - 1] })).filter((x) => x.p) : [];
   return (
-    <>
+    <Guarded>
       <div className="chips-row small">
         {ids.map((k) => <button key={k} className={`chip${k === country ? " on" : ""}`} aria-pressed={k === country} onClick={() => onCountry(k)}><Flag id={k} />{KEY_NAMES[k] ?? c.series.find((s) => s.entity === k)?.name ?? k}</button>)}
         <CountryChoice value={more} onChange={(x) => { setMore(""); if (x && !ids.includes(x)) setIds([...ids, x].slice(-8)); onCountry(x); }} label="Another country" />
@@ -490,7 +492,7 @@ function CausesTab({ country, onCountry }: { country: string; onCountry: (c: str
         <p className="caption">Countries report causes from death certificates a year or more late, and New Zealand&apos;s figures in the WHO database stop
           in 2018. Changes to how causes are coded (ICD revisions) can make small steps in a line.</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 

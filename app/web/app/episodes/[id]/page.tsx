@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import DeadEnd from "@/components/DeadEnd";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { useSavePicture } from "@/lib/cards";
 import { type Episode, type EpisodeChart, cyclesApi, episodeOption, fmt1 } from "@/lib/cycles";
 import { logHistory } from "@/lib/history";
+import { useTabName } from "@/lib/tabname";
 import ResearchNote from "@/components/ResearchNote";
 
 // One big episode: what happened when, the key charts with the episode shaded, who was hit,
@@ -20,6 +23,7 @@ export default function EpisodePage() {
   const router = useRouter();
   const [d, setD] = useState<Episode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(d?.episode.title);
   useEffect(() => {
     let live = true;
     setD(null);
@@ -27,13 +31,13 @@ export default function EpisodePage() {
       .catch((e) => live && setError(String(e)));
     return () => { live = false; };
   }, [id]);
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="episode" id={id} error={error} list={{ href: "/episodes", label: "All episodes" }} />;
   if (!d) return <p className="muted">Loading…</p>;
   const e = d.episode;
   const centre = e.countries;
   const span = e.years[0] === e.years[1] ? `${e.years[0]}` : `${e.years[0]}–${e.years[1]}`;
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <p className="small"><Link href="/episodes">Episodes</Link> · {e.kind_name}{e.nz ? " · touches New Zealand" : ""}</p>
       <div className="title-row"><h1>{e.title}, {span}</h1></div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{e.summary} <ResearchNote at={`episode.${id}`} /> <ResearchNote at="page.crises.main" label="Research on crises" /></p>
@@ -83,7 +87,7 @@ export default function EpisodePage() {
       </div>
 
       <LikeToday d={d} />
-    </div>
+    </Grid>
   );
 }
 

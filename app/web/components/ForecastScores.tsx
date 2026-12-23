@@ -7,6 +7,7 @@
 // all out in the background after each new build, so this view polls until a part is ready.
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import ResearchNote from "@/components/ResearchNote";
 import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable, type SignalsSummary } from "@/lib/api";
@@ -154,7 +155,7 @@ export default function ForecastScores({ entity, name }: { entity: string; name:
   const part = fam === "stat" ? `stat:${indicator}` : fam === "signals" ? "live" : fam;
   const { got, err } = usePart(part);
   return (
-    <>
+    <Guarded>
       <section className="card">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Each forecast the app makes is made again at points in the past using only the figures there were then, and set
@@ -179,7 +180,7 @@ export default function ForecastScores({ entity, name }: { entity: string; name:
         : !got.result ? <p className="muted">No figures to back-test this with.</p>
         : <Scores fam={fam} t={got.result as ScoreTable} entity={entity} at={got.computed_at} />}
       <p className="caption">Selected country: {name}. It is listed first under each country table when it has scores.</p>
-    </>
+    </Guarded>
   );
 }
 

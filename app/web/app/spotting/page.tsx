@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import Grid, { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark, RasterTiles } from "@/components/WorldMap";
 import { SwipeOver, useMapSync } from "@/components/SwipeMaps";
@@ -586,7 +587,7 @@ function ScansTab({ terms, models }: { terms: SpotTerms | null; models: VisionMo
     color: f.layer ? (f.verdict === "no" ? "#c92a2a" : f.verdict === "yes" ? "#2b8a3e" : "#868e96") : tagOf.get(f.tag ?? "")?.colour ?? "#862e9c",
     label: `<b>${f.name ?? tagOf.get(f.tag ?? "")?.label ?? f.tag}${f.count ? `: ${f.count}` : ""}</b><br/>${Math.round(f.sure * 100)}% sure${f.note ? `<br/>${f.note.replace(/[<>&]/g, "")}` : ""}` }));
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h3>New scan</h3>
         <ModelsLine models={models} />
@@ -715,7 +716,7 @@ function ScansTab({ terms, models }: { terms: SpotTerms | null; models: VisionMo
           {shown.length > 120 && <p className="small muted">Showing the 120 it was surest of; mark some to narrow the list.</p>}
         </div>
       )}
-    </>
+    </Guarded>
   );
 }
 
@@ -736,7 +737,7 @@ function SpottingView() {
   const [finds, setFinds] = useState(0); // new finds this week worth a look, beside "What changed?" (same rule as the menu's number)
   useEffect(() => { if ((st.worth_a_look_count ?? 5) > 0) weekCount().then((d) => setFinds(d.count)).catch(() => {}); else setFinds(0); }, [st.worth_a_look_count]);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Satellite</h1>
         <span className="muted small">What changed, seen from space and from ship tracking</span>
         <AskButton title={`Satellite: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
@@ -767,7 +768,7 @@ function SpottingView() {
       {tab === "events" && <EventsTab model={models?.ask}
         start={at || params.get("event") || params.get("day") ? { lon: at?.lon, lat: at?.lat, day: params.get("day") ?? undefined, event: params.get("event") ?? undefined } : undefined} />}
       </SideTabs>
-    </div>
+    </Grid>
   );
 }
 

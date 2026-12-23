@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Grid from "@/components/Grid";
 import { api, type ApiProcesses, type SpeedInside, type SpeedKind, type SpeedRow, type SpeedSummary, type SpeedSweep, type SpeedSweepRow, type SpeedSweepStatus } from "@/lib/api";
 import { LAYER_STYLE } from "@/lib/layers";
 import { PAGES } from "@/lib/pagesList";
@@ -407,7 +408,7 @@ function Sweeps({ summary }: { summary: SpeedSummary | null }) {
   const busy = !!browser || !!st?.running;
 
   return (
-    <div className="grid">
+    <Grid>
       <LayerSweep frame={frame} busy={busy} now={browser} setBusy={setBrowser} done={load} />
       <div className="card">
         <div className="card-head">
@@ -451,7 +452,7 @@ function Sweeps({ summary }: { summary: SpeedSummary | null }) {
           )}
         </div>
       ))}
-    </div>
+    </Grid>
   );
 }
 
@@ -517,7 +518,7 @@ function SpeedPageInner() {
   const top = (k: SpeedKind) => d?.kinds[k]?.[0];
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1 style={{ marginBottom: 4 }}>Speed</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -579,7 +580,7 @@ function SpeedPageInner() {
       {tab === "sweeps" && <Sweeps summary={d} />}
       {tab === "processes" && <Processes />}
       {!d && !err && <p className="muted">Loading…</p>}
-    </div>
+    </Grid>
   );
 }
 

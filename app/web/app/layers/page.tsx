@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import { fmt, layerApi, layerName, showOnMapHref, type LayerOverview } from "@/lib/layerDetails";
+import { useTabName } from "@/lib/tabname";
 import { LAYER_GROUPS, MAP_LAYERS } from "@/lib/workspace";
 
 // Every map layer whose items can be counted, grouped as in the map's Layers list, each with
@@ -10,12 +12,13 @@ import { LAYER_GROUPS, MAP_LAYERS } from "@/lib/workspace";
 export default function LayersIndex() {
   const [list, setList] = useState<LayerOverview[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  useTabName("Map layers in detail");
   useEffect(() => { layerApi.list().then(setList).catch((e) => setErr(String(e.message || e))); }, []);
   if (err) return <p className="error">{err}</p>;
   if (!list) return <p className="muted">Loading…</p>;
   const by = new Map(list.map((l) => [l.id, l]));
   return (
-    <div className="grid">
+    <Grid>
       <h1>Map layers in detail</h1>
       <p className="ink-2" style={{ margin: 0, maxWidth: 860 }}>Each layer on the map, counted: how many each country has, per million people and per area,
         the size figures its source gives (beds, megawatts, ship calls), and every item in a table you can sort and download.</p>
@@ -48,6 +51,6 @@ export default function LayersIndex() {
       })}
       <p className="caption">Not counted: planes, ships and military planes now (fetched only for the area in view), and lines such as rivers, railways and
         power lines, which have no split by country yet. A layer marked &quot;not loaded&quot; fills in after <code>.\refresh.bat</code>.</p>
-    </div>
+    </Grid>
   );
 }

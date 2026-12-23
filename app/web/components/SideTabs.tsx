@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { Guarded } from "@/components/Grid";
 import type { PageViews } from "@/lib/views";
 
 // A page's views as one grouped list down the left side, in place of rows of tab buttons: every view
@@ -46,7 +47,7 @@ export default function SideTabs({ page, tab, onPick, badges, children }: Props)
             <span className="muted">{[group?.label, here?.label].filter(Boolean).join(" › ")}</span>
           </div>
         )}
-        {children}
+        <Guarded>{children}</Guarded>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Aged from "@/components/Aged";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import NatureEvents from "@/components/NatureEvents";
 import { api, type IndicatorNames, type Latest, type PollutionCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -47,9 +48,9 @@ export default function PollutionCard({ entity, name, showLink = true }: { entit
   return (
     <div className="card" id="pollution-card">
       <div className="card-head"><h3>Pollution</h3><span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/pollution?tab=country&country=${entity}`}>Pollution page</Link></> : null}</span></div>
-      <div className="grid two">
+      <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
-      </div>
+      </Grid>
       {d.events.length ? <><h4>Pollution disasters and smoke</h4><NatureEvents events={d.events} limit={12} /></> : null}
     </div>
   );

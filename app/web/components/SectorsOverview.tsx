@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import PriceDrill from "@/components/PriceDrill";
 import SectorFindResults from "@/components/SectorFind";
@@ -174,7 +175,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
         <div className="card"><p>No commodity prices stored yet. They come from the World Bank Pink Sheet during <code>.\refresh.bat</code>.</p></div>
       )}
 
-      <div className="grid two">
+      <Grid className="two">
         <div className="card">
           <div className="card-head"><h3>World goods trade by sector group</h3><CardAsk onAsk={askTrade} /></div>
           <div className="sx-bars">
@@ -212,7 +213,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
             </>
           ) : <p className="muted">No trade by product stored yet (CEPII BACI).</p>}
         </div>
-      </div>
+      </Grid>
 
       <div className="chips-row small" style={{ justifyContent: "space-between" }}>
         <h2 style={{ margin: 0 }}>Every sector at a glance</h2>

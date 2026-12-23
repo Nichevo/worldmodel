@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import { api, type CommodityLinks } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
@@ -80,7 +81,7 @@ export default function CommodityLinksCard({ entity, name }: { entity: string; n
               <button role="tab" aria-selected={!own} className={!own ? "on" : ""} onClick={() => setOwn(false)}>In US$</button>
             </div>)}
           <EChart option={idxOption} height={220} label={`Commodity export price index, ${name}`} />
-          <div className="grid two">
+          <Grid className="two">
             <div>
               <h4 style={{ margin: "4px 0" }}>What it sells{ex.year ? `, ${ex.year}` : ""}</h4>
               <table className="small sx-table"><thead><tr><th>Price</th><th className="c">Weight</th><th className="c">Price, year</th></tr></thead>
@@ -98,7 +99,7 @@ export default function CommodityLinksCard({ entity, name }: { entity: string; n
                 {!d.imports.usd.length && bought != null && <p className="caption">These goods are only {bought.toFixed(0)}% of what {name} buys abroad,
                   too few for an import price index or terms of trade.</p>}
               </div>)}
-          </div>
+          </Grid>
           <p className="caption">{ex.source
             ? <>{ex.source}, 100 = five years ago. The weights are what {name} sold abroad of each in the latest CEPII BACI year</>
             : <>The app&apos;s own index: each month&apos;s World Bank Pink Sheet prices weighted by what {name} sold abroad of each

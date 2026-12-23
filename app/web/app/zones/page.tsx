@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapPoint } from "@/components/WorldMap";
 import { api, get, type BeyondOther, type Indicator, type Ranking, type Zone } from "@/lib/api";
@@ -31,7 +32,7 @@ export default function ZonesPage() {
   if (error) return <p className="error">{error}</p>;
   if (!zones) return <p className="muted">Loading…</p>;
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Beyond borders</h1>
         <p className="ink-2">Places no one country owns. Each has its own page too (the links below), where its events and figures sit like a country&apos;s.</p>
@@ -69,7 +70,7 @@ export default function ZonesPage() {
         </section>
       ))}
       <Others />
-    </div>
+    </Grid>
   );
 }
 

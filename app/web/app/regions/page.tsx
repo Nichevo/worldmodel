@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { Cards } from "@/components/Grid";
 import RegionsCard from "@/components/RegionsCard";
 import { api } from "@/lib/api";
 
@@ -17,7 +18,7 @@ function RegionsPage() {
   const country = params.get("country") ?? list?.find((c) => c.entity_id === "USA")?.entity_id ?? list?.[0]?.entity_id ?? null;
   const here = list?.find((c) => c.entity_id === country);
   return (
-    <div>
+    <Cards>
       <div className="title-row">
         <h1>Regions inside a country</h1>
       </div>
@@ -39,7 +40,7 @@ function RegionsPage() {
         emptyNote={country === "NZL" ? "No figures for New Zealand's regions yet: they come from Stats NZ, which needs STATSNZ_API_KEY (Settings > Keys), then a refresh."
           : country === "AUS" ? "No figures for Australia's states yet: house prices come from the ABS with a refresh."
           : "No figures for these regions yet: they come with a refresh (Settings > Data, \u201cUS states and counties\u201d)."} />}
-    </div>
+    </Cards>
   );
 }
 

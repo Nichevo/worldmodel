@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { analysis, type Stage, type Supplier } from "@/lib/analysis";
 import { api } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
@@ -53,7 +54,7 @@ export default function SupplierStops({ who, stage, set }: { who: string; stage:
   const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${Math.round(v * 1000) / 10}%`);
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="controls">
         <CountryChoice label="If this seller stops" value={who} onChange={(id) => set(id, pick)} />
         <label>selling{" "}
@@ -101,7 +102,7 @@ export default function SupplierStops({ who, stage, set }: { who: string; stage:
           </p>
         </div>
       )}
-    </div>
+    </Grid>
   );
 }
 

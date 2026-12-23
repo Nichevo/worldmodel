@@ -1,5 +1,7 @@
 "use client";
 
+import DeadEnd from "@/components/DeadEnd";
+import Grid, { CardGuard } from "@/components/Grid";
 import Help from "@/components/Help";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -80,6 +82,8 @@ import LeadersCard from "@/components/analysis/LeadersCard";
 import GroupCard from "@/components/groups/GroupCard";
 import VotesStrip from "@/components/VotesStrip";
 import { eventsText, type AskPart } from "@/lib/ai";
+import { useTab } from "@/lib/tab";
+import { useTabName } from "@/lib/tabname";
 
 const CHARTS: { id: string; kind?: "line" | "bar" }[] = [
   { id: "pop_total" },
@@ -126,6 +130,7 @@ export default function EntityPage() {
   const [profile, setProfile] = useState<ProfileRow[]>([]);
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useTabName(entity?.short_name);
 
   useEffect(() => {
     setEntity(null);
@@ -146,10 +151,9 @@ export default function EntityPage() {
   const [picker, setPicker] = useState(false);
   const chartEvents = useChartEvents(entity ? [entity.entity_id] : [], profileKinds ?? undefined);
   const terms = useGovernments(entity?.entity_id ?? null, settings.party_colours, settings.party_office);
-  const [tabAsked, setTabAsked] = useState<string | null>(null);
-  useEffect(() => { setTabAsked(new URLSearchParams(window.location.search).get("tab")); }, [id]);
+  const [tabAsked, setTabAsked] = useTab<string>([...SECTIONS.map((s) => s.key), "overview", "everything"], "");
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="country or place" id={id} error={error} />;
   if (!entity) return <p className="muted">Loading…</p>;
   // The chosen group's average beside the country, on charts of rates and shares only: a group's
   // total (its population, say) would flatten the country's line.
@@ -233,7 +237,7 @@ export default function EntityPage() {
   const tabs = [{ key: "overview", title: "Overview" },
     ...SECTIONS.filter((sec) => cards.some((c) => c.section === sec.key && c.on && show(c.key))).map((sec) => ({ key: sec.key, title: sec.short })),
     { key: "everything", title: "Everything" }];
-  const tab = tabs.some((t) => t.key === tabAsked) ? tabAsked! : settings.profile_tab === "everything" ? "everything" : "overview";
+  const tab = tabs.some((t) => t.key === tabAsked) ? tabAsked : settings.profile_tab === "everything" ? "everything" : "overview";
   const top = tab === "overview" || tab === "everything";
   const pickTab = (t: string) => {
     setTabAsked(t);
@@ -243,7 +247,7 @@ export default function EntityPage() {
   };
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <div className="title-row">
           <h1><Flag id={entity.entity_id} size={30} />{entity.short_name}</h1>
@@ -312,7 +316,7 @@ export default function EntityPage() {
         </div>
       )}
 
-      {tab === "overview" && cards.filter((c) => OVERVIEW_CARDS.includes(c.key) && c.on && show(c.key)).map((c) => <div key={c.key} id={`card-${c.key}`}>{c.el}</div>)}
+      {tab === "overview" && cards.filter((c) => OVERVIEW_CARDS.includes(c.key) && c.on && show(c.key)).map((c) => <div key={c.key} id={`card-${c.key}`}><CardGuard>{c.el}</CardGuard></div>)}
 
       {top && isGroup && <GroupCard group={entity.entity_id} />}
 
@@ -385,7 +389,7 @@ export default function EntityPage() {
       {settings.events_on_charts && (
         <EventChips kinds={profileKinds ?? settings.event_kinds} own={profileKinds !== null} set={setProfileKinds} />
       )}
-      <div className="grid two">
+      <Grid className="two">
         {chartIds.map((id) => {
           const ind = byId.get(id);
           return ind && ind.available
@@ -399,7 +403,7 @@ export default function EntityPage() {
             <p className="caption">Source: {SOURCE_LABEL.un_wpp}. Five-year age groups on 1 July.</p>
           </div>
         )}
-      </div>
+      </Grid>
       </>}
 
       {SECTIONS.filter((sec) => tab === "everything" || tab === sec.key).map((sec) => {
@@ -408,7 +412,7 @@ export default function EntityPage() {
         return (
           <section key={sec.key} className="profile-section" id={sec.key}>
             <h2 className="section-head">{sec.title}</h2>
-            {here.map((c) => <div key={c.key} id={`card-${c.key}`}>{c.el}</div>)}
+            {here.map((c) => <div key={c.key} id={`card-${c.key}`}><CardGuard>{c.el}</CardGuard></div>)}
           </section>
         );
       })}
@@ -417,7 +421,7 @@ export default function EntityPage() {
         defaults={CHARTS.map((c) => c.id)} setCharts={(ids) => saveSettings({ profile_charts: ids.join(",") || "none" })}
         cards={[{ key: "discover", title: "Discover: top finds" }, { key: "pyramid", title: "Population by age and sex" }, ...cards.filter((c) => c.on).map(({ key, title }) => ({ key, title }))]}
         hidden={hidden} setHidden={(keys) => saveSettings({ profile_cards_hidden: keys.join(",") })} />
-    </div>
+    </Grid>
   );
 }
 

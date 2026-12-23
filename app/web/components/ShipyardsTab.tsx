@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { checkYard, markYard, yardDetail, type YardDetail, yardFile, yardList, type YardList, type YardRow } from "@/lib/shipyards";
@@ -125,7 +126,7 @@ export default function ShipyardsTab() {
     hollow: y.hulls == null, label: `${y.name}${y.hulls != null ? `: ${y.hulls} hulls afloat` : ""}` }));
   const hr = list?.hit_rate;
   return (
-    <div className="grid">
+    <Grid>
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         {list && !list.on ? <p className="small error">The shipyard watch is switched off (Settings &gt; Shipyards).</p> : null}
         <div className="chips-row small" style={{ flexWrap: "wrap", gap: 8 }}>
@@ -164,6 +165,6 @@ export default function ShipyardsTab() {
         </div>
         <p className="caption">{list?.attribution}. Ship store first signals from aisstream and Open Waters. Pictures kept in {list?.folder}.</p>
       </div>
-    </div>
+    </Grid>
   );
 }

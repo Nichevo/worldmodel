@@ -4,6 +4,7 @@ import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import IndicatorSet from "@/components/IndicatorSet";
 import NatureCard from "@/components/NatureCard";
 import NatureEvents from "@/components/NatureEvents";
@@ -76,7 +77,7 @@ export default function NatureTab({ country, onCountry }: { country: string; onC
         <>
           <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>Wildlife numbers (the Living Planet Index follows about 35,000 populations of animals since 1970),
             how close species are to extinction (the Red List Index), threatened species by country, and forest lost.</p>
-          <div className="grid two">{d.losing.filter((i) => ["threatened_birds", "red_list_index"].includes(i)).map((i) => <RankedCard key={i} indicator={i} keys={keys} />)}</div>
+          <Grid className="two">{d.losing.filter((i) => ["threatened_birds", "red_list_index"].includes(i)).map((i) => <RankedCard key={i} indicator={i} keys={keys} />)}</Grid>
           <IndicatorSet ids={d.losing} empty={NOT_LOADED} />
         </>
       ) : view === "arriving" ? (
@@ -91,25 +92,25 @@ export default function NatureTab({ country, onCountry }: { country: string; onC
                 <td className="num">{p.loaded ? p.countries : "—"}</td></tr>)}</tbody></table>
             <p className="caption">Where each is found comes from the EPPO Global Database (needs a free EPPO_API_KEY; see Data status: Keys you can add). The list is in nature.yaml.</p>
           </div>
-          <div className="grid two">
+          <Grid className="two">
             <div className="card"><h3>Pests and plant diseases arriving</h3><NatureEvents events={d.pest_events} /></div>
             <div className="card"><h3>Animal disease outbreaks</h3><NatureEvents events={d.disease} />
               <p className="caption">Hand-checked list. For every reported outbreak, load a WAHIS export (Data status: files you save by hand).</p></div>
-          </div>
+          </Grid>
         </>
       ) : (
         <>
           <TargetTiles ids={d.recovering.filter((i) => ["protected_land_share", "protected_sea_share", "kba_land_protected", "kba_sea_protected"].includes(i))} keys={keys} />
           <ProtectedMap count={d.protected.n} />
           <IndicatorSet ids={d.recovering} empty={NOT_LOADED} />
-          <div className="grid two">
+          <Grid className="two">
             <div className="card"><h3>Species coming back</h3>
               <ul className="nature-list small">{d.comebacks.map((c) => <li key={c.name}><a href={c.url} target="_blank" rel="noreferrer"><b>{c.name}</b></a>
                 {c.countries?.length ? <span className="muted"> ({c.countries.join(", ")})</span> : null}: from {c.from} to {c.to}. <span className="muted">{c.how}</span></li>)}</ul></div>
             <div className="card"><h3>Restoration</h3>
               <ul className="nature-list small">{d.restoration.map((r) => <li key={r.name}><a href={r.url} target="_blank" rel="noreferrer"><b>{r.name}</b></a>
                 <span className="muted"> ({r.countries.join(", ")}, from {r.start})</span>: {r.what}</li>)}</ul></div>
-          </div>
+          </Grid>
         </>
       )}
       <div className="chips-row small"><CountryChoice value={country} onChange={onCountry} /></div>

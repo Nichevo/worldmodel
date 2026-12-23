@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import BriefCard from "@/components/BriefCard";
+import Grid from "@/components/Grid";
 import { openAsk, type AskPart } from "@/lib/ai";
 import { digestApi, type Digest, type NewsdeskWeek } from "@/lib/briefing";
 import { formatValue } from "@/lib/format";
@@ -56,7 +57,7 @@ export default function WeekDigest() {
         <button className="small" onClick={() => window.print()} title="Print it, or choose Save as PDF in the print box">Print or save as PDF</button>
       </div>
       <h2 className="print-only">Week {d.week}: {d.from} to {d.to}</h2>
-      <div className="grid two">
+      <Grid className="two">
         <section className="card">
           <h3>New figures</h3>
           {d.sources.length === 0 ? <p className="muted small">No source loaded new figures this week.</p> : (
@@ -88,7 +89,7 @@ export default function WeekDigest() {
             ))}</ul>
           )}
         </section>
-      </div>
+      </Grid>
       {d.newsdesk && <NewsdeskWeekCard w={d.newsdesk} names={d.names} />}
       <Section title="Surprises and finds" cards={d.finds} names={d.names} empty="Discover saw nothing new this week." />
       <Section title="CrisisWatch changes" cards={d.crisiswatch} names={d.names} empty="No CrisisWatch month out this week." />
@@ -114,7 +115,7 @@ function NewsdeskWeekCard({ w, names }: { w: NewsdeskWeek; names: Record<string,
         t.storylines != null && `${t.storylines} storylines moved`].filter(Boolean).join(" · ")}</p>
       {w.ai?.overview && <p style={{ maxWidth: 860 }}>{w.ai.overview}</p>}
       {(w.ai?.points?.length ?? 0) > 0 && <ul className="small">{w.ai!.points.map((p, i) => <li key={i}>{p}</li>)}</ul>}
-      <div className="grid two">
+      <Grid className="two">
         <div>
           <h4 style={{ margin: "6px 0" }}>Top stories</h4>
           {w.top.length === 0 ? <p className="muted small">None.</p> : (
@@ -127,7 +128,7 @@ function NewsdeskWeekCard({ w, names }: { w: NewsdeskWeek; names: Record<string,
           <h4 style={{ margin: "6px 0" }}>Gone quiet</h4>
           {w.quiet.length === 0 ? <p className="muted small">None.</p> : <ul className="small">{w.quiet.map((x) => <li key={x.id}>{out(x.link, x.title)}</li>)}</ul>}
         </div>
-      </div>
+      </Grid>
       {(w.found?.length ?? 0) > 0 && <>
         <h4 style={{ margin: "6px 0" }}>What its checks found</h4>
         <table className="small summary-table"><tbody>{w.found!.map((k) => (

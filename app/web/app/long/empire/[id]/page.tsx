@@ -6,7 +6,9 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import type { ECharts, EChartsOption } from "echarts";
 import type * as maplibregl from "maplibre-gl";
 import CardAsk from "@/components/CardAsk";
+import DeadEnd from "@/components/DeadEnd";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { useYearZoom } from "@/components/long/useYearZoom";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark, MapPath } from "@/components/WorldMap";
@@ -15,6 +17,7 @@ import { useSavePicture } from "@/lib/cards";
 import { chrome } from "@/lib/charts";
 import { cssVar, sequentialRamp, seriesColor } from "@/lib/colors";
 import { axisYear, eventLine, GROUP_LABEL, KIND_GROUP, kindColor, SQ_KM, yl } from "@/lib/long";
+import { useTabName } from "@/lib/tabname";
 
 // One power's card: its borders on a map with a year slider (or the expansion view, land
 // coloured by when it was first held), its size over time linked to the slider, the
@@ -25,6 +28,7 @@ function EmpireCard() {
   const [card, setCard] = useState<LongPowerCard | null>(null);
   const [o, setO] = useState<LongOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(card?.name);
   const [year, setYear] = useState<number | null>(null);
   const [view, setView] = useState<"year" | "expansion">("year");
   const [playing, setPlaying] = useState(0); // years a second, 0 = stopped
@@ -124,21 +128,21 @@ function EmpireCard() {
     .map((e) => ({ key: e.event_id, lng: e.lon!, lat: e.lat!, color: kindColor(e.kind), r: 4 + Math.min(6, Math.log10(1 + (e.deaths ?? 0))),
       opacity: year - e.year <= 25 ? 1 : 0.35, label: eventLine(e), href: e.url ?? undefined })) : []), [showEvents, card, year]);
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="empire or state" id={id} error={error} list={{ href: "/long?tab=empires", label: "All empires" }} />;
   if (!card) return <p className="muted">Loading…</p>;
   if (!card.frames.length) {
     return (
-      <div className="grid long">
+      <Grid className="long">
         <p><Link href="/long?tab=empires">Long history</Link> &gt;</p>
         <h1>{card.name}</h1>
         <p>No borders for {card.name} {o?.counts.polities ? "in the source (it has none drawn for it)" : "yet: run .\\refresh.bat to load them"}.</p>
         <WikiCard id={card.id} />
-      </div>
+      </Grid>
     );
   }
   const others = (o?.powers ?? []).filter((p) => p.has_borders && p.id !== card.id);
   return (
-    <div className="grid long">
+    <Grid className="long">
       <p className="small"><Link href="/long?tab=empires">Long history &gt; Age of empires</Link> &gt;</p>
       <div className="title-row">
         <h1>{card.name}</h1>
@@ -186,7 +190,7 @@ function EmpireCard() {
         <EventsCard card={card} setYear={setYear} />
       </div>
       {(card.rulers?.length ?? 0) > 0 && <RulersCard card={card} year={year} setYear={setYear} />}
-    </div>
+    </Grid>
   );
 }
 

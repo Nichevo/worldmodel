@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { api, type NumbeoCompare } from "@/lib/api";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { logHistory } from "@/lib/history";
@@ -54,7 +55,7 @@ export default function PricesPage() {
     ...rows.map((i) => `"${i.item}",` + shown.map((p) => p.values[i.item] ?? "").join(","))].join("\n");
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1 style={{ marginBottom: 4 }}>Compare prices</h1>
         <AskButton title="Numbeo prices compared" parts={() => [{ key: "data", kind: "data", label: "Prices in US$ (Numbeo)", text: csv() }]} />
@@ -131,6 +132,6 @@ export default function PricesPage() {
           )}
         </>
       )}
-    </div>
+    </Grid>
   );
 }

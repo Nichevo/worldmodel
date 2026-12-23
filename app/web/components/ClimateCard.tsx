@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import { api, type ClimateCountry, type Pledges } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -81,7 +82,7 @@ export default function ClimateCard({ entity, name }: { entity: string; name: st
   return (
     <div className="card" id="climate-card">
       <div className="card-head"><h3>Climate <Help note="climate_country" /></h3><span><CardAsk onAsk={ask} /> <Link className="small" href="/climate">Climate page</Link></span></div>
-      <div className="grid two">
+      <Grid className="two">
         {temp.length ? (
           <div>
             <h4>How much warmer</h4>
@@ -135,7 +136,7 @@ export default function ClimateCard({ entity, name }: { entity: string; name: st
               {Math.abs(d.enso.temp_r) < 0.2 ? ": little link." : d.enso.temp_r > 0 ? ": warmer in El Niño years." : ": cooler in El Niño years."}</p> : null}
           </div>
         ) : null}
-      </div>
+      </Grid>
       {d.disasters.length ? (
         <>
           <h4>Largest natural disasters</h4>

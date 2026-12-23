@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import { api, type ConsoleResult, type ConsoleTables } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
@@ -78,7 +79,7 @@ export default function ConsolePage() {
     || t.columns.some((c) => c.name.includes(filter.toLowerCase())));
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Data console</h1><span className="small muted">Read-only. SELECT, WITH or FROM; one query at a time; {tables?.max_rows ?? 5000} rows at most; stops after 20 seconds.</span></div>
       <div className="console-cols">
         <div className="card console-tables small">
@@ -127,6 +128,6 @@ export default function ConsolePage() {
           </>}
         </div>
       </div>
-    </div>
+    </Grid>
   );
 }

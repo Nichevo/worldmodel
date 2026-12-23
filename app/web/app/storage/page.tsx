@@ -11,6 +11,7 @@ import { formatValue } from "@/lib/format";
 import { dayLabel, storageAreas, storageClock, storageLines } from "@/lib/markets";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { streamHeight, streamOption } from "@/lib/stream";
+import Grid from "@/components/Grid";
 import StreamDirectionPick, { useStreamDirection } from "@/components/StreamDirection";
 import { saveSettings, useSettings } from "@/lib/settings";
 
@@ -81,11 +82,11 @@ function StoragePage() {
   const title = data ? `${data.name}: ${data.entity_name}, ${data.year} against ${data.years_back.length} years before` : "";
   const note = data ? `Latest ${data.latest.date}: ${fmt(data.latest.value)}; ${data.years_back.length}-year average for this time of year ${fmt(data.latest.average)}.` : "";
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Storage</h1></div>
-      <div className="grid two" style={{ gridTemplateColumns: "minmax(220px, 300px) 1fr" }}>
+      <Grid className="two" style={{ gridTemplateColumns: "minmax(220px, 300px) 1fr" }}>
         <div className="card">
-          <div className="grid" style={{ gap: 6 }}>
+          <Grid style={{ gap: 6 }}>
             <input type="search" placeholder="Search countries and measures" value={words} onChange={(e) => setWords(e.target.value)} aria-label="Search" />
             <select value={fGroup} onChange={(e) => { setFGroup(e.target.value); setFName(""); }} aria-label="Source">
               <option value="">Every source</option>
@@ -100,7 +101,7 @@ function StoragePage() {
               {regionsHeld.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
             <div className="small muted">{shown.length} of {list.length} series{filtered && <> · <button className="link" onClick={() => { setWords(""); setFGroup(""); setFName(""); setFRegion(""); }}>clear</button></>}</div>
-          </div>
+          </Grid>
           {groups.map((g) => {
             const here = shown.filter((x) => x.group === g);
             if (!here.length) return null;
@@ -162,9 +163,9 @@ function StoragePage() {
             </>
           )}
         </div>
-      </div>
+      </Grid>
       <Totals list={list} />
-    </div>
+    </Grid>
   );
 }
 

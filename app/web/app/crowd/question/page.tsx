@@ -5,12 +5,15 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CrowdRow from "@/components/CrowdRow";
+import DeadEnd from "@/components/DeadEnd";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import PredictDialog from "@/components/PredictDialog";
 import { toast } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
 import { callText, CATEGORY_TEXT, chanceHidden, chanceOption, crowdApi, type CrowdComment, type CrowdDetail, METACULUS_HIDDEN, pct, pred } from "@/lib/predictions";
+import { useTabName } from "@/lib/tabname";
 
 // One crowd question: its chance over time (the site's own history and the app's saves), your
 // Metaculus forecasts, events in its countries, comments, the same question on other sites,
@@ -20,6 +23,7 @@ function QuestionView() {
   const key = useSearchParams().get("key") ?? "";
   const [q, setQ] = useState<CrowdDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(q?.title);
   const [adding, setAdding] = useState(false);
   const [sort, setSort] = useState<"new" | "votes">("votes");
   const load = useCallback(() => crowdApi.question(key).then((x) => { setQ(x); setError(null); }).catch((e) => setError(String(e.message || e))), [key]);
@@ -33,13 +37,13 @@ function QuestionView() {
     const kids = (id: string) => list.filter((c) => c.parent_id === id);
     return { top, kids };
   }, [q, sort]);
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="crowd question" id={key} error={error} list={{ href: "/crowd", label: "All crowd questions" }} />;
   if (!q) return <p className="muted">Loading…</p>;
   const follow = (body: { follow?: boolean; hide?: boolean }) => crowdApi.follow(q.question_key, body).then(load);
   const watch = () => pred.addWatch({ kind: "crowd", question_key: q.question_key }).then(() => toast("Added to your watchlist")).catch((e) => toast(String(e.message || e)));
   const binary = q.kind === "binary";
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1 style={{ fontSize: "1.4rem" }}>{q.title}</h1></div>
       <div className="chips-row small">
         <span className="big-number" title={chanceHidden(q) ? METACULUS_HIDDEN : undefined}>{chanceHidden(q) ? "hidden" : binary ? pct(q.chance) : q.kind === "numeric" ? (q.chance == null ? "–" : Number(q.chance.toPrecision(4))) : ""}</span>
@@ -105,7 +109,7 @@ function QuestionView() {
         initial={{ question: q.title, kind: binary ? "binary" : "number", who_kind: "crowd", who: q.site_name, chance: binary ? q.chance ?? undefined : undefined,
           value: !binary ? q.chance : undefined, due: (q.closes ?? "").slice(0, 10) || undefined, crowd_key: q.question_key, link: q.url,
           category: q.category, entity: q.countries[0] ?? null, indicator: q.indicator_id }} />}
-    </div>
+    </Grid>
   );
 }
 

@@ -8,6 +8,7 @@ import CrowdRow from "@/components/CrowdRow";
 import CrowdTopics from "@/components/CrowdTopics";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
+import Grid, { Guarded } from "@/components/Grid";
 import PunditsTab from "@/components/PunditsTab";
 import WorldMap from "@/components/WorldMapLazy";
 import { logHistory } from "@/lib/history";
@@ -43,7 +44,7 @@ function CrowdView() {
   const go = (t: Tab) => { setTab(t); router.replace(`/crowd?tab=${t}`, { scroll: false }); };
   useEffect(() => { logHistory({ kind: "page", title: "Crowd forecasts", url: "/crowd", detail: "page" }); }, []);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <ForecastHub />
       <div className="title-row"><h1>Crowd forecasts</h1>
         <AskButton title={`Crowd forecasts: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
@@ -61,7 +62,7 @@ function CrowdView() {
       {tab === "events" && <EventsTab />}
       {tab === "pundits" && <PunditsTab country={filter.country} />}
       {tab === "conflict" && <ConflictTab />}
-    </div>
+    </Grid>
   );
 }
 
@@ -150,8 +151,8 @@ function EventsTab() {
           <td>{r.median_lead == null ? "–" : `${r.median_lead} days`}</td></tr>)}</tbody></table></div>
   );
   return (
-    <>
-      <div className="grid two"><Sum title="By site" rows={e.by_site} /><Sum title="By category" rows={e.by_category} /></div>
+    <Guarded>
+      <Grid className="two"><Sum title="By site" rows={e.by_site} /><Sum title="By category" rows={e.by_category} /></Grid>
       <div className="card" style={{ overflowX: "auto" }}>
         <table className="summary-table">
           <thead><tr><th>Question</th><th>Resolved</th><th>Chance {e.score_days} days before</th><th>First leaned right</th><th /></tr></thead>
@@ -165,7 +166,7 @@ function EventsTab() {
         <p className="caption">A surprise is a yes the crowd gave under 20%, or a no it gave over 80%, {e.score_days} days before closing. Lead is how long before closing
           the chance first crossed 50% the right way (for questions that resolved yes).</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -178,7 +179,7 @@ function ConflictTab() {
     (Settings &gt; Predictions, ViEWS conflict forecasts).</p></div>;
   const values = rows.map((r) => ({ entity_id: r.entity_id, value: Math.log10(1 + r.deaths), status: "F" }));
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="card-head"><h3>Predicted deaths in state-based conflict, next 12 months</h3></div>
         <div className="map-box"><WorldMap values={values} unit="log10 deaths" decimals={1} diverging={false} onPick={(iso) => setPick(iso)} /></div>
@@ -192,7 +193,7 @@ function ConflictTab() {
         <p className="caption">ViEWS forecasts are a model, not a crowd: they come from past fighting, politics and economics, and are best at saying where fighting
           continues rather than where it starts.</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 

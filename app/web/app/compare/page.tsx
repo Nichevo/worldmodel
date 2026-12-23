@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
+import Grid from "@/components/Grid";
 import SmallMultiples from "@/components/SmallMultiples";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import Search from "@/components/Search";
@@ -76,18 +77,18 @@ function Compare() {
     </div>
   );
   if (tab === "periods") return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Compare</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>One country or group in two spans of years, or before and after one of its events.</p>
       </div>
       {tabs}
       <TwoPeriods {...pp} set={setPeriods} />
-    </div>
+    </Grid>
   );
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Compare</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>Pick up to {MAX} countries, regions or blocs and one indicator.</p>
@@ -143,7 +144,7 @@ function Compare() {
           </table>
         </div>
       )}
-    </div>
+    </Grid>
   );
 }
 

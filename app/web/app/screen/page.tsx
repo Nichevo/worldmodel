@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { CardGuard } from "@/components/Grid";
 import SinceLastLooked from "@/components/whatsnew/SinceLastLooked";
 import { CardView } from "@/components/whatsnew/BoardCards";
 import { api, type Indicator } from "@/lib/api";
@@ -67,8 +68,8 @@ export default function ScreenPage() {
         <Link href="/briefing" className="small">Leave (Esc)</Link>
       </div>
       <div className="screen-panel">
-        {p.key === "since" && <SinceLastLooked ready days={1} />}
-        {board && <div className="boards-grid">{board.cards.map((c) => <div key={c.id} className={`board-card size-${c.size}`}><CardView card={c} inds={inds} names={names} /></div>)}</div>}
+        {p.key === "since" && <CardGuard><SinceLastLooked ready days={1} /></CardGuard>}
+        {board && <div className="boards-grid">{board.cards.map((c) => <div key={c.id} className={`board-card size-${c.size}`}><CardGuard><CardView card={c} inds={inds} names={names} /></CardGuard></div>)}</div>}
         {p.key === "records" && <ul className="since-list">{records.map((r) => (
           <li key={`${r.indicator_id}:${r.entity_id}`}><b>{r.kind_name}</b>: {r.indicator_name}, {r.name}: <b>{fig(r.value, r.unit, r.decimals)}</b> <span className="muted">({r.period})</span></li>))}</ul>}
         {p.key === "map" && <iframe title="Map of fighting and unrest" src="/?at=60,20,1.6&show=conflict_events" />}

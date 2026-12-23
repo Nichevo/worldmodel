@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import { GoodsLink } from "@/components/GoodsByPort";
+import Grid from "@/components/Grid";
 import { useKeys } from "@/components/PageLook";
 import { openAsk } from "@/lib/ai";
 import { api, type PressureCountry, type PressureDetail, type PressureImpact, type PressurePatterns, type PressurePlace } from "@/lib/api";
@@ -155,7 +156,7 @@ export function PressureView({ initial }: { initial?: string }) {
         <label className="small"><input type="checkbox" checked={showEvents} onChange={(e) => setShowEvents(e.target.checked)} /> Events on chart</label>
         <label className="small"><input type="checkbox" checked={showCauses} onChange={(e) => setShowCauses(e.target.checked)} /> Strike and weather weeks</label></div>
       {!d ? <p className="muted">Loading…</p> : (
-        <div className="grid two">
+        <Grid className="two">
           <div className="card" style={{ gridColumn: "1 / -1" }}>
             <div className="card-head"><span className="small ink-2">{d.name}: {d.kind === "port" ? "ship calls" : "ships through"} each week against normal</span>
               <CardAsk onAsk={() => ask(`${d.name} against normal`, "Week, ships, normal",
@@ -217,7 +218,7 @@ export function PressureView({ initial }: { initial?: string }) {
                 (IMF PortWatch spillovers).{d.knock_on?.length ? " During event: those ports' ships against normal over the picked event and two weeks after; a rise can mean ships went there instead." : ""}</p>
             </div>
           ) : null}
-        </div>
+        </Grid>
       )}
     </>
   );
@@ -295,7 +296,7 @@ export function Patterns() {
   if (!p.curves.length) return <div className="card"><h3>Patterns</h3><p className="small muted">Not enough clear hits stored yet to show patterns. They come with a refresh.</p></div>;
   const ranked = p.resilience.filter((r) => r.events >= 2 && r.kind === "port");
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">What usually happens to ships after each kind of event</span>
           <CardAsk onAsk={() => ask("Typical hits by kind of event", "Kind, events, median worst week, median days back",
@@ -325,7 +326,7 @@ export function Patterns() {
               <td className="num">{r.recover_median == null ? "not yet" : `${Math.round(r.recover_median)} d`}</td></tr>))}</tbody></table>
         <p className="caption">Ports with two or more clear hits since 2019. Size matters: bigger ports often have more ways to catch up.</p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

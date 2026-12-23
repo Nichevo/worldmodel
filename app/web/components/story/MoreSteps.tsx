@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import RegionMap from "@/components/RegionMap";
 import { Frame, notLoaded, type Props } from "@/components/story/Frame";
 import { api, type MapRange, type Regions, type TrackRecord } from "@/lib/api";
@@ -262,11 +263,11 @@ export function WarStep(p: Props & { step: Extract<Step, { kind: "war" }> }) {
   if (none) return <Frame {...p} sentence={null} data="" missing={notLoaded(["the war trackers (Settings > Fighting, wars…: War trackers on)"])} />;
   return (
     <Frame {...p} sentence={w ? st.say({ w }) : null} data={w ? ["Day,Land held (km²)", ...w.areas.filter((_, i) => i % 30 === 0).map(([d, v]) => `${d},${Math.round(v)}`)].join("\n") : ""}>
-      {w && <div className="grid two">
+      {w && <Grid className="two">
         {w.areas.length > 0 && <div><EChart option={area} height={300} label={`${p.title}: land held`} /><p className="caption">Land held, from DeepStateMap&apos;s daily front line.</p></div>}
         {w.series.length > 0 && <div><EChart option={losses} height={300} label={`${p.title}: tanks lost`} />
           <p className="caption">Tanks lost, running total. Solid: seen in photos or video (Oryx). Dashed: claimed by the other side.</p></div>}
-      </div>}
+      </Grid>}
     </Frame>
   );
 }

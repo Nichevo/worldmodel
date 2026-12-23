@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import { SettingRow } from "@/components/SettingsLayout";
 import type { Settings } from "@/lib/api";
 import { gb, type Growth, projectAction, projectGrowth, projectList, projectNext, type KindInfo } from "@/lib/projects";
@@ -31,7 +32,7 @@ export default function ProjectsBoard({ s, save }: { s: Settings; save: (p: Part
   const top = Math.max(1, ...(growth?.months ?? []).map((m) => m.total));
   const months = (growth?.months ?? []).slice(-24);
   return (
-    <>
+    <Guarded>
       <p className="small ink-2" style={{ marginTop: 0 }}>Big projects being built are taken a few at a time from the project lists and checked from satellite pictures
         (<Link href="/spotting?tab=projects">Satellite &gt; Things I watch &gt; Projects being built</Link>). The list grows slowly: 10 on the first day, then 80 more spread over the next five weeks (a few a day),
         then the number a month below, also a little each day. The hand-typed big chip, battery and car plants come in straight away. Nothing is ever deleted.</p>
@@ -100,6 +101,6 @@ export default function ProjectsBoard({ s, save }: { s: Settings; save: (p: Part
             <td>{kinds[p.kind]?.one ?? p.kind}</td><td>{p.country ?? ""}</td><td>{p.by === "you" ? "by you" : ""}</td>
             <td><button className="link" title="Taken off the list and never added again; its pictures stay in its folder" onClick={() => projectAction(p.id, "remove").then(load).catch(() => undefined)}>Remove</button></td></tr>))}</tbody></table>
       </details>}
-    </>
+    </Guarded>
   );
 }

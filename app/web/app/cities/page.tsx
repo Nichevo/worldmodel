@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import Grid from "@/components/Grid";
 import LargestCities from "@/components/LargestCities";
 import CityStress from "@/components/cities/CityStress";
 import WorldMap from "@/components/WorldMapLazy";
@@ -63,7 +64,7 @@ function Cities() {
       .map((v) => (v === null || v === undefined ? "" : typeof v === "string" ? `"${v}"` : +(+v).toPrecision(6))).join(","))].join("\n");
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1 style={{ marginBottom: 4 }}>{title}</h1>
         <AskButton title={title} entity={country || undefined} parts={() => [{ key: "data", kind: "data", label: `${title} (table)`, text: csv() }]} />
@@ -148,6 +149,6 @@ function Cities() {
         </div>
       )}
       </>}
-    </div>
+    </Grid>
   );
 }

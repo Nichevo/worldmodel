@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import LidarCard from "@/components/LidarCard";
 import {
@@ -65,7 +66,7 @@ export default function LidarTab({ start }: { start?: { lon: number; lat: number
     .filter((r) => r.surveys.length);
 
   return (
-    <>
+    <Guarded>
       {err && <p className="small warn-text">{err}</p>}
       {status && !status.on && <p className="warn-text small">Laser surveys are switched off in <Link href="/settings#lidar_on">Settings &gt; Satellite</Link>.</p>}
       {status && status.on && (
@@ -135,6 +136,6 @@ export default function LidarTab({ start }: { start?: { lon: number; lat: number
           </details>))}
       </div>
       <p className="caption">{LIDAR_ATTRIBUTION}. Each survey is two 1 m height grids: the bare ground and the top of everything (trees, roofs). Read from LINZ&apos;s public store on AWS, no key. Map layers Ā (tree height), ā (shaded ground), Ă (trees cut and grown), ă (ground that moved) and Ą (what is available) show the same on the main map.</p>
-    </>
+    </Guarded>
   );
 }

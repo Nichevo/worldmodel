@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import Grid from "@/components/Grid";
 import PlaneEmergencies from "@/components/PlaneEmergencies";
 import { Counts, Planes, ShipCard, Ships, Sweeps } from "@/components/LiveTables";
 import PortHistory from "@/components/PortHistory";
@@ -27,7 +28,7 @@ function LivePage() {
     router.replace(`/live?${q.toString()}`, { scroll: false });
   };
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Ships and planes</h1></div>
       <div className="tabs" role="tablist">
         <button aria-pressed={tab === "ships"} onClick={() => router.replace("/live?tab=ships", { scroll: false })}>Ships</button>
@@ -47,7 +48,7 @@ function LivePage() {
       {tab === "services" && <><ServicesTab initial={sp.get("service") ?? ""} openShip={(id) => setParams({ id })} />{open && <ShipCard id={open} onClose={() => setParams({ id: null })} />}</>}
       {tab === "plane-counts" && <Counts what="planes" drill={drill} />}
       {tab === "emergencies" && <PlaneEmergencies />}
-    </div>
+    </Grid>
   );
 }
 

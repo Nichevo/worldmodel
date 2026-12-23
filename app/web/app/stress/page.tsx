@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import Flag from "@/components/Flag";
+import { Cards } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 import WeightsCheck from "@/components/WeightsCheck";
 import { Breakdown, GroupBar, GroupKey, HowMade, MonthBreakdown, ScoreStrip } from "@/components/stress/StressParts";
@@ -111,7 +112,7 @@ function StressPage() {
   const mapBy = st.stress_map_by || "score";
 
   return (
-    <div>
+    <Cards>
       <div className="title-row"><h1>Stress now</h1>
         {d && <AskButton title="Stress now" parts={async () => [
           { key: "description", kind: "description", label: "What this page shows", text: `A 0-10 score per country from ${d.parts.length} parts in ${d.groups.length} groups (${d.groups.map((g) => g.name.toLowerCase()).join(", ")}); points = part score × weight ÷ ${d.total_weight}.` },
@@ -212,7 +213,7 @@ function StressPage() {
             parts: Object.fromEntries(d.parts.map((p) => [p.id, r.parts[p.id]?.score ?? null])) }))} />
       </>}
       {d && view === "past" && <PastView d={d} groups={groups} />}
-    </div>
+    </Cards>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMapLazy";
 import { api, type CityRow } from "@/lib/api";
@@ -25,7 +26,7 @@ export default function CitiesCard({ entity, name }: { entity: string; name: str
         <h3>Major cities <Help note="cities" /></h3>
         <Link className="small" href={`/cities?country=${entity}`}>All {rows.length >= 40 ? "" : `${rows.length} `}cities of {name}</Link>
       </div>
-      <div className="grid two" style={{ alignItems: "start" }}>
+      <Grid className="two" style={{ alignItems: "start" }}>
         <table className="summary-table city-table">
           <thead><tr><th>City</th><th className="num">People</th><th className="num">Change to 2035</th>{hasCost && <th className="num">Cost index</th>}</tr></thead>
           <tbody>
@@ -46,7 +47,7 @@ export default function CitiesCard({ entity, name }: { entity: string; name: str
         <div className="city-map small">
           <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} points={points} fitPoints />
         </div>
-      </div>
+      </Grid>
       <p className="caption">
         People: the UN&apos;s figure for the city and its suburbs where there is one (* otherwise GeoNames&apos; figure for the city itself).
         Change to 2035: UN projection.{hasCost ? " Cost index: WhereNext cost of living (higher is dearer)." : ""}

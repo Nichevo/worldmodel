@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import { analysis, type Hundred } from "@/lib/analysis";
 import { compact } from "@/lib/format";
 
@@ -30,7 +31,7 @@ export default function HundredPeople() {
     analysis.hundred(entity).then(setGot).catch((e) => setError(String(e.message || e)));
   }, [entity]);
   return (
-    <div className="grid">
+    <Grid>
       <div className="controls"><CountryChoice label="Show" value={entity} onChange={setEntity} /></div>
       {error && <p className="error">{error}</p>}
       {!got && !error && <p className="muted">Loading…</p>}
@@ -56,6 +57,6 @@ export default function HundredPeople() {
         ))}
         <p className="caption">Shares rounded so each row adds to 100 (largest remainders). From the latest year each figure has; the year is beside each row.</p>
       </>}
-    </div>
+    </Grid>
   );
 }

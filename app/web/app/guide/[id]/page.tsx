@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import DeadEnd from "@/components/DeadEnd";
+import Grid, { Guarded } from "@/components/Grid";
 import { api, type GuideExplain, type GuideFile, type GuideSource, type GuideTable } from "@/lib/api";
 import { HOW_CLASS, ago, bytes, seconds } from "@/lib/guide";
+import { useTabName } from "@/lib/tabname";
 
 type Tab = "about" | "how" | "sends" | "keep" | "history";
 const TABS: [Tab, string][] = [["about", "About and API"], ["how", "How it works"], ["sends", "What it sends"], ["keep", "What we keep"], ["history", "Refresh history"]];
@@ -15,6 +18,7 @@ export default function GuideSourcePage() {
   const { id } = useParams<{ id: string }>();
   const [g, setG] = useState<GuideSource | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(g?.source.name);
   const [tab, setTab] = useState<Tab>("about");
   useEffect(() => {
     const h = window.location.hash.slice(1) as Tab;
@@ -23,7 +27,7 @@ export default function GuideSourcePage() {
   }, [id]);
   const pick = (t: Tab) => { setTab(t); window.history.replaceState(null, "", `#${t}`); };
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="data source" id={id} error={error} list={{ href: "/guide", label: "All data sources" }} />;
   if (!g) return <p className="muted">Loading…</p>;
   const s = g.source;
   // A live feed keeps nothing, so it has only About and How it works; a tab with nothing to show is left out.
@@ -31,7 +35,7 @@ export default function GuideSourcePage() {
     && (g.how !== "live" || t === "about" || t === "how"));
   const now: Tab = shown.some(([t]) => t === tab) ? tab : "about";
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <p className="small muted" style={{ margin: 0 }}><Link href="/guide">Source guide</Link> ›</p>
         <h1 style={{ marginBottom: 2 }}>{s.name}</h1>
@@ -48,7 +52,7 @@ export default function GuideSourcePage() {
       {now === "sends" && <Sends g={g} />}
       {now === "keep" && <Keep g={g} />}
       {now === "history" && <History g={g} />}
-    </div>
+    </Grid>
   );
 }
 
@@ -63,7 +67,7 @@ function About({ g }: { g: GuideSource }) {
     ...(g.how === "live" ? [] : [["Rows kept", g.rows.toLocaleString("en")] as [string, string]]),
   ];
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="facts-row" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
           {facts.map(([k, v]) => <div key={k}><div className="small muted">{k}</div><b>{v}</b></div>)}
@@ -103,7 +107,7 @@ function About({ g }: { g: GuideSource }) {
             {s.attribution && <div className="small muted">Credit: {s.attribution}</div>}</dd>
         </dl>
       </div>
-    </>
+    </Guarded>
   );
 }
 

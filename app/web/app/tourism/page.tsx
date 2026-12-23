@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import Aged from "@/components/Aged";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import IndicatorSet from "@/components/IndicatorSet";
 import TourismCard from "@/components/TourismCard";
 import WorldMap from "@/components/WorldMapLazy";
@@ -13,6 +14,7 @@ import { RecoveryCard, useKeys } from "@/components/PageLook";
 import { api, type TourismPage } from "@/lib/api";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { useTab } from "@/lib/tab";
 
 // Tourism: visitors and where they go, what they spend, how countries rank, World Heritage
 // sites, New Zealand in full, and one country.
@@ -29,7 +31,7 @@ const INTRO: Record<Exclude<Tab, "country">, string> = {
 function TourismView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "visitors");
+  const [tab, setTab] = useTab(TABS.map(([t]) => t), "visitors");
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [p, setP] = useState<TourismPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ function TourismView() {
   const notLoaded = <p>Nothing stored for this yet. The World Bank&apos;s figures come with <code>.\refresh.bat</code>; UN Tourism, the WEF index and New Zealand&apos;s
     files are saved by hand (see <Link href="/data">Data status</Link>).</p>;
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Tourism</h1>
         <AskButton title={`Tourism: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: tab === "country" ? `Tourism in ${country}` : INTRO[tab] },
@@ -82,7 +84,7 @@ function TourismView() {
           <IndicatorSet ids={p.tabs[tab]} empty={notLoaded} />
         </>
       )}
-    </div>
+    </Grid>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   aqiColour, aqiWords, compass, hourDate, MODEL_COLOURS, placeAir, placeForecast, placeModels, placeSkill, r0, r1, SKILL_ENOUGH_DAYS, type SkillNear, windyLink,
   type AirNow, type ModelsAgree, type PlaceForecast, type RainSoon,
 } from "@/lib/weather";
+import { useBoxWidth } from "@/lib/boxwidth";
 
 // A place's weather now, the days ahead and an hourly chart (temperature line, rain bars), from
 // Open-Meteo or MET Norway (Settings > Climate > Weather). Used by the map's click-for-forecast
@@ -82,8 +83,9 @@ function HourChart({ f, hours }: { f: PlaceForecast; hours: number }) {
     });
     return out;
   }, [f, h, hours]);
+  const [box, W] = useBoxWidth<HTMLDivElement>(320);
   if (pts.length < 2) return null;
-  const W = 320, H = 92, top = 12, bottom = 16;
+  const H = W > 560 ? 130 : 92, top = 14, bottom = 18;
   const temps = pts.map((p) => p.temp).filter((v): v is number => v !== null);
   const lo = Math.floor(Math.min(...temps)) - 1, hi = Math.ceil(Math.max(...temps)) + 1;
   const maxRain = Math.max(2, ...pts.map((p) => p.rain ?? 0));
@@ -97,7 +99,7 @@ function HourChart({ f, hours }: { f: PlaceForecast; hours: number }) {
   const hiAt = temps.indexOf(Math.max(...temps));
   const loAt = temps.indexOf(Math.min(...temps));
   return (
-    <svg className="wx-chart" viewBox={`0 0 ${W} ${H}`} role="img"
+    <div ref={box}><svg className="wx-chart" viewBox={`0 0 ${W} ${H}`} role="img"
       aria-label={`Next ${pts.length} hours: ${Math.round(Math.min(...temps))} to ${Math.round(Math.max(...temps))} °C, up to ${r1(Math.max(...pts.map((p) => p.rain ?? 0)))} mm of rain an hour`}>
       {pts.map((p, i) => (p.rain ? (
         <rect key={i} x={x(i) - bw / 2} y={H - bottom - (p.rain / maxRain) * (H - top - bottom)} width={bw}
@@ -105,16 +107,16 @@ function HourChart({ f, hours }: { f: PlaceForecast; hours: number }) {
       ) : null))}
       {days.map((d) => <line key={d.i} x1={x(d.i)} x2={x(d.i)} y1={top - 4} y2={H - bottom} stroke="var(--border)" />)}
       {days.map((d) => (
-        <text key={`t${d.i}`} x={x(d.i) + 2} y={H - 4} fontSize="9" fill="var(--muted)">
+        <text key={`t${d.i}`} x={x(d.i) + 2} y={H - 4} fontSize="11" fill="var(--muted)">
           {pts[d.i].t.toLocaleDateString(undefined, { weekday: "short", ...(f.source === "open_meteo" ? { timeZone: f.timezone } : {}) })}
         </text>
       ))}
       <path d={line} fill="none" stroke="#e8590c" strokeWidth={1.8} />
       {[hiAt, loAt].filter((i) => i >= 0).map((k) => {
         const idx = pts.findIndex((p) => p.temp === temps[k]);
-        return <text key={`v${k}`} x={Math.min(W - 18, Math.max(2, x(idx) - 6))} y={y(temps[k]) - 3} fontSize="9" fill="var(--ink)">{Math.round(temps[k])}°</text>;
+        return <text key={`v${k}`} x={Math.min(W - 18, Math.max(2, x(idx) - 6))} y={y(temps[k]) - 3} fontSize="11" fill="var(--ink)">{Math.round(temps[k])}°</text>;
       })}
-    </svg>
+    </svg></div>
   );
 }
 

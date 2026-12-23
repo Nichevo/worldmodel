@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMapLazy";
 import type { Scale } from "@/components/WorldMap";
@@ -43,7 +44,7 @@ function LawsPage() {
   const grouped = [["laws", "Laws and rules"], ["crime", "Crime and prisons"]] as const;
   const yes = data?.rows.filter((r) => r.value >= 0.5).length ?? 0;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Laws and rules</h1> <Help note="laws" /></div>
       <div className="chips-row small">
         <label>Rule <select value={current ?? ""} onChange={(e) => go(e.target.value, year)}>
@@ -89,7 +90,7 @@ function LawsPage() {
           </div>
         </>
       )}
-    </div>
+    </Grid>
   );
 }
 

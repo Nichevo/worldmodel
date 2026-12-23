@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
+import Grid from "@/components/Grid";
 import MoonsView from "@/components/MoonsView";
 import OrbitView from "@/components/OrbitView";
 import PassesView from "@/components/PassesView";
@@ -13,6 +14,7 @@ import { useSettings } from "@/lib/settings";
 import {
   asteroidAt, dateOf, FACTS, jd, orbit, PLANETS, planetAt, planetElements, TYPE_INFO, type AsteroidRow, type Fact,
 } from "@/lib/space";
+import { useTab } from "@/lib/tab";
 
 // The solar system from above: planets on their orbits for any date from 1957 to 2050, the
 // asteroids by what they are made of, the paths of spacecraft that left Earth, and a fact
@@ -31,7 +33,13 @@ const MISSION_COLOURS = ["--series-1", "--series-2", "--series-3", "--series-4",
 const START = jd(new Date("1957-10-04")); // Sputnik
 const END = jd(new Date("2050-12-31"));
 
-export default function SpacePage() {
+type SkyTab = "above" | "moons" | "passes" | "orbit";
+
+export default function Page() {
+  return <Suspense fallback={<p className="muted">Loading…</p>}><SpacePage /></Suspense>;
+}
+
+function SpacePage() {
   const s = useSettings();
   const [st, setSt] = useState<SpaceStatus | null>(null);
   const [asteroids, setAsteroids] = useState<AsteroidRow[]>([]);
@@ -44,17 +52,13 @@ export default function SpacePage() {
   const [tilt, setTilt] = useState(0);
   const [show, setShow] = useState({ asteroids: true, neo: true, trojans: true, missions: true });
   const [fact, setFact] = useState<Fact | null>(FACTS.find((f) => f.id === "earth") ?? null);
-  const [tab, setTab] = useState<"above" | "moons" | "passes" | "orbit">("above");
+  const [tab, setTab] = useTab<SkyTab>(["above", "moons", "passes", "orbit"], "above", "view");
   const [jplMoons, setJplMoons] = useState<[string, string, number | null][] | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const spots = useRef<{ id: string; x: number; y: number }[]>([]);
 
   const status = () => get<SpaceStatus>("/space").then(setSt).catch(() => setSt(null));
-  useEffect(() => {
-    const v = new URLSearchParams(location.search).get("view");
-    if (v === "moons" || v === "passes" || v === "orbit") setTab(v);
-  }, []);
-  const pickTab = (t: "above" | "moons" | "passes" | "orbit") => {
+  const pickTab = (t: SkyTab) => {
     setTab(t);
     const u = new URL(location.href);
     if (t !== "above") u.searchParams.set("view", t); else u.searchParams.delete("view");
@@ -190,7 +194,7 @@ export default function SpacePage() {
   }, [missions]);
 
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Solar system</h1>
         <AskButton title="The solar system" parts={() => [
           { key: "date", kind: "description", label: "Date shown", text: date },
@@ -278,6 +282,6 @@ export default function SpacePage() {
         </div>
       </div>
       </>)}
-    </div>
+    </Grid>
   );
 }

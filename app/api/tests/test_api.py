@@ -38,6 +38,19 @@ def test_search_uses_synonyms(client):
     assert client.get("/api/v1/search", params={"q": "fertility"}).json()[0]["id"] == "tfr"
 
 
+def test_search_keeps_room_for_figures_and_reads_every_word(client):
+    find = lambda q: client.get("/api/v1/search", params={"q": q}).json()
+    land = find("land")  # in the name of ten countries and more
+    assert {h["kind"] for h in land[:10]} == {"entity", "indicator"} and land[0]["unit"] == "km"
+    assert [h["score"] for h in land] == sorted(h["score"] for h in land)
+    assert find("inflation")[0]["id"] == "inflation"
+    assert find("gdp person")[0]["id"].startswith("gdp_")  # GDP per person: the words need not touch
+    assert find("georgia")[0]["id"] == "GEO"
+    region = find("auckland")[0]
+    assert (region["id"], region["within"]) == ("NZ-AUK", "New Zealand")
+    assert find("100%") == [] and find("a_b") == [] and find("  ") == []  # % and _ are plain letters
+
+
 def test_map_and_pyramid(client):
     rows = client.get("/api/v1/map", params={"indicator": "pop_total", "year": 2023}).json()["rows"]
     assert len(rows) >= 200

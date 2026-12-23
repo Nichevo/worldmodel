@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import DeadEnd from "@/components/DeadEnd";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import SiteFetchStatus from "@/components/SiteFetchStatus";
 import { csvText, fileName, saveText } from "@/lib/download";
 import {
   fmt, layerApi, rate, showOnMapHref, type Grade, type LayerCoverage, type LayerDetail, type LayerGaps, type LayerInfo, type LayerItem,
   type LayerRow,
 } from "@/lib/layerDetails";
+import { useTabName } from "@/lib/tabname";
 import { KEY_COUNTRIES } from "@/lib/topics";
 
 // The Details page behind a map layer: how many each country (or bloc) has, per million people
@@ -32,6 +35,7 @@ function LayerPage() {
   const tab = (TABS.find(([t]) => t === params.get("tab"))?.[0] ?? "countries") as Tab;
   const country = params.get("country") ?? "";
   const [d, setD] = useState<LayerDetail | null>(null);
+  useTabName(d && cap(d.layer.many));
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -41,14 +45,14 @@ function LayerPage() {
   }, [id]);
   const go = (t: Tab, c = "") => router.replace(`/layers/${id}?tab=${t}${c ? `&country=${encodeURIComponent(c)}` : ""}`, { scroll: false });
   const mapHref = showOnMapHref(id);
-  if (err) return <div className="grid"><p><Link href="/layers">All map layers</Link></p><p className="error">{err}</p></div>;
+  if (err) return <DeadEnd what="map layer" id={id} error={err} list={{ href: "/layers", label: "All map layers" }} />;
   if (!d) return <p className="muted">Counting…</p>;
   const L = d.layer;
   const title = cap(L.many);
   const t = d.totals;
   const hasSizes = d.sizes.length > 0 || d.categories.length > 0 || !!d.by_list?.length;
   return (
-    <div className="grid">
+    <Grid>
       <p className="small"><Link href="/layers">All map layers</Link></p>
       <div className="title-row">
         <h1>{title}</h1>
@@ -104,7 +108,7 @@ function LayerPage() {
         <p className="caption">These counts are also figures you can show on the main page, colour the map with, compare and rank: look for
           &quot;{title} on the map&quot; in an indicator drop-down. They count only what the map layer lists.</p>
       )}
-    </div>
+    </Grid>
   );
 }
 
@@ -240,7 +244,7 @@ function Coverage({ id, many, onPick }: { id: string; many: string; onPick: (k: 
   const rows = c.countries.filter((r) => !grade || r.grade === grade);
   const pct = (v: number | null) => v === null ? "–" : `${Math.round(v * 100)}%`;
   return (
-    <div className="grid">
+    <Grid>
       <div className="tiles">
         {(["thin", "part", "good", "unknown"] as Grade[]).map((k) => (
           <button key={k} className="tile card" style={{ textAlign: "left", cursor: "pointer", outline: grade === k ? "2px solid var(--accent)" : undefined }}
@@ -295,7 +299,7 @@ function Coverage({ id, many, onPick }: { id: string; many: string; onPick: (k: 
             </table>
           </div>
         </>)}
-    </div>
+    </Grid>
   );
 }
 
@@ -395,7 +399,7 @@ function Sizes({ d }: { d: LayerDetail }) {
   const L = d.layer;
   const max = Math.max(1, ...d.sizes.map((s) => s.count), ...d.categories.map((c) => c.count));
   return (
-    <div className="grid two">
+    <Grid className="two">
       {d.sizes.length > 0 && <div className="card">
         <h3>By {L.size!.label.toLowerCase()} ({L.size!.unit})</h3>
         <table className="small"><tbody>{d.sizes.map((s) => (
@@ -428,7 +432,7 @@ function Sizes({ d }: { d: LayerDetail }) {
               {L.size?.total === "sum" && <td style={{ textAlign: "right" }}>{fmt(c.size_total, L.size.decimals)}</td>}</tr>
           ))}</tbody></table>
       </div>}
-    </div>
+    </Grid>
   );
 }
 

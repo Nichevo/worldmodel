@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import KeysCard from "@/components/KeysCard";
 import ManualFilesCard from "@/components/ManualFiles";
 import ScrapersCard from "@/components/ScrapersCard";
@@ -10,6 +11,7 @@ import SureTab from "@/components/SureTab";
 import QualityTab from "@/components/QualityTab";
 import { RefreshHistoryCard, StorageCard } from "@/components/RefreshHistory";
 import { api, type AddressCheck, type Dataset, type Meta, type Source } from "@/lib/api";
+import { useTab } from "@/lib/tab";
 import Link from "next/link";
 import { InboxCard, JobPanel, SourceHealthCard, useJob } from "@/components/Upkeep";
 import { ProblemReportButton } from "@/components/ProblemReport";
@@ -49,19 +51,21 @@ function span(a: number | null, b: number | null) {
   return a === null || b === null ? "–" : `${a}–${b}`;
 }
 
-export default function DataPage() {
+type DataTab = "status" | "quality" | "disagree";
+
+export default function Page() {
+  return <Suspense fallback={<p className="muted">Loading…</p>}><DataPage /></Suspense>;
+}
+
+function DataPage() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
   const [checks, setChecks] = useState<Check[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<"status" | "quality" | "disagree">("status");
+  const [tab, setTab] = useTab<DataTab>(["status", "quality", "disagree"], "status");
   const { job, start } = useJob();
-  useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "quality" || t === "disagree") setTab(t);
-  }, []);
-  const switchTab = (t: "status" | "quality" | "disagree") => {
+  const switchTab = (t: DataTab) => {
     setTab(t);
     window.history.replaceState(null, "", t === "status" ? "/data" : `/data?tab=${t}`);
   };
@@ -78,7 +82,7 @@ export default function DataPage() {
   const notable = checks.filter((c) => c.kind !== "manual" && c.status !== "pass");
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Data status</h1>
         {meta && (
@@ -239,7 +243,7 @@ export default function DataPage() {
         </table></div>
       </div>
       </>}
-    </div>
+    </Grid>
   );
 }
 

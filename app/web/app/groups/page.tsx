@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import { ShareBars, ROLE_LABEL } from "@/components/groups/GroupCard";
 import { geo, type GroupRow } from "@/lib/geopol";
 
@@ -26,7 +27,7 @@ function GroupsPage() {
   if (!d) return <p className="muted">Loading…</p>;
   const kinds = Object.entries(d.kinds).filter(([k]) => d.groups.some((g) => g.kind === k));
   return (
-    <div className="grid">
+    <Grid>
       <h1 style={{ margin: 0 }}>Alliances, unions and blocs</h1>
       <p className="muted small">What each group is, who is in it today, who watches, partners, waits to join, is suspended or leaving,
         and how much of the world's people and economy its members hold. Open one for whether an attack on one binds the others,
@@ -61,7 +62,7 @@ function GroupsPage() {
         <p className="caption">Memberships typed in from each group's own pages{d.checked_until ? `, checked up to ${d.checked_until}` : ""}.
           Shares add up the members' population and GDP (current US$) in the latest year with figures.</p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

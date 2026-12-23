@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import CityLandCard from "@/components/CityLandCard";
+import DeadEnd from "@/components/DeadEnd";
 import ForecastCard from "@/components/ForecastCard";
 import CityStressCard from "@/components/cities/CityStressCard";
 import CityDistanceCard from "@/components/cities/CityDistanceCard";
+import Grid from "@/components/Grid";
 import PlacesCard from "@/components/PlacesCard";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,6 +21,7 @@ import { cssVar, seriesColor } from "@/lib/colors";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
+import { useTabName } from "@/lib/tabname";
 
 // One city: Wikipedia's introduction and photo, population since 1950 with the UN
 // projection to 2035, cost of living and quality figures, Numbeo's everyday prices on
@@ -28,6 +31,7 @@ export default function CityPage() {
   const [d, setD] = useState<CityDetail | null>(null);
   const [wiki, setWiki] = useState<Wikipedia | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(d && `${d.city.name}, ${d.city.country ?? d.city.country_id}`);
   const weatherOn = useSettings().weather_maps !== false;
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export default function CityPage() {
   const facts = d?.series.filter((s) => s.indicator_id !== "city_population" && !s.indicator_id.startsWith("ghsl_")) ?? [];
   const points = useMemo(() => (d ? cityPoints([d.city, ...d.others], d.city.city_id) : []), [d]);
 
-  if (error) return <p className="error">{error.replace(/^404: /, "")}</p>;
+  if (error) return <DeadEnd what="city" id={id} error={error} list={{ href: "/cities", label: "All cities" }} />;
   if (!d) return <p className="muted">Loading…</p>;
   const c = d.city;
   const best = cityPopulation(c);
@@ -53,7 +57,7 @@ export default function CityPage() {
   const title = `${c.name}, ${c.country ?? c.country_id}`;
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <p className="small muted" style={{ margin: 0 }}>
           <Link href="/cities">Cities</Link> · <Link href={`/cities?country=${c.country_id}`}>{c.country ?? c.country_id}</Link>
@@ -102,7 +106,7 @@ export default function CityPage() {
         </div>
       </div>
 
-      <div className="grid two">
+      <Grid className="two">
         {pop && pop.points.length > 1 && <PopulationChart s={pop} name={c.name} />}
         {facts.length > 0 && (
           <section className="card">
@@ -121,7 +125,7 @@ export default function CityPage() {
             <p className="caption">Hover a row for what it measures. Numbeo indices: New York = 100.</p>
           </section>
         )}
-      </div>
+      </Grid>
 
       {weatherOn && (
         <section className="card" id="forecast">
@@ -157,7 +161,7 @@ export default function CityPage() {
           <p className="caption"><Link href={`/cities?country=${c.country_id}`}>Every city in {c.country ?? c.country_id}</Link> · <Link href={`/entity/${c.country_id}`}>Country page</Link></p>
         </section>
       )}
-    </div>
+    </Grid>
   );
 }
 

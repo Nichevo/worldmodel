@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { type LightsEvent, type LightsPlace, nightLights } from "@/lib/watches";
+import { Guarded } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
@@ -19,7 +20,7 @@ export default function NightLightsTab() {
   if (err) return <p className="small error">{err}</p>;
   if (!d) return <p className="small muted">Reading what was kept…</p>;
   return (
-    <>
+    <Guarded>
       {!d.has_key && (
         <div className="card"><p className="small">Night lights need a free NASA Earthdata token (EARTHDATA_TOKEN). <Link href="/data#keys">Keys you can add</Link></p></div>)}
       {!d.on && <div className="card"><p className="small">Night lights are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p></div>}
@@ -50,6 +51,6 @@ export default function NightLightsTab() {
             })}</tbody></table>) : <p className="small muted">No disaster read yet: red and orange GDACS events of the last two weeks are read night by night once a token is added.</p>}
         <p className="caption">Clear nights only (NASA&apos;s quality flag). A drop is power out or people gone; a slow climb back shows recovery. {d.attribution}</p>
       </div>
-    </>
+    </Guarded>
   );
 }

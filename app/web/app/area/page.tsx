@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { CardGuard, Cards } from "@/components/Grid";
 import AreaMap from "@/components/query/AreaMap";
 import InsideCard from "@/components/maps/InsideCard";
 import { WatchPlaceDialog } from "@/components/whatsnew/Dialogs";
@@ -40,10 +41,10 @@ function AreaView() {
   };
   const km = area?.kind === "circle" ? area.km : 300;
   return (
-    <div>
+    <Cards>
       <div className="title-row"><h1>Draw an area</h1><span className="muted small">and see what is inside it</span></div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(280px, 1fr)", gap: 12 }}>
-        <AreaMap area={area} onArea={set} rows={[]} height={560} />
+        <CardGuard><AreaMap area={area} onArea={set} rows={[]} height={560} /></CardGuard>
         <div>
           {!area && <div className="card"><p>Pick <b>Circle</b>, <b>Box</b> or <b>Free shape</b> above the map and draw. The people, places, crops and animals inside show here.</p></div>}
           <InsideCard area={area} actions={area && <>
@@ -54,6 +55,6 @@ function AreaView() {
       </div>
       {watch && area && <WatchPlaceDialog lat={mid(area)[1]} lon={mid(area)[0]} onClose={() => setWatch(false)} />}
       <p className="caption">A watch is a circle round the middle of the area ({Math.round(km)} km for a circle; set it in the watch box). The Query page can list rows inside the same area.</p>
-    </div>
+    </Cards>
   );
 }

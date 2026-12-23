@@ -6,6 +6,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Settings } from "@/lib/api";
+import { CardGuard } from "@/components/Grid";
 import SettingsPresets from "@/components/SettingsPresets";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
 
@@ -68,7 +69,7 @@ export function Sec({ id, title, children }: { id: string; title: string; childr
         </button>
         <CopyLink id={id} label="Link to this section" />
       </h2>
-      <div className="set-body" hidden={!open}>{children}</div>
+      <div className="set-body" hidden={!open}><CardGuard>{children}</CardGuard></div>
     </section>
   );
 }

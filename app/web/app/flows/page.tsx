@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
+import { CardGuard, Cards } from "@/components/Grid";
 import FlowMap from "@/components/maps/FlowMap";
 import { big, mapx, type FlowKind, type Flows } from "@/lib/mapextra";
 
@@ -36,7 +37,7 @@ function FlowsView() {
   }, [kind, entity, direction, top, yearP]);
   const k = kinds.find((x) => x.id === kind);
   return (
-    <div>
+    <Cards>
       <div className="title-row">
         <h1>Flows</h1>
         <span className="muted small">who sends people, goods and arms where</span>
@@ -55,7 +56,7 @@ function FlowsView() {
       </div>
       {err && <p className="error">{err}</p>}
       <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "minmax(0, 2.2fr) minmax(260px, 1fr)", gap: 12 }}>
-        <FlowMap data={d} onPick={(id) => set({ e: id, year: null })} />
+        <CardGuard><FlowMap data={d} onPick={(id) => set({ e: id, year: null })} /></CardGuard>
         <div className="card" style={{ marginTop: 0 }}>
           {!d ? <p className="muted">Loading…</p> : <>
             <h3 style={{ marginTop: 0 }}>{k ? k[direction] : d.title}: {d.name}</h3>
@@ -73,6 +74,6 @@ function FlowsView() {
         </div>
       </div>
       <p className="caption">Arcs are drawn between capitals (or the middle of a country), wider for bigger flows. Migrants are people living in a country by where they were born (UN, every five years); refugees by the country they fled (UNHCR); arms are SIPRI&apos;s trend-indicator values delivered over five years (what the weapons can do, not their price); sanctions count people and firms listed. Goods trade between every pair of countries is not in the app yet; New Zealand&apos;s trade by partner is.</p>
-    </div>
+    </Cards>
   );
 }

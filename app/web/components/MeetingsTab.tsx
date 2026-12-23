@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Grid, { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
@@ -69,7 +70,7 @@ export default function MeetingsTab({ start }: { start?: { lon: number; lat: num
   }, [waiting]);
 
   return (
-    <>
+    <Guarded>
       {info && !info.has_key && (
         <div className="card"><p className="small">Ships meeting at sea and fishing by sea zone need the free Global Fishing Watch key (GFW_API_TOKEN).
           <Link href="/data#keys"> Keys you can add</Link></p></div>)}
@@ -105,7 +106,7 @@ export default function MeetingsTab({ start }: { start?: { lon: number; lat: num
           {s.watch_meetings === false ? " The twice-a-day read is switched off (Settings > Satellite), so finds do not reach What changed?." : ""}</p>}
       </div>
       <FishingCard />
-    </>
+    </Guarded>
   );
 }
 
@@ -131,7 +132,7 @@ function FishingCard() {
       {!d && <p className="small muted">Asking Global Fishing Watch…</p>}
       {d?.error && <p className="small warn-text">{d.error}</p>}
       {d && !d.error && d.flags && (
-        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
+        <Grid style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
           <div>
             <p className="small"><b>{(d.total_hours ?? 0).toLocaleString()}</b> hours of apparent fishing in the last 12 months
               {d.own_share != null && <>; <b>{d.own_share}%</b> by {d.country}&apos;s own boats</>}.</p>
@@ -150,7 +151,7 @@ function FishingCard() {
             <div className="small muted" style={{ display: "flex", justifyContent: "space-between" }}>
               <span>{d.by_month?.[0]?.month}</span><span>{d.by_month?.[d.by_month.length - 1]?.month}</span></div>
           </div>
-        </div>)}
+        </Grid>)}
       <p className="caption">Hours of apparent fishing worked out by Global Fishing Watch from ships&apos; position reports (boats that send none are missing).
         A rising share of foreign flags, or fishing that stops, can move catch, exports and prices. {d?.attribution ?? ""}</p>
     </div>

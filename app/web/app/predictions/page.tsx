@@ -1,5 +1,6 @@
 "use client";
 
+import Grid from "@/components/Grid";
 import { FIGURE_OPS, PLACE_CHECKS } from "@/components/whatsnew/Dialogs";
 import AiTab from "@/components/calls/AiTab";
 import YouVs from "@/components/calls/YouVs";
@@ -63,7 +64,7 @@ function PredictionsView() {
   const more = TABS.filter(([t]) => !IN_HUB.includes(t));
   useEffect(() => { logHistory({ kind: "page", title: "Predictions", url: "/predictions", detail: "page" }); }, []);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <ForecastHub />
       <div className="title-row"><h1>Predictions</h1>
         <AskButton title={`Predictions: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
@@ -84,7 +85,7 @@ function PredictionsView() {
       {tab === "log" && <LogTab />}
       {tab === "base" && <BaseTab />}
       {tab === "watchlist" && <WatchTab />}
-    </div>
+    </Grid>
   );
 }
 

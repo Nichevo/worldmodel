@@ -9,6 +9,7 @@ import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
+import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import { useSettings } from "@/lib/settings";
 import {
@@ -80,7 +81,7 @@ export default function FieldWatchTab({ focus }: { focus?: string | null }) {
     setWatchMark("field", `${f.id}:${flag}`, flagMark(f, flag) === v ? null : v, { confidence: conf, lon: f.lon, lat: f.lat, label: `${f.name} ${flag}` }).then(loadMarks).catch(() => undefined);
   const max = s.watch_fields_max ?? 50;
   return (
-    <>
+    <Guarded>
       <div className="card">
         {s.watch_fields === false && <p className="small warn-text">Field watch is switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
@@ -155,6 +156,6 @@ export default function FieldWatchTab({ focus }: { focus?: string | null }) {
           <li>Flags are possibilities to check, with the reasons: look at the Then and now pictures, and mark them right or wrong.</li>
         </ul>
       </div>
-    </>
+    </Guarded>
   );
 }

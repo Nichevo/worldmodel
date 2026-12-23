@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { GLOSSARY, glossaryGroups } from "@/lib/glossary";
+import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 
 // The glossary: short notes on the terms charts use, and how to read the charts. Each
@@ -25,7 +26,7 @@ export default function GlossaryPage() {
     !words || `${t.term} ${t.text}`.toLowerCase().includes(words)) })).filter((g) => g.terms.length), [words]);
   const name = Object.fromEntries(GLOSSARY.map((t) => [t.id, t.term]));
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Glossary</h1>
         <span className="muted small">The terms the charts use, and how to read them</span>
@@ -56,6 +57,6 @@ export default function GlossaryPage() {
         </div>
       ) : null}
       {!groups.length && !industryShown.length && <p className="muted">No term matches “{q}”.</p>}
-    </div>
+    </Grid>
   );
 }

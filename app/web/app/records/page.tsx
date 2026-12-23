@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import { openHistory } from "@/components/HistoryPopup";
 import { fig, news, type RecordRow } from "@/lib/whatsnew";
 import { useSettings } from "@/lib/settings";
@@ -9,6 +10,8 @@ import { useSettings } from "@/lib/settings";
 // before it) or in ten years, newest first. Key countries and the world by default; every country on a switch.
 const KINDS: [string, string][] = [["", "All"], ["high", "Highest ever"], ["low", "Lowest ever"], ["high10", "Highest in 10 years"], ["low10", "Lowest in 10 years"]];
 const FREQS: [string, string][] = [["", "Any"], ["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"], ["Q", "Quarterly"], ["A", "Yearly"]];
+
+const STEP = 150; // rows drawn at a time
 
 function Spark({ v, hi }: { v: number[]; hi: boolean }) {
   if (v.length < 2) return null;
@@ -24,18 +27,20 @@ function RecordsView() {
   const [freq, setFreq] = useState("");
   const [topic, setTopic] = useState("");
   const [q, setQ] = useState("");
+  const [most, setMost] = useState(STEP);
   const [d, setD] = useState<{ items: RecordRow[]; topics: string[]; count: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const sc = scope ?? s.records_scope ?? "key";
   useEffect(() => {
     setD(null);
+    setMost(STEP);
     news.records({ scope: sc, kind: kind || undefined, freq: freq || undefined, topic: topic || undefined, limit: 1000 })
       .then((x) => { setD(x); setErr(null); }).catch((e) => setErr(String(e.message || e)));
   }, [sc, kind, freq, topic]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const rows = (d?.items ?? []).filter((r) => words.every((w) => `${r.indicator_name} ${r.name}`.toLowerCase().includes(w)));
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Records</h1><span className="muted small">the latest figure is a record</span></div>
       <section className="card">
         <div className="row wrap" style={{ gap: 10 }}>
@@ -50,12 +55,13 @@ function RecordsView() {
           <label className="small">Topic <select value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">Any</option>
             {(d?.topics ?? []).map((t) => <option key={t}>{t}</option>)}</select></label>
           <input type="search" placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter records" />
+          {d && <span className="small muted">{rows.length.toLocaleString()} record{rows.length === 1 ? "" : "s"}</span>}
         </div>
         {err && <p className="error">{err}</p>}
         {!d ? <p className="muted">Looking through the figures{sc === "all" ? " of every country (this takes a while the first time after a build)" : ""}…</p> : !rows.length ? <p className="muted">No records match.</p> : (
-          <div className="since-table"><table className="summary-table">
+          <div className="wide-table"><table className="summary-table">
             <thead><tr><th>Figure</th><th>Where</th><th className="num">Latest</th><th>Record</th><th>Last time</th><th>Ten years</th></tr></thead>
-            <tbody>{rows.map((r) => (
+            <tbody>{rows.slice(0, most).map((r) => (
               <tr key={`${r.indicator_id}:${r.entity_id}`}>
                 <td><button className="link" onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.indicator_name, unit: r.unit, decimals: r.decimals })}>{r.indicator_name}</button></td>
                 <td>{r.name}</td>
@@ -64,13 +70,14 @@ function RecordsView() {
                 <td className="small">{r.last_time ? r.last_time.slice(0, r.freq === "A" ? 4 : 7) : `never (since ${r.since})`}</td>
                 <td><Spark v={r.spark} hi={r.kind.startsWith("high")} /></td>
               </tr>))}</tbody>
-          </table></div>
+          </table>
+            {rows.length > most && <p><button onClick={() => setMost(most + STEP)}>Show {Math.min(STEP, rows.length - most)} more</button></p>}</div>
         )}
         <p className="caption">A record counts only for figures with ten years or more before the latest one, and only while that figure is recent
           (10 days for daily figures, 3 weeks for weekly, 2½ months for monthly, 5 months for quarterly, 2 years for yearly), so a market
           setting a new high every day still makes one row. Each row opens the figure&apos;s history. Charts keep their record marks.</p>
       </section>
-    </div>
+    </Grid>
   );
 }
 

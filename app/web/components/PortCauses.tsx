@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import { useKeys } from "@/components/PageLook";
 import { openAsk } from "@/lib/ai";
 import { api, type CauseKey, type LabourAgreement, type PortCauses, type StrikeWatch } from "@/lib/api";
@@ -46,7 +47,7 @@ export function CausesCard({ focus }: { focus?: string }) {
         so the first fill back to 2019 takes about two weeks) and the build tags each port&apos;s weeks with strikes, storms, gales and holidays.</p></div>);
   const top = Math.max(1, ...rows.map((r) => CAUSE_ORDER.reduce((s, c) => s + (r.by[c] ?? 0), 0)));
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">Ship calls lost against normal, by what was going on that week</span>
           <CardAsk onAsk={() => ask("Lost ship calls by cause", "Port, share of normal calls lost to strikes, storms, weather, holidays, not explained",
@@ -75,7 +76,7 @@ export function CausesCard({ focus }: { focus?: string }) {
           The longest bar is the port that lost most. What coincided, not proof of cause: ordinary ups and downs land in every week too.</p>
       </div>
       <CostTable d={d} />
-    </div>
+    </Grid>
   );
 }
 
@@ -122,7 +123,7 @@ export function StrikeWatchView() {
       .then(() => setLogged((x) => ({ ...x, [a.id]: "Logged" }))).catch((e) => setLogged((x) => ({ ...x, [a.id]: String(e).slice(0, 80) })));
   };
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">Port labour agreements, soonest ending first</span>
           <CardAsk onAsk={() => ask("Port labour agreements", "Agreement, country, ends, status, strike chance, reasons",
@@ -179,6 +180,6 @@ export function StrikeWatchView() {
         <p className="caption">Big strikes and lockouts since 2019 are typed in (dates marked about are known only roughly); smaller ones come from ACLED where port workers
           stopped work within 20 km of a port. Calls lost and recovery are measured like a storm, against the eight weeks before.</p>
       </div>
-    </div>
+    </Grid>
   );
 }

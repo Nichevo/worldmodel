@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import SureDot from "@/components/SureDot";
 import { api, type ComparedIndicator, type Divergence, type Entity, type SourceComparison } from "@/lib/api";
 import { sourcesOption } from "@/lib/charts";
@@ -85,7 +86,7 @@ function Sources() {
   }
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Sources compared</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -151,6 +152,6 @@ function Sources() {
           </div>
         )}
       </div>
-    </div>
+    </Grid>
   );
 }

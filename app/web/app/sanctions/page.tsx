@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import { osintApi, type SanctionListing, type SanctionsNow } from "@/lib/osint";
 
 // Who sanctions whom, today: listings in force by target country (rows) and by the list that
@@ -40,7 +41,7 @@ function SanctionsPage() {
   const shade = (n: number) => (n ? `color-mix(in srgb, var(--div-neg-3) ${Math.round(12 + 70 * Math.sqrt(n / max))}%, transparent)` : "transparent");
   const authName = (a: string) => d.authority_names[a] ?? a;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Sanctions now</h1>
         <AskButton title="Sanctions now" parts={() => [{ key: "data", kind: "data", label: "Listings in force by target country and list",
@@ -110,7 +111,7 @@ function SanctionsPage() {
       )}
       <p className="caption">For sanctions before 2024 by country pair and kind (trade, financial, travel), see the Global Sanctions Database on each country&apos;s
         Between countries card. <Link href="/settings#osint">Settings</Link></p>
-    </div>
+    </Grid>
   );
 }
 

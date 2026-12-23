@@ -7,6 +7,7 @@ import FindCard, { KIND_LABEL } from "@/components/FindCard";
 import { api, type DiscoverFeed, type DiscoverTab, type Find } from "@/lib/api";
 import { toast } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
+import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 
 // Discover: interesting things the app finds in its own figures after each refresh (records,
@@ -75,7 +76,7 @@ function DiscoverPage() {
   const facet = (k: keyof DiscoverFeed["facets"]) => Object.entries(feed?.facets[k] ?? {}).sort((a, b) => b[1] - a[1]);
   const ai = !!s.ai_enabled;
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1 style={{ marginBottom: 4 }}>Discover</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -150,7 +151,7 @@ function DiscoverPage() {
         (set your own in <Link href="/settings#discover">Settings</Link>); contested ones such as migration or house prices are neutral.
         Build {feed?.build_id}. <button className="link" disabled={busy} onClick={rescan}>{busy ? "Looking…" : "Look again now"}</button>
       </p>
-    </div>
+    </Grid>
   );
 }
 

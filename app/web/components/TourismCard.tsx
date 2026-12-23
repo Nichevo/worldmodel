@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import { LatestTable, latestText } from "@/components/PollutionCard";
 import { api, type TourismCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -35,7 +36,7 @@ export default function TourismCard({ entity, name, showLink = true }: { entity:
     <div className="card" id="tourism-card">
       <div className="card-head"><h3>Tourism</h3>
         <span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/tourism?tab=country&country=${entity}`}>Tourism page</Link></> : null}</span></div>
-      <div className="grid two">
+      <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
         {d.origins.length ? <div><h4>Where visitors come from ({d.origins[0].year})</h4><table className="small"><tbody>{d.origins.map((o) => (
           <tr key={o.id}><td><Link href={`/entity/${o.id}`}>{o.name}</Link></td><td className="num">{compact(o.value)}</td></tr>))}</tbody></table></div> : null}
@@ -43,7 +44,7 @@ export default function TourismCard({ entity, name, showLink = true }: { entity:
           <li key={s.name}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.name}</a> : s.name} <span className="muted">({s.type}, {s.year})</span>
             {s.danger ? <b> in danger</b> : null}</li>))}</ul>
           {d.sites.length > 8 ? <button className="link small" onClick={() => setAllSites(!allSites)}>{allSites ? "Fewer" : `All ${d.sites.length}`}</button> : null}</div> : null}
-      </div>
+      </Grid>
       <p className="caption">Visitor numbers fell by about three quarters in 2020 when borders closed for COVID-19. World Bank figures stop in 2020 for many countries;
         UN Tourism and New Zealand&apos;s own files (saved by hand, see Data status) go further.</p>
     </div>

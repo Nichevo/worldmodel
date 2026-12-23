@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from worldmodel_contract import SCHEMA_VERSION
 from worldmodel_api import core, userdata, wiki
 from worldmodel_api import regions as region_tools
-from worldmodel_api.core import API_VERSION, HEADLINE, api, rows, split
+from worldmodel_api.core import API_VERSION, HEADLINE, _has_cities, api, rows, split
 
 
 # ----------------------------------------------------------------------------- meta
@@ -279,21 +279,47 @@ def profile(entity_id: str):
 
 
 # ----------------------------------------------------------------------------- search
+def _found(words: list[str], *cols: str) -> tuple[str, list[str]]:
+    """SQL for "every word is in one of these columns"."""
+    return " AND ".join(f"({' OR '.join(f'contains(lower({c}), ?)' for c in cols)})" for _ in words), [w for w in words for _ in cols]
+
+
 @api.get("/search")
-def search(q: str = Query(..., min_length=1), limit: int = 20):
-    """Entities and indicators whose names or synonyms match. Used by the search box and,
-    later, by the assistant to turn words into ids."""
-    like = f"%{q}%"
-    ents = rows("""
-        SELECT 'entity' AS kind, entity_id AS id, short_name AS name, type AS detail,
-            CASE WHEN lower(short_name) = lower(?) OR lower(entity_id) = lower(?)
-                      OR '|' || lower(synonyms) || '|' LIKE '%|' || lower(?) || '|%' THEN 0
-                 WHEN short_name ILIKE ? THEN 1 ELSE 2 END AS score
-        FROM entities WHERE short_name ILIKE ? OR name ILIKE ? OR synonyms ILIKE ? OR lower(entity_id) = lower(?)""",
-                [q, q, q, f"{q}%", like, like, like, q])
-    inds = rows("""
-        SELECT 'indicator' AS kind, indicator_id AS id, name, domain AS detail,
-            CASE WHEN lower(name) = lower(?) THEN 0 WHEN name ILIKE ? THEN 1 ELSE 2 END AS score
-        FROM indicators WHERE name ILIKE ? OR synonyms ILIKE ? OR description ILIKE ?""",
-                [q, f"{q}%", like, like, like])
-    return sorted(ents + inds, key=lambda r: (r["score"], r["kind"], r["name"]))[:limit]
+def search(q: str = Query(..., min_length=1), limit: int = 20, cities: bool = False):
+    """Entities and indicators whose names or synonyms hold every word typed. Used by the search boxes and by the
+    assistant to turn words into ids. score: 0 the name itself, 1 its start, 2 in the name, 3 another name for it,
+    4 in its description. Counties, states and regions come after countries unless named in full. With `cities`,
+    cities too, biggest first."""
+    q = q.strip().lower()
+    words = q.split()[:6]
+    if not words:
+        return []
+    where, params = _found(words, "short_name", "name", "synonyms", "entity_id")
+    named, name_params = _found(words, "short_name")
+    ents = rows(f"""
+        SELECT 'entity' AS kind, e.*, c.short_name AS within FROM (
+            SELECT entity_id AS id, short_name AS name, type AS detail,
+                CASE WHEN lower(short_name) = ? OR lower(entity_id) = ? OR contains('|' || lower(synonyms) || '|', '|' || ? || '|') THEN 0
+                     WHEN starts_with(lower(short_name), ?) THEN 1 WHEN {named} THEN 2 ELSE 3 END AS score
+            FROM entities WHERE {where}) e
+        LEFT JOIN entities c ON e.detail = 'subnational' AND c.type = 'country' AND c.iso2 = split_part(e.id, '-', 1)
+        ORDER BY e.detail = 'subnational', e.score, length(e.name), e.name LIMIT ?""", [q, q, q, q, *name_params, *params, limit])
+    if cities and _has_cities():
+        where, params = _found(words, "c.name", "c.ascii_name", "c.synonyms")
+        ents += rows(f"""
+            SELECT 'city' AS kind, c.city_id AS id, c.name, 'city' AS detail, e.short_name AS within,
+                CASE WHEN lower(c.name) = ? OR lower(c.ascii_name) = ? THEN 0
+                     WHEN starts_with(lower(c.name), ?) OR starts_with(lower(c.ascii_name), ?) THEN 1 ELSE 3 END AS score
+            FROM cities c LEFT JOIN entities e ON e.entity_id = c.country_id WHERE {where}
+            ORDER BY score, c.population DESC NULLS LAST LIMIT ?""", [q, q, q, q, *params, limit // 2])
+    where, params = _found(words, "name", "synonyms", "description")
+    named, name_params = _found(words, "name")
+    known, known_params = _found(words, "name", "synonyms")
+    inds = rows(f"""
+        SELECT 'indicator' AS kind, indicator_id AS id, name, domain AS detail, unit,
+            CASE WHEN lower(name) = ? THEN 0 WHEN starts_with(lower(name), ?) THEN 1 WHEN {named} THEN 2 WHEN {known} THEN 3 ELSE 4 END AS score
+        FROM indicators WHERE {where} ORDER BY score, length(name), name LIMIT ?""", [q, q, *name_params, *known_params, *params, limit])
+    # neither kind crowds out the other: "land" is in the name of 40 counties and of the figure Land area
+    places, figures = max(limit - len(inds), limit // 2), max(limit - len(ents), limit // 2)
+    ents.sort(key=lambda r: (r["detail"] == "subnational" and r["score"] > 0, r["score"], r["detail"] == "subnational"))
+    return sorted(ents[:places] + inds[:figures], key=lambda r: (r["detail"] == "subnational" and r["score"] > 0, r["score"]))[:limit]

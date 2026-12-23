@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
+import Grid from "@/components/Grid";
 import Ratios from "@/components/Ratios";
 import WorldMap from "@/components/WorldMapLazy";
 import { QualityBadge, QualityCard, SCORE_ORDER, SCORE_TEXT } from "@/components/Quality";
@@ -94,7 +95,7 @@ export default function IndicatorsPage() {
 
   const onCount = (all ?? []).filter((i) => i.enabled).length;
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Indicators</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -186,7 +187,7 @@ export default function IndicatorsPage() {
         )}
         {all && list.length === 0 && <p className="muted">No indicators match. {q.trim() && <FindDataLink topic={q} label="Search open data portals for it" />}</p>}
       </div>
-    </div>
+    </Grid>
   );
 }
 

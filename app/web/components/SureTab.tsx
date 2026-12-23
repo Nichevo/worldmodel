@@ -5,6 +5,7 @@
 // like our own mistake rather than a real dispute, and the disputed kinds of number.
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import { api, type Indicator, type SureKinds, type SureMark, type SureSummary } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { MARK_NAMES, gapText, loadSureKinds } from "@/lib/sure";
@@ -40,7 +41,7 @@ export default function SureTab() {
   const shown = s.measures.filter((m) => (!domain || m.domain === domain)
     && (!q || m.name.toLowerCase().includes(q.toLowerCase()) || m.sources.some((x) => x.name.toLowerCase().includes(q.toLowerCase()))));
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h2>Where sources disagree</h2>
         <p className="small ink-2" style={{ marginTop: 0 }}>
@@ -133,7 +134,7 @@ export default function SureTab() {
           </tbody></table>
         </div>
       )}
-    </>
+    </Guarded>
   );
 }
 

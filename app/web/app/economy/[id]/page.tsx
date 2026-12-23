@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
+import DeadEnd from "@/components/DeadEnd";
 import { Spark, changeText } from "@/components/EconomyNowCard";
+import Grid from "@/components/Grid";
 import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
 import { RevisionsCard } from "@/components/EconomyTrackers";
 import { api, type EconCountry, type EconFigure } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { periodWords } from "@/lib/period";
+import { useTabName } from "@/lib/tabname";
 
 // A full economy page for one country: what the data says first, then every group of figures
 // (growth, output by industry, jobs, wages, prices, money, trade, currency, government, taxes,
@@ -22,6 +25,7 @@ export default function EconomyCountryPage() {
   const { id } = useParams<{ id: string }>();
   const [d, setD] = useState<EconCountry | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  useTabName(d?.name);
   const hover = useHoverPreview();
   useEffect(() => {
     let live = true;
@@ -33,13 +37,13 @@ export default function EconomyCountryPage() {
     }).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
   }, [id]);
-  if (err) return <p className="error">{err}</p>;
+  if (err) return <DeadEnd what="country" id={id} error={err} list={{ href: "/economy?tab=country", label: "Every country's economy" }} />;
   if (!d) return <p className="muted">Loading…</p>;
   const open = (f: EconFigure) => openHistory({ indicator: f.indicator_id, entity: d.entity, name: d.name, label: f.label, unit: f.unit,
     decimals: f.decimals, source: f.source, good: f.good, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
   const groups = d.groups.filter((g) => g.figures.length);
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>{d.name}: economy</h1>
         <AskButton title={`${d.name}: economy`} parts={() => [{ key: "figures", kind: "data", label: "Latest figures",
@@ -97,6 +101,6 @@ export default function EconomyCountryPage() {
         </>
       )}
       {hover.el}
-    </div>
+    </Grid>
   );
 }

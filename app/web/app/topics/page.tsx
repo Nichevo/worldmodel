@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import { api, type Indicator, type Topic } from "@/lib/api";
 
 // Every topic page, with its introduction and the indicators it covers.
@@ -14,7 +15,7 @@ export default function TopicsPage() {
     api.indicators().then((l) => setInds(new Map(l.map((i) => [i.indicator_id, i])))).catch(() => {});
   }, []);
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Topics</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -35,6 +36,6 @@ export default function TopicsPage() {
           </Link>
         ))}
       </div>
-    </div>
+    </Grid>
   );
 }

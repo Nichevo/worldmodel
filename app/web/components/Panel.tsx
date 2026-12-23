@@ -6,6 +6,7 @@ import type { ECharts, EChartsOption } from "echarts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CountryBands from "@/components/CountryBands";
 import EChart from "@/components/EChart";
+import { Guarded } from "@/components/Grid";
 import ShareCircle from "@/components/ShareCircle";
 import Flag from "@/components/Flag";
 import Help from "@/components/Help";
@@ -863,7 +864,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const hint = wxOn ? "Click anywhere for that place's forecast; shift-click a country to select it."
     : clicks.mode === "popup" ? "Click a country for its popup; shift-click to select it." : "Click a country to select it; double-click for its popup.";
   return (
-    <>
+    <Guarded>
       {error && <p className="error">{error}</p>}
       <WorldMap
         fill
@@ -949,7 +950,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
       {layersPanel?.(marks.counts)}
       {!keyOpts && cartoKey}
       {!keyOpts && <p className="caption">{caption(hint)}</p>}
-    </>
+    </Guarded>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Grid, { Guarded } from "@/components/Grid";
 import { LandCoverCard, LandMixBar } from "@/components/PageLook";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -57,7 +58,7 @@ function LandView() {
   useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab(urlTab); }, [urlTab]);
   useEffect(() => { setEntity(urlCountry ?? "world"); }, [urlCountry]);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Land</h1>
         <AskButton title={`Land: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
@@ -75,7 +76,7 @@ function LandView() {
       {tab === "trees" && <TreesTab entity={entity === "world" ? "NZL" : entity} pick={pickCountry} />}
       {tab === "nz" && <NzTab />}
       {tab === "climate" && <ClimateTab entity={entity === "world" ? "NZL" : entity} pick={pickCountry} />}
-    </div>
+    </Grid>
   );
 }
 
@@ -110,7 +111,7 @@ function UseTab({ entity, pick }: { entity: string; pick: (c: string) => void })
   const gainers = rows.filter((r) => by(r) > 0).slice(0, 10);
   const losers = [...rows].reverse().filter((r) => by(r) < 0).slice(0, 10);
   return (
-    <>
+    <Guarded>
       <Picker entity={entity} pick={pick} />
       {entity !== "world" && <LandMixBar entity={entity} />}
       {entity !== "world" && <LandCoverCard entity={entity} />}
@@ -125,10 +126,10 @@ function UseTab({ entity, pick }: { entity: string; pick: (c: string) => void })
             {[1700, 1800, 1900, 1961, 1990].map((y) => <button key={y} className={from === y ? "on" : ""} onClick={() => setFrom(y)}>{y}</button>)}
           </div>
           <EChart option={option} height={340} label="Land use over time" />
-          <div className="grid three small">
+          <Grid className="three small">
             {[["land_forest_ha", "Forest"], ["land_cropland_ha", "Cropland"], ["land_pasture_ha", "Meadows and pastures"]].map(([id, label]) => (
               <div key={id}><span className="muted">{label}, {last(id)?.[0] ?? "–"}</span><br /><b>{hectares(last(id)?.[1])}</b></div>))}
-          </div>
+          </Grid>
           <p className="caption">FAOSTAT land use (solid bands, from 1961). Dashed lines are HYDE 3.3: modelled before 1961, graded exploratory; they can differ from FAOSTAT
             where the two overlap because HYDE counts grazing land more widely. Per person uses UN population.</p>
         </div>
@@ -148,18 +149,18 @@ function UseTab({ entity, pick }: { entity: string; pick: (c: string) => void })
               <option value="change">hectares</option><option value="pct">per cent</option>
             </select></span></div>
         {rows.length ? (
-          <div className="grid two">
+          <Grid className="two">
             {[["Gained most", gainers], ["Lost most", losers]].map(([title, list]) => (
               <div key={title as string}><h4>{title as string}</h4>{!(list as LandRanking["rows"]).length && <p className="muted small">None.</p>}<table className="small"><tbody>{(list as LandRanking["rows"]).map((r) => (
                 <tr key={r.entity_id}><td><Link href={`/land?tab=use&country=${r.entity_id}`}>{r.name}</Link></td>
                   <td className="num">{r.change > 0 ? "+" : ""}{hectares(r.change)}</td>
                   <td className="num muted">{r.pct === null ? "" : `${r.pct > 0 ? "+" : ""}${r.pct.toFixed(1)}%`}</td></tr>))}</tbody></table></div>))}
-          </div>
+          </Grid>
         ) : <p className="muted small">No figures for this yet.</p>}
         <p className="caption">{rank ? `${rank.start} to ${rank.end}, FAOSTAT.` : ""} Click a country for its chart.</p>
       </div>
       <IndicatorSet ids={["land_forest_pct", "land_agri_pct", "land_cropland_pct", "land_pasture_pct"]} empty={NOT_LOADED} mapTitle="Map" />
-    </>
+    </Guarded>
   );
 }
 
@@ -217,7 +218,7 @@ function CitiesTab() {
   if (!rows) return <p className="muted">Loading…</p>;
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-6)));
   return (
-    <>
+    <Guarded>
       {picked.length ? <CompareOutlines ids={picked} remove={toggle} /> : null}
       <div className="card">
         <div className="card-head"><h3>Urban centres ({total.toLocaleString()})</h3>
@@ -252,7 +253,7 @@ function CitiesTab() {
         <div className="map-box"><WorldMap values={[]} unit="" decimals={0} diverging={false} hideScale layers={["urban_centres"]} onPick={() => {}} /></div>
         <p className="caption">Darker outlines grew more since 1975. Zoom in for smaller cities; the same layer is on the Map (Layers: People and places, City outlines).</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -316,7 +317,7 @@ function TreesTab({ entity, pick }: { entity: string; pick: (c: string) => void 
   const planted = useCallback(() => linesOption([{ label: "Trees planted", pts: (trees?.planted ?? []).map((p) => [p.y, p.n]) }], ["trees"]), [trees]);
   const start = (body: { top?: number; country?: string }) => land.coverStart(body).then(() => setMsg(`started ${Date.now()}`)).catch((e) => setMsg(String(e.message || e)));
   return (
-    <>
+    <Guarded>
       <Picker entity={entity} pick={pick} world={false} />
       <div className="card">
         <h3>Tree cover lost each year, {entity}</h3>
@@ -369,18 +370,18 @@ function TreesTab({ entity, pick }: { entity: string; pick: (c: string) => void 
               People: the city&apos;s own figure (GeoNames), or the council area&apos;s where the list covers a whole district. Pick a row to see its list below.
               Lists that can&apos;t be read automatically can be saved by hand in var\manual\council_trees (see Data status).</p>
             <h4 style={{ margin: "12px 0 4px" }}>{trees.councils.find((r) => r.c === trees.council)?.name ?? trees.council}</h4>
-            <div className="grid two">
+            <Grid className="two">
               <div><p className="small"><b>{trees.total.toLocaleString()}</b> trees listed. The commonest:</p>
                 <table className="small"><tbody>{(trees.species ?? []).slice(0, 15).map((s) => (
                   <tr key={s.name}><td>{s.name}{s.species && s.species !== s.name ? <span className="muted"> ({s.species})</span> : null}</td>
                     <td className="num">{s.n.toLocaleString()}</td><td className="num muted">{s.height ? `${s.height.toFixed(0)} m` : ""}</td></tr>))}</tbody></table></div>
               <div>{trees.planted?.length ? <EChart option={planted} height={240} label="Trees planted by year" /> : <p className="muted small">The list gives no planting years.</p>}
                 <p className="caption">Planting years where the council records them. Every tree is on the Map from street level (Layers: Earth, Street trees).</p></div>
-            </div>
+            </Grid>
           </>
         )}
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -404,7 +405,7 @@ function NzTab() {
     </>
   );
   return (
-    <>
+    <Guarded>
       <div className="chips-row small">
         <span className="seg">{Object.entries(d.levels).map(([k, label]) => <button key={k} className={level === +k ? "on" : ""} onClick={() => setLevel(+k)}>{label}</button>)}</span>
         <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region">
@@ -441,7 +442,7 @@ function NzTab() {
       ) : <p className="small muted">Totals by region need Stats NZ&apos;s regional council boundaries saved beside the LCDB (see Data status).</p>}
       <IndicatorSet ids={["nzreg_dairy_cattle", "nzreg_sheep", "nzreg_beef_cattle", "nzreg_plantation_ha", "nz_new_planting_ha", "nz_plantation_ha", "nz_ets_forest_ha",
         "nz_farm_to_forest_ha", "nz_harvest_area_ha"]} empty={<p>No farm or forestry figures stored yet (Stats NZ comes with refresh; MPI tables are saved by hand).</p>} />
-    </>
+    </Guarded>
   );
 }
 
@@ -464,11 +465,11 @@ function ClimateTab({ entity, pick }: { entity: string; pick: (c: string) => voi
   return (
     <>
       <Picker entity={entity} pick={pick} world={false} />
-      <div className="grid two">
+      <Grid className="two">
         <div className="card"><h3>Land, {entity}</h3>{Object.keys(d.series).some((k) => k.startsWith("land_")) ? <EChart option={landLines} height={280} label="Land over time" /> : NOT_LOADED}</div>
         <div className="card"><h3>Climate, fires and emissions from land, {entity}</h3><EChart option={climLines} height={280} label="Climate over time" />
           <p className="caption">Temperature against normal on the left axis; the rest on the right (each in its own unit, so compare their shape over time).</p></div>
-      </div>
+      </Grid>
       <p className="small ink-2">Both ways round: clearing forest and farming add emissions (land use and agriculture sectors), while forest growing back takes carbon up;
         drought, heat and fire change the land. The <Link href="/relationships">relationship scan</Link> looks at these pairs across every country after each refresh.</p>
     </>
