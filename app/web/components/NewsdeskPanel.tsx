@@ -31,7 +31,11 @@ function LeanBar({ counts }: { counts: Record<string, number> | undefined }) {
 
 const day = (d: string | null) => d ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }) : null;
 
-export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap; id: number; onClose: () => void }) {
+// group: a news group or country badge clicked on the map: the list is its stories (most important first) in place
+// of the country's. period: how far back the map's news reaches ("last 24 hours").
+export default function NewsdeskPanel({ data, id, group = null, period = "last three days", onClose }: {
+  data: NewsdeskMap; id: number; group?: { ids: number[]; title: string } | null; period?: string; onClose: () => void;
+}) {
   const name = useEntityNames();
   const byId = useMemo(() => new Map(data.stories.map((s) => [s.id, s])), [data]);
   const first = byId.get(id) ?? null;
@@ -39,14 +43,18 @@ export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap
   // The story clicked, then Newsdesk's other stories about the same country, most important first.
   const list = useMemo(() => {
     if (!first) return [] as NewsdeskMapStory[];
+    if (group) {
+      const got = group.ids.map((i) => byId.get(i)).filter((x): x is NewsdeskMapStory => !!x).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      return got.length ? got : [first];
+    }
     const out = [first];
     const ids = country ? data.countries[country] ?? [] : [];
     for (const x of ids) { const s = byId.get(+x); if (s && !out.includes(s)) out.push(s); }
     for (const s of data.stories) if (s !== first && !out.includes(s) && country && s.countries?.includes(country)) out.push(s);
     return out;
-  }, [first, country, data, byId]);
+  }, [first, country, data, byId, group]);
   const [idx, setIdx] = useState(0);
-  useEffect(() => setIdx(0), [id]);
+  useEffect(() => setIdx(0), [id, group]);
   // Filters for the list beside the story: words, theme, and order (as listed, newest, most outlets).
   const [q, setQ] = useState("");
   const [themeF, setThemeF] = useState("");
@@ -158,8 +166,8 @@ export default function NewsdeskPanel({ data, id, onClose }: { data: NewsdeskMap
         </div>
       </div>
       <aside className="news-more">
-        <h3>More about {cname}</h3>
-        <p className="small muted" style={{ margin: "0 0 6px" }}>Newsdesk, last three days</p>
+        <h3>{group ? group.title : `More about ${cname}`}</h3>
+        <p className="small muted" style={{ margin: "0 0 6px" }}>Newsdesk, {period}{group ? ` · ${list.length} ${list.length === 1 ? "story" : "stories"}` : ""}</p>
         {list.length > 3 && (
           <div className="news-filters" role="search">
             <input type="search" value={q} placeholder="Filter by words…" aria-label="Filter by words" onChange={(e) => setQ(e.target.value)} />

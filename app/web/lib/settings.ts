@@ -155,6 +155,7 @@ export const DEFAULT_SETTINGS: Settings = {
   map_quake_min: 4.5,
   map_newsdesk_min: 0,
   map_newsdesk_hidden: "",
+  map_news_window: "24h",
   map_hospitals_unsized: false,
   map_hospitals_all: true,
   map_place_icons: true,

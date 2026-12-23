@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CW_LABEL } from "@/components/CrisisWatchCard";
-import type { MapMark, MapOutline, RasterTiles } from "@/components/WorldMap";
+import type { MapMark, MapNews, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
 import { ADV_COLOUR, ADV_LEVEL, advisoryWorld, levelOf, REGISTER_SHORT } from "@/lib/advisories";
-import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskHighlights, type NewsdeskMap, type NewsdeskUpdates, type Settings } from "@/lib/api";
+import { api, get, type AdvisoryWorld, type CrisisWatchMonth, type Indicator, type MapEvents, type NewsdeskHighlights, type NewsdeskMap, type NewsdeskMapStory, type NewsdeskUpdates, type Settings } from "@/lib/api";
 import { UPDATE_KINDS, updateColor } from "@/components/wars/WarUpdates";
 import { CartoPick } from "@/components/CartogramLayer";
 import { CARTO_LETTER } from "@/lib/cartogram";
 import { FARM_LETTER } from "@/lib/farm";
 import { WGRID_LETTER } from "@/lib/weatherGrid";
 import WeatherGridPick from "@/components/WeatherSquare";
-import { hoursAgo, ND_THEMES, NEWSDESK_LETTER, newsdeskMap, storyTheme, themeColor, themeLabel } from "@/lib/newsdeskMap";
+import { hoursAgo, ND_THEMES, NEWS_WINDOWS, NEWSDESK_LETTER, newsdeskMap, newsWindow, slotOf, storyTheme, themeColor, themeLabel, WATCH_SLOT } from "@/lib/newsdeskMap";
+import { flagIndex } from "@/lib/flags";
 import FarmPick from "@/components/FarmPick";
 import BlocPick from "@/components/BlocPick";
 import { MAP_STYLES, panelStyle } from "@/lib/mapStyle";
@@ -96,6 +97,14 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const { map_hospital_beds: minBeds, map_hospitals_unsized: unsized, map_hospitals_all: allHospitals } = st;
   const { lists: hospLists, kinds: hospKinds } = hospitalPicks(st);
   const quakeMin = st.map_quake_min ?? 4.5;
+  // Country names for the news badges' hover text (read once, when a news layer is on).
+  const [flagNames, setFlagNames] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (flagNames || !(on("n") || on(NEWSDESK_LETTER))) return;
+    let live = true;
+    flagIndex().then((m) => live && setFlagNames(new Map([...m].map(([id, f]) => [id, f.name])))).catch(() => undefined);
+    return () => { live = false; };
+  }, [on("n"), on(NEWSDESK_LETTER)]); // eslint-disable-line react-hooks/exhaustive-deps
   const [spotted, setSpotted] = useState<LayerPoint[] | null>(null);
   useEffect(() => {
     if (!on("0")) return;
@@ -286,50 +295,82 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
             + (e.deaths ? `<br/>${Math.round(e.deaths).toLocaleString()} deaths` : "") });
       }
     }
-    if (ev && on("n")) {
-      for (const h of ev.watch) {
-        const p: [number, number] | null = h.place ? [h.place.lon, h.place.lat] : at(h.entity_id);
-        if (!p) continue;
-        marks.push({ key: h.key, lng: p[0], lat: p[1], color: color(h.group === "news" ? "news" : h.group), hollow: !h.confirmed, r: 5.5,
-          opacity: fade(h.date), href: h.url ?? undefined,
-          label: `<b>${esc(h.headline)}</b><br/>${esc(h.date)} · "${esc(h.word)}" · ${esc(h.outlets.join(", "))}`
-            + `<br/>${h.confirmed ? `Confirmed: ${esc(h.confirmed_by ?? "a dataset has it")}` : "Reported in the news, not yet confirmed by a dataset"}`
-            + (h.place ? `<br/>Placed at ${esc(h.place.name)}` : "<br/>Placed at the country's centre")
-            + "<br/><span class=\"muted\">Click for the story, its picture and more news from there</span>" });
-      }
+    // News: one "News from" period for Newsdesk stories, News watch and war updates (setting map_news_window).
+    // Stories on a town are dots (grouped by the map when they touch); stories known only by country are one
+    // badge per country with their number, so they no longer heap up in rings round the country's middle.
+    const nw = newsWindow(st.map_news_window);
+    const cutDay = new Date(Date.now() - nw.hours * 3_600_000).toISOString().slice(0, 10);
+    const news: MapNews = { colors: [...ND_THEMES.map((t) => themeColor(t.id)), color("news")], dots: [], badges: [] };
+    const badges = new Map<string, { slots: number[]; keys: string[]; nd: number; watch: number; age: number }>();
+    const toBadge = (country: string, slot: number, key: string, age: number | null) => {
+      const b = badges.get(country) ?? { slots: news.colors.map(() => 0), keys: [], nd: 0, watch: 0, age: Infinity };
+      b.slots[slot] += 1;
+      b.keys.push(key);
+      if (slot === WATCH_SLOT) b.watch += 1; else b.nd += 1;
+      b.age = Math.min(b.age, age ?? nw.hours);
+      badges.set(country, b);
+    };
+    const newsFade = (age: number | null) => age == null ? 0.85 : Math.max(0.45, 1 - age / (nw.hours * 1.5));
+    const watchIn = on("n") && ev ? ev.watch.filter((h) => h.date >= cutDay) : [];
+    for (const h of watchIn) {
+      const age = hoursAgo(`${h.date}T${h.time && /^\d\d:\d\d/.test(h.time) ? h.time.slice(0, 5) : "12:00"}:00Z`);
+      if (!h.place) { if (centres?.[h.entity_id]) toBadge(h.entity_id, WATCH_SLOT, h.key, age); continue; }
+      news.dots.push({ key: h.key, lng: h.place.lon, lat: h.place.lat, slot: WATCH_SLOT, hollow: !h.confirmed, r: 5.5, opacity: newsFade(age),
+        label: `<b>${esc(h.headline)}</b><br/>${esc(h.date)} · "${esc(h.word)}" · ${esc(h.outlets.join(", "))}`
+          + `<br/>${h.confirmed ? `Confirmed: ${esc(h.confirmed_by ?? "a dataset has it")}` : "Reported in the news, not yet confirmed by a dataset"}`
+          + `<br/>Placed at ${esc(h.place.name)}`
+          + "<br/><span class=\"muted\">Click for the story, its picture and more news from there</span>" });
     }
     const ndOn = on(NEWSDESK_LETTER) && !!nd?.ok;
     const ndHidden = (st.map_newsdesk_hidden ?? "").split(",").filter(Boolean);
     const ndMin = st.map_newsdesk_min ?? 0;
     const ndThemes = new Set<string>();
-    let ndShown = 0, ndOnTown = 0;
+    let ndShown = 0, ndOnTown = 0, ndOlder = 0;
+    const ndKept: NewsdeskMapStory[] = [];
     if (ndOn) {
       for (const s of nd!.stories) {
+        const age = hoursAgo(s.last_seen);
+        if (age != null && age > nw.hours) { ndOlder += 1; continue; }
         if ((s.score ?? 0) < ndMin) continue;
         const theme = storyTheme(s, ndHidden);
         if (!theme) continue;
         const where = s.at;
-        const p: [number, number] | null = where?.lat != null && where?.lon != null ? [where.lon, where.lat]
-          : where?.country ? at(where.country) : null;
-        if (!p) continue;
+        const placed = where?.lat != null && where?.lon != null;
+        if (!placed && !(where?.country && centres?.[where.country])) continue;
         ndShown += 1;
-        if (where?.how !== "country") ndOnTown += 1;
+        ndKept.push(s);
         ndThemes.add(theme);
-        const age = hoursAgo(s.last_seen);
+        if (!placed) { toBadge(where!.country!, slotOf(theme), `nd:${s.id}`, age); continue; }
+        ndOnTown += 1;
         const what = s.events?.[0]?.what;
-        marks.push({ key: `nd:${s.id}`, lng: p[0], lat: p[1], color: themeColor(theme), hollow: where?.how === "country",
-          r: 4 + Math.min(100, Math.max(0, s.score ?? 0)) / 100 * 8, opacity: age == null ? 0.8 : Math.max(0.35, 1 - age / 96),
+        news.dots.push({ key: `nd:${s.id}`, lng: where!.lon!, lat: where!.lat!, slot: slotOf(theme),
+          r: 4 + Math.min(100, Math.max(0, s.score ?? 0)) / 100 * 8, opacity: newsFade(age),
           label: `<b>${esc(s.title)}</b>${what ? `<br/>${esc(what)}` : ""}`
             + `<br/>${s.outlets ?? 0} outlets · ${s.languages ?? 0} languages · score ${Math.round(s.score ?? 0)}${age != null ? ` · last ${age < 1 ? "under an hour" : `${Math.round(age)} h`} ago` : ""}`
-            + `<br/>${where?.how === "country" ? "No town named: at the country's middle" : `At ${esc(where?.name)}${where?.said && where.said !== where.name ? ` ("${esc(where.said)}")` : ""}`}`
+            + `<br/>At ${esc(where?.name)}${where?.said && where.said !== where.name ? ` ("${esc(where.said)}")` : ""}`
             + "<br/><span class=\"muted\">Click for what happened, who carries it and more from there</span>" });
       }
     }
+    const slotName = (i: number) => i === WATCH_SLOT ? "News watch" : ND_THEMES[i]?.label ?? "";
+    for (const [country, b] of badges) {
+      const c = centres![country];
+      const cname = flagNames?.get(country) ?? country;
+      const parts = [b.nd ? `${b.nd} Newsdesk ${b.nd === 1 ? "story" : "stories"}` : "", b.watch ? `${b.watch} News watch ${b.watch === 1 ? "report" : "reports"}` : ""].filter(Boolean);
+      news.badges.push({ key: country, lng: c[0], lat: c[1], slots: b.slots, opacity: newsFade(b.age), keys: b.keys,
+        title: `${cname}: no town named`,
+        label: `<b>${esc(cname)}</b>: ${parts.join(" and ")} that name no town, last ${nw.label}<br/>`
+          + b.slots.map((k, i) => [k, i]).filter(([k]) => k).sort((x, y) => y[0] - x[0]).slice(0, 4)
+            .map(([k, i]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${news.colors[i]}"></i> ${esc(slotName(i))} ${k}`).join("<br/>")
+          + "<br/><span class=\"muted\">Click to list them</span>" });
+    }
+    const ndData: NewsdeskMap | null = ndOn ? { ...nd!, stories: ndKept,
+      countries: Object.fromEntries(Object.entries(nd!.countries).map(([c, ids]) => [c, ids.filter((i) => ndKept.some((x) => String(x.id) === String(i)))])) } : null;
     const wuKinds = new Set<string>();
     let wuShown = 0, wuOnCity = 0;
     if (on("3") && wu) {
       const n: Record<string, number> = {};  // posts already drawn at a spot: the next ones are nudged round it
       for (const u of wu.updates) {
+        if ((hoursAgo(u.at) ?? 0) > nw.hours) continue;
         const w = u.where;
         const p: [number, number] | null = w?.lat != null && w?.lon != null ? [w.lon, w.lat] : w?.country ? at(w.country) : null;
         if (!p) continue;
@@ -386,10 +427,12 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       const groups = [...new Set((ev?.events ?? []).map((e) => e.group))];
       for (const g of groups) legend.push({ label: GROUP_NAME[g] ?? g, color: color(g), shape: "dot" });
     }
-    if (on("n") && ev?.watch.length) legend.push({ label: "Reported in the news (hollow until confirmed)", color: color("news"), shape: "ring" });
+    if (on("n") && watchIn.length) legend.push({ label: "News watch: reported in the news (hollow until confirmed)", color: color("news"), shape: "ring" });
     if (ndOn) {
       for (const t of ND_THEMES) if (ndThemes.has(t.id)) legend.push({ label: `Newsdesk: ${themeLabel(t.id).toLowerCase()}`, color: themeColor(t.id), shape: "dot" });
-      if (ndShown > ndOnTown) legend.push({ label: "Newsdesk: no town named (country's middle)", color: cssVar("--muted") || "#888", shape: "ring" });
+    }
+    if (news.badges.length) {
+      legend.push({ label: `News with no town named: one numbered badge per country (dashed edge), last ${nw.label}`, color: cssVar("--ink") || "#222", shape: "ring" });
     }
     if (wuShown) {
       for (const k of UPDATE_KINDS) if (wuKinds.has(k.id)) legend.push({ label: `War update (unchecked): ${k.label.toLowerCase()}`, color: k.color, shape: "dot" });
@@ -408,10 +451,11 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         : `${uc.under_covered.filter((r) => r.ratio < 0.5).length} under half their share, of ${uc.under_covered.length} with figures`;
     }
     if (cw?.month) all.crisiswatch = `${cw.rows.filter((r) => r.subkind !== "unchanged").length} changed, ${cw.month}`;
-    if (ev) { all.events = `${ev.events.length} in window`; all.news = `${ev.watch.length} in window`; }
+    if (ev) { all.events = `${ev.events.length} in window`; all.news = `${watchIn.length} in the last ${nw.label}${ev.watch.length > watchIn.length ? ` (${ev.watch.length - watchIn.length} older in the map's window)` : ""}`; }
     if (on(NEWSDESK_LETTER)) {
       all.newsdesk = ndFailed ? `could not be read (${ndFailed})` : !nd ? "reading Newsdesk…" : !nd.ok ? (nd.error ?? "Newsdesk has no summary yet")
-        : `${ndShown} stories, ${ndOnTown} on a town${nd.stories.length > ndShown ? `; ${nd.stories.length - ndShown} hidden by the score or themes below` : ""}`;
+        : `${ndShown} stories in the last ${nw.label}, ${ndOnTown} on a town${ndOlder ? `; ${ndOlder} older` : ""}`
+          + `${nd.stories.length - ndOlder > ndShown ? `; ${nd.stories.length - ndOlder - ndShown} hidden by the score or themes below` : ""}`;
     }
     if (world) {
       all.history_world = `${world.count} states, ${past.events.length} events within ${past.window} years of ${yl(pastYear)}`;
@@ -526,8 +570,9 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const fades = st.map_layer_opacity ?? {};
     const shown = rasters.map((r) => (r.letter && fades[r.letter] !== undefined ? { ...r, opacity: fades[r.letter] } : r));
     return { outlines, marks, filters, legend, counts: all, start, end, cwMonth: cw?.month ?? null, areas: withRings(allies?.areas ?? world, ties?.areas ?? []), lines: ties?.lines ?? null, rasters: shown,
-      watch: on("n") ? ev?.watch ?? [] : [], historyYear: on("y") ? pastYear : null, newsdesk: ndOn ? nd : null };
-  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, wu, uc, st.history_ohm, st.history_border_source]); // eslint-disable-line react-hooks/exhaustive-deps
+      watch: watchIn, historyYear: on("y") ? pastYear : null, newsdesk: ndData, news: news.dots.length || news.badges.length ? news : null,
+      newsLabel: `last ${nw.label}` };
+  }, [allies, ties, month, cw, adv, stressW, st.advisories_map_by, st.stress_map_by, ev, centres, counts, letters, start, end, minBeds, unsized, world, pastYear, past, pastLabels, spotted, st.spot_change_source, st.spot_change_from, st.spot_change_to, st.spot_water_show, st.sea_floor_style, st.lidar_on, st.lidar_map_year, st.map_tiles, st.map_layer_opacity, wx, wxStep, rad, st.map_hospital_sources, st.map_hospital_kinds, st.map_ships_hidden, st.map_planes_hidden, st.map_cameras_hidden, quakeMin, nd, ndFailed, st.map_newsdesk_min, st.map_newsdesk_hidden, st.map_news_window, flagNames, wu, uc, st.history_ohm, st.history_border_source]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const TAG_COLOUR: Record<string, string> = {
@@ -1002,6 +1047,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
           {panel.layers.includes("h") && <Fold title="Hospitals: lists and kinds shown"><HospitalPick /></Fold>}
           {panel.layers.includes("q") && <Fold title="Earthquakes: size and lists"><QuakePick selection={selection} names={names} from={from} to={to} /></Fold>}
           {panel.layers.includes("-") && <Fold title="Cameras: kinds shown"><CameraKinds /></Fold>}
+          {(panel.layers.includes(NEWSDESK_LETTER) || panel.layers.includes("n") || panel.layers.includes("3")) && <Fold title="News: how far back"><NewsWindowPick /></Fold>}
           {panel.layers.includes(NEWSDESK_LETTER) && <Fold title="Newsdesk stories: score and themes"><NewsdeskPick /></Fold>}
 
           <Fold title="Quick sets">
@@ -1096,6 +1142,23 @@ function HospitalPick() {
       </div>
       <p className="caption">A hospital two lists share shows if either is ticked. Solid dots are likely hospitals, pale ones unsure,
         rings likely clinics (only likely hospitals are ticked at first); hover a kind for how it is told. <Link href="/layers/hospitals?tab=sizes">Details</Link> has counts by list.</p>
+    </div>
+  );
+}
+
+// How far back the news layers reach (Newsdesk stories, News watch, war updates), on every map (saved in Settings).
+function NewsWindowPick() {
+  const cur = newsWindow(useSettings().map_news_window).id;
+  return (
+    <div className="lp-section">
+      <div className="lp-label">News from the last</div>
+      <div className="seg" role="group" aria-label="How far back the news layers reach">
+        {NEWS_WINDOWS.map((w) => <button key={w.id} className={cur === w.id ? "on" : ""} aria-pressed={cur === w.id}
+          onClick={() => saveSettings({ map_news_window: w.id }).catch(() => undefined)}>{w.label}</button>)}
+      </div>
+      <p className="caption">For Newsdesk stories, News watch and war updates together; other timed layers keep the map's own period.
+        Newsdesk keeps about four or five days of stories and war updates only the last 24 hours, so the longer choices add
+        nothing more for them. News watch can reach no further back than the map's own period.</p>
     </div>
   );
 }

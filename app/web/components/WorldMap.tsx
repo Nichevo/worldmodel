@@ -151,6 +151,10 @@ type Props = {
   marks?: MapMark[];
   historyYear?: number | null; // the World-in-year map's year: historic places standing then (none: today)
   onMark?: (key: string) => boolean | void;
+  // News dots, groups and country badges (see MapNews); a single dot's click goes to onMark, a group's or a
+  // badge's to onNews with the keys it holds and a title for the list.
+  news?: MapNews | null;
+  onNews?: (keys: string[], title: string) => void;
   // Extra legend entries for outlines and markers.
   legend?: { label: string; color: string; shape: "dot" | "ring" | "outline" }[];
   hideScale?: boolean; // colours stand for categories, so the number legend would mislead
@@ -216,6 +220,13 @@ export type MapPath = { key: string; color: string; label: string; stops: { lng:
 export type MapOutline = { entity: string; color: string; label: string };
 // text: a name written beside the mark (keep to a few marks, or the map gets crowded).
 export type MapMark = { key: string; lng: number; lat: number; color: string; hollow?: boolean; r?: number; opacity?: number; label: string; href?: string; text?: string };
+
+// News on the map, kept tidy: stories placed on a town are dots that merge into a numbered group when they touch
+// (split again as you zoom in); stories known only by country are one badge per country with their number. Groups
+// and badges are rings in the colours of their slots (Newsdesk themes, News watch), sized by how many they hold.
+export type MapNewsDot = { key: string; lng: number; lat: number; slot: number; r: number; opacity: number; hollow?: boolean; label: string };
+export type MapNewsBadge = { key: string; lng: number; lat: number; slots: number[]; opacity: number; label: string; title: string; keys: string[] };
+export type MapNews = { colors: string[]; dots: MapNewsDot[]; badges: MapNewsBadge[] };
 
 // fromAt/toAt place an end at a point (a base, a capital) instead of the country's centre; color and
 // dash draw it in its own colour (dashed for "claimed" or "theirs here").
@@ -346,7 +357,7 @@ const NO_HEX_ON: string[] = [];
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
   doubleClick = false, overlays = [], spark = null, onMap, ownView = false, zoomTo = 0, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
-  raster = null, boxes = [], outlines, marks, onMark, legend = [], hideScale = false, areas = null, onArea, paths,
+  raster = null, boxes = [], outlines, marks, onMark, news = null, onNews, legend = [], hideScale = false, areas = null, onArea, paths,
   pictures = true, look: lookOver = null, hexOn = NO_HEX_ON, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
 }: Props) {
   const styleRef = useRef(mapStyle);
@@ -357,6 +368,8 @@ export default function WorldMap({
   areaPick.current = onArea;
   const markPick = useRef(onMark);
   markPick.current = onMark;
+  const newsPick = useRef(onNews);
+  newsPick.current = onNews;
   // Swatch colours come from CSS variables, which the server can't read: drawn after hydration only.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -632,11 +645,11 @@ export default function WorldMap({
 
     // The overlay feature under the pointer, if any (a few pixels' slack for thin lines and small dots).
     const overlayAt = (pt: maplibregl.Point) => {
-      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "lines-dash", "marks", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
+      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "lines-dash", "marks", "news", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
-      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto", "ov-carto-fill"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
+      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-news", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto", "ov-carto-fill"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
     // The city dot under the pointer, if any: its city id.
@@ -764,6 +777,10 @@ export default function WorldMap({
               when: typeof p.date === "string" ? p.date : undefined, size: typeof p.mag === "number" ? p.mag : undefined } : undefined });
           return;
         }
+      }
+      if (m.getLayer("ov-news")) {
+        const f = m.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ["ov-news"] })[0];
+        if (f && markPick.current && typeof f.properties?.key === "string" && markPick.current(f.properties.key) !== false) return;
       }
       if (m.getLayer("ov-marks")) {
         const f = m.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ["ov-marks"] })[0];
@@ -1780,6 +1797,116 @@ export default function WorldMap({
     if (m.getLayer("hover")) apply();
     else onLoad.current.push(apply);
   }, [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // News (see MapNews): town dots in a clustered source, drawn as circles while alone; touching dots and the
+  // country badges are HTML rings (a ring of slot colours round the number), kept above every map layer.
+  const newsKey = news ? JSON.stringify([news.colors, news.dots.map((d) => [d.key, d.slot, d.r, d.opacity, d.hollow ? 1 : 0]),
+    news.badges.map((b) => [b.key, b.slots, b.opacity])]) : "";
+  const newsRef = useRef(news);
+  newsRef.current = news;
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const markers = new Map<string, maplibregl.Marker>(); // "c:<cluster id>" or "b:<badge key>"
+    const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "320px", className: "map-popup" });
+    let live = true;
+    const ring = (slots: number[], colors: string[], n: number, badge: boolean, opacity: number, label: string, onClick: () => void) => {
+      const r = Math.round((badge ? 10 : 9) + Math.sqrt(n) * (badge ? 2.4 : 2));
+      const w = Math.max(3, Math.round(r * 0.32)), size = 2 * r + (badge ? 6 : 2), c = size / 2, rr = r - w / 2;
+      let a = 0, arcs = "";
+      const total = slots.reduce((x, y) => x + y, 0) || 1;
+      slots.forEach((k, i) => {
+        if (!k) return;
+        const b = a + (k / total) * Math.PI * 2;
+        const col = colors[i] ?? "#888";
+        if (k === total) arcs += `<circle cx="${c}" cy="${c}" r="${rr}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+        else {
+          const p = (t: number) => `${(c + rr * Math.sin(t)).toFixed(2)} ${(c - rr * Math.cos(t)).toFixed(2)}`;
+          arcs += `<path d="M${p(a)}A${rr} ${rr} 0 ${b - a > Math.PI ? 1 : 0} 1 ${p(b - 0.0001)}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+        }
+        a = b;
+      });
+      const el = document.createElement("div");
+      el.className = "news-ring";
+      el.style.cssText = `width:${size}px;height:${size}px;opacity:${opacity};cursor:pointer`;
+      el.innerHTML = `<svg width="${size}" height="${size}" aria-hidden="true">`
+        + (badge ? `<circle cx="${c}" cy="${c}" r="${r + 2}" fill="none" stroke="#1d2421" stroke-width="1" stroke-dasharray="2 2"/>` : "")
+        + `<circle cx="${c}" cy="${c}" r="${r}" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>${arcs}`
+        + `<text x="${c}" y="${c + 4}" text-anchor="middle" font-size="${Math.max(11, Math.min(15, r * 0.75))}" font-weight="600" fill="#1d2421">${n}</text></svg>`;
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", label.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+      el.addEventListener("click", (e) => { e.stopPropagation(); tip.remove(); onClick(); });
+      el.addEventListener("mouseenter", () => { tip.setHTML(label); const mk = [...markers.values()].find((x) => x.getElement() === el); if (mk) tip.setLngLat(mk.getLngLat()).addTo(m); });
+      el.addEventListener("mouseleave", () => tip.remove());
+      return el;
+    };
+    const syncClusters = () => {
+      const nw = newsRef.current;
+      if (!live || !nw || !m.getSource("ov-news") || !m.isSourceLoaded("ov-news")) return;
+      const src = m.getSource("ov-news") as GeoJSONSource;
+      const seen = new Set<string>();
+      for (const f of m.querySourceFeatures("ov-news")) {
+        const p = f.properties as Record<string, number>;
+        if (!p?.cluster) continue;
+        const id = `c:${p.cluster_id}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (markers.has(id)) continue;
+        const slots = nw.colors.map((_, i) => p[`s${i}`] ?? 0);
+        const n = p.point_count;
+        const at = (f.geometry as GeoJSON.Point).coordinates as [number, number];
+        const label = `<b>${n} news stories close together</b><br/>${slots.map((k, i) => [k, i]).filter(([k]) => k).sort((x, y) => y[0] - x[0]).slice(0, 4)
+          .map(([k, i]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${nw.colors[i]}"></i> ${k}`).join(" &nbsp;")}`
+          + "<br/><span class=\"muted\">Click to list them; zoom in to split them</span>";
+        const el = ring(slots, nw.colors, n, false, p.o ?? 1, label, () => {
+          src.getClusterLeaves(p.cluster_id, 1000, 0).then((leaves) =>
+            newsPick.current?.(leaves.map((l) => String(l.properties?.key ?? "")).filter(Boolean), `${n} stories close together`)).catch(() => undefined);
+        });
+        markers.set(id, new maplibregl.Marker({ element: el }).setLngLat(at).addTo(m));
+      }
+      for (const [id, mk] of markers) if (id.startsWith("c:") && !seen.has(id)) { mk.remove(); markers.delete(id); }
+    };
+    const apply = () => {
+      if (!live) return;
+      const nw = newsRef.current;
+      const data: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: (nw?.dots ?? []).map((d) => ({
+        type: "Feature", geometry: { type: "Point", coordinates: [d.lng, d.lat] },
+        properties: { key: d.key, slot: d.slot, color: nw!.colors[d.slot] ?? "#888", r: d.r, o: d.opacity, hollow: d.hollow ? 1 : 0, label: d.label } })) };
+      const n = nw?.colors.length ?? 0;
+      if (m.getLayer("ov-news")) m.removeLayer("ov-news");
+      if (m.getSource("ov-news")) m.removeSource("ov-news");
+      if (nw) {
+        const sums: Record<string, ExpressionSpecification> = {};
+        for (let i = 0; i < n; i++) sums[`s${i}`] = ["+", ["case", ["==", ["get", "slot"], i], 1, 0]] as unknown as ExpressionSpecification;
+        sums.o = ["max", ["get", "o"]] as unknown as ExpressionSpecification;
+        m.addSource("ov-news", { type: "geojson", data, cluster: true, clusterRadius: 22, clusterMaxZoom: 13,
+          clusterProperties: sums as unknown as Record<string, ExpressionSpecification> });
+        m.addLayer({ id: "ov-news", type: "circle", source: "ov-news", filter: ["!", ["has", "point_count"]], paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, ["*", ["get", "r"], 0.8], 5, ["*", ["get", "r"], 1.3]],
+          "circle-color": ["get", "color"], "circle-opacity": ["case", ["==", ["get", "hollow"], 1], 0, ["*", 0.9, ["get", "o"]]],
+          "circle-stroke-color": ["case", ["==", ["get", "hollow"], 1], ["get", "color"], "#ffffff"],
+          "circle-stroke-width": ["case", ["==", ["get", "hollow"], 1], 2, 1], "circle-stroke-opacity": ["get", "o"],
+        } }); // on top of every other layer, hexagons included
+      }
+      for (const mk of markers.values()) mk.remove();
+      markers.clear();
+      for (const b of nw?.badges ?? []) {
+        const total = b.slots.reduce((x, y) => x + y, 0);
+        const el = ring(b.slots, nw!.colors, total, true, b.opacity, b.label, () => newsPick.current?.(b.keys, b.title));
+        markers.set(`b:${b.key}`, new maplibregl.Marker({ element: el }).setLngLat([b.lng, b.lat]).addTo(m));
+      }
+      syncClusters();
+    };
+    if (m.getLayer("hover")) apply();
+    else onLoad.current.push(apply);
+    m.on("render", syncClusters);
+    return () => {
+      live = false;
+      m.off("render", syncClusters);
+      tip.remove();
+      for (const mk of markers.values()) mk.remove();
+    };
+  }, [newsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Shapes of past states over the countries, under the outlines and dots.
   const areasKey = areas?.key ?? null;
