@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import Aged from "@/components/Aged";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import IndicatorSet from "@/components/IndicatorSet";
@@ -65,10 +66,11 @@ function TourismView() {
             <RecoveryCard indicator={p.tabs.money.includes("unt_receipts_usd") ? "unt_receipts_usd" : "tourism_receipts_usd"} keys={keys} label="What visitors spend, US$" />
           ) : null}
           {tab === "visitors" && p.top.length ? (
-            <div className="card"><h3>Most visitors</h3><table className="small"><tbody>{p.top.map((t, i) => (
+            <div className="card"><h3>Most visitors in <Aged period={p.top[0].year} /></h3><table className="small"><tbody>{p.top.map((t, i) => (
               <tr key={t.entity_id}><td className="num muted">{i + 1}</td><td><Link href={`/entity/${t.entity_id}`}>{t.name}</Link></td>
-                <td className="num">{compact(t.value)}</td><td className="num muted">{t.year}</td></tr>))}</tbody></table>
-              <p className="caption">Latest year each country gives ({p.names[p.top[0].indicator]?.name ?? p.top[0].indicator}).</p></div>
+                <td className="num">{compact(t.value)}</td></tr>))}</tbody></table>
+              <p className="caption">{p.names[p.top[0].indicator]?.name ?? p.top[0].indicator}, every country in the same year: the newest that nearly all of them report.
+                {p.top[0].indicator === "tourist_arrivals" ? " The World Bank's figures stop in 2020, when borders closed. Newer ones show here once UN Tourism's file is saved (Data status)." : ""}</p></div>
           ) : null}
           {tab === "standing" ? (
             <div className="card">

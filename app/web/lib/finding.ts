@@ -8,8 +8,18 @@ import { periodWords, px, xLabel } from "@/lib/period";
 
 type Named = { id: string; name: string };
 
-export function finding(rows: SeriesRow[], entities: Named[], unit: string, decimals: number): string | null {
-  const est = rows.filter((r) => r.status === "E");
+// The lines worth ranking: the world and blocs (small-letter ids) are the lines countries are held against, and in a
+// total they are always "the highest". With no two countries, the blocs are ranked; the world only on its own.
+function ranked(all: Named[]): Named[] {
+  const countries = all.filter((e) => /^[A-Z]/.test(e.id));
+  if (countries.length) return countries;
+  const blocs = all.filter((e) => e.id !== "world");
+  return blocs.length ? blocs : all;
+}
+
+export function finding(rows: SeriesRow[], all: Named[], unit: string, decimals: number): string | null {
+  const entities = ranked(all.filter((e) => rows.some((r) => r.entity_id === e.id && r.status === "E")));
+  const est = rows.filter((r) => r.status === "E" && entities.some((e) => e.id === r.entity_id));
   if (!est.length) return null;
   const fmt = (v: number) => formatValue(v, unit, decimals);
   if (entities.length === 1) return one(est, entities[0].name, fmt);
@@ -55,8 +65,9 @@ function one(est: SeriesRow[], name: string, fmt: (v: number) => string): string
 // The plain-English line under a chart (Settings > Look of charts): one more thing worth saying beyond the headline.
 // A run of rises or falls ("Rose 6 years in a row"), else, with several lines, who changed most over ten years, else
 // how fast the last change was against the usual change.
-export function standsOut(rows: SeriesRow[], entities: Named[], unit: string, decimals: number): string | null {
-  const est = rows.filter((r) => r.status === "E");
+export function standsOut(rows: SeriesRow[], all: Named[], unit: string, decimals: number): string | null {
+  const entities = ranked(all.filter((e) => rows.some((r) => r.entity_id === e.id && r.status === "E")));
+  const est = rows.filter((r) => r.status === "E" && entities.some((e) => e.id === r.entity_id));
   if (!est.length) return null;
   const fmt = (v: number) => formatValue(v, unit, decimals);
   const byE = new Map<string, SeriesRow[]>();

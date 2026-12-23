@@ -159,6 +159,31 @@ def test_tourism(client):
     assert c["entity"] == "NZL" and isinstance(c["sites"], list)
 
 
+def test_most_visited_countries_share_one_year():
+    """France's 2020 (borders closed) stood above Poland's 2019 when each country's own latest year was used."""
+    import duckdb
+
+    from worldmodel_api import transport
+    con = duckdb.connect()
+    con.execute("CREATE TABLE entities (entity_id VARCHAR, short_name VARCHAR, type VARCHAR)")
+    con.execute("CREATE TABLE series (entity_id VARCHAR, indicator_id VARCHAR, period_start DATE, breakdown VARCHAR, variant VARCHAR, value DOUBLE)")
+    con.execute("CREATE TABLE layers (layer_id VARCHAR, feature_count INTEGER)")
+    con.execute("CREATE TABLE indicators (indicator_id VARCHAR, name VARCHAR, unit VARCHAR, decimals INTEGER)")
+    con.execute("INSERT INTO indicators VALUES ('tourist_arrivals', 'Tourist arrivals', 'people', 0)")
+    con.execute("INSERT INTO entities SELECT 'C' || i, 'Country ' || i, 'country' FROM range(20) t(i)")
+    con.execute("INSERT INTO entities VALUES ('world', 'World', 'world')")
+    con.execute("INSERT INTO series SELECT 'C' || i, 'tourist_arrivals', make_date(y, 1, 1), '', 'central', 1000 * i + y FROM range(20) t(i), range(2017, 2020) u(y)")
+    con.execute("INSERT INTO series SELECT 'C' || i, 'tourist_arrivals', DATE '2020-01-01', '', 'central', 99999 FROM range(12) t(i)")
+    con.execute("INSERT INTO series VALUES ('world', 'tourist_arrivals', DATE '2019-01-01', '', 'central', 1e9)")
+
+    def q(sql, params=None):
+        cur = con.execute(sql, params or [])
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+    top = transport.tourism(q)["top"]
+    assert {t["year"] for t in top} == {2019} and top[0]["entity_id"] == "C19" and len(top) == 20
+
+
 def test_live_planes(client, monkeypatch):
     calls = []
 

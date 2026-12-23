@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Aged from "@/components/Aged";
 import CardAsk from "@/components/CardAsk";
 import NatureEvents from "@/components/NatureEvents";
 import { api, type IndicatorNames, type Latest, type PollutionCountry } from "@/lib/api";
@@ -20,7 +21,7 @@ export function LatestTable({ ids, latest, names }: { ids: string[]; latest: Lat
     <table className="small"><tbody>{shown.map((i) => (
       <tr key={i}><td><Link href={`/indicator/${i}`}>{names[i]?.name ?? i}</Link></td>
         <td className="num">{formatValue(latest[i].value, names[i]?.unit ?? "", names[i]?.decimals ?? 1)}</td>
-        <td className="num muted">{latest[i].year}</td></tr>))}</tbody></table>
+        <td className="num muted"><Aged period={latest[i].year} /></td></tr>))}</tbody></table>
   );
 }
 

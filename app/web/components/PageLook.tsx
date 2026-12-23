@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Aged from "@/components/Aged";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import { openAsk } from "@/lib/ai";
@@ -101,7 +102,7 @@ export function RankedCard({ indicator, keys, title }: { indicator: string; keys
     : r.line;
   return (
     <div className="card">
-      <div className="card-head"><span className="small ink-2">{title ?? r.name.replace(/\s*\([^)]*\)$/, "")}, {r.unit}, {r.year}</span>
+      <div className="card-head"><span className="small ink-2">{title ?? r.name.replace(/\s*\([^)]*\)$/, "")}, {r.unit}, <Aged period={r.year} /></span>
         <CardAsk onAsk={() => ask(r.name, `${r.name} (${r.unit}), ${r.year}`, [r.line, ...r.rows.map((x) => `${x.name}\t${x.value}${x.rank ? `\t#${x.rank}` : ""}`)].join("\n"))} /></div>
       <h3 className="finding">{finding}</h3>
       <div className="rk">

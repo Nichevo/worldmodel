@@ -1280,6 +1280,7 @@ dl.glossary .here { background: var(--surface-2, rgba(127,127,127,0.08)); border
 .htile .chg.good { color: var(--good); }
 .htile .chg.bad { color: var(--bad); }
 .htile .chg.flat { color: var(--ink-2); }
+.aged { background: var(--warn-bg); color: var(--warn-ink); border-radius: 4px; padding: 0 4px; cursor: help; }
 .htile .rank { font-size: 0.75rem; color: var(--ink-2); white-space: nowrap; }
 .htile svg { display: block; overflow: visible; }
 .finding { font-family: var(--serif); font-size: 1.12rem; line-height: 1.3; font-weight: 600; margin: 0 0 6px; color: var(--ink); }
