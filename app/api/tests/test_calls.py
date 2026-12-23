@@ -181,6 +181,10 @@ def client(tmp_path, monkeypatch):
 
 def test_endpoints(client):
     today = date.today()
+    # the sample's one open AUS crowd question closes on a fixed day; keep it a month ahead so the test holds on any date
+    import duckdb
+    with duckdb.connect(core.warehouse.setting) as con:
+        con.execute("UPDATE crowd_questions SET closes = ? WHERE question_key = 'manifold:m1'", [today + timedelta(days=30)])
     made = (today - timedelta(days=60)).isoformat()
     a = client.post("/api/v1/predictions", json={"question": "NZ holds a snap election", "kind": "binary", "chance": 0.9, "made": made,
                                                  "due": (today - timedelta(days=3)).isoformat(), "entity": "NZL",
