@@ -232,9 +232,10 @@ def readings(fid: str) -> dict:
 
 
 def check_field(f: dict, post: Post | None = None, today: date | None = None, pause: float = 0.2,
-                this_bin: int | None = None, past_bin: int = BIN_DAYS) -> dict:
+                this_bin: int | None = None, past_bin: int = BIN_DAYS, workers: int = 1) -> dict:
     """Reads the pictures not read before (this year every one, or one per `this_bin` days; past years one
-    per `past_bin` days)."""
+    per `past_bin` days). `workers` reads that many pictures at a time: a field's first reading is a hundred or so
+    pictures, two questions each, and one at a time took three to four minutes a field."""
     today = today or date.today()
     data = readings(f["id"])
     rows: dict = data.setdefault("rows", {})
@@ -246,13 +247,24 @@ def check_field(f: dict, post: Post | None = None, today: date | None = None, pa
         a = this_from.replace(year=this_from.year - k) if not (this_from.month == 2 and this_from.day == 29) else this_from - timedelta(days=365 * k)
         want += thin(scenes(f["geometry"], a, a + timedelta(days=365), post), past_bin)
     new = [s for s in want if s["id"] not in rows]
-    for i, s in enumerate(new):
-        if i and pause:
+
+    def one(i_s: tuple[int, dict]) -> tuple[dict, dict]:
+        i, s = i_s
+        if i >= max(1, workers) and pause:
             time.sleep(pause)
         try:
-            r = reading(s["id"], f["geometry"], post)
+            return s, reading(s["id"], f["geometry"], post)
         except Exception as exc:  # noqa: BLE001 - one picture; the rest go on
-            r = {"clear": None, "ndvi": None, "error": str(exc)[:80]}
+            return s, {"clear": None, "ndvi": None, "error": str(exc)[:80]}
+
+    if workers > 1 and len(new) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="fieldread") as pool:
+            got = list(pool.map(one, enumerate(new)))
+    else:
+        got = [one(x) for x in enumerate(new)]
+    for s, r in got:
         rows[s["id"]] = {"day": s["day"], **r}
     data["checked"] = datetime.now(UTC).isoformat(timespec="seconds")
     local.save_json(_readings_file(f["id"]), data)

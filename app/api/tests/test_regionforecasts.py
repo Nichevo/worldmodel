@@ -172,3 +172,11 @@ def test_seasonal_months_live_names():
     m = regionwatch._seasonal_months({"time": ["2026-12-01"], "temperature_2m_mean": [16.2], "precipitation_mean": [79.5],
                                       "temperature_2m_anomaly": [1.0], "precipitation_anomaly": [3.7]})
     assert m[0]["rain"] == 79.5 and m[0]["rain_anom"] == 3.7 and m[0]["temp_anom"] == 1.0
+
+
+def test_rounds_fill_in_by_day_while_fields_wait_for_a_first_reading(monkeypatch):
+    monkeypatch.setattr(regionwatch, "backlog", lambda: {"fields": 40, "unread": 5, "share": 0.125})
+    assert regionwatch.filling_in({})
+    assert not regionwatch.filling_in({"region_fill_daytime": False})
+    monkeypatch.setattr(regionwatch, "backlog", lambda: {"fields": 40, "unread": 0, "share": 0.0})
+    assert not regionwatch.filling_in({})

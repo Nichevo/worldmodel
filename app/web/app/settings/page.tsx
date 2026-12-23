@@ -1546,6 +1546,8 @@ function SpottingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.watch_regions_world} set={(v) => save({ watch_regions_world: v })} />
       <Toggle k="price_outlook_fetch" label="Long-term price forecasts beside the farming regions" hint="About once a month, reads the OECD-FAO Agricultural Outlook's world prices ten years ahead (wheat, maize, rice, soybeans, sugar, cotton, beef, dairy) from the OECD's data API, to draw after each price chart and set against the season. Off: only the World Bank's two-year forecasts (typed into the app) show."
         on={s.price_outlook_fetch} set={(v) => save({ price_outlook_fetch: v })} />
+      <Toggle k="region_fill_daytime" label="Fill in new farming regions in the day too" hint="While sample fields wait for their first reading, a region round runs every 20 minutes whenever nobody has used the app for a couple of minutes, not only in quiet hours, and steps aside when you come back. Off: only in quiet hours, so new regions take weeks of nights to fill in."
+        on={s.region_fill_daytime} set={(v) => save({ region_fill_daytime: v })} />
       <Toggle k="region_forecasts" label="Forecasts beside the farming regions" hint="Once a day per region, reads the weather for the next 16 days (Open-Meteo) and the coming months (ECMWF's seasonal forecast through Open-Meteo); once a week, USDA's production forecasts by country and crop (PSD Online, about 30 MB of downloads). Off: the regions show no weather outlook or USDA figures; the greenness guess ahead still shows."
         on={s.region_forecasts} set={(v) => save({ region_forecasts: v })} />
       <NumberField k="region_samples" label="Sample fields per region" unit="fields" value={s.region_samples} min={8} max={40} step={1}

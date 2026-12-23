@@ -736,7 +736,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
         {s.watch_regions === false && <p className="small warn-text">Region signals are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p>}
         <div className="chips-row small">
           <button onClick={run} disabled={!!list?.working || s.watch_regions === false}>Run a round now</button>
-          <span className="muted">{list?.working ? `Working: ${list.working}… ` : <QuietRoundWords r={list?.pace?.round} />}<PaceWords p={list?.pace} /></span>
+          <span className="muted">{list?.working ? `Working: ${list.working}… ` : <>{list?.pace?.filling ? "While new sample fields wait for their first reading, rounds run every 20 minutes whenever nobody is using the app. " : null}<QuietRoundWords r={list?.pace?.round} /></>}<PaceWords p={list?.pace} /></span>
           {busy && <span className="muted">{busy}</span>}
         </div>
         {err && <p className="small error">{err}</p>}

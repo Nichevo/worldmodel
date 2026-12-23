@@ -383,6 +383,7 @@ SETTINGS: dict[str, object] = {
     "price_outlook_fetch": True,         # about once a month, read the OECD-FAO Outlook's 10-year world prices for the farming regions (off: only the typed-in World Bank forecasts show)
     "watch_regions_world": True,         # the 118 extra big farming regions round the world (off: only NZ's 10 and Murray-Darling, Corn Belt, Ukraine, Punjab)
     "region_samples": 20,                # sample fields per farming region (8 to 40); more is steadier but takes longer to read
+    "region_fill_daytime": True,         # while sample fields wait for their first reading, region rounds also run in the day whenever nobody is using the app (off: only in quiet hours, so new regions take weeks to fill in)
     "region_check_days": 7,              # each sample field is read again after this many days (5 to 30), stretched up to three times while new fields wait for their first reading
     "region_weather_budget": 4000,       # Open-Meteo calls a day the farming regions may use (free service: 10,000 a day for the whole app; long history requests count as many)
     "watch_consents": True,              # built-up land in NZ growth areas against homes consented (Stats NZ download, about 25 MB a month)

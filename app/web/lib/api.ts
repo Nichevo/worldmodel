@@ -586,6 +586,7 @@ export type Settings = {
   watch_fields_days: number; // fields read again after this many days
   watch_regions: boolean; // region signals: sample fields per farming region with rain and soil moisture
   price_outlook_fetch: boolean;
+  region_fill_daytime: boolean; // new sample fields read in the day at idle moments, not only in quiet hours
   region_forecasts: boolean; // weather outlook + USDA production forecasts beside the farming regions // OECD-FAO 10-year world prices beside the farming regions
   watch_regions_world: boolean; // the 118 extra big farming regions round the world
   region_samples: number; // sample fields per farming region (8 to 40)
