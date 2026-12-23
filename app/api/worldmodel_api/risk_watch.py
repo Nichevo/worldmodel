@@ -1,11 +1,14 @@
 """Port watch and Sea lane watch (Transport > Port pressure and Sea): each port and chokepoint as it
 stands now, a rough chance of a disrupted week in the next 30 days, and what one would cost.
 
-Where it stands: the last four weeks against normal (traffic_weekly: the same weeks of up to three
-years before, scaled by the eight weeks before) and against "usual years" (the same weeks in the
-busiest three of the six years before), the lower of the two. A long fall slowly becomes its own
-normal on the first measure, so the second keeps a lane shut for a year from looking normal.
-Disrupted is 25% or more below, below normal 10% or more.
+Where it stands: the last four full weeks against normal (traffic_weekly: the same weeks of up to
+three years before, scaled by the eight weeks before). Disrupted is 25% or more below, below normal
+10% or more. A long fall slowly becomes its own normal, so a place is also disrupted when it is far
+below "usual years" (the same weeks in the busiest three of the six years before): a lane shut for a
+year must not look normal. The busiest three are above an ordinary year by their nature, so only a
+fall of a quarter counts for a lane and of a half for a port (LONG_FALL). Ports and lanes are each
+judged to their own last week, which can be a week apart; places with under MIN_WEEKLY ships a week
+get no status, being too noisy to call.
 
 The chance is for at least one disrupted week (ships 25% or more under normal) in the next 30
 days, or, for a place already disrupted, for it still to be disrupted in four weeks. Each part
@@ -60,6 +63,7 @@ Get = Callable[[str, dict], object]
 DISRUPTED = 0.75
 BELOW = 0.90
 MIN_WEEKLY = 20.0          # as port_pressure: smaller places are too noisy to call
+LONG_FALL = {"chokepoint": 0.75, "port": 0.5}  # against usual years, at or under this is disrupted
 WINDOW_DAYS = 30
 CAP = 0.95
 GUST_KMH, WAVE_M, RAIN_MM = 60.0, 4.0, 50.0
@@ -118,48 +122,54 @@ def _pct(p: float) -> str:
 
 # ----------------------------------------------------------------------------- where it stands
 def standing(q: Q, end: date | None = None, only: tuple[str, str] | None = None) -> dict[tuple[str, str], dict]:
-    """Each place's four weeks to `end` (default the last stored) against normal and against usual
-    years, its usual ships a week and tonnes, and its status."""
+    """Each place's four weeks to `end` (default the last its kind has stored) against normal and against
+    usual years, its usual ships a week and tonnes, and its status."""
     if not _has(q, "traffic_weekly"):
         return {}
-    last = q("SELECT max(week) AS w FROM traffic_weekly", [])[0]["w"]
-    if not last:
-        return {}
-    if end is not None:
-        last = min(last, _monday(end))
+    out: dict[tuple[str, str], dict] = {}
+    for r in q("SELECT place_kind AS k, max(week) AS w FROM traffic_weekly GROUP BY 1", []):
+        if r["w"] and (only is None or only[0] == r["k"]):
+            out.update(_standing(q, r["k"], min(r["w"], _monday(end)) if end is not None else r["w"], only[1] if only else None))
+    return out
+
+
+def _standing(q: Q, kind: str, last: date, ident: str | None) -> dict[tuple[str, str], dict]:
     a = last - timedelta(days=21)
-    flt, fp = "", []
-    if only:
-        flt, fp = " AND place_kind = ? AND place_id = ?", list(only)
-    now = q(f"""SELECT place_kind AS k, place_id AS id, any_value(entity_id) AS entity_id,
+    flt, fp = (" AND place_id = ?", [ident]) if ident else ("", [])
+    now = q(f"""SELECT place_id AS id, any_value(entity_id) AS entity_id,
                        sum(value) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS v,
                        sum(normal) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS n,
+                       count(*) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS weeks,
                        arg_max(ratio, week) AS last_ratio, avg(normal) AS weekly, avg(tonnes) AS tonnes
-                FROM traffic_weekly WHERE week BETWEEN ? AND ?{flt} GROUP BY 1, 2""",
-            [a, a, last - timedelta(days=49), last, *fp])
+                FROM traffic_weekly WHERE place_kind = ? AND week BETWEEN ? AND ?{flt} GROUP BY 1""",
+            [a, a, a, kind, last - timedelta(days=49), last, *fp])
     weeks = sorted({(a + timedelta(days=7 * i)).isocalendar()[1] for i in range(4)})
     # the same four weeks in each of the six years before, by whole years back from this window
-    yrs = q(f"""SELECT place_kind AS k, place_id AS id, round(date_diff('day', week, ?) / 364.0) AS y, sum(value) AS v, count(*) AS n
-                FROM traffic_weekly WHERE weekofyear(week) IN ({', '.join('?' for _ in weeks)}) AND week < ? AND week >= ?{flt}
-                GROUP BY 1, 2, 3""", [a, *weeks, a - timedelta(days=150), a - timedelta(days=6 * 366), *fp])
-    usual: dict[tuple[str, str], list[float]] = defaultdict(list)
+    yrs = q(f"""SELECT place_id AS id, round(date_diff('day', week, ?) / 364.0) AS y, sum(value) AS v, count(*) AS n
+                FROM traffic_weekly WHERE place_kind = ? AND weekofyear(week) IN ({', '.join('?' for _ in weeks)})
+                  AND week < ? AND week >= ?{flt}
+                GROUP BY 1, 2""", [a, kind, *weeks, a - timedelta(days=150), a - timedelta(days=6 * 366), *fp])
+    usual: dict[str, list[float]] = defaultdict(list)
     for r in yrs:
         if r["n"] >= len(weeks):
-            usual[(r["k"], r["id"])].append(r["v"] * 4.0 / r["n"])
+            usual[r["id"]].append(r["v"] / r["n"])
     out = {}
     for r in now:
-        key = (r["k"], r["id"])
-        short = r["v"] / r["n"] if r["v"] is not None and r["n"] else None
-        top = sorted(usual.get(key, []), reverse=True)[:3]
-        long_ = r["v"] / (sum(top) / len(top)) if r["v"] is not None and len(top) >= 2 and sum(top) > 0 else None
-        worst = min([x for x in (short, long_) if x is not None], default=None)
-        basis = "usual" if long_ is not None and (short is None or long_ < short) else "normal"
+        now_w = r["v"] / r["weeks"] if r["v"] is not None and r["weeks"] else None
+        normal_w = r["n"] / r["weeks"] if r["n"] and r["weeks"] else None
+        top = sorted(usual.get(r["id"], []), reverse=True)[:3]
+        usual_w = sum(top) / len(top) if len(top) >= 2 and sum(top) > 0 else None
+        short = now_w / normal_w if now_w is not None and normal_w else None
+        long_ = now_w / usual_w if now_w is not None and usual_w else None
+        # against normal, unless a long fall has become the normal
+        shut = long_ is not None and long_ <= LONG_FALL.get(kind, DISRUPTED) and (short is None or long_ < short)
+        worst = long_ if shut else short
         status = None if worst is None else "disrupted" if worst <= DISRUPTED else "below" if worst <= BELOW else "normal"
-        out[key] = {"kind": r["k"], "id": r["id"], "entity_id": r["entity_id"], "short": short, "long": long_, "worst": worst,
-                    "basis": basis, "status": status, "last_ratio": r["last_ratio"], "weekly": r["weekly"], "tonnes": r["tonnes"],
-                    "now_weekly": (r["v"] / 4.0) if r["v"] is not None else None,
-                    "normal_weekly": (r["n"] / 4.0) if r["n"] else None,
-                    "usual_weekly": sum(top) / len(top) / 4.0 if len(top) >= 2 else None, "as_of": (last + timedelta(days=6)).isoformat()}
+        out[(kind, r["id"])] = {
+            "kind": kind, "id": r["id"], "entity_id": r["entity_id"], "short": short, "long": long_, "worst": worst,
+            "basis": "usual" if shut else "normal", "status": status, "last_ratio": r["last_ratio"], "weekly": r["weekly"],
+            "tonnes": r["tonnes"], "now_weekly": now_w, "normal_weekly": normal_w, "usual_weekly": usual_w,
+            "as_of": (last + timedelta(days=6)).isoformat()}
     return out
 
 
@@ -574,7 +584,7 @@ def compute(q: Q, today: date | None = None, settings: dict | None = None, get: 
             row["crowd"] = crowd_for(q, (lane_cfg.get(sk) or {}).get("crowd") or [])
             row["trade"] = trade.get(sk)
         if weekly < MIN_WEEKLY or s["status"] is None:
-            row.update(chance=None, level=None, note="not enough ships a week to call", impact=None, score=0)
+            row.update(status=None, chance=None, level=None, note="not enough ships a week to call", impact=None, score=0)
             out.append(row)
             continue
         parts = row["parts"]
@@ -758,7 +768,7 @@ def watch(q: Q, kind: str = "port", view: str = "top", region: str | None = None
     d = _cached(q, settings, today, build, get, alerts_fn)
     rows = [r for r in d["places"] if r["kind"] == kind]
     callable_ = [r for r in rows if r.get("chance") is not None]
-    tiles = {"total": len(rows), "disrupted": sum(1 for r in rows if r["status"] == "disrupted"),
+    tiles = {"total": len(rows), "judged": len(callable_), "disrupted": sum(1 for r in rows if r["status"] == "disrupted"),
              "below": sum(1 for r in rows if r["status"] == "below"),
              "normal": sum(1 for r in rows if r["status"] == "normal"),
              "high": sum(1 for r in callable_ if r["level"] == "high"), "medium": sum(1 for r in callable_ if r["level"] == "medium"),
@@ -785,7 +795,8 @@ def watch(q: Q, kind: str = "port", view: str = "top", region: str | None = None
         rows = [r for r in rows if r.get("chance") is not None]
     rows.sort(key=lambda r: (r.get("chance") is None, -(r["score"] or 0), -(r["chance"] or 0)))
     total = len(rows)
-    return {"rows": rows[offset:offset + limit], "count": total, "tiles": tiles, "notes": d["notes"], "as_of": d["as_of"],
+    as_of = next((r["as_of"] for r in d["places"] if r["kind"] == kind), d["as_of"])  # ports and lanes can end a week apart
+    return {"rows": rows[offset:offset + limit], "count": total, "tiles": tiles, "notes": d["notes"], "as_of": as_of,
             "today": d["today"], "forecast_ports": d.get("forecast_ports", 0), "alerts": d.get("alerts", 0),
             "regions": [{"id": k, "name": n} for k, n, _ in REGIONS], "key_countries": keys}
 

@@ -120,7 +120,7 @@ def events(
     end: str | None = Query(None, description="A year or a date: events starting on or before it"),
     min_size: float | None = Query(None, description="Leave out sized events smaller than this (unsized ones stay)"),
     q: str | None = Query(None, description="Words in the title, place or detail"),
-    limit: int = Query(2000, le=20000),
+    limit: int = Query(2000, le=100_000, description="The oldest this many; 100,000 holds the last hundred years"),
 ):
     """Dated events: elections, leaders, coups, conflicts, sporting events, disasters, worked-out episodes
     (recessions, booms...), notable episodes, and your own milestones (source 'user'). Oldest first."""

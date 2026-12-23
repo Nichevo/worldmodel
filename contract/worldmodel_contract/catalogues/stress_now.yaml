@@ -77,7 +77,7 @@ parts:
   - id: outages
     name: Internet outages
     group: unrest
-    about: Internet outages (IODA, KeepItOn) that began in the last 30 days.
+    about: Internet outages of an hour or more (IODA, KeepItOn) that began in the last 30 days, without the faults of IODA's own sensors.
     source: IODA, KeepItOn
     weight: 1
     scale: log

@@ -2,9 +2,10 @@
 
 ioda
     IODA (Internet Outage Detection and Analysis, Georgia Tech): outages it detects for
-    every country from three signals (BGP routes, active probing, darknet traffic). Read
+    every country from several signals (BGP routes, active probing, background traffic). Read
     through its open API, a month at a time from the year in Settings (ioda_from_year);
-    months already complete are kept. Outages shorter than an hour are left out.
+    months already complete are kept. Most of what it lists is noise: only the outages that
+    worldmodel_contract.outages finds real are kept, one event each.
 cloudflare_radar
     Cloudflare Radar's outage centre: outages its staff have checked, with a cause
     (government order, cable cut, power, weather, war ...) and scope. Needs a free Cloudflare
@@ -14,7 +15,7 @@ keepiton
     each with dates, type and stated reason. Saved by hand (get.bat opens the page); a CSV
     or Excel export is read, whatever its exact column names.
 
-Each outage is an event (kind outage, subkind its cause where known); IODA's score is the size.
+Each outage is an event (kind outage, subkind its cause where known); an IODA outage's size is its hours.
 Yearly series by country: internet_outage_hours (IODA) and internet_shutdowns (KeepItOn).
 """
 
@@ -32,6 +33,7 @@ from pathlib import Path
 import duckdb
 import httpx
 
+from worldmodel_contract import outages
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.cities import country_by_name
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS, stage_events
@@ -40,7 +42,6 @@ from worldmodel_data.connectors.tabular import Rows, entity_for, indicator, num,
 log = logging.getLogger(__name__)
 
 IODA_URL = "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events"
-IODA_MIN_SECONDS = 3600
 CLOUDFLARE = "https://api.cloudflare.com/client/v4/radar/annotations/outages"
 
 
@@ -68,27 +69,41 @@ def _months(first_year: int, today: date) -> list[date]:
 
 # ----------------------------------------------------------------------------- IODA
 def ioda_events(records: list[dict]) -> tuple[list[tuple], Rows]:
-    rows, hours = [], defaultdict(float)
+    """An event for each real outage (worldmodel_contract.outages) and the hours a year of them. In a year
+    read whole, a country IODA lists but that had no real outage counts 0 hours."""
+    rows, hours, months, watched = [], defaultdict(float), defaultdict(set), set()
+    entity: dict[str, str | None] = {}
+
+    def ent_of(code: str, name) -> str | None:
+        if code not in entity:
+            entity[code] = _iso2(code) or country_by_name(name)
+        return entity[code]
+
     for r in records:
-        loc = r.get("location") or ""
-        code = loc.split("/")[-1] if isinstance(loc, str) else (loc.get("code") if isinstance(loc, dict) else None)
-        ent = _iso2(code) or country_by_name(r.get("location_name"))
-        start, dur = num(r.get("start")), num(r.get("duration"))
-        if not ent or start is None or not dur or dur < IODA_MIN_SECONDS:
+        code, start = outages.code(r), num(r.get("start"))
+        if code and start is not None and ent_of(code, r.get("location_name")):
+            s = datetime.fromtimestamp(start, timezone.utc)
+            months[s.year].add(s.month)
+            watched.add(entity[code])
+    for o in outages.real(records):
+        ent = ent_of(o.code, o.name)
+        if not ent:
             continue
-        s = datetime.fromtimestamp(start, timezone.utc)
-        e = s + timedelta(seconds=dur)
-        h = dur / 3600
-        hours[(ent, s.year)] += h
-        rows.append((ent, f"ioda:{ent}:{int(start)}", "outage", "detected", f"Internet outage ({h:,.0f} hours)", s.date(),
-                     e.date() if e.date() != s.date() else None, "day", num(r.get("score")), "IODA score", None, None, None,
-                     r.get("location_name"), f"https://ioda.inetintel.cc.gatech.edu/country/{code}?from={int(start) - 86400}&until={int(start + dur) + 86400}",
-                     f"Detected by IODA from internet routing, probing and background traffic; lasted about {h:,.1f} hours."))
+        s, e = datetime.fromtimestamp(o.start, timezone.utc), datetime.fromtimestamp(o.end, timezone.utc)
+        hours[(ent, s.year)] += o.hours
+        long = outages.length(o.hours)
+        rows.append((ent, f"ioda:{ent}:{o.start}", "outage", "detected", f"Internet outage ({long})", s.date(),
+                     e.date() if e.date() != s.date() else None, "day", round(o.hours, 1), "hours", None, None, None,
+                     o.name, f"https://ioda.inetintel.cc.gatech.edu/country/{o.code}?from={o.start - 86400}&until={o.end + 86400}",
+                     f"Up to {o.lost:.0f}% of the country's internet signal was lost, for about {long} (IODA, from internet "
+                     "routing, probing and background traffic)."))
     obs = Rows()
     this = date.today().year
-    for (ent, year), h in hours.items():
+    for year in sorted(months):
         if year < this:
-            obs.add("iso3", ent, "internet_outage_hours", year, round(h, 1))
+            for ent in sorted(watched):
+                if (ent, year) in hours or len(months[year]) == 12:
+                    obs.add("iso3", ent, "internet_outage_hours", year, round(hours.get((ent, year), 0.0), 1))
     return rows, obs
 
 
@@ -99,6 +114,7 @@ class IODA(Connector):
     fetch_every_days = 2
     keeps_files = True
     pause_seconds = 1.0
+    stage_version = 2  # 2: only real outages (worldmodel_contract.outages), sized in hours
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m-%d")
@@ -180,14 +196,16 @@ class IODA(Connector):
         for f in sorted(raw_dir.glob("*.json")):
             d = json.loads(f.read_text(encoding="utf-8"))
             recs += d.get("data") or [] if isinstance(d, dict) else d
-        rows, obs = ioda_events(recs)
-        if not rows:
+        if not recs:
             raise ConnectorError(f"ioda: no outages read from {raw_dir}")
+        rows, obs = ioda_events(recs)
+        log.info("ioda: %d of the %d dips listed are outages of a whole country", len(rows), len(recs))
         self.events_query = stage_events(con, self.source_id, vintage, rows, set())
         self.listed_indicators = [indicator(
             "internet_outage_hours", "Internet outages, hours",
             "Hours a year of country-wide internet outages detected by IODA (Georgia Tech), from routing, probing and "
-            "background traffic; outages under an hour left out. Overlapping outages count once each.", "hours",
+            "background traffic: at least an hour long, with a tenth or more of the country's signal lost. Faults of IODA's "
+            "own sensors, which hit many countries in the same minute, are left out; overlapping dips count once.", "hours",
             "internet", self.source_id, "ioda:hours", decimals=0, aggregation={"method": "sum"})]
         return obs.stage(con, self.source_id, vintage) if len(obs) else EMPTY_OBSERVATIONS
 

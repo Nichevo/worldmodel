@@ -1753,7 +1753,8 @@ export type WatchRow = { kind: "port" | "chokepoint"; id: string; name: string; 
   key?: string; main?: boolean; shores?: string[]; detour?: string | null; crowd?: WatchCrowd[];
   trade?: { year: number | null; world_usd: number; keys: { id: string; name: string; share: number }[] } | null };
 export type RiskWatch = { rows: WatchRow[]; count: number; notes: string[]; as_of: string | null; today: string; forecast_ports: number; alerts: number;
-  tiles: { total: number; disrupted: number; below: number; normal: number; high: number; medium: number; storms: number };
+  // judged: the places with enough ships a week (20) to call; the other counts are of these
+  tiles: { total: number; judged: number; disrupted: number; below: number; normal: number; high: number; medium: number; storms: number };
   regions: { id: string; name: string }[]; key_countries: string[] };
 export type StrikeWatch = { agreements: LabourAgreement[]; past_rounds: number; past_struck: number; today: string; strikes: PortStrike[] };
 export type PressurePatterns = { weeks_before: number;

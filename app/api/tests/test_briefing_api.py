@@ -112,6 +112,26 @@ def test_map_events_window_and_latest(client):
     assert [w["entity_id"] for w in m["watch"]] == ["NZL"]
 
 
+def test_outages_reach_the_world_map_from_twelve_hours_and_have_their_own_colour(monkeypatch):
+    import duckdb
+
+    from worldmodel_api.routes import briefing as routes
+    con = duckdb.connect()
+    con.execute("CREATE TABLE entities (entity_id VARCHAR, short_name VARCHAR)")
+    text = ("event_id", "entity_id", "source_id", "kind", "subkind", "title", "precision", "size_unit", "place", "url", "detail", "color")
+    con.execute("CREATE TABLE events (" + ", ".join(
+        f"{c} {'VARCHAR' if c in text else 'DATE' if c.endswith('_date') else 'DOUBLE'}" for c in routes.EVENT_COLUMNS) + ")")
+    for i, (ent, source, size, unit) in enumerate([("TUN", "ioda", 360.7, "hours"), ("TUV", "ioda", 2.3, "hours"),
+                                                   ("IRQ", "cloudflare_radar", None, None)]):
+        con.execute("INSERT INTO events (event_id, entity_id, source_id, kind, title, start_date, size, size_unit) "
+                    "VALUES (?, ?, ?, 'outage', 'Internet outage', DATE '2026-12-08', ?, ?)", [str(i), ent, source, size, unit])
+    monkeypatch.setattr(routes, "rows", lambda sql, params=None: [
+        dict(zip([c[0] for c in cur.description], r)) for cur in [con.execute(sql, params or [])] for r in cur.fetchall()])
+    world = routes._starting("2026-12-01", "2026-12-31")
+    assert {e["entity_id"] for e in world} == {"TUN", "IRQ"} and {e["group"] for e in world} == {"outage"}
+    assert [e["entity_id"] for e in routes._starting("2026-12-01", "2026-12-31", "TUV")] == ["TUV"]  # its own list has them all
+
+
 def test_news_cards_put_the_newest_day_first():
     """A week-old Wikipedia item scores higher than today's feed headline, but today's comes first."""
     from worldmodel_api.briefing import news_cards

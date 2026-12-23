@@ -40,7 +40,7 @@ function NowBar({ r }: { r: WatchRow }) {
 }
 
 function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; onOpen: () => void; logged?: string; onLog: () => void }) {
-  const [label, tone] = r.status ? STATUS[r.status] : ["Not enough data", "muted"];
+  const [label, tone] = r.status ? STATUS[r.status] : ["Too few ships to call", "muted"];
   const unit = r.kind === "port" ? "calls" : "ships";
   const usual = r.basis === "usual" && r.vs_usual != null && r.status !== "normal";
   const ref = usual ? r.usual_weekly : r.normal_weekly;
@@ -80,7 +80,8 @@ function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; o
               {r.impact ? <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
                 <li>{r.impact.text}{r.impact.share != null ? `, about ${Math.round(r.impact.share)}% of a normal month` : ""} <span className="muted">({r.impact.basis})</span></li>
                 {r.impact.lines.map((l) => <li key={l}>{l}</li>)}</ul> : <p className="muted">No past hits here or at places like it yet.</p>}
-              <div className="muted">Usually about {Math.round(r.weekly ?? 0).toLocaleString()} {unit} a week. Weeks to {r.as_of}.</div>
+              <div className="muted">Usually about {Math.round(r.weekly ?? 0).toLocaleString()} {unit} a week.
+                {r.usual_weekly != null && r.vs_usual != null ? ` In the busiest three of the last six years, ${Math.round(r.usual_weekly).toLocaleString()} (${signed(r.vs_usual)}).` : ""} Four weeks to {r.as_of}.</div>
             </div>
             <div>
               <b>Open</b>
@@ -143,7 +144,8 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
       {t ? (
         <div className="tiles" style={{ margin: "8px 0 12px" }}>
           {kind === "port" ? <>
-            <div className="tile card"><div className="value">{t.below + t.disrupted}</div><div className="label">below normal or disrupted, of {t.total.toLocaleString()} ports</div></div>
+            <div className="tile card" title="Smaller ports are too noisy to call: one ship more or less is a big change there"><div className="value">{t.below + t.disrupted}</div>
+              <div className="label">10% or more below normal, of the {t.judged.toLocaleString()} ports with 20 or more calls a week</div></div>
             <div className="tile card"><div className="value">{t.high}</div><div className="label">with a high chance</div></div>
             <div className="tile card"><div className="value">{t.medium}</div><div className="label">with a medium chance</div></div>
             <div className="tile card"><div className="value">{t.storms}</div><div className="label">with rough weather or a storm alert ahead</div></div>
@@ -186,8 +188,9 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
         </div>) : null}
       {d?.notes.map((n) => <p key={n} className="caption">{n}</p>)}
       <p className="caption">
-        Where it stands is the last four weeks against normal (the same weeks of earlier years, scaled by the eight weeks before) or against the same weeks in the
-        busiest three of the six years before, whichever is lower, so a long shutdown does not come to look normal. Disrupted is 25% or more below, below normal 10%.
+        Where it stands is the last four full weeks against normal (the same weeks of earlier years, scaled by the eight weeks before). Disrupted is 25% or more below,
+        below normal 10%. So that a long shutdown does not come to look normal, {kind === "port" ? "a port at half or less" : "a lane 25% or more below"} the same weeks in the busiest three
+        of the six years before is disrupted too.
         The chance is a rule of thumb for a week 25% or more below normal in the next 30 days (for a place already disrupted, that it is still disrupted in four weeks),
         joined from its parts: how often it happened in these months since 2019, gales, big waves or heavy rain in the 7-day forecast
         {d ? ` (${d.forecast_ports} ports with weather history)` : ""} weighed by how much they mattered before, GDACS storm alerts nearby, Strike watch,

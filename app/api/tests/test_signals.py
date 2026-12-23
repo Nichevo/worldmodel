@@ -48,8 +48,11 @@ def test_military_plane_samples_average_over_the_day():
 
 
 def test_outages_fill_the_days_they_cover_and_read_back_ninety_days_first():
-    start = int(datetime(2026, 12, 1, 6, tzinfo=UTC).timestamp())
-    events = [{"location": "country/NZ", "start": start, "duration": 2 * 86400, "score": 999.0},
+    start = int(datetime(2026, 12, 1, 6, 10, tzinfo=UTC).timestamp())
+    events = [{"location": "country/NZ", "start": start, "duration": 2 * 86400, "score": 99_999.0},
+              # IODA's own sensors dropping out: the same minute in many countries
+              *({"location": f"country/{c}", "start": start + 600, "duration": 2 * 86400, "score": 99_999.0}
+                for c in ("AU", "FR", "US", "DE", "BT")),
               {"location": "asn/123", "start": start, "duration": 3600, "score": 5.0}]
     calls = []
 
@@ -57,10 +60,11 @@ def test_outages_fill_the_days_they_cover_and_read_back_ninety_days_first():
         calls.append((a, b))
         return events
     con = G.connect()
-    n = G.save_outages(con, fetch, today=date(2026, 12, 8), iso3={"NZ": "NZL"}, sleep=lambda s: None)
+    n = G.save_outages(con, fetch, today=date(2026, 12, 8), iso3={"NZ": "NZL", "AU": "AUS"}, sleep=lambda s: None)
     assert n == 90 and calls[0][0] == date(2026, 9, 9) and calls[-1][1] == date(2026, 12, 7)
     got = dict(G.series("outage", "NZL", since="2026-11-30", con=con))
-    assert got["2026-11-30"] == 0.0 and got["2026-12-01"] == pytest.approx(3.0) and got["2026-12-03"] == pytest.approx(3.0)
+    assert got["2026-11-30"] == 0.0 and got["2026-12-01"] == pytest.approx(5.0) and got["2026-12-03"] == pytest.approx(5.0)
+    assert not any(v for _, v in G.series("outage", "AUS", con=con))
     calls.clear()
     G.save_outages(con, fetch, today=date(2026, 12, 9), iso3={"NZ": "NZL"}, sleep=lambda s: None)
     assert calls == [(date(2026, 12, 6), date(2026, 12, 8))]  # the last three days read again

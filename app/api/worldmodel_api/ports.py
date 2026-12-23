@@ -57,33 +57,32 @@ def places(q: Q, entity: str | None = None, end: date | None = None, weeks: int 
     end with the last one stored, or with the week holding `end` for a look back in time."""
     if not _has(q, "traffic_weekly"):
         return []
-    last = q("SELECT max(week) AS w FROM traffic_weekly", [])[0]["w"]
-    if not last:
-        return []
-    if end is not None:
-        first = q("SELECT min(week) AS w FROM traffic_weekly", [])[0]["w"]
-        want = end - timedelta(days=end.weekday())  # weeks start on Monday
-        last = max(first, min(last, want))
+    spans = q("SELECT place_kind AS k, min(week) AS a, max(week) AS b FROM traffic_weekly GROUP BY 1", [])
     weeks = max(1, min(int(weeks), 26))
-    a, b = last - timedelta(days=7 * (weeks - 1)), last - timedelta(days=364)
-    where, params = "WHERE week <= ?", [a, a, b, last]
-    if entity:
-        where, params = where + " AND entity_id = ?", [*params, entity]
-    got = q(f"""SELECT place_kind, place_id, any_value(entity_id) AS entity_id,
-                       sum(value) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS now,
-                       sum(normal) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS normal_now,
-                       avg(value) FILTER (WHERE week >= ?) AS weekly
-                FROM traffic_weekly {where} GROUP BY 1, 2""", params)
     ports, chokes = _layer_props(q, "ports"), _layer_props(q, "chokepoints")
     out = []
-    for g in got:
-        p = (ports if g["place_kind"] == "port" else chokes).get(g["place_id"], {})
-        vs = round(100 * (g["now"] / g["normal_now"] - 1), 1) if g["now"] is not None and g["normal_now"] else None
-        out.append({"kind": g["place_kind"], "id": g["place_id"], "name": p.get("name") or g["place_id"],
-                    "entity_id": g["entity_id"] or p.get("country"), "weekly": _r(g["weekly"]), "vs_normal": vs,
-                    "lat": p.get("lat"), "lon": p.get("lon")})
+    for s in spans:  # ports and chokepoints each to their own last week: one can be a week behind the other
+        last = s["b"]
+        if end is not None:
+            last = max(s["a"], min(last, end - timedelta(days=end.weekday())))  # weeks start on Monday
+        a, b = last - timedelta(days=7 * (weeks - 1)), last - timedelta(days=364)
+        where, params = "WHERE place_kind = ? AND week <= ?", [a, a, b, s["k"], last]
+        if entity:
+            where, params = where + " AND entity_id = ?", [*params, entity]
+        got = q(f"""SELECT place_id, any_value(entity_id) AS entity_id,
+                           sum(value) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS now,
+                           sum(normal) FILTER (WHERE week >= ? AND normal IS NOT NULL) AS normal_now,
+                           avg(value) FILTER (WHERE week >= ?) AS weekly
+                    FROM traffic_weekly {where} GROUP BY 1""", params)
+        for g in got:
+            p = (ports if s["k"] == "port" else chokes).get(g["place_id"], {})
+            vs = round(100 * (g["now"] / g["normal_now"] - 1), 1) if g["now"] is not None and g["normal_now"] else None
+            out.append({"kind": s["k"], "id": g["place_id"], "name": p.get("name") or g["place_id"],
+                        "entity_id": g["entity_id"] or p.get("country"), "weekly": _r(g["weekly"]), "vs_normal": vs,
+                        "lat": p.get("lat"), "lon": p.get("lon"),
+                        "as_of": (last + timedelta(days=6)).isoformat(), "from": a.isoformat()})
     out.sort(key=lambda r: -(r["weekly"] or 0))
-    return [{**r, "as_of": (last + timedelta(days=6)).isoformat(), "from": a.isoformat()} for r in out]
+    return out
 
 
 def weeks_span(q: Q) -> dict:
