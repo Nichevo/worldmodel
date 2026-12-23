@@ -321,6 +321,45 @@ def test_worldsteel_fills_in_every_listed_country(con):
     assert value(con, "NZL", "steel_bof_share", "2024-01-01") == 100
 
 
+CONTENTS = """World Steel in Figures 2026
+Major steel-producing countries 2024 and 2025 9
+Crude steel production by process 2025 10
+Mt Oxygen % Electric % Other % Total %
+China e 960.1 89.5 10.5 - 100.0
+India 164.9 42.3 55.0 2.7 100.0
+Finland 3.5 64.4 35.6 100.0
+Slovakia 3.9 90.0 10.0 100.0
+"""
+
+
+def test_worldsteel_shares_are_not_read_as_tonnes():
+    """The 2026 edition names the production table in its list of contents, just before the table of shares."""
+    from worldmodel_data.connectors.sectors import wsif_tables
+    prod, eaf = wsif_tables(CONTENTS)
+    assert prod == {}
+    assert eaf[("IND", 2025)] == 55.0 and eaf[("SVK", 2025)] == 10.0
+    # the real table further on still counts
+    prod, _ = wsif_tables(CONTENTS + """World 1 850.0
+Major steel-producing countries 2024 and 2025
+2025 2024
+Rank Mt Rank Mt
+China e 1 960.1 1 1 005.1
+India 2 164.9 2 149.6
+World 1 850.0 1 884.6
+""")
+    assert prod == {("CHN", 2025): pytest.approx(960.1e6), ("CHN", 2024): pytest.approx(1005.1e6),
+                    ("IND", 2025): pytest.approx(164.9e6), ("IND", 2024): pytest.approx(149.6e6)}
+
+
+def test_worldsteel_keeps_the_shares_without_a_production_table(tmp_path):
+    from worldmodel_data.connectors.sectors import WorldSteel
+    (tmp_path / "World-Steel-in-Figures-2026.txt").write_text(CONTENTS, encoding="utf-8")
+    db = duckdb.connect()
+    rel = WorldSteel().stage(db, tmp_path, "2026", "2026-12-24")
+    got = {i for (i,) in db.execute(f"SELECT DISTINCT indicator_id FROM ({rel})" if rel.lstrip().lower().startswith("select") else f"SELECT DISTINCT indicator_id FROM {rel}").fetchall()}
+    assert got == {"steel_eaf_share", "steel_bof_share"}
+
+
 def test_services_everyday_and_material_sectors():
     groups = sec.groups()
     assert groups["services"] and groups["everyday"] and groups["transport"] == "Transport"

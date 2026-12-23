@@ -1327,6 +1327,14 @@ def _ws_rows(lines: list[str]) -> list[tuple[str, list[float | None]]]:
     return rows
 
 
+def _makes_sense(got: dict[tuple[str, int], float], years: list[int]) -> bool:
+    """Is this the production table? China has made the most steel of any country since 1996, over 100
+    million tonnes a year. The heading also stands in the list of contents, where the lines after it can be
+    another table's: in the 2026 edition shares in % were read as million tonnes, with Belgium on top."""
+    return all((tops := {e: v for (e, y), v in got.items() if y == year}) and max(tops, key=tops.get) == "CHN" and tops["CHN"] > 100e6
+               for year in years)
+
+
 def wsif_tables(text: str, oxygen: dict[tuple[str, int], float] | None = None) -> tuple[dict[tuple[str, int], float], dict[tuple[str, int], float]]:
     """From World Steel in Figures text: crude steel production in tonnes, and the electric arc
     furnace share in %, keyed by (entity, year). The oxygen (blast furnace) share goes into
@@ -1344,11 +1352,15 @@ def wsif_tables(text: str, oxygen: dict[tuple[str, int], float] | None = None) -
             if len(order) < 2:
                 continue
             end = next((j for j in range(i + 1, min(i + 120, len(lines))) if "world" in low[j] and "total" in low[j] or low[j].startswith("world")), min(i + 120, len(lines)))
+            got: dict[tuple[str, int], float] = {}
             for ent, vals in _ws_rows(lines[i + 1:end]):
                 mt = vals[1::2] if len(vals) >= 4 else vals  # rank, tonnes, rank, tonnes (or tonnes only)
                 for y, v in zip(order[:2], mt[:2]):
                     if v is not None and 0 < v <= 1200:
-                        prod.setdefault((ent, y), v * 1e6)
+                        got.setdefault((ent, y), v * 1e6)
+            if _makes_sense(got, order[:2]):
+                for k, v in got.items():
+                    prod.setdefault(k, v)
         elif "crude steel production by process" in x:
             m = re.search(r"\b(20\d\d)\b", " ".join(lines[i:i + 3]))
             if not m:
@@ -1358,7 +1370,8 @@ def wsif_tables(text: str, oxygen: dict[tuple[str, int], float] | None = None) -
             for ent, vals in _ws_rows(lines[i + 1:end]):
                 if len(vals) >= 3 and vals[0] is not None and (vals[1] is not None or vals[2] is not None):
                     bof, el = vals[1] or 0.0, vals[2] or 0.0
-                    if 0 <= el <= 100 and 0 <= bof <= 100 and 90 <= bof + el + (vals[3] or 0.0 if len(vals) > 3 else 0.0) <= 100.5:
+                    other = (vals[3] or 0.0) if len(vals) > 3 else 0.0  # or the total, where "other" is left blank
+                    if 0 <= el <= 100 and 0 <= bof <= 100 and any(90 <= x <= 100.5 for x in (bof + el, bof + el + other)):
                         eaf.setdefault((ent, y), el)
                         if oxygen is not None:
                             oxygen.setdefault((ent, y), bof)
@@ -1367,7 +1380,9 @@ def wsif_tables(text: str, oxygen: dict[tuple[str, int], float] | None = None) -
 
 class WorldSteel(Connector):
     source_id = "worldsteel"
-    stage_version = 2  # 2: the blast furnace (oxygen) share too, for the "Who uses which way" map
+    # 2: the blast furnace (oxygen) share too, for the "Who uses which way" map
+    # 3: a table that is not the production table is not read as one (2026 edition)
+    stage_version = 3
     fetch_every_days = 90
     keeps_files = True  # each edition has two years; older editions give older years
 
@@ -1406,8 +1421,10 @@ class WorldSteel(Connector):
                 prod.setdefault(k, v)
             for k, v in e.items():
                 eaf.setdefault(k, v)
-        if not prod:
+        if not prod and not eaf:
             raise ConnectorError("worldsteel: no country production read; the PDF's tables may have changed")
+        if not prod:
+            log.warning("worldsteel: no production table found in %s; the shares were read, and production comes from USGS", files[0].name)
         rows, found = Rows(), set()
         targets = [st for name, opts in production_targets("worldsteel").items() for st, _ in opts]
         for (ent, y), v in prod.items():
