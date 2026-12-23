@@ -7,6 +7,13 @@ unless the backup_keys setting is on), zipped into one file in the backup folder
 default worldmodel-backups beside the worldmodel folder). Backup zips are not encrypted,
 so keys stay out of them unless asked for.
 Downloads, vintages and warehouse builds are left out: a refresh makes them again.
+
+A second copy can go to a network drive (a NAS) once a week: the same files plus, unless switched
+off, what the app gathered over time and cannot fetch again (planes, ships and flights seen, its own
+forecast record, events, watched zones and projects, shipyards, road counts, saved news pictures).
+It is made after the scheduled refresh once nas_backup_days have passed since the last one that worked,
+as a full zip every nas_backup_full_days with change zips between, in <NAS folder>/worldmodel.
+The folder comes from the nas_backup_folder setting, else NAS_BACKUP_FOLDER in .env.
 """
 
 from __future__ import annotations
@@ -81,14 +88,24 @@ CHANGES = "-changes"   # a backup holding only the files that changed since the 
 LISTING = "_files.json"  # in each backup: every file the folders held then, with its size and time
 
 
-def _walk(root: Path, user: Path, big: int, skipped: list[str]) -> dict[str, tuple[Path, list[int]]]:
+# What the app gathered over time and cannot fetch again (NAS backups only; folders under the data folder).
+GATHERED = ("live", "forecasts", "events", "zones", "projects", "yards", "congestion", "media", "space", "outlook", "stress")
+# Already packed: stored as they are, so zipping them costs no time.
+PACKED = {".zip", ".gz", ".7z", ".xz", ".bz2", ".zst", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf", ".xlsx", ".xlsm",
+          ".docx", ".pptx", ".npz", ".parquet", ".pmtiles", ".tif", ".tiff", ".mp4", ".mp3"}
+SQLITE = {".sqlite", ".sqlite3", ".db"}
+
+
+def _walk(root: Path, user: Path, big: int, skipped: list[str], more: tuple[str, ...] = ()) -> dict[str, tuple[Path, list[int]]]:
     """Every file to back up: name in the zip -> (path, [size, modified time])."""
     out: dict[str, tuple[Path, list[int]]] = {}
-    for base, name in ((root / "manual", "manual"), (user, "user")):
+    for base, name in ((root / "manual", "manual"), (user, "user"), *((root / m, m) for m in more)):
         if not base.is_dir():
             continue
         for dirpath, _, files in os.walk(base):
             for f in files:
+                if f.endswith(("-wal", "-shm", "-journal")):
+                    continue  # a database's side files: the database itself is copied whole
                 p = Path(dirpath) / f
                 try:
                     st = p.stat()
@@ -120,8 +137,36 @@ def _chains(d: Path) -> list[list[Path]]:
     return chains
 
 
+def _add(z: zipfile.ZipFile, p: Path, arc: str) -> None:
+    """One file into the zip: a database through SQLite's own copy (right even while the app writes to it),
+    packed files as they are."""
+    ext = p.suffix.lower()
+    if ext in SQLITE:
+        import sqlite3
+        import tempfile
+
+        fd, name = tempfile.mkstemp(suffix=ext)
+        os.close(fd)
+        tmp = Path(name)
+        try:
+            src = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True, timeout=30)
+            dst = sqlite3.connect(tmp)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
+            z.write(tmp, arc)
+            return
+        except sqlite3.Error:
+            pass  # not a database after all: copied as a file below
+        finally:
+            tmp.unlink(missing_ok=True)
+    z.write(p, arc, compress_type=zipfile.ZIP_STORED if ext in PACKED else zipfile.ZIP_DEFLATED)
+
+
 def backup(root: Path | None = None, settings: dict | None = None, to: Path | None = None, say=print,
-           changes: bool = False) -> Path:
+           changes: bool = False, more: tuple[str, ...] = ()) -> Path:
     """Zip the manual folder, the user folder and .env (key names only, unless the backup_keys
     setting is on) into one file. changes: only the files new or changed since the last backup,
     unless the last full backup is older than backup_full_days (then a full one). Keeps the newest
@@ -134,7 +179,7 @@ def backup(root: Path | None = None, settings: dict | None = None, to: Path | No
     big = int(float(s.get("backup_big_mb", 200)) * 1024 ** 2)
     user = Path(os.environ["WORLDMODEL_USER_DIR"]) if os.environ.get("WORLDMODEL_USER_DIR") else root / "user"
     skipped: list[str] = []
-    files = _walk(root, user, big, skipped)
+    files = _walk(root, user, big, skipped, more)
     before = None
     chains = _chains(d)
     if changes and chains:
@@ -151,23 +196,29 @@ def backup(root: Path | None = None, settings: dict | None = None, to: Path | No
         if not target.exists() and (last is None or _order(target.name) > last):
             break
     n = 0
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for arc, (p, sig) in files.items():
-            if before is not None and before.get(arc) == sig:
-                continue
-            try:
-                z.write(p, arc)
-            except OSError:
-                continue
-            n += 1
-        z.writestr(LISTING, json.dumps({k: v[1] for k, v in files.items()}))
-        env = env_file()
-        if env.is_file():
-            if s.get("backup_keys"):
-                z.write(env, ".env")
-            else:
-                z.writestr(".env.names", key_names(env.read_text(encoding="utf-8", errors="replace")))
-            n += 1
+    part = target.with_name(target.name + ".part")  # renamed when whole, so a stopped backup never looks like one
+    try:
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            for arc, (p, sig) in files.items():
+                if before is not None and before.get(arc) == sig:
+                    continue
+                try:
+                    _add(z, p, arc)
+                except OSError:
+                    continue
+                n += 1
+            z.writestr(LISTING, json.dumps({k: v[1] for k, v in files.items()}))
+            env = env_file()
+            if env.is_file():
+                if s.get("backup_keys"):
+                    z.write(env, ".env")
+                else:
+                    z.writestr(".env.names", key_names(env.read_text(encoding="utf-8", errors="replace")))
+                n += 1
+    except BaseException:
+        part.unlink(missing_ok=True)  # a NAS that went away halfway, or Ctrl+C: no half zip is left
+        raise
+    part.replace(target)
     what = f"{n} changed files" if before is not None else f"{n} files"
     say(f"Backed up {what} to {target} ({target.stat().st_size / 1024 ** 2:.1f} MB).")
     if skipped:
@@ -184,10 +235,11 @@ def backup(root: Path | None = None, settings: dict | None = None, to: Path | No
     return target
 
 
-def restore(name: str, to: Path, settings: dict | None = None, root: Path | None = None) -> int:
+def restore(name: str, to: Path, settings: dict | None = None, root: Path | None = None, folder: Path | None = None) -> int:
     """Put the files as they were at backup `name` into the folder `to` (never over the live folders):
-    its full backup, then each change backup up to it, then files gone by then taken out. Returns files written."""
-    d = backup_dir(settings, root)
+    its full backup, then each change backup up to it, then files gone by then taken out. Returns files written.
+    folder: where the backups are (default the backup folder; the NAS copy is in nas_dir())."""
+    d = folder or backup_dir(settings, root)
     for chain in _chains(d):
         names = [f.name for f in chain]
         if name in names:
@@ -208,9 +260,10 @@ def restore(name: str, to: Path, settings: dict | None = None, root: Path | None
                 dest.write_bytes(z.read(info))
     final = _listing(upto[-1])
     if final is not None:
+        tops = {"manual", "user"} | {k.split("/")[0] for k in final}
         for p in to.rglob("*"):
             rel = p.relative_to(to).as_posix()
-            if p.is_file() and rel.split("/")[0] in ("manual", "user") and rel not in final:
+            if p.is_file() and rel.split("/")[0] in tops and rel not in final:
                 p.unlink()
     return sum(1 for p in to.rglob("*") if p.is_file())
 
@@ -218,6 +271,90 @@ def restore(name: str, to: Path, settings: dict | None = None, root: Path | None
 def backed_up_today(settings: dict | None = None, root: Path | None = None) -> bool:
     today = datetime.now().strftime("%Y-%m-%d")
     return any(b["name"].startswith(f"{PREFIX}{today}") for b in backups(settings, root))
+
+
+# ----------------------------------------------------------------------------- the weekly copy on a NAS
+NAS_STATE = "nas_backup.json"   # in the user folder: when the last NAS backup worked, and the last failure
+
+
+def nas_root(settings: dict | None = None) -> str:
+    """The NAS folder from Settings, else NAS_BACKUP_FOLDER (from .env or the environment); "" when not set."""
+    s = settings or local.load_settings()
+    folder = str(s.get("nas_backup_folder") or "").strip()
+    if not folder:
+        folder = os.environ.get("NAS_BACKUP_FOLDER", "").strip()
+    if not folder:
+        env = env_file()
+        if env.is_file():
+            for line in env.read_text(encoding="utf-8", errors="replace").splitlines():
+                m = re.match(r"\s*NAS_BACKUP_FOLDER\s*=\s*(.*)", line)
+                if m:
+                    folder = m.group(1).strip().strip('"').strip("'")
+    return folder
+
+
+def nas_dir(settings: dict | None = None) -> Path | None:
+    root = nas_root(settings)
+    return Path(root) / "worldmodel" if root else None
+
+
+def _state_path(root: Path) -> Path:
+    user = Path(os.environ["WORLDMODEL_USER_DIR"]) if os.environ.get("WORLDMODEL_USER_DIR") else root / "user"
+    return user / NAS_STATE
+
+
+def nas_state(root: Path | None = None) -> dict:
+    try:
+        d = json.loads(_state_path(root or local.home()).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_state(root: Path, d: dict) -> None:
+    p = _state_path(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+
+
+def nas_due(settings: dict | None = None, root: Path | None = None, now: datetime | None = None) -> bool:
+    s = settings or local.load_settings(root)
+    if not nas_root(s):
+        return False
+    last = nas_state(root).get("last_ok")
+    if not last:
+        return True
+    try:
+        return ((now or datetime.now()) - datetime.fromisoformat(last)).total_seconds() >= float(s.get("nas_backup_days", 7)) * 86400 - 3600
+    except ValueError:
+        return True
+
+
+def nas_backup(root: Path | None = None, settings: dict | None = None, say=print, force: bool = False) -> Path | None:
+    """The weekly copy on the NAS when due (force: now). Returns the zip, or None when not due or not set.
+    Raises OSError with a plain message when the NAS cannot be reached; the next run tries again."""
+    root = root or local.home()
+    s = settings or local.load_settings(root)
+    d = nas_dir(s)
+    if d is None or not (force or nas_due(s, root)):
+        return None
+    state = nas_state(root)
+    state["last_try"] = datetime.now().isoformat(timespec="seconds")
+    base = d.parent
+    try:
+        if not base.is_dir():
+            raise OSError(f"the NAS folder {base} cannot be reached (is the NAS on, and can this PC open that folder?)")
+        nas = {**s, "backup_full_days": s.get("nas_backup_full_days", 28), "backup_keep": s.get("nas_backup_keep", 3),
+               "backup_big_mb": s.get("nas_backup_big_mb", 0)}
+        more = GATHERED if s.get("nas_backup_gathered", True) else ()
+        out = backup(root, nas, d, say=say, changes=True, more=more)
+    except OSError as exc:
+        state["error"] = str(exc)
+        _save_state(root, state)
+        raise
+    state.update(last_ok=state["last_try"], last_file=out.name, last_mb=round(out.stat().st_size / 1024 ** 2, 1), error=None)
+    _save_state(root, state)
+    return out
 
 
 # ----------------------------------------------------------------------------- the scheduled refresh

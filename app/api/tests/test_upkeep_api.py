@@ -165,3 +165,21 @@ def test_held_back_download_on_todo_and_let_through(client, tmp_path):
     assert not any(i["kind"] == "held" for i in client.get("/api/v1/todo").json()["items"])
     assert client.post("/api/v1/source-changes/let-through/jodi").status_code == 404
     assert client.post("/api/v1/source-changes/let-through/nosuch").status_code == 404
+
+
+def test_nas_copy_job_and_state(client, tmp_path):
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    client.put("/api/v1/settings", json={"nas_backup_folder": str(nas)})
+    u = client.get("/api/v1/upkeep").json()["nas"]
+    assert u["folder"] == str(nas / "worldmodel") and u["due"] and not u["from_env"]
+    j = client.post("/api/v1/jobs", json={"kind": "nas"}).json()
+    assert j["kind"] == "nas"
+    for _ in range(60):
+        j = client.get("/api/v1/jobs").json()
+        if not j["running"]:
+            break
+        time.sleep(0.5)
+    assert j["exit_code"] == 0, j["lines"]
+    u = client.get("/api/v1/upkeep").json()["nas"]
+    assert u["last_ok"] and not u["due"] and list((nas / "worldmodel").glob("worldmodel-backup-*.zip"))

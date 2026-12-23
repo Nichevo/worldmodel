@@ -779,6 +779,12 @@ export type Settings = {
   layout_check: boolean; // compare each download with the last one
   layout_hold: boolean; // keep the old data when a new download looks wrong
   backup_big_mb: number;
+  nas_backup_folder: string; // a second copy on a network drive; blank: NAS_BACKUP_FOLDER in .env, else off
+  nas_backup_days: number;
+  nas_backup_full_days: number;
+  nas_backup_keep: number;
+  nas_backup_gathered: boolean; // also what the app gathered and cannot fetch again
+  nas_backup_big_mb: number;
   views_fetch: boolean; // ViEWS conflict forecasts
   predictions_on_charts: boolean; // your predictions as dots on charts
   speed_record: boolean; // time every API call, page and map layer (Speed page)
@@ -1522,7 +1528,7 @@ export type InboxState = {
   sources: { source_id: string; name: string }[];
 };
 export type Job = {
-  running: boolean; kind: "refresh" | "inbox" | "get" | "backup" | "load" | "scrape" | "check" | "watch" | "weblist" | null;
+  running: boolean; kind: "refresh" | "inbox" | "get" | "backup" | "nas" | "load" | "scrape" | "check" | "watch" | "weblist" | null;
   label: string | null; lines: string[];
   exit_code: number | null; sources?: string[]; started_at?: string; finished_at?: string | null; by?: "app" | "outside";
   progress?: {
@@ -1549,6 +1555,8 @@ export type PastCheck = { at: string; how: string; counts: { ok?: number; slow?:
 export type Upkeep = {
   schedule: { available: boolean; exists: boolean; next_run?: string; status?: string };
   backup_folder: string; backups: { name: string; bytes: number; at: string; kind?: "full" | "changes" }[]; env_file: string;
+  nas?: { folder: string | null; from_env: boolean; due: boolean; last_ok: string | null; last_try: string | null;
+    last_file: string | null; last_mb: number | null; error: string | null };
 };
 export type ManualFile = {
   source_id: string; name: string; by_hand: boolean; optional: boolean; get: string; what: string; cadence: string; folder: string;
