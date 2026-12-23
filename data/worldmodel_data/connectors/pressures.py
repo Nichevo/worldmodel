@@ -133,11 +133,28 @@ def cds_status(client: httpx.Client, jid: str, token: str) -> dict:
     return g.json()
 
 
+def cds_reason(client: httpx.Client, jid: str, token: str) -> str:
+    """Why the CDS rejected or failed a job: the job itself says only "rejected"; its results answer carries the
+    reason (title, detail and the end of the traceback)."""
+    try:
+        r = client.get(f"{CDS}/retrieve/v1/jobs/{jid}/results", headers=_cds_headers(client, token), timeout=60)
+        e = r.json()
+    except (httpx.HTTPError, ValueError):
+        return ""
+    if not isinstance(e, dict):
+        return ""
+    parts = [str(e.get(k)) for k in ("title", "detail") if e.get(k)]
+    tb = str(e.get("traceback") or "").strip().splitlines()
+    if tb:
+        parts.append(tb[-1])
+    return " - ".join(dict.fromkeys(parts))
+
+
 def cds_collect(client: httpx.Client, dataset: str, job: dict, token: str, dest: Path) -> Path:
     """Save a finished job's file at dest (a .zip if the CDS sends one)."""
     jid = job.get("jobID") or job.get("id")
     if job.get("status") != "successful":
-        detail = job.get("detail") or job.get("message") or job.get("title") or ""
+        detail = job.get("detail") or job.get("message") or job.get("title") or cds_reason(client, jid, token)
         raise CDSError(f"CDS: {dataset} job {jid} {job.get('status')}: {str(detail)[:300]}")
     res = client.get(f"{CDS}/retrieve/v1/jobs/{jid}/results", headers=_cds_headers(client, token), timeout=60)
     res.raise_for_status()

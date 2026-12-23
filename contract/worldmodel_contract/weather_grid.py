@@ -34,9 +34,11 @@ MEASURES: dict[str, dict] = {
     "snow": {"name": "Snow", "unit": "mm", "era5": "snowfall", "short": ("sf", "snowfall"),
              "how": "sum", "factor": 1000.0, "scale": 1.0, "kind": "amount",
              "about": "Snow that fell over the month, as millimetres of water once melted (about a tenth of its depth)"},
-    "sun": {"name": "Sunshine", "unit": "hours", "era5": "sunshine_duration", "short": ("sund", "sunshine_duration"),
+    "sun": {"name": "Sunshine", "unit": "hours", "era5": None, "short": ("sund", "sunshine_duration"),
             "how": "sum", "factor": 1 / 3600, "scale": 1.0, "kind": "amount",
-            "about": "Hours of bright sunshine over the month"},
+            "about": "Hours of bright sunshine over the month (for a clicked square only, from Open-Meteo: the "
+                     "ERA5 monthly means on the Copernicus store have no sunshine duration, and asking for it "
+                     "got every request rejected)"},
     "soil": {"name": "Soil moisture", "unit": "%", "era5": "volumetric_soil_water_layer_1", "short": ("swvl1", "volumetric_soil_water_layer_1"),
              "how": "mean", "factor": 100.0, "scale": 0.1, "kind": "level",
              "about": "Water in the top 7 cm of soil, as a share of its volume (land only)"},
@@ -52,7 +54,8 @@ MEASURES: dict[str, dict] = {
                 "about": "SPEI over the last 3 months (from the drought source): 0 usual, below -1 drought, "
                          "below -2 extreme drought, above 1 unusually wet"},
 }
-# Fetched from the ERA5 monthly means (source era5_monthly); "drought" comes from era5_drought's SPEI grids.
+# Fetched from the ERA5 monthly means (source era5_monthly); "drought" comes from era5_drought's SPEI grids;
+# "sun" has no grid (Open-Meteo for a clicked square).
 ERA5_MEASURES = tuple(k for k, m in MEASURES.items() if m["era5"])
 
 
