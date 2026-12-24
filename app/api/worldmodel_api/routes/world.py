@@ -869,8 +869,9 @@ def _schedule_of(mmsi: int, ports: dict, now: float | None = None) -> dict | Non
     here = live.SHIPS.ships.get(mmsi) or {}
     if not is_cargo(d.get("kind") or here.get("kind")):
         return None
-    return live.SHIPS.schedules.status(mmsi, {**d, "imo": d.get("imo") or here.get("imo"), "name": d.get("name") or here.get("name")},
-                                       here, journeys.going_to({**d, **{k: here[k] for k in ("speed_kn",) if k in here}}, ports)["port"], now)
+    to = journeys.going_to({**d, **{k: here[k] for k in ("speed_kn",) if k in here}}, ports)["port"]
+    return {**live.SHIPS.schedules.status(mmsi, {**d, "imo": d.get("imo") or here.get("imo"), "name": d.get("name") or here.get("name")}, here, to, now),
+            "going": (to or {}).get("locode")}
 
 
 @api.get("/live/ships/schedule/{mmsi}")
@@ -894,47 +895,60 @@ def live_ship_schedule(mmsi: int):
 
 
 def _port_only_state(b: dict, arr: float, first: float) -> str:
-    """On time by the port's booking alone, for a ship we haven't heard from: late once the booking
-    has moved more than a day; arrived on its booking counts as on time; otherwise not tracked,
-    since a booking that hasn't moved says nothing about where the ship is."""
-    if (arr - first) / 3600 > 24:
-        return "late"
-    return "on_time" if b.get("arrived_at") else "not_tracked"
+    """On time by the port's booking alone (a ship we haven't heard from, or a call after its next one): late or early
+    once the booking has moved more than a day, slipping from 12 hours; arrived near its booking counts as on time;
+    otherwise "not_tracked", since a booking that hasn't moved says nothing about where the ship is."""
+    from worldmodel_api.schedules import ON_TIME_H, SLIP_H
+
+    moved = ((b.get("arrived_at") or arr) - first) / 3600
+    if abs(moved) > ON_TIME_H:
+        return "late" if moved > 0 else "early"
+    if b.get("arrived_at"):
+        return "on_time"
+    return "slipping" if moved >= SLIP_H else "not_tracked"
 
 
 @api.get("/live/schedules")
 def live_schedules(port: str = "", days: float = Query(7, gt=0, le=60)):
     """The ports' arrival lists (Auckland, Tauranga, NSW ports, Melbourne, Singapore) as a board: each ship's booked arrival, how often
-    the booking moved, its own ETA, our estimate and whether it is on time. `port` keeps one port."""
+    the booking moved, its own ETA, our estimate and whether it is on time. `port` keeps one port. A ship booked into
+    several ports has its ETA, estimate and lateness beside the call they are about, not every one."""
     from worldmodel_api import journeys, live
+    from worldmodel_api.portwords import cargo, place
     from worldmodel_api.schedules import PORT_LISTS, line_of
 
     sch, now = live.SHIPS.schedules, time.time()
     by_imo = {d.get("imo"): m for m, d in live.SHIPS.store.details.items() if d.get("imo")}
     ports_ix = journeys.ports(rows)
+    status: dict[int, dict] = {}  # each ship's own state, worked out once however many calls it has booked
     out = []
     for calls in list(sch.bookings.values()):
         for b in calls:
             if port and port.lower() not in (b["port"].lower(), b["locode"].lower()):
                 continue
             arr = b.get("arrival") or b["first"][1]
-            if b.get("departed_at") or arr < now - 2 * 86400 or arr > now + days * 86400:
+            if b.get("departed_at") or b.get("over") or arr < now - 2 * 86400 or arr > now + days * 86400:
                 continue
             mmsi = by_imo.get(b.get("imo"))
-            st = _schedule_of(mmsi, ports_ix, now) if mmsi else None
+            if mmsi and mmsi not in status:
+                status[mmsi] = _schedule_of(mmsi, ports_ix, now) or {}
+            st = status.get(mmsi, {}) if mmsi else {}
+            mine = st.get("booking") is b  # the call the ship's own state is about
+            coming = journeys.same_port({"locode": st["going"]}, {"locode": b["locode"]}) if st.get("going") else mine
             first = b["versions"][0][1] if b.get("versions") else b["first"][1]
-            v = (st or {}).get("voyage") or {}
             ln = line_of(b["name"])
             out.append({"name": b["name"], "imo": b.get("imo"), "id": mmsi, "port": b["port"], "booked": arr, "first_booked": first,
                         "moved_h": round((arr - first) / 3600, 1), "changes": max(0, len(b.get("versions") or []) - 1),
-                        "own_eta": v.get("eta"), "estimate": ((st or {}).get("estimate") or {}).get("at"),
-                        "arrived_at": b.get("arrived_at") or (st or {}).get("arrived_at"), "in_port": b.get("state") == "in_port",
-                        "state": (st or {}).get("state") or _port_only_state(b, arr, first),
-                        "late_h": (st or {}).get("late_h") if st and st.get("measured_by") else round((arr - first) / 3600, 1),
-                        "measured_by": (st or {}).get("measured_by") or "port", "prev": b.get("prev"), "next": b.get("next"),
-                        "cargo": b.get("cargo"), "voyage": b.get("voyage"), "line": ln[0] if ln else None})
+                        "own_eta": (st.get("voyage") or {}).get("eta") if coming else None, "estimate": (st.get("estimate") or {}).get("at") if coming else None,
+                        "arrived_at": b.get("arrived_at") or (st.get("arrived_at") if mine else None), "in_port": b.get("state") == "in_port",
+                        "state": st["state"] if mine else _port_only_state(b, arr, first),
+                        "late_h": st.get("late_h") if mine and st.get("measured_by") else round(((b.get("arrived_at") or arr) - first) / 3600, 1),
+                        "measured_by": (st.get("measured_by") if mine else None) or "port", "prev": place(b.get("prev")), "next": place(b.get("next")),
+                        "cargo": cargo(b.get("cargo")), "voyage": b.get("voyage"), "line": ln[0] if ln else None})
     out.sort(key=lambda r: r["booked"])
-    return {"rows": out, "ports": [p["name"] for p in PORT_LISTS.values()], "notes": dict(sch.notes),
+    home = ("New Zealand", "Australia")  # their ports first
+    ports = sorted(PORT_LISTS.values(), key=lambda p: home.index(p["country"]) if p["country"] in home else len(home))
+    return {"rows": out, "ports": [{"name": p["name"], "country": p["country"]} for p in ports], "notes": dict(sch.notes),
             "on": live.SHIPS.schedules_on(), "lists_on": bool(live.SHIPS.settings().get("port_lists_fetch", True))}
 
 

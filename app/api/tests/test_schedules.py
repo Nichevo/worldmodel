@@ -220,6 +220,93 @@ def test_liner_listed_for_several_calls_is_not_copied_each_hour(tmp_path):
     assert len(Schedules(tmp_path).bookings["NZAKL|9220316"]) == 3
 
 
+def test_ship_that_comes_often_is_not_counted_late(tmp_path):
+    """A barge in and out of Singapore every two days: each visit is its own call against its own booking, not one call
+    pushed back a month."""
+    s, h = Schedules(tmp_path), 3600
+    row = {"name": "KOI 2", "imo": None, "departs": None}
+    for i in range(6):
+        due = NOW + i * 48 * h
+        s.record_bookings("singapore", [{**row, "arrival": due, "state": "expected"}], now=due - 20 * h)
+        s.record_bookings("singapore", [{**row, "arrival": due + h, "state": "in_port"}], now=due + 2 * h)
+    calls = s.bookings["SGSIN|KOI2"]
+    assert len(calls) == 6 and [c["arrived_at"] - c["first"][1] for c in calls] == [h] * 6
+    assert [bool(c.get("over")) for c in calls] == [True] * 5 + [False]
+    hist = s.port_history("SGSIN", 30, {}, now=NOW + 10 * 86400 + 6 * h)
+    assert hist["summary"]["calls"] == 6 and hist["summary"]["arr_late"] == 0
+    assert hist["summary"]["gone"] == 5 and hist["summary"]["in_port_now"] == 1
+
+
+def test_ship_running_late_stays_one_call(tmp_path):
+    """Two days late, and noticed only after its booked time: the list has shown it all along, so it is the same call.
+    A list that never says who has come in (Auckland's) has it down as another call by then."""
+    h = 3600
+    row = {"name": "SLOW ONE", "imo": 9000001, "departs": None, "state": "expected"}
+    for where, key, calls in (("singapore", "SGSIN|9000001", 1), ("auckland", "NZAKL|9000001", 2)):
+        s = Schedules(tmp_path / where)
+        for t in range(0, 40, 4):
+            s.record_bookings(where, [{**row, "arrival": NOW + (10 if t < 24 else 58) * h}], now=NOW + t * h)
+        assert len(s.bookings[key]) == calls
+    # moved while its time was still ahead: one call everywhere
+    s = Schedules(tmp_path / "ahead")
+    s.record_bookings("auckland", [{**row, "arrival": NOW + 48 * h}], now=NOW)
+    s.record_bookings("auckland", [{**row, "arrival": NOW + 120 * h}], now=NOW + h)
+    assert len(s.bookings["NZAKL|9000001"]) == 1 and len(s.bookings["NZAKL|9000001"][0]["versions"]) == 2
+
+
+def test_two_visits_in_one_list_keep_their_own_times(tmp_path):
+    """A fuel barge listed for two visits four days apart: read every hour, neither booking moves."""
+    s = Schedules(tmp_path)
+    rows = [{"name": "AWANUIA", "imo": 9425136, "arrival": NOW + d * 86400, "departs": None, "state": "expected"} for d in (1, 5)]
+    for t in range(6):
+        s.record_bookings("auckland", rows[::-1] if t % 2 else rows, now=NOW + t * 3600)
+    assert [(c["arrival"], len(c["versions"])) for c in s.bookings["NZAKL|9425136"]] == [(NOW + 86400, 1), (NOW + 5 * 86400, 1)]
+    # the same page read twice in NSW: in port and leaving, then back again next week
+    calls = schedules._calls_of("Buena Amistad", [{"kind": "arr", "at": NOW + 7 * 86400, "place": "Brisbane"}, {"kind": "dep", "at": NOW + 8 * 86400, "place": ""},
+                                                  {"kind": "arr", "at": NOW - 86400, "place": "Yeosu"}, {"kind": "dep", "at": NOW + 3600, "place": "Brisbane", "in_port": True}])
+    assert [(c["arrival"], c["departs"], c["state"], c["prev"], c["next"]) for c in calls] == [
+        (NOW - 86400, NOW + 3600, "in_port", "Yeosu", "Brisbane"), (NOW + 7 * 86400, NOW + 8 * 86400, "expected", "Brisbane", None)]
+
+
+def test_saved_calls_lose_other_visits_bookings(tmp_path):
+    """Bookings saved by older versions, which joined a ship's visits: only the latest visit's own times are kept, and a
+    true delay stays."""
+    d, h = 86400, 3600
+    call = lambda vers, **k: {"port": "Singapore", "locode": "SGSIN", "name": "X", "imo": 1, "first": vers[0][:2], "versions": vers, "arrival": vers[-1][1], "departs": None, **k}  # noqa: E731
+    often = call([[NOW - 20 * d, NOW - 19 * d, None], [NOW - 12 * d, NOW - 11 * d, None], [NOW - d, NOW, None], [NOW - 12 * h, NOW + 6 * h, None]], arrived_at=NOW - 11 * d)
+    got = schedules._own(often)
+    assert got["first"] == [NOW - d, NOW] and len(got["versions"]) == 2 and "arrived_at" not in got
+    beside = call([[NOW, NOW + 2 * d, None], [NOW, NOW + 6 * d, None], [NOW + h, NOW + 2 * d, None], [NOW + h, NOW + 6 * d, None]])
+    assert [v[1] for v in schedules._own(beside)["versions"]] == [NOW + 6 * d] * 2
+    late = call([[NOW - 9 * d, NOW, None], [NOW - 5 * d, NOW + 3 * d, None], [NOW + 2 * d, NOW + 5 * d, None]], arrived_at=NOW + 5 * d)
+    assert schedules._own(late) == late
+
+
+def test_board_measures_each_call_on_its_own(tmp_path, monkeypatch):
+    """A ship booked into Auckland, moved 30 hours, then into Tauranga as first booked: only the Auckland row is late, and
+    the ship's own ETA is beside the port it says it is going to."""
+    from fastapi.testclient import TestClient
+
+    from worldmodel_api import journeys, live, main
+    from worldmodel_api.shipstore import ShipStore
+
+    now, h = time.time(), 3600
+    ships = live.Ships(store=ShipStore(tmp_path / "ships"), settings=lambda: {"ship_schedules": True})
+    ships.store.note(333, name="ANL TASMAN TRADER", imo=9123456, kind=70, destination="NZAKL", now=now)
+    row = {"name": "ANL TASMAN TRADER", "imo": 9123456, "departs": None, "state": "expected"}
+    ships.schedules.record_bookings("auckland", [{**row, "arrival": now + 10 * h}], now=now - 30 * h)
+    ships.schedules.record_bookings("auckland", [{**row, "arrival": now + 40 * h, "prev": "SHANGHAI PT", "cargo": "Container"}], now=now)
+    ships.schedules.record_bookings("tauranga", [{**row, "arrival": now + 90 * h}], now=now)
+    ships.schedules.note_eta(333, "NZAKL", datetime.fromtimestamp(now + 40 * h, timezone.utc).strftime("%d/%m %H:%M UTC"), now=now)
+    monkeypatch.setattr(live, "SHIPS", ships)
+    akl = {"name": "Auckland", "country": "New Zealand", "locode": "NZAKL", "lat": -36.843, "lon": 174.781}
+    monkeypatch.setattr(journeys, "ports", lambda q: {"code": {"NZAKL": akl}, "name": {"AUCKLAND": akl}})
+    got = {r["port"]: r for r in TestClient(main.app).get("/api/v1/live/schedules?days=7").json()["rows"]}
+    assert got["Auckland"]["state"] == "late" and got["Auckland"]["late_h"] == 30 and got["Auckland"]["own_eta"]
+    assert got["Auckland"]["prev"] == "Shanghai" and got["Auckland"]["cargo"] == "Containers"
+    assert got["Tauranga"]["state"] == "not_tracked" and got["Tauranga"]["late_h"] == 0 and got["Tauranga"]["own_eta"] is None
+
+
 def test_tauranga_single_quoted_table_ids():
     html = (FIX / "tauranga.html").read_text().replace('id="pot-data-table-', "id='pot-data-table-")
     html = re.sub(r"id='pot-data-table-(\d+)\"", r"id='pot-data-table-\1'", html)

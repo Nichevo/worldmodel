@@ -6,7 +6,7 @@ import Grid from "@/components/Grid";
 import PlaneEmergencies from "@/components/PlaneEmergencies";
 import { Counts, Planes, ShipCard, Ships, Sweeps } from "@/components/LiveTables";
 import PortHistory from "@/components/PortHistory";
-import { SchedulesBoard } from "@/components/ShipSchedule";
+import SchedulesBoard from "@/components/SchedulesBoard";
 import { ServicesTab } from "@/components/ShipServices";
 import SideTabs from "@/components/SideTabs";
 import { useTab } from "@/lib/tab";
