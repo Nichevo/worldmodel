@@ -304,37 +304,3 @@ export function OutlookCard({ entity, name }: { entity: string; name: string }) 
     </div>
   );
 }
-
-// The Briefing's two lines: what comes out this week, and which countries people read about yesterday.
-export function BriefComingUp() {
-  const [d, setD] = useState<Calendar | null>(null);
-  useEffect(() => { outlookApi.calendar(undefined, 7).then(setD).catch(() => setD(null)); }, []);
-  const next = d?.items.filter((r) => !r.past) ?? [];
-  if (!next.length) return null;
-  return (
-    <div className="brief-keys">
-      <h3 className="brief-group-head">Coming up this week</h3>
-      <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-        {next.slice(0, 10).map((r) => <li key={`${r.country}-${r.title}-${r.date}`}><Flag id={r.country} />{r.nz_time}: {r.title}{r.expected ? ` (nowcast ${fmtPct(r.expected.value)})` : ""}</li>)}
-      </ul>
-      <Link href="/outlook?tab=calendar" className="small">Release calendar</Link>
-    </div>
-  );
-}
-
-export function BriefMostRead() {
-  const [d, setD] = useState<import("@/lib/outlook").AttentionTop | null>(null);
-  useEffect(() => { outlookApi.attentionTop().then(setD).catch(() => setD(null)); }, []);
-  const jumps = d?.key?.filter((k) => (k.ratio ?? 0) >= 1.5) ?? [];
-  if (!d || (!d.countries?.length && !jumps.length)) return null;
-  return (
-    <div className="brief-keys">
-      <h3 className="brief-group-head">Most read on Wikipedia{d.day ? `, ${dayText(d.day)}` : ""}</h3>
-      <div className="chips-row small">
-        {d.countries.slice(0, 8).map((c) => <Link key={c.entity} href={`/entity/${c.entity}#attention`} className="chip"><Flag id={c.entity} />{c.name} #{c.rank}</Link>)}
-      </div>
-      {jumps.length > 0 && <p className="small">Read more than usual this week: {jumps.map((k) => `${k.name} (${k.ratio!.toFixed(1)}×)`).join(", ")}.</p>}
-      <p className="caption">Country articles among the day&apos;s 1,000 most read. <Link href="/outlook?tab=attention">More</Link></p>
-    </div>
-  );
-}

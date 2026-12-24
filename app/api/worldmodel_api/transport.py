@@ -26,12 +26,14 @@ TRANSPORT_TABS = {
     "safety": ["road_deaths_rate"],
 }
 TOURISM_TABS = {
-    "visitors": ["tourist_arrivals", "unt_arrivals", "unt_nights", "tourist_departures", "unt_departures"],
+    "visitors": ["tourist_arrivals_un", "tourist_arrivals", "unt_arrivals", "unt_nights", "tourist_departures", "unt_departures"],
     "money": ["tourism_receipts_usd", "unt_receipts_usd", "tourism_share_exports", "tourism_spending_abroad_usd",
               "unt_spending_abroad_usd"],
     "standing": ["ttdi_score", "ttdi_rank", "heritage_sites", "heritage_sites_in_danger"],
     "nz": ["nz_visitor_arrivals", "nz_visitor_spend", "nz_tourism_gdp_share", "nz_tourism_jobs"],
 }
+# visitors from abroad: UN Tourism's own file (saved by hand), the same figures through Our World in Data, the World Bank's copy (to 2020)
+ARRIVALS = ("unt_arrivals", "tourist_arrivals_un", "tourist_arrivals")
 GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom below, rank), ...], rows at most)
     # rank = the flow order a river shows from (well-known rivers sooner): 3 is 1,000 m3/s and up,
     # 4 is 100, 5 is 10, 6 is 1, 7 is 0.1 (New Zealand only)
@@ -617,18 +619,19 @@ def transport_country(q: Q, entity: str, min_deaths: int = 10) -> dict:
 def tourism(q: Q) -> dict:
     tabs = {k: _present(q, v) for k, v in TOURISM_TABS.items()}
     ids = [i for v in tabs.values() for i in v]
-    top = []
-    for ind in ("unt_arrivals", "tourist_arrivals"):  # UN Tourism's file, when saved, runs years past the World Bank's
-        if ind in ids:
-            # one year for everyone, the newest nearly all report: each country's own latest set 2019 beside 2020, when borders closed
-            top = q("""WITH v AS (SELECT s.entity_id, e.short_name AS name, year(s.period_start) AS year, max(s.value) AS value
-                                  FROM series s JOIN entities e USING (entity_id)
-                                  WHERE s.indicator_id = ? AND s.breakdown = '' AND s.variant = 'central' AND e.type = 'country' GROUP BY 1, 2, 3),
-                            n AS (SELECT year, count(*) AS n FROM v GROUP BY 1)
-                       SELECT * FROM v WHERE year = (SELECT max(year) FROM n WHERE n >= 0.9 * (SELECT max(n) FROM n))
-                       ORDER BY value DESC LIMIT 20""", [ind])
-            top = [{**t, "indicator": ind} for t in top]
-            break
+    top: list[dict] = []
+    for ind in ARRIVALS:  # the source whose newest full year is the latest; the first of them when level
+        if ind not in ids:
+            continue
+        # one year for everyone, the newest nearly all report: each country's own latest set 2019 beside 2020, when borders closed
+        got = q("""WITH v AS (SELECT s.entity_id, e.short_name AS name, year(s.period_start) AS year, max(s.value) AS value
+                              FROM series s JOIN entities e USING (entity_id)
+                              WHERE s.indicator_id = ? AND s.breakdown = '' AND s.variant = 'central' AND e.type = 'country' GROUP BY 1, 2, 3),
+                        n AS (SELECT year, count(*) AS n FROM v GROUP BY 1)
+                   SELECT * FROM v WHERE year = (SELECT max(year) FROM n WHERE n >= 0.9 * (SELECT max(n) FROM n))
+                   ORDER BY value DESC LIMIT 20""", [ind])
+        if got and (not top or got[0]["year"] > top[0]["year"]):
+            top = [{**t, "indicator": ind} for t in got]
     return {"tabs": tabs, "names": _meta(q, ids), "top": top, "covid": COVID,
             "loaded": _layer_counts(q, ["heritage_sites", "visited_sites", "airports"])}
 

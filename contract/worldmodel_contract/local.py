@@ -63,7 +63,8 @@ SETTINGS: dict[str, object] = {
     "profile_charts": "",            # indicator ids charted on country pages, in order ("" = the standard set)
     "profile_cards_hidden": "",      # country page cards switched off (debt, housing, cities...)
     "profile_saved": {},             # named country page set-ups: name -> {charts, hidden}
-    "profile_tab": "overview",       # the tab a country page opens on: overview (key cards and charts) or everything (the whole page)
+    "profile_tab": "overview",       # the tab a country page opens on: overview (key figures, map, news and what changed) or everything (the whole page)
+    "profile_chart_size": "small",   # a country page's charts: small (many to a row; pressing one opens it large) or full
     "timeline_view": "strip",        # a country's Timeline: strip (lanes on one line of years) or list (newest first)
     "money_unit": "usd",             # money figures in usd (as stored), nzd (each year's NZ$ per US$) or ppp (fair-price dollars)
     "money_per_person": False,       # money totals (GDP, trade, debt...) divided by population
@@ -548,6 +549,8 @@ SETTINGS: dict[str, object] = {
     "start_page": "briefing_after_refresh",  # what the Map link and the app open on: "briefing_after_refresh", "briefing" or "map"
     "briefing_days": 7,              # the Briefing's "Happening" lane looks back this many days
     "briefing_since_visit": True,    # the Briefing opens on "Since last visit" (what is new since you last opened it)
+    "briefing_blocks_hidden": "",    # Briefing blocks left off the front page (stories, big, crisiswatch...); each keeps its place in the full list
+    "briefing_lines": 3,             # lines in each block of the Briefing's front page (3, 5 or 8)
     "on_this_day": True,             # the Briefing's On this day card
     "map_hexagons": "auto",          # crowded dot layers as hexagon counts: "auto" (over 2,000 in view), "on" or "off"
     "map_3d_buildings": True,        # with 3D on, buildings stand up when zoomed in on a city (online base map)
@@ -654,7 +657,7 @@ SETTINGS: dict[str, object] = {
     # The weekly digest (Briefing > Week)
     "digest_on": True,               # make each week's digest on the first visit after Monday, and keep it
 }
-CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "wind", "humid", "drought"), "weather_grid_show": ("normal", "value"), "projects_every": ("monthly", "weekly"), "shipyards_every": ("monthly", "fortnightly"), "profile_tab": ("overview", "everything"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
+CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "wind", "humid", "drought"), "weather_grid_show": ("normal", "value"), "projects_every": ("monthly", "weekly"), "shipyards_every": ("monthly", "fortnightly"), "profile_tab": ("overview", "everything"), "profile_chart_size": ("small", "full"), "timeline_view": ("strip", "list"), "money_unit": ("usd", "nzd", "ppp"), "stress_parts": ("all", "original"), "pressures_in_forecast": ("better", "all", "none"), "text_size": ("normal", "large", "larger"), "page_width": ("narrow", "wide", "whole"), "click_mode": ("popup", "select"), "history_here_tab": ("overview", "rulers", "weapons", "forts", "visit", "land", "faith", "people", "events", "more"), "ships_area": ("pacific", "world"), "openwaters_areas": ("gaps", "view"), "weather_detail": ("1p00", "0p50", "0p25"),
            "weather_point": ("open_meteo", "met_norway"),
            "weather_model": ("gfs", "ecmwf"), "weather_warnings_min": ("moderate", "severe", "extreme"),
            "advisories_map_by": ("nz", "au", "gb", "us", "strictest"), "party_office": ("government", "state"),
@@ -680,7 +683,7 @@ TEXTS = {"ollama_url", "ai_model", "ai_model_compare", "searxng_url", "news_reli
          "newsdesk_url", "newsdesk_folder"}
 URLS = {"ollama_url", "searxng_url", "newsdesk_url"}
 IDS = {"profile_average", "start_board", "map_ties_entity"}
-IDLISTS = {"projects_first", "history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_newsdesk_hidden", "map_blocs"}  # comma-separated ids, order kept
+IDLISTS = {"briefing_blocks_hidden", "projects_first", "history_map_groups", "profile_charts", "profile_cards_hidden", "voting_compare", "inferred_countries", "sectors_hidden", "discover_key_countries", "sources_off", "map_ships_hidden", "map_planes_hidden", "map_cameras_hidden", "map_landuse_hidden", "map_newsdesk_hidden", "map_blocs"}  # comma-separated ids, order kept
 PARTNERS = {"fx_partners"}  # entity id -> idlist, at most 300
 MONTHS = {"map_month"}  # "YYYY-MM" or ""
 LETTERS = {"map_open_layers"}  # map layer letters, each once
@@ -713,7 +716,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "brave_monthly_limit": (0, 10_000_000), "brave_free_monthly": (0, 10_000_000), "brave_price_per_1000": (0, 1_000),
           "storage_years": (2, 15), "discover_keep": (50, 5000), "discover_key_boost": (1, 5), "news_keep_days": (7, 36_500),
           "news_every_hours": (1, 720),
-          "briefing_days": (1, 90), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
+          "briefing_days": (1, 90), "briefing_lines": (3, 8), "screen_seconds": (5, 600), "air_change_hours": (0, 12), "map_hex_from": (100, 100000), "map_hex_px": (10, 80), "news_watch_outlets": (1, 5), "crowd_move_points": (1, 50), "crowd_score_days": (0, 365),
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "nas_backup_days": (1, 90), "nas_backup_full_days": (7, 365), "nas_backup_keep": (1, 52), "nas_backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120), "background_idle_minutes": (0, 60), "quiet_hours_from": (0, 23), "quiet_hours_to": (0, 23),

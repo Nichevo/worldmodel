@@ -50,8 +50,8 @@ function TourismView() {
         <OneCountry about="tourism" section="places" card="tourism" /></div>
       <Tabs page={TOURISM_VIEWS} tab={tab} />
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
-      {tab === "visitors" && (p.tabs.visitors.includes("tourist_arrivals") || p.tabs.visitors.includes("unt_arrivals")) ? (
-        <RecoveryCard indicator={p.tabs.visitors.includes("unt_arrivals") ? "unt_arrivals" : "tourist_arrivals"} keys={keys} label="Visitors from abroad a year" />
+      {tab === "visitors" && p.top.length ? (
+        <RecoveryCard indicator={p.top[0].indicator} keys={keys} label="Visitors from abroad a year" />
       ) : null}
       {tab === "money" && (p.tabs.money.includes("tourism_receipts_usd") || p.tabs.money.includes("unt_receipts_usd")) ? (
         <RecoveryCard indicator={p.tabs.money.includes("unt_receipts_usd") ? "unt_receipts_usd" : "tourism_receipts_usd"} keys={keys} label="What visitors spend, US$" />
@@ -61,7 +61,7 @@ function TourismView() {
           <tr key={t.entity_id}><td className="num muted">{i + 1}</td><td><Link href={`/entity/${t.entity_id}`}>{t.name}</Link></td>
             <td className="num">{compact(t.value)}</td></tr>))}</tbody></table>
           <p className="caption">{p.names[p.top[0].indicator]?.name ?? p.top[0].indicator}, every country in the same year: the newest that nearly all of them report.
-            {p.top[0].indicator === "tourist_arrivals" ? " The World Bank's figures stop in 2020, when borders closed. Newer ones show here once UN Tourism's file is saved (Data status)." : ""}</p></div>
+            {p.top[0].indicator === "tourist_arrivals" ? " The World Bank's figures stop in 2020, when borders closed. Newer ones, from UN Tourism, come with the next refresh." : ""}</p></div>
       ) : null}
       {tab === "standing" ? (
         <div className="card">

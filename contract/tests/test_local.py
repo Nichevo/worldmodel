@@ -28,3 +28,10 @@ def test_page_width_settings_cleaned():
     assert got["page_width"] == "wide"
     assert got["page_widths"] == {"cities": "whole", "entity-item": "narrow"}
     assert local.clean_settings({"page_width": "narrow"})["page_width"] == "narrow"
+
+
+def test_briefing_and_country_page_settings_cleaned():
+    from worldmodel_contract import local
+    got = local.clean_settings({"briefing_lines": 50, "profile_chart_size": "vast", "briefing_blocks_hidden": "stories,big"}, local.SETTINGS)
+    assert got["briefing_lines"] == 8 and got["profile_chart_size"] == "small"
+    assert got["briefing_blocks_hidden"] == "stories,big"

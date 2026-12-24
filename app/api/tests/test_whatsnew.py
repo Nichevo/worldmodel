@@ -141,6 +141,15 @@ def test_whatsnew_endpoints(client):
     assert client.get("/api/v1/on-this-day").status_code == 200
 
 
+def test_records_of_one_country(client):
+    before = client.get("/api/v1/records", params={"scope": "all"}).json()
+    r = client.get("/api/v1/records", params={"entity": "NZL"})
+    assert r.status_code == 200
+    rows = r.json()["items"]
+    assert rows and {x["entity_id"] for x in rows} == {"NZL"}
+    assert client.get("/api/v1/records", params={"scope": "all"}).json() == before  # looking marked nothing as seen
+
+
 def test_watch_figure_and_place(client):
     assert client.post("/api/v1/watchlist", json={"kind": "indicator", "indicator": "pop_total", "entity": "NZL",
                                                    "op": "record"}).status_code == 200

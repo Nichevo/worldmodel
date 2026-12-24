@@ -229,7 +229,7 @@ export const STARTERS: Starter[] = [
     map("export_product_hhi"), table("export_product_hhi", ["exports_share_gdp", "trade_share_gdp"]),
   ], ["NZL", "AUS", "CHL"], { split: WIDE_MAP }),
   make("Tourism", ["trade"], "Tourist arrivals on a map, beside a table with tourism's share of exports and what people spend abroad", "2h", [
-    map("tourist_arrivals"), table("tourist_arrivals", ["tourism_share_exports", "tourism_spending_abroad_usd"]),
+    map("tourist_arrivals_un"), table("tourist_arrivals_un", ["tourism_share_exports", "tourism_spending_abroad_usd"]),
   ], ["NZL", "FJI", "THA"], { split: WIDE_MAP }),
   make("A sector's trade routes", ["economy", "trade"], "Each country's share of the world's dairy exports with the 30 biggest routes; pick any sector in the indicator list", "1",
     [map("sec__s_dairy__x__world", { layerIds: ["sector_routes"] })], ["NZL"]),

@@ -43,7 +43,7 @@ export type MorningExtras = {
 export const news = {
   visit: () => send<{ last: string; previous: string | null }>("POST", "/whatsnew/visit"),
   since: (days?: number) => get<WhatsNew>("/whatsnew", { days }),
-  records: (p: { scope?: string; kind?: string; topic?: string; freq?: string; limit?: number } = {}) =>
+  records: (p: { scope?: string; entity?: string; kind?: string; topic?: string; freq?: string; limit?: number } = {}) =>
     get<{ scope: string; keys: string[]; count: number; items: RecordRow[]; topics: string[]; kinds: Record<string, string> }>("/records", p),
   onThisDay: () => get<{ day: string; items: { year: number; title: string; kind: string; entity_id: string | null; name: string | null }[] }>("/on-this-day"),
   morning: () => get<MorningExtras>("/morning-extras"),

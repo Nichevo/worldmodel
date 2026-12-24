@@ -134,7 +134,7 @@
   name: Tourism
   intro: How many visitors countries get and send abroad, what they spend, and how much of a country's earnings come from them. COVID-19 closed borders in 2020 and arrivals fell by around three quarters; most countries were back near 2019 levels by 2024. Small islands and a few European and Asian countries earn the most from tourism for their size. The Tourism page has New Zealand in full, World Heritage sites and the WEF index.
   map: tourism_share_exports
-  indicators: [tourist_arrivals, tourism_receipts_usd, tourism_share_exports, tourist_departures, tourism_spending_abroad_usd, unt_arrivals, unt_nights, ttdi_score, heritage_sites]
+  indicators: [tourist_arrivals_un, tourist_arrivals, tourism_receipts_usd, tourism_share_exports, tourist_departures, tourism_spending_abroad_usd, unt_arrivals, unt_nights, ttdi_score, heritage_sites]
 
 - id: trade
   name: Trade dependence and export markets

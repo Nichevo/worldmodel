@@ -68,7 +68,7 @@ export default function BriefCard({ card, names, compact = false, about }: { car
 }
 
 // A find's small chart on its Briefing card: the first line, the years it is about shaded.
-function BriefSpark({ pts, mark, tone }: { pts: [number, number][]; mark: number[]; tone: string }) {
+export function BriefSpark({ pts, mark, tone }: { pts: [number, number][]; mark: number[]; tone: string }) {
   const W = 300, H = 40;
   if (pts.length < 2) return null;
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
@@ -84,22 +84,5 @@ function BriefSpark({ pts, mark, tone }: { pts: [number, number][]; mark: number
       <path d={sparkPath(pts, W, H, 3)} fill="none" stroke="var(--ink-2)" strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
       <circle cx={sx(last[0])} cy={sy(last[1])} r={2.6} fill={col} />
     </svg>
-  );
-}
-
-// Cards of one group: the first few, and the rest folded away.
-export function CardGroup({ title, cards, names, first = 3, note }: { title: string; cards: Card[]; names: Record<string, string>; first?: number; note?: React.ReactNode }) {
-  const [all, setAll] = useState(false);
-  if (!cards.length) return null;
-  const shown = all ? cards : cards.slice(0, first);
-  return (
-    <section className="brief-group">
-      <h3 className="brief-group-head">{title} <span className="muted small">{cards.length}</span></h3>
-      {note}
-      {shown.map((c) => <BriefCard key={c.key} card={c} names={names} />)}
-      {cards.length > first && (
-        <button className="link small" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${cards.length - first} more`}</button>
-      )}
-    </section>
   );
 }

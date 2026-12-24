@@ -1,14 +1,11 @@
 "use client";
 
 import DeadEnd from "@/components/DeadEnd";
-import EntityName from "@/components/EntityName";
-import Grid, { CardGuard } from "@/components/Grid";
 import Help from "@/components/Help";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
-import ChartCard from "@/components/ChartCard";
 import CitiesCard from "@/components/CitiesCard";
 import CountryAbout from "@/components/CountryAbout";
 import DebtCard from "@/components/DebtCard";
@@ -50,6 +47,11 @@ import NatureCard from "@/components/NatureCard";
 import PollutionCard from "@/components/PollutionCard";
 import TourismCard from "@/components/TourismCard";
 import TransportCard from "@/components/TransportCard";
+import SideTabs from "@/components/SideTabs";
+import CountryHead, { TYPE_LABEL } from "@/components/entity/CountryHead";
+import CardColumns from "@/components/entity/CardColumns";
+import Overview from "@/components/entity/Overview";
+import SectionCharts from "@/components/entity/SectionCharts";
 import ZonesCard from "@/components/ZonesCard";
 import InternetCard from "@/components/InternetCard";
 import CurrencyCard from "@/components/CurrencyCard";
@@ -72,9 +74,7 @@ import CountryMine from "@/components/whatsnew/CountryMine";
 import FlowsCard from "@/components/maps/FlowsCard";
 import Timeline from "@/components/Timeline";
 import Pyramid from "@/components/Pyramid";
-import HeadlineTile from "@/components/HeadlineTile";
-import Tabs from "@/components/Tabs";
-import { api, type Divergence, type EntityDetail, type Indicator, type ProfileRow } from "@/lib/api";
+import { api, type Divergence, type EntityDetail, type Indicator, type ProfileRow, type TextField } from "@/lib/api";
 import { formatValue, SOURCE_LABEL, dayText } from "@/lib/format";
 import { KINDS, kindVar, useChartEvents, useProfileKinds } from "@/lib/events";
 import { useGovernments } from "@/lib/parties";
@@ -82,10 +82,11 @@ import { saveSettings, useSettings } from "@/lib/settings";
 import { logHistory } from "@/lib/history";
 import LeadersCard from "@/components/analysis/LeadersCard";
 import GroupCard from "@/components/groups/GroupCard";
-import VotesStrip from "@/components/VotesStrip";
 import { eventsText, type AskPart } from "@/lib/ai";
 import { follow, useHash } from "@/lib/follow";
 import { useTabName } from "@/lib/tabname";
+import { sectionOf } from "@/lib/sections";
+import { viewIds, type PageViews } from "@/lib/views";
 
 const CHARTS: { id: string; kind?: "line" | "bar" }[] = [
   { id: "pop_total" },
@@ -105,7 +106,7 @@ const CHARTS: { id: string; kind?: "line" | "bar" }[] = [
 
 const CHART_KIND: Record<string, "line" | "bar"> = Object.fromEntries(CHARTS.filter((c) => c.kind).map((c) => [c.id, c.kind!]));
 
-// The country page after the charts, in this order.
+// The page's parts, in this order (lib/sections.ts: which of them a chart belongs in).
 const SECTIONS = [
   { key: "people", title: "People", short: "People" },
   { key: "money", title: "Money, prices and housing", short: "Money" },
@@ -116,31 +117,31 @@ const SECTIONS = [
   { key: "laws", title: "Laws, holidays and crime", short: "Laws" },
   { key: "history", title: "History, events and sources", short: "History" },
 ];
-// Cards the Overview tab shows beside the headline figures (they also stay in their own tab).
-const OVERVIEW_CARDS = ["stress", "economy_now"];
-
-const TYPE_LABEL: Record<string, string> = {
-  country: "Country or area", historical_country: "Former state", world: "World", continent: "Continent",
-  subregion: "UN sub-region", intermediate_region: "UN region", bloc: "Bloc", alliance: "Alliance", group: "Group", income_group: "Income group",
-  zone: "Beyond borders", organisation: "International organisation", armed_group: "Armed group", subnational: "Region within a country",
-};
-const SUB_LABEL: Record<string, string> = { state: "State", county: "County", region: "Region" };
+// Links from before these cards were moved or joined into one.
+const OLD_CARD: Record<string, string> = { coming_up: "coming", trouble: "stress", pressures: "stress" };
+// Cards that need the page's whole width; the others stand two to a row.
+const WIDE = new Set(["economy_now", "energy_flow", "timeline", "leaders", "latest", "long_view", "factbook", "population_stream", "region_facts", "house_regions", "regions", "voters", "voting", "crisiswatch", "peers", "military"]);
 
 export default function EntityPage() {
   const { id } = useParams<{ id: string }>();
   const [entity, setEntity] = useState<EntityDetail | null>(null);
   const [profile, setProfile] = useState<ProfileRow[]>([]);
   const [indicators, setIndicators] = useState<Indicator[]>([]);
+  const [facts, setFacts] = useState<TextField[]>([]);
   const [error, setError] = useState<string | null>(null);
   useTabName(entity?.short_name);
 
   useEffect(() => {
-    setEntity(null);
+    let live = true;
+    setEntity(null); setError(null); setProfile([]); setFacts([]); setShown({});
     api.entity(id).then((e) => {
+      if (!live) return;
       setEntity(e);
       logHistory({ kind: "page", title: e.short_name, url: `/entity/${e.entity_id}`, entity: e.entity_id, detail: "profile" });
-    }).catch((e) => setError(String(e.message || e)));
-    api.profile(id).then(setProfile).catch(() => setProfile([]));
+      if (e.type === "country") api.texts(e.entity_id, "wikidata").then((t) => live && setFacts(t.sections.find((x) => x.section === "Facts")?.fields ?? [])).catch(() => undefined);
+    }).catch((e) => live && setError(String(e.message || e)));
+    api.profile(id).then((p) => live && setProfile(p)).catch(() => undefined);
+    return () => { live = false; };
   }, [id]);
   useEffect(() => {
     api.indicators().then(setIndicators);
@@ -151,9 +152,10 @@ export default function EntityPage() {
   const settings = useSettings();
   const [profileKinds, setProfileKinds] = useProfileKinds();
   const [picker, setPicker] = useState(false);
+  const [shown, setShown] = useState<Record<string, string[]>>({}); // each part's cards that have something to show here
   const chartEvents = useChartEvents(entity ? [entity.entity_id] : [], profileKinds ?? undefined);
   const terms = useGovernments(entity?.entity_id ?? null, settings.party_colours, settings.party_office);
-  const tabAsked = useSearchParams().get("tab");
+  const asked = useSearchParams(), tabAsked = asked.get("tab"), chartAsked = asked.get("chart");
 
   if (error) return <DeadEnd what="country or place" id={id} error={error} />;
   if (!entity) return <p className="muted">Loading…</p>;
@@ -164,13 +166,19 @@ export default function EntityPage() {
   const withAverage = (ind: Indicator) => (avg && avg.id !== entity.entity_id && ind.agg_method !== "sum" && ind.agg_method !== "none"
     ? [...named, { id: avg.id, name: `${avg.name} average` }] : named);
   const isGroup = !["country", "historical_country"].includes(entity.type);
-  // The cards below the charts, by section; each hides itself when there is nothing to show,
-  // and the "Choose charts and cards" panel can switch any of them off.
+  // Each part's cards; each hides itself when there is nothing to show, and the "Choose charts and cards" panel can
+  // switch any of them off.
   const e = entity.entity_id, nm = entity.short_name;
   // New Zealand and Australia have house prices for each region: the card shows on the country's page and each region's.
   const houseCountry = (["NZL", "AUS"] as const).find((c) => c === e || entity.subdivision?.parent_id === c);
   const cards: { key: string; title: string; section: string; on: boolean; el: React.ReactNode }[] = [
     { key: "region_facts", title: "Among the regions beside it", section: "people", on: entity.type === "subnational", el: <RegionFactsCard entity={e} name={nm} /> },
+    { key: "pyramid", title: "Population by age and sex", section: "people", on: entity.type !== "subnational" && !!byId.get("pop_by_age_sex")?.available, el: (
+      <div className="card">
+        <h3>Population by age and sex <Help note="pyramid" /></h3>
+        <Pyramid entity={e} name={nm} />
+        <p className="caption">Source: {SOURCE_LABEL.un_wpp}. Five-year age groups on 1 July.</p>
+      </div>) },
     { key: "population_stream", title: "People by continent or member", section: "people",
       on: ["world", "continent", "subregion", "intermediate_region", "bloc"].includes(entity.type), el: <PopulationStream entity={e} name={nm} /> },
     { key: "migration", title: "Migration in and out", section: "people", on: true, el: <MigrationCard entity={e} name={nm} indicators={byId} /> },
@@ -207,6 +215,9 @@ export default function EntityPage() {
     { key: "climate_zones", title: "Climate zones", section: "climate", on: !isGroup, el: <ZonesCard entity={e} name={nm} /> },
     { key: "pollution", title: "Pollution", section: "climate", on: !isGroup || e === "world", el: <PollutionCard entity={e} name={nm} /> },
     { key: "nature", title: "Nature", section: "climate", on: !isGroup, el: <NatureCard entity={e} name={nm} /> },
+    { key: "latest", title: "Latest, last 30 days", section: "world", on: !isGroup, el: <LatestOn entity={e} name={nm} /> },
+    { key: "coming", title: "What the app expects", section: "world", on: !isGroup, el: <EntityComingUp entity={e} name={nm} /> },
+    { key: "discover", title: "Discover: top finds", section: "world", on: true, el: <DiscoverCard entity={e} name={nm} /> },
     { key: "flows", title: "Flows in and out", section: "world", on: !isGroup, el: <FlowsCard entity={e} name={nm} /> },
     { key: "voting", title: "UN voting", section: "world", on: !isGroup, el: <VotingCard entity={e} name={nm} /> },
     { key: "between", title: "Between countries", section: "world", on: !isGroup || e === "eu", el: <BetweenCard entity={e} name={nm} /> },
@@ -225,6 +236,7 @@ export default function EntityPage() {
     { key: "laws", title: "Laws and rules", section: "laws", on: !isGroup, el: <LawsCard entity={e} name={nm} /> },
     { key: "holidays", title: "Public holidays", section: "laws", on: !isGroup, el: <HolidaysCard entity={e} name={nm} /> },
     { key: "crime", title: "Crime and prisons", section: "laws", on: !isGroup, el: <CrimeCard entity={e} name={nm} indicators={byId} /> },
+    { key: "about", title: "About, from Wikipedia", section: "history", on: true, el: <CountryAbout entity={e} /> },
     { key: "timeline", title: "Timeline of events", section: "history", on: true, el: <Timeline entity={e} name={nm} isGroup={isGroup} /> },
     { key: "leaders", title: "Leaders and outcomes", section: "history", on: !isGroup, el: <LeadersCard entity={e} name={nm} /> },
     { key: "long_view", title: "The long view", section: "history", on: !isGroup || e === "world", el: <LongViewCard entity={e} name={nm} /> },
@@ -235,128 +247,43 @@ export default function EntityPage() {
   const hidden = (settings.profile_cards_hidden ?? "").split(",").filter(Boolean);
   const show = (key: string) => !hidden.includes(key);
   const chartIds = settings.profile_charts === "none" ? [] : settings.profile_charts ? settings.profile_charts.split(",") : CHARTS.map((c) => c.id);
-  // Tabs: Overview (the key cards and the charts), one per section, and Everything (the whole page).
-  const tabs = [{ id: "overview", label: "Overview" },
-    ...SECTIONS.filter((sec) => cards.some((c) => c.section === sec.key && c.on && show(c.key))).map((sec) => ({ id: sec.key, label: sec.short })),
-    { id: "everything", label: "Everything" }];
-  const tab = tabs.find((t) => t.id === tabAsked)?.id ?? (settings.profile_tab === "everything" ? "everything" : "overview");
-  const top = tab === "overview" || tab === "everything";
+  const charts = chartIds.map((c) => byId.get(c)).filter((i): i is Indicator => !!i?.available);
+  // A country page's parts: Overview, one part for each section that has a card or a chart, and all of it on one page.
+  const parts = SECTIONS.filter((sec) => cards.some((c) => c.section === sec.key && c.on && show(c.key)) || charts.some((i) => sectionOf(i) === sec.key));
+  const page: PageViews = { key: "entity", href: `/entity/${encodeURIComponent(e)}`, title: nm, groups: [{ label: "", views: [{ id: "overview", label: "Overview" },
+    ...parts.map((sec) => ({ id: sec.key, label: sec.short })), { id: "everything", label: "Everything on one page" }] }] };
+  const tab = viewIds(page).find((t) => t === tabAsked) ?? (settings.profile_tab === "everything" ? "everything" : "overview");
+  const inTab = (sec: string) => cards.filter((c) => c.section === sec && c.on && show(c.key));
+  const at = (key: string) => `${page.href}?tab=${cards.find((c) => c.key === key)?.section ?? "world"}#card-${key}`;
+  // A figure's chart: large, at the top of its own part.
+  const openChart = (indicator: string | null) => {
+    const i = indicator ? byId.get(indicator) : undefined;
+    if (indicator && !i) return;
+    const next = new URLSearchParams({ tab: i && tab !== "everything" ? sectionOf(i) : tab, ...(indicator ? { chart: indicator } : {}) });
+    window.history.pushState(null, "", `${page.href}?${next}`);
+    if (i && tab === "overview") window.scrollTo(0, 0);
+  };
+  const opened = (chartAsked && byId.get(chartAsked)) || null;
+  const further: [string, string][] = [[`/compare?ids=${e}`, "Compare with others"], ...(!entity.valid_to && (entity.type === "country" || entity.type === "world")
+    ? [[`/forecasts?e=${e}`, "Population what-if"], [`/forecasts?e=${e}&tab=stat`, "Statistical forecast"], [`/forecasts?e=${e}&tab=track`, "Forecast track record"]] as [string, string][] : [])];
+  const sub = tab === "overview" ? [] : tab === "everything" ? parts.map((sec) => ({ label: sec.short, href: `#part-${sec.key}` }))
+    : [...(charts.some((i) => sectionOf(i) === tab) ? [{ label: "Charts", href: "#charts" }] : []), ...inTab(tab).filter((c) => shown[tab]?.includes(c.key)).map((c) => ({ label: c.title, href: `#card-${c.key}` }))];
 
-  return (
-    <Grid>
-      <div>
-        <div className="title-row">
-          <h1><Flag id={entity.entity_id} size={30} />{entity.short_name}</h1>
-          <Link className="button small no-print" href={`/brief?entity=${entity.entity_id}`} title="A one- or two-page brief to print or save as PDF">Print a brief</Link>
-          <AskButton title={entity.short_name} entity={entity.entity_id} parts={() => {
-            const parts: AskPart[] = [{ key: "data", kind: "data", label: "Key figures (latest of each)",
-              text: ["Indicator,Value,Unit,Year,Source", ...profile.map((p) => `"${p.name}",${+p.value.toPrecision(6)},"${p.unit}",${p.period},${SOURCE_LABEL[p.source_id] ?? p.source_id}`)].join("\n") }];
-            parts.push({ key: "description", kind: "description", label: `About ${entity.short_name}`,
-              text: [`${entity.name} (${TYPE_LABEL[entity.type] ?? entity.type}).`, entity.description ?? "",
-                entity.groups.length ? `Member of: ${entity.groups.map((g) => g.short_name).join(", ")}.` : "",
-                entity.members.length ? `Members: ${entity.members.map((m) => m.short_name).join(", ")}.` : ""].filter(Boolean).join("\n") });
-            if (chartEvents.length) parts.push({ key: "events", kind: "events", label: "Events", text: eventsText(chartEvents) });
-            return parts;
-          }} />
-        </div>
-        <div className="ink-2">
-          {entity.subdivision ? <>{SUB_LABEL[entity.subdivision.level] ?? "Region"} of <Link href={`/entity/${entity.subdivision.parent_id}`}>{entity.subdivision.parent_name}</Link></>
-            : TYPE_LABEL[entity.type] ?? entity.type}
-          {entity.name !== entity.short_name ? ` · ${entity.name}` : ""}
-          {entity.valid_to ? ` · existed until ${entity.valid_to}` : ""}
-          {!entity.valid_to && (entity.type === "country" || entity.type === "world") && (
-            <> · <Link href={`/forecasts?e=${entity.entity_id}`}>Population what-if</Link>
-              {" · "}<Link href={`/forecasts?e=${entity.entity_id}&tab=track`}>Forecast track record</Link>{" · "}<Link href={`/forecasts?e=${entity.entity_id}&tab=stat`}>Statistical forecast</Link></>
-          )}
-        </div>
-        {entity.description && <p className="ink-2 small">{entity.description}</p>}
-        <CountryMine entity={entity.entity_id} name={entity.short_name} />
-        {entity.groups.length > 0 && (
-          <div style={{ marginTop: 8 }}>
-            {entity.groups.map((g) => (
-              <Link key={g.entity_id} href={`/entity/${g.entity_id}`} className="chip"><Flag id={g.entity_id} size={12} />{g.short_name}</Link>
-            ))}
-          </div>
-        )}
-        {entity.successions.length > 0 && (
-          <p className="small ink-2">
-            {entity.successions.map((s, i) => (
-              <span key={i}>
-                {s.predecessor_id === entity.entity_id
-                  ? <>Succeeded by <Link href={`/entity/${s.successor_id}`}><EntityName id={s.successor_id} /></Link></>
-                  : <>Formed from <Link href={`/entity/${s.predecessor_id}`}><EntityName id={s.predecessor_id} /></Link></>}
-                {` (${s.kind}, ${dayText(s.date)})`}{i < entity.successions.length - 1 ? "; " : ""}
-              </span>
-            ))}
-          </p>
-        )}
-        <p style={{ marginTop: 8 }}>
-          <Link href={`/compare?ids=${entity.entity_id}`}>Compare with others →</Link>
-        </p>
-      </div>
-
-      <Tabs tabs={tabs} tab={tab} />
-      <OpenCard cards={cards} tab={tab} />
-
-      {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("latest") < 0 && <LatestOn entity={entity.entity_id} name={entity.short_name} />}
-      {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("coming") < 0 && <EntityComingUp entity={entity.entity_id} name={entity.short_name} />}
-
-      {top && !isGroup && show("votes_strip") && <VotesStrip entity={entity.entity_id} />}
-
-      {top && <CountryAbout entity={entity.entity_id} />}
-
-      {top && profile.length > 0 && (
-        <div className="tiles">
-          {profile.map((p) => <HeadlineTile key={p.indicator_id} p={p} entity={entity.entity_id} />)}
-        </div>
-      )}
-
-      {tab === "overview" && cards.filter((c) => OVERVIEW_CARDS.includes(c.key) && c.on && show(c.key)).map((c) => <div key={c.key} id={`card-${c.key}`}><CardGuard>{c.el}</CardGuard></div>)}
-
-      {top && isGroup && <GroupCard group={entity.entity_id} />}
-
-      {top && isGroup && entity.members.length > 0 && (
-        <div className="card">
-          <h3>Members today ({entity.members.length}) <Help note="members" /></h3>
-          <div>
-            {entity.members.map((m) => (
-              <Link key={m.entity_id} href={`/entity/${m.entity_id}`} className="chip"><Flag id={m.entity_id} size={12} />{m.short_name}</Link>
-            ))}
-          </div>
-          {entity.membership_history.length > 0 && (
-            <details style={{ marginTop: 8 }}>
-              <summary className="small">Membership changes over time</summary>
-              <table>
-                <thead><tr><th>Member</th><th>Joined</th><th>Left</th></tr></thead>
-                <tbody>
-                  {entity.membership_history.map((m, i) => (
-                    <tr key={i}><td>{m.short_name}</td><td>{dayText(m.valid_from)}</td><td>{dayText(m.valid_to)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
-          )}
-          <p className="caption">Group values are built from the members of each year, so a 1990 value uses the members of 1990.</p>
-        </div>
-      )}
-
-      {top && show("discover") && <DiscoverCard entity={e} name={nm} />}
-
-      {top && <>
-      <h2 className="section-head" id="charts">Charts</h2>
-      <div className="charts-bar small">
-        <button onClick={() => setPicker(true)} title="Tick which charts and cards this page shows">Choose charts and cards…</button>
+  const options = (
+    <details className="ov-options small">
+      <summary>What the charts show</summary>
+      <div className="charts-bar">
         <label title="Recession bands, election lines and the other events on these charts (Settings: Events on charts)">
-          <input type="checkbox" checked={settings.events_on_charts} onChange={(e) => saveSettings({ events_on_charts: e.target.checked })} />
+          <input type="checkbox" checked={settings.events_on_charts} onChange={(ev) => saveSettings({ events_on_charts: ev.target.checked })} />
           {" "}Show events on charts
         </label>
         <label title="Years after the latest estimate, drawn dashed (Settings: Events on charts)">
-          <input type="checkbox" checked={settings.projections_on_charts} onChange={(e) => saveSettings({ projections_on_charts: e.target.checked })} />
+          <input type="checkbox" checked={settings.projections_on_charts} onChange={(ev) => saveSettings({ projections_on_charts: ev.target.checked })} />
           {" "}Show projected years
         </label>
         {!isGroup && (
           <label title="Colour these charts by the party in office (Settings: Governing party)">
-            <input type="checkbox" checked={settings.party_colours} onChange={(e) => saveSettings({ party_colours: e.target.checked })} />
+            <input type="checkbox" checked={settings.party_colours} onChange={(ev) => saveSettings({ party_colours: ev.target.checked })} />
             {" "}Colour by governing party
           </label>
         )}
@@ -371,66 +298,123 @@ export default function EntityPage() {
         {!isGroup && (
           <label title="Add a group's average to the charts of rates and shares (totals such as population are left alone)">
             Add the average of{" "}
-            <select value={settings.profile_average} onChange={(e) => saveSettings({ profile_average: e.target.value })}>
+            <select value={settings.profile_average} onChange={(ev) => saveSettings({ profile_average: ev.target.value })}>
               <option value="">no group</option>
               {averageChoices(entity).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </label>
         )}
-        {!isGroup && settings.party_colours && !terms.length && <span className="muted">No leaders stored for {entity.short_name} yet; a refresh loads them from Wikidata.</span>}
+        {!isGroup && settings.party_colours && !terms.length && <span className="muted">No leaders stored for {nm} yet; a refresh loads them from Wikidata.</span>}
         {!isGroup && settings.party_colours && terms.length > 0 && !terms.some((t) => t.party !== "No party") &&
           <span className="muted">Wikidata gives no party for these leaders{settings.party_office === "state" ? " (heads of state are often non-party)" : ""}.</span>}
       </div>
-      {settings.events_on_charts && (
-        <EventChips kinds={profileKinds ?? settings.event_kinds} own={profileKinds !== null} set={setProfileKinds} />
-      )}
-      <Grid className="two">
-        {chartIds.map((id) => {
-          const ind = byId.get(id);
-          return ind && ind.available
-            ? <ChartCard key={id} indicator={ind} entities={withAverage(ind)} kind={CHART_KIND[id]} events={chartEvents}
-              parties={isGroup || withAverage(ind).length > 1 ? [] : terms} hideEmpty /> : null;
-        })}
-        {show("pyramid") && entity.type !== "subnational" && byId.get("pop_by_age_sex")?.available && (
-          <div className="card">
-            <h3>Population by age and sex <Help note="pyramid" /></h3>
-            <Pyramid entity={entity.entity_id} name={entity.short_name} />
-            <p className="caption">Source: {SOURCE_LABEL.un_wpp}. Five-year age groups on 1 July.</p>
-          </div>
-        )}
-      </Grid>
-      </>}
+      {settings.events_on_charts && <EventChips kinds={profileKinds ?? settings.event_kinds} own={profileKinds !== null} set={setProfileKinds} />}
+    </details>
+  );
+  const full = settings.profile_chart_size === "full";
+  const section = (sec: (typeof SECTIONS)[number]) => {
+    const here = inTab(sec.key), its = charts.filter((i) => sectionOf(i) === sec.key);
+    const open = opened && sectionOf(opened) === sec.key ? opened : null;
+    if (!here.length && !its.length && !open) return null;
+    return (
+      <section key={sec.key} className="profile-section" id={sec.key}>
+        <div className="section-top" id={`part-${sec.key}`}>
+          <h2>{sec.title}</h2>
+          {its.length > 2 && (
+            <span className="seg" role="group" aria-label="Size of the charts">
+              {([["small", "Small"], ["full", "Full size"]] as const).map(([v, t]) => (
+                <button key={v} className={(v === "full") === full ? "on" : ""} aria-pressed={(v === "full") === full} onClick={() => saveSettings({ profile_chart_size: v })}>{t}</button>))}
+            </span>
+          )}
+          <button className="small" onClick={() => setPicker(true)} title="Tick which charts and cards every country page shows">Choose charts and cards</button>
+        </div>
+        <div id={tab === "everything" ? undefined : "charts"}>
+          <SectionCharts entity={e} charts={its} open={open} onOpen={openChart} full={full} lines={withAverage} kind={(c) => CHART_KIND[c]} events={chartEvents} terms={isGroup ? [] : terms} options={options} />
+        </div>
+        <CardColumns cards={here.map((c) => ({ key: c.key, el: c.el, wide: WIDE.has(c.key) }))} onShown={(keys) => setShown((x) => ({ ...x, [sec.key]: keys }))} />
+      </section>
+    );
+  };
 
-      {SECTIONS.filter((sec) => tab === "everything" || tab === sec.key).map((sec) => {
-        const here = cards.filter((c) => c.section === sec.key && c.on && show(c.key));
-        if (!here.length) return null;
-        return (
-          <section key={sec.key} className="profile-section" id={sec.key}>
-            <h2 className="section-head">{sec.title}</h2>
-            {here.map((c) => <div key={c.key} id={`card-${c.key}`}><CardGuard>{c.el}</CardGuard></div>)}
-          </section>
-        );
-      })}
+  return (
+    <div className="country">
+      <CountryHead entity={entity} facts={facts}>
+        <Link className="button small" href={`/compare?ids=${e}`}>Compare</Link>
+        <CountryMine entity={e} name={nm} />
+        <Link className="button small no-print" href={`/brief?entity=${e}`} title="A one- or two-page brief to print or save as PDF">Print a brief</Link>
+        <AskButton title={nm} entity={e} parts={() => {
+          const ask: AskPart[] = [{ key: "data", kind: "data", label: "Key figures (latest of each)",
+            text: ["Indicator,Value,Unit,Year,Source", ...profile.map((p) => `"${p.name}",${+p.value.toPrecision(6)},"${p.unit}",${p.period},${SOURCE_LABEL[p.source_id] ?? p.source_id}`)].join("\n") }];
+          ask.push({ key: "description", kind: "description", label: `About ${nm}`,
+            text: [`${entity.name} (${TYPE_LABEL[entity.type] ?? entity.type}).`, entity.description ?? "",
+              entity.groups.length ? `Member of: ${entity.groups.map((g) => g.short_name).join(", ")}.` : "",
+              entity.members.length ? `Members: ${entity.members.map((m) => m.short_name).join(", ")}.` : ""].filter(Boolean).join("\n") });
+          if (chartEvents.length) ask.push({ key: "events", kind: "events", label: "Events", text: eventsText(chartEvents) });
+          return ask;
+        }} />
+      </CountryHead>
+
+      <SideTabs page={page} tab={tab} bare sub={sub} foot={
+        <div className="side-tabs-group" role="group" aria-label="Look further">
+          <div className="side-tabs-head">Look further</div>
+          {further.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+        </div>}>
+        <OpenCard cards={cards} tab={tab} href={page.href} />
+        {(tab === "overview" || tab === "everything") && (
+          <Overview entity={e} name={nm} type={entity.type} isGroup={isGroup} profile={profile} facts={facts} show={show} has={(key) => !!cards.find((c) => c.key === key)?.on} open={openChart} at={at} />
+        )}
+        {(tab === "overview" || tab === "everything") && isGroup && <GroupCard group={e} />}
+        {(tab === "overview" || tab === "everything") && isGroup && entity.members.length > 0 && <Members entity={entity} />}
+        {parts.filter((sec) => tab === "everything" || tab === sec.key).map(section)}
+      </SideTabs>
 
       <ProfilePicker open={picker} onClose={() => setPicker(false)} indicators={indicators} charts={chartIds}
         defaults={CHARTS.map((c) => c.id)} setCharts={(ids) => saveSettings({ profile_charts: ids.join(",") || "none" })}
-        cards={[{ key: "discover", title: "Discover: top finds" }, { key: "pyramid", title: "Population by age and sex" }, ...cards.filter((c) => c.on).map(({ key, title }) => ({ key, title }))]}
+        cards={[...(isGroup ? [] : [{ key: "country_map", title: "On the map (Overview)" }]), ...cards.filter((c) => c.on).map(({ key, title }) => ({ key, title }))]}
         hidden={hidden} setHidden={(keys) => saveSettings({ profile_cards_hidden: keys.join(",") })} />
-    </Grid>
+    </div>
+  );
+}
+
+// A group's members today, and who joined and left when.
+function Members({ entity }: { entity: EntityDetail }) {
+  return (
+    <div className="card">
+      <h3>Members today ({entity.members.length}) <Help note="members" /></h3>
+      <div>
+        {entity.members.map((m) => (
+          <Link key={m.entity_id} href={`/entity/${m.entity_id}`} className="chip"><Flag id={m.entity_id} size={12} />{m.short_name}</Link>
+        ))}
+      </div>
+      {entity.membership_history.length > 0 && (
+        <details style={{ marginTop: 8 }}>
+          <summary className="small">Membership changes over time</summary>
+          <table>
+            <thead><tr><th>Member</th><th>Joined</th><th>Left</th></tr></thead>
+            <tbody>
+              {entity.membership_history.map((m, i) => (
+                <tr key={i}><td>{m.short_name}</td><td>{dayText(m.valid_from)}</td><td>{dayText(m.valid_to)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      <p className="caption">Group values are built from the members of each year, so a 1990 value uses the members of 1990.</p>
+    </div>
   );
 }
 
 // A link can name one card or section of the page (/entity/NZL#housing, #card-housing, #money): opens the tab it is on,
 // if another is open, and scrolls to it.
-function OpenCard({ cards, tab }: { cards: { key: string; section: string }[]; tab: string }) {
+function OpenCard({ cards, tab, href }: { cards: { key: string; section: string }[]; tab: string; href: string }) {
   const hash = useHash();
   useEffect(() => {
     if (!hash) return;
     const key = hash.replace(/^card-/, "").replaceAll("-", "_");
-    const card = cards.find((c) => c.key === key);
-    const on = card?.section ?? SECTIONS.find((s) => s.key === hash)?.key ?? (["latest", "coming-up", "charts"].includes(hash) ? "overview" : null);
-    const shown = !on || tab === on || tab === "everything" || tab === "overview" && !!card && OVERVIEW_CARDS.includes(card.key);
-    if (!shown) window.history.replaceState(null, "", `?tab=${on}#${hash}`);
+    const part = SECTIONS.find((s) => s.key === hash)?.key; // a part of the page wins over a card of the same name
+    const card = part ? undefined : cards.find((c) => c.key === (OLD_CARD[key] ?? key));
+    const on = part ?? card?.section ?? null;
+    if (on && tab !== on && tab !== "everything") window.history.replaceState(null, "", `${href}?tab=${on}#${hash}`);
     return follow(() => document.getElementById(card ? `card-${card.key}` : hash));
   }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;

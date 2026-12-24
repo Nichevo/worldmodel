@@ -182,6 +182,15 @@ def test_most_visited_countries_share_one_year():
         return [dict(zip(cols, r)) for r in cur.fetchall()]
     top = transport.tourism(q)["top"]
     assert {t["year"] for t in top} == {2019} and top[0]["entity_id"] == "C19" and len(top) == 20
+    # UN Tourism's figures run to later years than the World Bank's, and are used once they are there
+    con.execute("INSERT INTO indicators VALUES ('tourist_arrivals_un', 'International tourist arrivals', 'arrivals', 0)")
+    con.execute("INSERT INTO series SELECT 'C' || i, 'tourist_arrivals_un', make_date(y, 1, 1), '', 'central', 5000 - i FROM range(15) t(i), range(2017, 2025) u(y)")
+    top = transport.tourism(q)["top"]
+    assert {(t["year"], t["indicator"]) for t in top} == {(2024, "tourist_arrivals_un")} and top[0]["entity_id"] == "C0"
+    # a hand-saved file that stops earlier does not take their place
+    con.execute("INSERT INTO indicators VALUES ('unt_arrivals', 'Visitor arrivals', 'arrivals', 0)")
+    con.execute("INSERT INTO series SELECT 'C' || i, 'unt_arrivals', DATE '2022-01-01', '', 'central', 7 FROM range(15) t(i)")
+    assert transport.tourism(q)["top"][0]["indicator"] == "tourist_arrivals_un"
 
 
 def test_live_planes(client, monkeypatch):

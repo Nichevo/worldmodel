@@ -1076,10 +1076,17 @@ export default function SettingsPage() {
       </Sec>
 
       <Sec id="country-pages" title="Country pages">
-        <Field k="profile_tab" label="Country pages open on" hint="Overview shows the headline figures, latest news, what is coming up and the key cards, with a tab for each section (Money, People, Power and so on). Everything shows every card on one long page, as before.">
+        <Field k="profile_tab" label="Country pages open on" hint="Overview shows the key figures, a map, the latest news, what is coming up and what changed, with each part of the page (People, Money, Places and so on) in the list on the left. Everything puts all the parts on one long page.">
           <div className="seg" role="group" aria-label="Country pages open on">
             {([["overview", "Overview"], ["everything", "Everything"]] as const).map(([v, t]) => (
               <button key={v} className={(s.profile_tab ?? "overview") === v ? "on" : ""} aria-pressed={(s.profile_tab ?? "overview") === v} onClick={() => save({ profile_tab: v })}>{t}</button>
+            ))}
+          </div>
+        </Field>
+        <Field k="profile_chart_size" label="Charts on country pages" hint="Small puts many charts to a row, each with its newest figure; pressing one opens it large. Full size draws every chart large, which takes longer to load. Each part of a country page has the same switch.">
+          <div className="seg" role="group" aria-label="Charts on country pages">
+            {([["small", "Small"], ["full", "Full size"]] as const).map(([v, t]) => (
+              <button key={v} className={s.profile_chart_size === v ? "on" : ""} aria-pressed={s.profile_chart_size === v} onClick={() => save({ profile_chart_size: v })}>{t}</button>
             ))}
           </div>
         </Field>
@@ -1592,10 +1599,10 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       <NumberField k="briefing_days" label="Happening looks back" unit="days" value={s.briefing_days} min={1} max={90} step={1}
         note="The Briefing's first lane: CrisisWatch's month, news with a watch word, events and top news from this many days." save={(v) => save({ briefing_days: v })} />
       <Toggle k="briefing_since_visit" label="Open on “Since last visit”"
-        hint="The Briefing looks back to your previous visit (visits within half an hour count as one) and starts with Since you last looked: figures out against the app's forecast, records, watch lines crossed, big moves and sources that broke. Off: it opens on the look-back above and the card covers the same days."
+        hint="The Briefing looks back to your previous visit (visits within half an hour count as one): news, events, figures out, records and moves since then. Off: it opens on the look-back above. Which blocks it shows, and how many lines of each, is under Choose blocks on the Briefing itself."
         on={s.briefing_since_visit !== false} set={(v) => save({ briefing_since_visit: v })} />
       <Toggle k="on_this_day" label="On this day"
-        hint="A short list in the Yours lane of events that started on today's date in past years. Off hides it."
+        hint="A block in the Yours lane of events that started on today's date in past years. Off hides it."
         on={s.on_this_day !== false} set={(v) => save({ on_this_day: v })} />
       <Field k="records_scope" label="Records cover" hint={s.records_scope === "all"
         ? "Every country and group: many more records, slower to work out the first time each day. Records need 10 years of figures, and daily figures count at most once a month."

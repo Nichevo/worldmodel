@@ -57,3 +57,17 @@ def test_picked_columns(tmp_path):
     assert not any("cocaine" in k for k in got) and len(got) == 8  # columns not picked are left out
     listed = {i["id"]: i for i in conn.listed_indicators}
     assert listed["us_heroin_overdose_rate"]["name"].startswith("US overdose deaths from heroin")
+
+
+def test_visitors_from_abroad(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "international-tourist-arrivals.csv").write_text(
+        "Entity,Code,Year,in_tour_arrivals\nNew Zealand,NZL,2019,3702000\nNew Zealand,NZL,2024,3100000\n", encoding="utf-8")
+    store = VintageStore(Paths(tmp_path / "var"))
+    conn = CONNECTORS["owid_grapher"]()
+    m, _ = conn.ingest(store, raw)
+    d = store.vintage_dir("owid_grapher", m.vintage)
+    got = duckdb.sql(f"SELECT DISTINCT indicator_id, year(period_start), value FROM '{d / 'observations.parquet'}' ORDER BY 2").fetchall()
+    assert got == [("tourist_arrivals_un", 2019, 3702000.0), ("tourist_arrivals_un", 2024, 3100000.0)]
+    assert conn.listed_indicators[0]["domain"] == "tourism"
