@@ -403,9 +403,17 @@ def transport_port_near(lat: float, lon: float, km: float = Query(8.0, gt=0, le=
 
 
 @api.get("/transport/pressure/places")
-def transport_pressure_places(entity: str | None = None):
-    """Every port and chokepoint with weekly figures: ships a week and the last four weeks against normal."""
-    return ports.places(rows, entity)
+def transport_pressure_places(entity: str | None = None,
+                              end: date | None = Query(None, description="look back: the weeks ending with the week holding this day"),
+                              weeks: int = Query(4, ge=1, le=26)):
+    """Every port and chokepoint with weekly figures: ships a week, and the last four weeks (or the weeks asked for) against normal."""
+    return ports.places(rows, entity, end, weeks)
+
+
+@api.get("/transport/pressure/span")
+def transport_pressure_span():
+    """The first and last weeks stored, for the page's week slider."""
+    return ports.weeks_span(rows)
 
 
 @api.get("/transport/pressure/causes")

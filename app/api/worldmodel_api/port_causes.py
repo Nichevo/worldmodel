@@ -16,7 +16,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Callable
 
-from worldmodel_contract import catalogue
+from worldmodel_contract import catalogue, porthits
 from worldmodel_contract.geo import km as _km
 
 from worldmodel_api.ports import _has, _layer_props, _r
@@ -128,7 +128,7 @@ def costs(q: Q, years: int = 6) -> dict:
     if _has(q, "traffic_impacts"):
         for r in q("""SELECT origin, hazard, recover_days, worst_pct FROM traffic_impacts
                       WHERE place_kind = 'port' AND clear AND start_date >= ?""", [since]):
-            k = "strike" if r["hazard"] == "strike" else "storm" if r["origin"] == "portwatch" else None
+            k = "strike" if r["hazard"] == "strike" else "storm" if r["origin"] == "portwatch" and r["hazard"] in porthits.NATURE else None
             if k:
                 worst[k].append(r["worst_pct"])
                 if r["recover_days"] is not None:

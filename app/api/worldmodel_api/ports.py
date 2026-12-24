@@ -12,14 +12,13 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Callable
 
+from worldmodel_contract import porthits
+
 Q = Callable[[str, list], list[dict]]
 
 TYPES = ("container", "dry_bulk", "general_cargo", "roro", "tanker")
 TYPE_NAMES = {"container": "Container", "dry_bulk": "Dry bulk", "general_cargo": "General cargo", "roro": "Ro-ro (vehicles)",
               "tanker": "Tanker"}
-HAZARD_NAMES = {"cyclone": "Cyclones", "earthquake": "Earthquakes", "flood": "Floods", "drought": "Droughts",
-                "volcano": "Volcanoes", "wildfire": "Wildfires", "tsunami": "Tsunamis", "strike": "Strikes and lockouts",
-                "other": "Other disasters"}
 BEFORE = 4  # the curve starts 4 weeks before an event
 
 
@@ -108,13 +107,12 @@ def place(q: Q, kind: str, ident: str, start: int = 2019, event: str | None = No
            "weeks": [{"week": w["week"].isoformat(), "value": w["value"], "tonnes": w["tonnes"], "normal": _r(w["normal"]),
                       "ratio": _r(w["ratio"], 3)} for w in weeks]}
     if _has(q, "traffic_impacts"):
-        out["impacts"] = [{**i, "start_date": i["start_date"].isoformat(), "end_date": i["end_date"].isoformat() if i["end_date"] else None,
-                           "worst_week": i["worst_week"].isoformat() if i["worst_week"] else None,
-                           "curve": json.loads(i["curve"] or "[]")}
-                          for i in q("""SELECT impact_id, event_key, origin, title, hazard, start_date, end_date, base_weekly,
-                                               worst_pct, worst_week, lost_calls, lost_tonnes, recover_days, catchup_pct, clear, curve
-                                        FROM traffic_impacts WHERE place_kind = ? AND place_id = ? ORDER BY start_date""",
-                                     [kind, ident])]
+        out["impacts"] = [{**_dated(i), "curve": json.loads(i["curve"] or "[]")}
+                          for i in falls(q("""SELECT impact_id, event_key, origin, title, hazard, start_date, end_date, place_kind, place_id,
+                                                     base_weekly, worst_pct, worst_week, lost_calls, lost_tonnes, recover_days,
+                                                     catchup_pct, clear, curve
+                                              FROM traffic_impacts WHERE place_kind = ? AND place_id = ?""", [kind, ident]))]
+        out["impacts"].sort(key=lambda i: i["start_date"])
     if kind == "port" and _has(q, "port_daily"):
         last = q("SELECT max(day) AS d FROM port_daily WHERE port_id = ?", [ident])[0]["d"]
         if last:
@@ -132,7 +130,8 @@ def place(q: Q, kind: str, ident: str, start: int = 2019, event: str | None = No
     if kind == "port" and _has(q, "port_links"):
         out["links"] = links(q, ident)
     if kind == "port" and _has(q, "port_disruptions"):
-        out["disruptions"] = [{**d, "start_date": d["start_date"].isoformat(), "end_date": d["end_date"].isoformat() if d["end_date"] else None}
+        out["disruptions"] = [{**d, "name": porthits.portwatch_title(d["name"], d["hazard"]), "hazard": porthits.portwatch_kind(d["hazard"], d["name"]),
+                               "start_date": d["start_date"].isoformat(), "end_date": d["end_date"].isoformat() if d["end_date"] else None}
                               for d in q("""SELECT event_id, name, hazard, alert, severity, start_date, end_date, distance_km
                                             FROM port_disruptions WHERE port_id = ? ORDER BY start_date""", [ident])]
     if kind == "port":
@@ -194,15 +193,40 @@ def expect_now(q: Q, p: dict) -> dict | None:
         return None
     start = date.fromisoformat(last["start_date"])
     start -= timedelta(days=start.weekday())
-    return {"title": last["title"], "hazard": last["hazard"], "n": pat["n"],
+    return {"title": last["title"], "hazard": last["hazard"], "name": pat["name"], "n": pat["n"],
             "weeks": [{"week": (start + timedelta(days=7 * (k - BEFORE))).isoformat(),
                        "value": _r(m * last["base_weekly"]) if m is not None else None}
                       for k, m in enumerate(pat["mean"]) if k >= BEFORE]}
 
 
+_LIKELIEST = {"strikes": 0, "portwatch": 1}  # a strike at the port, then what PortWatch says reached it, then the app's own events
+
+
+def falls(rows: list[dict]) -> list[dict]:
+    """Impacts as falls in ships: two storms and a flood that point at the same worst week of a port
+    are one fall, not three. Each keeps its likeliest event, with the others in `also`."""
+    by: dict[tuple, list[dict]] = defaultdict(list)
+    for r in rows:
+        by[(r["place_kind"], r["place_id"], r["worst_week"] or r["impact_id"])].append(r)
+    out = []
+    for same in by.values():
+        same.sort(key=lambda r: (_LIKELIEST.get(r["origin"], 2), -(r["lost_calls"] or 0), r["start_date"]))
+        seen, also = {same[0]["title"]}, []
+        for r in same[1:]:
+            if r["title"] not in seen:
+                seen.add(r["title"])
+                also.append({"title": r["title"], "hazard": r["hazard"], "start_date": r["start_date"].isoformat()})
+        out.append({**same[0], "hazard_name": porthits.name(same[0]["hazard"]), "also": also})
+    return out
+
+
+def _dated(r: dict) -> dict:
+    return {**r, **{k: r[k].isoformat() if r[k] else None for k in ("start_date", "end_date", "worst_week")}}
+
+
 def impacts(q: Q, entity: str | None = None, hazard: str | None = None, since: int | None = None, kind: str | None = None,
             clear: bool = True, limit: int = 200) -> list[dict]:
-    """The biggest hits: event impacts by how many ship calls were lost, worst first."""
+    """The biggest hits: falls in ships at a port or strait when something happened there, most calls lost first."""
     if not _has(q, "traffic_impacts"):
         return []
     where, params = ["1=1"], []
@@ -211,9 +235,6 @@ def impacts(q: Q, entity: str | None = None, hazard: str | None = None, since: i
     if entity:
         where.append("entity_id = ?")
         params.append(entity)
-    if hazard:
-        where.append("hazard = ?")
-        params.append(hazard)
     if since:
         where.append("year(start_date) >= ?")
         params.append(since)
@@ -222,10 +243,10 @@ def impacts(q: Q, entity: str | None = None, hazard: str | None = None, since: i
         params.append(kind)
     got = q(f"""SELECT impact_id, event_key, origin, title, hazard, entity_id, start_date, end_date, place_kind, place_id, place_name,
                        base_weekly, worst_pct, worst_week, lost_calls, lost_tonnes, recover_days, catchup_pct, clear
-                FROM traffic_impacts WHERE {' AND '.join(where)}
-                ORDER BY lost_calls DESC NULLS LAST, worst_pct LIMIT {int(limit)}""", params)
-    return [{**g, "start_date": g["start_date"].isoformat(), "end_date": g["end_date"].isoformat() if g["end_date"] else None,
-             "worst_week": g["worst_week"].isoformat() if g["worst_week"] else None} for g in got]
+                FROM traffic_impacts WHERE {' AND '.join(where)}""", params)
+    out = [f for f in falls(got) if not hazard or f["hazard"] == hazard]
+    out.sort(key=lambda f: (-(f["lost_calls"] or 0), f["worst_pct"]))
+    return [_dated(f) for f in out[:limit]]
 
 
 def _quantile(vals: list[float], p: float) -> float | None:
@@ -243,8 +264,9 @@ def patterns(q: Q, min_events: int = 2) -> dict:
     days to recover; and each port's record of getting back (its median days to recover)."""
     if not _has(q, "traffic_impacts"):
         return {"curves": [], "resilience": []}
-    got = q("""SELECT hazard, place_kind, place_id, place_name, entity_id, base_weekly, worst_pct, recover_days, curve
-               FROM traffic_impacts WHERE clear""", [])
+    got = falls(q("""SELECT impact_id, origin, title, hazard, place_kind, place_id, place_name, entity_id, start_date, base_weekly,
+                            worst_pct, worst_week, lost_calls, recover_days, curve
+                     FROM traffic_impacts WHERE clear""", []))
     by: dict[str, list[dict]] = defaultdict(list)
     for g in got:
         by[g["hazard"] or "other"].append(g)
@@ -261,7 +283,7 @@ def patterns(q: Q, min_events: int = 2) -> dict:
             p25.append(_r(_quantile(vals, 0.25), 3))
             p75.append(_r(_quantile(vals, 0.75), 3))
         rec = [r["recover_days"] for r in rows if r["recover_days"] is not None]
-        curves.append({"hazard": hz, "name": HAZARD_NAMES.get(hz, hz[:1].upper() + hz[1:]), "n": len(rows),
+        curves.append({"hazard": hz, "name": porthits.name(hz, many=True), "n": len(rows),
                        "worst_median": _r(statistics.median([r["worst_pct"] for r in rows])),
                        "recover_median": statistics.median(rec) if rec else None, "not_recovered": len(rows) - len(rec),
                        "mean": mean, "p25": p25, "p75": p75})

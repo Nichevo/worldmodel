@@ -35,6 +35,7 @@ from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS, country
 log = logging.getLogger(__name__)
 
 # Field -> header names it may go by, compared after lower-casing and dropping all but letters and digits.
+LONGEST_YEARS = 12  # a disaster listed as longer than this has a mistyped end
 FIELDS = {
     "id": ("disno", "disasterno", "disno."),
     "group": ("disastergroup",),
@@ -76,7 +77,8 @@ def columns(header: list) -> dict[str, int]:
 
 class EMDAT(Connector):
     source_id = "emdat"
-    stage_version = 2  # 2: plain titles with the place, for the entries with no name of their own
+    # 2: plain titles with the place, for the entries with no name of their own; 3: a year mistyped as the end is left out
+    stage_version = 3
     manual = True
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -160,6 +162,8 @@ def read(rows: list[list]) -> tuple[list[tuple], set[str]]:
         entity = iso if re.fullmatch(r"[A-Z]{3}", iso) and _known(iso) else country(name, begin, unmatched)
         if entity is None:
             continue
+        if end and (end - begin).days > LONGEST_YEARS * 366:  # a slip in its End Year: a storm of 2000 that "ended" in 2026
+            end = None
         dtype = str(get(r, "type") or "").strip() or "Disaster"
         sub = str(get(r, "subtype") or "").strip() or None
         kind = "epidemic" if dtype.lower() == "epidemic" else "disaster"

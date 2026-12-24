@@ -1236,7 +1236,8 @@ class TransportCurated(Connector):
     frozen = True
     # 2: read from the app's own list, not the copy saved at the first fetch, so a longer list
     #    arrives with the app's update; the list itself was brought up to December 2026
-    stage_version = 2
+    # 3: the straits the Red Sea attacks were at, so port pressure looks for them there
+    stage_version = 3
 
     def default_release(self, fetched_at: datetime) -> str:
         return str(catalogue.transport().get("checked_until", fetched_at.year))
