@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import { entityVar } from "@/lib/look";
 import { BY_HAND, STEPS, cellText, scorecardApi, stepOf, type ScoreRow, type Scorecard } from "@/lib/scorecard";
@@ -69,7 +70,7 @@ function ScorecardPage() {
   };
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Scorecard</h1>
         <AskButton title={title} parts={ask} />
@@ -139,7 +140,7 @@ function ScorecardPage() {
               </li>))}
           </ul>
         </div>)}
-    </div>
+    </Grid>
   );
 }
 

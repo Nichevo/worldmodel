@@ -7,6 +7,7 @@ import type * as maplibregl from "maplibre-gl";
 import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMapLazy";
 import CurrentWars from "@/components/wars/CurrentWars";
@@ -87,7 +88,7 @@ function WarsPage() {
   const nothing = !w.series.length && !w.areas.length && !w.aid.length;
   const pick = (v: string) => { setId(v); router.replace(`/wars?war=${v}`, { scroll: false }); };
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>War trackers</h1>
         {wars.length > 1 && (
@@ -226,7 +227,7 @@ function WarsPage() {
       )}
       <p className="caption">Sources: Oryx (seen losses), Ukraine&apos;s General Staff via the russian-casualties project on GitHub (claimed), DeepStateMap via GitHub (front line),
         Kiel Institute (aid), UCDP and ACLED (deaths). <Link href="/settings#osint">Settings</Link></p>
-    </div>
+    </Grid>
   );
 }
 
@@ -239,11 +240,11 @@ function WarsTabs() {
   const tab = asked === "pressures" || asked === "trackers" ? asked : params.get("war") ? "trackers" : "current";
   const go = (t: string) => router.replace(t === "current" ? "/wars" : `/wars?tab=${t}`, { scroll: false });
   return (
-    <div className="grid">
+    <Grid>
       <div className="seg" role="tablist">{TABS.map(([t, label]) => (
         <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>))}</div>
       {tab === "pressures" ? <><h1 style={{ margin: 0 }}>What comes before fighting</h1><Pressures /></> : tab === "trackers" ? <WarsPage /> : <CurrentWars />}
-    </div>
+    </Grid>
   );
 }
 

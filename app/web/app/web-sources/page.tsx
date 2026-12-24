@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/ai";
 import { api, type MyTable, type WebSource, type WebSources } from "@/lib/api";
+import Grid from "@/components/Grid";
 import { JobPanel, useJob } from "@/components/Upkeep";
 
 // Web sources: every source read from web pages (scrape.bat) or saved from your own browser
@@ -162,7 +163,7 @@ export default function WebSourcesPage() {
   const watching = data.queue.running;
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Web sources</h1>
         <p className="ink-2" style={{ marginTop: 0, maxWidth: 760 }}>
@@ -253,6 +254,6 @@ export default function WebSourcesPage() {
         Each scraper stops at its first problem, so a site is never pushed. How each source is fetched (from the site, verify.bat or
         your file) is chosen on <Link href="/data#fetch-methods">Data status</Link>.
       </p>
-    </div>
+    </Grid>
   );
 }

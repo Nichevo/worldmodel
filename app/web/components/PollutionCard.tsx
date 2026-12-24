@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Aged from "@/components/Aged";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import NatureEvents from "@/components/NatureEvents";
 import { api, type IndicatorNames, type Latest, type PollutionCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
@@ -20,7 +22,7 @@ export function LatestTable({ ids, latest, names }: { ids: string[]; latest: Lat
     <table className="small"><tbody>{shown.map((i) => (
       <tr key={i}><td><Link href={`/indicator/${i}`}>{names[i]?.name ?? i}</Link></td>
         <td className="num">{formatValue(latest[i].value, names[i]?.unit ?? "", names[i]?.decimals ?? 1)}</td>
-        <td className="num muted">{latest[i].year}</td></tr>))}</tbody></table>
+        <td className="num muted"><Aged period={latest[i].year} /></td></tr>))}</tbody></table>
   );
 }
 
@@ -46,9 +48,9 @@ export default function PollutionCard({ entity, name, showLink = true }: { entit
   return (
     <div className="card" id="pollution-card">
       <div className="card-head"><h3>Pollution</h3><span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/pollution?tab=country&country=${entity}`}>Pollution page</Link></> : null}</span></div>
-      <div className="grid two">
+      <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
-      </div>
+      </Grid>
       {d.events.length ? <><h4>Pollution disasters and smoke</h4><NatureEvents events={d.events} limit={12} /></> : null}
     </div>
   );

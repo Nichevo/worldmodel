@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import type { EChartsOption } from "echarts";
 import { analysis, type Periods, type PeriodRow } from "@/lib/analysis";
 import { api, type EventRow, type SeriesRow } from "@/lib/api";
@@ -90,7 +91,7 @@ export default function TwoPeriods({ entity, a, b, event, peers, set }: Props) {
   const tone = (r: PeriodRow) => (r.good === null ? "" : r.good ? "good" : "bad");
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="controls">
         <CountryChoice value={entity} onChange={(id) => set({ entity: id, event: "" })} />
         <div className="seg small" role="group" aria-label="How to pick the periods">
@@ -146,6 +147,6 @@ export default function TwoPeriods({ entity, a, b, event, peers, set }: Props) {
           </p>
         </div>
       )}
-    </div>
+    </Grid>
   );
 }

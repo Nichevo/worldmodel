@@ -68,7 +68,8 @@ def ranked(q: Q, indicator: str, keys: list[str]) -> dict | None:
         g = next((c for c in countries if c["e"] == e), None)
         if g:
             rows.append({"entity_id": e, "name": g["name"], "value": g["v"], "year": g["y"], "rank": rank[e], "key": True})
-    if world:
+    # a world average sits among the countries; a world total (threatened birds, tonnes) would run off the end of the line
+    if world and min(g["v"] for g in countries) <= world["v"] <= max(g["v"] for g in countries):
         rows.append({"entity_id": "world", "name": "World", "value": world["v"], "year": world["y"], "rank": None, "key": True})
     for g in order[:2] + order[-2:]:  # the best and worst, for range
         if g["e"] not in keys:

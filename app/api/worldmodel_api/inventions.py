@@ -203,7 +203,8 @@ def crowd_pool(q: Q) -> list[dict]:
     try:
         return q("""WITH m AS (
                        SELECT question_key, site, title, url, kind, chance, closes, forecasters, volume FROM crowd_questions
-                       WHERE status = 'open' AND kind IN ('binary', 'date') AND regexp_matches(lower(title), ?)),
+                       WHERE status = 'open' AND (closes IS NULL OR closes >= current_date) AND kind IN ('binary', 'date')
+                         AND regexp_matches(lower(title), ?)),
                      last AS (
                        SELECT question_key, lower, upper FROM crowd_points WHERE question_key IN (SELECT question_key FROM m)
                        QUALIFY row_number() OVER (PARTITION BY question_key ORDER BY at_time DESC) = 1)

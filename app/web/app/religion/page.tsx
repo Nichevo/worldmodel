@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { Scale } from "@/components/WorldMap";
 import ReligionCountry from "@/components/ReligionTop";
@@ -14,6 +15,7 @@ import { api, type Religion } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
 import { cardLinesOption } from "@/lib/charts";
 import { people, relColor, religionLines, SOURCE_NOTE } from "@/lib/people";
+import { useTab } from "@/lib/tab";
 
 // Religion around the world: each religion's share of the world over time (one source at a
 // time), and a map of the largest religion, any one religion's share, or its change. The Links tab
@@ -34,7 +36,7 @@ function ReligionPage() {
   const [group, setGroup] = useState(params.get("group") || "none");
   const [year, setYear] = useState<number | undefined>(params.get("year") ? +params.get("year")! : undefined);
   const [since, setSince] = useState<number | undefined>(params.get("since") ? +params.get("since")! : undefined);
-  const [tab, setTab] = useState<Tab>(params.get("tab") === "links" ? "links" : params.get("tab") === "scan" ? "scan" : "map");
+  const [tab, setTab] = useTab<Tab>(["map", "scan", "links"], "map");
   const [links, setLinks] = useState<LinksState>({
     measure: params.get("measure") || "rel:muslim", outcome: params.get("outcome") || "fighting_deaths_100k",
     account: params.has("account") ? (params.get("account") ?? "").split(",").filter(Boolean) : DEFAULT_ACCOUNT,
@@ -78,20 +80,20 @@ function ReligionPage() {
       openLinks={(outcome, lo, hi) => { setLinks((s) => ({ ...s, outcome, lo, hi })); setTab("links"); window.scrollTo(0, 0); }} /></div>;
   }
   if (tab === "links") {
-    return <div className="grid">{tabs}<ReligionLinks state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))} /></div>;
+    return <Grid>{tabs}<ReligionLinks state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))} /></Grid>;
   }
-  if (error) return <div className="grid">{tabs}<p className="error">{error}</p></div>;
-  if (!d) return <div className="grid">{tabs}<p className="muted">Loading…</p></div>;
+  if (error) return <Grid>{tabs}<p className="error">{error}</p></Grid>;
+  if (!d) return <Grid>{tabs}<p className="muted">Loading…</p></Grid>;
   const names: Record<string, string> = Object.fromEntries([...d.groups, ...(d.small ?? [])].map((g) => [g.id, g.name]));
   const isSmall = group.includes(".");
   if (!d.sources.length) {
     return (
-      <div className="grid">
+      <Grid>
         {tabs}
         <p>No religion figures loaded yet. Run <code>.\refresh.bat</code> for the Correlates of War data, and save Pew&apos;s table of
           religious composition by country into <code>var\manual\pew_religion</code> (Data status has the link). Each country page
           still shows what the CIA Factbook says in each edition.</p>
-      </div>
+      </Grid>
     );
   }
   const order = d.groups.map((g) => g.id);
@@ -103,7 +105,7 @@ function ReligionPage() {
   const latest = d.world[source?.id ?? ""]?.filter((p) => !p.projected).at(-1);
   const sorted = [...rows].sort((a, b) => mode === "change" ? (b.change ?? -1e9) - (a.change ?? -1e9) : (b.share ?? -1) - (a.share ?? -1));
   return (
-    <div className="grid">
+    <Grid>
       {tabs}
       <ReligionCountry world={d.world} groups={d.groups} />
       <div className="card">
@@ -173,7 +175,7 @@ function ReligionPage() {
         <p className="caption">Moving together is not cause and effect: the <button className="link" onClick={() => setTab("links")}>Links tab</button> compares religion
           with fighting, democracy and more after income, temperature and region are taken into account.</p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

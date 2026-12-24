@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapPath, MapPoint } from "@/components/WorldMap";
 import { openAsk } from "@/lib/ai";
@@ -110,7 +111,7 @@ export default function CityDistanceCard({ cityId, name }: { cityId: string; nam
             parts: [{ key: "data", kind: "data", label: "Distances", text: text() }] })} />
         </span>
       </div>
-      <div className="grid two">
+      <Grid className="two">
         <div style={{ minWidth: 0 }}>
           <div className="table-wrap">
             <table className="summary-table">
@@ -155,7 +156,7 @@ export default function CityDistanceCard({ cityId, name }: { cityId: string; nam
             </>
           )}
         </div>
-      </div>
+      </Grid>
     </section>
   );
 }

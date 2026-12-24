@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { openAsk } from "@/lib/ai";
 import { compact } from "@/lib/format";
 import { land, type LandCardData, linesOption, type Pt } from "@/lib/land";
@@ -46,7 +47,7 @@ export default function LandCard({ sector, country = "NZL" }: { sector: string; 
     <div className="card" id="land-card">
       <div className="card-head"><h3>Land</h3><span><CardAsk onAsk={ask} /> <Link className="small" href="/land">Land page</Link></span></div>
       <div className="chips-row small">Since {SINCE.map((y) => <button key={y} className={from === y ? "on" : ""} onClick={() => setFrom(y)}>{y}</button>)}</div>
-      <div className="grid two">
+      <Grid className="two">
         <div><h4>Land against output, {d.names[ent] ?? ent}</h4><EChart option={vs} height={240} label="Land against output" />
           <p className="caption">{both.length ? `Both as 100 in ${base}` : "No year with both figures yet, so each is 100 in its own first year"}: output rising faster than land means more from each hectare.</p></div>
         {r ? <div><h4>
@@ -54,7 +55,7 @@ export default function LandCard({ sector, country = "NZL" }: { sector: string; 
             {d.ratios.map((x, i) => <option key={x.label} value={i}>{x.label}</option>)}</select> <span className="muted small">{r.unit}</span></h4>
           <EChart option={cmp} height={240} label={r.label} />
           <p className="caption">New Zealand beside Ireland, the Netherlands, the United States and Australia (FAOSTAT).</p></div> : null}
-      </div>
+      </Grid>
       {d.regions ? <div><h4>{d.regions.label}, {d.regions.rows[0]?.y}</h4><table className="small"><tbody>{d.regions.rows.map((x) => (
         <tr key={x.e}><td>{x.name}</td><td className="num">{compact(x.v)}</td></tr>))}</tbody></table></div> : null}
     </div>

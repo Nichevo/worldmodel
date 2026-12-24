@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import { api, type GuideHow, type GuideRow } from "@/lib/api";
 import { HOW_CLASS, ago } from "@/lib/guide";
 
@@ -29,7 +30,7 @@ export default function GuidePage() {
 
   if (error) return <p className="error">{error}</p>;
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Source guide</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -69,6 +70,6 @@ export default function GuidePage() {
           </div>
         )}
       </div>
-    </div>
+    </Grid>
   );
 }

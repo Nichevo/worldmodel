@@ -7,6 +7,7 @@ import type * as maplibregl from "maplibre-gl";
 import type { EChartsOption } from "echarts";
 import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark, MapOutline } from "@/components/WorldMap";
@@ -106,7 +107,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
   });
   const displaced = w.displaced.reduce((n, d) => n + (d.idps?.value ?? 0) + (d.refugees_from?.value ?? 0), 0);
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <button className="link" onClick={onBack}>← All current wars</button>
         <h1 style={{ margin: 0 }}>{w.name}</h1>
@@ -181,7 +182,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
         {w.links.map((l) => <span key={l.url}> · <a href={l.url} target="_blank" rel="noreferrer">{l.title}</a></span>)}
         . Sides and backers typed into the app (checked {w.checked_until}); every figure is from the app&apos;s own data.
       </p>
-    </div>
+    </Grid>
   );
 }
 
@@ -211,7 +212,7 @@ export default function CurrentWars() {
   const kinds = [...new Set(list.map((w) => w.kind))];
   const counts = { escalating: list.filter((w) => w.heading.word === "escalating").length, calming: list.filter((w) => w.heading.word === "calming").length };
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1 style={{ margin: 0 }}>Current wars</h1>
         <span className="muted small">{list.length} wars and insurgencies · {counts.escalating} escalating, {counts.calming} calming</span>
@@ -243,6 +244,6 @@ export default function CurrentWars() {
       <p className="caption">What each war is and who backs whom is typed into the app; deaths, events and the heading are worked out from UCDP and ACLED
         (four weeks against the four before), beside CrisisWatch on each war&apos;s page. Countries with more than one war count only events inside that war&apos;s area.
         {updates && <> News, 24 h: Newsdesk&apos;s war updates (unchecked Telegram posts) naming the war&apos;s countries, so a country with two wars counts its posts in both.</>}</p>
-    </div>
+    </Grid>
   );
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import { STORY_GROUPS } from "@/lib/story";
 import { STORIES } from "@/stories";
 
@@ -14,7 +15,7 @@ export default function StoriesPage() {
   const pick = (g: string) => { setOnly(g); try { window.localStorage.setItem(KEEP, g); } catch { /* kept for this visit */ } };
   const groups = STORY_GROUPS.map((g) => ({ ...g, stories: STORIES.filter((s) => s.group === g.id) })).filter((g) => g.stories.length);
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Stories</h1>
         <p className="ink-2" style={{ marginTop: 0, maxWidth: 760 }}>
@@ -43,6 +44,6 @@ export default function StoriesPage() {
           </div>
         </section>
       ))}
-    </div>
+    </Grid>
   );
 }

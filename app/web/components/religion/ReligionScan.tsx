@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 import { openAsk } from "@/lib/ai";
 import { api, type RelLinksMeta, type RelScan, type RelScanRow } from "@/lib/api";
@@ -70,7 +71,7 @@ export default function ReligionScan({ state, set, openLinks }: {
   const held = (counts.holds ?? 0) + (counts.appears ?? 0) + (counts.flips ?? 0);
   const shown = all ? rows : rows.slice(0, 80);
   return (
-    <div className="grid">
+    <Grid>
       <div className="card">
         <div className="chips-row small" style={{ gap: 10 }}>
           <label>Religion measure <select value={state.measure} onChange={(e) => set({ measure: e.target.value })} aria-label="Religion measure">
@@ -130,6 +131,6 @@ export default function ReligionScan({ state, set, openLinks }: {
           held level (GDP per head with income held level). &quot;Goes away&quot; means most of the link goes once the factors are held level: it travels with them,
           or may work through them (income can be partly a result too). Click a figure for the full comparison. Patterns, not proof of cause.</p>
       </div>
-    </div>
+    </Grid>
   );
 }

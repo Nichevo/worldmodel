@@ -61,6 +61,12 @@ def client(tmp_path, monkeypatch):
     core.warehouse = Warehouse(str(SAMPLE))
 
 
+def test_search_finds_cities_when_asked(client):
+    hits = client.get("/api/v1/search", params={"q": "wellington", "cities": True}).json()
+    assert ("city", "gn2179537", "New Zealand") in {(h["kind"], h["id"], h["within"]) for h in hits}
+    assert "city" not in {h["kind"] for h in client.get("/api/v1/search", params={"q": "wellington"}).json()}
+
+
 def test_city_list_and_page(client):
     rows = client.get("/api/v1/cities", params={"country": "NZL"}).json()["rows"]
     assert [r["name"] for r in rows] == ["Auckland", "Wellington"]

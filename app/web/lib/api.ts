@@ -189,7 +189,9 @@ export type Pyramid = {
   vintage: string | null;
 };
 
-export type SearchHit = { kind: "entity" | "indicator"; id: string; name: string; detail: string };
+// score: 0 the name itself, 1 its start, 2 in the name, 3 another name for it, 4 in its description (figures).
+export type SearchHit = { kind: "entity" | "indicator" | "city"; id: string; name: string; detail: string; score: number;
+  unit?: string | null; within?: string | null };
 
 // The Source guide (Data > Source guide): /guide, /guide/<source>.
 export type GuideHow = "download" | "key" | "pages" | "file" | "computed" | "live";
@@ -1653,7 +1655,7 @@ export type LandMix = { entity: string; name: string; year: number; since: numbe
 export type CountryPorts = { entity: string; to?: string; finding: string; total_12m?: number; change?: number | null;
   ports: { port_id: string; name: string; calls_12m: number; change: number | null; months: [string, number][] }[] };
 export type ClimateDisaster = { kind: string; subkind: string; title: string; start_date: string; deaths: number | null;
-  affected: number | null; damage_usd: number | null; source_id: string };
+  affected: number | null; damage_usd: number | null; url: string | null; source_id: string };
 export type ClimateCountry = {
   entity: string; temperature: Record<string, [number, number][]>; gases: Record<string, [number, number][]>;
   sectors: Record<string, [number, number][]>; consumption: Record<string, [number, number][]>;
@@ -1753,7 +1755,8 @@ export type WatchRow = { kind: "port" | "chokepoint"; id: string; name: string; 
   key?: string; main?: boolean; shores?: string[]; detour?: string | null; crowd?: WatchCrowd[];
   trade?: { year: number | null; world_usd: number; keys: { id: string; name: string; share: number }[] } | null };
 export type RiskWatch = { rows: WatchRow[]; count: number; notes: string[]; as_of: string | null; today: string; forecast_ports: number; alerts: number;
-  tiles: { total: number; disrupted: number; below: number; normal: number; high: number; medium: number; storms: number };
+  // judged: the places with enough ships a week (20) to call; the other counts are of these
+  tiles: { total: number; judged: number; disrupted: number; below: number; normal: number; high: number; medium: number; storms: number };
   regions: { id: string; name: string }[]; key_countries: string[] };
 export type StrikeWatch = { agreements: LabourAgreement[]; past_rounds: number; past_struck: number; today: string; strikes: PortStrike[] };
 export type PressurePatterns = { weeks_before: number;
@@ -2325,6 +2328,7 @@ export type CurrencyRow = {
 };
 export type Currencies = { base: string; base_name: string; bases: { code: string; name: string }[]; base_rate: number | null; rows: CurrencyRow[] };
 export type PriceIndex = { usd: [string, number][]; local: [string, number][]; year: number | null; covers: number | null;
+  source: string | null; // an index made for the country (ANZ's for New Zealand), when it is not the app's own
   basket: { price_id: string; name: string; stage: string; share: number; year: number | null }[] };
 export type CommodityLinks = { entity: string; currency: string | null; currency_name: string | null; exports: PriceIndex; imports: PriceIndex;
   terms: [string, number][]; tie: CurrencyTie | null };
@@ -2465,7 +2469,7 @@ export const api = {
   qualitySummary: () => get<QualitySummary>("/quality/summary"),
   setQuality: (id: string, change: { starred?: boolean; grade?: Grade | null }) =>
     send<IndicatorQuality>("PUT", `/quality/${encodeURIComponent(id)}`, change),
-  search: (q: string) => get<SearchHit[]>("/search", { q }),
+  search: (q: string, cities = false) => get<SearchHit[]>("/search", { q, cities: cities ? "true" : undefined }),
   series: (indicator: string, entities: string[], start?: number, end?: number) => batchedSeries(indicator, entities, start, end),
   // With `back`, a country missing that year gets its latest figure from up to `back` years before, with its `year`.
   map: (indicator: string, year: number, back = 0) =>

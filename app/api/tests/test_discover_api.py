@@ -45,6 +45,40 @@ def test_feed_items_and_home_country():
     assert items[0]["date"] == "2026-11-05" and items[0]["detail"] == "Heavy rain" and items[0]["outlet"] == "RNZ"
 
 
+def test_stories_go_to_the_country_they_are_about():
+    """Headlines from the feeds that were filed under New Zealand because no country's full name was in them."""
+    names = news.Names([("NZL", "New Zealand"), ("AUS", "Australia"), ("MNP", "Northern Mariana Islands"), ("PNG", "Papua New Guinea"), ("GIN", "Guinea"),
+                        ("TON", "Tonga"), ("IDN", "Indonesia"), ("USA", "United States"), ("GBR", "United Kingdom"), ("MAR", "Morocco"), ("TUR", "T\u00fcrkiye"),
+                        ("COG", "Congo"), ("COD", "DR Congo"), ("GEO", "Georgia"), ("JEY", "Jersey"), ("ISR", "Israel"), ("IND", "India")])
+    rnz = lambda head, desc="", link="https://www.rnz.co.nz/news/national/1/x": news.story_countries("rnz", head, desc, link, names)  # noqa: E731
+    assert rnz("Saipan declares emergency over fire at island\u2019s only landfill", "The Northern Marianas declares a major disaster") == ["MNP"]
+    assert rnz("PNG govt hails final investment deal for Papua LNG Project") == ["PNG"]
+    assert rnz("West Papuan liberation movement delegation detained at Bali airport") == ["IDN"]
+    assert rnz("Tongan medical graduate endorses MAPAS", "Vital to ensuring M\u0101ori and Pacific communities are cared for") == ["TON", "NZL"]
+    assert rnz("Pacific races to find drought-proof crops", link="https://www.rnz.co.nz/news/pacific/3/x") == []
+    # still New Zealand's: nobody else in the headline, or only words that also mean something else
+    assert rnz("Alleged hacker identified 11 months before arrest", "It was up to Moroccan authorities") == ["NZL", "MAR"]
+    assert rnz("Technical problem disrupts NZQA English exam") == ["NZL"]
+    assert rnz("Cane toad 'size of a guinea pig' found", "Bought for US$20") == ["NZL"]
+    assert rnz("Christmas turkey recalled") == ["NZL"] and rnz("Israel Adesanya to fight again") == ["NZL"] and rnz("Rugby jersey sold") == ["NZL"]
+    # other feeds
+    said = lambda head, desc="": names.find(f"{head} {desc}")  # noqa: E731
+    assert said("Ebola in Congo") == ["COD"] and said("Congo Republic votes") == ["COG"]
+    assert said("Georgia judge blocks order to turn over US voter rolls") == ["USA"] and said("Georgia votes for a new parliament") == ["GEO"]
+    assert said("Tsunami warning for the Indian Ocean") == [] and said("Indian monsoon") == ["IND"]
+    assert news.story_countries("guardian", "Schools to close early", "", "https://www.theguardian.com/australia-news/2026/dec/1/x", names) == ["AUS"]
+
+
+def test_kept_stories_are_matched_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(news, "root", lambda: tmp_path)
+    news._write("items.json", [
+        {"key": "1", "source": "feeds", "outlet": "RNZ", "date": "2026-11-05", "headline": "Fijian villages move inland", "detail": "", "entities": ["NZL"], "tags": ["New Zealand", "News feeds"]},
+        {"key": "2", "source": "wikipedia", "date": "2026-11-05", "headline": "A vote", "entities": ["UKR"], "tags": []}])
+    assert news._match_again(NAMES) == 1 and news._match_again(NAMES) == 0
+    a, b = news.items()
+    assert a["entities"] == ["FJI"] and a["tags"] == ["Fiji", "News feeds"] and b["entities"] == ["UKR"]
+
+
 def test_gdelt_spike_and_reliefweb():
     tl = [{"value": 10} for _ in range(80)]
     for k in range(7):

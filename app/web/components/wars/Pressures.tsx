@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 import WorldMap from "@/components/WorldMapLazy";
 import { PressuresBody } from "@/components/wars/PressuresCard";
@@ -63,7 +64,7 @@ export default function Pressures() {
   const empty = meta.pressures.every((p) => !p.countries);
 
   return (
-    <div className="grid">
+    <Grid>
       <p className="ink-2" style={{ margin: 0 }}>Sixteen pressures, each scored month by month against a country&apos;s own usual (0 is usual; 2 is well above it), lined up
         against deaths in fighting since {meta.first.slice(0, 4)}. Studies say pressures add to the risk of fighting mostly where people already struggle, so the
         conditions matter as much as the pressures. <Link href="/stories/what-comes-before-fighting">The story</Link></p>
@@ -137,7 +138,7 @@ export default function Pressures() {
           3 or more pressures high and little fighting yet, with the forecast columns beside them. Every pressure is also a sortable column of the Stress now table
           (All parts), and each country&apos;s pressures are on its page under Trouble here &gt; Building up.</p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

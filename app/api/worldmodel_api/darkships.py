@@ -138,14 +138,14 @@ def report(dataset: str, west: float, south: float, east: float, north: float, s
         raise PermissionError("Global Fishing Watch refused the token (check GFW_API_TOKEN under Data status > Keys).")
     if status == 429:
         raise RuntimeError("Global Fishing Watch is busy with another report for this key; try again in a minute.")
-    if status == 200:
+    if status in (200, 201):
         return parse_report(r.json(), dataset)
     if status not in (400, 422):
         raise RuntimeError(f"Global Fishing Watch answered {status}")
     out = []
     for m in (False, True):  # cells instead
         rr = post(GFW_REPORT, {**base, "filters[0]": f"matched='{str(m).lower()}'"}, body)
-        if getattr(rr, "status_code", 0) != 200:
+        if getattr(rr, "status_code", 0) not in (200, 201):
             raise RuntimeError(f"Global Fishing Watch answered {getattr(rr, 'status_code', '?')}")
         for s in parse_report(rr.json(), dataset):
             s["gfw_matched"], s["cell"] = m, True

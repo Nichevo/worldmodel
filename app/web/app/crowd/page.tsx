@@ -8,6 +8,7 @@ import CrowdRow from "@/components/CrowdRow";
 import CrowdTopics from "@/components/CrowdTopics";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
+import Grid, { Guarded } from "@/components/Grid";
 import PunditsTab from "@/components/PunditsTab";
 import WorldMap from "@/components/WorldMapLazy";
 import { logHistory } from "@/lib/history";
@@ -23,8 +24,8 @@ type Tab = "topics" | "questions" | "moves" | "events" | "pundits" | "conflict";
 const TABS: [Tab, string][] = [["topics", "By topic"], ["questions", "Every question"], ["moves", "Biggest moves"], ["events", "Events against predictions"], ["pundits", "Pundits"], ["conflict", "Conflict forecasts"]];
 const INTRO: Record<Tab, string> = {
   topics: "The busiest open questions on each topic and your country, the crowd's chance as a bar, your own forecast marked where you made one, and the move this week.",
-  questions: "Questions from Polymarket (a betting market), Metaculus (a forecasting community) and Manifold (play-money markets) on politics, economics, geopolitics, climate and science, matched to the countries and indicators they are about. Sport, crypto and entertainment are left out.",
-  moves: "Open yes/no questions whose chance moved most, from the chances the app saves at each refresh.",
+  questions: "Questions from Polymarket (a betting market), Metaculus (a forecasting community) and Manifold (play-money markets) on politics, economics, geopolitics, climate and science, matched to the countries and indicators they are about. Sport, crypto, entertainment and one day's weather in one city are left out.",
+  moves: "Open yes/no questions whose chance moved most, from the chances the app saves at each refresh. Questions past their closing day are left out.",
   events: "Questions that have resolved: what the crowd said beforehand, when it first leaned the right way, and the surprises.",
   pundits: "Named forecasters (commentators, economists, officials) and how often their calls came true, as graded by Prediction Archive, with their open calls on your key countries. From Prediction Archive pages you save.",
   conflict: "ViEWS (Uppsala and the Peace Research Institute Oslo) forecasts deaths in state-based conflict for every country, month by month, for the next three years.",
@@ -43,7 +44,7 @@ function CrowdView() {
   const go = (t: Tab) => { setTab(t); router.replace(`/crowd?tab=${t}`, { scroll: false }); };
   useEffect(() => { logHistory({ kind: "page", title: "Crowd forecasts", url: "/crowd", detail: "page" }); }, []);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <ForecastHub />
       <div className="title-row"><h1>Crowd forecasts</h1>
         <AskButton title={`Crowd forecasts: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
@@ -61,7 +62,7 @@ function CrowdView() {
       {tab === "events" && <EventsTab />}
       {tab === "pundits" && <PunditsTab country={filter.country} />}
       {tab === "conflict" && <ConflictTab />}
-    </div>
+    </Grid>
   );
 }
 
@@ -74,12 +75,13 @@ function QuestionsTab({ country: start, category: startCategory }: { country: st
   const [sort, setSort] = useState("busy");
   const [q, setQ] = useState("");
   const [followed, setFollowed] = useState(false);
+  const [sure, setSure] = useState(false);
   const [limit, setLimit] = useState(50);
   useEffect(() => {
     const t = setTimeout(() => crowdApi.list({ site: site || undefined, category: category || undefined, country: country || undefined, status,
-      sort, q: q || undefined, followed: followed ? "true" : undefined, limit }).then(setList).catch(() => setList(null)), 200);
+      sort, q: q || undefined, followed: followed ? "true" : undefined, near_sure: sure ? "true" : undefined, limit }).then(setList).catch(() => setList(null)), 200);
     return () => clearTimeout(t);
-  }, [site, category, country, status, sort, q, followed, limit]);
+  }, [site, category, country, status, sort, q, followed, sure, limit]);
   if (list && !list.loaded) return <div className="card">{NOT_LOADED}</div>;
   return (
     <>
@@ -106,7 +108,10 @@ function QuestionsTab({ country: start, category: startCategory }: { country: st
               <p className="small ink-2" style={{ maxWidth: 860 }}>Metaculus: {m.without.toLocaleString()} of {m.open.toLocaleString()} open questions came without a chance
                 (shown as <em>hidden</em>). {METACULUS_HIDDEN} By topic, Biggest moves and country cards show only questions with a chance.</p>) : null;
           })()}
-          <p className="small muted">{list.total.toLocaleString()} questions · {list.counts.filter((c) => c.status === "open").map((c) => `${list.sites[c.site] ?? c.site} ${c.n} open`).join(", ")}</p>
+          <p className="small muted">{list.total.toLocaleString()} questions
+            {(list.hidden_sure > 0 || sure) && status === "open" && <span title="Under 3% or over 97%, and moved less than 5 points this week"> · {sure ? "as good as settled ones shown" : `${list.hidden_sure.toLocaleString()} as good as settled hidden`}{" "}
+              <button className="link small" onClick={() => setSure(!sure)}>{sure ? "Hide them" : "Show them"}</button></span>}
+            {" "}· {list.counts.filter((c) => c.status === "open").map((c) => `${list.sites[c.site] ?? c.site} ${c.n.toLocaleString()} open`).join(", ")}</p>
           <div className="crowd-list">{list.items.map((x) => <CrowdRow key={x.question_key} q={x} />)}</div>
           {list.total > list.items.length && <button className="link" onClick={() => setLimit(limit + 50)}>Show more</button>}
           <p className="caption">Matched to countries by names, people and places in the title (for example &quot;Luxon&quot; is New Zealand, &quot;the Fed&quot; the US), so a few matches
@@ -146,8 +151,8 @@ function EventsTab() {
           <td>{r.median_lead == null ? "–" : `${r.median_lead} days`}</td></tr>)}</tbody></table></div>
   );
   return (
-    <>
-      <div className="grid two"><Sum title="By site" rows={e.by_site} /><Sum title="By category" rows={e.by_category} /></div>
+    <Guarded>
+      <Grid className="two"><Sum title="By site" rows={e.by_site} /><Sum title="By category" rows={e.by_category} /></Grid>
       <div className="card" style={{ overflowX: "auto" }}>
         <table className="summary-table">
           <thead><tr><th>Question</th><th>Resolved</th><th>Chance {e.score_days} days before</th><th>First leaned right</th><th /></tr></thead>
@@ -161,7 +166,7 @@ function EventsTab() {
         <p className="caption">A surprise is a yes the crowd gave under 20%, or a no it gave over 80%, {e.score_days} days before closing. Lead is how long before closing
           the chance first crossed 50% the right way (for questions that resolved yes).</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -174,7 +179,7 @@ function ConflictTab() {
     (Settings &gt; Predictions, ViEWS conflict forecasts).</p></div>;
   const values = rows.map((r) => ({ entity_id: r.entity_id, value: Math.log10(1 + r.deaths), status: "F" }));
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="card-head"><h3>Predicted deaths in state-based conflict, next 12 months</h3></div>
         <div className="map-box"><WorldMap values={values} unit="log10 deaths" decimals={1} diverging={false} onPick={(iso) => setPick(iso)} /></div>
@@ -188,7 +193,7 @@ function ConflictTab() {
         <p className="caption">ViEWS forecasts are a model, not a crowd: they come from past fighting, politics and economics, and are best at saying where fighting
           continues rather than where it starts.</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 

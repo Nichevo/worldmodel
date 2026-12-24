@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CardGuard } from "@/components/Grid";
 import Panel, { effectiveYear, type Activate, type At, type PanelPopup, type Value } from "@/components/Panel";
 import PopupCard from "@/components/PopupCard";
 import Search from "@/components/Search";
@@ -331,32 +332,33 @@ function ExploreWorkspace() {
       <div className={`ws-row${settings.side_panel && ws.side ? " with-side" : ""}`}>
       <Grid ws={ws} dispatch={dispatch}>
         {(ws.maximised ? ws.panels.filter((p) => p.id === ws.maximised) : ws.panels).map((p, i) => (
-          <Panel
-            key={`${p.id}.${resetKey}`}
-            panel={p}
-            indicators={menu}
-            names={names}
-            dispatch={dispatch}
-            canDuplicate={ws.panels.length < MAX_PANELS}
-            canClose={ws.panels.length > 1}
-            maximised={ws.maximised === p.id}
-            style={{ gridArea: ws.maximised ? "a" : "abcdef"[i] }}
-            selection={selectionOf(ws, p)}
-            hovered={p.links.hover && hover?.group === p.group ? hover.entity : null}
-            onHover={(entity) => {
-              if (!p.links.hover) return;
-              setHover((h) => (entity === null ? (h?.group === p.group ? null : h) : { entity, group: p.group }));
-            }}
-            scale={scales.get(p.id)}
-            onValues={onValues}
-            cameraBus={cameraBus}
-            clickMode={settings.click_mode}
-            onActivate={activate(p)}
-            popups={popupsFor(p)}
-            sparkline={settings.hover_sparkline}
-            win={ws.win}
-            onWin={(win) => dispatch({ type: "win", win })}
-          />
+          <CardGuard key={`${p.id}.${resetKey}`} style={{ gridArea: ws.maximised ? "a" : "abcdef"[i] }}>
+            <Panel
+              panel={p}
+              indicators={menu}
+              names={names}
+              dispatch={dispatch}
+              canDuplicate={ws.panels.length < MAX_PANELS}
+              canClose={ws.panels.length > 1}
+              maximised={ws.maximised === p.id}
+              style={{ gridArea: ws.maximised ? "a" : "abcdef"[i] }}
+              selection={selectionOf(ws, p)}
+              hovered={p.links.hover && hover?.group === p.group ? hover.entity : null}
+              onHover={(entity) => {
+                if (!p.links.hover) return;
+                setHover((h) => (entity === null ? (h?.group === p.group ? null : h) : { entity, group: p.group }));
+              }}
+              scale={scales.get(p.id)}
+              onValues={onValues}
+              cameraBus={cameraBus}
+              clickMode={settings.click_mode}
+              onActivate={activate(p)}
+              popups={popupsFor(p)}
+              sparkline={settings.hover_sparkline}
+              win={ws.win}
+              onWin={(win) => dispatch({ type: "win", win })}
+            />
+          </CardGuard>
         ))}
       </Grid>
       {settings.side_panel && ws.side && <Pinboard ws={ws} byId={byId} dispatch={dispatch} />}

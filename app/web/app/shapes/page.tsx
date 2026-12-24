@@ -2,11 +2,12 @@
 
 import type * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import WorldMap, { makeScale } from "@/components/WorldMap";
 import { api, get, type Indicator } from "@/lib/api";
@@ -17,6 +18,7 @@ import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
 import { continentColor, continentVar } from "@/lib/look";
 import { areaKm2, dorling, EE_H, EE_W, eeOutline, eePath, equalEarth, mercatorStretch, moveTo, polygons } from "@/lib/shapes";
+import { useTab } from "@/lib/tab";
 
 // Map shapes: how big countries really are. True size (drag a country over another), the
 // Equal Earth map (every country at its real area), cartograms (countries as circles or
@@ -37,8 +39,7 @@ const START: Ghost[] = [{ id: "NZL", name: "New Zealand", at: [-2, 54] }, { id: 
 
 function ShapesView() {
   const router = useRouter();
-  const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "true");
+  const [tab, setTab] = useTab(TABS.map(([t]) => t), "true");
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   useEffect(() => {
     api.indicators().then(setIndicators).catch(() => undefined);
@@ -46,7 +47,7 @@ function ShapesView() {
   }, []);
   const go = (t: Tab) => { setTab(t); router.replace(`/shapes?tab=${t}`, { scroll: false }); };
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Map shapes</h1>
         <AskButton title={`Map shapes: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={() => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
@@ -58,7 +59,7 @@ function ShapesView() {
       {tab === "equal" && <EqualArea indicators={indicators} />}
       {tab === "cartogram" && <Cartogram indicators={indicators} />}
       {tab === "sizes" && <Sizes indicators={indicators} />}
-    </div>
+    </Grid>
   );
 }
 

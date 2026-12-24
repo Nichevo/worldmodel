@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import ThenNow, { type Overlay } from "@/components/ThenNow";
 import { useSettings } from "@/lib/settings";
 import {
@@ -113,7 +114,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   if (s.watch_disasters === false) return <div className="card"><p className="small">Disasters and events are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p></div>;
   return (
     <>
-      <div className="grid" style={{ gridTemplateColumns: "minmax(260px, 1fr) minmax(0, 2.4fr)", alignItems: "start", gap: 12 }}>
+      <Grid style={{ gridTemplateColumns: "minmax(260px, 1fr) minmax(0, 2.4fr)", alignItems: "start", gap: 12 }}>
         <div className="card" style={{ maxHeight: 760, overflow: "auto" }}>
           <h3>Events</h3>
           <div className="chips-row small">
@@ -214,7 +215,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
               </>}
             </div>) : null}
         </div>
-      </div>
+      </Grid>
     </>
   );
 }

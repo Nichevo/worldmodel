@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AnswerText, statsLine } from "@/components/AskAI";
+import Grid, { Guarded } from "@/components/Grid";
 import { api, type AIAnswer, type AIUsage } from "@/lib/api";
 import { keep } from "@/lib/ai";
 import { saveText } from "@/lib/download";
@@ -27,7 +28,7 @@ function AINotes() {
   const focus = params.get("answer");
   const s = useSettings();
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1 style={{ marginBottom: 4 }}>AI notes</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -40,7 +41,7 @@ function AINotes() {
         </div>
       </div>
       {tab === "stats" ? <Stats /> : <Notes focus={focus} />}
-    </div>
+    </Grid>
   );
 }
 
@@ -163,7 +164,7 @@ function Stats() {
   const smax = Math.max(1, ...sd.map(([, v]) => v));
   const total = u.models.reduce((s, m) => s + m.questions, 0);
   return (
-    <>
+    <Guarded>
       <section className="card">
         <h3>By model</h3>
         {!u.models.length ? <p className="muted">No questions asked yet.</p> : (
@@ -180,7 +181,7 @@ function Stats() {
         )}
         <p className="caption">{total} question{total === 1 ? "" : "s"} in all. Speeds and waits are medians, as Ollama reports them.</p>
       </section>
-      <div className="grid two">
+      <Grid className="two">
         <section className="card">
           <h3>Questions a day (last 90 days)</h3>
           {days.length ? <Bars rows={days} max={max} /> : <p className="muted">None yet.</p>}
@@ -197,8 +198,8 @@ function Stats() {
           </p>
           {sd.length ? <Bars rows={sd} max={smax} /> : <p className="muted small">No searches yet.</p>}
         </section>
-      </div>
-    </>
+      </Grid>
+    </Guarded>
   );
 }
 

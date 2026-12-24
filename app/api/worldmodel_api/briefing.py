@@ -39,8 +39,10 @@ KIND_GROUP = {
     "leader": "politics", "summit": "politics", "un": "politics", "court": "politics", "treaty": "politics",
     "disaster": "hazard", "earthquake": "hazard", "storm": "hazard", "epidemic": "hazard",
     "crisis": "economy", "recession": "economy", "imf": "economy", "trade_dispute": "economy",
-    "outage": "conflict",
+    "outage": "outage",  # a colour of its own: a cable cut or a power cut is not a conflict
 }
+# An internet outage goes on the map and in the Briefing from this many hours; the country's own list has them all.
+OUTAGE_HOURS = 12
 
 # Kinds that are not news on a map or in a briefing: long episodes worked out from yearly data,
 # and holidays (every country has dozens).

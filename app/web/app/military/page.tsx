@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import { fmtMeasure } from "@/components/MilitaryCard";
 import { entityVar } from "@/lib/look";
@@ -55,7 +56,7 @@ function MilitaryPage() {
   const groups = [...new Map(d.measures.map((x) => [x.group, x.group_name])).entries()];
   const shown = d.measures.filter((x) => group === "all" || x.group === group).filter((x) => d.countries.some((c) => c.values[x.id]));
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Military strength</h1>
         <AskButton title="Military strength" parts={() => [{ key: "data", kind: "data", label: `Global Firepower ${d.edition} counts`,
@@ -124,7 +125,7 @@ function MilitaryPage() {
         </div>
       )}
       <p className="caption">Also on each country&apos;s page: Military strength and arms (who it buys weapons from and sells them to, SIPRI) and nuclear warheads (Federation of American Scientists).</p>
-    </div>
+    </Grid>
   );
 }
 

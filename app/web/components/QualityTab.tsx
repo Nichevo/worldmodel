@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid, { Guarded } from "@/components/Grid";
 import { api, GRADE_TEXT, type Grade, type QualityChange, type QualitySummary } from "@/lib/api";
 import { SOURCE_SHORT } from "@/lib/format";
 
@@ -32,7 +33,7 @@ export default function QualityTab() {
     </div>
   );
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h2>Indicators by grade</h2>
         <div className="tiles">
@@ -54,14 +55,14 @@ export default function QualityTab() {
           <h2>What changed{s.since ? ` since build ${s.since}` : ""}</h2>
         </div>
         {!ch ? <p className="small muted">Nothing to compare with yet: changes show after the next refresh.</p> : (
-          <div className="grid two">
+          <Grid className="two">
             {list("Starred indicators whose grade fell", ch.starred_fell, (c) => `${c.from} to ${c.to}`)}
             {list("Lost a grade", ch.lost, (c) => `${c.from} to ${c.to}`)}
             {list("Gained a grade", ch.gained, (c) => `${c.from} to ${c.to}`)}
             {list("Went out of date", ch.stale, (c) => c.note ?? "")}
             {list("Newly flagged by the checks", ch.flagged, (c) => c.note ?? "")}
             {!ch.lost.length && !ch.gained.length && !ch.stale.length && !ch.flagged.length && <p className="small muted">No grade changed.</p>}
-          </div>
+          </Grid>
         )}
       </div>
 
@@ -100,6 +101,6 @@ export default function QualityTab() {
           <p className="small">{s.starred.map((x, n) => <span key={x.indicator_id}>{n ? " · " : ""}<Link href={`/indicator/${x.indicator_id}`}>{x.name}</Link>{x.grade ? ` (${x.grade})` : ""}</span>)}</p>
         </div>
       )}
-    </>
+    </Guarded>
   );
 }

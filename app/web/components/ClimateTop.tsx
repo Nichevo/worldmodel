@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { openAsk } from "@/lib/ai";
 import type { ClimateHeadlines, SeriesRow } from "@/lib/api";
 import { linesOption } from "@/lib/charts";
@@ -67,7 +68,7 @@ export function ClimateOverviewTab({ h, onGo, more = [], onMore }: { h: ClimateH
   const ask = (title: string, label: string, text: string) => openAsk({ title, parts: [{ key: title, kind: "data", label, text }] });
   return (
     <>
-      <div className="grid two">
+      <Grid className="two">
         {h.lines.length > 0 && (
           <div className="card">
             <div className="card-head"><span className="small ink-2">Temperature against 1951-1980</span>
@@ -94,7 +95,7 @@ export function ClimateOverviewTab({ h, onGo, more = [], onMore }: { h: ClimateH
           </ul>
           <p className="caption"><i className="dot record" /> a record high or low · <i className="dot decade" /> the highest or lowest in 10 years or more. Worked out from the stored figures at each refresh.</p>
         </div>
-      </div>
+      </Grid>
       {h.compare.length > 0 && <KeyCountries h={h} more={more} onMore={onMore} />}
     </>
   );

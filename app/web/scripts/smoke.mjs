@@ -41,7 +41,7 @@ const pageUrls = [...pages.map((p) => ({ url: `/${p}`, what: `page /${p}` })), {
 const tabUrls = [];
 for (const p of pages) {
   const code = readFileSync(join(WEB, "app", p, readdirSync(join(WEB, "app", p)).find((f) => /^page\.(t|j)sx?$/.test(f))), "utf8");
-  if (!/get\("tab"\)/.test(code)) continue;
+  if (!/get\("tab"\)|\buseTab\b/.test(code)) continue;
   for (const key of new Set([...code.matchAll(/tab === "([a-z0-9_-]+)"/g)].map((m) => m[1]))) {
     tabUrls.push({ url: `/${p}?tab=${key}`, what: `page /${p} tab ${key}`, wait: TAB_WAIT });
   }
@@ -74,6 +74,7 @@ async function visit({ url, what, wait }) {
     const r = await page.goto(BASE + url, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (!r || r.status() >= 500) errs.push(`HTTP ${r ? r.status() : "no answer"}`);
     await page.waitForTimeout(wait ?? WAIT);
+    for (const t of await page.locator(".card-broke .error").allTextContents()) errs.push(`a card broke: ${t}`);
     // How long it took, as the app's own timing (lib/speed.ts) saw it: printed as the slowest list below.
     const t = await page.evaluate(() => {
       const w = window.__wmSpeed;

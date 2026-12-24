@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import NatureEvents from "@/components/NatureEvents";
 import { LatestTable, latestText } from "@/components/PollutionCard";
 import { api, type NatureCountry } from "@/lib/api";
@@ -42,7 +43,7 @@ export default function NatureCard({ entity, name, showLink = true }: { entity: 
   return (
     <div className="card" id="nature-card">
       <div className="card-head"><h3>Nature</h3><span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/climate?tab=nature&country=${entity}`}>Nature tab</Link></> : null}</span></div>
-      <div className="grid two">
+      <Grid className="two">
         <div>
           <h4>Being lost</h4>
           <LatestTable ids={LOSING} latest={d.latest} names={d.names} />
@@ -73,7 +74,7 @@ export default function NatureCard({ entity, name, showLink = true }: { entity: 
           <h4>Disease and pest arrivals</h4>
           <NatureEvents events={d.events} limit={15} />
         </div>
-      </div>
+      </Grid>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
+import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import ZonesCard, { PATHS } from "@/components/ZonesCard";
 import { api, type ZonesInfo } from "@/lib/api";
@@ -31,7 +32,7 @@ export default function ZonesTab({ country, onCountry }: { country: string; onCo
       cut to about 20 MB; switch in <Link href="/settings#nature">Settings: Nature and pollution</Link>). If the download fails, Data status says which files to save by hand.</p></div>;
   }
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="card-head"><h3>Climate zones, {period}{future ? ` (${PATHS.find((p) => p.id === path)?.label})` : ""}</h3></div>
         <div className="chips-row small">
@@ -55,6 +56,6 @@ export default function ZonesTab({ country, onCountry }: { country: string; onCo
       </div>
       <div className="chips-row small"><CountryChoice value={country} onChange={onCountry} /></div>
       <ZonesCard entity={country} name={country} showLink={false} />
-    </>
+    </Guarded>
   );
 }

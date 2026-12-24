@@ -96,9 +96,19 @@ def _check(r) -> dict:
         raise PermissionError("Global Fishing Watch refused the token (check GFW_API_TOKEN under Data status > Keys).")
     if status == 429:
         raise RuntimeError("Global Fishing Watch is busy with another request for this key; try again in a minute.")
-    if status != 200:
-        raise RuntimeError(f"Global Fishing Watch answered {status}")
+    if not 200 <= status < 300:  # the events call answers 201
+        raise RuntimeError(f"Global Fishing Watch answered {status}{_said(r)}")
     return r.json()
+
+
+def _said(r) -> str:
+    """What GFW says is wrong with the request, if it says."""
+    try:
+        m = r.json().get("messages") or r.json().get("message")
+        m = "; ".join(str(x.get("detail") or x.get("title") or "") if isinstance(x, dict) else str(x) for x in m) if isinstance(m, list) else str(m or "")
+    except Exception:  # noqa: BLE001 - no JSON in the answer
+        return ""
+    return f": {m[:200]}" if m.strip() else ""
 
 
 # ----------------------------------------------------------------------------- events
@@ -220,6 +230,18 @@ def parse_fishing(body: object) -> list[dict]:
     return out
 
 
+def _spans(months: int, today: date) -> list[tuple[str, str]]:
+    """The last `months` calendar months, this one included, as reports of at most 12: GFW refuses
+    (422) a report over more than a year."""
+    firsts = [date(today.year + (today.month - 1 - k) // 12, (today.month - 1 - k) % 12 + 1, 1) for k in range(months)][::-1]
+    out = []
+    for i in range(0, months, 12):
+        part = firsts[i:i + 12]
+        nxt = firsts[i + 12] - timedelta(days=1) if i + 12 < months else today
+        out.append((part[0].isoformat(), nxt.isoformat()))
+    return out
+
+
 def fishing(eez: str, start: str, end: str, post: Post | None = None) -> list[dict]:
     post = post or _client_post
     params = {"spatial-resolution": "LOW", "temporal-resolution": "MONTHLY", "group-by": "FLAG", "spatial-aggregation": "true",
@@ -247,8 +269,7 @@ def fishing_in(iso3: str, months: int = 12, get: Get | None = None, post: Post |
     if not darkships.token():
         return {"zones": [], "error": "Fishing by sea zone needs the free Global Fishing Watch key: add GFW_API_TOKEN under Data status > Keys you can add."}
     today = today or datetime.now(UTC).date()
-    start = (today.replace(day=1) - timedelta(days=31 * months)).replace(day=1).isoformat()
-    end = today.isoformat()
+    spans = _spans(months, today)
     zones = zones_of(iso3, get)
     if not zones:
         return {"zones": [], "error": f"Global Fishing Watch lists no sea zone for {iso3.upper()}."}
@@ -257,8 +278,9 @@ def fishing_in(iso3: str, months: int = 12, get: Get | None = None, post: Post |
         try:
             rows = []
             for z in zones[:6]:
-                rows += fishing(z["id"], start, end, post=post)
-            return {"zones": zones, "from": start, "to": end, **fishing_summary(rows, iso3.upper()), "attribution": ATTRIBUTION}
+                for start, end in spans:  # one at a time: a key may run one report at once
+                    rows += fishing(z["id"], start, end, post=post)
+            return {"zones": zones, "from": spans[0][0], "to": spans[-1][1], **fishing_summary(rows, iso3.upper()), "attribution": ATTRIBUTION}
         except Exception as exc:  # noqa: BLE001
             return {"zones": zones, "error": str(exc)}
     return _kept(f"fishing-{iso3.upper()}-{months}-{today:%Y-%m}", make, hours=7 * 24)

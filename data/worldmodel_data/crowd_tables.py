@@ -40,6 +40,8 @@ def compute(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
     seen: dict[str, list[str]] = {}  # the same title on many questions (one per date or option)
     for (key, site, sid, title, url, kind, tags, created, closes, resolved_at, status, resolution, chance, volume,
          forecasters, comments, description, options, source_id, vintage) in qs:
+        if crowd.DAY_WEATHER.search(title or ""):  # kept from before these were left out
+            continue
         countries = seen.get(title or "")
         if countries is None:
             countries = seen[title or ""] = crowd.match_countries(title or "", terms)
@@ -49,7 +51,7 @@ def compute(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
     if out:
         insert_rows(con, "crowd_questions", out)
     con.execute("""INSERT INTO crowd_points SELECT question_key, at_time, chance, lower, upper, origin, source_id, vintage
-        FROM src.raw_crowd_points WHERE chance IS NOT NULL
+        FROM src.raw_crowd_points WHERE chance IS NOT NULL AND question_key IN (SELECT question_key FROM crowd_questions)
         QUALIFY row_number() OVER (PARTITION BY question_key, at_time ORDER BY origin = 'site' DESC, vintage DESC) = 1""")
     con.execute("""INSERT INTO crowd_comments SELECT question_key, comment_id, parent_id, author, created, votes, forecast,
         text, source_id, vintage FROM src.raw_crowd_comments

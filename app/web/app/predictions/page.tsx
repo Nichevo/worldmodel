@@ -1,5 +1,6 @@
 "use client";
 
+import Grid from "@/components/Grid";
 import { FIGURE_OPS, PLACE_CHECKS } from "@/components/whatsnew/Dialogs";
 import AiTab from "@/components/calls/AiTab";
 import YouVs from "@/components/calls/YouVs";
@@ -63,7 +64,7 @@ function PredictionsView() {
   const more = TABS.filter(([t]) => !IN_HUB.includes(t));
   useEffect(() => { logHistory({ kind: "page", title: "Predictions", url: "/predictions", detail: "page" }); }, []);
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <ForecastHub />
       <div className="title-row"><h1>Predictions</h1>
         <AskButton title={`Predictions: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
@@ -84,7 +85,7 @@ function PredictionsView() {
       {tab === "log" && <LogTab />}
       {tab === "base" && <BaseTab />}
       {tab === "watchlist" && <WatchTab />}
-    </div>
+    </Grid>
   );
 }
 
@@ -267,7 +268,7 @@ function BaseTab() {
           <label>Within (years)<input type="number" min={1} max={50} value={q.within ?? 2} onChange={(e) => set("within", Number(e.target.value))} /></label>
         </>}
         <label>Since<input type="number" min={1800} max={2030} value={q.start ?? 1960} onChange={(e) => set("start", Number(e.target.value))} /></label>
-        <label>Country (optional)<CountryChoice value={String(q.entity ?? "")} onChange={(c) => set("entity", c)} /></label>
+        <CountryChoice value={String(q.entity ?? "")} onChange={(c) => set("entity", c)} label="Country (optional)" />
         {q.entity && <div><button onClick={() => set("entity", undefined)}>All countries</button></div>}
       </div>
       {error && <p className="error">{error}</p>}
@@ -324,7 +325,7 @@ function WatchTab() {
           <option value="forecast">An IMF forecast being revised</option>
           <option value="place">A place: fighting, earthquakes, events, CrisisWatch, Stress now, warning signs</option></select></label>
         {w.kind === "place" && <>
-          <label>Country<CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} /></label>
+          <CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} />
           <fieldset><legend className="small">Tell me about</legend>
             {PLACE_CHECKS.map(([k, l]) => {
               const on = (w.checks ?? PLACE_CHECKS.map(([c]) => c)).some((c) => c === k);
@@ -338,7 +339,7 @@ function WatchTab() {
         </>}
         {w.kind !== "crowd" && w.kind !== "place" && <>
           <label>Indicator<input required value={w.indicator ?? ""} onChange={(e) => setW({ ...w, indicator: e.target.value })} placeholder="inflation" /></label>
-          <label>Country<CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} /></label>
+          <CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} />
         </>}
         {w.kind === "indicator" && <label>Alert when it<span className="row">
           <select value={w.op} style={{ width: 210 }} onChange={(e) => setW({ ...w, op: e.target.value as Watch["op"], threshold: null })}>

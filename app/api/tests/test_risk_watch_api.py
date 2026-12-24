@@ -96,7 +96,7 @@ def test_port_watch(client):
     got = client.get("/api/v1/transport/watch", params={"kind": "port", "view": "all", "limit": 50}).json()
     by = {r["id"]: r for r in got["rows"]}
     akl, hed, tiny = by["p_akl"], by["p_hed"], by["p_tiny"]
-    assert tiny["chance"] is None and "not enough" in tiny["note"]
+    assert tiny["chance"] is None and tiny["status"] is None and "not enough" in tiny["note"]
     assert akl["status"] == "below" and akl["vs_normal"] == -14.0
     parts = {p["part"]: p for p in akl["parts"]}
     assert set(parts) >= {"base", "falling", "weather"}
@@ -106,7 +106,7 @@ def test_port_watch(client):
     assert akl["region"] == "oceania" and akl["impact"]["lost"] == 60 and akl["impact"]["days"] == 9
     assert {p["part"] for p in hed["parts"]} >= {"base", "storm"}
     assert any("Cyclone" in t for t in hed["tags"])
-    assert got["tiles"]["below"] == 1 and got["tiles"]["total"] >= 3
+    assert got["tiles"]["below"] == 1 and got["tiles"]["total"] >= 3 and got["tiles"]["judged"] == got["tiles"]["total"] - 1
     top = client.get("/api/v1/transport/watch", params={"kind": "port"}).json()
     assert all(r["chance"] is not None for r in top["rows"])
     mine = client.get("/api/v1/transport/watch", params={"kind": "port", "view": "mine", "limit": 50}).json()
@@ -126,6 +126,37 @@ def test_lane_watch(client):
     assert mal["status"] == "normal" and mal["level"] == "low"
     main_ = client.get("/api/v1/transport/watch", params={"kind": "chokepoint", "view": "main"}).json()
     assert {r["id"] for r in main_["rows"]} == {"c_bab", "c_mal"}
+
+
+def test_each_kind_is_judged_on_its_own_last_four_weeks():
+    """Ports a week behind the lanes used to have three weeks set against four, so most looked a quarter down."""
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE traffic_weekly (place_kind VARCHAR, place_id VARCHAR, entity_id VARCHAR, week DATE,
+                   value DOUBLE, tonnes DOUBLE, normal DOUBLE, ratio DOUBLE)""")
+    rows = []
+    for i in range(330):
+        lane_week = LAST - timedelta(days=7 * i)
+        port_week = lane_week - timedelta(days=7)
+        years = i // 52  # 0: this year
+        rows.append(("chokepoint", "lane", None, lane_week, 70.0 if years == 0 else 100.0, None, 70.0 if years == 0 else 100.0, 1.0))
+        rows.append(("port", "steady", "SGP", port_week, 100.0, 1.0, 100.0, 1.0))
+        rows.append(("port", "slower", "CHN", port_week, 70.0 if years == 0 else 100.0, 1.0, 70.0 if years == 0 else 100.0, 1.0))
+        rows.append(("port", "shut", "UKR", port_week, 25.0 if years == 0 else 100.0, 1.0, 25.0 if years == 0 else 100.0, 1.0))
+        rows.append(("port", "falling", "ARE", port_week, 80.0 if i < 4 else 100.0, 1.0, 100.0, 1.0))
+    con.executemany("INSERT INTO traffic_weekly VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+
+    def q(sql, params):
+        cur = con.execute(sql, params)
+        return [dict(zip([c[0] for c in cur.description], r)) for r in cur.fetchall()]
+    got = risk_watch.standing(q)
+    port = {k[1]: v for k, v in got.items() if k[0] == "port"}
+    assert port["steady"]["now_weekly"] == 100 and port["steady"]["status"] == "normal"
+    assert port["slower"]["status"] == "normal" and round(port["slower"]["long"], 2) == 0.7  # told, but not a disruption
+    assert port["shut"]["status"] == "disrupted" and port["shut"]["basis"] == "usual"
+    assert port["falling"]["status"] == "below" and port["falling"]["basis"] == "normal"
+    lane = got[("chokepoint", "lane")]
+    assert lane["status"] == "disrupted" and lane["basis"] == "usual"
+    assert date.fromisoformat(lane["as_of"]) - date.fromisoformat(port["steady"]["as_of"]) == timedelta(days=7)
 
 
 def test_join_and_levels():

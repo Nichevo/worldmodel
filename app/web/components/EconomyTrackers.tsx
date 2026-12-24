@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
 import CommodityLinksCard from "@/components/CommodityLinksCard";
 import { Spark } from "@/components/EconomyNowCard";
+import Grid, { Guarded } from "@/components/Grid";
 import { indicatorsById, openHistory } from "@/components/HistoryPopup";
 import { api, type CentralBanks, type EconCycles, type EconRevisions, type Indicator } from "@/lib/api";
 import { periodWords } from "@/lib/period";
@@ -35,7 +36,7 @@ export function CentralBanksTab() {
   const last = d.moves.slice(-120);
   const top = Math.max(1, ...last.map((m) => Math.max(m[1], m[2])));
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h3>Cutting and raising, worldwide</h3>
         {!last.length ? <p className="small muted">No BIS policy rates stored yet; run <code>.\refresh.bat</code>.</p> : (
@@ -77,7 +78,7 @@ export function CentralBanksTab() {
         <p className="caption">Decision dates come from the release calendar (typed in; &quot;?&quot; marks an estimated date). The full calendar is on the{" "}
           <Link href="/outlook?tab=calendar">Outlook</Link> page.</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -91,11 +92,11 @@ export function CyclesTab() {
   if (err) return <p className="error">{err}</p>;
   if (!d) return <p className="muted">Loading…</p>;
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h3>Cycle clock (OECD leading indicators)</h3>
         {!d.clock.length ? <p className="small muted">No leading indicators stored yet (Settings › Outlook).</p> : (
-          <div className="grid two">
+          <Grid className="two">
             {PHASES.map(([k, label, note]) => {
               const here = d.clock.filter((c) => c.phase === k);
               return (
@@ -107,7 +108,7 @@ export function CyclesTab() {
                 </div>
               );
             })}
-          </div>
+          </Grid>
         )}
         <p className="caption">100 is the long-run trend. Rising or falling over three months. Recession odds and nowcasts are on the <Link href="/outlook">Outlook</Link> page.</p>
       </div>
@@ -128,7 +129,7 @@ export function CyclesTab() {
         )}
         <p className="caption">A negative gap (inverted curve) has come before most US recessions. Monthly OECD rates.</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -140,18 +141,18 @@ export function TradeTab() {
   useEffect(() => { indicatorsById().then(setInds).catch(() => setInds(new Map())); }, []);
   const year = new Date().getFullYear();
   return (
-    <>
+    <Guarded>
       <div className="chips-row">
         {KEY_COUNTRIES.map((k) => <button key={k.id} className={`chip${entity.id === k.id ? " on" : ""}`} onClick={() => setEntity(k)}>{k.name}</button>)}
         <span className="small muted">Any country: its economy page&apos;s Trade section, or <Link href={`/entity/${entity.id}#trade`}>trade and partners</Link>.</span>
       </div>
-      <div className="grid two">
+      <Grid className="two">
         {TRADE.map((id) => { const ind = inds?.get(id); return ind
           ? <ChartCard key={`${id}-${entity.id}`} indicator={ind} entities={[entity]} start={year - 6} height={240} />
           : <p key={id} className="small muted">{inds ? `No monthly trade figures loaded yet (${id}); a refresh brings them.` : "Loading…"}</p>; })}
-      </div>
+      </Grid>
       <CommodityLinksCard entity={entity.id} name={entity.name} />
-    </>
+    </Guarded>
   );
 }
 
@@ -162,7 +163,7 @@ export function RevisionsCard({ entity, name }: { entity: string; name: string }
   return (
     <div className="card" id="revisions">
       <h3>Figures as first published</h3>
-      <div className="grid two">
+      <Grid className="two">
         {d.figures.map((f) => (
           <div key={f.figure}>
             <h4 style={{ margin: "4px 0" }}>{f.label}</h4>
@@ -175,7 +176,7 @@ export function RevisionsCard({ entity, name }: { entity: string; name: string }
             <p className="caption">{f.revised ? `${f.revised} of ${f.rows.length} revised, by ${f.mean_abs} on average.` : "No revisions seen yet."}</p>
           </div>
         ))}
-      </div>
+      </Grid>
       <p className="caption">From every copy of {name}&apos;s figures the app has downloaded; the record grows with each refresh.</p>
     </div>
   );

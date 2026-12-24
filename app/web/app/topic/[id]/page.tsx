@@ -1,16 +1,19 @@
 "use client";
 
 import { connectionsHref } from "@/lib/connections";
+import DeadEnd from "@/components/DeadEnd";
 import ElectricityMap from "@/components/ElectricityMap";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import ChartCard from "@/components/ChartCard";
+import Grid from "@/components/Grid";
 import IndicatorMap from "@/components/IndicatorMap";
 import { api, type Indicator, type Topic } from "@/lib/api";
 import { logHistory } from "@/lib/history";
 import { latestTable } from "@/lib/ai";
+import { useTabName } from "@/lib/tabname";
 import { KEY_COUNTRIES, WORLD } from "@/lib/topics";
 import ResearchNote from "@/components/ResearchNote";
 
@@ -22,6 +25,7 @@ export default function TopicPage() {
   const [inds, setInds] = useState<Map<string, Indicator>>(new Map());
   const [mapInd, setMapInd] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(topic?.name);
   useEffect(() => {
     setTopic(null); setError(null);
     api.topic(id).then((t) => {
@@ -31,11 +35,11 @@ export default function TopicPage() {
     }).catch((e) => setError(String(e.message || e)));
     api.indicators().then((l) => setInds(new Map(l.map((i) => [i.indicator_id, i])))).catch(() => {});
   }, [id]);
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="topic" id={id} error={error} list={{ href: "/topics", label: "All topics" }} />;
   if (!topic) return <p className="muted">Loading…</p>;
   const mapped = mapInd ? inds.get(mapInd) : undefined;
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <p className="small muted" style={{ margin: 0 }}><Link href="/topics">Topics</Link> · <Link href={connectionsHref(`topic:${topic.id}`)}>Connections</Link></p>
         <div className="title-row">
@@ -72,14 +76,14 @@ export default function TopicPage() {
         </section>
       )}
       {id === "energy" && <ElectricityMap />}
-      <div className="grid two">
+      <Grid className="two">
         {topic.indicators.map((i) => inds.get(i)).filter((i): i is Indicator => !!i).map((i) => (
           <div key={i.indicator_id}>
             <ChartCard indicator={i} entities={[WORLD, ...KEY_COUNTRIES]} />
             <p className="small" style={{ marginTop: -6 }}><Link href={`/indicator/${i.indicator_id}`}>{i.name}: every country, sources and map →</Link></p>
           </div>
         ))}
-      </div>
-    </div>
+      </Grid>
+    </Grid>
   );
 }

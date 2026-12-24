@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { ECharts, EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import Search from "@/components/Search";
 import WorldMap from "@/components/WorldMapLazy";
@@ -35,7 +36,7 @@ function Events() {
   const tab = (params.get("tab") as Tab) || "year";
   const go = (t: Tab) => router.replace(`/events?tab=${t}`);
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Events</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -53,7 +54,7 @@ function Events() {
       {tab === "year" && <YearView />}
       {tab === "around" && <AroundView event={params.get("event")} entity={params.get("entity")} />}
       {tab === "mine" && <MineView />}
-    </div>
+    </Grid>
   );
 }
 
@@ -62,13 +63,18 @@ type Shape = "list" | "timeline" | "totals" | "map";
 type Measure = "count" | "deaths" | "affected" | "damage";
 const MEASURES: [Measure, string][] = [["count", "Number"], ["deaths", "Deaths"], ["affected", "People affected"], ["damage", "Damage (US$)"]];
 const MIN_DEATHS = [0, 10, 100, 1000, 10000];
-const LIMIT = 20000;
+const LIMIT = 100_000;  // the most the API sends: every event of the last hundred years fits
+// Kinds with many rows that are not what a year is remembered for: off, and not loaded, until their chip is ticked.
+const HEAVY = ["leader", "holiday", "outage"];
+// Inventions are general, not news about a country, so they come only on the pages about them.
+const YEAR_KINDS = KINDS.map((k) => k.kind).filter((k) => k !== "invention");
 
 function YearView() {
   const [year, setYear] = useState(new Date().getFullYear() - 1);
   const [span, setSpan] = useState(1);  // how many years, ending at `year`
   const [rows, setRows] = useState<EventRow[] | null>(null);
-  const [off, setOff] = useState<Set<string>>(new Set(["leader"]));
+  const [busy, setBusy] = useState(true);
+  const [off, setOff] = useState<Set<string>>(new Set(HEAVY));
   const [places, setPlaces] = useState<Place[]>([]);
   const [words, setWords] = useState("");
   const [q, setQ] = useState("");
@@ -81,15 +87,21 @@ function YearView() {
   useEffect(() => { api.eventKinds().then((k) => setSources([...new Set(k.flatMap((x) => x.sources))].sort())).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(() => setQ(words.trim()), 300); return () => clearTimeout(t); }, [words]);
   const placeKey = places.map((p) => p.id).join(",");
+  const left = HEAVY.filter((k) => off.has(k)).join(",");  // the kinds not asked for
   useEffect(() => {
-    setRows(null);
+    let live = true;
+    setBusy(true);
     api.events({ start: String(first), end: String(year), entities: placeKey ? placeKey.split(",") : undefined,
-      members: places.some((p) => p.group), q: q || undefined, sources: source ? [source] : undefined, limit: span > 1 ? LIMIT : undefined })
-      .then(setRows).catch(() => setRows([]));
-  }, [first, year, span, placeKey, q, source]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kept = (rows ?? []).filter((r) => !minDeaths || (r.deaths ?? 0) >= minDeaths);
+      members: places.some((p) => p.group), q: q || undefined, sources: source ? [source] : undefined, limit: LIMIT,
+      kinds: left ? YEAR_KINDS.filter((k) => !left.split(",").includes(k)) : undefined })
+      .then((r) => { if (live) setRows(r); }).catch(() => { if (live) setRows([]); }).finally(() => { if (live) setBusy(false); });
+    return () => { live = false; };
+  }, [first, year, span, placeKey, q, source, left]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kept = useMemo(() => (rows ?? []).filter((r) => !minDeaths || (r.deaths ?? 0) >= minDeaths), [rows, minDeaths]);
   const shown = kept.filter((r) => !off.has(r.kind));
-  const kinds = KINDS.filter((k) => kept.some((r) => r.kind === k.kind));
+  const count = useMemo(() => kept.reduce((m, r) => m.set(r.kind, (m.get(r.kind) ?? 0) + 1), new Map<string, number>()), [kept]);
+  const waiting = (k: string) => off.has(k) && HEAVY.includes(k);
+  const kinds = KINDS.filter((k) => count.has(k.kind) || waiting(k.kind));
   const toggle = (k: string) => setOff((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const years = Array.from({ length: span }, (_, i) => year - i);  // newest first
   const where = places.length ? ` in ${places.map((p) => p.name).join(", ")}` : "";
@@ -128,8 +140,8 @@ function YearView() {
       <div className="chips-row">
         {kinds.map((k) => (
           <button key={k.kind} className={`chip kind ${off.has(k.kind) ? "off" : ""}`} onClick={() => toggle(k.kind)} aria-pressed={!off.has(k.kind)}
-            style={{ borderColor: kindVar(k.kind) }}>
-            <i style={{ background: kindVar(k.kind) }} />{k.label} <span className="muted">{kept.filter((r) => r.kind === k.kind).length}</span>
+            style={{ borderColor: kindVar(k.kind) }} title={waiting(k.kind) ? "Off at first, as there are so many: click to load them" : undefined}>
+            <i style={{ background: kindVar(k.kind) }} />{k.label} {waiting(k.kind) ? null : <span className="muted">{(count.get(k.kind) ?? 0).toLocaleString()}</span>}
           </button>
         ))}
         {kinds.length > 1 && <>
@@ -148,7 +160,7 @@ function YearView() {
             {MEASURES.map(([v, l]) => <button key={v} className={measure === v ? "on" : ""} aria-pressed={measure === v} onClick={() => setMeasure(v)}>{l}</button>)}
           </div>
         )}
-        {rows && <span className="muted small">{shown.length.toLocaleString()} events{where}, {range}</span>}
+        {rows && <span className="muted small">{busy ? "Loading…" : `${shown.length.toLocaleString()} events${where}, ${range}`}</span>}
       </div>
       {rows && rows.length >= LIMIT && <p className="small warn-text">Only the first {LIMIT.toLocaleString()} events were fetched; narrow the years, places or words to see the rest.</p>}
       {rows === null && <p className="muted">Loading…</p>}
@@ -161,12 +173,7 @@ function YearView() {
         ? <YearBlock year={year} rows={shown} />
         : years.map((y, i) => {
           const these = inYear(shown, y);
-          return (
-            <details key={y} className="year-block" open={i < 3}>
-              <summary><b>{y}</b> <span className="muted small">{these.length ? `${these.length} events${where}` : `no events${where}`}</span></summary>
-              {these.length > 0 && <YearBlock year={y} rows={these} compact />}
-            </details>
-          );
+          return <YearFold key={y} year={y} rows={these} start={i < 3} note={these.length ? `${these.length.toLocaleString()} events${where}` : `no events${where}`} />;
         }))}
     </div>
   );
@@ -307,6 +314,17 @@ function EventMap({ rows, measure, range, onPick }: { rows: EventRow[]; measure:
 function inYear(rows: EventRow[], y: number): EventRow[] {
   const lo = `${y}-01-01`, hi = `${y}-12-31`;
   return rows.filter((r) => r.start_date <= hi && (r.end_date ?? r.start_date) >= lo);
+}
+
+// One of several years, folded: its events are drawn only once it is opened (a hundred years is 60,000 of them).
+function YearFold({ year, rows, start, note }: { year: number; rows: EventRow[]; start: boolean; note: string }) {
+  const [open, setOpen] = useState(start);
+  return (
+    <details className="year-block" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><b>{year}</b> <span className="muted small">{note}</span></summary>
+      {open && rows.length > 0 && <YearBlock year={year} rows={rows} compact />}
+    </details>
+  );
 }
 
 // One year's events: those running through the year, then the dated ones by month.

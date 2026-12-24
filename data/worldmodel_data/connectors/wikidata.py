@@ -44,6 +44,7 @@ import json
 import logging
 import re
 import time
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -270,7 +271,9 @@ SELECT ?s ?sLabel ?coord ?iso3 ?opLabel ?start WHERE {
 class Wikidata(Connector):
     source_id = "wikidata"
     fetch_every_days = FETCH_EVERY_DAYS
-    stage_version = 2  # 2: hand-checked leaders for NZ, Australia, the UK and the US (leaders_curated)
+    # 2: hand-checked leaders for NZ, Australia, the UK and the US (leaders_curated)
+    # 3: a toll shared by several countries is not put on each of them, and no item numbers as names
+    stage_version = 3
     fetch_version = 6  # 6: air, sea and rail accidents, most visited places; 2: elections, leaders, sporting events and disasters as well as the facts; 3: leaders' parties; 4: every holder of the office; 5: summits, court cases, Security Council resolutions, Antarctic stations
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -436,6 +439,12 @@ def _val(b: dict, k: str) -> str | None:
     return b.get(k, {}).get("value") or None
 
 
+def _name(b: dict, k: str) -> str | None:
+    """An English label; None where the item has none and the query gives its number ("Q61037088") instead."""
+    v = _val(b, k)
+    return None if v and re.fullmatch(r"Q\d+", v) else v
+
+
 def _day(v: str | None) -> tuple[date | None, str]:
     """A Wikidata time value as a date, with its likely precision (1 January means a bare year)."""
     if not v:
@@ -482,7 +491,7 @@ def election_events(bindings: list[dict]) -> list[tuple]:
             continue
         kind_name = _val(b, "kindName") or "election"
         sub = "referendum" if "referendum" in kind_name else kind_name.replace(" election", "")
-        out[(iso3, q)] = (iso3, f"election:{q}", "election", sub, _val(b, "eLabel") or kind_name.capitalize(), d, None,
+        out[(iso3, q)] = (iso3, f"election:{q}", "election", sub, _name(b, "eLabel") or kind_name.capitalize(), d, None,
                           prec, None, None, None, f"https://www.wikidata.org/wiki/{q}")
     return list(out.values())
 
@@ -533,17 +542,19 @@ def sport_events(bindings: list[dict]) -> list[tuple]:
             continue
         key = (iso3, q)
         have = out.get(key)
-        place = _val(b, "placeLabel")
+        place = _name(b, "placeLabel")
         if have and have[10] and place and place not in have[10].split("; "):
             place = f"{have[10]}; {place}"
         elif have:
             place = have[10] or place
-        out[key] = (iso3, f"sport:{q}", "sport", _val(b, "compName"), _val(b, "eLabel") or _val(b, "compName"),
+        out[key] = (iso3, f"sport:{q}", "sport", _val(b, "compName"), _name(b, "eLabel") or _val(b, "compName"),
                     start, end, prec, None, None, place, f"https://www.wikidata.org/wiki/{q}")
     return list(out.values())
 
 
 def disaster_events(bindings: list[dict]) -> list[tuple]:
+    """Disasters and epidemics. One that hit several countries gives a single toll for all of them (the
+    2004 tsunami's 227,898 under each), so there the toll goes into the detail, not on any one country."""
     out = {}
     for b in bindings:
         start, prec = _day(_val(b, "start") or _val(b, "date"))
@@ -557,8 +568,13 @@ def disaster_events(bindings: list[dict]) -> list[tuple]:
         if have:  # several values for deaths or damage: keep the largest
             deaths = max(filter(None, (deaths, have[8])), default=None)
             damage = max(filter(None, (damage, have[9])), default=None)
-        out[(iso3, q)] = (iso3, f"disaster:{q}", kind, sub, _val(b, "eLabel") or sub, start, end, prec, deaths, damage,
-                          None, f"https://www.wikidata.org/wiki/{q}")
+        out[(iso3, q)] = (iso3, f"disaster:{q}", kind, sub, _name(b, "eLabel") or (sub or kind).capitalize(), start, end, prec,
+                          deaths, damage, None, f"https://www.wikidata.org/wiki/{q}")
+    countries = Counter(q for _, q in out)
+    for (iso3, q), e in out.items():
+        if countries[q] > 1 and (e[8] is not None or e[9] is not None):
+            total = f"{e[8]:,.0f} deaths in all {countries[q]} countries together" if e[8] is not None else None
+            out[(iso3, q)] = (*e[:8], None, None, *e[10:], total)
     return list(out.values())
 
 
@@ -576,8 +592,9 @@ def accident_events(bindings: list[dict]) -> list[tuple]:
         if have:
             deaths = max(filter(None, (deaths, have[8])), default=None)
             sub = have[3] or sub
-        out[(iso3, q)] = (iso3, f"accident:{q}", "transport", sub, _val(b, "eLabel") or "Accident", start, None, prec,
-                          deaths, None, _val(b, "placeLabel"), f"https://www.wikidata.org/wiki/{q}")
+        out[(iso3, q)] = (iso3, f"accident:{q}", "transport", sub,
+                          _name(b, "eLabel") or (f"{sub} accident" if sub else "accident").capitalize(), start, None, prec,
+                          deaths, None, _name(b, "placeLabel"), f"https://www.wikidata.org/wiki/{q}")
     return list(out.values())
 
 
@@ -615,8 +632,8 @@ def summit_events(bindings: list[dict]) -> list[tuple]:
             continue
         series = _val(b, "seriesName") or "summit"
         sub = re.sub(r"\s+(summit|meeting)$", "", series, flags=re.I) or series
-        out[(iso3, q)] = (iso3, f"summit:{q}", "summit", sub, _val(b, "eLabel") or series, start, end, prec, None, None,
-                          _val(b, "placeLabel"), f"https://www.wikidata.org/wiki/{q}", f"Host of the {series}")
+        out[(iso3, q)] = (iso3, f"summit:{q}", "summit", sub, _name(b, "eLabel") or series, start, end, prec, None, None,
+                          _name(b, "placeLabel"), f"https://www.wikidata.org/wiki/{q}", f"Host of the {series}")
     return list(out.values())
 
 
@@ -638,7 +655,7 @@ def court_events(bindings: list[dict]) -> list[tuple]:
         have = out.get((iso3, q))
         if have and have[5] <= start:
             continue
-        out[(iso3, q)] = (iso3, f"court:{q}:{iso3}", "court", court, _val(b, "caseLabel") or f"{court} case", start, end,
+        out[(iso3, q)] = (iso3, f"court:{q}:{iso3}", "court", court, _name(b, "caseLabel") or f"{court} case", start, end,
                           prec, None, None, None, f"https://www.wikidata.org/wiki/{q}",
                           f"{_val(b, 'courtName')}: the country is the {role}" if role else _val(b, "courtName"))
     return list(out.values())
@@ -652,7 +669,7 @@ def resolution_events(bindings: list[dict]) -> list[tuple]:
         iso3, q = (_val(b, "iso3") or "").upper(), _qid(_val(b, "r"))
         if not d or not iso3 or not q:
             continue
-        out[(iso3, q)] = (iso3, f"unsc:{q}:{iso3}", "un", "resolution", _val(b, "rLabel") or "Security Council resolution",
+        out[(iso3, q)] = (iso3, f"unsc:{q}:{iso3}", "un", "resolution", _name(b, "rLabel") or "Security Council resolution",
                           d, None, "day", None, None, None, f"https://www.wikidata.org/wiki/{q}")
     return list(out.values())
 

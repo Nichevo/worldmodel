@@ -3,6 +3,7 @@ import type { ProfileRow } from "@/lib/api";
 import { formatValue, SOURCE_SHORT } from "@/lib/format";
 import { changeTone, sparkPath } from "@/lib/look";
 import { SourceButton } from "@/components/analysis/SourceCard";
+import Aged from "@/components/Aged";
 import SureDot from "@/components/SureDot";
 
 // A headline figure: the big number, the change since the year before (green when better,
@@ -40,7 +41,7 @@ export default function HeadlineTile({ p, entity }: { p: ProfileRow; entity: str
         )}
       </div>
       <div className="row">
-        <span className="meta">{p.period} · {SOURCE_SHORT[p.source_id] ?? p.source_id}{p.is_aggregate ? " · from members" : ""}</span>
+        <span className="meta"><Aged period={p.period} /> · {SOURCE_SHORT[p.source_id] ?? p.source_id}{p.is_aggregate ? " · from members" : ""}</span>
         {p.rank ? <span className="rank" title="Among countries, highest first, in the same year">#{p.rank} of {p.of}</span> : null}
       </div>
     </Link>

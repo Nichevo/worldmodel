@@ -716,9 +716,20 @@ def _interp(points: list[tuple[int, float]], year: int) -> float | None:
     return points[-1][1] if points[-1][0] == year else None
 
 
+def _complete_to(counts: dict[int, int], slack: int = 0, back: int = 60) -> int | None:
+    """The last year with as many parts as the fullest year of the last `back` years, less `slack`. A later year has only some
+    of them, so a share or an average of them would jump for no reason in the world."""
+    if not counts:
+        return None
+    last = max(counts)
+    full = max(n for y, n in counts.items() if y >= last - back)
+    return max(y for y, n in counts.items() if n >= full - slack)
+
+
 def factors(q: Q, start: int = 1500, step: int = 10) -> dict:
     """Each factor as each country's share of the group's total (0-1), and the index: the
-    average of the factors a country has that year (at least three)."""
+    average of the factors a country has that year (at least three). Each line ends at the last year with every country,
+    the index at the last with all its factors but one: only three of the seven have figures for the newest years."""
     h = catalogue.history()
     countries = h["factor_countries"]
     need = sorted({s for f in h["factors"] for s in f.get("series", [])})
@@ -747,22 +758,29 @@ def factors(q: Q, start: int = 1500, step: int = 10) -> dict:
                     for c, v in got.items():
                         per[c][y] = v / total
         elif f.get("series"):
+            raws: dict[int, dict[str, float]] = {}
             for y in years:
                 raw = {}
                 for c in countries:
                     vals = [_interp(pts.get((c, s), []), y) for s in f["series"]]
                     if all(v is not None for v in vals):
                         raw[c] = math.prod(vals)  # type: ignore[arg-type]
-                total = sum(raw.values())
-                if len(raw) >= 3 and total > 0:
+                if len(raw) >= 3 and sum(raw.values()) > 0:
+                    raws[y] = raw
+            to = _complete_to({y: len(raw) for y, raw in raws.items()})
+            for y, raw in raws.items():
+                if y <= to:
+                    total = sum(raw.values())
                     for c, v in raw.items():
                         per[c][y] = v / total
         shares[f["id"]] = per
+    counts = {y: n for y in years if (n := sum(any(y in d for d in shares[f].values()) for f in shares)) >= 3}
+    index_to = _complete_to(counts, slack=1)
     index: dict[str, dict[int, float]] = defaultdict(dict)
     for c in countries:
-        for y in years:
+        for y in counts:
             vals = [shares[f][c][y] for f in shares if y in shares[f].get(c, {})]
-            if len(vals) >= 3:
+            if len(vals) >= 3 and y <= index_to:
                 index[c][y] = sum(vals) / len(vals)
     names = {e.entity_id: e.short_name or e.name for e in catalogue.entities().values()}
 
@@ -772,8 +790,9 @@ def factors(q: Q, start: int = 1500, step: int = 10) -> dict:
 
     return {"countries": countries, "years": years,
             "factors": [{**{k: f[k] for k in ("id", "name", "how")}, "lines": lines(shares[f["id"]])} for f in h["factors"]],
-            "index": lines(index),
-            "note": "Rebuilt from free data: a copy of Ray Dalio's eight measures of a country's strength, not his own figures."}
+            "index": lines(index), "index_to": index_to,
+            "note": "Rebuilt from free data: a copy of Ray Dalio's eight measures of a country's strength, not his own figures."
+                    + (f" The index stops at {index_to}: after that too few of the factors have figures." if index_to and index_to < years[-1] else "")}
 
 
 # ----------------------------------------------------------------------------- the big cycle

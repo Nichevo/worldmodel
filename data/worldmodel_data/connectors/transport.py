@@ -1234,7 +1234,9 @@ class TAICInquiries(Connector):
 class TransportCurated(Connector):
     source_id = "transport_curated"
     frozen = True
-    stage_version = 1
+    # 2: read from the app's own list, not the copy saved at the first fetch, so a longer list
+    #    arrives with the app's update; the list itself was brought up to December 2026
+    stage_version = 2
 
     def default_release(self, fetched_at: datetime) -> str:
         return str(catalogue.transport().get("checked_until", fetched_at.year))
@@ -1248,10 +1250,8 @@ class TransportCurated(Connector):
         return "hand-checked lists in worldmodel_contract transport.yaml"
 
     def stage(self, con: duckdb.DuckDBPyConnection, raw_dir: Path, release: str, vintage: str) -> str:
-        p = raw_dir / "transport_events.json"
-        items = json.loads(p.read_text(encoding="utf-8")) if p.exists() else catalogue.transport().get("events", [])
         events = []
-        for i, e in enumerate(items):
+        for i, e in enumerate(catalogue.transport().get("events", [])):
             parts = [int(x) for x in str(e["start"]).split("-")]
             start, prec = make_date(*parts)
             end = None

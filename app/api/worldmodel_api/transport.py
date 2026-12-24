@@ -618,13 +618,15 @@ def tourism(q: Q) -> dict:
     tabs = {k: _present(q, v) for k, v in TOURISM_TABS.items()}
     ids = [i for v in tabs.values() for i in v]
     top = []
-    for ind in ("tourist_arrivals", "unt_arrivals"):
+    for ind in ("unt_arrivals", "tourist_arrivals"):  # UN Tourism's file, when saved, runs years past the World Bank's
         if ind in ids:
-            top = q("""SELECT s.entity_id, e.short_name AS name, year(s.period_start) AS year, s.value FROM series s
-                       JOIN entities e USING (entity_id)
-                       WHERE s.indicator_id = ? AND s.breakdown = '' AND s.variant = 'central' AND e.type = 'country'
-                       QUALIFY row_number() OVER (PARTITION BY s.entity_id ORDER BY s.period_start DESC) = 1
-                       ORDER BY s.value DESC LIMIT 20""", [ind])
+            # one year for everyone, the newest nearly all report: each country's own latest set 2019 beside 2020, when borders closed
+            top = q("""WITH v AS (SELECT s.entity_id, e.short_name AS name, year(s.period_start) AS year, max(s.value) AS value
+                                  FROM series s JOIN entities e USING (entity_id)
+                                  WHERE s.indicator_id = ? AND s.breakdown = '' AND s.variant = 'central' AND e.type = 'country' GROUP BY 1, 2, 3),
+                            n AS (SELECT year, count(*) AS n FROM v GROUP BY 1)
+                       SELECT * FROM v WHERE year = (SELECT max(year) FROM n WHERE n >= 0.9 * (SELECT max(n) FROM n))
+                       ORDER BY value DESC LIMIT 20""", [ind])
             top = [{**t, "indicator": ind} for t in top]
             break
     return {"tabs": tabs, "names": _meta(q, ids), "top": top, "covid": COVID,
@@ -718,7 +720,7 @@ def country_ports(q: Q, entity: str, n: int = 6, months: int = 36) -> dict:
 
 def heads(q: Q, home: str = "NZL") -> list[dict]:
     """The Transport page's strip: ships through the chokepoints, world air passengers, the home
-    country's ship calls, and cables and pipelines cut in the last 12 months."""
+    country's ship calls, and the cables and pipelines the app's own list has cut in the last 12 months."""
     out = []
     cps = chokepoints(q)
     now = sum(c["now"] or 0 for c in cps)
@@ -742,11 +744,14 @@ def heads(q: Q, home: str = "NZL") -> list[dict]:
         out.append({"id": "ports", "label": f"{name}: ship calls", "value": f"{cp['total_12m'] / 12:,.0f} a month", "tab": "sea",
                     "note": (f"{'▲' if ch >= 0 else '▼'} {abs(ch):.0f}% on a year, " if ch is not None else "") + f"12 months to {cp['to']}",
                     "tone": "good" if (ch or 0) >= 0 else "bad"})
-    cuts = q("""SELECT subkind, title, start_date FROM events WHERE kind = 'infrastructure'
-                AND subkind IN ('cable', 'power_cable', 'pipeline', 'oil', 'gas') AND start_date >= current_date - INTERVAL 365 DAY
-                ORDER BY start_date DESC""", [])
-    out.append({"id": "cuts", "label": "Cables and pipelines cut", "value": str(len(cuts)), "tab": "networks",
-                "note": f"in the last 12 months{': latest ' + cuts[0]['title'][:60] if cuts else ''}", "tone": "bad" if cuts else "neutral"})
+    # a hand-checked list with one row per country: an empty year means nothing has been added, not that nothing was cut
+    cuts = q("""SELECT DISTINCT title, start_date AS day, start_date >= current_date - INTERVAL 365 DAY AS new FROM events
+                WHERE kind = 'infrastructure' AND subkind IN ('cable', 'power_cable', 'pipeline', 'oil', 'gas') ORDER BY day DESC, title""", [])
+    new = [c for c in cuts if c["new"]]
+    if cuts:
+        out.append({"id": "cuts", "label": "Cables and pipelines cut", "value": str(len(new)) if new else "none listed", "tab": "networks",
+                    "note": f"in the last 12 months; latest: {new[0]['title']} ({new[0]['day']:%b %Y})" if new
+                    else f"since {cuts[0]['day']:%B %Y}, the newest on the app's own list", "tone": "bad" if new else "neutral"})
     return out
 
 

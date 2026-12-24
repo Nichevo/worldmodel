@@ -6,6 +6,7 @@ from typing import Literal
 
 from fastapi import Body, HTTPException, Query
 
+from worldmodel_contract import disasters
 from worldmodel_api import disease, disease_forecast, episodes, hazards, inventions, userdata
 from worldmodel_api.core import api, rows, split
 from worldmodel_api.routes.data import _series
@@ -120,7 +121,7 @@ def events(
     end: str | None = Query(None, description="A year or a date: events starting on or before it"),
     min_size: float | None = Query(None, description="Leave out sized events smaller than this (unsized ones stay)"),
     q: str | None = Query(None, description="Words in the title, place or detail"),
-    limit: int = Query(2000, le=20000),
+    limit: int = Query(2000, le=100_000, description="The oldest this many; 100,000 holds the last hundred years"),
 ):
     """Dated events: elections, leaders, coups, conflicts, sporting events, disasters, worked-out episodes
     (recessions, booms...), notable episodes, and your own milestones (source 'user'). Oldest first."""
@@ -155,14 +156,10 @@ def events(
     if q:
         where.append("(e.title ILIKE ? OR e.place ILIKE ? OR e.detail ILIKE ? OR e.subkind ILIKE ?)")
         params += [f"%{q}%"] * 4
-    # The same disaster from Wikidata and EM-DAT: keep EM-DAT's, which has the fuller figures.
-    where.append("""NOT (e.source_id = 'wikidata' AND e.kind IN ('disaster', 'epidemic') AND EXISTS (
-        SELECT 1 FROM events x WHERE x.source_id = 'emdat' AND x.entity_id = e.entity_id
-        AND abs(date_diff('day', x.start_date, e.start_date)) <= 3))""")
     sql = (f"SELECT {', '.join('e.' + c for c in EVENT_COLUMNS)}, n.short_name AS entity_name FROM events e "
            f"LEFT JOIN entities n USING (entity_id) {'WHERE ' + ' AND '.join(where) if where else ''} "
            f"ORDER BY e.start_date, e.entity_id LIMIT ?")
-    out = rows(sql, params + [limit])
+    out = disasters.joined(rows(sql, params + [limit]))  # a disaster in both EM-DAT and Wikidata comes once
     for r in out:
         for k in ("start_date", "end_date"):
             r[k] = r[k].isoformat() if r[k] else None

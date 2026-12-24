@@ -9,6 +9,7 @@ import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { ATTRIBUTION, ESRI_ATTRIBUTION, ESRI_NOW, tileUrl } from "@/lib/maplook";
@@ -369,7 +370,7 @@ const STATE_CLASS: Record<string, string> = { quiet: "check-differs", new: "chec
 function CommodityWatch({ c }: { c: SatCommodity }) {
   if (!c.regions.length && !c.plants && !c.crops) return null;
   return (
-    <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12, marginTop: 12 }}>
+    <Grid style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12, marginTop: 12 }}>
       {c.crops && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Crop health in the main growing countries</h3>
@@ -413,6 +414,6 @@ function CommodityWatch({ c }: { c: SatCommodity }) {
           <p className="caption">Hot spots from NASA FIRMS (VIIRS, about 375 m) within 1.5 km of each plant. Cloud hides heat, and plants without flares may never show any,
             so only a change against a plant&apos;s own usual counts. Steel mills and smelters are not on the map yet.</p>
         </div>)}
-    </div>
+    </Grid>
   );
 }

@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { GROUPS } from "@/components/Nav";
-import { useSettings } from "@/lib/settings";
+import Grid from "@/components/Grid";
+import { GROUPS, isOffered } from "@/lib/menu";
+import { useSettings, useViewOnly } from "@/lib/settings";
 
 // Every page in the app, grouped as the menu has them, with each page's one-line note and a filter.
 export default function AllPages() {
   const s = useSettings();
+  const viewOnly = useViewOnly();
   const [q, setQ] = useState("");
   const want = q.trim().toLowerCase();
   const hit = (t: string) => !want || t.toLowerCase().includes(want);
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>All pages</h1>
         <input type="search" placeholder="Filter pages" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter pages" autoFocus />
@@ -26,7 +28,7 @@ export default function AllPages() {
       )}
       {GROUPS.map((g) => {
         const cols = [...new Set(g.links.map((l) => l.col ?? ""))];
-        const links = g.links.filter((l) => l.href !== "/pages" && hit(`${l.label} ${l.hint ?? ""} ${l.col ?? ""} ${g.label} ${(l.subs ?? []).map((x) => x.label).join(" ")}`));
+        const links = g.links.filter((l) => l.href !== "/pages" && isOffered(l.href, s, viewOnly) && hit(`${l.label} ${l.hint ?? ""} ${l.col ?? ""} ${g.label} ${(l.subs ?? []).map((x) => x.label).join(" ")}`));
         if (!links.length) return null;
         return (
           <div key={g.label} className="card">
@@ -48,6 +50,6 @@ export default function AllPages() {
           </div>
         );
       })}
-    </div>
+    </Grid>
   );
 }

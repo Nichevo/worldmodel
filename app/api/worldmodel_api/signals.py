@@ -11,7 +11,8 @@ small (a few MB a year), in <home>/forecasts/signals.sqlite:
     mil_planes      military planes in the air over it or near it, the mean of samples taken every
                     six hours (adsb.lol's military list, the same one the map's layer shows)
     outage          the strongest internet outage IODA (Georgia Tech) saw in the country that day,
-                    as log10(1 + its score); the last 90 days are filled in at once, read every 6 hours
+                    as log10(1 + its score), sensor faults and small dips left out
+                    (worldmodel_contract.outages); the last 90 days are filled in at once, read every 6 hours
     news_items      news items naming the country (news.py: Wikipedia's Current events and the news
                     feeds; filled in from every item kept)
 
@@ -34,7 +35,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from worldmodel_api import quiet
-from worldmodel_contract import local
+from worldmodel_contract import local, outages
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +48,7 @@ SIGNALS = {
 }
 IODA = "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events"
 IODA_BACKFILL_DAYS = 90
+OUTAGE_LAST = "outage_last_2"  # the last day read; 2: days read before sensor faults were left out are read again
 EVERY = {"ioda": 6 * 3600, "mil": 6 * 3600, "gps": 3 * 3600, "news": 6 * 3600}
 MIN_PLANES = 5  # a hexagon counts with at least this many planes, as on the map
 _lock = threading.Lock()
@@ -184,22 +186,19 @@ def _mil_planes() -> list[dict]:
 
 # ----------------------------------------------------------------------------- internet outages (IODA)
 def outage_days(events: list[dict], iso3: dict[str, str], first: date, last: date) -> dict[str, dict[str, float]]:
-    """{day: {country: strongest overlapping outage as log10(1 + score)}} for days first..last."""
+    """{day: {country: strongest overlapping outage as log10(1 + score)}} for days first..last. Only the
+    outages worldmodel_contract.outages finds real, as in the dated events."""
     out: dict[str, dict[str, float]] = {}
     d = first
     while d <= last:
         out[d.isoformat()] = {}
         d += timedelta(days=1)
-    for ev in events:
-        loc = str(ev.get("location") or "")
-        if not loc.startswith("country/"):
+    for o in outages.real(events):
+        e = iso3.get(o.code)
+        if not e:
             continue
-        e = iso3.get(loc.split("/", 1)[1].upper())
-        if not e or ev.get("start") is None:
-            continue
-        s = datetime.fromtimestamp(int(ev["start"]), UTC).date()
-        t = datetime.fromtimestamp(int(ev["start"]) + int(ev.get("duration") or 0), UTC).date()
-        v = math.log10(1 + max(0.0, float(ev.get("score") or 0)))
+        s, t = datetime.fromtimestamp(o.start, UTC).date(), datetime.fromtimestamp(o.end, UTC).date()
+        v = math.log10(1 + max(0.0, o.score))
         d = max(s, first)
         while d <= min(t, last):
             k = d.isoformat()
@@ -228,7 +227,7 @@ def save_outages(con, fetch: Callable[[date, date], list[dict]] = _ioda, today: 
     """The days since the last read (the last 90 the first time), and the last three again (outages still open)."""
     today = today or datetime.now(UTC).date()
     iso3 = iso3 if iso3 is not None else _iso3()
-    last_done = _get_state(con, "outage_last")
+    last_done = _get_state(con, OUTAGE_LAST)
     first = today - timedelta(days=IODA_BACKFILL_DAYS) if not last_done else min(date.fromisoformat(last_done), today - timedelta(days=3))
     end = today - timedelta(days=1)
     n = 0
@@ -242,7 +241,7 @@ def save_outages(con, fetch: Callable[[date, date], list[dict]] = _ioda, today: 
         if a <= end:
             sleep(2)
     if n:
-        _set_state(con, "outage_last", end.isoformat())
+        _set_state(con, OUTAGE_LAST, end.isoformat())
     return n
 
 

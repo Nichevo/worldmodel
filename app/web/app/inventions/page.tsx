@@ -13,6 +13,7 @@ import {
   type Along, type CrowdMatch, type Dot, type FutureCard as FutureCardData, type FutureList, type InventionCard, type InventionChart,
   type InventionList, catVar, futureChartOption, futureOption, inventionChartOption, inventionsApi, startFor, timelineOption, yearText,
 } from "@/lib/inventions";
+import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 
 // Inventions over time: a timeline in ten categories, a card for each invention with how it
@@ -48,7 +49,7 @@ function InventionsView() {
   if (!d && tab !== "next") return <p className="muted">Loading…</p>;
   const open = (iid: string) => set({ id: iid, tab: null });
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Inventions</h1> <ResearchNote at="page.inventions.main" /></div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{d ? d.inventions.length : "Over a hundred"} inventions from stone tools to large language models, in
         ten categories. Pick one to see how it spread and the changes in health, food, work and growth seen around the same time.
@@ -68,7 +69,7 @@ function InventionsView() {
       {tab === "list" && d && <ListTab d={d} onPick={open} />}
       {tab === "timeline" && id && !id.startsWith("wd:") && <Card id={id} onPick={(iid) => set({ id: iid })} />}
       {tab === "timeline" && d && id?.startsWith("wd:") && <ExtraCard d={d} id={id} />}
-    </div>
+    </Grid>
   );
 }
 
@@ -162,7 +163,7 @@ function Card({ id, onPick }: { id: string; onPick: (id: string) => void }) {
   const spread = c.charts.filter((x) => x.kind === "spread");
   const related = c.charts.filter((x) => x.kind === "related");
   return (
-    <div className="grid" id="invention-card">
+    <Grid id="invention-card">
       <div className="card">
         <div className="card-head"><h2 style={{ margin: 0 }}>{i.name}</h2>
           <span className="chip small"><span style={{ background: catVar(i.category), display: "inline-block", width: 9, height: 9, borderRadius: "50%", marginRight: 5 }} />{i.category_name}</span>
@@ -187,7 +188,7 @@ function Card({ id, onPick }: { id: string; onPick: (id: string) => void }) {
       {related.length > 0 && <><h3 style={{ margin: "4px 0 0" }}>Related changes</h3>
         <div className="cards-2">{related.map((ch) => <ChartCard key={ch.series} ch={ch} c={c} others={others} onPick={onPick} />)}</div></>}
       {!c.charts.length && <p className="muted small">No charts for this one: there are no figures from that far back.</p>}
-    </div>
+    </Grid>
   );
 }
 
@@ -311,7 +312,7 @@ function FutureCardView({ id, onPick, onPast }: { id: string; onPick: (id: strin
     { key: "data", kind: "data", label: "Charts", text: c.charts.map((ch) => `${ch.name} (${ch.unit}): ${ch.lines.map((l) => `${l.name} latest ${l.points[l.points.length - 1]?.[0]}: ${l.points[l.points.length - 1]?.[1]}`).join("; ")}`).join("\n") },
     { key: "caution", kind: "description", label: "Note", text: c.caution }] });
   return (
-    <div className="grid" id="invention-card">
+    <Grid id="invention-card">
       <div className="card">
         <div className="card-head"><h2 style={{ margin: 0 }}>{i.name}</h2>
           <span className="chip small"><span style={{ background: catVar(i.category), display: "inline-block", width: 9, height: 9, borderRadius: "50%", marginRight: 5 }} />{i.category_name}</span>
@@ -351,7 +352,7 @@ function FutureCardView({ id, onPick, onPast }: { id: string; onPick: (id: strin
       </div>
       {c.charts.length > 0 && <><h3 style={{ margin: "4px 0 0" }}>What it might change: the figures today</h3>
         <div className="cards-2">{c.charts.map((ch) => <FutureChartCard key={ch.series} ch={ch} item={i} />)}</div></>}
-    </div>
+    </Grid>
   );
 }
 

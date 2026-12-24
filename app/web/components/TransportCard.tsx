@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import NatureEvents from "@/components/NatureEvents";
 import { LatestTable, latestText } from "@/components/PollutionCard";
 import { PortPressureStrip } from "@/components/PortPressure";
@@ -56,7 +57,7 @@ export default function TransportCard({ entity, name, showLink = true }: { entit
     <div className="card" id="transport-card">
       <div className="card-head"><h3>Transport and links</h3>
         <span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/transport?tab=country&country=${entity}`}>Transport page</Link></> : null}</span></div>
-      <div className="grid two">
+      <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
         {d.ports.length ? <div><h4>Busiest ports ({d.ports[0].year})</h4><table className="small"><tbody>{d.ports.map((p) => (
           <tr key={p.port_id}><td>{p.name}</td><td className="num">{p.calls.toLocaleString()} calls</td>
@@ -74,7 +75,7 @@ export default function TransportCard({ entity, name, showLink = true }: { entit
             <tr key={b.id}><td>{b.name ?? "Unnamed basin"}{b.transboundary ? <span className="muted"> (shared with {(b.countries ?? 1) - 1} more)</span> : null}</td>
               <td className="num">{b.of_country != null ? `${Math.round(b.of_country * 100)}%` : ""}</td>
               <td className="num">{b.share != null ? `${Math.round(b.share * 100)}%` : ""}</td></tr>))}</tbody></table></div> : null}
-      </div>
+      </Grid>
       <PortPressureStrip entity={entity} name={name} />
       {d.accidents.length ? <><h4>Air, sea and rail accidents</h4><AccidentList rows={d.accidents} limit={10} /></> : null}
       {d.infrastructure.length ? <><h4>Cables, pipelines and shipping cut or blocked</h4><NatureEvents events={d.infrastructure} limit={10} /></> : null}

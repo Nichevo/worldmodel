@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import { api, type EconCell, type EconGrid } from "@/lib/api";
 import { formatValue } from "@/lib/format";
@@ -117,7 +118,7 @@ export default function EconomyGrid() {
   };
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h2 style={{ margin: 0 }}>World grid <Help note="economy_grid" /></h2>
         <AskButton title="Economy now: world grid" parts={() => [{ key: "grid", kind: "data", label: "World grid",
@@ -202,6 +203,6 @@ export default function EconomyGrid() {
         <Link href="/outlook?tab=calendar">Outlook</Link> page.
       </p>
       {hover.el}
-    </div>
+    </Grid>
   );
 }

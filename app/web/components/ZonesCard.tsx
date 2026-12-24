@@ -5,6 +5,7 @@ import type * as echarts from "echarts";
 import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { api, type ZonesCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { cssVar } from "@/lib/colors";
@@ -82,7 +83,7 @@ export default function ZonesCard({ entity, name, showLink = true }: { entity: s
       <EChart option={chart} height={260} label={`${name} land by climate zone`} />
       <p className="caption">Share of the country&apos;s land in each Köppen-Geiger zone, by 30-year period. * Projected for the emissions path chosen (paler bars).
         Beck et al. 2023, 0.1° grids.</p>
-      <div className="grid two">
+      <Grid className="two">
         <div>
           <h4>Biggest zones, now and by 2071-2099</h4>
           <table className="small"><thead><tr><th>Zone</th><th className="num">1991-2020</th><th className="num">2071-2099</th></tr></thead>
@@ -102,7 +103,7 @@ export default function ZonesCard({ entity, name, showLink = true }: { entity: s
           <p className="caption">Rough twins: a city of 300,000 or more whose zone today is the one this city is heading for, at a similar distance from the equator.
             Only the zone is compared, not every measure of climate (Bastin et al. 2019 did that for 520 cities), so read it as a hint.</p>
         </div>
-      </div>
+      </Grid>
     </div>
   );
 }

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import Aged from "@/components/Aged";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import IndicatorSet from "@/components/IndicatorSet";
 import TourismCard from "@/components/TourismCard";
 import WorldMap from "@/components/WorldMapLazy";
@@ -12,6 +14,7 @@ import { RecoveryCard, useKeys } from "@/components/PageLook";
 import { api, type TourismPage } from "@/lib/api";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { useTab } from "@/lib/tab";
 
 // Tourism: visitors and where they go, what they spend, how countries rank, World Heritage
 // sites, New Zealand in full, and one country.
@@ -28,7 +31,7 @@ const INTRO: Record<Exclude<Tab, "country">, string> = {
 function TourismView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "visitors");
+  const [tab, setTab] = useTab(TABS.map(([t]) => t), "visitors");
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [p, setP] = useState<TourismPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +46,7 @@ function TourismView() {
   const notLoaded = <p>Nothing stored for this yet. The World Bank&apos;s figures come with <code>.\refresh.bat</code>; UN Tourism, the WEF index and New Zealand&apos;s
     files are saved by hand (see <Link href="/data">Data status</Link>).</p>;
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Tourism</h1>
         <AskButton title={`Tourism: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: tab === "country" ? `Tourism in ${country}` : INTRO[tab] },
@@ -65,10 +68,11 @@ function TourismView() {
             <RecoveryCard indicator={p.tabs.money.includes("unt_receipts_usd") ? "unt_receipts_usd" : "tourism_receipts_usd"} keys={keys} label="What visitors spend, US$" />
           ) : null}
           {tab === "visitors" && p.top.length ? (
-            <div className="card"><h3>Most visitors</h3><table className="small"><tbody>{p.top.map((t, i) => (
+            <div className="card"><h3>Most visitors in <Aged period={p.top[0].year} /></h3><table className="small"><tbody>{p.top.map((t, i) => (
               <tr key={t.entity_id}><td className="num muted">{i + 1}</td><td><Link href={`/entity/${t.entity_id}`}>{t.name}</Link></td>
-                <td className="num">{compact(t.value)}</td><td className="num muted">{t.year}</td></tr>))}</tbody></table>
-              <p className="caption">Latest year each country gives ({p.names[p.top[0].indicator]?.name ?? p.top[0].indicator}).</p></div>
+                <td className="num">{compact(t.value)}</td></tr>))}</tbody></table>
+              <p className="caption">{p.names[p.top[0].indicator]?.name ?? p.top[0].indicator}, every country in the same year: the newest that nearly all of them report.
+                {p.top[0].indicator === "tourist_arrivals" ? " The World Bank's figures stop in 2020, when borders closed. Newer ones show here once UN Tourism's file is saved (Data status)." : ""}</p></div>
           ) : null}
           {tab === "standing" ? (
             <div className="card">
@@ -80,7 +84,7 @@ function TourismView() {
           <IndicatorSet ids={p.tabs[tab]} empty={notLoaded} />
         </>
       )}
-    </div>
+    </Grid>
   );
 }
 

@@ -170,8 +170,8 @@ def test_events_pages_and_keeps(home):
     def post(url, params, body):
         sent.append((params, body))
         if params["offset"] == 0:
-            return R({"entries": [dict(ENCOUNTER, id=f"e{i}") for i in range(gfwevents.PAGE)], "nextOffset": gfwevents.PAGE})
-        return R({"entries": [ENCOUNTER], "nextOffset": None})
+            return R({"entries": [dict(ENCOUNTER, id=f"e{i}") for i in range(gfwevents.PAGE)], "nextOffset": gfwevents.PAGE}, 201)
+        return R({"entries": [ENCOUNTER], "nextOffset": None}, 201)  # the events call answers 201, not 200
     got = gfwevents.events_kept("encounter", days=14, box=[165, -48, 179.9, -33], post=post, today=date(2026, 12, 8))
     assert len(got["rows"]) == gfwevents.PAGE + 1 and len(sent) == 2
     assert sent[0][1]["datasets"] == ["public-global-encounters-events:latest"]
@@ -185,6 +185,9 @@ def test_events_pages_and_keeps(home):
 def test_events_refused(home):
     got = gfwevents.events_kept("encounter", box=[0, 0, 1, 1], post=lambda *a: R({}, 401))
     assert "refused the token" in got["error"]
+    said = R({"statusCode": 422, "messages": [{"title": "date-range", "detail": "The range is too long"}]}, 422)
+    got = gfwevents.events_kept("encounter", box=[0, 0, 1, 1], post=lambda *a: said)
+    assert got["error"] == "Global Fishing Watch answered 422: The range is too long"
 
 
 def test_meeting_finds_from_kept_only(home):
@@ -220,7 +223,17 @@ def test_fishing_in_country(home):
     assert got["flags"][0] == {"flag": "NZL", "hours": 750, "share": 75.0}
     assert [m["month"] for m in got["by_month"]] == ["2026-10", "2026-11"]
     assert sent[0][1] == {"region": {"dataset": "public-eez-areas", "id": "8492"}}
-    assert sent[0][0]["group-by"] == "FLAG"
+    assert sent[0][0]["group-by"] == "FLAG" and sent[0][0]["date-range"] == "2026-10-01,2026-12-08"
+
+
+def test_fishing_is_asked_a_year_at_a_time():
+    """A report over more than 366 days is refused (422), as 12 months counted back from today's month was."""
+    assert gfwevents._spans(12, date(2026, 12, 23)) == [("2026-01-01", "2026-12-23")]
+    assert gfwevents._spans(12, date(2028, 2, 29)) == [("2027-03-01", "2028-02-29")]
+    assert gfwevents._spans(18, date(2026, 3, 10)) == [("2024-10-01", "2025-09-30"), ("2025-10-01", "2026-03-10")]
+    for n in range(1, 37):
+        for a, b in gfwevents._spans(n, date(2028, 12, 31)):
+            assert (date.fromisoformat(b) - date.fromisoformat(a)).days < 366
 
 
 # ----------------------------------------------------------------------------- on the Satellite page

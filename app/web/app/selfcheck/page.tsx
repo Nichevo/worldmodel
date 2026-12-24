@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import Grid from "@/components/Grid";
 import { api, get, type PastCheck } from "@/lib/api";
 import { LAYER_STYLE, layerSpec } from "@/lib/layers";
 import { PLACE_LOOK, placeSpecs } from "@/lib/placeIcons";
@@ -238,7 +239,7 @@ export default function SelfCheckPage() {
   const report = () => rows.map((r) => `${LABEL[r.status]}\t${r.part}\t${r.what}\t${r.detail}`).join("\n");
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Self check</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -273,6 +274,6 @@ export default function SelfCheckPage() {
           </tbody>
         </table>
       )}
-    </div>
+    </Grid>
   );
 }

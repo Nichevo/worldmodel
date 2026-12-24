@@ -1,13 +1,15 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import GuessDraw from "@/components/learn/GuessDraw";
 import { api, type Entity, type Indicator, type LearnPage, type Quiz } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { setTour } from "@/lib/tour";
+import { useTab } from "@/lib/tab";
 import ResearchNote from "@/components/ResearchNote";
 import HundredPeople from "@/components/analysis/HundredPeople";
 
@@ -23,16 +25,15 @@ const INTRO: Record<Tab, string> = {
 
 function LearnView() {
   const router = useRouter();
-  const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "guess");
+  const [tab, setTab] = useTab(TABS.map(([t]) => t), "guess");
   const [page, setPage] = useState<LearnPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const go = (t: Tab) => { setTab(t); router.replace(`/learn?tab=${t}`, { scroll: false }); };
   const reload = () => api.learn().then(setPage).catch((e) => setError(String(e.message || e)));
   useEffect(() => { reload(); logHistory({ kind: "page", title: "Learn", url: "/learn", detail: "page" }); }, []);
-  if (error) return <div className="grid"><h1>Learn</h1><p className="error">{error}</p></div>;
+  if (error) return <Grid><h1>Learn</h1><p className="error">{error}</p></Grid>;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row"><h1>Learn</h1></div>
       <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t}
         className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
@@ -43,7 +44,7 @@ function LearnView() {
         {tab === "tours" && <ToursTab page={page} />}
         {tab === "hundred" && <HundredPeople />}
       </>}
-    </div>
+    </Grid>
   );
 }
 

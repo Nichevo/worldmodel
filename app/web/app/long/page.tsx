@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import BigCycles from "@/components/cycles/BigCycles";
+import Grid from "@/components/Grid";
 import { AgeOfEmpires, WhoRuled } from "@/components/long/Empires";
 import LongCharts, { useLongOverview } from "@/components/long/LongCharts";
 import { Cycle, Factors, ThenAndNow } from "@/components/long/Order";
@@ -38,7 +39,7 @@ function LongPage() {
   if (!o) return <p className="muted">Loading…</p>;
   const c = o.counts;
   return (
-    <div className="grid long">
+    <Grid className="long">
       <div className="title-row">
         <h1>Long history</h1>
         <span className="muted small">
@@ -66,7 +67,7 @@ function LongPage() {
         there is no year 0. The main <Link href="/">Map</Link> has a &quot;World in year…&quot; layer, and each country page a
         Long view card. Switches and limits: <Link href="/settings#long-history">Settings &gt; Long history</Link>.
       </p>
-    </div>
+    </Grid>
   );
 }
 

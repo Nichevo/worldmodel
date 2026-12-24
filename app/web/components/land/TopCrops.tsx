@@ -9,6 +9,7 @@ import Link from "next/link";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { api, type CropLevel, type CropPlace, type CropTop, type CropWhere } from "@/lib/api";
 import { quietMapErrors } from "@/lib/basemap";
 import { cssVar } from "@/lib/colors";
@@ -177,7 +178,7 @@ export default function TopCrops() {
   const h = hover ? byId[hover.id] : null;
   const hw = hover && where ? where.values[hover.id] : null;
   return (
-    <div className="grid">
+    <Grid>
       <div className="chips-row small">
         <span className="seg" role="group" aria-label="Places">
           {(levels ?? []).map((l) => (
@@ -256,6 +257,6 @@ export default function TopCrops() {
           </div>
           {rows.length > 400 && <p className="small muted">The 400 with the most crop land of {rows.length.toLocaleString()}; filter to find others.</p>}
         </div>)}
-    </div>
+    </Grid>
   );
 }

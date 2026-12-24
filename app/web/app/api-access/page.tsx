@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import { toast } from "@/lib/ai";
 import { apiAccess, type ApiAccess } from "@/lib/api";
 import { saveSettings, useSettings } from "@/lib/settings";
@@ -34,7 +35,7 @@ export default function ApiPage() {
   ];
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => toast("Copied")).catch(() => toast("Could not copy; select it and press Ctrl+C"));
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>API</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -116,6 +117,6 @@ export default function ApiPage() {
         ) : <p className="small muted">No calls yet.</p>}
         <button className="link small" onClick={load}>Look again</button>
       </section>
-    </div>
+    </Grid>
   );
 }

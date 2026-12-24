@@ -4,6 +4,7 @@ import Flag from "@/components/Flag";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMapLazy";
 import type { Scale } from "@/components/WorldMap";
@@ -51,7 +52,7 @@ function CrisisWatchPage() {
   const values = data.rows.map((r) => ({ entity_id: r.entity_id, value: r.score, status: "E" }));
   const go = (m: string) => { setMonth(m); router.replace(`/crisiswatch?m=${m}`, { scroll: false }); };
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>CrisisWatch by month</h1> <Help note="crisiswatch" />
       </div>
@@ -95,7 +96,7 @@ function CrisisWatchPage() {
           marks a rating that points the other way from the recorded violence against the three months before.
           {" "}<Link href={mapLayersHref("34w", `${data.month}-01~${new Date(Date.UTC(+data.month!.slice(0, 4), +data.month!.slice(5, 7), 0)).toISOString().slice(0, 10)}`)}>This month&apos;s fighting and unrest on the map →</Link></p>
       </div>
-    </div>
+    </Grid>
   );
 }
 

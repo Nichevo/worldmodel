@@ -2,7 +2,7 @@
 
 import * as echarts from "echarts";
 import { useEffect, useRef, useState } from "react";
-import { pageLabel } from "@/components/Nav";
+import { pageLabel } from "@/lib/menu";
 import { toast } from "@/lib/ai";
 import { csvText, fileName, saveText, saveUrl } from "@/lib/download";
 import { saveSettings, useSettings } from "@/lib/settings";

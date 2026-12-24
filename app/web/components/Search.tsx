@@ -1,68 +1,43 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFindKeys } from "@/components/FindList";
 import Flag from "@/components/Flag";
 import { api, type SearchHit } from "@/lib/api";
-import { looksLikeQuery } from "@/lib/query";
 
-type Props = {
-  placeholder: string;
-  kinds?: ("entity" | "indicator")[];
-  onPick: (hit: SearchHit) => void;
-  queries?: boolean; // offer "Run as a query" when the words look like a question (the nav box)
-  jumps?: { label: string; detail: string; href: string }[]; // pages and page views to offer too (the nav box)
-};
+type Props = { placeholder: string; kinds: ("entity" | "indicator")[]; onPick: (hit: SearchHit) => void };
 
-// Type-ahead over entity and indicator names and synonyms (the API's /search).
-export default function Search({ placeholder, kinds, onPick, queries, jumps }: Props) {
-  const router = useRouter();
+// Pick a country, region, bloc or figure by typing its name (the menu bar's search is FindBox).
+export default function Search({ placeholder, kinds, onPick }: Props) {
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [got, setGot] = useState<{ q: string; hits: SearchHit[] }>({ q: "", hits: [] });
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const want = q.trim(), only = kinds.join(), ask = want.length >= 2;
 
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setHits([]);
-      return;
-    }
-    const t = setTimeout(() => {
-      api.search(q.trim())
-        .then((r) => setHits(kinds ? r.filter((h) => kinds.includes(h.kind)) : r))
-        .catch(() => setHits([]));
-    }, 150);
-    return () => clearTimeout(t);
-  }, [q, kinds]);
+    if (!ask || got.q === want) return;
+    let live = true;
+    const done = (hits: SearchHit[]) => { if (live) setGot({ q: want, hits: hits.filter((h) => only.split(",").includes(h.kind)) }); };
+    const t = setTimeout(() => api.search(want).then(done).catch(() => done([])), 150);
+    return () => { live = false; clearTimeout(t); };
+  }, [want, ask, got.q, only]);
 
   useEffect(() => {
-    const close = (e: MouseEvent) => {
+    const away = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
   }, []);
 
-  const asQuery = !!queries && looksLikeQuery(q);
-  // Pages and views whose name has a word starting with what you typed (3 letters or more), best first.
-  const want = q.trim().toLowerCase();
-  const pages = jumps && want.length >= 3 ? jumps.map((j) => {
-    const t = j.label.toLowerCase();
-    const sc = t.startsWith(want) ? 3 : t.split(/[\s(,/-]+/).some((w) => w.startsWith(want)) ? 2 : t.includes(want) ? 1 : 0;
-    return [j, sc] as const;
-  }).filter(([, sc]) => sc > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([j]) => j) : [];
-  const goPage = (href: string) => { router.push(href); setQ(""); setOpen(false); };
-  const runQuery = () => {
-    router.push(`/query?t=${encodeURIComponent(q.trim())}`);
-    setQ("");
-    setOpen(false);
-  };
-
-  const pick = (h: SearchHit) => {
+  const hits = ask ? got.hits : [];
+  const pick = useCallback((h: SearchHit) => {
     onPick(h);
     setQ("");
     setOpen(false);
-  };
+  }, [onPick]);
+  const { at, setAt, onKeyDown } = useFindKeys(q, hits, ask && got.q !== want, pick);
 
   return (
     <div className="search" ref={box}>
@@ -75,28 +50,14 @@ export default function Search({ placeholder, kinds, onPick, queries, jumps }: P
           setQ(e.target.value);
           setOpen(true);
         }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && asQuery) runQuery();
-          else if (e.key === "Enter" && hits[0]) pick(hits[0]);
-          else if (e.key === "Enter" && pages[0]) goPage(pages[0].href);
-        }}
+        onKeyDown={onKeyDown}
         aria-label={placeholder}
       />
-      {open && (hits.length > 0 || asQuery || pages.length > 0) && (
+      {open && hits.length > 0 && (
         <div className="results" role="listbox">
-          {asQuery && (
-            <button onClick={runQuery} role="option" aria-selected={true} title="Open this on the Query page">
-              Run as a query: <b>{q.trim()}</b> <span className="muted small">Query page</span>
-            </button>
-          )}
-          {pages.map((j) => (
-            <button key={`page:${j.href}`} onClick={() => goPage(j.href)} role="option" aria-selected={false} title={j.href}>
-              {j.label} <span className="muted small">{j.detail}</span>
-            </button>
-          ))}
-          {hits.map((h) => (
-            <button key={`${h.kind}:${h.id}`} onClick={() => pick(h)} role="option" aria-selected={false}>
-              {h.kind === "entity" && <Flag id={h.id} />} {h.name} <span className="muted small">{h.detail.replace("_", " ")}</span>
+          {hits.map((h, n) => (
+            <button key={`${h.kind}:${h.id}`} onClick={() => pick(h)} onMouseMove={() => { if (n !== at) setAt(n); }} role="option" aria-selected={n === at} className={n === at ? "on" : ""}>
+              {h.kind === "entity" && <Flag id={h.id} />} {h.name} <span className="muted small">{h.kind === "indicator" ? h.unit || h.detail : h.within ?? h.detail.replaceAll("_", " ")}</span>
             </button>
           ))}
         </div>

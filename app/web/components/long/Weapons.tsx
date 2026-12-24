@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { openAsk } from "@/lib/ai";
@@ -33,16 +34,16 @@ export default function Weapons() {
   if (!w) return <p className="muted">Loading…</p>;
   const picked = w.weapons.find((x) => x.id === pick) ?? null;
   return (
-    <div className="grid">
+    <Grid>
       <Timeline w={w} pick={pick} onPick={setPick} toMap={toMap} />
       {picked && <WeaponCard w={w} x={picked} toMap={toMap} />}
       <TurningPoints w={w} pick={setPick} toMap={toMap} />
-      <div className="grid two">
+      <Grid className="two">
         <Levels w={w} toMap={toMap} />
         <Forts />
-      </div>
+      </Grid>
       <Aotearoa w={w} />
-    </div>
+    </Grid>
   );
 }
 
@@ -330,7 +331,7 @@ function Aotearoa({ w }: { w: WeaponsOverview }) {
           { key: "description", kind: "description", label: "Summary", text: w.aotearoa.intro },
           { key: "data", kind: "data", label: "Events", text: ev.map((e) => `${e.year} ${e.title}: ${e.what}`).join("; ") }] })} /></div>
       <p className="small">{w.aotearoa.intro}</p>
-      <div className="grid two">
+      <Grid className="two">
         <WorldMap values={[]} unit="" decimals={0} diverging={false} hideScale onPick={() => {}} marks={marks} onMark={setPicked}
           camera={{ bus, id: "aotearoa", group: "aotearoa", linked: false }}
           legend={[{ label: "Musket Wars, 1807 to the 1830s", color: LEVEL_COLORS[5], shape: "dot" }, { label: "New Zealand Wars, from 1845", color: LEVEL_COLORS[6], shape: "dot" }]} />
@@ -342,7 +343,7 @@ function Aotearoa({ w }: { w: WeaponsOverview }) {
           <p className="small historic-links">{w.aotearoa.links.map((l, i) => <span key={l.href}>{i ? " · " : ""}<a href={l.href} target="_blank" rel="noreferrer">{l.label}</a></span>)}</p>
           <p className="small">The pā themselves are in the castles layer: <Link href="/long?tab=map">World map by year</Link>, or the main Map&apos;s Castles, forts and palaces layer.</p>
         </div>
-      </div>
+      </Grid>
       <p className="caption">Places and years typed in from NZ History and Wikipedia; the text is a short summary, so follow the links for the full history.</p>
     </div>
   );

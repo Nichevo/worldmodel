@@ -65,6 +65,12 @@ EXCLUDE = re.compile(r"\b(nfl|nba|mlb|nhl|ufc|premier league|champions league|wo
                      r"golf|bitcoin|btc|ethereum|eth\b|solana|crypto|memecoin|token|airdrop|oscar|grammy|emmy|box office|"
                      r"album|taylor swift|youtube|tiktok|spotify|manifold|polymarket|metaculus|mrbeast|elon tweet|tweets?)\b", re.I)
 
+# A city's weather on one day ("Will the highest temperature in Tokyo be 6°C on December 18?"): Polymarket opens
+# hundreds a day, and they had become half of every question kept.
+DAY_WEATHER = re.compile(r"\b(?:highest|lowest) temperature in\b|^will it (?:rain|snow) in\b", re.I)
+# A yes/no question this near 0 or 1 is as good as settled and is left out of the lists, unless it moved this much in a week.
+SURE, SURE_MOVED = 0.03, 0.05
+
 # Indicators a question's title can be about (first match wins).
 INDICATOR_WORDS = [
     (r"\binflation\b|\bcpi\b|consumer prices", "inflation"),
@@ -126,7 +132,7 @@ class _Terms(list):
     could_be: dict[str, set[str]] = {}  # a name found -> the countries it (or a name it starts with) belongs to
 
 
-def _trie(words: list[str]) -> str:
+def trie(words: list[str]) -> str:
     """One pattern for many words with shared beginnings merged (a regex alternation of a thousand names
     is slow: every name is tried at every position). Longer words win where one starts another."""
     tree: dict = {}
@@ -165,7 +171,7 @@ def build_terms(entities: list[tuple[str, str, str, str]]) -> list[tuple[str, re
         names = sorted(by_word, key=len, reverse=True)
         # A look-ahead finds a name at every position, even inside or overlapping another; at one
         # position it gives the longest, so the countries of every shorter name it starts with are added.
-        out.finder = re.compile("(?=(" + _trie(names) + "))")
+        out.finder = re.compile("(?=(" + trie(names) + "))")
         out.could_be = {w: set().union(*(by_word[v] for v in by_word if w.startswith(v))) for w in names}
     return out
 
@@ -220,7 +226,7 @@ def categorise(text: str, tags: list[str], site: str) -> str | None:
 
 
 def wanted(text: str) -> bool:
-    return not EXCLUDE.search(text or "")
+    return not (EXCLUDE.search(text or "") or DAY_WEATHER.search(text or ""))
 
 
 # ----------------------------------------------------------------------------- follow and hide

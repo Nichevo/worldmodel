@@ -65,7 +65,11 @@ def add_climate_rows(path):
         con.execute("INSERT INTO indicator_sources BY NAME SELECT ? AS indicator_id, ? AS source_id, ? AS series, 1.0 AS scale, 1 AS rank", [i, srcs[i], i])
     ev = [("e1", "world", "noaa_enso", "enso", "el_nino", "El Niño (very strong, peak +2.6 °C)", date(2015, 1, 1), date(2016, 4, 28), 2.6, None, None),
           ("e2", "NZL", "gdacs", "disaster", "storm", "Tropical cyclone: Gabrielle (red alert)", date(2023, 2, 8), date(2023, 2, 17), None, 11, 8e9),
-          ("e3", "NZL", "treaty", "treaty", "paris", "Paris Agreement ratified", date(2016, 10, 4), None, None, None, None)]
+          ("e3", "NZL", "treaty", "treaty", "paris", "Paris Agreement ratified", date(2016, 10, 4), None, None, None, None),
+          # one eruption in two sources, one with a wrong toll, and an accident
+          ("e4", "NZL", "emdat", "disaster", "ash fall", "Volcanic eruption: Whakaari/White Island", date(2019, 12, 9), None, 21, 21, None),
+          ("e5", "NZL", "wikidata", "disaster", "volcano", "2019 Whakaari / White Island eruption", date(2019, 12, 9), None, 150007, 150007, None),
+          ("e6", "NZL", "emdat", "disaster", "air", "Air accident", date(1979, 11, 28), None, 257, 257, None)]
     for e in ev:
         con.execute("INSERT INTO events BY NAME SELECT ? AS event_id, ? AS entity_id, ? AS source_id, 't' AS vintage, ? AS kind, ? AS subkind, "
                     "? AS title, ? AS start_date, ? AS end_date, 'day' AS precision, ? AS size, ? AS deaths, ? AS damage_usd", list(e))
@@ -116,7 +120,9 @@ def test_country(client):
     assert r["gases"]["methane_emissions"][-1] == [2022, 37.0]
     assert r["net_zero"] == {"year": 2050.0, "status": 3.0}
     assert r["projections"]["proj_temp_ssp245"] == [[2050, 13.6, 13.1, 14.2], [2100, 14.6, 13.8, 15.5]]
-    assert r["disasters"][0]["title"].startswith("Tropical cyclone")
+    # each disaster once, by its known name and with EM-DAT's toll; the plane crash is no natural disaster
+    assert [(d["title"], d["deaths"]) for d in r["disasters"]] == [
+        ("2019 Whakaari / White Island eruption", 21), ("Tropical cyclone: Gabrielle (red alert)", 11)]
     assert "south-westerly" in r["enso"]["el_nino"]  # the hand-written note
     assert r["enso"]["temp_r"] < -0.9  # made up to cool with El Niño, once the warming trend is taken out
 

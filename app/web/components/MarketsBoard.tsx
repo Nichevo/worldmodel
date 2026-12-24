@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import { Spark } from "@/components/EconomyNowCard";
 import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
@@ -39,7 +40,7 @@ export default function MarketsBoard() {
       <div className="card">
         <div className="card-head"><h3>Markets <Help note="markets" /></h3><Link className="small" href="/currencies">Every currency</Link></div>
         {empty ? <p className="muted">No market figures stored yet. They come from FRED (daily), the ECB and Fed exchange rates, the OECD (monthly) and the World Bank Pink Sheet during <code>.\refresh.bat</code>.</p> : (
-          <div className="grid two">
+          <Grid className="two">
             {d.groups.filter((g) => g.rows.length).map((g) => (
               <div key={g.name}>
                 <h4 style={{ margin: "4px 0" }}>{g.name}</h4>
@@ -63,7 +64,7 @@ export default function MarketsBoard() {
                 <p className="caption">{g.note} {g.change === "pt" ? "Changes in percentage points." : "Changes in per cent."}</p>
               </div>
             ))}
-          </div>
+          </Grid>
         )}
       </div>
       {hover.el}

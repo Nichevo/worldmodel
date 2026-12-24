@@ -33,6 +33,15 @@ CHANGE = """(SELECT p.chance FROM crowd_points p WHERE p.question_key = q.questi
 LAST = """(SELECT p.chance FROM crowd_points p WHERE p.question_key = q.question_key ORDER BY p.at_time DESC LIMIT 1)"""
 
 
+# A site's question read once stays "open" here after it closes, so open means its closing day has not passed.
+OPEN = "(q.status = 'open' AND (q.closes IS NULL OR q.closes >= current_date))"
+WAITING = "(q.status = 'closed' OR (q.status = 'open' AND q.closes < current_date))"
+_NOW = f"coalesce(q.chance, {LAST})"
+# As good as settled: a yes/no chance next to 0 or 1 that did not move this week.
+NEAR_SURE = (f"coalesce(q.kind = 'binary' AND ({_NOW} <= {crowd.SURE} OR {_NOW} >= {1 - crowd.SURE}) "
+             f"AND NOT coalesce(abs({_NOW} - {CHANGE.format(days=7)}) >= {crowd.SURE_MOVED}, false), false)")
+
+
 def _row(r: dict) -> dict:
     r = dict(r)
     r["countries"] = [c for c in (r.get("countries") or "").split(",") if c]
@@ -56,7 +65,9 @@ def _row(r: dict) -> dict:
 def questions(rows: Rows, *, site: str | None = None, category: str | None = None, country: str | None = None,
               status: str | None = "open", q: str | None = None, indicator: str | None = None, follow: list[str] | None = None,
               hide: list[str] | None = None, only_followed: bool = False, show_hidden: bool = False, sort: str = "busy",
-              days: int = 7, limit: int = 50, offset: int = 0, with_chance: bool = False) -> dict:
+              days: int = 7, limit: int = 50, offset: int = 0, with_chance: bool = False, near_sure: bool = False) -> dict:
+    """The crowd's questions. Open ones that are as good as settled (NEAR_SURE) are left out and counted in hidden_sure,
+    unless near_sure asks for them, or a search or "only followed" names them."""
     where, params = ["true"], []
     if site:
         where.append("q.site = ?")
@@ -67,7 +78,9 @@ def questions(rows: Rows, *, site: str | None = None, category: str | None = Non
     if country:
         where.append("list_contains(string_split(q.countries, ','), ?)")
         params.append(country)
-    if status:
+    if status in ("open", "closed"):
+        where.append(OPEN if status == "open" else WAITING)
+    elif status:
         where.append("q.status = ?")
         params.append(status)
     if indicator:
@@ -89,23 +102,26 @@ def questions(rows: Rows, *, site: str | None = None, category: str | None = Non
              "moved": f"abs(coalesce(q.chance, {LAST}) - coalesce({CHANGE.format(days=int(days))}, q.chance)) DESC NULLS LAST",
              "resolved": "q.resolved_at DESC NULLS LAST"}.get(sort, "q.closes")
     base = f"FROM crowd_questions q WHERE {' AND '.join(where)}"
-    total = _safe(rows, f"SELECT count(*) AS n {base}", params)
+    leave_out = status == "open" and not (near_sure or q or only_followed)
+    total = _safe(rows, f"SELECT count(*) AS n, {f'count(*) FILTER (WHERE {NEAR_SURE})' if leave_out else '0'} AS sure {base}", params)
+    n, sure = (total[0]["n"], total[0]["sure"]) if total else (0, 0)
+    if leave_out:
+        base += f" AND NOT {NEAR_SURE}"
     got = _safe(rows, f"""SELECT q.question_key, q.site, q.title, q.url, q.kind, q.category, q.countries, q.indicator_id,
             q.created, q.closes, q.resolved_at, q.status, q.resolution, coalesce(q.chance, {LAST}) AS chance, q.volume,
             q.forecasters, q.comments, q.options, {CHANGE.format(days=int(days))} AS before
         {base} ORDER BY {order} LIMIT ? OFFSET ?""", [*params, limit, offset])
     fol, hid = set(follow or []), set(hide or [])
     items = [{**_row(r), "followed": r["question_key"] in fol, "hidden": r["question_key"] in hid} for r in got]
-    counts = _safe(rows, "SELECT site, status, count(*) AS n FROM crowd_questions GROUP BY ALL")
-    return {"total": total[0]["n"] if total else 0, "items": items, "counts": counts, "days": days,
-            "no_chance": no_chance(rows)}
+    counts = _safe(rows, f"SELECT q.site, CASE WHEN {WAITING} THEN 'closed' ELSE q.status END AS status, count(*) AS n FROM crowd_questions q GROUP BY ALL")
+    return {"total": n - sure, "hidden_sure": sure, "items": items, "counts": counts, "days": days, "no_chance": no_chance(rows)}
 
 
 def no_chance(rows: Rows) -> dict[str, dict]:
     """Per site, open questions and how many of them came without any chance. Since 2026 Metaculus
     hides its community forecast from ordinary API accounts, so nearly all of its questions do."""
     got = _safe(rows, f"""SELECT q.site, count(*) AS open, count(*) FILTER (WHERE coalesce(q.chance, {LAST}) IS NULL
-            AND q.options IS NULL) AS without FROM crowd_questions q WHERE q.status = 'open' GROUP BY ALL""")
+            AND q.options IS NULL) AS without FROM crowd_questions q WHERE {OPEN} GROUP BY ALL""")
     return {r["site"]: {"open": r["open"], "without": r["without"]} for r in got if r["without"]}
 
 
@@ -150,7 +166,7 @@ def similar(rows: Rows, rec: dict, n: int = 5) -> list[dict]:
             q.created, q.closes, q.resolved_at, q.status, q.resolution, coalesce(q.chance, {LAST}) AS chance, q.volume,
             q.forecasters, q.comments, q.options, {CHANGE.format(days=7)} AS before
         FROM crowd_questions q
-        WHERE q.question_key <> ? AND q.site <> ? AND list_has_any(string_split(q.countries, ','), ?) AND q.status = 'open'
+        WHERE q.question_key <> ? AND q.site <> ? AND list_has_any(string_split(q.countries, ','), ?) AND {OPEN}
         LIMIT 400""", [rec["question_key"], rec["site"], rec["countries"]])
     mine = _words(rec["title"])
     scored = []
@@ -165,11 +181,11 @@ def similar(rows: Rows, rec: dict, n: int = 5) -> list[dict]:
 def moves(rows: Rows, *, days: int = 7, min_points: float = 10, countries: list[str] | None = None,
           follow: list[str] | None = None, hide: list[str] | None = None, limit: int = 30) -> list[dict]:
     """Open yes/no questions whose chance moved most over `days` days (at least min_points points);
-    with countries or follow, only those questions."""
+    with countries or follow, only those questions. A question past its closing day is settled, not moving."""
     got = _safe(rows, f"""SELECT q.question_key, q.site, q.title, q.url, q.kind, q.category, q.countries, q.indicator_id,
             q.closes, q.status, coalesce(q.chance, {LAST}) AS chance, {CHANGE.format(days=int(days))} AS before, q.created,
             q.resolved_at, q.resolution, q.volume, q.forecasters, q.comments, q.options
-        FROM crowd_questions q WHERE q.status = 'open' AND q.kind = 'binary'""")
+        FROM crowd_questions q WHERE {OPEN} AND q.kind = 'binary'""")
     want_c, fol, hid = set(countries or []), set(follow or []), set(hide or [])
     out = []
     for r in got:

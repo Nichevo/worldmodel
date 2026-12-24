@@ -6,6 +6,7 @@ import type * as echarts from "echarts";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 import { openAsk } from "@/lib/ai";
 import { api, type RelConflicts, type RelLinkDot, type RelLinks, type RelLinksGrid, type RelLinksMeta, type RelLinksSplits, type RelLinkStep } from "@/lib/api";
@@ -88,7 +89,7 @@ export default function ReligionLinks({ state, set }: { state: LinksState; set: 
   const toggle = (f: string) => set({ account: state.account.includes(f) ? state.account.filter((x) => x !== f) : [...state.account, f] });
 
   return (
-    <div className="grid">
+    <Grid>
       <div className="card">
         <div className="chips-row small" style={{ gap: 10 }}>
           <label>Religion measure <select value={state.measure} onChange={(e) => set({ measure: e.target.value })} aria-label="Religion measure">
@@ -111,10 +112,10 @@ export default function ReligionLinks({ state, set }: { state: LinksState; set: 
       <Ladder d={d} />
       <Splits splits={splits} current={d} />
       <Dots d={d} />
-      <Grid grid={grid} state={state} set={set} cols={cols} setCols={setCols} />
+      <MeasureGrid grid={grid} state={state} set={set} cols={cols} setCols={setCols} />
       <Pairs d={d} />
       <Conflicts conf={conf} />
-    </div>
+    </Grid>
   );
 }
 
@@ -254,7 +255,7 @@ function Dots({ d }: { d: RelLinks | null }) {
   );
 }
 
-function Grid({ grid, state, set, cols, setCols }: { grid: RelLinksGrid | null; state: LinksState; set: (s: Partial<LinksState>) => void;
+function MeasureGrid({ grid, state, set, cols, setCols }: { grid: RelLinksGrid | null; state: LinksState; set: (s: Partial<LinksState>) => void;
   cols: "quick" | "top"; setCols: (c: "quick" | "top") => void }) {
   if (!grid) return null;
   const cell = (m: string, o: string) => grid.cells.find((c) => c.measure === m && c.outcome === o);

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Grid from "@/components/Grid";
 import { researchApi, KIND_TAG, type Library, type LibraryStudy } from "@/lib/research";
 
 // The research library: every study the app's research notes cite, what it found, where in the app it is used,
@@ -44,14 +45,14 @@ function ResearchPage() {
     && matches(s, words)), [lib, claim, area, kind, against, freeOnly, words]);
   const claimText = claim ? lib?.studies.flatMap((s) => s.used).find((u) => u.key === claim || u.places.some((p) => p.key === claim))?.claim : "";
 
-  if (err) return <div className="grid"><h1>Research library</h1><p className="bad">Could not load the research library: {err}</p></div>;
-  if (!lib) return <div className="grid"><h1>Research library</h1><p className="muted">Loading…</p></div>;
+  if (err) return <Grid><h1>Research library</h1><p className="bad">Could not load the research library: {err}</p></Grid>;
+  if (!lib) return <Grid><h1>Research library</h1><p className="muted">Loading…</p></Grid>;
   if (lib.off) return (
     <div className="grid"><h1>Research library</h1>
       <p className="muted">Research links are off in <a href="/settings#pressures">Settings</a>, so the library is hidden.</p></div>
   );
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Research library</h1>
         <span className="muted small">{lib.studies.length} studies behind {lib.claims} notes in {lib.places} places in the app</span>
@@ -93,7 +94,7 @@ function ResearchPage() {
         );
       })}
       {!shown.length && <p className="muted">No study matches these filters.</p>}
-    </div>
+    </Grid>
   );
 }
 

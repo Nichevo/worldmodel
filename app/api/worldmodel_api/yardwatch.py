@@ -663,8 +663,11 @@ def sector(q: Rows) -> dict:
     names: dict[str, str] = {}
     try:
         ph = ", ".join("?" for _ in inds)
-        for r in q(f"""SELECT indicator_id AS i, entity_id AS e, year(period_start) AS y, max(value) AS v FROM series
-                       WHERE indicator_id IN ({ph}) AND breakdown = '' AND variant = 'central' AND freq = 'A'
+        # countries, and the source's own World line for the shares; regions and blocs would head every list
+        for r in q(f"""SELECT s.indicator_id AS i, s.entity_id AS e, year(s.period_start) AS y, max(s.value) AS v
+                       FROM series s JOIN entities en USING (entity_id)
+                       WHERE s.indicator_id IN ({ph}) AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A'
+                         AND (en.type = 'country' OR s.entity_id = 'world')
                        GROUP BY 1, 2, 3""", inds):
             by[r["i"]].setdefault(r["e"], {})[int(r["y"])] = r["v"]
         names = _names(q)
@@ -687,7 +690,7 @@ def sector(q: Rows) -> dict:
     for sid, (ind, name, unit) in spec.MONTHLY.items():
         try:
             got = q("""SELECT entity_id AS e, period_start AS d, max(value) AS v FROM series WHERE indicator_id = ? AND freq = 'M'
-                       AND breakdown = '' AND variant = 'central' AND period_start >= ? GROUP BY 1, 2 ORDER BY 2""",
+                       AND breakdown = '' AND variant = 'central' AND NOT is_aggregate AND period_start >= ? GROUP BY 1, 2 ORDER BY 2""",
                     [ind, date(date.today().year - 6, 1, 1)])
         except Exception:  # noqa: BLE001
             got = []

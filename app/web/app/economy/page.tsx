@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import EconomyGrid from "@/components/EconomyGrid";
+import Grid, { Guarded } from "@/components/Grid";
 import ShockExplorer from "@/components/ShockExplorer";
 import { CentralBanksTab, CyclesTab, TradeTab } from "@/components/EconomyTrackers";
 import { changeText } from "@/components/EconomyNowCard";
@@ -39,8 +40,8 @@ function WorldNow() {
   if (!d) return <p className="muted">Loading…</p>;
   const name = (id: string) => d.names[id] ?? KEY_COUNTRIES.find((k) => k.id === id)?.name ?? id;
   return (
-    <>
-      <div className="grid three" style={{ gap: 10 }}>
+    <Guarded>
+      <Grid className="three" style={{ gap: 10 }}>
         {d.tiles.map((t) => {
           const clickable = t.indicator && t.entity;
           const body = (
@@ -59,8 +60,8 @@ function WorldNow() {
           );
         })}
         {!d.tiles.length && <p className="muted">No headline figures stored yet; run <code>.\refresh.bat</code>.</p>}
-      </div>
-      <div className="grid two">
+      </Grid>
+      <Grid className="two">
         <div className="card">
           <h3>Latest figures out, key economies</h3>
           {!d.latest.length ? <p className="small muted">No monthly or quarterly figures from the last five months.</p> : (
@@ -103,12 +104,12 @@ function WorldNow() {
             <p className="caption">From the BIS monthly policy rates.</p>
           </div>
         </div>
-      </div>
+      </Grid>
       <div className="card">
         <h3>Key economies</h3>
         <div className="chips-row">{d.key.map((k) => <Link key={k} className="chip" href={`/economy/${k}`}>{name(k)}</Link>)}</div>
       </div>
-    </>
+    </Guarded>
   );
 }
 
@@ -172,7 +173,7 @@ function EconomyHub() {
   const tab: Tab = asked && TABS.some(([t]) => t === asked) ? asked : params.get("set") || params.get("cols") || params.get("sort") ? "grid" : "world";
   useEffect(() => { if (tab !== "grid") logHistory({ kind: "page", title: `Economy: ${TABS.find(([t]) => t === tab)?.[1]}`, url: `/economy?tab=${tab}`, detail: "page" }); }, [tab]);
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Economy</h1>
         <AskButton title="Economy" parts={() => [{ key: "tab", kind: "data", label: "Economy hub", text: `Economy hub, tab: ${tab}` }]} />
@@ -192,7 +193,7 @@ function EconomyHub() {
       {tab === "cycles" && <CyclesTab />}
       {tab === "shocks" && <ShockExplorer groups={["economy"]} area={params.get("area") ?? undefined} entity={params.get("country") ?? undefined} />}
       {tab === "trade" && <TradeTab />}
-    </div>
+    </Grid>
   );
 }
 

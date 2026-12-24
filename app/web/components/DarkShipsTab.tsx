@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
@@ -95,7 +96,7 @@ export default function DarkShipsTab({ start }: { start?: { lon: number; lat: nu
   const noKey = spots?.error?.includes("GFW_API_TOKEN");
   const radarRate = (c: string) => rates.find((r) => r.kind === "radar" && r.confidence === c);
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="chips-row small">
           <span className="muted">Look at</span>
@@ -184,6 +185,6 @@ export default function DarkShipsTab({ start }: { start?: { lon: number; lat: nu
           {radarRate("high") && <p className="caption">Check a few dozen before trusting a confidence level.</p>}
         </>}
       </div>
-    </>
+    </Guarded>
   );
 }

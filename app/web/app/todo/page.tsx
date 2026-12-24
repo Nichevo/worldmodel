@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/ai";
 import { api, type InboxState, type TodoItem, type TodoList } from "@/lib/api";
 import { saveSettings, useSettings } from "@/lib/settings";
+import Grid from "@/components/Grid";
 import { InboxCard, JobPanel, KeyInput, useJob } from "@/components/Upkeep";
 
 // Everything that needs you to keep the data coming, in one ranked list: files to choose a
@@ -35,7 +36,7 @@ export default function TodoPage() {
   };
   const due = (list?.items ?? []).filter((i) => i.kind === "download").map((i) => i.source_id!).filter(Boolean);
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>To do</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -71,7 +72,7 @@ export default function TodoPage() {
         </div>
       )}
       <InboxCard start={() => start("inbox")} busy={busy} />
-    </div>
+    </Grid>
   );
 }
 

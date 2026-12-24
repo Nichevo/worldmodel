@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import { get } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { MODEL_COLOURS, SKILL_ENOUGH_DAYS, type SkillModel, type SkillTable } from "@/lib/weather";
@@ -65,7 +66,7 @@ export default function ForecastSkill() {
   const early = t.days < SKILL_ENOUGH_DAYS;
   const shown = t.cities.filter((c) => (!region || c.region === region) && (!q || `${c.name} ${c.country} ${c.icao ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h3>Which forecast has been most right</h3>
         <p className="small">Every 6 hours this PC stores what eight weather models say for the next two days in {t.cities.length} key cities, then checks
@@ -149,6 +150,6 @@ export default function ForecastSkill() {
         </table>
         <p className="caption">Click a city for every model&apos;s scores. Forecasts are for the airport&apos;s own spot once its reports have told us where it is. Kyiv&apos;s airports are closed, so it is checked against the analysis only.</p>
       </div>
-    </>
+    </Guarded>
   );
 }

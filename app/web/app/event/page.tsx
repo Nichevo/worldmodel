@@ -11,12 +11,14 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { EventMapWithWeather } from "@/components/EventWeather";
 import { InsideCard } from "@/components/EventsTab";
+import Grid from "@/components/Grid";
 import ThenNow from "@/components/ThenNow";
 import {
   ALERT_COLOUR, type BigEvent, STORM_WIND, type Storm, type Bin, checkEvent, type CheckRow, eventChecks, eventOne, eventPic, eventReport, KIND_COLOUR, MMI_COLOUR,
   rangeText, seenEvent, setEventStatus, type Snapshot, watchEventZone, whenText,
 } from "@/lib/bigevents";
 import { useEntityNames } from "@/lib/flags";
+import { useTabName } from "@/lib/tabname";
 import { askEventChange, pictureSources } from "@/lib/watches";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
@@ -34,6 +36,7 @@ function EventScreen() {
   const at = params.get("at") ?? undefined;
   const names = useEntityNames();
   const [ev, setEv] = useState<BigEvent | null>(null);
+  useTabName(ev?.name);
   const [err, setErr] = useState<string | null>(null);
   const [checks, setChecks] = useState<CheckRow[]>([]);
   const [newAtOpen, setNewAtOpen] = useState<number | null>(null);
@@ -75,7 +78,7 @@ function EventScreen() {
   const idx = at ? checks.findIndex((c) => c.stamp === at) : 0;
 
   return (
-    <div className="grid event-screen" style={{ gap: 12 }}>
+    <Grid className="event-screen" style={{ gap: 12 }}>
       <p className="small" style={{ margin: 0 }}><Link href="/events?tab=big">← All big events</Link></p>
       <div className="card event-head" style={{ borderLeft: `5px solid ${KIND_COLOUR[ev.kind] ?? "#666"}` }}>
         <div style={{ display: "flex", gap: "8px 18px", flexWrap: "wrap", alignItems: "center" }}>
@@ -206,7 +209,7 @@ function EventScreen() {
           </div>
         </>
       )}
-    </div>
+    </Grid>
   );
 }
 

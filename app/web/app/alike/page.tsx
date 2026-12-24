@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import WorldMap from "@/components/WorldMapLazy";
 import type { Scale } from "@/components/WorldMap";
@@ -35,7 +36,7 @@ function Alikes() {
     if (q !== window.location.search.slice(1)) window.history.replaceState(null, "", `?${q}`);
   }, [entity, preset, year]);
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>Countries like this one</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -58,7 +59,7 @@ function Alikes() {
       </div>
       <Nearest entity={entity} preset={preset} year={year} inds={inds} onPick={setEntity} />
       <MoveAlikeCard inds={inds} />
-    </div>
+    </Grid>
   );
 }
 

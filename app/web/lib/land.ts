@@ -103,8 +103,12 @@ export function landUseOption(o: LandOverview, mode: "ha" | "pct" | "person", fr
   const kinds = LAND_KINDS.filter((k) => s[k.id]?.length);
   const hyde = [["hyde_cropland_ha", "Cropland, HYDE (modelled)", "#d9a441"], ["hyde_grazing_ha", "Grazing, HYDE (modelled)", "#6a994e"]] as const;
   const hydePts = hyde.map(([id]) => (s[id] ?? []).filter(([y]) => y >= from && y <= o.modelled_before + 10));
+  // the chart ends at the last year every kind has: forest runs a year ahead of the rest, and a stack of forest alone
+  // looks as if the farmland had gone (a kind that stopped more than five years ago does not hold it back)
+  const ends = kinds.map((k) => s[k.id][s[k.id].length - 1][0]);
+  const to = Math.min(...ends.filter((y) => y >= Math.max(...ends) - 5));
   const years = [...new Set([...kinds.flatMap((k) => s[k.id].map(([y]) => y)), ...hydePts.flatMap((p) => p.map(([y]) => y))])]
-    .filter((y) => y >= from).sort((a, b) => a - b);
+    .filter((y) => y >= from && y <= to).sort((a, b) => a - b);
   const on = (pts: [number, number][]) => { const m = new Map(pts); return years.map((y) => { const v = m.get(y); return v === undefined ? null : scale(y, v); }); };
   const series: SeriesOption[] = kinds.map((k) => ({
     type: "line", name: k.label, stack: "land", color: k.color(), symbol: "none", areaStyle: { opacity: 0.85 },

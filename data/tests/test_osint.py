@@ -125,6 +125,12 @@ def test_outages(con):
     ev = con.execute("SELECT entity_id, source_id, subkind FROM events WHERE kind = 'outage' ORDER BY 1, 2").fetchall()
     assert ("IRN", "ioda", "detected") in ev and ("TON", "ioda", "detected") in ev
     assert sum(1 for e in ev if e[:2] == ("TON", "ioda")) == 1  # the half-hour one is left out
+    # the noise in IODA's list: a sensor fault in six countries at once, the nightly lull, a 1% dip
+    assert {e[0] for e in ev if e[1] == "ioda"} == {"IRN", "TON"}
+    long = con.execute("""SELECT title, size, size_unit, detail FROM events WHERE source_id = 'ioda' AND entity_id = 'IRN'
+        AND year(start_date) = 2025""").fetchall()
+    assert len(long) == 1 and long[0][:3] == ("Internet outage (12 hours)", 12.2, "hours")  # two signals, one outage
+    assert long[0][3].startswith("Up to 87% of the country's internet signal was lost")
     assert ("IRQ", "cloudflare_radar", "government order") in ev and ("TON", "cloudflare_radar", "cable cut") in ev
     assert sum(1 for e in ev if e[:2] == ("PAK", "keepiton")) == 2 and ("IND", "keepiton", "government order") in ev
     h = con.execute("""SELECT value FROM series WHERE indicator_id = 'internet_outage_hours' AND entity_id = 'IRN'

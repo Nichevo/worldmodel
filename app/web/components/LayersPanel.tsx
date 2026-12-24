@@ -56,10 +56,11 @@ import {
 // ----------------------------------------------------------------------------- what the app's own layers draw
 // Colours per kind of event, from the app's palette (names of CSS variables).
 const GROUP_COLOR: Record<string, string> = {
-  conflict: "--div-neg-3", hazard: "--series-2", politics: "--series-7", economy: "--series-6", news: "--series-4", other: "--muted",
+  conflict: "--div-neg-3", hazard: "--series-2", politics: "--series-7", economy: "--series-6", outage: "--series-5", news: "--series-4", other: "--muted",
 };
 export const GROUP_NAME: Record<string, string> = {
-  conflict: "Conflict, coups and unrest", hazard: "Disasters and hazards", politics: "Politics and elections", economy: "Economy", other: "Other",
+  conflict: "Conflict, coups and unrest", hazard: "Disasters and hazards", politics: "Politics and elections", economy: "Economy",
+  outage: "Internet outages (12 hours or more)", other: "Other",
 };
 // CrisisWatch outlines sit over the country colours (mostly blue), so they use colours that stand out
 // from blue: red for worse, orange for an alert, green for better.

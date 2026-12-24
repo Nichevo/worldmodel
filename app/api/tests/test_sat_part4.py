@@ -35,6 +35,7 @@ def flare_q(sql, params=None):
     if "information_schema" in sql:
         return [{"x": 1}]
     if "FROM series" in sql:
+        assert "e.type = 'country'" in sql  # World and the blocs would double the world figure
         return [{"entity_id": "IRQ", "name": "Iraq", "year": 2024, "indicator_id": "flare_bcm", "value": 17.9},
                 {"entity_id": "IRQ", "name": "Iraq", "year": 2025, "indicator_id": "flare_bcm", "value": 18.2},
                 {"entity_id": "IRQ", "name": "Iraq", "year": 2025, "indicator_id": "flare_intensity", "value": 9.0},
@@ -57,6 +58,7 @@ def test_flare_board(home):
     cs = flaring.countries(flare_q)
     assert cs["year"] == 2025 and cs["rows"][0]["entity_id"] == "IRQ" and cs["rows"][0]["change"] == round(18.2 / 17.9 - 1, 3)
     assert cs["rows"][0]["intensity"] == 9.0 and cs["rows"][0]["line"] == [[2024, 17.9], [2025, 18.2]]
+    assert cs["world"] == round(18.2 + 0.01, 2)
     fl = flaring.flares(flare_q, None, today=today)
     one = next(f for f in fl if f["id"] == "flare-1")
     assert one["now"] == "quiet" and one["change"] == 0.4 and one["year"] == 2025

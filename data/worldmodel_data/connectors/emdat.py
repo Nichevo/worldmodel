@@ -13,6 +13,8 @@ Total Damage, Adjusted ('000 US$, in today's dollars), Magnitude and Magnitude
 Scale. Headers are matched loosely (case, punctuation and the odd renamed column
 do not matter), and a CSV export works too. Each row becomes a disaster event;
 its size is the deaths, or else the people affected. Epidemics are their own kind.
+Most rows have no name of their own, so contract disasters.py says what to call each one
+("Flood, Invercargill" rather than "Flood (General) (flood)").
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from pathlib import Path
 
 import duckdb
 
+from worldmodel_contract import disasters
 from worldmodel_data.connectors.base import Connector, ConnectorError
 from worldmodel_data.connectors.events_common import EMPTY_OBSERVATIONS, country, make_date, stage_events
 
@@ -73,6 +76,7 @@ def columns(header: list) -> dict[str, int]:
 
 class EMDAT(Connector):
     source_id = "emdat"
+    stage_version = 2  # 2: plain titles with the place, for the entries with no name of their own
     manual = True
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -121,6 +125,20 @@ def _num(v) -> float | None:
         return None
 
 
+def _how_big(size: float | None, scale: str) -> str:
+    """EM-DAT's magnitude in words: it is an area for a flood, a wind speed for a storm."""
+    if size is None:
+        return ""
+    unit = scale.lower()
+    if unit == "km2":
+        return f"{size:,.0f} km² covered"
+    if unit == "kph":
+        return f"winds of {size:,.0f} km/h"
+    if unit in ("°c", "c"):
+        return f"{size:g} °C"
+    return f"magnitude {size:g} {scale}".strip()
+
+
 def read(rows: list[list]) -> tuple[list[tuple], set[str]]:
     # The header is the first row naming a disaster type and a start year.
     start = next((i for i, r in enumerate(rows[:20]) if {"type", "start_year"} <= set(columns(r))), None)
@@ -150,19 +168,20 @@ def read(rows: list[list]) -> tuple[list[tuple], set[str]]:
         if damage_k is None:
             damage_k = _num(get(r, "damage"))
         mag, scale = _num(get(r, "magnitude")), str(get(r, "scale") or "").strip()
-        title = str(get(r, "name") or "").strip() or (f"{sub} ({dtype.lower()})" if sub and sub != dtype else dtype)
+        location = str(get(r, "location") or "").strip()
+        title = disasters.title(str(get(r, "name") or ""), sub, dtype, location)
         dis_no = str(get(r, "id") or "").strip()
         n = seen[(dis_no, entity)] = seen.get((dis_no, entity), 0) + 1
         key = f"{dis_no or begin.isoformat() + ':' + dtype}:{entity}" + (f":{n}" if n > 1 else "")
         size, unit = (deaths, "deaths") if deaths else (affected, "people affected") if affected else (None, None)
         detail = "; ".join(x for x in (
             f"{dtype}{' / ' + sub if sub and sub != dtype else ''}",
-            f"magnitude {mag:g} {scale}".strip() if mag is not None else "",
+            _how_big(mag, scale),
             f"EM-DAT {dis_no}" if dis_no else "",
         ) if x)
         out.append((entity, key, kind, (sub or dtype).lower(), title, begin, end if end and end >= begin else None,
                     prec, size, unit, deaths, affected, damage_k * 1000 if damage_k is not None else None,
-                    str(get(r, "location") or "").strip()[:300] or None, None, detail))
+                    location[:300] or None, None, detail))
     return out, unmatched
 
 

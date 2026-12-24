@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid from "@/components/Grid";
 import { openAsk } from "@/lib/ai";
 import { compact } from "@/lib/format";
 import { type CentreDetail, land, linesOption } from "@/lib/land";
@@ -54,7 +55,7 @@ export default function CityLandCard({ cityId, name }: { cityId: string; name: s
   return (
     <section className="card" id="city-land">
       <div className="card-head"><h3>How {name} spread, and its trees</h3><span><CardAsk onAsk={ask} /> <Link className="small" href="/land?tab=cities">Compare cities</Link></span></div>
-      <div className="grid two">
+      <Grid className="two">
         <div><EChart option={chart} height={240} label="People and built-up area" />
           <p className="caption">The urban centre &quot;{c.name}&quot; (GHSL): {compact(c.people ?? 0)} people in {c.now}
             {c.growth !== null ? `, ${c.growth > 0 ? "+" : ""}${c.growth.toFixed(0)}% since ${c.first}` : ""}; built-up land
@@ -79,7 +80,7 @@ export default function CityLandCard({ cityId, name }: { cityId: string; name: s
             </>
           )}
         </div>
-      </div>
+      </Grid>
       {laser && (c.country === "NZL" || !c.country) && (
         <p className="small" style={{ marginTop: 8 }}>
           <b>Laser surveys of {laser.name}</b>{laser.newest

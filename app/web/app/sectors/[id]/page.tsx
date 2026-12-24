@@ -5,6 +5,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { connectionsHref } from "@/lib/connections";
 import CardAsk from "@/components/CardAsk";
+import DeadEnd from "@/components/DeadEnd";
+import Grid from "@/components/Grid";
 import LandCard from "@/components/LandCard";
 import SectorGrades from "@/components/SectorGrades";
 import SectorRoutes from "@/components/SectorRoutes";
@@ -21,6 +23,7 @@ import { api, type SectorDetail, type SectorMeasure, type SectorStage } from "@/
 import { openAsk } from "@/lib/ai";
 import { amount, concentrationOption, hhiText, money, pricesOption, rankingBars, routesSankey, yearLines } from "@/lib/sectors";
 import { noteSector, pinnedSectors, recentSectors, togglePin, type SectorRef } from "@/lib/sectorNav";
+import { useTabName } from "@/lib/tabname";
 
 // Sectors with a Land card (worldmodel_contract.land LAND_CARDS).
 const LAND_SECTORS = new Set(["dairy", "beef", "sheep", "wheat", "maize", "rice", "soybeans", "forestry", "wine", "fruit"]);
@@ -125,7 +128,7 @@ function StageView({ d, st, country, year }: { d: SectorDetail; st: SectorStage;
         </>
       ) : null}
       {m ? (
-        <div className="grid two">
+        <Grid className="two">
           <div className="card">
             <h3>How concentrated, over the years <Help note="sectors_concentration" /></h3>
             <EChart option={conc} height={260} label={`${st.name} concentration over time`} />
@@ -136,10 +139,10 @@ function StageView({ d, st, country, year }: { d: SectorDetail; st: SectorStage;
             {st.unit_value.length ? <p className="caption">Average export value: {money(st.unit_value[st.unit_value.length - 1][1])} a tonne in {st.unit_value[st.unit_value.length - 1][0]}
               {st.unit_value.length > 5 ? ` (${money(st.unit_value[st.unit_value.length - 6][1])} in ${st.unit_value[st.unit_value.length - 6][0]})` : ""}.</p> : null}
           </div>
-        </div>
+        </Grid>
       ) : null}
       {st.routes.length ? (
-        <div className="grid two">
+        <Grid className="two">
           <div className="card">
             <h3>Who sells to whom, {st.exports?.year}</h3>
             <EChart option={sankey} height={420} label={`${st.name} trade routes`} />
@@ -154,9 +157,9 @@ function StageView({ d, st, country, year }: { d: SectorDetail; st: SectorStage;
               </table>
             </div>
           </div>
-        </div>
+        </Grid>
       ) : null}
-      <div className="grid two">
+      <Grid className="two">
         <div className="card">
           <h3>{c.name} in {st.name.toLowerCase()}</h3>
           <ul className="small rel-facts">
@@ -190,7 +193,7 @@ function StageView({ d, st, country, year }: { d: SectorDetail; st: SectorStage;
             <p className="caption">Rough, rounded figures, checked by hand. Sources: {d.sources}</p>
           </div>
         ) : null}
-      </div>
+      </Grid>
     </>
   );
 }
@@ -199,7 +202,7 @@ function Electric({ e }: { e: NonNullable<SectorDetail["electric"]> }) {
   const opt = useCallback(() => yearLines(Object.entries(e.sales_share).map(([k, pts]) => ({ name: e.names[k] ?? k, points: pts })), "%"), [e]);
   if (!Object.keys(e.sales_share).length) return null;
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card">
         <h3>The shift to electric: share of new cars sold <Help note="sectors_ev" /></h3>
         <EChart option={opt} height={280} label="Electric share of new car sales" />
@@ -212,14 +215,14 @@ function Electric({ e }: { e: NonNullable<SectorDetail["electric"]> }) {
             <tbody>{e.ranking.map((r) => <tr key={r.entity_id}><td>{r.name}</td><td className="num">{r.value.toFixed(1)}%</td><td className="num">{r.year}</td></tr>)}</tbody></table>
         </div>
       </div>
-    </div>
+    </Grid>
   );
 }
 
 function Battery({ b }: { b: NonNullable<SectorDetail["battery"]> }) {
   const mats = Object.keys(b.chemistries[0] ?? {}).filter((k) => k !== "chemistry");
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card">
         <h3>What goes into a battery pack <Help note="sectors_battery" /></h3>
         <table className="small">
@@ -243,7 +246,7 @@ function Battery({ b }: { b: NonNullable<SectorDetail["battery"]> }) {
         </table>
         {!b.materials.some((m) => m.steps.length) ? <p className="muted small">No production figures yet; they come from USGS and World Mining Data during a refresh.</p> : null}
       </div>
-    </div>
+    </Grid>
   );
 }
 
@@ -256,6 +259,7 @@ function SectorPage() {
   const [stage, setStage] = useState(params.get("stage") ?? "");
   const [d, setD] = useState<SectorDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useTabName(d?.name);
   useEffect(() => {
     let live = true;
     api.sector(id, { year, country }).then((r) => { if (live) { setD(r); setError(null); } }).catch((e) => live && setError(String(e.message || e)));
@@ -278,10 +282,10 @@ function SectorPage() {
     for (const [k, v] of Object.entries(patch)) if (v) u.set(k, v); else u.delete(k);
     router.replace(`/sectors/${id}?${u}`, { scroll: false });
   };
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="sector" id={id} error={error} list={{ href: "/sectors?tab=sectors", label: "Every sector" }} />;
   if (!d || !st) return <p className="muted">Loading…</p>;
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="sx-crumb small">
         <Link href="/sectors">Sectors</Link> › <Link href={`/sectors?tab=sectors&group=${d.group}`}>{d.group_name}</Link> › <b>{d.name}</b> › <span className="muted">{st.name}</span>
         <span className="sx-crumb-tools">
@@ -376,7 +380,7 @@ function SectorPage() {
           <p className="caption">Checked by hand once a year; a starting list, not a full one.</p>
         </div>
       ) : null}
-    </div>
+    </Grid>
   );
 }
 

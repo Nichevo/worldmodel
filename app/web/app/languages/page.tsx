@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import { api, type EntityLanguages, type Languages } from "@/lib/api";
 import CardAsk from "@/components/CardAsk";
@@ -91,7 +92,7 @@ function LanguagesPage() {
   const homeNote = mine?.languages.length ? `${home === "NZL" ? "In New Zealand" : `In ${nameOf(home)}`}: ${[...mine.languages].sort((a, b) => (b.share ?? 0) - (a.share ?? 0)).slice(0, 4).map((l) =>
     `${l.name}${l.share != null ? ` ${l.share < 10 ? l.share.toFixed(1) : Math.round(l.share)}%` : ""}${l.official ? ` (${l.official})` : ""}`).join(", ")}.` : "";
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Languages</h1>
         <span className="muted small">Who speaks what, in each country and in the world</span>
@@ -143,7 +144,7 @@ function LanguagesPage() {
           </table>
         </div>
       )}
-    </div>
+    </Grid>
   );
 }
 

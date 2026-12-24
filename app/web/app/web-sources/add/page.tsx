@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/lib/ai";
 import { api, type FoundTables, type PageTable, type TablePreview, type TableSpec } from "@/lib/api";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import { JobPanel, useJob } from "@/components/Upkeep";
 
 // Add a page: paste a page's address, pick one of its tables and which columns hold the
@@ -128,7 +129,7 @@ export default function AddPagePage() {
   const shown = useMemo(() => (preview?.rows ?? []).slice(0, 60), [preview]);
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <p className="small" style={{ margin: 0 }}><Link href="/web-sources">Web sources</Link> /</p>
         <h1 style={{ marginTop: 4 }}>Add a page</h1>
@@ -287,6 +288,6 @@ export default function AddPagePage() {
           </div>
         </div>
       )}
-    </div>
+    </Grid>
   );
 }

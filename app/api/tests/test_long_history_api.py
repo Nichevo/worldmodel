@@ -116,6 +116,26 @@ def test_series_factors_and_cycle(client):
     assert len(c["stages"]) == 6 and [x["entity"] for x in c["countries"]] == ["USA", "NZL"]
 
 
+def test_factor_lines_end_at_the_last_complete_year():
+    """Only military spending and the hand-dated factors have figures for the newest years: an index of those three alone put
+    America at 61% and China at 6%."""
+    from worldmodel_contract import catalogue
+    countries = catalogue.history()["factor_countries"]
+    last = {"schooling_years": 2020, "population": 2024, "gdp_per_capita": 2022, "exports_share_gdp": 2014, "military_spending": 2025}
+
+    def q(sql, params=None):
+        return [{"entity_id": c, "series_id": s, "year": y, "value": float(10 + n)}
+                for n, c in enumerate(countries) for s, to in last.items()
+                for y in range(1900, (to if (c, s) != ("IND", "military_spending") else 2020) + 1)]
+    f = longhistory.factors(q, 1900, 10)
+    assert f["years"][-1] == 2025 and f["index_to"] == 2020 and "stops at 2020" in f["note"]
+    assert {l["points"][-1][0] for l in f["index"]} == {2020}
+    ends = {x["id"]: {l["points"][-1][0] for l in x["lines"]} for x in f["factors"]}
+    assert ends["trade"] == {2010} and ends["output"] == {2020}
+    assert ends["military"] == {2020}  # 2025 lacks India, so the others' shares would jump
+    assert longhistory._complete_to({}) is None and longhistory._complete_to({1900: 9, 2000: 4, 2010: 4, 2020: 3}) == 2010
+
+
 def test_point_in_shape_and_year_labels():
     sq = {"type": "Polygon", "coordinates": [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]], [[4, 4], [4, 6], [6, 6], [6, 4], [4, 4]]]}
     assert longhistory._inside(sq, 2, 2) and not longhistory._inside(sq, 5, 5) and not longhistory._inside(sq, 12, 2)

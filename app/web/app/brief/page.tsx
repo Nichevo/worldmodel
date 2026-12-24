@@ -7,10 +7,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import ChartCard from "@/components/ChartCard";
+import Grid from "@/components/Grid";
 import HeadlineTile from "@/components/HeadlineTile";
 import { api, askStream, type EntityDetail, type Indicator, type ProfileRow } from "@/lib/api";
 import { formatValue, localDay } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
+import { useTabName } from "@/lib/tabname";
 
 const CHARTS = ["gdp_growth", "inflation", "unemployment", "govt_debt_gdp", "life_expectancy", "pop_total"];
 
@@ -31,6 +33,7 @@ function Brief() {
   const charts = CHARTS.map((c) => byId.get(c)).filter((i): i is Indicator => !!i && !!i.available);
   const sources = useMemo(() => [...new Set(profile.map((p) => p.source_id).filter(Boolean))], [profile]);
   const name = entity?.short_name ?? id;
+  useTabName(`${name}: brief`);
 
   const summarise = () => {
     setAi({ text: "", busy: true });
@@ -47,7 +50,7 @@ function Brief() {
   };
 
   return (
-    <div className="grid brief-page">
+    <Grid className="brief-page">
       <div className="title-row no-print">
         <Link href={`/entity/${id}`}>← Back to {name}</Link>
         <span className="spacer" />
@@ -76,7 +79,7 @@ function Brief() {
         Sources: {sources.length ? sources.join(", ") : "see each chart"}. Figures as stored on {localDay()}; projections dashed.
         Made with the world model app.
       </p>
-    </div>
+    </Grid>
   );
 }
 

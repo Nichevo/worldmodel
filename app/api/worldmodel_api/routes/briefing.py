@@ -279,7 +279,8 @@ def _city_index(entities: list[str]) -> dict[str, list[tuple[str, float, float]]
 
 
 def _starting(lo: str, hi: str, entity: str | None = None, quiet: bool = False) -> list[dict]:
-    """Events that start between two days (not the long worked-out episodes, unless quiet)."""
+    """Events that start between two days (not the long worked-out episodes, unless quiet). For the whole
+    world, internet outages only from briefing.OUTAGE_HOURS; for one country, every one."""
     where = ["e.start_date BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)"]
     params: list = [lo, hi]
     if not quiet:
@@ -288,6 +289,9 @@ def _starting(lo: str, hi: str, entity: str | None = None, quiet: bool = False) 
     if entity:
         where.append("e.entity_id = ?")
         params.append(entity)
+    else:
+        where.append("(e.kind <> 'outage' OR e.size_unit IS DISTINCT FROM 'hours' OR e.size >= ?)")
+        params.append(briefing.OUTAGE_HOURS)
     found = rows(f"""SELECT {', '.join('e.' + c for c in EVENT_COLUMNS)}, n.short_name AS entity_name FROM events e
         LEFT JOIN entities n USING (entity_id) WHERE {' AND '.join(where)} ORDER BY e.start_date DESC LIMIT 3000""", params)
     for r in found:

@@ -6,6 +6,7 @@ import { Fragment, Suspense, useCallback, useEffect, useMemo, useState } from "r
 import ChartCard from "@/components/ChartCard";
 import DriversCard from "@/components/DriversCard";
 import EChart from "@/components/EChart";
+import Grid, { Guarded } from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import PredictDialog from "@/components/PredictDialog";
 import { api, type Entity, type Forecast, type ForecastErrors, type Forecaster, type Indicator, type TrackRecord, type WhatIf,
@@ -17,6 +18,7 @@ import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
 import AskButton from "@/components/AskButton";
 import { alikeApi, type Synthetic } from "@/lib/alike";
+import { useTab } from "@/lib/tab";
 import ForecastHub from "@/components/ForecastHub";
 import ResearchNote from "@/components/ResearchNote";
 
@@ -62,7 +64,7 @@ function num(v: string | null, d: number): number {
 
 function Forecasts() {
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((["track", "stat", "synth"] as const).find((t) => t === params.get("tab")) ?? "whatif");
+  const [tab, setTab] = useTab<Tab>(["whatif", "track", "stat", "synth"], "whatif");
   // Scores moved to Predictions > Track record (December 2026); old links and bookmarks go there.
   useEffect(() => {
     if (params.get("tab") === "scores") window.location.replace(`/predictions?tab=record&e=${encodeURIComponent(params.get("e") ?? "NZL")}`);
@@ -122,7 +124,7 @@ function Forecasts() {
   }, [query, name, entity, tab]);
 
   return (
-    <div className="grid forecasts">
+    <Grid className="forecasts">
       <ForecastHub />
       <div>
         <h1>Forecasts</h1>
@@ -171,7 +173,7 @@ function Forecasts() {
         : tab === "stat" ? <StatView entity={entity} name={name} indicator={indicator} setIndicator={setIndicator} others={others} />
         : tab === "synth" ? <SynthView entity={entity} indicator={indicator} setIndicator={setIndicator} year={eventYear} setYear={setEventYear} />
         : <TrackView entity={entity} indicator={indicator} setIndicator={setIndicator} source={forecaster} setSource={setForecaster} others={others} />}
-    </div>
+    </Grid>
   );
 }
 
@@ -260,7 +262,7 @@ function WhatIfView({ entity, levers, setLevers, others }: { entity: string; lev
               so {held.length === 1 ? "it is" : "they are"} held at that level (shaded on the small charts). Run <code>.\refresh.bat</code> to load the full UN projection.
             </p>
           )}
-          <div className="grid two">
+          <Grid className="two">
             <section className="card">
               <h3>Population of {data.name}</h3>
               <div style={{ height: 300 }}><EChart option={total} height={300} label={`Population of ${data.name}, UN projection${changed ? " and your scenario" : ""}`} /></div>
@@ -279,13 +281,13 @@ function WhatIfView({ entity, levers, setLevers, others }: { entity: string; lev
               </div>
               {pyr && <div style={{ height: 300 }}><EChart option={pyramid} height={300} update="merge" label={`Population by age and sex in ${shownYear}`} /></div>}
             </section>
-          </div>
+          </Grid>
           {others.length > 0 && <WhatIfCompare main={data} levers={levers} others={others} changed={changed} />}
-          <div className="grid three">
+          <Grid className="three">
             <InputChart title="Fertility (children per woman)" years={data.years} s={data.inputs.tfr} unit="" decimals={2} held={heldFrom(["tfr"])} />
             <InputChart title="Life expectancy at birth (years)" years={data.years} s={data.inputs.e0} unit="" decimals={1} held={heldFrom(["e0_male", "e0_female"])} />
             <InputChart title="Net migration (people a year)" years={data.years} s={data.inputs.net_migration} unit="persons" decimals={0} held={heldFrom(["net_migration"])} />
-          </div>
+          </Grid>
           <section className="card">
             <h3>Key numbers</h3>
             <SummaryTable data={data} changed={changed} />
@@ -431,7 +433,7 @@ function StatView({ entity, name, indicator, setIndicator, others }: { entity: s
     return { top, rest };
   }, [inds]);
   return (
-    <>
+    <Guarded>
       <div className="controls">
         <IndicatorSelect indicators={[...picks.top, ...picks.rest]} value={indicator} onChange={setIndicator} />
         <Link className="small" href="/settings">Forecast settings</Link>
@@ -464,7 +466,7 @@ function StatView({ entity, name, indicator, setIndicator, others }: { entity: s
           </p>
         </section>
       )}
-    </>
+    </Guarded>
   );
 }
 
@@ -525,7 +527,7 @@ function TrackView({ entity, indicator, setIndicator, source, setSource, others 
       {best && best.length > 0 && <BestTable rows={best} label={label} />}
       {others.length > 0 && <TrackCompare entity={entity} others={others} indicator={indicator} label={label} src={src} who={who} all={all} />}
       {one && (
-        <div className="grid two">
+        <Grid className="two">
           <section className="card">
             <h3>{one.name}: {label}, {who} forecasts and what happened</h3>
             <EChart option={option} height={300} label={`${label} in ${one.name}: past ${who} forecasts and outcomes`} />
@@ -548,7 +550,7 @@ function TrackView({ entity, indicator, setIndicator, source, setSource, others 
               average; typical miss is the mean absolute error.
             </p>
           </section>
-        </div>
+        </Grid>
       )}
       {all?.countries && all.countries.length > 0 && (
         <section className="card">
@@ -760,7 +762,7 @@ function SynthView({ entity, indicator, setIndicator, year, setYear }: {
       {error && <p className="error">{error}</p>}
       {d && (
         <>
-          <div className="grid two">
+          <Grid className="two">
             <section className="card">
               <div className="card-head">
                 <h3>{d.name} and synthetic {d.name}: {ind?.name ?? indicator}</h3>
@@ -784,7 +786,7 @@ function SynthView({ entity, indicator, setIndicator, year, setYear }: {
                 than before: {d.name} is {d.rank} of {d.placebos.length + 1}{d.p_value !== null ? ` (p = ${d.p_value})` : ""}.
               </p>
             </section>
-          </div>
+          </Grid>
           <section className="card">
             <h3>The mix</h3>
             <table className="small summary-table">

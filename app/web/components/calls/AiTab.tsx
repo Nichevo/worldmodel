@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { answerWords, JobSteps, Tries, useJob } from "@/components/calls/AiForecast";
 import ScoreHelp from "@/components/calls/ScoreHelp";
+import Grid from "@/components/Grid";
 import { api, type AIStatus } from "@/lib/api";
 import { aiForecast, type AiItem, type Pastcast } from "@/lib/calls";
 
@@ -42,7 +43,7 @@ export default function AiTab() {
   const scored = (items ?? []).filter((i) => resultOf(i));
   const right = scored.filter((i) => resultOf(i) === "right").length;
   return (
-    <div className="grid">
+    <Grid>
       <div className="card">
         <h3>How the AI forecaster works</h3>
         <p className="small">A model on this computer (through Ollama) answers the app&apos;s questions in its own way, copying what worked
@@ -120,6 +121,6 @@ export default function AiTab() {
         ))}
       </div>
       <ScoreHelp only={["Brier score (chances)", "Calibration", "Grades", "Team call"]} />
-    </div>
+    </Grid>
   );
 }

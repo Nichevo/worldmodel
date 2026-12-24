@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import BriefCard, { CardGroup } from "@/components/BriefCard";
 import Flag from "@/components/Flag";
+import { Guarded } from "@/components/Grid";
 import { LastNightNote } from "@/components/LastNight";
 import WeekDigest from "@/components/WeekDigest";
 import WorthALook from "@/components/WorthALook";
@@ -116,7 +117,7 @@ export default function BriefingPage() {
         <Link href="/settings#briefing" className="small muted" title="What the app opens on, how far back, watch words">Settings</Link>
       </div>
       <LastNightNote />
-      {weekView ? <WeekDigest /> : <>
+      {weekView ? <WeekDigest /> : <Guarded>
       <SinceLastLooked ready={visit != null} days={visitOn ? undefined : (days ?? b.days)} />
       <BigEventsCard />
       <NewsdeskCard />
@@ -126,8 +127,7 @@ export default function BriefingPage() {
       <TroubleMoves />
       {nothing && <p className="muted">Nothing new yet. Run <code>.\refresh.bat</code>, or open Discover &gt; News to fetch the news.</p>}
       <div className="brief-lanes">
-        <section className="brief-lane" aria-label="Happening">
-          <h2>Happening</h2>
+        <LaneBox title="Happening">
           <CardGroup title={b.crisiswatch_month ? `CrisisWatch, ${monthName(b.crisiswatch_month)}` : "CrisisWatch"} cards={cw} names={b.names}
             note={<p className="caption">Situations that got worse, better or have a conflict risk alert this month. <Link href="/crisiswatch">The month on a map</Link></p>} />
           <CardGroup title="Reported in the news" cards={watch} names={b.names}
@@ -140,12 +140,11 @@ export default function BriefingPage() {
             note={<p className="caption">Questions on your key countries or that you follow, moving at least {s.crowd_move_points} points. <Link href="/crowd?tab=moves">All moves</Link></p>} />
           {!b.lanes.happening.length && <p className="muted small">Nothing in the last {b.days} days.</p>}
           {s.attention_on !== false && <BriefMostRead />}
-        </section>
+        </LaneBox>
         <Lane title="Found" cards={b.lanes.found} names={b.names} empty="No finds yet: Discover looks after each refresh." more={<Link href="/discover" className="small">All finds in Discover</Link>} />
         <Lane title="Due" cards={b.lanes.due} names={b.names} empty="Nothing dated in the next 60 days." compact
           more={<Link href="/predictions" className="small">Your predictions</Link>} />
-        <section className="brief-lane" aria-label="Yours">
-          <h2>Yours</h2>
+        <LaneBox title="Yours">
           <BriefComingUp />
           <OnThisDay />
           <p className="small"><Link href="/records">Records board</Link> · <Link href="/boards">Your boards</Link> · <Link href="/notes">Your notes</Link></p>
@@ -163,9 +162,9 @@ export default function BriefingPage() {
           {b.lanes.yours.length > 0 && <h3 className="brief-group-head">Kept lately</h3>}
           {b.lanes.yours.map((c) => <BriefCard key={c.key} card={c} names={b.names} compact />)}
           <Link href="/highlights" className="small">All highlights</Link>
-        </section>
+        </LaneBox>
       </div>
-      </>}
+      </Guarded>}
       {s.start_page !== "map" && (
         <p className="caption">The app opens here {s.start_page === "briefing" ? "every time" : "after each refresh"}; Settings &gt; Briefing changes that.</p>
       )}
@@ -173,13 +172,15 @@ export default function BriefingPage() {
   );
 }
 
+const LaneBox = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section className="brief-lane" aria-label={title}><h2>{title}</h2><Guarded>{children}</Guarded></section>);
+
 function Lane({ title, cards, names, empty, more, compact = false }: { title: string; cards: Card[]; names: Record<string, string>; empty: string; more?: React.ReactNode; compact?: boolean }) {
   return (
-    <section className="brief-lane" aria-label={title}>
-      <h2>{title}</h2>
+    <LaneBox title={title}>
       {cards.length === 0 && <p className="muted small">{empty}</p>}
       {cards.map((c) => <BriefCard key={c.key} card={c} names={names} compact={compact} />)}
       {more}
-    </section>
+    </LaneBox>
   );
 }

@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
@@ -94,7 +95,7 @@ export default function LandWatchTab({ start }: { start?: { lon: number; lat: nu
   }, [linz]);
   const rate = (k: string) => rates.filter((r) => r.kind === k);
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="chips-row small">
           <span className="muted">Look at</span>
@@ -192,6 +193,6 @@ export default function LandWatchTab({ start }: { start?: { lon: number; lat: nu
                 <td className="num">{r.no}</td><td className="num">{r.right_pct == null ? "–" : `${r.right_pct}%`}</td></tr>))}</tbody></table>
         </>}
       </div>
-    </>
+    </Guarded>
   );
 }

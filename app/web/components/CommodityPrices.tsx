@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid, { Guarded } from "@/components/Grid";
 import ShockExplorer from "@/components/ShockExplorer";
 import Help from "@/components/Help";
 import { api, type PriceMatters, type PriceSeries, type PriceTrade, type PricesTable } from "@/lib/api";
@@ -105,7 +106,7 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
   );
   const pct = (v: number | null | undefined) => { const c = change(v); return <td className={`c ${c.cls}`}>{c.text}</td>; };
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="sx-chips" role="group" aria-label="Prices on the chart">
           <span className="muted small">Showing</span>
@@ -154,7 +155,7 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
         <div className="card">
           <div className="card-head"><h3>Who gains and who pays when {priceName(byId.get(first)?.name ?? first).toLowerCase()} moves <span className="muted small">· {trade.stage_name}, {trade.sellers_year ?? trade.buyers_year}</span></h3>
             <Link className="small" href={`/sectors/${trade.sector}`}>Open the sector</Link></div>
-          <div className="grid two">
+          <Grid className="two">
             {(["sellers", "buyers"] as const).map((side) => (
               <div key={side}>
                 <h4 style={{ margin: "0 0 4px" }}>{side === "sellers" ? "Biggest sellers" : "Biggest buyers"}</h4>
@@ -167,7 +168,7 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
                 </table>}
               </div>
             ))}
-          </div>
+          </Grid>
           <p className="caption">CEPII BACI goods trade. A price rise helps the sellers with a big share of their own exports most, and hurts buyers in the same way.</p>
         </div>
       ) : null}
@@ -221,7 +222,7 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
         </div>
         <p className="caption">Tick a row to add it to the chart. ×2 under After inflation means twice as dear as in 1980 in real terms.</p>
       </div>
-    </>
+    </Guarded>
   );
 }
 

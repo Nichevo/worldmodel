@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import IndicatorSet from "@/components/IndicatorSet";
 import NatureEvents from "@/components/NatureEvents";
 import PollutionCard from "@/components/PollutionCard";
@@ -12,6 +13,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import { RankedCard, useKeys } from "@/components/PageLook";
 import { api, type NatureEvent, type PollutionPage } from "@/lib/api";
 import { logHistory } from "@/lib/history";
+import { useTab } from "@/lib/tab";
 
 // Pollution: the air, water and the ocean, and pollution that crosses borders (smoke,
 // dust, spills down shared rivers, emissions carried in trade), with one country's figures.
@@ -49,7 +51,7 @@ function SmokeMap() {
 function PollutionView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "air");
+  const [tab, setTab] = useTab(TABS.map(([t]) => t), "air");
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [p, setP] = useState<PollutionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +66,7 @@ function PollutionView() {
   const events: NatureEvent[] = tab === "borders" ? p.events.filter((e) => e.entities.length > 1)
     : p.events.filter((e) => (SUBKINDS[tab] ?? []).includes(e.subkind ?? ""));
   return (
-    <div className="grid sector-page">
+    <Grid className="sector-page">
       <div className="title-row"><h1>Pollution</h1>
         <AskButton title={`Pollution: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: tab === "country" ? `Pollution in ${country}` : INTRO[tab] },
@@ -79,7 +81,7 @@ function PollutionView() {
       ) : (
         <>
           <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
-          {RANKED[tab]?.length ? <div className="grid two">{RANKED[tab]!.filter((i) => p.tabs[tab].includes(i)).map((i) => <RankedCard key={i} indicator={i} keys={keys} />)}</div> : null}
+          {RANKED[tab]?.length ? <Grid className="two">{RANKED[tab]!.filter((i) => p.tabs[tab].includes(i)).map((i) => <RankedCard key={i} indicator={i} keys={keys} />)}</Grid> : null}
           {tab === "air" || tab === "borders" ? <SmokeMap /> : null}
           <IndicatorSet ids={p.tabs[tab]} empty={<p>Nothing stored for this tab yet. Its figures come with <code>.\refresh.bat</code> (World Bank, Our World in Data and the UN SDG database;
             switch in <Link href="/settings#nature">Settings: Nature and pollution</Link>).</p>} />
@@ -87,7 +89,7 @@ function PollutionView() {
             <p className="caption">Hand-checked list with a link for each; they also show as events on charts and the Events page (kind: pollution).</p></div>
         </>
       )}
-    </div>
+    </Grid>
   );
 }
 

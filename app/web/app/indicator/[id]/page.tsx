@@ -1,5 +1,6 @@
 "use client";
 
+import DeadEnd from "@/components/DeadEnd";
 import EstTag from "@/components/EstTag";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -9,6 +10,7 @@ import { connectionsHref } from "@/lib/connections";
 import AskButton from "@/components/AskButton";
 import ChartCard from "@/components/ChartCard";
 import CountryBands from "@/components/CountryBands";
+import Grid from "@/components/Grid";
 import ShareCircle, { addsUp } from "@/components/ShareCircle";
 import IndicatorMap from "@/components/IndicatorMap";
 import { QualityCard } from "@/components/Quality";
@@ -16,6 +18,7 @@ import ReligionLinesCard from "@/components/religion/ReligionLinesCard";
 import { api, type Indicator, type IndicatorQuality, type Ranking, type Topic } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { useTabName } from "@/lib/tabname";
 import { KEY_COUNTRIES, WORLD } from "@/lib/topics";
 import ResearchNote from "@/components/ResearchNote";
 
@@ -27,6 +30,7 @@ export default function IndicatorPage() {
   const [ranking, setRanking] = useState<Ranking | null>(null);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useTabName(ind?.name);
   const [show, setShow] = useState<"top" | "bottom" | "all">("top");
   const [q, setQ] = useState("");
   const [year, setYear] = useState<number | null>(null);
@@ -38,7 +42,7 @@ export default function IndicatorPage() {
     setInd(null); setError(null); setYear(null);
     api.indicators().then((list) => {
       const found = list.find((i) => i.indicator_id === id);
-      if (!found) { setError(`No indicator called ${id}.`); return; }
+      if (!found) { setError("404"); return; }
       setInd(found);
       logHistory({ kind: "page", title: found.name, url: `/indicator/${id}`, indicator: id, detail: "indicator" });
     }).catch((e) => setError(String(e.message || e)));
@@ -58,13 +62,13 @@ export default function IndicatorPage() {
   }, [ranking, show, q]);
   const keyRanks = (ranking?.rows ?? []).filter((r) => KEY_COUNTRIES.some((k) => k.id === r.entity_id));
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <DeadEnd what="figure" id={id} error={error} list={{ href: "/indicators", label: "All figures" }} />;
   if (!ind) return <p className="muted">Loading…</p>;
   const showPic = pic === "shares" && !addsUp(ind) ? "bands" : pic;
   const fmt = (v: number | null) => (v === null ? "–" : formatValue(v, ind.unit, ind.decimals));
   const years = ind.first_year && ind.last_estimate_year ? Array.from({ length: ind.last_estimate_year - ind.first_year + 1 }, (_, i) => ind.last_estimate_year! - i) : [];
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <p className="small muted" style={{ margin: 0 }}>
           <Link href="/indicators">Indicators</Link> · {ind.domain} · <Link href={connectionsHref(`indicator:${ind.indicator_id}`)}>Connections</Link>
@@ -90,7 +94,7 @@ export default function IndicatorPage() {
           <div><b>In menus</b>{ind.enabled ? "Switched on" : <>Switched off (<Link href={`/indicators?ind=${ind.indicator_id}`}>change</Link>)</>}</div>
         </div>
       </div>
-      <div className="grid two">
+      <Grid className="two">
         <section className="card">
           <div className="card-head">
             <h3>Map{ranking?.year ? `, ${ranking.year}` : ""}</h3>
@@ -104,7 +108,7 @@ export default function IndicatorPage() {
           <p className="caption">Click a country for its page.{ranking?.world ? ` World: ${fmt(ranking.world.value)}.` : ""}</p>
         </section>
         <ChartCard indicator={ind} entities={[WORLD, ...KEY_COUNTRIES]} height={360} />
-      </div>
+      </Grid>
       {ind.first_year !== null && ind.last_year !== null && ind.last_year > ind.first_year && (
         <Suspense fallback={null}><ChangeCard ind={ind} /></Suspense>
       )}
@@ -130,7 +134,7 @@ export default function IndicatorPage() {
           ? <CountryBands indicator={ind} ranking={ranking} onPick={(eid) => router.push(`/entity/${eid}`)} />
           : <ShareCircle indicator={ind} ranking={ranking} onPick={(eid) => router.push(`/entity/${eid}`)} />}
       </section>
-      <div className="grid two">
+      <Grid className="two">
         <section className="card">
           <div className="card-head">
             <h3>Every country{ranking?.year ? `, ${ranking.year}` : ""}</h3>
@@ -179,8 +183,8 @@ export default function IndicatorPage() {
         </section>
         {quality && <QualityCard key={id} id={id} q={quality} />}
         <ReligionLinesCard key={`rel-${id}`} indicator={id} />
-      </div>
-    </div>
+      </Grid>
+    </Grid>
   );
 }
 

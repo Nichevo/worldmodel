@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import Grid from "@/components/Grid";
 import { KeyInput } from "@/components/Upkeep";
 import { toast } from "@/lib/ai";
 import { api, type Entity, type FindQuota, type FindResult, type FindStatus, type FoundDataset } from "@/lib/api";
@@ -90,7 +91,7 @@ function FindPage() {
   }
   const facetName = (key: string) => res?.facets.find((f) => f.key === key)?.name ?? key;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>Find data</h1>
         {res && res.items.length > 0 && (
@@ -153,10 +154,10 @@ function FindPage() {
             {res.total ? `${res.total.toLocaleString()}${res.total_more ? "+" : ""} datasets` : "No datasets found. Try fewer or other words, or take a filter off."}
             {res.total > res.limit ? `; showing ${res.offset + 1}–${res.offset + res.items.length}` : ""}
           </p>
-          <div className="grid" style={{ gap: 10 }}>
+          <Grid style={{ gap: 10 }}>
             {res.items.map((d) => <Result key={d.id} d={d} wished={wished.has(d.id)} wish={() => wish(d)} maxMb={status?.max_download_mb ?? 500}
               onSaved={loadStatus} />)}
-          </div>
+          </Grid>
           {res.total > res.limit && (
             <div className="chips-row">
               <button disabled={res.offset === 0} onClick={() => go({ offset: Math.max(0, res.offset - res.limit) })}>Previous</button>
@@ -187,7 +188,7 @@ function FindPage() {
           </ul>
         </div>
       )}
-    </div>
+    </Grid>
   );
 }
 

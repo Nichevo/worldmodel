@@ -1,7 +1,7 @@
 # Transport, tourism and networks: hand-checked lists for the Transport page, the map's
 # Transport and trade layers and the country cards. Dates are to the month where the month
 # is well known, otherwise the year. Each event has a link to read more.
-checked_until: 2026
+checked_until: "2026-12"
 
 # Countries on the shores of each shipping chokepoint IMF PortWatch follows. Names are
 # matched without words like Strait, Canal or Channel, so "Strait of Hormuz" and
@@ -129,6 +129,31 @@ events:
      detail: "The Port of Baltimore was closed to most ships for about ten weeks.", url: "https://en.wikipedia.org/wiki/Francis_Scott_Key_Bridge_collapse"}
   - {subkind: port, title: Container ship queues at Los Angeles and Long Beach peak, start: 2021-09, end: 2022-02, countries: [USA],
      detail: "More than 100 ships waited off southern California during the pandemic shipping jam.", url: "https://en.wikipedia.org/wiki/2021%E2%80%932023_global_supply_chain_crisis"}
+  # --- 2025 and 2026 (new events go at the end: an event's id is its place in this list)
+  - {subkind: cable, title: Data cable between Latvia and Sweden damaged, start: 2025-01-26, countries: [LVA, SWE],
+     detail: "The bulk carrier Vezhen dragged its anchor over it on the way from Russia; a Swedish prosecutor ruled it an accident.", url: "https://gcaptain.com/timeline-of-suspected-underwater-sabotage-in-baltic-sea/"}
+  - {subkind: cable, title: PEACE cable cut in the Red Sea, start: 2025-03-04, end: 2025-03-26, countries: [EGY, SOM],
+     detail: "Cut about 1,450 km south of Zafarana in Egypt; slower internet in Somalia and other parts of East Africa for three weeks.", url: "https://en.wikipedia.org/wiki/PEACE_Cable"}
+  - {subkind: pipeline, title: Drone strikes stop the Druzhba oil pipeline three times in two weeks, start: 2025-08-13, end: 2025-08-28, countries: [RUS, HUN, SVK],
+     detail: "Ukraine hit pumping stations in Russia, among them Unecha; oil to Hungary and Slovakia came back on 28 August.", url: "https://www.themoscowtimes.com/2025/08/28/russian-oil-supplies-to-hungary-and-slovakia-resume-after-ukrainian-strikes-a90368"}
+  - {subkind: cable, title: Red Sea cables cut again, start: 2025-09-05, countries: [SAU, YEM, ARE, IND, PAK],
+     detail: "SEA-ME-WE 4, IMEWE and at least one other; internet slowed from the Gulf to India. A ship's anchor is the likely cause.", url: "https://www.kentik.com/blog/subsea-cables-parted-in-red-sea-again"}
+  - {subkind: cable, title: Cable between Helsinki and Tallinn damaged, start: 2025-12-31, countries: [FIN, EST],
+     detail: "Finnish police seized the cargo ship Fitburg, sailing from Russia with its anchor dragging.", url: "https://www.rnz.co.nz/news/world/583029/finland-seizes-ship-sailing-from-russia-after-suspected-cable-sabotage-in-baltic-sea"}
+  - {subkind: pipeline, title: Druzhba oil pipeline shut after a strike near Brody, start: 2026-01-27, end: 2026-04-23, countries: [UKR, HUN, SVK],
+     detail: "No Russian oil reached Hungary and Slovakia for three months. Ukraine blamed a Russian drone; Slovakia said the pipe was not damaged.", url: "https://en.wikipedia.org/wiki/2026_Druzhba_pipeline_dispute"}
+  - {subkind: shipping, title: Iran closes the Strait of Hormuz, start: 2026-02-28, countries: [IRN, OMN, ARE, QAT, KWT, IRQ, BHR, SAU],
+     detail: "Shut to foreign ships after US and Israeli strikes on Iran, then open only to ships Iran approved. A deal in June to reopen it broke down in July.", url: "https://en.wikipedia.org/wiki/2026_Strait_of_Hormuz_campaign"}
+  - {subkind: gas, title: Israel strikes Iran's South Pars gas field and the Asaluyeh plants, start: 2026-03-18, countries: [IRN, IRQ, QAT],
+     detail: "About 12% of Iran's gas output was hit and gas to Iraq stopped; Iran struck back at plants in Qatar, the Emirates and Saudi Arabia.", url: "https://en.wikipedia.org/wiki/2026_South_Pars_field_attack"}
+  - {subkind: pipeline, title: Drones shut Saudi Arabia's East-West oil pipeline, start: 2026-09-10, end: 2026-09-22, countries: [SAU],
+     detail: "It carries Gulf oil to the Red Sea, round the Strait of Hormuz. Pumping restarted after about 11 days at some 40% of the flow before.", url: "https://en.wikipedia.org/wiki/2026_East%E2%80%93West_Crude_Oil_Pipeline_attack"}
+  - {subkind: cable, title: Cable between the Philippines and Singapore cut, start: 2026-10-02, countries: [PHL, SGP],
+     detail: "Slower internet across the Philippines; repairs were expected to take several weeks.", url: "https://newsbytes.ph/2026/10/03/ph-sg-subsea-cable-cut-disrupts-internet-as-telcos-reroute-traffic/"}
+  - {subkind: pipeline, title: Two pipelines damaged in Syria, start: 2026-10-15, countries: [SYR],
+     detail: "Sabotage on the Jbessa gas pipeline, and a fuel theft on the pipeline from Baniyas to Homs.", url: "https://www.aljazeera.com/economy/2026/10/15/two-syrian-pipelines-damaged-amid-spate-of-attacks-on-energy-infrastructure"}
+  - {subkind: cable, title: SEA-ME-WE 5 cable fails off Pakistan, start: 2026-11-18, end: 2026-11-29, countries: [PAK],
+     detail: "Broken about 11 km off the coast; internet slowed across Pakistan until it was mended.", url: "https://www.dawn.com/news/2046093"}
 
 # Sea lane watch (Transport > Sea): the lanes shown first, the way round when each is shut
 # and words that find a matching crowd question (Polymarket, Metaculus, Manifold). Names are

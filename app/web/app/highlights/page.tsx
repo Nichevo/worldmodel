@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnswerText } from "@/components/AskAI";
+import Grid from "@/components/Grid";
 import { api, type Highlight, type HighlightKind } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
@@ -32,7 +33,7 @@ export default function HighlightsPage() {
   };
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1 style={{ marginBottom: 4 }}>Highlights</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -61,7 +62,7 @@ export default function HighlightsPage() {
       {items && !items.length && <p className="muted">{q || kind || tag ? "Nothing matches." : "Nothing kept yet."}</p>}
       {items?.map((h) => <HighlightCard key={h.id} h={h} onChange={(n) => setItems((xs) => (xs ?? []).map((x) => (x.id === n.id ? n : x)))}
         onDelete={() => { setItems((xs) => (xs ?? []).filter((x) => x.id !== h.id)); }} />)}
-    </div>
+    </Grid>
   );
 }
 

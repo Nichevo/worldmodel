@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
+import Grid, { Guarded } from "@/components/Grid";
 import { crowdApi, type Pundit, type PunditCall, type PunditsView, pct, wilson } from "@/lib/predictions";
 
 // Pundits: named forecasters on Prediction Archive (pages saved by hand), how often their graded
@@ -96,10 +97,10 @@ export default function PunditsTab({ country: start = "" }: { country?: string }
   if (!d) return <p className="muted">Loading…</p>;
   if (!d.loaded) return <div className="card"><HowTo first /></div>;
   return (
-    <>
+    <Guarded>
       <p className="small muted">{d.n_people.toLocaleString()} forecasters and {d.n_calls.toLocaleString()} calls from the pages you saved
         {d.seen ? `, newest saved ${d.seen}` : ""}. Grades are Prediction Archive&apos;s own, made by an AI reader checking later news.</p>
-      <div className="grid two">
+      <Grid className="two">
         <div className="card">
           <div className="card-head"><h3>Open calls on {country ? <><Flag id={country} /> {country}</> : "your key countries"}</h3></div>
           <div className="chips-row small">
@@ -120,7 +121,7 @@ export default function PunditsTab({ country: start = "" }: { country?: string }
             : <div className="pundit-calls">{d.graded.slice(0, 25).map((c) => <CallRow key={c.call_key} c={c} />)}</div>}
           <p className="caption">Calls on your countries first, then the newest grades.</p>
         </div>
-      </div>
+      </Grid>
       <div className="card" style={{ overflowX: "auto" }}>
         <div className="card-head"><h3>Hit rates</h3></div>
         <div className="chips-row small">
@@ -154,7 +155,7 @@ export default function PunditsTab({ country: start = "" }: { country?: string }
           bodies or &ldquo;Officials&rdquo;.</p>
       </div>
       <div className="card"><HowTo /></div>
-    </>
+    </Guarded>
   );
 }
 

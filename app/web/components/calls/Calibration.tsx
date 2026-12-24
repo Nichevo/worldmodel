@@ -8,6 +8,7 @@ import type { EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
 import { GradeChip } from "@/components/calls/CallCard";
 import ScoreHelp, { TIPS } from "@/components/calls/ScoreHelp";
+import { Guarded } from "@/components/Grid";
 import { type CalBack, type CalBin, type CalRow, calls } from "@/lib/calls";
 import { cssVar } from "@/lib/colors";
 
@@ -80,7 +81,7 @@ export default function Calibration() {
   if (err) return <p className="error">{err}</p>;
   if (!d) return <p className="muted">Loading…</p>;
   return (
-    <>
+    <Guarded>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{TIPS.calibration} Dot size: how many forecasts. A forecaster can be right
         more often than not and still be badly calibrated, and a well calibrated one is one whose chances you can take at face value.</p>
       <h3>From the record: forecasts made at the time</h3>
@@ -91,6 +92,6 @@ export default function Calibration() {
       {d.backtest.length ? <div className="cal-grid">{d.backtest.map((b) => <BackCard key={b.family} b={b} />)}</div>
         : <p className="muted">The back-tests are worked out in the background after each refresh; they show here once ready.</p>}
       <ScoreHelp only={["Calibration", "Brier score (chances)", "Brier skill", "Corrected chances"]} />
-    </>
+    </Guarded>
   );
 }

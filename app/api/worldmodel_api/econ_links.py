@@ -5,12 +5,12 @@
   (economy_now.yaml markets). Daily where FRED, the ECB or the Fed has it, else monthly.
 * currencies(): the Currencies page: every currency priced in the one picked (from fx_usd_d,
   units per US dollar), with the BIS real trade-weighted index, how cheap or dear that is against
-  its own ten-year average, the policy-rate gap, and the commodity whose price the currency has
-  followed most closely over five years ("tied to": correlation of monthly changes).
+  its own ten-year average, the policy-rate gap, and the commodity its country sells whose price
+  it has followed most closely over five years ("tied to", see tie()).
 * links(): a country's own commodity export and import price indexes (each price's traded stage
-  weighted by what the country sold or bought of it in the latest BACI year, as ANZ does for New
-  Zealand), in US dollars and its own money, the commodity terms of trade, and its currency set
-  against the commodity it is tied to.
+  weighted by what the country sold or bought of it in the latest BACI year; ANZ's own index for New
+  Zealand, whose dairy the World Bank does not price), in US dollars and its own money, the commodity
+  terms of trade, and its currency set against the commodity it is tied to.
 * matters(): for one commodity price, the countries it matters most to (share of their exports
   and of GDP), with their currency's year change and growth now.
 * calendar_values(): the release calendar's actual, previous and "our forecast" figures.
@@ -27,6 +27,7 @@ import re
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
+from statistics import median
 
 from worldmodel_contract import catalogue, local
 from worldmodel_contract import sectors as sec
@@ -37,6 +38,7 @@ from worldmodel_api import markets as mk
 Rows = Callable[..., list[dict]]
 SPARK_DAYS = 366
 INDEX_MONTHS = 60
+THIN = 10           # % of a country's goods imports its priced goods must be for an import price index
 TRACK_PERIODS = 24  # releases the calendar's track record looks back over
 
 
@@ -173,16 +175,102 @@ def _usd_value(per_usd: list[tuple[date, float]]) -> dict[date, float]:
     return {m: 1 / v for m, v in _monthly(per_usd).items() if v}
 
 
-def tie(cur_usd: dict[date, float], prices: dict[str, dict[date, float]], months: int, least: float) -> dict | None:
+def _dollar(values: dict[str, dict[date, float]], skip: str) -> dict[date, float]:
+    """What the US dollar itself did, month by month, as an index: the middle of the main currencies'
+    changes in value against it, other than `skip` (the middle, so one currency's own story does not
+    count). Empty when there are too few to tell."""
+    use = [v for c, v in values.items() if c != skip and v]
+    months = sorted(set.intersection(*(set(v) for v in use))) if len(use) >= 3 else []
+    out, level = {}, 0.0
+    for before, m in zip([None, *months], months):
+        if before:
+            level += median(math.log(v[m] / v[before]) for v in use)
+        out[m] = math.exp(level)
+    return out
+
+
+def _apart_from(a: dict[date, float], b: dict[date, float], c: dict[date, float], months: int) -> tuple[float | None, int]:
+    """The correlation of the monthly changes in a and b with what each shares with c taken out."""
+    if not c:
+        return _corr(a, b, months)
+    common = set(a) & set(b) & set(c)
+    a, b, c = ({m: s[m] for m in common} for s in (a, b, c))
+    (ab, n), (ac, _), (bc, _) = _corr(a, b, months), _corr(a, c, months), _corr(b, c, months)
+    if ab is None or ac is None or bc is None or (1 - ac * ac) * (1 - bc * bc) < 1e-6:
+        return None, n
+    return round((ab - ac * bc) / math.sqrt((1 - ac * ac) * (1 - bc * bc)), 3), n
+
+
+def tie(cur_usd: dict[date, float], prices: dict[str, dict[date, float]], months: int, least: float,
+        dollar: dict[date, float] | None = None) -> dict | None:
+    """The price a currency's value has followed most closely, of `prices` (the goods its country sells).
+    The dollar's own moves are taken out first: when it falls, every currency and most prices in
+    dollars rise together, and without this fifteen currencies would be tied to gold."""
     best = None
     for pid, p in prices.items():
-        r, n = _corr(cur_usd, p, months)
+        r, n = _apart_from(cur_usd, p, dollar or {}, months)
         if r is not None and r >= least and (best is None or r > best["r"]):
-            best = {"price_id": f"price_{pid}", "name": sec.prices().get(pid, pid), "r": r, "months": n}
+            best = {"price_id": pid, "name": _price_name(pid), "r": r, "months": n}
     return best
 
 
-def currencies(q: Rows, base: str = "NZD", today: date | None = None) -> dict:
+def _own_index(entity: str) -> dict | None:
+    """The price index made for a country whose exports the World Bank's prices miss (economy_now.yaml)."""
+    return catalogue.economy_now()["own_index"].get(entity)
+
+
+def _price_name(pid: str) -> str:
+    own = {p["price"]: f"{p['name']} ({o['by']})" for o in catalogue.economy_now()["own_index"].values() for p in o["parts"]}
+    return own.get(pid) or sec.prices().get(pid.removeprefix("price_"), pid)
+
+
+def _own_weights(q: Rows, entity: str, own: dict) -> tuple[dict[str, float], int | None]:
+    """What the country sold of the goods each part of its own index prices (US$, by trade chapter), and the year."""
+    got = q("""SELECT indicator_id AS i, year(period_start) AS y, value AS v FROM series WHERE entity_id = ?
+               AND indicator_id IN (SELECT unnest(?)) AND breakdown = '' AND variant = 'central' AND freq = 'A' AND value > 0""",
+            [entity, sorted({f"tgx_{c}" for p in own["parts"] for c in p["chapters"]})])
+    year = max((r["y"] for r in got), default=None)
+    sold = {r["i"]: r["v"] for r in got if r["y"] == year}
+    out = {p["price"]: sum(sold.get(f"tgx_{c}", 0.0) for c in p["chapters"]) for p in own["parts"]}
+    return {k: v for k, v in out.items() if v}, year
+
+
+def _sells(q: Rows, ents: list[str], key: str) -> dict[str, list[str]]:
+    """entity -> the prices its currency could follow: of goods that are tie_sold % or more of its goods exports."""
+    conf = catalogue.economy_now()["currencies"]
+    least = conf.get("tie_sold", 1.0)
+    stages = {p: s for p, s in _price_stages(q, key).items() if p in (conf.get("tie_to") or [])}
+    year = max((s["year"] for s in stages.values()), default=None)
+    totals = {r["e"]: r["v"] for r in q("""SELECT entity_id AS e, sum(value) AS v FROM series WHERE indicator_id LIKE 'tgx\\_%' ESCAPE '\\'
+                                           AND breakdown = '' AND variant = 'central' AND freq = 'A' AND period_start = make_date(?, 1, 1)
+                                           AND entity_id IN (SELECT unnest(?)) GROUP BY 1""", [year, ents])} if year else {}
+    out = {}
+    for e in ents:
+        total = totals.get(e)
+        if not total:
+            continue
+        own = _own_index(e)
+        sold = _own_weights(q, e, own)[0] if own else {}
+        sold |= {f"price_{p}": s["x"].get(e, 0.0) for p, s in stages.items()}
+        out[e] = [p for p, v in sold.items() if 100 * v / total >= least]
+    return out
+
+
+def _tie_prices(q: Rows, pids: set[str], today: date) -> dict[str, dict[date, float]]:
+    """Monthly prices by full id: the World Bank's are the world's, a country's own index is the country's."""
+    where = {p: e for e, o in catalogue.economy_now()["own_index"].items() for p in (x["price"] for x in o["parts"])}
+    got = _series(q, sorted(pids), sorted({where.get(p, "world") for p in pids}), today) if pids else {}
+    return {p: _monthly(got[(p, where.get(p, "world"))]) for p in pids if got.get((p, where.get(p, "world")))}
+
+
+def _main_values(q: Rows, users: dict[str, str], today: date) -> dict[str, dict[date, float]]:
+    """The main currencies' values in US dollars, month by month (for _dollar)."""
+    main = {c: users[c] for c in catalogue.economy_now()["currencies"].get("majors") or [] if c in users and c != "USD"}
+    fx = _series(q, ["fx_usd_d"], sorted(set(main.values())), today)
+    return {c: _usd_value(fx[("fx_usd_d", e)]) for c, e in main.items() if fx.get(("fx_usd_d", e))}
+
+
+def currencies(q: Rows, base: str = "NZD", today: date | None = None, key: str = "") -> dict:
     """Every currency priced in `base`, with changes, trade-weighted index, cheap or dear, rate gap and tie."""
     today = today or date.today()
     conf = catalogue.economy_now()["currencies"]
@@ -195,7 +283,9 @@ def currencies(q: Rows, base: str = "NZD", today: date | None = None) -> dict:
     eer_hist = {r["e"]: r["v"] for r in q("""SELECT entity_id AS e, avg(value) AS v FROM series WHERE indicator_id = 'bis_eer_real_m'
                                              AND breakdown = '' AND period_start >= ? AND entity_id IN (SELECT unnest(?))
                                              GROUP BY 1""", [today.replace(year=today.year - 10, day=1), ents])}
-    prices = _price_months(q, conf.get("tie_to") or [], today)
+    sells = _sells(q, ents, key)
+    prices = _tie_prices(q, {p for ps in sells.values() for p in ps}, today)
+    main = _main_values(q, users, today)
     names = {r["entity_id"]: r["n"] for r in q("""SELECT entity_id, coalesce(short_name, name) AS n FROM entities
                                                    WHERE entity_id IN (SELECT unnest(?))""", [ents])}
     b_ent = users[base]
@@ -221,8 +311,8 @@ def currencies(q: Rows, base: str = "NZD", today: date | None = None) -> dict:
         eer = extra.get(("bis_eer_real_m", e))
         avg10 = eer_hist.get(e)
         r_own = rate(e)
-        t = tie(_usd_value(fx.get(("fx_usd_d", e), [])), prices, conf.get("tie_months", 60), conf.get("tie_min", 0.3)) \
-            if c != "USD" else None
+        t = tie(_usd_value(fx.get(("fx_usd_d", e), [])), {p: prices[p] for p in sells.get(e, []) if p in prices},
+                conf.get("tie_months", 60), conf.get("tie_min", 0.25), _dollar(main, c)) if c != "USD" else None
         rows.append({
             "currency": c, "name": mk.currency_name(c), "entity_id": e, "country": names.get(e, e),
             "value": last, "date": last_d.isoformat(),
@@ -246,27 +336,29 @@ _stages: dict[str, dict] = {}
 
 def _price_stages(q: Rows, key: str) -> dict[str, dict]:
     """price id -> {stage, x: {entity: exports}, m: {entity: imports}, year} for the board's prices,
-    one price per traded stage. Worked out once per warehouse."""
-    if _stages.get("key") == key:
+    one price per traded stage, in the latest trade year. Read in one go, once per warehouse."""
+    if _stages.get("key") == key and _stages.get("data"):
         return _stages["data"]
     from worldmodel_api import sectors as secapi
     pids = list(dict.fromkeys([*(catalogue.economy_now()["currencies"].get("tie_to") or []),
                                *(p for g in sec.price_board() for p in g.get("prices") or [])]))
+    by: dict[str, dict[str, float]] = defaultdict(dict)
+    year = None
+    for r in q("""SELECT s.indicator_id AS i, s.entity_id AS e, year(s.period_start) AS y, s.value AS v
+                  FROM series s JOIN entities en USING (entity_id)
+                  WHERE (s.indicator_id LIKE 'sx\\_%' ESCAPE '\\' OR s.indicator_id LIKE 'sm\\_%' ESCAPE '\\') AND s.breakdown = ''
+                    AND s.variant = 'central' AND s.freq = 'A' AND s.value > 0 AND en.type IN ('country', 'historical_country')
+                    AND s.period_start = (SELECT max(period_start) FROM series WHERE indicator_id LIKE 'sx\\_%' ESCAPE '\\' AND freq = 'A')"""):
+        by[r["i"]][r["e"]], year = r["v"], r["y"]
+    worth = {i.removeprefix("sx_"): sum(v.values()) for i, v in by.items() if i.startswith("sx_")}
     out, seen = {}, set()
     for pid in pids:
-        got = secapi._price_stage(q, f"price_{pid}")
-        if not got:
+        got = secapi._quoted(f"price_{pid}", worth)
+        if not got or got[0]["id"] in seen:
             continue
-        st, _, by = got
-        if st["id"] in seen:
-            continue
+        st = got[0]
         seen.add(st["id"])
-        xs, ms = by.get(f"sx_{st['id']}", {}), by.get(f"sm_{st['id']}", {})
-        if not xs:
-            continue
-        y = max(xs)
-        out[pid] = {"stage": st["id"], "stage_name": st["name"], "year": y, "x": xs.get(y, {}),
-                    "m": ms.get(max(ms), {}) if ms else {}}
+        out[pid] = {"stage": st["id"], "stage_name": st["name"], "year": year, "x": by[f"sx_{st['id']}"], "m": by.get(f"sm_{st['id']}", {})}
     _stages.update({"key": key, "data": out})
     return out
 
@@ -289,6 +381,30 @@ def _index(weights: dict[str, float], prices: dict[str, dict[date, float]], fx: 
             v *= fx[m] / fx[m0]
         out.append([m.strftime("%Y-%m"), round(v, 2)])
     return out
+
+
+def _rebased(pts: dict[date, float]) -> list[list]:
+    """The last INDEX_MONTHS months of an index as it stands, with the first of them at 100."""
+    months = sorted(pts)[-INDEX_MONTHS:]
+    return [[m.strftime("%Y-%m"), round(100 * pts[m] / pts[months[0]], 2)] for m in months if pts[months[0]]]
+
+
+def _own_exports(q: Rows, entity: str, own: dict, today: date) -> dict | None:
+    """The export side of links() from the index made for the country: its total, in US dollars and its
+    own money, and the parts weighted by what the country sold of each."""
+    parts = {p["price"]: p["name"] for p in own["parts"]}
+    got = _series(q, [own["index"], own["local"], *parts], [entity], today)
+    if not got.get((own["index"], entity)):
+        return None
+    sold, year = _own_weights(q, entity, own)
+    sold = {p: v for p, v in sold.items() if got.get((p, entity))}
+    total = sum(sold.values())
+    goods = _goods_total(q, entity, "tgx_", year) if year else None
+    return {"usd": _rebased(_monthly(got[(own["index"], entity)])), "local": _rebased(_monthly(got.get((own["local"], entity), []))),
+            "basket": [{"price_id": p, "name": parts[p], "stage": parts[p], "share": round(100 * v / total, 1),
+                        "year": _chg("pct", got[(p, entity)][-1][1], _back(got[(p, entity)], 365))}
+                       for p, v in sorted(sold.items(), key=lambda kv: -kv[1])],
+            "year": year, "covers": round(100 * total / goods, 1) if goods and total else None, "source": own["name"]}
 
 
 def _goods_total(q: Rows, entity: str, prefix: str, year: int) -> float | None:
@@ -320,17 +436,22 @@ def links(q: Rows, entity: str, key: str = "", today: date | None = None) -> dic
                            "share": round(100 * v / total, 1), "year": yr})
         name = "exports" if side == "x" else "imports"
         out[name] = {"usd": _index(w, prices, None), "local": _index(w, prices, fx_m) if fx_m and cur != "USD" else [],
-                     "basket": basket, "year": year, "covers": round(100 * total / goods, 1) if goods and total else None}
+                     "basket": basket, "year": year, "covers": round(100 * total / goods, 1) if goods and total else None, "source": None}
+    own = _own_index(entity)
+    if own and (mine := _own_exports(q, entity, own, today)):
+        out["exports"] = mine
+    if (out["imports"]["covers"] or 0) < THIN:  # New Zealand's are 4% of what it buys: no measure of its import prices
+        out["imports"].update({"usd": [], "local": []})
     xs, ms = dict(map(tuple, out["exports"]["usd"])), dict(map(tuple, out["imports"]["usd"]))
     out["terms"] = [[m, round(100 * xs[m] / ms[m], 2)] for m in sorted(set(xs) & set(ms)) if ms[m]]
     conf = catalogue.economy_now()["currencies"]
     t = None
     if fx_pts and cur != "USD":
         usd = _usd_value(fx_pts)
-        tie_prices = _price_months(q, conf.get("tie_to") or [], today)
-        t = tie(usd, tie_prices, conf.get("tie_months", 60), conf.get("tie_min", 0.3))
+        tie_prices = _tie_prices(q, set(_sells(q, [entity], key).get(entity, [])), today)
+        t = tie(usd, tie_prices, conf.get("tie_months", 60), conf.get("tie_min", 0.25), _dollar(_main_values(q, _users_with_rates(q, today), today), cur))
         if t:
-            pid = t["price_id"].removeprefix("price_")
+            pid = t["price_id"]
             months = sorted(set(usd) & set(tie_prices[pid]))[-INDEX_MONTHS:]
             if months:
                 m0 = months[0]

@@ -968,8 +968,7 @@ def lane(due: str | None, today: date) -> str:
 WORLD = (None, "world")
 ELSEWHERE = {"fighting": 3, "coup": 3, "crisis": 3, "quake": 2, "port": 2, "crop": 2, "newsdesk": 3}  # with Key countries: the most notable calls elsewhere from these models
 CROWD_ELSEWHERE = 2  # with Key countries: the most worth a look crowd questions elsewhere, per topic
-SURE = 0.03          # crowd chances this near 0 or 1 are hidden ...
-SURE_MOVED = 0.05    # ... unless they moved this much in a week
+SURE, SURE_MOVED = crowd_terms.SURE, crowd_terms.SURE_MOVED  # crowd chances this near 0 or 1 are hidden, unless they moved
 MODEL_CAP = 2        # at most this many cards from one model in a lane's first page
 TOP_N = 6            # cards in "Worth a look"
 

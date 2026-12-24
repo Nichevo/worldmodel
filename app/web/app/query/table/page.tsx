@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import Grid from "@/components/Grid";
 import ResultTable from "@/components/query/ResultTable";
 import { fileName, saveText } from "@/lib/download";
 import { decodeSpec, queryApi, queryHref, type Result } from "@/lib/query";
@@ -19,9 +20,9 @@ function FullTable() {
     queryApi.run(spec, text, false).then(setResult).catch((e) => setError(String(e.message || e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
-  if (!spec) return <div className="grid"><h1>Query table</h1><p>No query here. <Link href="/query">Start one on the Query page</Link>.</p></div>;
+  if (!spec) return <Grid><h1>Query table</h1><p>No query here. <Link href="/query">Start one on the Query page</Link>.</p></Grid>;
   return (
-    <div className="grid">
+    <Grid>
       <div className="title-row">
         <h1>{result?.title || "Query table"}</h1>
         <div className="chips-row">
@@ -40,7 +41,7 @@ function FullTable() {
           {result.sources.length > 0 && <p className="caption">Sources: {result.sources.join("; ")}</p>}
         </div>
       )}
-    </div>
+    </Grid>
   );
 }
 

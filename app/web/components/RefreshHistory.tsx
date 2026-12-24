@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import EChart from "@/components/EChart";
 import { BuildTimesChart } from "@/components/Builds";
+import Grid from "@/components/Grid";
 import { api, type RefreshRun, type Storage } from "@/lib/api";
 import { changesOption, healthOption, spaceOption } from "@/lib/charts";
 import { seriesVar } from "@/lib/colors";
@@ -133,7 +134,7 @@ export function RefreshHistoryCard() {
       {error && <p className="error">{error}</p>}
       {runs && runs.length === 0 && <p className="muted">No refreshes logged yet.</p>}
       {runs && runs.length > 0 && (
-        <div className="grid two">
+        <Grid className="two">
           <div>
             <h3>Space used after each run, GB</h3>
             {withDisk.length ? <EChart option={space} height={220} label="Disk space used after each refresh, by category" />
@@ -150,7 +151,7 @@ export function RefreshHistoryCard() {
               <span className="swatch-inline" style={{ background: "var(--div-neg-3)", marginLeft: 10 }} /> failed (kept the last good build)</p>
           </div>
           <BuildTimesChart />
-        </div>
+        </Grid>
       )}
       {runs && runs.length > 0 && (
         <details style={{ marginTop: 8 }}>

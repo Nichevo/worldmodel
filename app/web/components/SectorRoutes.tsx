@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Grid from "@/components/Grid";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
@@ -316,14 +317,14 @@ function Machines({ m }: { m: NonNullable<Routes["machines"]> }) {
 
 function Lists({ l }: { l: NonNullable<Routes["lists"]> }) {
   return (
-    <div className="grid two route-lists">
+    <Grid className="two route-lists">
       {l.map((x) => (
         <div key={x.title}>
           <h4>{x.title}</h4>
           <ul className="small">{x.items.map((i) => <li key={i.lead + i.text}><b>{i.lead}:</b> {i.text}</li>)}</ul>
         </div>
       ))}
-    </div>
+    </Grid>
   );
 }
 

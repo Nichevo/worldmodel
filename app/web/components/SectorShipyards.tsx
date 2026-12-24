@@ -8,6 +8,7 @@ import type { EChartsOption } from "echarts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import { Guarded } from "@/components/Grid";
 import { openAsk } from "@/lib/ai";
 import { chrome } from "@/lib/charts";
 import { cssVar } from "@/lib/colors";
@@ -112,7 +113,7 @@ export default function SectorShipyards() {
       ...d.china_miit.map((m) => `China (MIIT) ${m.year}: completed ${m.completed} m dwt, new orders ${m.ordered} m dwt, order book ${m.on_order} m dwt`),
     ].join("\n") }] });
   return (
-    <>
+    <Guarded>
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head">
           <h3>Ships built, by country</h3>
@@ -182,6 +183,6 @@ export default function SectorShipyards() {
         </div>
         <p className="caption">Typed in by hand; the map layer also has every OpenStreetMap shipyard of 50 ha or more (any size in New Zealand and Australia).</p>
       </div>
-    </>
+    </Guarded>
   );
 }

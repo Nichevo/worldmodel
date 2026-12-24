@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import {
   ALERT_COLOUR, compareEvents, type CompareRow, eventHref, type EventRow, type FromNews, KIND_COLOUR, KIND_NAME, type Kind, lookNow,
   type Older, olderEvents, openEvent, openFromNews, overview, type Overview, rangeText, sizeText, whenText,
@@ -67,7 +68,7 @@ export default function BigEventsTab() {
   const tick = (id: string) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id].slice(-6)));
 
   return (
-    <div className="grid" style={{ gap: 12 }}>
+    <Grid style={{ gap: 12 }}>
       {s.bigevents_on === false && <p className="small muted" style={{ margin: 0 }}>New events no longer open on their own and open events are not checked again (<Link href="/settings#bigevents_on">Settings &gt; Big events</Link>). You can still open one from the news, the map or the lists below.</p>}
       <div className="card">
         <div className="chips-row" style={{ alignItems: "center" }}>
@@ -144,7 +145,7 @@ export default function BigEventsTab() {
           the map, pictures where they exist (Sentinel-2 from 2015) and news only if it is still kept.</p>
         {showOlder && <OlderList names={names} countries={countries} onOpen={(id) => router.push(eventHref(id))} />}
       </div>
-    </div>
+    </Grid>
   );
 }
 

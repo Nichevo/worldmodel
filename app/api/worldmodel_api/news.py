@@ -34,7 +34,8 @@ from urllib.parse import quote
 
 import httpx
 
-from worldmodel_contract import discover, local
+from worldmodel_contract import discover, local, peoples
+from worldmodel_contract.crowd import trie
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +51,10 @@ FEEDS = {  # id: (name, address, country the feed is about when no country is na
     "bbc": ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", None),
     "guardian": ("The Guardian, world", "https://www.theguardian.com/world/rss", None),
 }
+# Sections of a feed that are about somewhere else (none: only the countries named), by their web address.
+SECTIONS = {"rnz.co.nz/news/pacific/": None, "rnz.co.nz/news/world/": None, "rnz.co.nz/international/": None,
+            "theguardian.com/australia-news/": "AUS", "theguardian.com/us-news/": "USA", "theguardian.com/uk-news/": "GBR"}
+NAMED = 2  # how stories are matched to countries; raise it and the stories kept are matched again at the next fetch
 SOURCES = {"wikipedia": "Wikipedia Current events", "gdelt": "GDELT news counts", "feeds": "News feeds",
            "reliefweb": "ReliefWeb (UN)"}
 FIRST_DAYS = 14
@@ -153,35 +158,31 @@ def _key(*parts: str) -> str:
 
 # ----------------------------------------------------------------------------- matching countries
 class Names:
-    """Find countries named in a piece of text, by their names (longest first)."""
+    """Find the countries a piece of text is about: by their names, and by what headlines call their people and places
+    (peoples.WORDS), with capitals as written."""
 
     def __init__(self, pairs: list[tuple[str, str]]):
-        self.ids = {}
+        self.ids: dict[str, str | None] = {}
         for ent, name in pairs:
-            for n in {name, *ALIASES.get(ent, ())}:
-                if n and len(n) > 3:
-                    self.ids[n.lower()] = ent
-        words = sorted(self.ids, key=len, reverse=True)
-        self.pat = re.compile(r"\b(" + "|".join(re.escape(w) for w in words) + r")\b", re.I) if words else None
+            if name and len(name) > 3:
+                self.ids[name] = ent
+        for ent, _ in pairs:  # after the names: "Congo" alone means the big one
+            self.ids.update({w: ent for w in peoples.words(ent)})
+        self.ids.update({w: None for w in peoples.nobody()})
+        self.pat = re.compile(rf"(?<![\w.])(?:{trie(list(self.ids))})(?![\w$])")
         self.name = dict(pairs)
 
     def find(self, text: str, limit: int = 6) -> list[str]:
-        if not self.pat or not text:
-            return []
-        out = []
+        out: list[str] = []
+        text = (text or "").replace("\u2019", "'").replace("\u02bb", "'")
         for m in self.pat.finditer(text):
-            e = self.ids[m.group(1).lower()]
-            if e not in out:
+            e = self.ids[m.group(0)]
+            if e and e not in out and not (m.group(0) == "Georgia" and US_GEORGIA.search(text)):
                 out.append(e)
         return out[:limit]
 
 
-ALIASES = {"USA": ("United States", "US", "U.S.", "American"), "GBR": ("United Kingdom", "Britain", "British", "UK"),
-           "NZL": ("New Zealand", "Aotearoa"), "AUS": ("Australia", "Australian"), "CHN": ("China", "Chinese"),
-           "RUS": ("Russia", "Russian"), "UKR": ("Ukraine", "Ukrainian"), "PRK": ("North Korea",), "KOR": ("South Korea",),
-           "IRN": ("Iran", "Iranian"), "ISR": ("Israel", "Israeli"), "PSE": ("Gaza", "Palestine", "West Bank"),
-           "COD": ("DR Congo", "Democratic Republic of the Congo"), "CIV": ("Ivory Coast", "Côte d'Ivoire"),
-           "MMR": ("Myanmar", "Burma"), "TWN": ("Taiwan",), "IND": ("India", "Indian"), "JPN": ("Japan", "Japanese")}
+US_GEORGIA = re.compile(peoples.US_GEORGIA)
 
 
 def _tone_cat(text: str, topic: str = "") -> str:
@@ -189,6 +190,10 @@ def _tone_cat(text: str, topic: str = "") -> str:
     if t in TOPIC_CATEGORY:
         return TOPIC_CATEGORY[t]
     return discover.category(None, text)
+
+
+def _tags(ents: list[str], topic: str, source: str, names: Names) -> list[str]:
+    return [*(names.name.get(e, e) for e in ents), *([topic] if topic else []), SOURCES[source]]
 
 
 def _item(source: str, key: str, day: str, headline: str, names: Names, *, url: str | None = None, detail: str = "",
@@ -199,8 +204,7 @@ def _item(source: str, key: str, day: str, headline: str, names: Names, *, url: 
     ents = entities if entities is not None else names.find(f"{headline} {detail}")
     out = {"key": key, "kind": "news", "source": source, "outlet": outlet or SOURCES[source], "date": day,
            "headline": headline[:400], "detail": detail[:1200], "url": url, "topic": topic, "category": _tone_cat(f"{headline} {detail}", topic),
-           "tone": tone, "entities": ents, "score": score,
-           "tags": [*(names.name.get(e, e) for e in ents), *( [topic] if topic else []), SOURCES[source]]}
+           "tone": tone, "entities": ents, "score": score, "tags": _tags(ents, topic, source, names)}
     if image:
         out["image"] = image
     if time:
@@ -405,8 +409,32 @@ def feed_image(it: ET.Element) -> str | None:
     return _https(m.group(1)) if m else None
 
 
+def story_countries(feed_id: str, head: str, desc: str, link: str | None, names: Names) -> list[str]:
+    """The countries a feed's story is about: those it names, and the feed's own country first unless the headline names
+    another ("Saipan declares emergency" from RNZ is not New Zealand's news; "Police charge man" is)."""
+    home = next((ent for part, ent in SECTIONS.items() if part in (link or "")), FEEDS[feed_id][2])
+    found = names.find(f"{head} {desc}")
+    if home and home not in found and not names.find(head):
+        found = [home, *found]
+    return found[:6]
+
+
+def _match_again(names: Names) -> int:
+    """Match the feeds' stories kept from before the matching last changed: a story stays for up to two years."""
+    by_title = {title: fid for fid, (title, _, _) in FEEDS.items()}
+    with _lock:
+        kept = items()
+        old = [i for i in kept if i.get("source") == "feeds" and i.get("named") != NAMED and i.get("outlet") in by_title]
+        for i in old:
+            i["entities"] = story_countries(by_title[i["outlet"]], i.get("headline", ""), i.get("detail", ""), i.get("url"), names)
+            i["tags"], i["named"] = _tags(i["entities"], i.get("topic", ""), "feeds", names), NAMED
+        if old:
+            _write("items.json", kept)
+    return len(old)
+
+
 def parse_feed(text: str, feed_id: str, names: Names) -> list[dict]:
-    title, _url, home = FEEDS[feed_id]
+    title = FEEDS[feed_id][0]
     try:
         root_el = ET.fromstring(text.encode() if isinstance(text, str) else text)
     except ET.ParseError:
@@ -427,9 +455,9 @@ def parse_feed(text: str, feed_id: str, names: Names) -> list[dict]:
             day = date.today().isoformat()
         if not head:
             continue
-        ents = names.find(f"{head} {desc}") or ([home] if home else [])
-        out.append(_item("feeds", _key("feeds", link or head), day, head, names, url=link, detail=desc[:800],
-                         entities=ents, outlet=title, score=0.35, image=feed_image(it), time=stamp))
+        out.append({**_item("feeds", _key("feeds", link or head), day, head, names, url=link, detail=desc[:800],
+                            entities=story_countries(feed_id, head, desc, link, names), outlet=title, score=0.35,
+                            image=feed_image(it), time=stamp), "named": NAMED})
     return out
 
 
@@ -505,6 +533,7 @@ def _run(settings: dict, names: Names, client: httpx.Client | None, today: date 
     client = client or httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": USER_AGENT})
     today = today or date.today()
     try:
+        _match_again(names)
         st = state()
         on = [w for w in str(settings.get("news_sources") or "").split(",") if w in SOURCES]
         jobs = {

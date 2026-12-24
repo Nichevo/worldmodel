@@ -8,6 +8,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Grid from "@/components/Grid";
 import { addDetail, ONLINE_FONTS, quietMapErrors } from "@/lib/basemap";
 import { cssVar } from "@/lib/colors";
 import { countryShapes } from "@/lib/geo";
@@ -131,7 +132,7 @@ export default function AirFarView() {
   const byIcao = useMemo(() => new Map((d?.airports ?? []).map((a) => [a.icao, a])), [d]);
   const name = (icao: string) => { const a = byIcao.get(icao) ?? (d?.from?.icao === icao ? d.from : null); return a ? (a.city ?? a.name ?? icao) : icao; };
   return (
-    <div className="grid">
+    <Grid>
       <div className="card">
         <div className="chips-row small" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) setStart(typed.trim().toUpperCase()); }} style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -189,6 +190,6 @@ export default function AirFarView() {
           </table>
         </div>
       ) : null}
-    </div>
+    </Grid>
   );
 }

@@ -38,6 +38,8 @@ def test_matching():
     assert crowd.match_indicator("What will NZ's CPI inflation be?") == "inflation"
     assert crowd.categorise("Will the Chiefs win?", ["sports"], "polymarket") is None
     assert not crowd.wanted("Will Bitcoin hit 200k?")
+    assert not crowd.wanted("Will the highest temperature in Tokyo be 6\u00b0C on December 18?") and not crowd.wanted("Will it rain in Tampa, FL on December 24?")
+    assert crowd.wanted("Will 2027 be the hottest year on record?") and crowd.wanted("Will the global temperature rise 1.5\u00b0C in 2027?")
 
 
 def test_scale_and_merge():
@@ -54,6 +56,11 @@ def test_scale_and_merge():
     assert [p["chance"] for p in pts] == [0.4, 0.5]
     qs, pts = merge(qs, pts, [], [], "2026-11-04T00:00:00", set())
     assert "manifold:a" in qs
+    # questions about one day's weather, kept before they were left out, go with their points
+    day = {"key": "polymarket:t", "title": "Will the lowest temperature in Denver be 17\u00b0F or below on December 18?"}
+    old = {**qs, "polymarket:t": day}, [*pts, {"question_key": "polymarket:t", "at": "2026-11-03T00:00:00", "chance": 0.2}]
+    assert merge(*old, [], [], "2026-11-05T00:00:00", set()) == (qs, pts)
+    assert "polymarket:t" in merge(*old, [], [], "2026-11-05T00:00:00", {"polymarket:t"})[0]
 
 
 def test_questions_and_history(built):

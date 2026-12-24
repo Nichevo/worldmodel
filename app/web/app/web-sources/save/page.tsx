@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/ai";
 import { api, type JobBrief, type QueueItem, type SaveQueue, type WebPage } from "@/lib/api";
+import Grid from "@/components/Grid";
 import { JobPanel, useJob } from "@/components/Upkeep";
 
 // Pages to save: the pages a site keeps from programs, saved from your own browser in any
@@ -81,7 +82,7 @@ export default function SavePagesPage() {
   };
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <p className="small" style={{ margin: 0 }}><Link href="/web-sources">Web sources</Link> /</p>
         <h1 style={{ marginTop: 4 }}>Pages to save</h1>
@@ -162,6 +163,6 @@ export default function SavePagesPage() {
           <div className="warn-note small">In Firefox, Settings › Applications › Portable Document Format (PDF) › Save File makes archive PDFs land in Downloads.</div>
         </div>
       </div>
-    </div>
+    </Grid>
   );
 }

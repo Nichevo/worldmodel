@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import Grid from "@/components/Grid";
 import { api, type HistoryEntry, type HistoryKind } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 
@@ -68,7 +69,7 @@ export default function HistoryPage() {
   };
 
   return (
-    <div className="grid">
+    <Grid>
       <div>
         <h1>History</h1>
         <p className="ink-2" style={{ marginTop: 0 }}>
@@ -98,7 +99,7 @@ export default function HistoryPage() {
           </ul>
         </section>
       ))}
-    </div>
+    </Grid>
   );
 }
 

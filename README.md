@@ -714,7 +714,9 @@ Detail from the OSINT communities (all switchable in Settings > Fighting, wars, 
   latest front line. Other wars are a row in `contract/.../catalogues/wars.yaml`.
 - **Internet outages**: IODA (no key), Cloudflare Radar (free `CLOUDFLARE_API_TOKEN`) and
   Access Now's KeepItOn file (`var\manual\keepiton`), as `outage` events and the indicators
-  `internet_outage_hours` and `internet_shutdowns`.
+  `internet_outage_hours` and `internet_shutdowns`. IODA lists every dip; one counts when it lasted an
+  hour, was seen by a second signal and is not a fault of the monitor itself
+  (`contract/worldmodel_contract/outages.py`).
 - **Sanctions now** (Today menu): OpenSanctions' weekly file, kept as counts by target
   country and list (New Zealand, Australia, UK, US, EU, Canada, Japan, Switzerland, UN) and
   names with the date first listed. Sanctioned ships are marked on Ships now.

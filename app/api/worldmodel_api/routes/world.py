@@ -2212,15 +2212,17 @@ def economy_markets():
 @api.get("/economy/currencies")
 def economy_currencies(base: str = Query("NZD", description="The currency everything is priced in")):
     """Every currency priced in the base: day, month and year changes, the BIS real trade-weighted index, cheap
-    or dear against its ten-year average, the policy-rate gap and the commodity it has followed most closely."""
+    or dear against its ten-year average, the policy-rate gap and the commodity its country sells that it has
+    followed most closely."""
     from worldmodel_api import econ_links
-    return econ_links.currencies(rows, base.upper())
+    return econ_links.currencies(rows, base.upper(), key=_build_id())
 
 
 @api.get("/economy/links/{entity_id}")
 def economy_links(entity_id: str):
-    """A country's own commodity export and import price indexes (BACI weights times Pink Sheet prices), in US
-    dollars and its own money, its commodity terms of trade, and its currency against the commodity it is tied to."""
+    """A country's own commodity export and import price indexes (BACI weights times Pink Sheet prices; ANZ's index for
+    New Zealand), in US dollars and its own money, its commodity terms of trade, and its currency against the
+    commodity it is tied to."""
     from worldmodel_api import econ_links
     if not rows("SELECT 1 FROM entities WHERE entity_id = ?", [entity_id]):
         raise HTTPException(404, f"no entity {entity_id}")

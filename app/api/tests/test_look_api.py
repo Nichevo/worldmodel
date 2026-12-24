@@ -65,6 +65,12 @@ def test_ranked_with_guideline(client):
     assert client.get("/api/v1/look/ranked/nothing_here").status_code == 404
 
 
+def test_a_world_total_is_not_a_dot_among_the_countries(client):
+    """The world's 8 billion people (or every threatened bird) on a line that ends at China's drew far off the page."""
+    r = client.get("/api/v1/look/ranked/pop_total", params={"keys": "NZL,AUS"}).json()
+    assert "world" not in {x["entity_id"] for x in r["rows"]} and max(x["value"] for x in r["rows"]) == r["max"]
+
+
 def test_recovery_and_land_mix(client):
     r = client.get("/api/v1/look/recovery/tourist_arrivals", params={"keys": "NZL,AUS"}).json()
     nz = r["lines"][0]

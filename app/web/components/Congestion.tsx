@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
+import Grid, { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { get, send } from "@/lib/api";
@@ -125,7 +126,7 @@ function Airports({ initial }: { initial?: string }) {
   const count = () => send<{ started: boolean; note?: string }>("POST", "/congestion/airports/fetch").then((r) => setNote(r.started ? "" : r.note ?? "")).catch(() => {});
   return (
     <>
-      <div className="grid two">
+      <Grid className="two">
         <div className="card">
           <div className="card-head"><span className="small ink-2">Closest to their limit (busiest weekday hour)</span>
             <CardAsk onAsk={() => ask("Airports closest to their limit", "Airport, busiest hour flights, % of limit or record, flights a day",
@@ -161,9 +162,9 @@ function Airports({ initial }: { initial?: string }) {
           <p className="caption">Gates and stands are counted from OpenStreetMap (gate and parking position points within a few km), so they are only as complete as the map.
             Add limits of your own as CSV files (icao, hourly_limit, curfew, source) in <code>var\manual\airport_limits</code>.</p>
         </div>
-      </div>
+      </Grid>
       {d ? (
-        <div className="grid two">
+        <Grid className="two">
           <div className="card" style={{ gridColumn: "1 / -1" }}>
             <div className="card-head"><span className="small ink-2">{d.name} ({d.iata ?? d.icao}): flights by local hour</span>
               <CardAsk onAsk={() => ask(`${d.name} busy hours`, "Hour, weekday flights, weekend flights",
@@ -198,7 +199,7 @@ function Airports({ initial }: { initial?: string }) {
               <p className="caption">From the FAA&apos;s National Airspace System status, read when you open this (kept five minutes).</p>
             </div>
           ) : null}
-        </div>
+        </Grid>
       ) : code ? <p className="muted">Loading {code}…</p> : null}
     </>
   );
@@ -225,12 +226,12 @@ function SiteCharts({ s }: { s: RoadSite }) {
     ] : [{ type: "bar", name: "Average", data: s.weekdays ?? [], itemStyle: { color: cssVar("--series-1") } }],
   }) as never, [s]);
   return (
-    <>
+    <Guarded>
       <EChart height={260} label={`${s.name}: by ${s.hours ? "hour" : "day of the week"}`} option={hours} />
       <p className="caption">{s.hours ? `Average of the last eight weeks (${s.hours.from} to ${s.hours.to}). Where the speed falls at the busiest hours, the road is congested.`
         : "Average by day of the week over the last three months (NZTA gives daily totals, not hours)."}</p>
       {s.daily.length ? <EChart height={240} label={`${s.name}: vehicles each day`} option={days} /> : null}
-    </>
+    </Guarded>
   );
 }
 
@@ -243,7 +244,7 @@ function Roads({ initial }: { initial?: string }) {
   useEffect(() => { if (id) { setS(null); get<RoadSite>(`/congestion/roads/site/${encodeURIComponent(id)}`).then(setS).catch(() => setS(null)); } }, [id]);
   const read = () => send<{ started: boolean }>("POST", "/congestion/roads/fetch").then(() => get<RoadStatus>("/congestion/roads/status").then(setSt)).catch(() => {});
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} hideScale layers={["count_sites", "road_traffic"]} onPick={() => {}} /></div>
         <p className="caption">Counting sites on state highways (New Zealand, NZTA), England&apos;s motorways and main roads (National Highways WebTRIS, 300 picked across the country)
@@ -267,7 +268,7 @@ function Roads({ initial }: { initial?: string }) {
           </>
         ) : <p className="small muted">{id ? "Loading…" : "Click a site on the map (its card links here) or type its id."}</p>}
       </div>
-    </div>
+    </Grid>
   );
 }
 
@@ -300,7 +301,7 @@ function Trains({ initialFeed }: { initialFeed?: string }) {
   }) as never, [p]);
   if (!p) return <p className="muted">Loading…</p>;
   return (
-    <div className="grid two">
+    <Grid className="two">
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} hideScale layers={["live_trains", "railways"]} onPick={() => {}} /></div>
         <p className="caption">Trains now from the operators&apos; live feeds, every 30 seconds: green on time, amber 2-5 minutes late, red later, grey when the feed gives no lateness.
@@ -345,7 +346,7 @@ function Trains({ initialFeed }: { initialFeed?: string }) {
           : <p className="small muted">None saved. Drop CSV files with a network, a month and a % on time column into <code>var\manual\rail_punctuality</code>
             (for example from the ORR data portal, Auckland Transport&apos;s monthly reports or Transport for NSW&apos;s performance pages).</p>}
       </div>
-    </div>
+    </Grid>
   );
 }
 

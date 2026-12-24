@@ -8,6 +8,7 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
+import { Guarded } from "@/components/Grid";
 import { quietMapErrors } from "@/lib/basemap";
 import { openAsk } from "@/lib/ai";
 import { api, type LandCover } from "@/lib/api";
@@ -85,7 +86,7 @@ export default function LandCompare({ initial, onChange }: { initial: string[]; 
     ...COVER_ORDER.map((c) => `${LABELS[c]}\t${ids.map((id) => shareOf(id)[c]?.toFixed(2) ?? "").join("\t")}`)].join("\n");
 
   return (
-    <>
+    <Guarded>
       <div className="card">
         <div className="card-head"><h3>Land cover side by side{y ? `, ${y}` : ""}</h3>
           <CardAsk onAsk={() => openAsk({ title: `Land cover: ${ids.map(name).join(", ")}`, parts: [{ key: "lc", kind: "data", label: `Share of land and inland water, ${y}`, text: askText() }] })} /></div>
@@ -130,7 +131,7 @@ export default function LandCompare({ initial, onChange }: { initial: string[]; 
         same picture as the Map&apos;s Land cover look, recoloured to match the bars. The two sort land a little differently (WorldCover counts sparse plants as bare;
         flooded shrubs and moss go with shrubs here), and small patches such as towns fade when zoomed out, so zoom in to see them. Same scale draws every
         country at the same km per pixel at its centre. Rivers: HydroRIVERS, down to 1 m³/s as you zoom in (the Map&apos;s Rivers layer; needs Settings &gt; Rivers and river basins on and a refresh).</p>
-    </>
+    </Guarded>
   );
 }
 

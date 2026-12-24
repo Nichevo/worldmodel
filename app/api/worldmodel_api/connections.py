@@ -26,7 +26,7 @@ import threading
 from collections import Counter, defaultdict
 from typing import Callable
 
-from worldmodel_contract import catalogue
+from worldmodel_contract import catalogue, crowd
 from worldmodel_contract import sectors as sector_defs
 
 Q = Callable[..., list[dict]]
@@ -130,9 +130,11 @@ def _put_together(q: Q) -> Web:
         w.join(f"indicator:{r['indicator_id']}", f"source:{r['source_id']}", "source")
     for r in _safe(q, "SELECT DISTINCT indicator_id, source_id FROM series WHERE status = 'P'"):
         w.projections.setdefault(r["indicator_id"], []).append(r["source_id"])
-    for r in _safe(q, """SELECT indicator_id, title, url, site, chance, closes FROM crowd_questions
-                         WHERE indicator_id IS NOT NULL AND indicator_id <> '' AND (status IS NULL OR status = 'open')
-                         ORDER BY volume DESC NULLS LAST"""):
+    for r in _safe(q, f"""SELECT indicator_id, title, url, site, chance, closes FROM crowd_questions
+                          WHERE indicator_id IS NOT NULL AND indicator_id <> '' AND (status IS NULL OR status = 'open')
+                            AND (closes IS NULL OR closes >= current_date)
+                            AND (chance IS NULL OR chance BETWEEN {crowd.SURE} AND {1 - crowd.SURE})
+                          ORDER BY volume DESC NULLS LAST"""):
         if len(w.crowd[r["indicator_id"]]) < 5:
             w.crowd[r["indicator_id"]].append({"title": r["title"], "url": r["url"], "site": r["site"],
                                                "chance": r["chance"], "closes": str(r["closes"])[:10] if r["closes"] else None})

@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Guarded } from "@/components/Grid";
 import { type FlaresBoard, type MineRow, type MinesBoard, flaresBoard, minesBoard } from "@/lib/watches";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
@@ -47,7 +48,7 @@ export default function FlaresMinesTab({ start }: { start?: { lon: number; lat: 
   const cs = f.countries;
   const named = cs.rows.find((r) => r.entity_id === country);
   return (
-    <>
+    <Guarded>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Gas burnt off, by country{cs.year ? ` (${cs.year})` : ""}</h3>
         {cs.rows.length ? (
@@ -108,6 +109,6 @@ export default function FlaresMinesTab({ start }: { start?: { lon: number; lat: 
           </>)}
         <p className="caption">Bare ground in and around each mine&apos;s outline (widened a quarter on each side) in Esri&apos;s yearly 10 m land cover, 2017 on. Growing or shrinking means the last two years together are at least 15% and 10 ha up or down on the first two. It says nothing of what is mined, and a mine digging deeper in the same pit shows no change. Growing and shrinking mines reach What changed?. {m.attribution}</p>
       </div>
-    </>
+    </Guarded>
   );
 }

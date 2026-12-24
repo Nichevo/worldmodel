@@ -9,6 +9,7 @@ import SampleBanner from "@/components/SampleBanner";
 import StorageBanner from "@/components/StorageBanner";
 import PastCopyBanner from "@/components/PastCopyBanner";
 import CommandPalette from "@/components/CommandPalette";
+import TabTitle from "@/components/TabTitle";
 import TourBar from "@/components/TourBar";
 import HistoryHost from "@/components/HistoryHostLazy";
 import { PlaceDialogsHost } from "@/components/whatsnew/Dialogs";
@@ -16,8 +17,8 @@ import SpeedWatch from "@/components/SpeedWatch";
 import { WidthHost } from "@/components/PageWidth";
 import { WIDTH_SCRIPT } from "@/lib/pagewidth";
 
+// The title is TabTitle's: it names the open page.
 export const metadata: Metadata = {
-  title: "Worldmodel",
   description: "Explore, compare and map data about every country, region and bloc.",
 };
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: WIDTH_SCRIPT }} />
       </head>
       <body>
+        <TabTitle />
         <Nav />
         <SampleBanner />
         <StorageBanner />
