@@ -169,9 +169,6 @@ def indicators(domain: str | None = None):
     return out
 
 
-_years_cache: dict = {"key": None, "out": {}}
-
-
 @api.get("/indicators/years")
 def indicator_years():
     """What years each indicator has, for the year strips in the indicator drop-downs:
@@ -179,21 +176,21 @@ def indicator_years():
     estimates) and `p` (countries with the source's own projections or forecasts in each
     year, after the estimates), plus `by` (the sources that project). Counts are countries,
     or any place when an indicator has no country figures (world-only series)."""
+    from worldmodel_api import prebuilt
+
     build = _build_id()
-    if _years_cache["key"] == build:
-        return _years_cache["out"]
-    with _years_lock:  # one full scan at a time (9 s on the full data): the others wait for it
-        if _years_cache["key"] == build:
-            return _years_cache["out"]
-        from worldmodel_api import prebuilt
-
-        # kept on disk per build, so a restart (update.bat, start.bat) reads it back instead of scanning again
-        out = prebuilt.kept(f"indicator_years_{_mine_tag(userdata.ratios())}", build, _indicator_years_now)
-        _years_cache.update(key=build, out=out)
-        return out
+    name = f"indicator_years_{_mine_tag(userdata.ratios())}"
+    if not _years_kept.has_value and prebuilt.stale_ok() and prebuilt.load(build, name) is prebuilt.MISSING:
+        old = prebuilt._older(build, name)  # a rebuild while the app was closed
+        if old:
+            _years_kept.seed(("", name), old[1])
+    # kept on disk per build, so a restart (update.bat, start.bat) reads it back instead of scanning again
+    return _years_kept.get((build, name), lambda: prebuilt.kept(name, build, _indicator_years_now), wait=120)
 
 
-_years_lock = threading.Lock()
+# One full scan at a time (9 s on the full data). After a new build the map's drop-downs get the years of the build before
+# meanwhile: the first pages opened then waited 15 to 36 s for the scan. New indicators of your own are waited for.
+_years_kept = busy.Kept("the years each indicator has", stale_ok=lambda old, new: old is not None and old[1] == new[1])
 
 
 def _indicator_years_now() -> dict:

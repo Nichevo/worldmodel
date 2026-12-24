@@ -306,6 +306,35 @@ def _save_samples(d: dict) -> None:
     _write(_samples_file(), d)
 
 
+# What was worked out from files, kept until one of them changes. The Regions tab asks for all 132 regions at once: each
+# used to read the whole samples file and its twenty fields' readings again, 8 to 14 s a visit on the full data.
+_KEPT: dict[tuple, tuple[tuple, object]] = {}
+
+
+def _stamp(p: Path) -> tuple[int, int] | None:
+    try:
+        st = p.stat()
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def _until_changed(name: tuple, stamp: tuple, make: Callable[[], object]):
+    """`make()`'s answer, kept while `stamp` (the files it reads and the day) stays the same. Read it, never change it."""
+    hit = _KEPT.get(name)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    v = make()
+    _KEPT[name] = (stamp, v)
+    return v
+
+
+def _samples_seen() -> dict:
+    """samples() for reading only: the one copy in memory."""
+    f = _samples_file()
+    return _until_changed(("samples",), (str(f), _stamp(f)), samples)  # type: ignore[return-value]
+
+
 def _sample_id(rid: str, lon: float, lat: float) -> str:
     return hashlib.sha1(f"region|{rid}|{lon:.5f}|{lat:.5f}".encode()).hexdigest()[:10]
 
@@ -531,11 +560,20 @@ def _pct(vals: list[float], q: float) -> float:
 
 
 def signal(rid: str, today: date | None = None, readings_of=None) -> dict:
-    """This season's greenness across a region's sample fields against the past years, and a verdict."""
+    """This season's greenness across a region's sample fields against the past years, and a verdict.
+    Kept until the region's sample fields or their readings change."""
     today = today or date.today()
-    readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
+    if readings_of is not None:
+        return _signal(rid, today, readings_of)
+    ids = [f["id"] for f in (_samples_seen().get(rid) or {}).get("fields", [])]
+    folder = fieldwatch.readings_dir()
+    stamp = (today, str(folder), tuple((i, _stamp(folder / f"{i}.json")) for i in ids), _stamp(_samples_file()))
+    return dict(_until_changed(("signal", rid), stamp, lambda: _signal(rid, today, fieldwatch.readings)))  # type: ignore[call-overload]
+
+
+def _signal(rid: str, today: date, readings_of) -> dict:
     r = region(rid)
-    d = samples().get(rid) or {}
+    d = _samples_seen().get(rid) or {}
     cut = today - timedelta(days=365)
     recent_cut = (today - timedelta(days=RECENT_DAYS)).isoformat()
     per_field, past_all, now_all = [], [], []
@@ -647,7 +685,7 @@ def years_layered(rid: str, readings_of=None, years: int = 4) -> list[dict]:
     readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
     south = region(rid)["point"][1] < 0
     first = date(2001, 7, 1) if south else date(2001, 1, 1)
-    d = samples().get(rid) or {}
+    d = _samples_seen().get(rid) or {}
     per: dict[int, dict[int, list[float]]] = {}
     for f in d.get("fields", []):
         fl = fieldwatch.flags(list((readings_of(f["id"]) or {}).get("rows", {}).values()))
@@ -676,7 +714,7 @@ def guess_check(rid: str, readings_of=None) -> dict | None:
     set beside the plain usual middle. Usual ranges come from the other years only, so a year is not judged
     against itself. Returns the cases, how often the guess was closer, and the typical miss of each."""
     readings_of = readings_of or (lambda fid: fieldwatch.readings(fid))
-    d = samples().get(rid) or {}
+    d = _samples_seen().get(rid) or {}
     pts: list[tuple[str, float]] = []
     for f in d.get("fields", []):
         fl = fieldwatch.flags(list((readings_of(f["id"]) or {}).get("rows", {}).values()))
@@ -851,7 +889,9 @@ def _series(block: dict, key: str) -> dict[date, float]:
 
 def weather_check(rid: str, data: dict | None = None) -> dict | None:
     """Rain in the last 60 days against 1991-2020, and topsoil moisture against the same weeks since 2015."""
-    data = data if data is not None else _read(_weather_file(rid), {})
+    if data is None:
+        f = _weather_file(rid)
+        return _until_changed(("rain", rid), (str(f), _stamp(f)), lambda: weather_check(rid, _read(f, {})))  # type: ignore[return-value]
     if not data.get("recent") or not data.get("normal"):
         return None
     rain_now = _series(data["recent"], "rain")
@@ -1028,7 +1068,9 @@ def _seasonal_months(m: dict) -> list[dict]:
 def weather_ahead(rid: str, data: dict | None = None, today: date | None = None) -> dict | None:
     """The outlook in plain figures: rain in the next 16 days against the 1991-2020 normal for those days, the
     temperature against normal, and each coming month's rain (% of normal) and temperature (°C against normal)."""
-    data = data if data is not None else _read(_weather_file(rid), {})
+    if data is None:
+        f, day = _weather_file(rid), today or date.today()
+        return _until_changed(("ahead", rid), (day, str(f), _stamp(f)), lambda: weather_ahead(rid, _read(f, {}), day))  # type: ignore[return-value]
     ah = data.get("ahead")
     if not ah:
         return None
@@ -1370,7 +1412,7 @@ def world_summary(rows: list[dict]) -> dict:
 
 
 def detail(rid: str) -> dict:
-    d = samples().get(rid) or {}
+    d = _samples_seen().get(rid) or {}
     sig = signal(rid)
     w = weather_check(rid)
     fields = []
@@ -1572,7 +1614,7 @@ def _spread(fid: str) -> float:
 
 def backlog() -> dict:
     """Sample fields never read against all of them."""
-    fields = [f for d in samples().values() for f in d.get("fields", [])]
+    fields = [f for d in _samples_seen().values() for f in d.get("fields", [])]
     unread = sum(1 for f in fields if not fieldwatch.readings(f["id"]).get("checked"))
     return {"fields": len(fields), "unread": unread, "share": unread / len(fields) if fields else 0.0}
 
@@ -1583,7 +1625,7 @@ def due_samples(every_days: float = CHECK_DAYS) -> list[tuple[str, dict]]:
     its own spread."""
     def due(f: dict) -> bool:
         return fieldwatch.due(f, every_days=every_days + _spread(f["id"]))
-    per = [[(rid, f) for f in d.get("fields", []) if due(f)] for rid, d in samples().items()]
+    per = [[(rid, f) for f in d.get("fields", []) if due(f)] for rid, d in _samples_seen().items()]
     out = []
     for k in range(max((len(p) for p in per), default=0)):
         out += [p[k] for p in per if k < len(p)]

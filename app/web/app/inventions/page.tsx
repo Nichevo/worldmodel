@@ -7,6 +7,7 @@ import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
+import Fold from "@/components/Fold";
 import { openAsk } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
 import { useView } from "@/lib/tab";
@@ -424,10 +425,13 @@ function AlongTab({ d, onPick }: { d: InventionList; onPick: (id: string) => voi
 }
 
 // ------------------------------------------------------------------ list
+// The list's eras, newest first; the first year of each. Everything before writing is one era.
+const ERAS: [number, string][] = [[2000, "Since 2000"], [1950, "1950 to 1999"], [1900, "1900 to 1949"], [1800, "The 1800s"], [1500, "1500 to 1799"], [500, "500 to 1499"], [-3500, "3500 BC to AD 499"], [-Infinity, "Before writing"]];
+
 function ListTab({ d, onPick }: { d: InventionList; onPick: (id: string) => void }) {
   const [filter, setFilter] = useState("");
   const [cat, setCat] = useState("all");
-  const f = filter.trim().toLowerCase();
+  const f = filter.trim().toLowerCase(), narrowed = !!f || cat !== "all";
   const shown = d.inventions.filter((i) => (cat === "all" || i.category === cat)
     && (!f || `${i.name} ${i.what} ${i.who ?? ""} ${i.place ?? ""}`.toLowerCase().includes(f)));
   return (
@@ -440,16 +444,29 @@ function ListTab({ d, onPick }: { d: InventionList; onPick: (id: string) => void
         </select>
         <span className="small muted">{shown.length} of {d.inventions.length}</span>
       </div>
-      <div className="ep-scroll"><table className="small summary-table">
+      {ERAS.map(([from, name], n) => {
+        const here = shown.filter((i) => i.year >= from && i.year < (ERAS[n - 1]?.[0] ?? Infinity)).sort((a, b) => b.year - a.year);
+        if (!here.length) return null;
+        return (
+          // with a filter on, every era that has a match is open
+          <Fold key={`${name}${narrowed}`} start={narrowed || n === 0} head={<><b>{name}</b> <span className="muted">{here.length}</span></>}><EraTable rows={here} onPick={onPick} /></Fold>);
+      })}
+      {!shown.length && <p className="muted small">No invention matches.</p>}
+    </div>
+  );
+}
+
+function EraTable({ rows, onPick }: { rows: InventionList["inventions"]; onPick: (id: string) => void }) {
+  return (
+      <div style={{ overflowX: "auto" }}><table className="small summary-table">
         <thead><tr><th>When</th><th>Invention</th><th>Category</th><th>Where</th><th>Who</th><th>Charts</th></tr></thead>
-        <tbody>{shown.map((i) => (
+        <tbody>{rows.map((i) => (
           <tr key={i.id}><td className="num">{yearText(i.year, i.approx)}</td>
             <td><button className="link" onClick={() => onPick(i.id)}><b>{i.name}</b></button><div className="muted">{i.what}</div></td>
             <td><span style={{ background: catVar(i.category), display: "inline-block", width: 8, height: 8, borderRadius: "50%", marginRight: 5 }} />{i.category_name}</td>
             <td>{i.where && <Flag id={i.where} />}{i.place ?? ""}</td><td>{i.who ?? ""}</td>
             <td className="num">{i.spread.length + i.related.filter((s) => !i.spread.includes(s)).length}</td></tr>))}</tbody>
       </table></div>
-    </div>
   );
 }
 

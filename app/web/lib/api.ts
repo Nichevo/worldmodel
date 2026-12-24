@@ -1762,6 +1762,7 @@ export type WatchRow = { kind: "port" | "chokepoint"; id: string; name: string; 
   key?: string; main?: boolean; shores?: string[]; detour?: string | null; crowd?: WatchCrowd[];
   trade?: { year: number | null; world_usd: number; keys: { id: string; name: string; share: number }[] } | null };
 export type RiskWatch = { rows: WatchRow[]; count: number; notes: string[]; as_of: string | null; today: string; forecast_ports: number; alerts: number;
+  refreshing?: boolean;  // the last answer, while a newer one is worked out
   // judged: the places with enough ships a week (20) to call; the other counts are of these
   tiles: { total: number; judged: number; disrupted: number; below: number; normal: number; high: number; medium: number; storms: number };
   regions: { id: string; name: string }[]; key_countries: string[] };
@@ -2168,6 +2169,12 @@ export type Crises = {
   waves: Record<string, CrisisWave[]>;
   strips: { entity_id: string; years: number; spells: { kind: string; from: number; to: number }[] }[];
   countries: number;
+  banks: BankCrises;
+};
+export type BankCrises = { // the IMF's list of systemic banking crises
+  source: { name: string; short: string; url: string }; years: [number, number]; longest: number; countries: number;
+  waves: { year: number; count: number }[];
+  spells: { entity_id: string; from: number; to: number | null; borderline: boolean }[];
 };
 export type EntityLanguages = {
   entity_id: string;

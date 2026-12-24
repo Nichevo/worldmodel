@@ -535,24 +535,59 @@ def jobs_start(change: dict = Body(...)):
         raise HTTPException(500, f"could not start it: {exc}")
 
 
-_HEALTH_SIZES: dict = {"at": 0.0, "sizes": {}}
-_HEALTH_LOCK = threading.Lock()
+SIZES_EVERY = 600  # seconds between counts of each source's files
 
 
 def _source_sizes() -> dict[str, int]:
-    """Bytes on disk per source (downloads and stored vintages), worked out at most every 10 minutes,
-    by one call at a time (others wait and share it)."""
-    import time as _t
-    if _t.monotonic() - _HEALTH_SIZES["at"] < 600 and _HEALTH_SIZES["sizes"]:
-        return _HEALTH_SIZES["sizes"]
-    with _HEALTH_LOCK:
-        if _t.monotonic() - _HEALTH_SIZES["at"] < 600 and _HEALTH_SIZES["sizes"]:
-            return _HEALTH_SIZES["sizes"]
-        return _walk_source_sizes()
+    """Bytes on disk per source (downloads and stored vintages), counted on a thread of its own every 10 minutes at most.
+    The last count is answered meanwhile, also after a restart: a count took 8 s and Every source waited for it."""
+    import time
+
+    home = str(local.home())
+    if not _sizes_kept.has_value:
+        try:
+            d = json.loads(_sizes_file().read_text(encoding="utf-8"))
+            if d.get("home") == home and isinstance(d.get("sizes"), dict):
+                _sizes_kept.seed((home, 0), d["sizes"])
+        except (OSError, ValueError):
+            pass
+    return _sizes_kept.get((home, int(time.time() // SIZES_EVERY)), _walk_source_sizes, wait=120)
+
+
+def _sizes_file() -> Path:
+    return local.home() / "cache" / "source_sizes.json"
+
+
+def _sizes_to_disk(key, value) -> None:
+    try:
+        local.save_json(_sizes_file(), {"home": key[0], "sizes": value})
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+_sizes_kept = busy.Kept("the size of each source's files", stale_ok=lambda old, new: old is not None and old[0] == new[0],
+                        on_done=_sizes_to_disk)
+
+
+def _folder_bytes(folder: str) -> int:
+    """Bytes in a folder and all under it. scandir already knows each file's size on Windows, so no file is opened."""
+    total = 0
+    try:
+        with os.scandir(folder) as found:
+            for e in found:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        total += _folder_bytes(e.path)
+                    else:
+                        total += e.stat(follow_symlinks=False).st_size
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return total
 
 
 def _walk_source_sizes() -> dict[str, int]:
-    import time as _t
     out: dict[str, int] = {}
     for part in ("raw", "vintages", "manual"):
         base = local.home() / part
@@ -560,15 +595,7 @@ def _walk_source_sizes() -> dict[str, int]:
             continue
         for d in base.iterdir():
             if d.is_dir():
-                total = 0
-                for dirpath, _, files in os.walk(d):
-                    for f in files:
-                        try:
-                            total += os.path.getsize(os.path.join(dirpath, f))
-                        except OSError:
-                            pass
-                out[d.name] = out.get(d.name, 0) + total
-    _HEALTH_SIZES.update(at=_t.monotonic(), sizes=out)
+                out[d.name] = out.get(d.name, 0) + _folder_bytes(str(d))
     return out
 
 

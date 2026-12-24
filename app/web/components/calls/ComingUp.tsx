@@ -4,12 +4,13 @@
 // it is due, most worth a look first (taking turns between models so one cannot fill a lane), one card per
 // series (the later weeks folded in), each on the same card with its grade.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CallCard from "@/components/calls/CallCard";
 import AiForecastPanel from "@/components/calls/AiForecast";
 import ScoreHelp from "@/components/calls/ScoreHelp";
 import CountryChoice from "@/components/CountryChoice";
+import Flag from "@/components/Flag";
 import { onWorking } from "@/lib/api";
 import { type Call, callForAI, calls, type Coming } from "@/lib/calls";
 
@@ -23,6 +24,13 @@ export function PlacePicker({ place, setPlace }: { place: string; setPlace: (p: 
       {one && <CountryChoice value={place} onChange={setPlace} />}
     </>
   );
+}
+
+// The calls of a lane under one heading for each country, the country with the call most worth a look first.
+function byPlace(cs: Call[]): [string, Call[]][] {
+  const m = new Map<string, Call[]>();
+  for (const c of cs) m.set(c.entity ?? "", [...(m.get(c.entity ?? "") ?? []), c]);
+  return [...m];
 }
 
 export const WHO_OPTIONS: [string, string][] = [["", "Everyone"], ["app", "The app's models"], ["crowd", "Crowd sites"], ["expert", "Experts"], ["team", "Team calls"], ["ai", "AI (local)"], ["news", "Newsdesk"], ["you", "You"]];
@@ -84,7 +92,15 @@ export default function ComingUp() {
               <section key={l.key} className="call-lane" aria-label={l.label}>
                 <h3>{l.label} <span className="muted small">{l.total.toLocaleString()}</span></h3>
                 {!l.total && <p className="muted small">Nothing due.</p>}
-                {shown.map((c) => <CallCard key={c.id} c={c} onAsk={setAsk} names={d.names} />)}
+                {byPlace(shown).map(([e, cs]) => {
+                  const name = e === "world" ? "The world" : e ? d.names[e] ?? "" : "";
+                  return (
+                    <Fragment key={e}>
+                      <h4 className="call-place">{e && e !== "world" ? <Flag id={e} /> : null}{name || "Several countries"}</h4>
+                      {cs.map((c) => <CallCard key={c.id} c={c} onAsk={setAsk} names={d.names} under={name || undefined} />)}
+                    </Fragment>
+                  );
+                })}
                 {l.calls.length > shown.length && <button className="link small" onClick={() => setAll({ ...all, [l.key]: true })}>Show all {l.calls.length.toLocaleString()}</button>}
                 {l.total > l.calls.length && open && <p className="muted small">The first {l.calls.length} of {l.total.toLocaleString()}; pick a country or topic to narrow.</p>}
               </section>

@@ -55,10 +55,14 @@ def _fields_file() -> Path:
     return _dir() / "fields.json"
 
 
-def _readings_file(fid: str) -> Path:
+def readings_dir() -> Path:
     d = local.home() / "live" / "fields"
     d.mkdir(parents=True, exist_ok=True)
-    return d / f"{fid}.json"
+    return d
+
+
+def _readings_file(fid: str) -> Path:
+    return readings_dir() / f"{fid}.json"
 
 
 def fields() -> list[dict]:

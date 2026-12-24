@@ -6,7 +6,7 @@ import { useView } from "@/lib/tab";
 import { SECTORS_VIEWS } from "@/lib/views";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import CommodityPrices from "@/components/CommodityPrices";
 import CountryChoice from "@/components/CountryChoice";
@@ -14,17 +14,16 @@ import EChart from "@/components/EChart";
 import MarketsBoard from "@/components/MarketsBoard";
 import Help from "@/components/Help";
 import SectorCompare from "@/components/SectorCompare";
-import SectorFindResults from "@/components/SectorFind";
 import SectorLeaders from "@/components/SectorLeaders";
 import SupplierStops from "@/components/analysis/SupplierStops";
 import SectorMines from "@/components/SectorMines";
 import SectorShipyards from "@/components/SectorShipyards";
 import SectorFields from "@/components/SectorFields";
-import SectorsOverview, { GroupFilter } from "@/components/SectorsOverview";
-import { api, type SectorCard, type SectorList, type SectorsByCountry } from "@/lib/api";
+import SectorsOverview from "@/components/SectorsOverview";
+import SectorTiles from "@/components/SectorTiles";
+import { api, type SectorList, type SectorsByCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { amount, chapterBars, money, yearLines } from "@/lib/sectors";
-import { saveSettings, useSettings } from "@/lib/settings";
 import ResearchNote from "@/components/ResearchNote";
 
 // One industry across the globe, stage by stage; or one country's trade by sector.
@@ -37,80 +36,6 @@ function NoTrade() {
         If the download is refused, save the zip into <code>var\manual\baci</code> and run <code>.\load.bat</code>.
         Production and prices show without it.</p>
     </div>
-  );
-}
-
-function SectorTile({ s, onHide }: { s: SectorCard; onHide: () => void }) {
-  return (
-    <div className="card sector-tile">
-      <div className="card-head">
-        <h3><Link href={`/sectors/${s.id}`}>{s.name}</Link>{s.nz ? <span className="sector-nz" title="New Zealand has its own players in this sector"> NZ</span> : null}</h3>
-        <button className="link small" onClick={onHide} title={s.hidden ? "Show this sector in the list again" : "Leave this sector off the list (Settings keeps the choice)"}>{s.hidden ? "Show" : "Hide"}</button>
-      </div>
-      <ol className="sector-chain small">
-        {s.stages.map((st) => (
-          <li key={st.id}>
-            <b>{st.name}</b>
-            {st.production ? <span className="ink-2"> · made most in {st.production.top_name} ({st.production.top_share}%, {st.production.year})</span> : null}
-            {st.exports ? <span className="ink-2"> · trade {money(st.exports.total)}, {st.exports.top_name} sells {st.exports.top_share}%</span> : null}
-          </li>
-        ))}
-      </ol>
-      {s.feeds ? <p className="caption">Feeds: {s.feeds}</p> : null}
-    </div>
-  );
-}
-
-function SectorsList({ list, focus }: { list: SectorList; focus?: string }) {
-  const s = useSettings();
-  // opened from a group on the overview: bring that group into view
-  useEffect(() => {
-    if (focus) document.getElementById(`group-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [focus]);
-  const [showHidden, setShowHidden] = useState(false);
-  const [q, setQ] = useState("");
-  const [grp, setGrp] = useState<string | null>(null);
-  const [nzOnly, setNzOnly] = useState(false);
-  const hidden = useMemo(() => new Set((s.sectors_hidden || "").split(",").filter(Boolean)), [s.sectors_hidden]);
-  const toggle = (id: string) => {
-    const next = new Set(hidden);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    saveSettings({ sectors_hidden: [...next].join(",") });
-  };
-  // A whole group at once (say, food): hides every sector in it, or shows them all again.
-  const toggleGroup = (g: string) => {
-    const ids = list.sectors.filter((x) => x.group === g).map((x) => x.id);
-    const next = new Set(hidden);
-    const allHidden = ids.every((id) => next.has(id));
-    ids.forEach((id) => (allHidden ? next.delete(id) : next.add(id)));
-    saveSettings({ sectors_hidden: [...next].join(",") });
-  };
-  const words = q.trim().toLowerCase();
-  const shown = list.sectors.map((x) => ({ ...x, hidden: hidden.has(x.id) }))
-    .filter((x) => (showHidden || !x.hidden) && (!grp || x.group === grp) && (!nzOnly || x.nz) && (!words || `${x.name} ${x.feeds} ${x.stages.map((t) => t.name).join(" ")}`.toLowerCase().includes(words)));
-  return (
-    <>
-      {!list.has_trade ? <NoTrade /> : null}
-      <div className="chips-row small">
-        <input type="search" placeholder="Find a sector or product" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a sector" />
-        {hidden.size ? <label><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show the {hidden.size} hidden</label> : null}
-      </div>
-      <GroupFilter groups={list.groups} grp={grp} setGrp={setGrp} nzOnly={nzOnly} setNzOnly={setNzOnly} shown={shown.length} />
-      <SectorFindResults q={q} />
-      {Object.entries(list.groups).map(([g, name]) => {
-        const here = shown.filter((x) => x.group === g);
-        if (!here.length) return null;
-        const allHidden = list.sectors.filter((x) => x.group === g).every((x) => hidden.has(x.id));
-        return (
-          <section key={g} id={`group-${g}`}>
-            <h2>{name} <button className="link small" onClick={() => toggleGroup(g)}
-              title="Hidden sectors stay loaded and keep their trade figures; they are only left off this list">
-              {allHidden ? "Show this group" : "Hide this group"}</button></h2>
-            <Grid className="three">{here.map((x) => <SectorTile key={x.id} s={x} onHide={() => toggle(x.id)} />)}</Grid>
-          </section>
-        );
-      })}
-    </>
   );
 }
 
@@ -240,7 +165,7 @@ function SectorsPage() {
     setIdsState(i);
     setFocus(g);
     router[t === tab ? "replace" : "push"](url(t, c, i, g), { scroll: false }); // a new view can be stepped back from
-    if (t !== "sectors" || !g) window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
   };
   if (error) return <p className="error">{error}</p>;
   if (!list) return <p className="muted">Loading…</p>;
@@ -249,7 +174,7 @@ function SectorsPage() {
       <div className="title-row"><h1>Sectors</h1> <Help note="sectors" /> <ResearchNote at="page.sectors.resources" label="Research: the resource curse" /></div>
       <SideTabs page={SECTORS_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
       {tab === "overview" ? <SectorsOverview list={list} openPrices={(i) => go("prices", country, i)} openGroup={(g) => go("sectors", country, ids, g)} />
-        : tab === "sectors" ? <SectorsList list={list} focus={focus} />
+        : tab === "sectors" ? <>{!list.has_trade ? <NoTrade /> : null}<SectorTiles list={list} focus={focus} openPrices={(i) => go("prices", country, i)} /></>
         : tab === "prices" ? <CommodityPrices ids={ids} setIds={(i) => { setIdsState(i); router.replace(url("prices", country, i), { scroll: false }); }} />
         : tab === "markets" ? <MarketsBoard />
         : tab === "compare" ? <SectorCompare />

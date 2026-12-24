@@ -71,27 +71,38 @@ const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` 
 const STAY_BINS: [number, string][] = [[6, "under 6 h"], [12, "6–12 h"], [24, "12–24 h"], [48, "1–2 days"], [72, "2–3 days"], [120, "3–5 days"], [Infinity, "over 5 days"]];
 const COLOURS = { late: "#c92a2a", on_time: "#2b8a3e", early: "#1c7ed6", unmeasured: "#adb5bd" };
 
+// One port: a box to type in, with every port seen to pick from, and under it the ports opened last (this browser
+// remembers them), or the ones with their own arrival list until any have been.
+const OPENED = "worldmodel-ports-opened", KEEP = 8;
+const opened = (): string[] => { try { return JSON.parse(localStorage.getItem(OPENED) ?? "[]") as string[]; } catch { return []; } };
 function PortPicker({ ports, value, onChange }: { ports: PortSeen[]; value: string; onChange: (id: string) => void }) {
-  const [text, setText] = useState("");
   const label = (p: PortSeen) => `${p.name ?? p.id}${p.country ? `, ${p.country}` : ""}`;
-  const groups: [string, PortSeen[]][] = [
-    ["Ports with their own arrival list (arrivals and departures measured)", ports.filter((p) => p.list)],
-    ["Every port we saw cargo ships stop at (busiest first)", ports.filter((p) => !p.list)],
-  ];
-  const find = (t: string) => ports.find((p) => label(p).toLowerCase() === t.toLowerCase()) ?? ports.find((p) => (p.name ?? "").toLowerCase() === t.toLowerCase());
+  const named = (id: string) => { const p = ports.find((x) => x.id === id); return p ? label(p) : id; };
+  const [text, setText] = useState(named(value));
+  const [before, setBefore] = useState<string[]>([]);
+  useEffect(() => { setBefore(opened()); }, []);
+  useEffect(() => { setText(named(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (id: string) => {
+    const next = [id, ...opened().filter((x) => x !== id)].slice(0, KEEP);
+    try { localStorage.setItem(OPENED, JSON.stringify(next)); } catch { /* not kept */ }
+    setBefore(next); setText(named(id)); onChange(id);
+  };
+  const type = (t: string) => {
+    setText(t);
+    const w = t.trim().toLowerCase(), p = ports.find((x) => label(x).toLowerCase() === w);
+    if (p && p.id !== value) open(p.id);
+  };
+  const kept = before.map((id) => ports.find((p) => p.id === id)).filter((p): p is PortSeen => !!p);
+  const chips = kept.length ? kept : ports.filter((p) => p.list).slice(0, KEEP);
   return (
-    <span className="chips-row small">
+    <div className="port-pick small">
       <label>Port{" "}
-        <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Port" style={{ maxWidth: 320 }}>
-          {!value && <option value="">Pick a port…</option>}
-          {groups.map(([g, ps]) => ps.length ? (
-            <optgroup key={g} label={g}>{ps.map((p) => <option key={p.id} value={p.id}>{label(p)} · {p.calls} calls</option>)}</optgroup>
-          ) : null)}
-        </select></label>
-      <input list="wm-ports-seen" placeholder="or type a name" value={text} style={{ width: 170 }} aria-label="Type a port"
-        onChange={(e) => { setText(e.target.value); const p = find(e.target.value); if (p) { onChange(p.id); setText(""); } }} />
-      <datalist id="wm-ports-seen">{ports.map((p) => <option key={p.id} value={label(p)} />)}</datalist>
-    </span>
+        <input list="wm-ports-seen" value={text} placeholder={`Type one of ${ports.length.toLocaleString()} ports`} style={{ width: 260 }}
+          onChange={(e) => type(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setText(named(value))} /></label>
+      <datalist id="wm-ports-seen">{ports.map((p) => <option key={p.id} value={label(p)}>{p.calls} calls{p.list ? ", with its own arrival list" : ""}</option>)}</datalist>
+      {chips.length > 0 && <div className="chips-row"><span className="muted">{kept.length ? "Opened last" : "With their own arrival list"}</span>
+        {chips.map((p) => <button key={p.id} className={`chip${p.id === value ? " on" : ""}`} aria-pressed={p.id === value} onClick={() => open(p.id)}>{p.name ?? p.id}</button>)}</div>}
+    </div>
   );
 }
 

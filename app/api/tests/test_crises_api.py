@@ -55,3 +55,13 @@ def test_waves_and_strips(client):
     assert only["strips"][0]["entity_id"] == "NZL"
     assert all(s["kind"] == "banking" for st in only["strips"] for s in st["spells"])
     assert client.get("/api/v1/crises", params={"kind": "tulips"}).status_code == 422
+
+
+def test_bank_crises_from_the_imf_list(client):
+    b = client.get("/api/v1/crises").json()["banks"]
+    assert len(b["spells"]) == 164 and b["years"] == [1970, 2025]  # the paper's own total
+    count = {w["year"]: w["count"] for w in b["waves"]}
+    assert count[1970] == 0 and count[2008] > 20 and count[2023] == 2  # Lebanon and Sri Lanka
+    assert [s["entity_id"] for s in b["spells"] if s["borderline"]] == ["LKA", "VNM", "NIC"]
+    assert not any(s["entity_id"] == "NZL" for s in b["spells"])
+    assert all(s["to"] is None or 0 <= s["to"] - s["from"] < b["longest"] for s in b["spells"])

@@ -88,7 +88,19 @@ def watch_events(months: int = Query(6, ge=1, le=24)):
     """GDACS orange and red events and Copernicus EMS activations, newest first."""
     if not _s().get("watch_disasters", True):
         return {"rows": [], "notes": ["Disasters and events are switched off (Settings > Satellite)."]}
-    return disasters.events(months)
+    from worldmodel_api import livekeep
+
+    def read() -> dict:
+        d = disasters.events(months, wait=60)
+        if not d["rows"] and d["notes"]:  # neither site answered: the last copy stays
+            raise RuntimeError(" ".join(d["notes"]))
+        return d
+
+    # the last list at once, a new one read behind every 15 minutes (each visit waited 8 s for GDACS and EMS)
+    d = livekeep.KEEPER.get(f"disaster_list_{months}", read, 900, wait=60)
+    if "rows" in d:
+        return d
+    return {"rows": [], "notes": ["GDACS and Copernicus EMS could not be read; tried again in a few minutes."], "attribution": ""}
 
 
 @api.get("/watch/events/layer")

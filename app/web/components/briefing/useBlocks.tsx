@@ -60,7 +60,7 @@ const unitOf = (u: string) => (/^%|percent|US\$|dollars|^(persons|people|number|
 const withUnit = (v: string, u: string) => (unitOf(u) && unitOf(u).length <= 8 ? `${v} ${u}` : v);
 
 const RATINGS: [string, string][] = [["risk_alert", "Risk alert"], ["deteriorated", "Worse"], ["resolution_opportunity", "Chance to end it"], ["improved", "Better"]];
-const ALERT = { jump: "Jumped", worse: "Worse", due: "Due" } as const;
+const ALERT = { jump: "More news", worse: "Worse news", due: "Coming" } as const;
 const TROUBLE: Record<string, string> = { downturn: "economy shrinks next year", recession: "recession in 12 months", crisis: "CrisisWatch worse next month",
   coup: "coup attempt in 12 months", fighting: "deaths in fighting next month", quake: "big quake nearby next month" };
 type Move = { entity: string; name: string; family: string; from: number; to: number; why: string };

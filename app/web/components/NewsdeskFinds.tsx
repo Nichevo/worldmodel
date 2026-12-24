@@ -21,7 +21,7 @@ export const FIND_COLOUR: Record<NewsdeskHighlight["kind"], string> = {
   signs: "#b7791f", blind: "#b42318", campaign: "#6b3fd1", link: "#0b7a75", under: "#1d2bd8", first: "#1a7f37" };
 export const COMING_KIND: Record<NewsdeskComingItem["kind"], string> = {
   scheduled: "Scheduled", deadline: "Deadline", expiry: "Runs out", threat: "Threat", prediction: "Prediction" };
-const ALERT_KIND = { jump: "Jumped", worse: "Turning worse", due: "Due soon" } as const;
+const ALERT_KIND = { jump: "More news", worse: "Worse news", due: "Coming" } as const;
 
 const out = (href: string | null, text: string) => href ? <a href={href} target="_blank" rel="noreferrer">{text}</a> : <>{text}</>;
 

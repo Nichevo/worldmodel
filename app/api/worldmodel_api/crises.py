@@ -3,6 +3,9 @@
 The page shows, for each year, how many of the countries with data were in each kind of
 crisis (the waves), and a strip per country with its crisis spells, so countries can be
 lined up against each other and against the world's waves.
+
+That list ends in 2016. The IMF's list of systemic banking crises (contract bank_crises.yaml) runs to 2025 and covers
+every country, so it is shown beside it, on its own: the two count a crisis by different rules.
 """
 
 from __future__ import annotations
@@ -10,12 +13,25 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Callable
 
+from worldmodel_contract import catalogue
+
 Q = Callable[[str, list], list[dict]]
 
 KINDS = ("banking", "systemic", "default_external", "default_domestic", "currency", "inflation", "stock_crash")
 NAMES = {"banking": "Banking crisis", "systemic": "Systemic banking crisis", "default_external": "Default on foreign debt",
          "default_domestic": "Default on domestic debt", "currency": "Currency crisis", "inflation": "Inflation crisis",
          "stock_crash": "Stock market crash"}
+
+
+def bank_list() -> dict:
+    """The IMF's list: how many countries were in a banking crisis each year, and every crisis, latest first."""
+    d = catalogue.bank_crises()
+    spells = sorted(d["spells"], key=lambda s: (-s["from"], s["entity_id"]))
+    count = {y: 0 for y in range(d["from"], d["until"] + 1)}
+    for y in count:  # each country once a year; a crisis with no last year given counts in its first year alone
+        count[y] = len({s["entity_id"] for s in spells if s["from"] <= y <= (s["to"] or s["from"])})
+    return {"source": d["source"], "years": [d["from"], d["until"]], "longest": d["longest"], "spells": spells,
+            "waves": [{"year": y, "count": n} for y, n in count.items()], "countries": len({s["entity_id"] for s in spells})}
 
 
 def crises(q: Q, kinds: list[str] | None = None, start: int = 1800, end: int | None = None,
@@ -65,4 +81,4 @@ def crises(q: Q, kinds: list[str] | None = None, start: int = 1800, end: int | N
         order = [s for s in order if s["entity_id"] in keep] + [s for s in order if s["entity_id"] not in keep]
     return {"kinds": [{"id": k, "name": NAMES[k]} for k in KINDS], "selected": kinds,
             "years": [years[0], years[-1]] if years else None, "waves": waves, "strips": order,
-            "countries": len(countries)}
+            "countries": len(countries), "banks": bank_list()}
